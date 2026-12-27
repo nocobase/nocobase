@@ -15,6 +15,7 @@ import type {
   AuthenticatorUpdateInput,
   AuthenticatorView,
 } from '../../shared/authenticators.js';
+import { forgetPasswordResetCapability } from '../password-reset-capability.js';
 import { useAnswer, type AnswerQuery } from './data.js';
 
 export type {
@@ -39,6 +40,8 @@ export function useAuthenticatorList(): AnswerQuery<AuthenticatorList> {
 }
 
 export interface AuthenticatorApi {
+  /** The configuration's revision as it is now, to save over a change that was just made. */
+  readonly revision: () => Promise<string>;
   readonly create: (
     input: AuthenticatorCreateInput,
   ) => Promise<AuthenticatorChange>;
@@ -71,9 +74,17 @@ export function useAuthenticatorApi(): AuthenticatorApi {
           method,
           ...(json === undefined ? {} : { json }),
         })
-        .then(({ data }) => data);
+        .then(({ data }) => {
+          // It tells for how long a device can be trusted, which a change may have moved.
+          forgetPasswordResetCapability(api);
+          return data;
+        });
     const at = (name: string) => `${PATH}/${encodeURIComponent(name)}`;
     return {
+      revision: () =>
+        api
+          .request<AuthenticatorList>({ path: PATH })
+          .then(({ meta }) => meta.configuration.revision),
       create: (input) => send('POST', PATH, input),
       update: (name, input) => send('PATCH', at(name), input),
       remove: (name, revision) =>

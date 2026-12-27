@@ -77,6 +77,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '此規則提供的基本存取範圍將會移除，現有的角色授權和其他規則不受影響。此操作無法復原。',
     back: '返回預設範圍',
     open: '檢視 / 編輯',
+    emptyTitle: '尚無預設存取範圍',
+    emptyHint: '新增後，擁有操作權限的人都能存取所選範圍內的資料。',
   },
   sharingRules: {
     title: '共用規則',
@@ -108,6 +110,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '您編輯期間，此規則已變更或移除。請重新載入後再儲存，您的草稿尚未儲存。',
     duplicate: '此識別碼已有人使用，請改用其他識別碼。',
+    emptyTitle: '尚無共用規則',
+    emptyHint: '新增後，可以把角色範圍之外的資料共用給指定的人。',
   },
   restrictionRules: {
     title: '限制規則',
@@ -139,6 +143,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '您編輯期間，此規則已變更或移除。請重新載入後再儲存，您的草稿尚未儲存。',
     duplicate: '此識別碼已有人使用，請改用其他識別碼。',
+    emptyTitle: '尚無限制規則',
+    emptyHint: '新增後，可以限制指定的人最多能存取哪些資料。',
   },
   permissionCheck: {
     key: {

@@ -17,4 +17,18 @@ export default {
       },
     },
   },
+  list: {
+    empty: { title: 'Aucune donnée pour le moment' },
+    noResults: {
+      title: 'Aucun résultat correspondant',
+      description: 'Modifiez la recherche ou les filtres, puis réessayez.',
+    },
+    error: {
+      title: 'Impossible de charger les données',
+      description: 'Vérifiez votre connexion réseau, puis réessayez.',
+    },
+    clearFilters: 'Effacer les filtres',
+    retry: 'Réessayer',
+    retrying: 'Nouvelle tentative…',
+  },
 };

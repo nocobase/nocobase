@@ -95,3 +95,15 @@ export function authenticatorError(
     ...(cause === undefined ? {} : { cause }),
   });
 }
+
+/** Refuses a change after which nobody could sign in any more. */
+export function lastSignInMethodError(
+  text: RequestText = (value, params) =>
+    typeof value === 'string' ? value : englishText(value, params),
+): ApiError {
+  return authenticatorError(text, {
+    status: 'FAILED_PRECONDITION',
+    reason: 'AUTHENTICATION_LAST_SIGN_IN_METHOD',
+    key: 'lastSignInMethod',
+  });
+}

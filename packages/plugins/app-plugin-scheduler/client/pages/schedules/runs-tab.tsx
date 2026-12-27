@@ -13,7 +13,7 @@ import {
   type SchedulerSettingsView,
 } from '../../lib/api.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { HistoryFilterBar } from './history-filters.js';
+import { HistoryEmpty, HistoryFilterBar } from './history-filters.js';
 import { useHistoryFilters } from './history-state.js';
 import { OccurrenceList } from './occurrence-list.js';
 import { LoadError } from './parts.js';
@@ -54,7 +54,11 @@ export function RunsTab({
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <HistoryFilterBar filters={filters} schedules={schedules} />
+        <HistoryFilterBar
+          filters={filters}
+          schedules={schedules}
+          empty={!runs.loading && !runs.error && runs.items.length === 0}
+        />
         {typeof retention === 'number' ? (
           <span className='text-xs text-muted-foreground'>
             {t('runs.kept', { count: retention })}
@@ -63,26 +67,30 @@ export function RunsTab({
       </div>
       {runs.error ? (
         <LoadError
-          title={t('page.loadFailed')}
+          title={t('runs.loadFailed')}
           error={runs.error}
           onRetry={runs.reload}
+          retrying={runs.loading}
+          keepsRows={runs.items.length > 0}
         />
       ) : null}
-      <OccurrenceList
-        items={runs.items}
-        loading={runs.loading}
-        hasMore={runs.hasMore}
-        onMore={runs.more}
-        onOpen={onOpen}
-        now={now}
-        emptyText={t('runs.noRuns')}
-        canManage={canManage}
-        scheduleOf={(occurrence) =>
-          schedules.find((schedule) => schedule.id === occurrence.scheduleId)
-        }
-        onRetried={onRetried}
-        showTask
-      />
+      {runs.error && runs.items.length === 0 ? null : (
+        <OccurrenceList
+          items={runs.items}
+          loading={runs.loading}
+          hasMore={runs.hasMore}
+          onMore={runs.more}
+          onOpen={onOpen}
+          now={now}
+          empty={<HistoryEmpty filters={filters} />}
+          canManage={canManage}
+          scheduleOf={(occurrence) =>
+            schedules.find((schedule) => schedule.id === occurrence.scheduleId)
+          }
+          onRetried={onRetried}
+          showTask
+        />
+      )}
     </div>
   );
 }

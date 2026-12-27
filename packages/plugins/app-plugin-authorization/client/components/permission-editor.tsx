@@ -29,6 +29,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 import {
@@ -2198,6 +2199,18 @@ export function PermissionEditor({
           )
         : filterMenus(menus, query, filter === 'enabled', value);
   const filtering = Boolean(needle) || filter !== 'all';
+  const noMatches = (title: string): ReactElement => (
+    <ListNoResults
+      density='inline'
+      title={title}
+      onClear={() => {
+        setQuery('');
+        setFilter('all');
+        // The button leaves with the message it belongs to.
+        searchRef.current?.focus();
+      }}
+    />
+  );
   const panelClass = cn('grid min-w-0 gap-3 py-4', framed && 'px-4');
   // An unrestricted role already says its permissions are read-only in the description above the tabs.
   const readOnlyHint = readOnly && !unrestricted && (
@@ -2209,9 +2222,7 @@ export function PermissionEditor({
       {menus.length > 0 && toolbar}
       {messages}
       {menus.length && !shownMenus.length ? (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {words.noMatchingPages}
-        </p>
+        noMatches(words.noMatchingPages)
       ) : menus.length ? (
         <div className={LIST_FRAME}>
           <ul data-slot='permission-menus' className='min-w-0'>
@@ -2785,9 +2796,7 @@ export function PermissionEditor({
           })}
         </div>
       ) : (
-        <p role='status' className='px-2 py-3 text-sm text-muted-foreground'>
-          {words.noResults}
-        </p>
+        noMatches(words.noResults)
       )}
     </div>
   );
@@ -2912,13 +2921,13 @@ export function PermissionEditor({
           })}
         </nav>
       ) : (
-        <p
-          role='status'
-          data-slot='permission-objects-empty'
-          className='rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground'
-        >
-          {objects.length ? words.noResults : words.empty}
-        </p>
+        <div data-slot='permission-objects-empty'>
+          {objects.length ? (
+            noMatches(words.noResults)
+          ) : (
+            <ListEmpty density='inline' title={words.empty} />
+          )}
+        </div>
       )}
       {shownLapsed.length > 0 && (
         <section

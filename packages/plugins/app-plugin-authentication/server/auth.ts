@@ -55,7 +55,10 @@ import {
   guardSessionLookups,
   isInactiveUser,
 } from './account-state.js';
+import { trustDeviceDaysOf } from './authenticators/two-factor.js';
 import { managedLinkingPlugin } from './managed-linking.js';
+import { configuredProviders } from './settings.js';
+import { unlinkGuardPlugin } from './unlink-guard.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -431,13 +434,17 @@ export class Auth {
   ) {
     // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
     const resetServices = this.options.passwordResetServices ?? {};
-    const configuresUsername = (config.plugins ?? []).some(
-      (plugin) => Reflect.get(plugin, 'id') === 'username',
-    );
+    const isUsername = (plugin: BetterAuthPlugin): boolean =>
+      plugin.id === 'username';
+    const configuresUsername = (config.plugins ?? []).some(isUsername);
+    // Better Auth's own switch closes `/sign-in/email` only, so the plugin behind `/sign-in/username` goes with it.
+    const passwordSignIn = config.emailAndPassword?.enabled !== false;
     const hasUsername =
-      configuresUsername || this.options.defaultUsername !== false;
-    const plugins =
-      configuresUsername || !hasUsername
+      passwordSignIn &&
+      (configuresUsername || this.options.defaultUsername !== false);
+    const plugins = !passwordSignIn
+      ? config.plugins?.filter((plugin) => !isUsername(plugin))
+      : configuresUsername || !hasUsername
         ? config.plugins
         : [username({ displayUsername: false }), ...(config.plugins ?? [])];
     // The `username()` plugin declares this field. Without the plugin nobody signs in with a username, but people keep
@@ -533,6 +540,15 @@ export class Auth {
             config.emailAndPassword?.disableSignUp === true,
         }),
         managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
+        ...(passwordSignIn
+          ? []
+          : [
+              unlinkGuardPlugin(async () =>
+                (await configuredProviders(this))
+                  .filter(({ missing }) => !missing.length)
+                  .map(({ id }) => id),
+              ),
+            ]),
       ],
       hooks: {
         ...config.hooks,
@@ -816,6 +832,16 @@ export class Auth {
     } finally {
       if (options.onIdentity) this.httpObservers.delete(request);
     }
+  }
+
+  /** Whether people can sign in with a password now, by email address or username. */
+  passwordSignInAvailable(): boolean {
+    return this.resetPolicy.diagnosis.passwordSignIn;
+  }
+
+  /** For how many days a person can trust a device, which then skips the two-factor code; `0` when they cannot. */
+  trustDeviceDays(): number {
+    return trustDeviceDaysOf(this.plugin('two-factor'));
   }
 
   passwordResetAvailable(): boolean {

@@ -7,7 +7,7 @@ function: Runtime configuration and local CLI commands
   {
     "key": "configuration-api.discover-groups",
     "title": "An administrator discovers available configuration options in a new application",
-    "expected": "`nocobase config manifest --json` lists the declared rules and variants, including provider and disk options. `nocobase config list --json` identifies which current values the store can change."
+    "expected": "`nocobase config manifest --json` lists the declared rules and variants, including provider and disk options. It shows subscribe as the live mode for i18n, concurrency, and LDAP when enabled. `nocobase config list --json` identifies which current values the store can change."
   },
   {
     "key": "configuration-api.default-disk",

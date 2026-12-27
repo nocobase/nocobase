@@ -45,6 +45,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadFailed: '無法載入，請再試一次。',
     retry: '重試',
     notFound: '此金鑰不存在，或不屬於您。',
+    signedOut: '登入已過期',
+    signedOutHint: '請重新登入後查看金鑰。',
+    forbidden: '沒有存取權限',
+    forbiddenHint: '你沒有查看這些金鑰的權限，請聯絡管理員。',
   },
   personal: {
     title: '個人 API 金鑰',
@@ -55,7 +59,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     count_other: '{{count}} 把金鑰',
     newKey: '新增個人金鑰',
     empty: '您還沒有 API 金鑰',
-    emptyCannotCreate: '您沒有 API 金鑰，您的角色也無法建立。',
+    emptyCannotCreate: '您的角色無法建立金鑰。',
     cannotCreate: '您的角色無法建立金鑰，但仍可檢視和撤銷現有的金鑰。',
     columns: {
       name: '名稱',
@@ -78,6 +82,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       '舊值立即失效，名稱和權限維持不變。有效期限從輪替時重新計算，可能因目前的上限而縮短。',
     rotateFailed: '無法輪替金鑰。',
     rotated: '「{{name}}」的新值',
+    emptyHint: '新增後，可以在指令碼或工具中以您的身分呼叫 API。',
   },
   system: {
     title: 'API 金鑰',
@@ -183,6 +188,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       rotatedPrefix: '新金鑰前綴：',
       disabledIdle: '閒置 {{days}} 天後自動停用',
     },
+    emptyHint: '新增後，外部系統可以不依賴個人帳號呼叫 API。',
   },
   members: {
     hint: '檢視所有成員個人金鑰的權限摘要和上次使用時間。擁有管理權限的使用者可以撤銷金鑰。金鑰內容不會顯示，權限也無法修改。',
@@ -198,13 +204,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     columns: {
       member: '成員',
     },
-    empty: '沒有符合的金鑰',
+    empty: '還沒有成員金鑰',
     previous: '上一頁',
     next: '下一頁',
     revokeTitle: '要撤銷 {{member}} 的「{{name}}」嗎？',
     revokeDescription:
       '使用此金鑰的整合會立即停止運作，{{member}} 也無法恢復金鑰。此操作無法復原。',
     revoked: '已撤銷金鑰',
+    emptyHint: '成員新增的個人金鑰會顯示在這裡，供您檢查。',
   },
   rules: {
     newKeysOnly: '規則只適用於之後建立或輪替的金鑰，現有金鑰的有效期限不變。',

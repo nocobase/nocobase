@@ -22,11 +22,8 @@ const systemJaJP: SystemResource = {
   },
   listFeedback: {
     loading: '読み込み中',
-    empty: 'データはまだありません',
-    noResults: '条件に一致する結果はありません',
     forbidden: 'アクセス権限がありません',
     unauthenticated: 'セッションが切れました',
-    failed: '一覧を読み込めませんでした',
     refreshFailed: '再読み込みできませんでした。前回のデータを表示しています。',
     retry: '再試行',
     retrying: '再試行中…',

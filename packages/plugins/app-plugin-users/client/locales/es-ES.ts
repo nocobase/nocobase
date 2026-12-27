@@ -53,11 +53,8 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Reintentar',
     retrying: 'Reintentando…',
     signIn: 'Iniciar sesión',
-    empty: 'Aún no hay datos',
-    noResults: 'Sin resultados',
     forbidden: 'Acceso denegado',
     unauthenticated: 'La sesión ha caducado',
-    failed: 'No se pudo cargar la lista',
   },
   pendingFeedback: {
     longWait: 'Está tardando más de lo habitual. Puede seguir esperando.',
@@ -71,6 +68,8 @@ const esES: LocaleResource<typeof enUS> = {
     refreshing: 'Actualizando',
   },
   management: {
+    noMatch: 'Ningún usuario coincide con la búsqueda o los filtros.',
+    loadFailed: 'No se pudieron cargar los usuarios',
     outcomeRetryRefused:
       'Se ha rechazado el reintento del último guardado por el motivo indicado abajo, así que aún no se sabe si el guardado anterior se completó. Compruébalo en la lista de usuarios. Si no aparece, elige «No se guardó, continuar» para editar el formulario y guardarlo de nuevo.',
     assignRoleRequired:

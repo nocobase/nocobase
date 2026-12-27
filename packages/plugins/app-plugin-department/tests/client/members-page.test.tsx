@@ -277,7 +277,9 @@ describe('Departments & members', () => {
     expect(screen.queryByText('No matches')).toBeNull();
     expect(scope().textContent).toBe('Legal Affairs');
     expect(within(await table()).getByText('Riley Parker')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear filters' }),
+    );
     expect(
       (
         screen.getByLabelText(
@@ -356,6 +358,65 @@ describe('Departments & members', () => {
         selected: true,
       }),
     ).toBeTruthy();
+  });
+
+  it('stays open until a running save settles, whichever way it is closed', async () => {
+    let finish!: () => void;
+    await renderDepartmentPage(`${MEMBERS}/departments/new`, {
+      answer: (call) =>
+        call.method === 'POST' && call.path === 'departments'
+          ? new Promise((_resolve, reject) => {
+              finish = () => reject(new Error('offline'));
+            })
+          : undefined,
+    });
+    const drawer = await drawerWith('Save');
+    const name = within(drawer).getByLabelText('Name*');
+    await userEvent.type(name, 'Robotics');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    finish();
+    // The failed save finds its input, and the panel can be left again.
+    await waitFor(() =>
+      expect(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      ).toBeEnabled(),
+    );
+    expect(name).toHaveValue('Robotics');
+  });
+
+  it('keeps Delete department open while it runs', async () => {
+    let finish!: () => void;
+    await renderDepartmentPage(
+      `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+      {
+        answer: (call) =>
+          call.path.endsWith('/remove')
+            ? new Promise((_resolve, reject) => {
+                finish = () => reject(new Error('offline'));
+              })
+            : undefined,
+      },
+    );
+    const drawer = await drawerWith('Devon McDonald');
+    await leaveAll(drawer);
+    const remove = within(drawer).getByRole('button', { name: 'Delete' });
+    await userEvent.click(remove);
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(finish).toBeDefined());
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    finish();
+    await waitFor(() => expect(remove).toBeEnabled());
+    expect(drawer).toBeInTheDocument();
   });
 
   it('shows the reporting loop a new head would create', async () => {
@@ -529,6 +590,33 @@ describe('Departments & members', () => {
     ).toEqual({
       members: [{ userId: 'u-59', jobTitleId: null, isLeader: true }],
     });
+  });
+
+  it('asks before closing Add members once only the department changed, and not before', async () => {
+    await renderDepartmentPage(`${MEMBERS}/add?department=d-ops-it`);
+    const drawer = await drawerWith('Operations/IT');
+    await chooseDepartment(
+      within(drawer).getByLabelText('Department*'),
+      'Finance',
+    );
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(within(drawer).getByLabelText('Department*')).toHaveTextContent(
+      'Finance',
+    );
+    // The department it opened with again: nothing is left to lose.
+    await chooseDepartment(within(drawer).getByLabelText('Department*'), 'IT');
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('blocks people already in the target department whatever scope the picker browses', async () => {
@@ -865,7 +953,7 @@ describe('Departments & members', () => {
       expect(screen.queryByRole('button', { name: /^Unassigned/ })).toBeNull();
       expect(bar().textContent).toBe('Unassigned');
       await userEvent.click(
-        screen.getByRole('button', { name: 'Clear search' }),
+        screen.getByRole('button', { name: 'Clear filters' }),
       );
       expect(bar().textContent).toBe('Unassigned');
       expect(
@@ -1610,8 +1698,7 @@ describe('Departments & members', () => {
         departments: [],
         assignments: [],
       });
-    const emptyHeading = () =>
-      screen.findByRole('heading', { name: 'No departments yet' });
+    const emptyHeading = () => screen.findByText('No departments yet');
     /** The department form once it shows its fields. */
     const formDrawer = () =>
       waitFor(() => {
@@ -1677,7 +1764,7 @@ describe('Departments & members', () => {
       });
       await emptyHeading();
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       const drawer = await formDrawer();
       await userEvent.type(
@@ -1689,16 +1776,17 @@ describe('Departments & members', () => {
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The failed reload is not hidden behind the empty box the page knew before.
-      await screen.findByText('Failed to load');
+      await screen.findByText('Unable to load data');
+      expect(screen.queryByText('No departments yet')).toBeNull();
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Add department' }),
+      ).toBeTruthy();
       failTree = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
         await screen.findByRole('treeitem', { name: 'Head Office' }),
       ).toBeTruthy();
-      expect(screen.queryByText('Failed to load')).toBeNull();
+      expect(screen.queryByText('Unable to load data')).toBeNull();
     });
 
     it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
@@ -1723,7 +1811,7 @@ describe('Departments & members', () => {
 
       // Cancelling leaves the box as it was.
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       let drawer = await formDrawer();
       await userEvent.click(
@@ -1734,7 +1822,7 @@ describe('Departments & members', () => {
 
       // A save that fails keeps the drawer open over the box.
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       drawer = await formDrawer();
       const name = within(drawer).getByLabelText(/Name/);
@@ -1751,12 +1839,7 @@ describe('Departments & members', () => {
       );
       expect(screen.getByRole('dialog')).toBe(drawer);
       // The page under the open drawer is hidden from assistive technology, so look past that.
-      expect(
-        screen.getByRole('heading', {
-          name: 'No departments yet',
-          hidden: true,
-        }),
-      ).toBeTruthy();
+      expect(screen.getByText('No departments yet')).toBeTruthy();
 
       // The first department is a top-level one; once saved the page is the usual tree and list.
       await userEvent.clear(name);
@@ -1773,9 +1856,7 @@ describe('Departments & members', () => {
       expect(
         await screen.findByRole('treeitem', { name: 'Head Office' }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+      expect(screen.queryByText('No departments yet')).toBeNull();
 
       // Deleting that only department brings the box back.
       await userEvent.click(
@@ -1841,7 +1922,7 @@ describe('Departments & members', () => {
         screen.queryByRole('button', { name: 'Switch department' }),
       ).toBeNull();
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       expect(await formDrawer()).toBeTruthy();
     });
@@ -1854,25 +1935,33 @@ describe('Departments & members', () => {
         await screen.findByRole('treeitem', { name: 'Executive Office' }),
       ).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: /^Assigned/ }));
-      expect(await screen.findByText('No members here yet')).toBeTruthy();
+      expect(await screen.findByText('No matching results')).toBeTruthy();
+      // The filter stays to be changed, and Clear filters goes back to everyone.
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear filters' }),
+      );
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+        within(await screen.findByRole('table')).getAllByRole('row').length,
+      ).toBeGreaterThan(1);
+      expect(screen.queryByText('No departments yet')).toBeNull();
       unstaffed.rendered.unmount();
 
       await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
         answer: (call) =>
-          call.path === 'departments/tree'
+          call.path === 'departments/tree' ||
+          call.path === 'departments/members'
             ? new Response(null, { status: 500 })
             : undefined,
       });
       expect(
-        (await screen.findAllByText('Failed to load')).length,
+        (await screen.findAllByText('Unable to load data')).length,
       ).toBeGreaterThan(0);
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
+        screen.queryByRole('button', { name: 'Add department' }),
       ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+      expect(screen.queryByText('No departments yet')).toBeNull();
     });
   });
 });

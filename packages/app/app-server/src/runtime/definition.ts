@@ -114,6 +114,90 @@ function registerPluginConfigVariants(
     config.registerConfigVariants(definition.configVariants ?? []);
 }
 
+function resolveServerPluginConfigs(
+  plugins: ResolvedAppServerPlugins,
+): ReadonlyMap<string, AppConfigFactory> {
+  const bySection = new Map<
+    string,
+    Array<{
+      readonly packageName: string;
+      readonly factory: AppConfigFactory;
+      readonly replaces?: string;
+    }>
+  >();
+  for (const { definition } of plugins.plugins) {
+    if (!definition.config) continue;
+    for (const [section, entry] of Object.entries(definition.config)) {
+      const list = bySection.get(section) ?? [];
+      list.push({
+        packageName: definition.packageName,
+        factory: entry.factory,
+        replaces: entry.replaces,
+      });
+      bySection.set(section, list);
+    }
+  }
+
+  const resolved = new Map<string, AppConfigFactory>();
+  for (const [section, candidates] of bySection) {
+    if (candidates.length === 1) {
+      resolved.set(section, candidates[0].factory);
+      continue;
+    }
+    const byPackage = new Map(
+      candidates.map((candidate) => [candidate.packageName, candidate]),
+    );
+    const replacedBy = new Map<string, string>();
+    for (const candidate of candidates) {
+      if (
+        candidate.replaces === undefined ||
+        !byPackage.has(candidate.replaces)
+      )
+        continue;
+      const existingReplacer = replacedBy.get(candidate.replaces);
+      if (existingReplacer !== undefined) {
+        throw new Error(
+          `Server plugin configuration section "${section}" has multiple plugins replacing "${candidate.replaces}": ${existingReplacer}, ${candidate.packageName}.`,
+        );
+      }
+      replacedBy.set(candidate.replaces, candidate.packageName);
+    }
+
+    const state = new Map<string, 'visiting' | 'visited'>();
+    for (const candidate of candidates) {
+      const trail: string[] = [];
+      let current: string | undefined = candidate.packageName;
+      while (current !== undefined) {
+        const currentState = state.get(current);
+        if (currentState === 'visited') break;
+        if (currentState === 'visiting') {
+          const cycleStart = trail.indexOf(current);
+          const cycle = [...trail.slice(cycleStart), current];
+          throw new Error(
+            `Server plugin configuration section "${section}" has circular replaces declarations: ${cycle.join(' -> ')}.`,
+          );
+        }
+        state.set(current, 'visiting');
+        trail.push(current);
+        const next: string | undefined = byPackage.get(current)?.replaces;
+        current = next !== undefined && byPackage.has(next) ? next : undefined;
+      }
+      for (const name of trail) state.set(name, 'visited');
+    }
+
+    const winners = candidates.filter(
+      (candidate) => !replacedBy.has(candidate.packageName),
+    );
+    if (winners.length !== 1) {
+      throw new Error(
+        `Server plugin configuration section "${section}" is declared by multiple plugins: ${winners.map((winner) => winner.packageName).join(', ')}. Use { factory, replaces } to replace another plugin's section.`,
+      );
+    }
+    resolved.set(section, winners[0].factory);
+  }
+  return resolved;
+}
+
 export async function resolveAppRuntime(
   definition: AppRuntimeDefinition,
   scope: AppScope,
@@ -162,6 +246,28 @@ export async function resolveAppRuntime(
   appConfig.defineSections(
     new Map([['config', defineConfigStoreSettings.rules!]]),
   );
+  const pluginConfigs = resolveServerPluginConfigs(context.plugins);
+  const hostSections = definition.defaultConfigs?.sections;
+  if (pluginConfigs.size > 0) {
+    const pluginDefaults: Record<string, unknown> = {};
+    const pluginRules = new Map<
+      string,
+      NonNullable<AppConfigFactory['rules']>
+    >();
+    for (const [section, factory] of pluginConfigs) {
+      // When the host declares a full defineAppConfig section with rules in server/config/,
+      // skip the plugin's factory so validators do not run twice and host rules win cleanly.
+      if (hostSections?.has(section)) continue;
+      pluginDefaults[section] = factory(runtime);
+      if (factory.rules) pluginRules.set(section, factory.rules);
+    }
+    if (Object.keys(pluginDefaults).length > 0) {
+      runtime.config.mergeDefaults(pluginDefaults as ConfigMap);
+    }
+    if (pluginRules.size > 0) {
+      runtime.config.defineSections(pluginRules);
+    }
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
     if (definition.defaultConfigs.sections) {

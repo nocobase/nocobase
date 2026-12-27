@@ -213,6 +213,7 @@ function DepartmentEditor({
     : undefined;
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={detail ? t('department.info') : t('department.add')}
       footer={
         <OverlayFooter

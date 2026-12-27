@@ -61,6 +61,7 @@ import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
 import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
 import JobTitlesPage from '../../client/pages/job-titles/index.js';
+import { JobTitlesView, MembersView } from '../../client/page-kit.js';
 import { HistoryProbe } from './history-probe.js';
 
 export const MEMBERS = '/settings/department/members';
@@ -197,6 +198,8 @@ export interface RenderOptions {
    * `departmentPageChildren('members')` as the route's children.
    */
   readonly embedded?: boolean;
+  /** Mount the pages' content alone, as a host with a header of its own does. */
+  readonly frameless?: boolean;
   /** Other plugins of the application. */
   readonly plugins?: readonly AppClientPluginRegistration[];
   /** Renders the pages inside a host's own elements, such as a workspace provider. */
@@ -313,6 +316,7 @@ export async function renderDepartmentPage(
     membersPath = MEMBERS,
     memberListActions = [],
     embedded = false,
+    frameless = false,
     plugins = [],
     wrap = (pages) => pages,
   }: RenderOptions = {},
@@ -344,7 +348,10 @@ export async function renderDepartmentPage(
               {EMBEDDED_CHILDREN}
             </Route>
           ) : (
-            <Route path={membersPath} element={<MembersPage />}>
+            <Route
+              path={membersPath}
+              element={frameless ? <MembersView /> : <MembersPage />}
+            >
               <Route path='departments/new' element={<DepartmentForm />} />
               <Route
                 path='departments/:departmentId'
@@ -359,7 +366,10 @@ export async function renderDepartmentPage(
               <Route path='actions/:actionKey' element={<ActionPanel />} />
             </Route>
           )}
-          <Route path={JOB_TITLES} element={<JobTitlesPage />}>
+          <Route
+            path={JOB_TITLES}
+            element={frameless ? <JobTitlesView /> : <JobTitlesPage />}
+          >
             <Route path='new' element={<JobTitleForm />} />
             <Route path=':jobTitleId' element={<JobTitleForm />} />
           </Route>

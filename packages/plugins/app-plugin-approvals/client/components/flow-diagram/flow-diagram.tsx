@@ -511,7 +511,11 @@ function NodeCard({
         type={node.type}
         nodeKey={node.key}
         title={text(node.name) || plugin?.name || node.type}
-        who={plugin ? plugin.summary(config) : node.type}
+        who={
+          plugin
+            ? plugin.summary(config, { people: nodeUsers(env, node.key) })
+            : node.type
+        }
         tags={plugin?.tags?.(config) ?? []}
       />
     );

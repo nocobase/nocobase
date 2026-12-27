@@ -31,6 +31,7 @@ const jaJP: AuditLocaleResource = {
       username: 'ユーザー名でのサインイン',
       deviceAuthorization: 'コマンドラインでのサインイン',
       bearer: 'Bearer トークン',
+      twoFactor: '2要素認証',
       social: 'ソーシャルサインイン',
       oidc: 'シングルサインオン（OIDC）',
     },
@@ -56,6 +57,8 @@ const jaJP: AuditLocaleResource = {
       label: 'サインインページでの名前',
       labelHint:
         'サインインボタンの文字です。空の場合は認証方法の名前を使います。',
+      socialLabelHint:
+        'サインインボタンの文字です。空の場合は GitHub などのプロバイダー名を使います。',
       discoveryUrl: 'ディスカバリー URL',
       discoveryUrlHint:
         'プロバイダーの OpenID Connect 設定の URL です。ほかの URL は自動で取得されます。',
@@ -70,6 +73,12 @@ const jaJP: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'サインインコードが他人に使われることを防ぎます。プロバイダーが対応していない場合のみオフにしてください。',
+      issuer: '認証アプリに表示する名前',
+      issuerHint:
+        'Google Authenticator や 1Password などでコードの横に表示されます。空の場合は NocoBase です。',
+      trustDeviceDays: 'デバイスを信頼する日数',
+      trustDeviceDaysHint:
+        '0～365。この期間、信頼したデバイスではコードを求めません。0 の場合はサインインのたびに求めます。',
     },
     signUp: {
       create: 'ユーザーを作成',
@@ -99,6 +108,7 @@ const jaJP: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}}には 30s、10m、1h のような時間の長さを指定してください。',
+      trustDeviceDays: '{{label}}には 0～365 の整数を指定してください。',
     },
     errors: {
       readOnly: 'このアプリは実行中に設定を変更できません。',
@@ -116,6 +126,8 @@ const jaJP: AuditLocaleResource = {
         '{{name}} は使用中です：{{labels}}。先にそちらで別の認証方法を選んでください。',
       identityChange:
         'この変更により、連携済みの {{total}} 件のアカウントがサインインできなくなる可能性があります。続行するには確認してください。',
+      lastSignInMethod:
+        'これは利用できる最後のサインイン方法です。先に別のサインイン方法を有効にしてください。',
       secretRequired:
         'アドレスが別のサーバーを指しているため、シークレットをもう一度入力してください。シークレットがデプロイ側で設定されている場合は、アドレスもそちらで変更してください。',
       testLimited:

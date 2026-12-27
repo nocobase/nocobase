@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuthentication } from '../auth-provider.js';
 import type { AuthenticatedUser } from '../authenticators.js';
 import type { AuthClient } from '../auth-client.js';
@@ -164,6 +164,16 @@ export function useAccountSecurity(): AccountSecurityState {
   // and coming back to this page.
   const sessionToken = session?.session.token;
   const currentToken = pendingSessionToken ?? sessionToken;
+  // Setting up two-factor authentication, or turning it off, replaces the session too, and the devices listed before
+  // do not have the new one. A password change reads the list again itself.
+  const listedToken = useRef(sessionToken);
+  const { reload: reloadSessions } = sessions;
+  useEffect(() => {
+    const replaced =
+      listedToken.current && sessionToken !== listedToken.current;
+    listedToken.current = sessionToken;
+    if (replaced && sessionToken) reloadSessions();
+  }, [sessionToken, reloadSessions]);
   const credential = accounts.items?.find(
     (account) => account.providerId === 'credential',
   );
@@ -171,6 +181,7 @@ export function useAccountSecurity(): AccountSecurityState {
   // A failed read keeps the session shown before; the change itself is saved, and the next read shows it.
   const profileChanged = () => refresh().catch(() => undefined);
   const passwordChanged = (token: string | undefined) => {
+    if (token) listedToken.current = token;
     // Take the new session in place, so the realtime connection follows it and nothing on the page unmounts; then read
     // the lists, which the new session answers. A failed read leaves the provider reading it again until it succeeds.
     const read =

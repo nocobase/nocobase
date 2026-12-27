@@ -1,12 +1,12 @@
 # Enabling an official Better Auth plugin
 
-The authentication plugin is Better Auth with NocoBase storage, so every official Better Auth plugin is available to an application: sign-in methods, and also everything else Better Auth offers, such as device login for a CLI, bearer tokens, organizations, two-factor and passkeys. This reference covers enabling any of them. [Adding sign-in methods](adding-sign-in-methods.md) covers the sign-in specifics, and [a custom Better Auth plugin](custom-better-auth-plugin.md) the case where nothing official fits.
+The authentication plugin is Better Auth with NocoBase storage, so every official Better Auth plugin is available to an application: sign-in methods, and also everything else Better Auth offers, such as device login for a CLI, bearer tokens, organizations and passkeys. This reference covers enabling any of them. [Adding sign-in methods](adding-sign-in-methods.md) covers the sign-in specifics, and [a custom Better Auth plugin](custom-better-auth-plugin.md) the case where nothing official fits.
 
 ## Official plugin first
 
 When a requirement touches authentication, look for an official Better Auth plugin before writing anything. Read the plugin list and the plugin's page in the documentation of the Better Auth version the application has installed (the version in the lockfile; the published source is in `node_modules/better-auth/dist/plugins/<plugin>/`), not from memory: options, endpoints and schema change between releases. An official plugin brings its endpoints, rate limits, error codes and OpenAPI description, and its security handling has been reviewed upstream. Write a custom plugin only when no official one fits, and say which official plugins were ruled out and why.
 
-Username, bearer token, device authorization and API key sign-in, and social and OIDC providers, need no plugin in code: they are [authenticators](authenticators.md), turned on in configuration. For any other plugin, enabling it takes four steps, all in the application:
+Username, bearer token, device authorization and API key sign-in, two-factor authentication, and social and OIDC providers, need no plugin in code: they are [authenticators](authenticators.md), turned on in configuration. For any other plugin, enabling it takes four steps, all in the application:
 
 1. Add the plugin to `plugins` in `server/config/auth.ts`, keeping the plugins already there, and its client counterpart, when it has one, to `client/config/auth.ts`.
 2. Write the migration its schema needs ([below](#schema)).
@@ -19,9 +19,9 @@ Every endpoint the plugin adds is served under `/api/auth/*` at once and documen
 
 ## Schema
 
-Configuring a plugin changes nothing in the database: the plugin starts, and the first request that touches its model fails against a missing table or column. The authentication plugin owns only its own tables (`user`, `session`, `account`, `verification`), so the application creates whatever else a plugin it chooses needs. Do this before enabling it:
+Configuring a plugin changes nothing in the database: the plugin starts, and the first request that touches its model fails against a missing table or column. The authentication plugin owns only its own tables (`user`, `session`, `account`, `verification`, `twoFactor`), so the application creates whatever else a plugin it chooses needs. Do this before enabling it:
 
-1. Find the plugin's schema in the installed version: the schema section of its documentation page, and `schema.mjs` beside its source. It lists every model the plugin adds and every field it adds to `user`, `session` or `account`, with type, required, unique and index information. `twoFactor`, `passkey`, `organization`, `deviceAuthorization` and `magicLink` add schema; `username`, `emailOTP` and `bearer` extend or reuse existing tables. NocoBase's API keys plugin creates the `apikey` table itself.
+1. Find the plugin's schema in the installed version: the schema section of its documentation page, and `schema.mjs` beside its source. It lists every model the plugin adds and every field it adds to `user`, `session` or `account`, with type, required, unique and index information. `passkey`, `organization`, `deviceAuthorization` and `magicLink` add schema; `username`, `emailOTP` and `bearer` extend or reuse existing tables. NocoBase's API keys plugin creates the `apikey` table itself.
 2. Write one application migration in `database/main/migrations/` that creates those models and alters those collections, spelling out every field, type, length, nullability, unique constraint and index exactly as the schema declares them, with a `down` that reverses it. Follow the application Skill's migrations reference for the DSL. Keep Better Auth's model and field names (`deviceCode`, `userCode`); the adapter maps them to the naming strategy. A field name ending in capitals, such as passkey's `credentialID`, does not survive snake_case column names (`credential_id` reads back as `credentialId`): map it with the plugin's `schema` option (`schema: { passkey: { fields: { credentialID: 'credentialId' } } }`) and use the mapped name in the migration. Say in the migration which Better Auth version the shape comes from, and add a new migration when a later version adds a field.
 3. Put a unique constraint on every external-account key, normally `issuer + subject` or the plugin's own identifier column. It prevents double binding and settles concurrent first sign-ins.
 4. Test the migration with `describeMigration()` from `@nocobase/app-testing/server`, and exercise the plugin's endpoints in a test against the migrated database, so a field the documentation omitted is found there and not in production.
@@ -41,7 +41,8 @@ Inside `Auth.withTransaction()` it returns the caller's transaction, or the save
 | A CLI or another device signs in through the browser | The `device-authorization` and `bearer` authenticators, the `device-approval` UI Library block on a signed-in `/device` route, and a migration creating `deviceCode`                                           |
 | Scripts and integrations call the API for years      | The NocoBase API Keys plugin (the `nocobase-app-plugin-api-keys` Skill), not Better Auth's `apiKey()` on its own: it adds scopes, service accounts, key management pages and the rule that no key manages keys |
 | Organizations, teams and invitations                 | `organization()` and its schema; decide first whether NocoBase's own authorization and team model already covers the need                                                                                      |
-| A second factor or passwordless sign-in              | `twoFactor()`, `passkey()`, `magicLink()` or `emailOTP()`, each with its schema and its client plugin                                                                                                          |
+| A second factor                                      | The `two-factor` authenticator; no code or migration ([two-factor authentication](authenticators.md#two-factor-authentication))                                                                                |
+| Passwordless sign-in                                 | `passkey()`, `magicLink()` or `emailOTP()`, each with its schema and its client plugin                                                                                                                         |
 
 ### Device login for a CLI
 
@@ -54,48 +55,11 @@ RFC 8628 through Better Auth's `deviceAuthorization()`, which the `device-author
 - The plugin needs no join queries. With the API Keys plugin installed, no API key reaches the approval endpoints: approving issues a session, which takes a sign-in.
 - The `bearer` authenticator documents a `bearerAuth` security scheme beside `cookieAuth` in the API document.
 
-### Two-factor authentication and passkeys
+### Passkeys
 
-The Authentication page's guides hand a development agent a prompt that points here. Two-factor authentication is `twoFactor()` from `better-auth/plugins` with `twoFactorClient()` from `better-auth/client/plugins`. Passkeys are not in `better-auth` itself: install `@better-auth/passkey` at the same version as `better-auth` and use `passkey()` from `@better-auth/passkey` with `passkeyClient()` from `@better-auth/passkey/client`. Read `rpID` (the host name) and `origin` from `app.publicOrigin` rather than hard-coding them; passkeys need HTTPS (localhost excepted), and changing the domain invalidates every passkey already registered. Neither plugin comes with pages: the application adds the Account and security sections (setting up and removing an authenticator with its backup codes; adding, renaming and deleting passkeys) and the sign-in steps (the code after `twoFactorRedirect`, through `twoFactor.verifyTotp` or `twoFactor.verifyBackupCode`; a "Sign in with a passkey" button through `signIn.passkey`).
+The passkey guide at `/settings/authentication/passkey` hands a development agent a prompt that points here. Passkeys are not in `better-auth` itself: install `@better-auth/passkey` at the same version as `better-auth` and use `passkey()` from `@better-auth/passkey` with `passkeyClient()` from `@better-auth/passkey/client`. Read `rpID` (the host name) and `origin` from `app.publicOrigin` rather than hard-coding them; passkeys need HTTPS (localhost excepted), and changing the domain invalidates every passkey already registered. The plugin comes without pages: the application adds the Account and security section (adding, renaming and deleting passkeys) and a "Sign in with a passkey" button through `signIn.passkey`.
 
-These migrations match better-auth and `@better-auth/passkey` 1.7.21; the authentication plugin's tests run both and use them through Better Auth. Give them the application's own timestamp.
-
-```ts
-// The twoFactor() schema in better-auth 1.7.21.
-import { defineMigration, type MigrationDefinition } from '@nocobase/db';
-
-const migration: MigrationDefinition = defineMigration({
-  name: '202612010001_create_two_factor',
-
-  async up({ builder }) {
-    await builder.alterCollection('user', (collection) => {
-      collection.boolean('twoFactorEnabled').nullable().defaultTo(false);
-    });
-    await builder.createCollection('twoFactor', (collection) => {
-      collection.string('id', { length: 64 }).notNull();
-      collection.string('secret', { length: 255 }).notNull();
-      collection.text('backupCodes').notNull();
-      collection.string('userId', { length: 64 }).notNull();
-      collection.boolean('verified').nullable().defaultTo(true);
-      collection.integer('failedVerificationCount').nullable().defaultTo(0);
-      collection.datetime('lockedUntil').nullable();
-
-      collection.primary('id', { name: 'pk_two_factor' });
-      collection.index('secret', { name: 'idx_two_factor_secret' });
-      collection.index('userId', { name: 'idx_two_factor_user' });
-    });
-  },
-
-  async down({ builder }) {
-    await builder.dropCollection('twoFactor');
-    await builder.alterCollection('user', (collection) => {
-      collection.dropField('twoFactorEnabled');
-    });
-  },
-});
-
-export default migration;
-```
+This migration matches `@better-auth/passkey` 1.7.21; the authentication plugin's tests run it and use it through Better Auth. Give it the application's own timestamp.
 
 ```ts
 // The passkey() schema in @better-auth/passkey 1.7.21, with credentialID stored as

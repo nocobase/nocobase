@@ -11,16 +11,14 @@ import {
 
 import {
   useAuthenticationSettingsPage,
-  Issues,
-  MethodsTab,
-  RegistrationTab,
-  PasswordTab,
+  AuthenticatorsTab,
   SessionTab,
 } from '@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page';
 
 export default function AuthenticationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authentication');
-  const { settings, tab, select, open, tabs } = useAuthenticationSettingsPage();
+  const { settings, tab, place, select, show, open, staysOnItem, tabs } =
+    useAuthenticationSettingsPage();
   const editing = {
     onSaved: settings.replace,
     onReload: settings.refetch,
@@ -38,7 +36,6 @@ export default function AuthenticationSettingsPage(): ReactElement {
         </div>
       ) : settings.data ? (
         <>
-          <Issues settings={settings.data} onOpen={open} />
           <Tabs
             value={tab}
             onValueChange={(value) =>
@@ -54,17 +51,15 @@ export default function AuthenticationSettingsPage(): ReactElement {
                 ))}
               </TabsList>
             </div>
-            <TabsContent value='methods' className='mt-4 space-y-4'>
-              <MethodsTab
+            <TabsContent value='authenticators' className='mt-4 space-y-4'>
+              <AuthenticatorsTab
                 settings={settings.data}
-                onReload={settings.refetch}
+                place={place}
+                show={show}
+                open={open}
+                staysOnItem={staysOnItem}
+                {...editing}
               />
-            </TabsContent>
-            <TabsContent value='registration' className='mt-4 space-y-4'>
-              <RegistrationTab settings={settings.data} {...editing} />
-            </TabsContent>
-            <TabsContent value='password' className='mt-4 space-y-4'>
-              <PasswordTab settings={settings.data} {...editing} />
             </TabsContent>
             <TabsContent value='session' className='mt-4 space-y-4'>
               <SessionTab settings={settings.data} {...editing} />
@@ -77,7 +72,7 @@ export default function AuthenticationSettingsPage(): ReactElement {
           retrying={settings.isFetching}
         />
       )}
-      {/* The setup guides are child routes that cover this page. */}
+      {/* The guides are child routes that cover this page. */}
       <Outlet />
     </PageContainer>
   );

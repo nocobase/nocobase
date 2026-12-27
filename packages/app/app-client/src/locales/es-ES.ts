@@ -17,4 +17,18 @@ export default {
       },
     },
   },
+  list: {
+    empty: { title: 'Aún no hay datos' },
+    noResults: {
+      title: 'No hay resultados que coincidan',
+      description: 'Ajuste la búsqueda o los filtros e inténtelo de nuevo.',
+    },
+    error: {
+      title: 'No se pudieron cargar los datos',
+      description: 'Compruebe la conexión de red e inténtelo de nuevo.',
+    },
+    clearFilters: 'Borrar filtros',
+    retry: 'Reintentar',
+    retrying: 'Reintentando…',
+  },
 };

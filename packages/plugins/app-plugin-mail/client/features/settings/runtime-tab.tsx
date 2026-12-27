@@ -1,3 +1,4 @@
+import { ListError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpen } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -31,7 +32,13 @@ export function RuntimeTab({
 }): ReactElement {
   if (!overview.data) {
     if (overview.error)
-      return <TabError message={overview.error} onRetry={overview.reload} />;
+      return (
+        <ListError
+          description={overview.error}
+          onRetry={overview.reload}
+          retrying={overview.loading}
+        />
+      );
     return <SkeletonRows rows={6} />;
   }
   return (

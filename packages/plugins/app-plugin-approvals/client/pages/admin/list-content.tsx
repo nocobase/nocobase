@@ -4,7 +4,7 @@
  * documents in flight, who can start it and its state, filtered by category, state, sort order and a search. A row
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
-import { usePageBreadcrumb } from '@nocobase/app-client';
+import { ListNoResults, usePageBreadcrumb } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -71,6 +71,7 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalSlots } from '#extensions/slots';
+import { useFirstLoadFailure } from '#hooks/use-first-load-failure';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
@@ -87,6 +88,7 @@ import {
   adminPath,
   designerPath,
 } from './paths.js';
+import { ListLoadFailed, ListRefreshFailed } from './list-states.js';
 import { AdminSections } from './sections.js';
 
 const ALL = '';
@@ -834,6 +836,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     queryFn: () => api.list(),
     enabled: !child && access.view,
   });
+  const failure = useFirstLoadFailure(list);
   const flows = useMemo(() => list.data?.flows ?? [], [list.data]);
   const hasRoles = useMemo(
     () => flows.some((flow) => flow.initiators.roles.length > 0),
@@ -899,7 +902,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     (status !== 'all' ? 1 : 0) +
     (sort !== 'default' ? 1 : 0);
   let body: ReactNode;
-  if (access.loading || list.isLoading)
+  if (access.loading || (list.isLoading && !failure))
     body = (
       <div className='space-y-2'>
         {[0, 1, 2].map((index) => (
@@ -916,19 +919,14 @@ export default function ApprovalAdminListPage(): ReactElement {
         </EmptyHeader>
       </Empty>
     );
-  else if (list.error)
+  else if (failure)
     body = (
-      <Empty className='border'>
-        <EmptyHeader>
-          <EmptyTitle>{t('admin.list.failed')}</EmptyTitle>
-          <EmptyDescription>{errorMessage(t, list.error)}</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button variant='outline' onClick={() => void list.refetch()}>
-            {t('center.list.retry')}
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <ListLoadFailed
+        title={t('admin.list.failed')}
+        error={failure}
+        retry={refresh}
+        retrying={list.isFetching}
+      />
     );
   else if (!flows.length)
     body = (
@@ -954,28 +952,16 @@ export default function ApprovalAdminListPage(): ReactElement {
     );
   else if (!shown.length)
     body = (
-      <Empty className='border'>
-        <EmptyHeader>
-          <EmptyTitle>{t('admin.list.noMatches')}</EmptyTitle>
-        </EmptyHeader>
-        {filtered ? (
-          <EmptyContent>
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() =>
-                updateSearch({
-                  category: undefined,
-                  status: undefined,
-                  q: undefined,
-                })
-              }
-            >
-              {t('admin.list.clearFilters')}
-            </Button>
-          </EmptyContent>
-        ) : null}
-      </Empty>
+      <ListNoResults
+        title={t('admin.list.noMatches')}
+        onClear={() =>
+          updateSearch({
+            category: undefined,
+            status: undefined,
+            q: undefined,
+          })
+        }
+      />
     );
   else if (mobile)
     body = (
@@ -1107,7 +1093,8 @@ export default function ApprovalAdminListPage(): ReactElement {
       </div>
     );
   const pageHeaderActions =
-    list.isLoading || (list.data && !flows.length) || headerActions.length === 0
+    // Not while the list is unknown, and an application without approvals offers them in its guide instead.
+    !flows.length || headerActions.length === 0
       ? undefined
       : headerActions.map((Action) => (
           <Action
@@ -1405,6 +1392,14 @@ export default function ApprovalAdminListPage(): ReactElement {
           <p role='alert' className='text-sm text-destructive'>
             {errorMessage(t, exportError)}
           </p>
+        ) : null}
+        {list.isRefetchError ? (
+          <ListRefreshFailed
+            title={t('admin.list.failed')}
+            error={list.error}
+            retry={refresh}
+            retrying={list.isFetching}
+          />
         ) : null}
         {body}
       </div>

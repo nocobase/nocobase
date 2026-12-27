@@ -62,3 +62,15 @@ export function useHistoryFilters(defaultRange: HistoryRange): HistoryFilters {
   };
   return { state, setState, query, defaultRange };
 }
+
+/** Whether a history shows every run there is: no filter and no time range narrows it. */
+export function showsAllRuns({ state }: HistoryFilters): boolean {
+  return !narrowed(state) && state.range === 'all';
+}
+
+/** Whether a filter besides the time range narrows the history. */
+export function narrowed(state: HistoryFilterState): boolean {
+  return (
+    state.scheduleId !== '' || state.status !== ALL || state.trigger !== ALL
+  );
+}

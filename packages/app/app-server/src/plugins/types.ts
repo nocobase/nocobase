@@ -6,6 +6,7 @@ import type {
 import type { Hono } from 'hono';
 import type {
   AppConfigAccessor,
+  AppConfigFactory,
   NormalizedConfigVariant,
 } from '../config/index.js';
 import type { LocalesContribution } from '@nocobase/i18n';
@@ -72,10 +73,26 @@ export type AppServerPluginLocales = LocalesContribution;
 /** @deprecated Use {@link AppServerPluginLocales}; `locales` now also accepts the module itself. */
 export type AppServerPluginLocalesLoader = AppServerPluginLocales;
 
+export interface AppServerPluginConfigOverride {
+  readonly factory: AppConfigFactory;
+  /** Explicitly replaces another server plugin's declaration of the same configuration section. */
+  readonly replaces?: string;
+}
+
+export type AppServerPluginConfigEntry =
+  AppConfigFactory | AppServerPluginConfigOverride;
+
+export interface AppServerRegisteredPluginConfigEntry {
+  readonly factory: AppConfigFactory;
+  readonly replaces?: string;
+}
+
 export interface AppServerPluginDefinition<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  /** Default server configuration sections registered automatically when the host does not override them. */
+  readonly config?: Readonly<Record<string, AppServerPluginConfigEntry>>;
   readonly configVariants?: readonly NormalizedConfigVariant[];
   readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders?: readonly AppPluginProviderConstructor<TConfig>[];
@@ -90,6 +107,9 @@ export interface AppServerPlugin<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly config?: Readonly<
+    Record<string, AppServerRegisteredPluginConfigEntry>
+  >;
   readonly configVariants?: readonly NormalizedConfigVariant[];
   readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders: readonly AppPluginProviderConstructor<TConfig>[];

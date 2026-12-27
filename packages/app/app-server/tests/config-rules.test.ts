@@ -124,7 +124,7 @@ describe('configuration declarations', () => {
     expect(rules).toMatchObject({
       writable: [],
       bootstrap: false,
-      liveMode: 'subscribe',
+      liveMode: 'read-on-use',
       secret: [],
       variants: {},
     });
@@ -179,6 +179,7 @@ describe('configuration declarations', () => {
       writable: true,
       readonly: ['owner'],
       apply: { '*': 'restart', enabled: 'live' },
+      liveMode: 'subscribe',
       variants: { 'items.*': { by: 'driver', fields: { memory: ['limit'] } } },
       secret: ['token'],
       bootstrap: true,
@@ -382,6 +383,7 @@ describe('configuration declarations', () => {
           },
           writable: ['enabled', 'missing.**', 'options'],
           apply: 'live',
+          liveMode: 'subscribe',
           variants,
         }),
         other: defineAppConfig({
@@ -1338,5 +1340,229 @@ describe('scoped configuration variants', () => {
       },
     ]);
     expect(findConfigReferences(config, 'people.accounts', 'eve')).toEqual([]);
+  });
+});
+
+describe('field-aggregated defineAppConfig', () => {
+  it('isolates arrays and their nested defaults across factory calls', () => {
+    const groups = [{ tags: ['first'] }];
+    const factory = defineAppConfig<{ groups: typeof groups }>({
+      fields: { groups: { type: 'array', default: groups } },
+    });
+
+    const first = factory(runtime);
+    first.groups[0]!.tags.push('second');
+    first.groups.push({ tags: [] });
+
+    expect(factory(runtime).groups).toEqual([{ tags: ['first'] }]);
+    expect(groups).toEqual([{ tags: ['first'] }]);
+  });
+
+  it('synthesizes defaults, rules, apply, and env mappings from fields', async () => {
+    const factory = defineAppConfig<{
+      readonly enabled: boolean;
+      readonly pageSize: number;
+      readonly sampleRate: number;
+      readonly tags: readonly string[];
+      readonly nested: { readonly label: string };
+      readonly apiSecret?: string;
+      readonly resetToken?: string;
+    }>({
+      apply: 'restart',
+      fields: {
+        enabled: {
+          type: 'boolean',
+          default: true,
+          writable: true,
+          apply: 'live',
+          public: true,
+          env: 'EXAMPLE_ENABLED',
+          description: 'Enable the feature.',
+        },
+        pageSize: {
+          type: 'number',
+          default: 20,
+          writable: true,
+          apply: 'live',
+          env: { name: 'EXAMPLE_PAGE_SIZE', integer: true },
+        },
+        sampleRate: {
+          type: 'number',
+          default: 0.5,
+          env: 'EXAMPLE_SAMPLE_RATE',
+        },
+        tags: {
+          type: 'array',
+          default: ['default'],
+          env: { name: 'EXAMPLE_TAGS', separator: ';' },
+        },
+        'nested.label': {
+          type: 'string',
+          default: 'hello',
+          readonly: true,
+        },
+        resetToken: {
+          type: 'string',
+          secret: false,
+          env: 'EXAMPLE_RESET_TOKEN',
+        },
+        apiSecret: {
+          type: 'string',
+          secret: true,
+          required: true,
+          writable: true,
+          env: 'EXAMPLE_API_SECRET',
+          description: 'Upstream API secret.',
+        },
+        'providers.*.timeoutMs': {
+          type: 'number',
+          default: 3000,
+          writable: true,
+        },
+      },
+    });
+
+    expect(factory(runtime)).toEqual({
+      enabled: true,
+      pageSize: 20,
+      sampleRate: 0.5,
+      tags: ['default'],
+      nested: { label: 'hello' },
+    });
+
+    const config = await createConfig({ example: factory });
+    const rules = config.sectionRules().get('example')!;
+    expect(rules.liveMode).toBe('read-on-use');
+    expect(rules.public).toEqual(['enabled']);
+    expect(rules.secret).toEqual(['apiSecret']);
+    expect(rules.writable).toEqual([
+      'enabled',
+      'pageSize',
+      'apiSecret',
+      'providers.*.timeoutMs',
+    ]);
+    expect(rules.readonly).toEqual(['nested.label']);
+    expect(matchApply(rules, 'enabled')).toBe('live');
+    expect(matchApply(rules, 'pageSize')).toBe('live');
+    expect(matchApply(rules, 'sampleRate')).toBe('restart');
+    expect(matchApply(rules, 'apiSecret')).toBe('restart');
+
+    expect(config.environmentVariableMappings()).toMatchObject({
+      EXAMPLE_ENABLED: {
+        path: 'example.enabled',
+        type: 'boolean',
+        description: 'Enable the feature.',
+        required: false,
+      },
+      EXAMPLE_PAGE_SIZE: {
+        path: 'example.pageSize',
+        type: 'integer',
+        required: false,
+      },
+      EXAMPLE_SAMPLE_RATE: {
+        path: 'example.sampleRate',
+        type: 'number',
+        required: false,
+      },
+      EXAMPLE_TAGS: {
+        path: 'example.tags',
+        type: 'strings',
+        required: false,
+      },
+      EXAMPLE_RESET_TOKEN: { path: 'example.resetToken', secret: false },
+      EXAMPLE_API_SECRET: {
+        path: 'example.apiSecret',
+        type: 'string',
+        secret: true,
+        description: 'Upstream API secret.',
+        required: true,
+      },
+    });
+
+    await config.loadSectionEnvironment({
+      EXAMPLE_ENABLED: 'false',
+      EXAMPLE_PAGE_SIZE: '40',
+      EXAMPLE_SAMPLE_RATE: '0.75',
+      EXAMPLE_TAGS: 'alpha; beta',
+      EXAMPLE_API_SECRET: 's3cr3t',
+    });
+    expect(config.get('example.enabled')).toBe(false);
+    expect(config.get('example.pageSize')).toBe(40);
+    expect(config.get('example.sampleRate')).toBe(0.75);
+    expect(config.get('example.tags')).toEqual(['alpha', 'beta']);
+    expect(config.get('example.apiSecret')).toBe('s3cr3t');
+    expect(config.publicValues()).toEqual({ example: { enabled: false } });
+  });
+
+  it('deep-merges explicit defaults on top of synthesized field defaults', () => {
+    const factory = defineAppConfig<{
+      readonly nested: { readonly a: number; readonly b: number };
+      readonly label: string;
+    }>({
+      defaults: () => ({
+        nested: { b: 20 } as { readonly a: number; readonly b: number },
+        label: 'explicit',
+      }),
+      fields: {
+        'nested.a': { type: 'number', default: 1 },
+        'nested.b': { type: 'number', default: 2 },
+        label: { type: 'string', default: 'field' },
+      },
+    });
+
+    expect(factory(runtime)).toEqual({
+      nested: { a: 1, b: 20 },
+      label: 'explicit',
+    });
+  });
+
+  it('rejects invalid field env declarations and flags public+secret conflicts', async () => {
+    expect(() =>
+      defineAppConfig({
+        fields: {
+          'providers.*.endpoint': {
+            type: 'string',
+            env: 'BAD_WILDCARD',
+          },
+        },
+      }),
+    ).toThrow(/wildcard/u);
+
+    expect(() =>
+      defineAppConfig({
+        fields: {
+          token: { type: 'string', env: '   ' },
+        },
+      }),
+    ).toThrow(/empty environment variable name/u);
+
+    expect(() =>
+      defineAppConfig({
+        fields: {
+          a: { type: 'string', env: 'DUP_VAR' },
+          b: { type: 'string', env: 'DUP_VAR' },
+        },
+      }),
+    ).toThrow(/Duplicate environment variable/u);
+
+    const config = await createConfig({
+      example: defineAppConfig({
+        fields: {
+          token: {
+            type: 'string',
+            default: 'nope',
+            public: true,
+            secret: true,
+          } as never,
+        },
+      }),
+    });
+    expect(await config.validate()).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        path: 'example.token',
+        message: expect.stringContaining('both public and secret'),
+      }),
+    );
   });
 });

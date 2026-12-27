@@ -75,6 +75,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '删除后，此规则提供的基础访问范围将失效；已有角色授权和其他规则保留。此操作无法撤销。',
     back: '返回默认访问',
     open: '查看或编辑',
+    emptyTitle: '暂无默认访问',
+    emptyHint: '新建后，拥有操作权限的人都能访问所选范围内的数据。',
   },
   sharingRules: {
     title: '共享规则',
@@ -106,6 +108,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '此规则在编辑期间已被修改或删除，请重新加载后再保存。当前草稿未保存。',
     duplicate: '此标识已被使用，请更换标识。',
+    emptyTitle: '暂无共享规则',
+    emptyHint: '新建后，可以把角色范围之外的数据共享给指定的人。',
   },
   restrictionRules: {
     title: '限制规则',
@@ -137,6 +141,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '此规则在编辑期间已被修改或删除，请重新加载后再保存。当前草稿未保存。',
     duplicate: '此标识已被使用，请更换标识。',
+    emptyTitle: '暂无限制规则',
+    emptyHint: '新建后，可以限制指定的人最多能访问哪些数据。',
   },
   permissionCheck: {
     key: {

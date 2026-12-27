@@ -250,6 +250,7 @@ function RemovePanel({
     leaving.every((item) => checked.has(item.assignment.id));
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t('remove.title', { name: detail.name })}
       description={session?.removal?.description ?? t('remove.description')}
       className='sm:max-w-3xl'

@@ -36,6 +36,7 @@ export type ListDraft = Pick<
   | 'applicantId'
   | 'status'
   | 'runId'
+  | 'pluginSource'
 >;
 
 export const LIST_RUN_FIELDS = [
@@ -131,11 +132,13 @@ export interface RunQueryScope {
   readonly initiatorSearch: InitiatorSearch;
 }
 
+/** A document's number as it is typed, or copied with the `#` the pages show before it. */
 export function parseDocumentIdSearch(value: string): string | undefined {
-  if (!/^\d{1,19}$/.test(value)) return undefined;
+  const digits = /^#?(\d{1,19})$/.exec(value)?.[1];
+  if (!digits) return undefined;
   try {
-    const parsed = BigInt(value);
-    return parsed > 0n && parsed <= MAX_BIGINT ? value : undefined;
+    const parsed = BigInt(digits);
+    return parsed > 0n && parsed <= MAX_BIGINT ? digits : undefined;
   } catch {
     return undefined;
   }

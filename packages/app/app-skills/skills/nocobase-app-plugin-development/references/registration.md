@@ -54,7 +54,7 @@ import auditLog from '@nocobase/app-plugin-audit-log/server';
 export default defineServerPlugins([auditLog]);
 ```
 
-Pass documented typed Client options in the App composition root when needed. Do not copy plugin internals or modify synchronized Skills to configure runtime behavior. For the third composition root, follow [CLI plugins](cli.md).
+Pass documented typed Client options in the App composition root when needed. Plugins that declare `config` on `defineServerPlugin()` or `defineClientPlugin()` register their configuration sections automatically when enabled, without generating template files under `server/config/` or `client/config/`. Do not copy plugin internals or modify synchronized Skills to configure runtime behavior. For the third composition root, follow [CLI plugins](cli.md).
 
 ## Install without enabling
 

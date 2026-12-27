@@ -38,11 +38,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: '載入中',
-    empty: '尚無資料',
-    noResults: '沒有結果',
     forbidden: '沒有存取權限',
     unauthenticated: '登入已過期',
-    failed: '無法載入清單',
     refreshFailed: '重新整理失敗，目前顯示先前的資料',
     retry: '重試',
     retrying: '重試中…',

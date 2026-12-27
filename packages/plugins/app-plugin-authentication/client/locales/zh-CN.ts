@@ -39,6 +39,15 @@ const zhCN: AuthenticationResource = {
     SOCIAL_ACCOUNT_ALREADY_LINKED: '这个外部账号已关联到其他用户。',
     LINKED_ACCOUNT_ALREADY_EXISTS: '你已经关联过这个账号。',
     CREDENTIAL_ACCOUNT_NOT_FOUND: '你的账号还没有设置密码。',
+    INVALID_CODE: '验证码不正确。请确认手机时间准确，并输入当前显示的验证码。',
+    INVALID_BACKUP_CODE: '备用码不正确或已使用过。',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      '验证码错误次数过多，请重新输入密码登录。',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      '验证码错误次数过多，账号已暂时锁定，请 15 分钟后再试。',
+    INVALID_TWO_FACTOR_COOKIE: '等待时间过长，请重新输入密码登录。',
+    TWO_FACTOR_NOT_ENABLED: '此账号没有开启两步验证。',
+    TOTP_ALREADY_ENABLED: '两步验证已经开启，请刷新页面。',
   },
   settings: {
     title: '身份认证',
@@ -56,11 +65,7 @@ const zhCN: AuthenticationResource = {
       store: '本页设置',
     },
     columns: {
-      actions: '操作',
       source: '来源',
-      method: '方式',
-      config: '配置项',
-      status: '状态',
     },
     duration: {
       days_one: '{{count}} 天',
@@ -73,21 +78,8 @@ const zhCN: AuthenticationResource = {
       seconds_other: '{{count}} 秒',
     },
     tabs: {
-      methods: '登录方式',
-      registration: '注册',
-      password: '密码与找回',
+      authenticators: '认证器',
       session: '会话与安全',
-    },
-    issues: {
-      title_one: '{{count}} 项需要处理',
-      title_other: '{{count}} 项需要处理',
-      passwordResetUnavailable:
-        '找回密码未开启：用户忘记密码只能找管理员重置。',
-      publicOriginMissing:
-        '未设置 app.publicOrigin：邮件里的链接和第三方登录的回调地址无法确定。',
-      registrationFeedback:
-        '已注册的邮箱再次注册时，用户收不到任何提示。请开启注册后直接登录、验证邮箱或已有用户提醒。',
-      view: '查看',
     },
     status: {
       enabled: '已开启',
@@ -97,13 +89,8 @@ const zhCN: AuthenticationResource = {
       notConfigured: '未配置',
     },
     methods: {
-      details: '详情',
-      howToEnable: '如何开启',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '数据库迁移',
-      noteMigration: '需要新数据表的方式（两步验证、通行密钥）要做数据库迁移。',
-      noteUsers:
-        '停用用户、重置密码、撤销登录会话，在「用户」列表中该用户所在行的操作菜单里进行。',
       password: {
         title: '账号密码',
         descriptionEmail: '邮箱 + 密码',
@@ -134,17 +121,6 @@ const zhCN: AuthenticationResource = {
         description: '用指纹、面容或安全密钥登录',
       },
     },
-    signInPage: {
-      title: '登录页展示内容',
-      password: '账号密码',
-      signUp: '没有账号？注册',
-      forgotPassword: '忘记密码',
-      providers: '使用 {{names}} 登录',
-      noProviders: '第三方登录按钮',
-      noButton: '已配置，登录页没有按钮',
-      notRendered: '已启用，但登录页没有显示',
-      hidden: '不显示',
-    },
     registration: {
       title: '自助注册',
       selfSignUp: '允许自己注册',
@@ -161,16 +137,11 @@ const zhCN: AuthenticationResource = {
       inviteEmail: '邀请邮件',
     },
     password: {
-      title: '密码规则',
-      username: '用户名',
-      usernameValue: '{{min}}–{{max}} 位字母、数字、下划线或点，不区分大小写',
       minLength: '最短长度',
       maxLength: '最长长度',
       characters: '个字符',
     },
     reset: {
-      title: '忘记密码（通过邮件找回）',
-      off: '未开启',
       enabled: '通过邮件找回密码',
       senderMailer: '使用发件服务 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
@@ -203,13 +174,13 @@ const zhCN: AuthenticationResource = {
       signingKeys: '签名密钥',
       keys_authSecret: '单个 auth.secret，没有版本',
       keys_authSecrets_one:
-        '在 auth.secrets 中设置 · 当前 v{{version}}，保留 {{count}} 个旧版本',
+        '在 auth.secrets 中设置，当前 v{{version}}，保留 {{count}} 个旧版本',
       keys_authSecrets_other:
-        '在 auth.secrets 中设置 · 当前 v{{version}}，保留 {{count}} 个旧版本',
+        '在 auth.secrets 中设置，当前 v{{version}}，保留 {{count}} 个旧版本',
       keys_secretsKeys_one:
-        '由 secrets.keys 派生 · 当前 v{{version}}，保留 {{count}} 个旧版本',
+        '由 secrets.keys 派生，当前 v{{version}}，保留 {{count}} 个旧版本',
       keys_secretsKeys_other:
-        '由 secrets.keys 派生 · 当前 v{{version}}，保留 {{count}} 个旧版本',
+        '由 secrets.keys 派生，当前 v{{version}}，保留 {{count}} 个旧版本',
       oauthTokens: '第三方令牌',
       encrypted: '加密保存',
       notEncrypted: '未加密保存',
@@ -239,7 +210,7 @@ const zhCN: AuthenticationResource = {
       discardTitle: '放弃未保存的更改？',
       discardDescription: '你的更改还没有保存，继续操作会丢失这些更改。',
       keepEditing: '继续编辑',
-      readOnlyFrom: '此处不能修改 · 来源',
+      readOnlyFrom: '此处不能修改，来源',
       unit: '单位',
       units: {
         seconds: '秒',
@@ -267,6 +238,7 @@ const zhCN: AuthenticationResource = {
         locked: '你修改的某项设置被部署配置锁定，不能在这里修改。',
         forbidden: '你没有修改这些设置的权限。',
         failed: '设置保存失败，请重试。',
+        partial: '只保存了一部分更改。',
       },
     },
   },
@@ -277,14 +249,6 @@ const zhCN: AuthenticationResource = {
       '没有设置 app.publicOrigin，提示词按当前访问地址（{{origin}}）填写，请确认是正式访问域名。',
     notes: '注意',
     after: '部署后',
-    twoFactor: {
-      title: '开启两步验证',
-      description:
-        '开启后，用户在「账号与安全」里绑定验证器 App；之后登录时，输完密码还要再输入一次 6 位验证码。开启要改代码、加数据库迁移并重新部署：把下面的提示词交给你的开发 Agent（Claude Code、Codex 等，在应用代码仓库里运行）即可。本页不保存任何内容。',
-      note1: '开启后不会强制所有人使用：每个用户在「账号与安全」里自己绑定。',
-      after:
-        '回到「登录方式」看到状态变为「已开启」；「账号与安全」出现「两步验证」区块。',
-    },
     passkey: {
       title: '开启通行密钥',
       description:
@@ -293,7 +257,7 @@ const zhCN: AuthenticationResource = {
         '必须通过 HTTPS 访问（本机 localhost 除外），否则浏览器不允许使用通行密钥。',
       note2: '部署后修改域名，已添加的通行密钥都会失效。',
       after:
-        '回到「登录方式」看到状态变为「已开启」；登录页出现「使用通行密钥登录」，「账号与安全」出现「通行密钥」区块。',
+        '登录页出现「使用通行密钥登录」，「账号与安全」出现「通行密钥」区块。',
     },
   },
   prompt: {
@@ -361,19 +325,6 @@ const zhCN: AuthenticationResource = {
         '不要返回企业的 access token：Better Auth 会把它当成这个人自己的 token 保存。',
     },
     doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
-    twoFactor: {
-      intro:
-        '请在这个 NocoBase 应用里开启两步验证（Better Auth 官方插件 twoFactor）。',
-      add: '在 server/config/auth.ts 的 plugins 里加 better-auth/plugins 的 twoFactor({ issuer: {{appName}} })，在 client/config/auth.ts 里加 better-auth/client/plugins 的 twoFactorClient()，保留已有插件。',
-      migration:
-        '按已安装 better-auth 版本的 twoFactor schema（Skill 里有 1.7.21 对应的迁移），在 database/main/migrations/ 加一个迁移：新建 twoFactor 表，user 表加 twoFactorEnabled 字段，写好 down。不要用 better-auth 自带的 migrate 或 schema 生成。',
-      account:
-        '在「账号与安全」加「两步验证」区块（扩展页面，或用 authentication({ accountSecurityComponentLoader }) 整页替换）：用户输入密码开启，用验证器 App 扫码并校验，保存备用码，也能关闭。不强制所有人使用。',
-      signIn:
-        '登录页在登录返回 twoFactorRedirect 时要求输入验证码，用 twoFactor.verifyTotp 完成登录，备用码走 twoFactor.verifyBackupCode。',
-      tests:
-        '确认「账号与安全」出现「两步验证」区块。补上迁移测试和登录流程测试，跑通 lint、typecheck、test、build。',
-    },
     passkey: {
       intro:
         '请在这个 NocoBase 应用里开启通行密钥（Better Auth 官方插件 passkey，在 @better-auth/passkey 包里）。',
@@ -418,24 +369,20 @@ const zhCN: AuthenticationResource = {
     promptHint: '随上面的选择自动更新；需要时可以先改再复制。',
     deploy: '4. 部署',
     deployDescription:
-      '在部署环境设置 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 后重新部署。回到「登录方式」看到状态变为「已开启」，登录页出现「使用 {{name}} 登录」。',
+      '在部署环境设置 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 后重新部署。回到「认证器」看到它已开启，登录页出现「使用 {{name}} 登录」。',
     back: '返回',
   },
 
   authenticatorUi: {
     listFailed: '无法加载认证器。',
     loadFailed: '无法加载页面的这个部分。',
-    edit: '编辑',
-    editNamed: '编辑 {{name}}',
-    view: '查看',
-    viewNamed: '查看 {{name}}',
-    close: '关闭',
     copy: '复制{{name}}',
     copied: '已复制',
     copyFailed: '复制失败，请选中文本手动复制。',
     columns: {
       name: '名称',
       type: '类型',
+      config: '配置于 {{path}}',
     },
     signIn: {
       failed: '登录失败，请重试。',
@@ -446,11 +393,8 @@ const zhCN: AuthenticationResource = {
     },
     form: {
       addTitle: '添加认证器',
-      editTitle: '编辑 {{name}}',
       addDescription: '保存后立即生效，无需重启。',
       nameHint: '小写字母、数字和连字符，以字母开头。之后不能修改。',
-      enabled: '启用',
-      usernameHint: '关闭后只能用邮箱和密码登录',
       callbackUrl: '回调地址',
       callbackHint: '请在身份提供商处登记这个地址。',
       locked: '由部署配置设定，不能在此修改。',
@@ -467,12 +411,9 @@ const zhCN: AuthenticationResource = {
         name: '最多 32 个小写字母、数字和连字符，以字母开头。',
         nameTaken: '这个名称已被使用。',
       },
-    },
-    restore: {
-      title: '恢复「{{name}}」？',
-      description: '在此保存的设置会被移除，重新使用部署配置中的设置。',
-      action: '恢复部署配置',
-      done: '已恢复「{{name}}」',
+      added: '已添加「{{name}}」',
+      create: '添加并启用',
+      advanced: '高级设置',
     },
     identityChange: {
       title: '更改账号的识别方式？',
@@ -480,6 +421,66 @@ const zhCN: AuthenticationResource = {
         '{{name}} 有 {{total}} 个已绑定账号。更改后，提供商可能以不同的标识识别这些人，他们可能无法再登录。',
       action: '仍然更改',
     },
+    actionsFor: '「{{name}}」的操作',
+    use: '启用「{{name}}」',
+    turnOn: '启用',
+    turnOff: '停用',
+    turnedOn: '已启用「{{name}}」',
+    turnedOff: '已停用「{{name}}」',
+    toggleFailed: '无法更改「{{name}}」，请重试。',
+    linkedAccounts: '已绑定账号',
+    usedByLabel: '引用来源',
+    usedBy: '被 {{names}} 使用',
+    inCode: '由应用代码在 {{path}} 中配置，此处仅供查看。',
+    notOnPage: '已启用，但你的登录页没有显示它。',
+    openSettings: '打开设置',
+    password: {
+      title: '邮箱与密码',
+      rules: '登录与密码',
+      registration: '注册与邀请',
+      recovery: '找回密码',
+      off: '目前无法使用密码登录、注册或找回账号。密码、用户名和这些设置都会保留。',
+      username: '用户名登录',
+      usernameHint: '关闭后只能用邮箱和密码登录',
+    },
+    commandLine: {
+      bearer: 'Bearer 令牌访问',
+      bearerHint: '命令行工具登录后凭此令牌调用接口。',
+    },
+    apiKeys: {
+      description:
+        '密钥在「API 密钥」页面创建和吊销。停用期间，已有密钥会保留，但不被接受。',
+      manage: '管理 API 密钥',
+    },
+    twoFactor: {
+      description:
+        '输完密码后再输入一次性验证码。不强制所有人使用，用户在「{{link}}」里自行绑定。',
+    },
+    activation: {
+      title: '激活「{{name}}」',
+      hint: '把这行内容交给你的开发智能体。应用重新部署后，即可在此添加这个类型。',
+    },
+    remove: {
+      title: '删除「{{name}}」？',
+      description: '删除后立即无法再用它登录，它的设置也会被删除。',
+      linked:
+        '删除后立即无法再用它登录，它的设置也会被删除。已绑定账号：{{total}} 个。',
+      action: '删除',
+      done: '已删除「{{name}}」',
+      failed: '无法删除「{{name}}」，请重试。',
+    },
+  },
+  twoFactorSignIn: {
+    title: '两步验证',
+    description: '请输入验证器 App 里显示的 6 位验证码。',
+    code: '验证码',
+    backupDescription: '请输入一个你保存的备用码，每个只能使用一次。',
+    backupCode: '备用码',
+    trust: '{{duration}}内信任此设备',
+    submit: '验证',
+    useBackup: '使用备用码',
+    useApp: '使用验证器 App',
+    back: '返回登录',
   },
   account: {
     title: '账号与安全',
@@ -514,6 +515,39 @@ const zhCN: AuthenticationResource = {
       revokeOthers: '同时退出其他设备',
       revokeOthersCount_one: '同时退出其他设备（{{count}} 个）',
       revokeOthersCount_other: '同时退出其他设备（{{count}} 个）',
+    },
+    twoFactor: {
+      title: '两步验证',
+      descriptionOn: '登录时，输完密码后还需要输入验证器 App 里的验证码。',
+      descriptionOff:
+        '登录时，输完密码后再输入验证器 App 里的验证码，即使密码泄露，别人也无法登录。',
+      noPassword: '你的账号没有设置密码，无需开启两步验证。',
+      setUp: '开启',
+      newCodes: '重新生成备用码',
+      turnOff: '关闭',
+      setUpTitle: '开启两步验证',
+      setUpDescription:
+        '请先在手机上安装验证器 App，例如 Google Authenticator、Microsoft Authenticator 或 1Password，然后输入密码继续。',
+      continue: '继续',
+      scan: '用验证器 App 扫描二维码，再输入 App 里显示的验证码。',
+      qrCode: '用于验证器 App 的二维码',
+      keyHint: '无法扫码？可以在 App 里手动输入密钥：',
+      key: '密钥',
+      code: '6 位验证码',
+      verify: '验证并开启',
+      codesTitle: '保存备用码',
+      codesDescription:
+        '手机不在身边时，每个备用码可以登录一次。备用码只在此时显示，请妥善保存。',
+      copyCodes: '复制备用码',
+      done: '我已保存',
+      newCodesTitle: '重新生成备用码？',
+      newCodesDescription: '现有的备用码会立即失效。请输入密码继续。',
+      createCodes: '重新生成',
+      turnOffTitle: '关闭两步验证？',
+      turnOffDescription:
+        '之后登录只需要密码，备用码也会失效。请输入密码继续。',
+      turnedOn: '两步验证已开启',
+      turnedOff: '两步验证已关闭',
     },
     devices: {
       title: '登录过的设备',

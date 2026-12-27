@@ -253,6 +253,17 @@ export function providersStatus(
     : 'incomplete';
 }
 
+/** The providers the application's code configures, which only the code can change. */
+function codeProviders(
+  providers: readonly ConfiguredProvider[],
+  managed: ReadonlySet<string> | undefined,
+): Pick<AuthenticationSignInMethod, 'codeProviders'> {
+  const own = providers
+    .filter(({ id }) => !managed?.has(id))
+    .map(({ id, name }) => ({ id, name }));
+  return own.length ? { codeProviders: own } : {};
+}
+
 function incompleteProviders(
   providers: readonly ConfiguredProvider[],
 ): Pick<AuthenticationSignInMethod, 'incompleteProviders'> {
@@ -493,6 +504,7 @@ export async function collectAuthenticationSettings(
       signInEntry: true,
       providers: oidcProviders.map((provider) => provider.id),
       ...incompleteProviders(oidcProviders),
+      ...codeProviders(oidcProviders, input.authenticators?.managedProviderIds),
       guide: 'sso',
     },
     {
@@ -518,6 +530,10 @@ export async function collectAuthenticationSettings(
       signInEntry: true,
       providers: socialProviders.map((provider) => provider.id),
       ...incompleteProviders(socialProviders),
+      ...codeProviders(
+        socialProviders,
+        input.authenticators?.managedProviderIds,
+      ),
       guide: 'social',
     },
     {
@@ -527,13 +543,16 @@ export async function collectAuthenticationSettings(
         'twoFactor.description',
         'Enter a one-time code after the password',
       ),
-      config: 'twoFactor()',
-      configNote: text('migration', 'Database migration'),
-      status: plugin('two-factor') ? 'enabled' : 'notConfigured',
+      config: pluginConfig('two-factor', 'two-factor'),
+      status: statusWith(
+        plugin('two-factor') ? 'enabled' : 'notConfigured',
+        authenticatorsOf('two-factor'),
+      ),
+      ...editedAuthenticator(authenticatorOf('two-factor')),
+      ...failedAuthenticators(authenticatorsOf('two-factor')),
       ...(plugin('two-factor') ? { origin: pluginOrigin('two-factor') } : {}),
       signInEntry: false,
       providers: [],
-      guide: 'twoFactor',
     },
     {
       id: 'passkey',
@@ -595,7 +614,8 @@ export async function collectAuthenticationSettings(
     registration: {
       selfSignUp: value(
         'auth.emailAndPassword.disableSignUp',
-        passwordSignIn && options.emailAndPassword?.disableSignUp !== true,
+        // As configured, so it reads the same while password sign-in, which `signInPage.signUp` counts in, is off.
+        options.emailAndPassword?.disableSignUp !== true,
       ),
       autoSignIn: value(
         'auth.emailAndPassword.autoSignIn',
@@ -619,6 +639,7 @@ export async function collectAuthenticationSettings(
         : null,
     },
     password: {
+      enabled: value('auth.emailAndPassword.enabled', passwordSignIn),
       minLength: value(
         'auth.emailAndPassword.minPasswordLength',
         context.password.config.minPasswordLength,

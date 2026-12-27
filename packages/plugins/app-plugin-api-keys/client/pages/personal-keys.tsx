@@ -1,5 +1,6 @@
+import { ListEmpty } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { KeyRoundIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
 import { PageContainer } from '#components/page-container';
@@ -12,6 +13,7 @@ import {
   ConfirmDialog,
   ErrorAlert,
   KeyExpiry,
+  KeyListError,
   KeyScopeSummary,
   LastUsed,
   RotatedKeyDialog,
@@ -32,6 +34,7 @@ export default function PersonalKeysPage(): ReactElement {
   const {
     state,
     keys,
+    reloading,
     mayCreate,
     reminders,
     reload,
@@ -64,16 +67,33 @@ export default function PersonalKeysPage(): ReactElement {
           ) : null
         }
       />
-      {state.error ? (
+      {state.error && keys ? (
         <ErrorAlert error={state.error} onRetry={reload} />
+      ) : null}
+      {state.error && !keys ? (
+        <KeyListError
+          error={state.error}
+          onRetry={reload}
+          retrying={reloading}
+        />
       ) : !keys || !state.meta ? (
         <div className='grid gap-2' aria-busy>
           <Skeleton className='h-14 w-full' />
           <Skeleton className='h-14 w-full' />
         </div>
+      ) : keys.length === 0 ? (
+        <ListEmpty
+          icon={<KeyRoundIcon />}
+          title={t('personal.empty')}
+          description={
+            mayCreate
+              ? t('personal.emptyHint')
+              : t('personal.emptyCannotCreate')
+          }
+        />
       ) : (
         <>
-          {!mayCreate && keys.length > 0 && (
+          {!mayCreate && (
             <p className='text-sm text-muted-foreground'>
               {t('personal.cannotCreate')}
             </p>
@@ -88,99 +108,87 @@ export default function PersonalKeysPage(): ReactElement {
                 {t('personal.count', { count: keys.length })}
               </span>
             </div>
-            {keys.length === 0 ? (
-              <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
-                {mayCreate
-                  ? t('personal.empty')
-                  : t('personal.emptyCannotCreate')}
-              </p>
-            ) : (
-              <div role='table' className='min-w-0'>
+            <div role='table' className='min-w-0'>
+              <div
+                role='row'
+                className='hidden gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem]'
+              >
+                <span role='columnheader'>{t('personal.columns.name')}</span>
+                <span role='columnheader'>{t('personal.columns.scope')}</span>
+                <span role='columnheader'>{t('personal.columns.expiry')}</span>
+                <span role='columnheader'>
+                  {t('personal.columns.lastUsed')}
+                </span>
+                <span role='columnheader' className='sr-only'>
+                  {t('personal.open')}
+                </span>
+              </div>
+              {keys.map((key) => (
                 <div
+                  key={key.id}
                   role='row'
-                  className='hidden gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem]'
+                  data-slot='api-key-row'
+                  className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem] md:items-center md:gap-3'
                 >
-                  <span role='columnheader'>{t('personal.columns.name')}</span>
-                  <span role='columnheader'>{t('personal.columns.scope')}</span>
-                  <span role='columnheader'>
-                    {t('personal.columns.expiry')}
-                  </span>
-                  <span role='columnheader'>
-                    {t('personal.columns.lastUsed')}
-                  </span>
-                  <span role='columnheader' className='sr-only'>
-                    {t('personal.open')}
-                  </span>
-                </div>
-                {keys.map((key) => (
-                  <div
-                    key={key.id}
-                    role='row'
-                    data-slot='api-key-row'
-                    className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem] md:items-center md:gap-3'
-                  >
-                    <div role='cell' className='min-w-0'>
-                      {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
-                      <Link
-                        to={encodeURIComponent(key.id)}
-                        data-slot='api-key-open'
-                        className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
-                      >
-                        <span className='font-medium break-words group-hover:underline'>
-                          {key.name}
-                        </span>
-                        <span className='text-xs text-muted-foreground'>
-                          <code className='font-mono'>{key.start ?? '—'}…</code>
-                          {' · '}
-                          {t('common.createdOn', {
-                            date: formatDate(key.createdAt, i18n.language),
-                          })}
-                        </span>
-                      </Link>
-                    </div>
-                    <div role='cell' className='min-w-0'>
-                      <KeyScopeSummary permissions={key.permissions ?? null} />
-                    </div>
-                    <KeyListCell label={t('personal.columns.expiry')}>
-                      {key.enabled ? (
-                        <KeyExpiry expiresAt={key.expiresAt} />
-                      ) : (
-                        <Badge variant='secondary'>
-                          {t('common.disabled')}
-                        </Badge>
-                      )}
-                    </KeyListCell>
-                    <KeyListCell label={t('personal.columns.lastUsed')}>
-                      <LastUsed value={key.lastUsedAt} />
-                    </KeyListCell>
-                    <div
-                      role='cell'
-                      className='flex flex-wrap gap-2 md:justify-end'
+                  <div role='cell' className='min-w-0'>
+                    {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
+                    <Link
+                      to={encodeURIComponent(key.id)}
+                      data-slot='api-key-open'
+                      className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
                     >
-                      {mayCreate && (
-                        <Button
-                          type='button'
-                          size='sm'
-                          variant='outline'
-                          onClick={() => setRotating(key)}
-                        >
-                          {t('personal.rotate')}
-                        </Button>
-                      )}
+                      <span className='font-medium break-words group-hover:underline'>
+                        {key.name}
+                      </span>
+                      <span className='text-xs text-muted-foreground'>
+                        <code className='font-mono'>{key.start ?? '—'}…</code>
+                        {' · '}
+                        {t('common.createdOn', {
+                          date: formatDate(key.createdAt, i18n.language),
+                        })}
+                      </span>
+                    </Link>
+                  </div>
+                  <div role='cell' className='min-w-0'>
+                    <KeyScopeSummary permissions={key.permissions ?? null} />
+                  </div>
+                  <KeyListCell label={t('personal.columns.expiry')}>
+                    {key.enabled ? (
+                      <KeyExpiry expiresAt={key.expiresAt} />
+                    ) : (
+                      <Badge variant='secondary'>{t('common.disabled')}</Badge>
+                    )}
+                  </KeyListCell>
+                  <KeyListCell label={t('personal.columns.lastUsed')}>
+                    <LastUsed value={key.lastUsedAt} />
+                  </KeyListCell>
+                  <div
+                    role='cell'
+                    className='flex flex-wrap gap-2 md:justify-end'
+                  >
+                    {mayCreate && (
                       <Button
                         type='button'
                         size='sm'
                         variant='outline'
-                        className='text-destructive'
-                        onClick={() => setRevoking(key)}
+                        onClick={() => setRotating(key)}
                       >
-                        {t('personal.revoke')}
+                        {t('personal.rotate')}
                       </Button>
-                    </div>
+                    )}
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      className='text-destructive'
+                      onClick={() => setRevoking(key)}
+                    >
+                      {t('personal.revoke')}
+                    </Button>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
           </section>
           {reminders.map((reminder) => (
             <Alert

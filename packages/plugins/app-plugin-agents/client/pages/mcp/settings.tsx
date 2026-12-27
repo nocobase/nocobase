@@ -3,7 +3,12 @@
  * Every module, business or system, is open unless unchecked (`excludedModules`); a change is a draft until saved,
  * which applies it at once through the configuration store.
  */
-import { ApiClientError, useUnsavedChanges } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListNoResults,
+  useUnsavedChanges,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenIcon,
@@ -27,7 +32,8 @@ import type {
   McpSettingsChange,
   McpSettingsView,
 } from '../../../shared/mcp.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   Accordion,
@@ -108,20 +114,15 @@ export function McpSettingsContent({
   const data = settings.data;
   // Kept here: the form is rebuilt when a save changes the revision, and the guide's "Enable MCP access now" saves.
   const [guideOpen, setGuideOpen] = useState(false);
-  if (settings.isPending)
-    return (
-      <Layout>
-        <AgListSkeleton rows={6} />
-      </Layout>
-    );
+  const failure = useFirstLoadFailure(settings);
   if (!data)
     return (
       <Layout>
-        <AgLoadError
-          title={t('mcp.loadFailed')}
-          error={settings.error}
-          onRetry={() => void settings.refetch()}
-        />
+        {failure ? (
+          <AgListError title={t('mcp.loadFailed')} failure={failure} />
+        ) : (
+          <AgListSkeleton rows={6} />
+        )}
       </Layout>
     );
   return (
@@ -446,40 +447,46 @@ function ModulesCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <InputGroup className='max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            data-testid='agents-mcp-module-search'
-            value={query}
-            placeholder={t('mcp.modules.search')}
-            aria-label={t('mcp.modules.search')}
-            onChange={(event) => search(event.target.value)}
-          />
-          {query ? (
-            <InputGroupAddon align='inline-end'>
-              {/* Clearing only empties the search: which modules are checked stays as it was. */}
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                aria-label={t('mcp.modules.clearSearch')}
-                onClick={() => search('')}
-              >
-                <XIcon aria-hidden />
-              </Button>
+        {modules.length === 0 ? null : (
+          <InputGroup className='max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+            <InputGroupInput
+              data-testid='agents-mcp-module-search'
+              value={query}
+              placeholder={t('mcp.modules.search')}
+              aria-label={t('mcp.modules.search')}
+              onChange={(event) => search(event.target.value)}
+            />
+            {query ? (
+              <InputGroupAddon align='inline-end'>
+                {/* Clearing only empties the search: which modules are checked stays as it was. */}
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={t('mcp.modules.clearSearch')}
+                  onClick={() => search('')}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+        )}
         {modules.length === 0 ? (
-          <p className='py-6 text-center text-sm text-muted-foreground'>
-            {t('mcp.modules.empty')}
-          </p>
+          <ListEmpty
+            density='inline'
+            title={t('mcp.modules.empty')}
+            description={t('mcp.modules.emptyHint')}
+          />
         ) : visible.length === 0 ? (
-          <p className='py-4 text-center text-sm text-muted-foreground'>
-            {t('mcp.modules.noMatch')}
-          </p>
+          <ListNoResults
+            density='inline'
+            description={t('mcp.modules.noMatch')}
+            onClear={() => search('')}
+          />
         ) : (
           <Accordion
             multiple

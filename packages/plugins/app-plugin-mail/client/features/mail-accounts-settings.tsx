@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import type { ReactNode } from 'react';
-import { useRealtimeRefresh } from '@nocobase/app-client';
+import { ListEmpty, ListError, useRealtimeRefresh } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
@@ -34,18 +34,9 @@ import { RefreshButton } from '../components/refresh-button.js';
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
 import { MailFormError } from '../components/mail-form-error.js';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '../components/ui/empty.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
-import { TabError } from '../components/mail-tab-error.js';
 import { useMailLeaveGuard } from '../hooks/use-mail-discard-confirm.js';
 import { PenLine } from 'lucide-react';
 import {
@@ -178,7 +169,8 @@ function useOwnAccounts(): {
     };
   }, [mail, t, version]);
   const reload = useCallback(() => {
-    setState((current) => ({ ...current, loading: true, error: undefined }));
+    // The failure stays shown until the retry settles.
+    setState((current) => ({ ...current, loading: true }));
     setVersion((current) => current + 1);
   }, []);
   return { ...state, reload };
@@ -194,36 +186,29 @@ function SignaturesTab({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const { accounts, loading, error: loadError, reload } = useOwnAccounts();
   const [error, setError] = useState<string>();
-  if (loadError) return <TabError message={loadError} onRetry={reload} />;
+  if (loadError)
+    return (
+      <ListError description={loadError} onRetry={reload} retrying={loading} />
+    );
   // Until the accounts are known the tab shows their shape, not an empty state that may be wrong.
   if (loading) return <SkeletonRows rows={3} />;
   if (accounts.length === 0)
     return (
-      <Card>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <PenLine aria-hidden='true' />
-            </EmptyMedia>
-            <EmptyTitle>
-              {t('settings.accounts.emptyTitle', {
-                defaultValue: 'No accounts connected',
-              })}
-            </EmptyTitle>
-            <EmptyDescription>
-              {t('personal.signaturesNeedAccount', {
-                defaultValue:
-                  'A signature belongs to a mail account. Connect an account first.',
-              })}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={onOpenAccounts} type='button' variant='outline'>
-              {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </Card>
+      <ListEmpty
+        action={
+          <Button onClick={onOpenAccounts} type='button' variant='outline'>
+            {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
+          </Button>
+        }
+        description={t('personal.signaturesNeedAccount', {
+          defaultValue:
+            'A signature belongs to a mail account. Connect an account first.',
+        })}
+        icon={<PenLine />}
+        title={t('settings.accounts.emptyTitle', {
+          defaultValue: 'No accounts connected',
+        })}
+      />
     );
   return (
     <div className='space-y-4'>
@@ -315,9 +300,9 @@ function ActivityTab(): ReactElement {
           refreshing={current.loading}
         />
       </div>
-      {current.error || actionError ? (
+      {actionError ? (
         <div className='border-b px-4 py-3'>
-          <MailFormError message={actionError ?? current.error} />
+          <MailFormError message={actionError} />
         </div>
       ) : null}
       {kind === 'sends' ? (
@@ -338,7 +323,9 @@ function ActivityTab(): ReactElement {
                 }
               : {}
           }
+          error={submissions.error}
           loading={submissions.loading}
+          onRetry={submissions.reload}
           submissions={submissions.items}
         />
       ) : (
@@ -351,7 +338,9 @@ function ActivityTab(): ReactElement {
             onCancel: (run: MailSyncRunView) =>
               act(run.id, () => mail.cancelSyncRun(run.id)),
           }}
+          error={runs.error}
           loading={runs.loading}
+          onRetry={runs.reload}
           runs={runs.items}
         />
       )}

@@ -317,7 +317,7 @@ const frFR: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Modèles',
     loading: 'Chargement des modèles…',
-    empty: "Aucun modèle pour l'instant.",
+    empty: "Aucun modèle pour l'instant",
     emptyHint: 'Créez-en un pour le réutiliser dans le composer.',
     new: 'Nouveau modèle',
     edit: 'Modifier le modèle',
@@ -338,7 +338,7 @@ const frFR: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiquettes',
     loading: 'Chargement des étiquettes…',
-    empty: "Pas encore d'étiquettes.",
+    empty: "Pas encore d'étiquettes",
     emptyHint: 'Créez-en un pour organiser les messages visuellement.',
     new: 'Nouvelle étiquette',
     edit: "Modifier l'étiquette",
@@ -507,7 +507,7 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Signatures de compte',
       list: 'Signature',
       loading: 'Chargement des signatures…',
-      empty: "Aucune signature pour l'instant.",
+      empty: "Aucune signature pour l'instant",
       emptyHint: 'Créez-en un pour un compte de messagerie connecté.',
       new: 'Nouvelle signature',
       edit: 'Modifier la signature',

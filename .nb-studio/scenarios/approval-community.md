@@ -259,6 +259,16 @@ function: Community approval management
     "title": "An applicant sees how the people of a step were found",
     "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not.",
     "permission": true
+  },
+  {
+    "key": "approvals.documents-no-match",
+    "title": "An approval manager opens Items when no approval is in progress",
+    "expected": "The page says there are none under the current tab and filters, which stay in place. With filters set, Clear filters under the message resets them; it never says that no approval was ever submitted while other tabs hold some."
+  },
+  {
+    "key": "approvals.flows-load-failed",
+    "title": "An approval manager opens Flows while they cannot be loaded",
+    "expected": "The page says the flows could not be loaded and offers Retry, without the guide for the first approval flow or a button to create one. After Retry succeeds the flows appear."
   }
 ]
 ```

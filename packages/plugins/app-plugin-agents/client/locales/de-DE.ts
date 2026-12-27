@@ -209,7 +209,9 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Agents konnten nicht geladen werden',
     loadMore: 'Mehr laden',
     emptyTitle: 'Noch keine Agents',
-    noneInFilter: 'Kein Agent hier.',
+    noneEnabled: 'Keine aktivierten Agents',
+    noneEnabledHint:
+      'Alle Agents sind deaktiviert. Wechseln Sie den Statusfilter, um sie zu sehen.',
     columns: {
       agent: 'Agent',
       goodAt: 'Gut darin',
@@ -874,7 +876,10 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Nutzung konnte nicht geladen werden',
     groupBy: 'Gruppieren nach',
     groupByValue: 'Gruppierung nach {{group}}',
-    empty: 'Keine Nutzung in diesem Zeitraum.',
+    empty: 'Keine Nutzung in diesem Zeitraum',
+    emptyHint:
+      'Wählen Sie einen längeren Zeitraum, um die frühere Nutzung zu sehen.',
+    noMatch: 'In diesem Zeitraum entspricht keine Nutzung den Filtern.',
     total: 'Insgesamt',
     noGroup: 'Keine',
     unknown: 'Unbekannt',
@@ -1166,10 +1171,10 @@ const deDE: LocaleResource<typeof enUS> = {
       resets: 'Setzt {{time}} zurück',
       near: 'Nahe an der Grenze',
       clear: 'Leeren',
-      clearMark: 'Markierung löschen',
-      confirmTitle: 'Kontingentmarkierung für {{target}} löschen?',
+      clearMark: 'Einträge löschen',
+      confirmTitle: 'Alte Kontingentdaten für {{target}} löschen?',
       confirm:
-        'Löschen Sie sie erst, wenn das Kontingent wiederhergestellt ist. {{target}} bekommt sofort wieder Arbeit; ist das Kontingent noch erschöpft, markiert der nächste Lauf es erneut.',
+        'Löschen Sie sie erst, wenn das Kontingent wiederhergestellt ist. {{target}} bekommt sofort wieder Arbeit, und der nächste Lauf meldet den tatsächlichen Verbrauch erneut.',
       observed: 'Zuletzt gemeldet {{time}}',
       usedPercent: '{{percent}}% verwendet',
       noUsage: 'Noch keine Kontingentdaten',
@@ -2766,7 +2771,9 @@ const deDE: LocaleResource<typeof enUS> = {
         'Wenden Sie sich an die Administration, um eine Laufzeitumgebung hinzuzufügen.',
       add: 'Laufzeitumgebung hinzufügen',
       shared: 'Mit dem Team geteilt',
-      none: 'Sie haben noch keine Laufzeitumgebung hinzugefügt.',
+      none: 'Sie haben noch keine Laufzeitumgebung hinzugefügt',
+      noneHint:
+        'Fügen Sie eine Laufzeitumgebung hinzu, damit Agents auf Ihrem eigenen Gerät arbeiten.',
       loadFailed: 'Ihre Laufzeitumgebungen konnten nicht geladen werden',
       status: {
         online: 'Online',
@@ -2789,7 +2796,9 @@ const deDE: LocaleResource<typeof enUS> = {
       unknownAgent: 'Gelöschter Agent',
       unpriced:
         'Die geschätzten Kosten umfassen {{priced}} von {{total}} Läufen; die übrigen nutzten Modelle ohne Preis.',
-      none: 'Sie hatten in den letzten 30 Tagen keine Läufe.',
+      none: 'Sie hatten in den letzten 30 Tagen keine Läufe',
+      noneHint:
+        'Hier erscheint die Nutzung Ihrer Läufe, sobald Sie mit einem Agent arbeiten.',
       loadFailed: 'Ihr Verbrauch konnte nicht geladen werden',
     },
   },
@@ -2921,7 +2930,9 @@ const deDE: LocaleResource<typeof enUS> = {
       viewActions: 'Aktionen anzeigen',
       hideActions: 'Aktionen ausblenden',
       noMatch: 'Kein passendes Modul gefunden.',
-      empty: 'Noch bietet kein Modul Aktionen an.',
+      empty: 'Noch bietet kein Modul Aktionen an',
+      emptyHint:
+        'Module erscheinen hier, sobald ein installiertes Plugin Aktionen anbietet.',
       read: 'LESEN',
       write: 'SCHREIBEN',
     },
@@ -3054,7 +3065,9 @@ const deDE: LocaleResource<typeof enUS> = {
       viewCommands: 'Befehle anzeigen',
       hideCommands: 'Befehle ausblenden',
       noMatch: 'Kein passendes Modul und kein passender Befehl gefunden.',
-      empty: 'Noch bietet kein Modul CLI-Befehle an.',
+      empty: 'Noch bietet kein Modul CLI-Befehle an',
+      emptyHint:
+        'Module erscheinen hier, sobald ein installiertes Plugin CLI-Befehle anbietet.',
       read: 'LESEN',
       write: 'SCHREIBEN',
     },

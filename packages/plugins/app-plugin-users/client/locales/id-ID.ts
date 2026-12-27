@@ -52,11 +52,8 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
     signIn: 'Masuk',
-    empty: 'Belum ada data',
-    noResults: 'Tidak ada hasil',
     forbidden: 'Akses ditolak',
     unauthenticated: 'Sesi berakhir',
-    failed: 'Tidak dapat memuat daftar',
   },
   pendingFeedback: {
     longWait:
@@ -71,6 +68,8 @@ const idID: LocaleResource<typeof enUS> = {
     refreshing: 'Menyegarkan',
   },
   management: {
+    noMatch: 'Tidak ada pengguna yang cocok dengan pencarian atau filter.',
+    loadFailed: 'Tidak dapat memuat pengguna',
     outcomeRetryRefused:
       'Percobaan ulang penyimpanan terakhir ditolak karena alasan di bawah, jadi masih belum diketahui apakah penyimpanan sebelumnya berhasil. Periksa daftar Pengguna terlebih dahulu. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengubah formulir dan menyimpannya lagi.',
     assignRoleRequired:
