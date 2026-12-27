@@ -306,7 +306,7 @@ test('validates strict bodies, refuses over 32 KiB after authorization and keeps
     ] as const) {
       const path = `/knowledge/indexingSettings${suffix}`;
       const response = await user.fetch(path, json(method, body));
-      expect(response.status, path).toBe(400);
+      expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({
         error: {
           reason: 'INVALID_INPUT',
