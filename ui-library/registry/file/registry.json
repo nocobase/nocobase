@@ -118,6 +118,11 @@
           "target": "client/extensions/nocobase-file-component-ui/locales/pt-BR.ts"
         },
         {
+          "path": "file-component-ui/locales/ru-RU.ts",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-file-component-ui/locales/ru-RU.ts"
+        },
+        {
           "path": "file-component-ui/locales/vi-VN.ts",
           "type": "registry:component",
           "target": "client/extensions/nocobase-file-component-ui/locales/vi-VN.ts"
