@@ -3349,43 +3349,50 @@ describe('plugin steps and drafts', () => {
     },
   );
 
-  it('names the plugin step that returned a document and what it came to', async () => {
-    const base = document();
-    await pages(
-      {
-        nodeTypes: [
-          {
-            ...linked,
-            step: () => 'Order rejected',
-          },
-        ],
-      },
-      (call) =>
-        call.path.endsWith('/documents/7')
-          ? {
-              data: document({
-                status: 'returned',
-                myTasks: [],
-                run: {
-                  ...base.run!,
-                  nodes: [
-                    {
-                      key: 'seal',
-                      name: 'Seal',
-                      type: 'linked',
-                      status: 'done',
-                      tasks: [],
-                    },
-                  ],
-                },
-              }),
-            }
-          : { data: [], meta: {} },
-    );
-    expect(
-      await screen.findByText(/Seal returned it: Order rejected/),
-    ).toBeInTheDocument();
-  });
+  it.each([
+    ['what it came to', undefined, 'Order rejected'],
+    ['its reason', 'Wrong supplier', 'Wrong supplier'],
+  ])(
+    'names the plugin step that returned a document and %s',
+    async (_, reason, said) => {
+      const base = document();
+      await pages(
+        {
+          nodeTypes: [
+            {
+              ...linked,
+              step: () => 'Order rejected',
+              returnReason: () => reason,
+            },
+          ],
+        },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? {
+                data: document({
+                  status: 'returned',
+                  myTasks: [],
+                  run: {
+                    ...base.run!,
+                    nodes: [
+                      {
+                        key: 'seal',
+                        name: 'Seal',
+                        type: 'linked',
+                        status: 'done',
+                        tasks: [],
+                      },
+                    ],
+                  },
+                }),
+              }
+            : { data: [], meta: {} },
+      );
+      expect(
+        await screen.findByText(new RegExp('Seal returned it: ' + said)),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('shows the latest visit of a plugin step the round went through twice', async () => {
     const base = document();
@@ -3402,6 +3409,7 @@ describe('plugin steps and drafts', () => {
       status: 'done',
       tasks: [{ ...task(), status: 'returned', comment: 'Seal again' }],
     };
+    // Events 1 and 2 are of the first visit, 3 and 4 of the second.
     const event = (id: string, outcome?: string) => ({
       id,
       runId: base.run!.id,
@@ -3409,7 +3417,12 @@ describe('plugin steps and drafts', () => {
       action: 'extension',
       nodeKey: 'seal',
       nodeName: 'Seal',
-      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      data: {
+        nodeType: 'linked',
+        nodeRunId: Number(id) < 3 ? '1' : '2',
+        ...(outcome ? { outcome } : {}),
+      },
+      pluginView: Number(id) < 3 ? 'Child 1' : 'Child 2',
       at: `2026-12-01T00:00:0${id}Z`,
     });
     const firstVisit = [event('1'), event('2', 'approved')];
@@ -3437,14 +3450,13 @@ describe('plugin steps and drafts', () => {
         nodeTypes: [
           {
             ...linked,
-            timelineRow: ({ event: recorded, node }) =>
-              recorded && node?.status === 'active'
+            timelineRow: ({ event: recorded, node, view, last }) =>
+              recorded && (!last || node?.status === 'active')
                 ? null
                 : {
                     sub: (
                       <i>
-                        Row {recorded?.id ?? 'waiting'}:{' '}
-                        {String(node?.pluginView ?? 'none')}
+                        Row {recorded?.id ?? 'waiting'}: {String(view)}
                       </i>
                     ),
                   },
@@ -3461,19 +3473,17 @@ describe('plugin steps and drafts', () => {
       );
     };
     fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
-    // Waiting again: the arrival is left to the waiting row, and neither shows the first visit.
+    // Waiting again: the arrival is left to the waiting row, and the first visit keeps its own child.
     await waitFor(() =>
-      expect(rows()).toEqual([
-        'Row 1: none',
-        'Row 2: none',
-        'Row waiting: Child 2',
-      ]),
+      expect(rows()).toEqual(['Row 2: Child 1', 'Row waiting: Child 2']),
     );
     await reload({
       nodes: [seal('done', 'Child 1'), lead, seal('done', 'Child 2')],
       events: [...firstVisit, event('3'), event('4', 'approved')],
     });
-    await waitFor(() => expect(rows().at(-1)).toBe('Row 4: Child 2'));
+    await waitFor(() =>
+      expect(rows()).toEqual(['Row 2: Child 1', 'Row 4: Child 2']),
+    );
     // Back at an earlier step, with the plugin step ahead again: its last result stays its own.
     await reload({
       nodes: [
@@ -3483,9 +3493,7 @@ describe('plugin steps and drafts', () => {
       ],
       events: firstVisit,
     });
-    await waitFor(() =>
-      expect(rows()).toEqual(['Row 1: none', 'Row 2: Child 1']),
-    );
+    await waitFor(() => expect(rows()).toEqual(['Row 2: Child 1']));
   });
 
   it.each([

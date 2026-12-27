@@ -20,7 +20,7 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
 import { recipientSummary, settlementLabel } from '../lib/flow-describe.js';
-import type { FlowDescriber } from '../extensions/slots.js';
+import { useApprovalSlots, type FlowDescriber } from '../extensions/slots.js';
 import { useFlowDescribers } from '../hooks/use-flow-describers.js';
 import { TypeChip } from '../components/flow-diagram/node-visuals.js';
 import type { FlowRoleMembers } from '../components/flow-diagram/flow-diagram.js';
@@ -136,6 +136,7 @@ export function FlowListView({
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const flowDescribers = useFlowDescribers(fieldTitle);
+  const { nodeTypes } = useApprovalSlots();
   const mobile = useIsMobile();
   const members = useCallback(
     (key: string) => roleMembers?.(key),
@@ -145,8 +146,8 @@ export function FlowListView({
   const [filter, setFilter] = useState<'all' | 'missing'>('all');
 
   const steps = useMemo(
-    () => (flow ? peopleSteps(t, flow, env, text) : []),
-    [flow, t, env, text],
+    () => (flow ? peopleSteps(t, flow, env, text, nodeTypes) : []),
+    [flow, t, env, text, nodeTypes],
   );
   const states = useMemo(
     () => new Map(steps.map((step) => [step.key, peopleState(step, members)])),

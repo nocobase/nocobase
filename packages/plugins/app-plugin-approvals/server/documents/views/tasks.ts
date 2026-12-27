@@ -370,6 +370,8 @@ export async function counts(
         ),
       );
   }
+  for (const count of ctx.options.extensions?.counts ?? [])
+    Object.assign(badges, await count(db, viewer));
   return { pending, toRevise, ccUnread, ...badges };
 }
 
