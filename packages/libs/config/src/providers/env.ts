@@ -85,6 +85,25 @@ export function envInteger(
   };
 }
 
+export function envNumber(
+  path: string,
+  metadata: EnvironmentMetadata = {},
+): EnvironmentMapping {
+  return {
+    ...metadata,
+    path,
+    type: 'number',
+    parse(value: string): number {
+      const trimmed = value.trim();
+      const parsed = Number(trimmed);
+      if (trimmed === '' || !Number.isFinite(parsed)) {
+        throw new Error(`Expected a finite number, received "${value}".`);
+      }
+      return parsed;
+    },
+  };
+}
+
 export function envBoolean(
   path: string,
   metadata: EnvironmentMetadata = {},

@@ -22,6 +22,7 @@ import {
   defineClientPlugins,
   defineClientReactProviders,
   resolveAppClientContributions,
+  resolveClientPluginConfigs,
   type AppClientContributionSource,
   type AppClientLocales,
   type AppClientPlugins,
@@ -334,6 +335,17 @@ export async function resolveAppRuntime(
     ),
     validate: definition.validate,
   };
+  const pluginConfigs = resolveClientPluginConfigs(definition.plugins.plugins);
+  if (pluginConfigs.size > 0) {
+    runtime.config.mergeDefaults(
+      Object.fromEntries(
+        [...pluginConfigs.entries()].map(([section, factory]) => [
+          section,
+          factory(runtime),
+        ]),
+      ),
+    );
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
   }
