@@ -24,7 +24,7 @@ import {
 } from '@nocobase/app-testing/client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactElement } from 'react';
 import {
   Route,
   Routes,
@@ -34,7 +34,10 @@ import {
 
 import { expect } from 'vitest';
 
-import { defineClientPlugin } from '@nocobase/app-client/plugins';
+import {
+  defineClientPlugin,
+  type AppClientPluginRegistration,
+} from '@nocobase/app-client/plugins';
 import {
   ServiceProvider,
   type ServiceContainer,
@@ -58,6 +61,7 @@ import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
 import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
 import JobTitlesPage from '../../client/pages/job-titles/index.js';
+import { JobTitlesView, MembersView } from '../../client/page-kit.js';
 import { HistoryProbe } from './history-probe.js';
 
 export const MEMBERS = '/settings/department/members';
@@ -194,6 +198,12 @@ export interface RenderOptions {
    * `departmentPageChildren('members')` as the route's children.
    */
   readonly embedded?: boolean;
+  /** Mount the pages' content alone, as a host with a header of its own does. */
+  readonly frameless?: boolean;
+  /** Other plugins of the application. */
+  readonly plugins?: readonly AppClientPluginRegistration[];
+  /** Renders the pages inside a host's own elements, such as a workspace provider. */
+  readonly wrap?: (pages: ReactElement) => ReactElement;
 }
 
 /** A plugin adding `actions` to the member list, as Enterprise adds its import. */
@@ -306,6 +316,9 @@ export async function renderDepartmentPage(
     membersPath = MEMBERS,
     memberListActions = [],
     embedded = false,
+    frameless = false,
+    plugins = [],
+    wrap = (pages) => pages,
   }: RenderOptions = {},
 ) {
   const calls: ApiCall[] = [];
@@ -321,42 +334,50 @@ export async function renderDepartmentPage(
           type = nextType;
         }}
       />
-      <Routes>
-        {embedded ? (
+      {wrap(
+        <Routes>
+          {embedded ? (
+            <Route
+              path={membersPath}
+              element={
+                <Suspense fallback={null}>
+                  <DepartmentMembersPage />
+                </Suspense>
+              }
+            >
+              {EMBEDDED_CHILDREN}
+            </Route>
+          ) : (
+            <Route
+              path={membersPath}
+              element={frameless ? <MembersView /> : <MembersPage />}
+            >
+              <Route path='departments/new' element={<DepartmentForm />} />
+              <Route
+                path='departments/:departmentId'
+                element={<DepartmentForm />}
+              />
+              <Route
+                path='departments/:departmentId/remove'
+                element={<RemoveDepartment />}
+              />
+              <Route path='add' element={<AddMembers />} />
+              <Route path='users/:userId' element={<MemberEditor />} />
+              <Route path='actions/:actionKey' element={<ActionPanel />} />
+            </Route>
+          )}
           <Route
-            path={membersPath}
-            element={
-              <Suspense fallback={null}>
-                <DepartmentMembersPage />
-              </Suspense>
-            }
+            path={JOB_TITLES}
+            element={frameless ? <JobTitlesView /> : <JobTitlesPage />}
           >
-            {EMBEDDED_CHILDREN}
+            <Route path='new' element={<JobTitleForm />} />
+            <Route path=':jobTitleId' element={<JobTitleForm />} />
           </Route>
-        ) : (
-          <Route path={membersPath} element={<MembersPage />}>
-            <Route path='departments/new' element={<DepartmentForm />} />
-            <Route
-              path='departments/:departmentId'
-              element={<DepartmentForm />}
-            />
-            <Route
-              path='departments/:departmentId/remove'
-              element={<RemoveDepartment />}
-            />
-            <Route path='add' element={<AddMembers />} />
-            <Route path='users/:userId' element={<MemberEditor />} />
-            <Route path='actions/:actionKey' element={<ActionPanel />} />
-          </Route>
-        )}
-        <Route path={JOB_TITLES} element={<JobTitlesPage />}>
-          <Route path='new' element={<JobTitleForm />} />
-          <Route path=':jobTitleId' element={<JobTitleForm />} />
-        </Route>
-      </Routes>
+        </Routes>,
+      )}
     </>,
     {
-      plugins: [department(), memberActions(memberListActions)()],
+      plugins: [department(), memberActions(memberListActions)(), ...plugins],
       namespace: '@nocobase/app-plugin-department',
       route,
       services,

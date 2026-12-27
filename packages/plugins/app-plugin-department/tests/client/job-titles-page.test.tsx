@@ -54,6 +54,40 @@ function stubViewport(initiallyPhone: boolean) {
 }
 
 describe('Job titles', () => {
+  it.each([
+    { frameless: false, width: 1440 },
+    { frameless: true, width: 1440 },
+    { frameless: false, width: 390 },
+    { frameless: true, width: 390 },
+  ])(
+    'offers one add action in the list toolbar at $width px (frameless: $frameless)',
+    async ({ frameless, width }) => {
+      stubViewport(width < 640);
+      try {
+        await renderDepartmentPage(JOB_TITLES, { frameless });
+        const add = await screen.findByRole('button', {
+          name: 'Add job title',
+        });
+        expect(add.closest('[data-slot="data-table-toolbar"]')).not.toBeNull();
+        expect(add.closest('header')).toBeNull();
+        await userEvent.click(add);
+        await screen.findByRole('dialog', {
+          name: 'Add job title',
+        });
+        await waitFor(() =>
+          expect(screen.getByRole('dialog')).toContainElement(
+            document.activeElement as HTMLElement,
+          ),
+        );
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(add).toHaveFocus());
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('searches, filters by status and counts departments on a wide screen, and clears a condition without matches', async () => {
     const directory = new DirectoryDouble(demoSeed());
     await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`, { directory });
@@ -153,7 +187,9 @@ describe('Job titles', () => {
         name: 'Search job titles',
       }) as HTMLInputElement;
     try {
-      await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`);
+      const { history } = await renderDepartmentPage(
+        `${JOB_TITLES}?pageSize=50`,
+      );
       await userEvent.type(
         await screen.findByRole('searchbox', { name: 'Search job titles' }),
         'Nonexistent ABC',
@@ -168,6 +204,20 @@ describe('Job titles', () => {
       );
       expect(await rowOf('Department Manager')).toBeTruthy();
       expect(searchBox().value).toBe('');
+
+      // The phone's Sort menu clears a sort set there.
+      setPhone(true);
+      await userEvent.click(screen.getByRole('button', { name: 'Sort' }));
+      const choose = async (name: RegExp | string) =>
+        userEvent.click(await screen.findByRole('menuitemradio', { name }));
+      const sorted = () =>
+        new URLSearchParams(history.path().split('?')[1]).get('orderBy');
+      await choose(/^Job title.*Desc$/);
+      await waitFor(() => expect(sorted()).toBe('name desc'));
+      await choose('Default order');
+      await waitFor(() => expect(sorted()).toBeNull());
+      await userEvent.keyboard('{Escape}');
+      setPhone(false);
 
       // Wide to phone: the status filter and the search stay shown and clear the same way.
       await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));
@@ -563,9 +613,9 @@ describe('Job titles', () => {
       await screen.findByText('No job titles yet');
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryByLabelText('Search job titles')).toBeNull();
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Add job title' }),
-      );
+      const add = screen.getByRole('button', { name: 'Add job title' });
+      expect(add.closest('header')).toBeNull();
+      await userEvent.click(add);
       const name = await screen.findByRole('textbox', { name: /Job title/ });
       await userEvent.type(name, 'Treasurer');
       await userEvent.click(

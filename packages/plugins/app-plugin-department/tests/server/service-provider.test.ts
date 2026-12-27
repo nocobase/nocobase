@@ -1,3 +1,8 @@
+import {
+  checkDirectory,
+  departmentOperations as ops,
+} from '../../server/directory-operations/index.js';
+import type { DirectoryDraft } from '../../server/tokens.js';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { it, expect, vi } from 'vitest';
 import { z } from 'zod';
@@ -66,4 +71,53 @@ it('distinguishes new typed edges from an existing cycle and permits repairs', a
   const after = new Map(before).set('direct', new Map([['a', ['b']]]));
   expect(findCycle(before, after)).toEqual(['a', 'b', 'a']);
   expect(findCycle(after, before)).toBeUndefined();
+});
+
+it('a transfer only carries a disabled title to that exact assignment', () => {
+  const before: DirectoryDraft = {
+    departments: new Map(),
+    assignments: new Map(),
+    superiorEdges: new Map(),
+    jobTitles: new Map(),
+  };
+  for (const id of ['one', 'two', 'three'])
+    ops.createDepartment(before, id, { name: id, parentId: null });
+  before.jobTitles.set('inactive', { name: 'Inactive', enabled: false });
+  const member = { userId: 'person', jobTitleId: 'inactive', isLeader: false };
+  ops.addMembers(before, 'one', { members: [member] });
+  const draft = structuredClone(before);
+  ops.removeDepartment(draft, 'one', {
+    members: new Map([['person', { departmentId: 'two' }]]),
+    records: { mode: 'archive' },
+  });
+  ops.addMembers(draft, 'three', { members: [member] });
+  expect(checkDirectory(before, draft)).toMatchObject([
+    { reason: 'JOB_TITLE_DISABLED', ids: ['person', 'three'] },
+  ]);
+  draft.carriedAssignments?.push({ ...member, departmentId: 'three' });
+  expect(checkDirectory(before, draft)).toEqual([]);
+});
+
+it('reports independent reporting loops without changing either draft', () => {
+  const before: DirectoryDraft = {
+    departments: new Map(),
+    assignments: new Map(),
+    superiorEdges: new Map(),
+    jobTitles: new Map(),
+  };
+  const after = structuredClone(before);
+  after.superiorEdges.set(
+    'manager',
+    new Map([
+      ['a', ['b']],
+      ['b', ['a']],
+      ['c', ['c']],
+    ]),
+  );
+  after.jobTitles.set('job', { name: ' Job ', enabled: true });
+  expect(checkDirectory(before, after).map((p) => p.ids)).toEqual([
+    ['a', 'b', 'a'],
+    ['c', 'c'],
+  ]);
+  expect(after.jobTitles.get('job')?.name).toBe(' Job ');
 });

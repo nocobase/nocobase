@@ -10,6 +10,10 @@ import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
 import { Switch } from '../../components/ui/switch.js';
+import {
+  useDepartmentWorkspace,
+  useEditorSession,
+} from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
@@ -19,8 +23,9 @@ import {
   type JobTitle,
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter } from '../members/shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from '../members/shared.js';
 import {
   holdersText,
   useJobTitleActions,
@@ -53,17 +58,22 @@ export function JobTitleForm(): ReactElement {
   const api = useDepartmentApi();
   const context = useJobTitlesContext();
   const known = context.rows.find((jobTitle) => jobTitle.id === jobTitleId);
+  const [opened, setOpened] = useState<JobTitle>();
   const loaded = useLoad(
     () => findJobTitle(api, jobTitleId!),
     `jobTitle#${jobTitleId}`,
     {
-      enabled: !!jobTitleId && !known,
+      enabled: !!jobTitleId && !known && opened?.id !== jobTitleId,
     },
   );
   const access = useDepartmentAccess();
   if (!jobTitleId && !access.loading)
     return <JobTitleEditor key='$new' manage={access.manage} />;
-  const jobTitle = known ?? loaded.data;
+  // The dialog edits the job title it opened with: a list read again behind it neither replaces the values the form
+  // compares against nor closes the form when the job title moved to another page.
+  const current = opened?.id === jobTitleId ? opened : undefined;
+  const jobTitle = current ?? known ?? loaded.data;
+  if (jobTitle && !current) setOpened(jobTitle);
   if (!jobTitle || access.loading)
     return (
       <RouteDialog
@@ -107,7 +117,16 @@ function JobTitleEditor({
   const location = useLocation();
   const mobile = useIsMobile();
   const context = useJobTitlesContext();
+  const { editors } = useDepartmentWorkspace();
   const readOnly = !manage;
+  const session = useEditorSession(
+    jobTitle && {
+      kind: 'jobTitle',
+      id: jobTitle.id,
+      mode: 'edit',
+      data: jobTitle,
+    },
+  );
   const actions = useJobTitleActions(context.reload);
   const disabling = useConfirm();
   const [name, setName] = useState(jobTitle?.name ?? '');
@@ -139,16 +158,25 @@ function JobTitleEditor({
           !(await actionsConfirm())
         )
           return;
-        await api.updateJobTitle(jobTitle.id, {
+        const input = {
           ...(trimmed !== jobTitle.name ? { name: trimmed } : {}),
           ...(enabled !== jobTitle.enabled ? { enabled } : {}),
+        };
+        const result = await submitEditor(session, input, () =>
+          api.updateJobTitle(jobTitle.id, input),
+        );
+        if (result.status === 'open') return;
+        toaster.show({
+          type: 'success',
+          title: result.message ?? t('common.saved'),
         });
-        toaster.show({ type: 'success', title: t('common.saved') });
       } else {
         await api.createJobTitle(trimmed);
         toaster.show({
           type: 'success',
-          title: t('jobTitle.added', { name: trimmed }),
+          title:
+            editors?.addedMessage?.('jobTitle') ??
+            t('jobTitle.added', { name: trimmed }),
         });
       }
       context.reload();
@@ -192,6 +220,7 @@ function JobTitleEditor({
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-4'>
         <div className='space-y-2'>
           <Label htmlFor='job-title-name' required>

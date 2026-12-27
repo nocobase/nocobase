@@ -45,6 +45,7 @@ const zhTW: DepartmentClientResource = {
     sort: '排序',
     sortAscending: '升冪',
     sortBy: '排序方式',
+    sortDefault: '預設排序',
     sortDescending: '降冪',
   },
   listFeedback: {

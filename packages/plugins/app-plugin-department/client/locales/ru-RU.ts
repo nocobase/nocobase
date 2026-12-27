@@ -40,6 +40,7 @@ const ruRU: DepartmentClientResource = {
     sort: 'Сортировка',
     sortAscending: 'По возрастанию',
     sortBy: 'Сортировать по',
+    sortDefault: 'Порядок по умолчанию',
     sortDescending: 'По убыванию',
   },
   listFeedback: {

@@ -9,6 +9,10 @@ import { DepartmentField, PeopleField } from '../../components/fields.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
+import {
+  useDepartmentWorkspace,
+  useEditorSession,
+} from '../../hooks/use-department-workspace.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
   useDepartmentApi,
@@ -18,9 +22,10 @@ import {
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { nameProblem } from '../../lib/validation.js';
-import { rememberPersonNames } from '../../lib/person-names.js';
+import { submitEditor } from '../../lib/workspace.js';
+import { usePersonNameStore } from '../../lib/person-names.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter } from './shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 /**
@@ -41,10 +46,11 @@ function DepartmentFormContent({
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
+  const people = usePersonNameStore();
   const detail = useLoad(
     async () => {
       const loaded = await api.department(id!);
-      rememberPersonNames(loaded.leaders);
+      people.remember(loaded.leaders);
       return loaded;
     },
     `department#${id}`,
@@ -80,7 +86,16 @@ function DepartmentEditor({
   const toaster = useToaster();
   const back = useBackToList();
   const context = useMembersContext();
+  const { editors } = useDepartmentWorkspace();
   const readOnly = !manage;
+  const session = useEditorSession(
+    detail && {
+      kind: 'department',
+      id: detail.id,
+      mode: 'edit',
+      data: detail,
+    },
+  );
   const tree = useLoad(() => api.tree(), 'form-tree', {
     enabled: !context.tree,
   });
@@ -135,14 +150,21 @@ function DepartmentEditor({
     setPending(true);
     try {
       if (detail) {
-        await api.updateDepartment(detail.id, {
+        const input = {
           ...(name.trim() !== detail.name ? { name: name.trim() } : {}),
           ...(parentId !== detail.parentId ? { parentId } : {}),
           ...(leaderIds.join() !== initial.leaderIds.join()
             ? { leaderIds }
             : {}),
+        };
+        const result = await submitEditor(session, input, () =>
+          api.updateDepartment(detail.id, input),
+        );
+        if (result.status === 'open') return;
+        toaster.show({
+          type: 'success',
+          title: result.message ?? t('common.saved'),
         });
-        toaster.show({ type: 'success', title: t('common.saved') });
         context.reload();
         back();
       } else {
@@ -150,7 +172,11 @@ function DepartmentEditor({
           name: name.trim(),
           parentId,
         });
-        toaster.show({ type: 'success', title: t('toast.departmentAdded') });
+        toaster.show({
+          type: 'success',
+          title:
+            editors?.addedMessage?.('department') ?? t('toast.departmentAdded'),
+        });
         context.reload();
         back({
           department: created.id,
@@ -198,6 +224,7 @@ function DepartmentEditor({
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-5'>
         <div className='space-y-2'>
           <Label htmlFor='department-name' required>

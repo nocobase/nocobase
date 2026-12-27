@@ -46,6 +46,7 @@ const jaJP: DepartmentClientResource = {
     sort: '並べ替え',
     sortAscending: '昇順',
     sortBy: '並べ替えの基準',
+    sortDefault: '既定の並び順',
     sortDescending: '降順',
   },
   listFeedback: {

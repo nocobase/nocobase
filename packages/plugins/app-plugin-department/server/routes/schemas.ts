@@ -24,6 +24,7 @@ interface Requests {
   SearchDirectory: { q: string; limit: number };
   ListMembers: Page & {
     userId?: string;
+    search?: string;
     assignment?: 'assigned' | 'unassigned' | 'all';
     orderBy?: (typeof MEMBER_ORDERS)[number];
   };
@@ -171,6 +172,7 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
     ...paging,
     ...filter,
     userId: userId.optional(),
+    search,
     assignment: z
       .enum(['all', 'assigned', 'unassigned'])
       .optional()

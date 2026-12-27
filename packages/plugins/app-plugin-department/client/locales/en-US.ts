@@ -45,6 +45,7 @@ const pages = {
     sort: 'Sort',
     sortAscending: 'Asc',
     sortBy: 'Sort by',
+    sortDefault: 'Default order',
     sortDescending: 'Desc',
   },
   listFeedback: {

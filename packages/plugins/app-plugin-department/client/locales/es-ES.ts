@@ -46,6 +46,7 @@ const esES: DepartmentClientResource = {
     sort: 'Ordenar',
     sortAscending: 'Asc',
     sortBy: 'Ordenar por',
+    sortDefault: 'Orden predeterminado',
     sortDescending: 'Desc',
   },
   listFeedback: {

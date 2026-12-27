@@ -46,6 +46,7 @@ const ptBR: DepartmentClientResource = {
     sort: 'Ordenar',
     sortAscending: 'Cresc.',
     sortBy: 'Ordenar por',
+    sortDefault: 'Ordem padrão',
     sortDescending: 'Decr.',
   },
   listFeedback: {

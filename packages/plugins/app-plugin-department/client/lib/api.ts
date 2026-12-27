@@ -6,11 +6,14 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import {
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useMemo,
   useState,
 } from 'react';
+
+import { WorkspaceContext } from './workspace.js';
 
 export interface PersonRef {
   readonly id: string;
@@ -83,6 +86,8 @@ export interface MemberQuery {
   readonly includeDescendants?: boolean;
   readonly assignment?: AssignmentFilter;
   readonly userId?: string;
+  /** Part of a name or username. */
+  readonly search?: string;
   readonly orderBy?: MemberOrder;
   readonly page: number;
   readonly pageSize: number;
@@ -265,7 +270,13 @@ function query(
   );
 }
 
-export function createDepartmentApi(api: ApiClient): DepartmentApi {
+/**
+ * The management calls of the pages over `api`. A workspace whose source answers the same requests under another path
+ * passes a client that rewrites the path, and replaces the calls that work differently there.
+ */
+export function createDepartmentApi(
+  api: Pick<ApiClient, 'request'>,
+): DepartmentApi {
   const data = async <T>(
     request: Parameters<ApiClient['request']>[0],
   ): Promise<T> => (await api.request<{ data: T }>(request)).data;
@@ -284,6 +295,7 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
               : str(input.includeDescendants),
           assignment: input.assignment,
           userId: input.userId,
+          search: input.search || undefined,
           orderBy: input.orderBy,
           page: str(input.page),
           pageSize: str(input.pageSize),
@@ -362,9 +374,11 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
   };
 }
 
+/** The management calls of the pages: the nearest workspace's, or the application's HTTP API. */
 export function useDepartmentApi(): DepartmentApi {
+  const supplied = useContext(WorkspaceContext)?.api;
   const api = useApiClient();
-  return useMemo(() => createDepartmentApi(api), [api]);
+  return useMemo(() => supplied ?? createDepartmentApi(api), [supplied, api]);
 }
 
 export interface Loaded<T> {
@@ -378,12 +392,16 @@ export interface Loaded<T> {
 
 /**
  * Loads `load()` whenever `key` changes or `reload()` runs. An answer for an older key or an earlier reload is dropped,
- * so a fast click sequence never shows a stale list; while a reload runs the previous answer stays on screen.
+ * so a fast click sequence never shows a stale list; while a reload runs the previous answer stays on screen. Another
+ * `revision` reloads the same way.
  */
 export function useLoad<T>(
   load: () => Promise<T>,
   key: string,
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    revision,
+  }: { enabled?: boolean; revision?: string | number } = {},
 ): Loaded<T> {
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
@@ -393,7 +411,7 @@ export function useLoad<T>(
     readonly error?: unknown;
   }>({ token: '', key: '' });
   const fetchLatest = useEffectEvent(() => load());
-  const token = `${key}#${tick}`;
+  const token = `${key}#${tick}#${revision ?? ''}`;
   useEffect(() => {
     if (!enabled) return;
     let active = true;
