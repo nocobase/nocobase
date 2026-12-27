@@ -227,7 +227,6 @@ const displayLocale = z
 
 export const DocumentListQuery: z.ZodType<{
   locale?: string | undefined;
-  includePluginDrafts?: boolean | undefined;
   mine?: boolean | undefined;
   refKey?: string | undefined;
   status?: string | undefined;
@@ -239,10 +238,6 @@ export const DocumentListQuery: z.ZodType<{
   pageSize: number;
 }> = z.object({
   locale: displayLocale,
-  includePluginDrafts: booleanQuery.optional().meta({
-    description:
-      'With mine=true: `true` adds the drafts a plugin created for me to status=returned, `false` leaves them out of status=draft. Ignored with other statuses.',
-  }),
   mine: booleanQuery.optional().meta({
     description: '`true`: the documents the caller started, drafts included.',
   }),
@@ -755,6 +750,10 @@ export const TaskGroupSchema: z.ZodType<
     drafts: z.number().int().optional().meta({
       description:
         'Under `mine`: my own drafts, which `count` leaves out. Those a plugin sent me are in `alert`.',
+    }),
+    toSubmit: z.number().int().optional().meta({
+      description:
+        'Under `mine`: those of `alert` that are drafts a plugin sent me to submit. The rest of `alert` was returned.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsTaskGroup' });

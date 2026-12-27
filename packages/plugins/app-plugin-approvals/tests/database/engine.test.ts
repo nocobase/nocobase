@@ -406,29 +406,23 @@ describe('engine', () => {
     expect(await h.views.counts({ id: USERS.gm })).toMatchObject({
       toRevise: 0,
     });
-    const query = { mine: true, status: ['returned'], page: 1, pageSize: 10 };
-    expect((await h.views.documents(applicant, query)).data).toHaveLength(0);
-    expect(
+    // It waits among the drafts, never beside the returned documents.
+    const listed = async (status: string) =>
       (
         await h.views.documents(applicant, {
-          ...query,
-          includePluginDrafts: true,
+          mine: true,
+          status: [status],
+          page: 1,
+          pageSize: 10,
         })
-      ).data,
-    ).toMatchObject([{ id: documentId, status: 'draft', pluginDraft: true }]);
-    // It waits under Returned alone: neither the number nor the list of the applicant's own drafts has it.
-    const ownDrafts = async () =>
-      (
-        await h.views.documents(applicant, {
-          ...query,
-          status: ['draft'],
-          includePluginDrafts: false,
-        })
-      ).data.map((item) => item.id);
-    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
-      { count: 1, alert: 1, drafts: 0 },
+      ).data;
+    expect(await listed('returned')).toEqual([]);
+    expect(await listed('draft')).toMatchObject([
+      { id: documentId, status: 'draft', pluginDraft: true },
     ]);
-    expect(await ownDrafts()).toEqual([]);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0, toSubmit: 1 },
+    ]);
     // Other data in the extension column does not make a draft a plugin's.
     const documents = h.testDatabase.connection.repository(
       COLLECTIONS.documents,
@@ -442,17 +436,11 @@ describe('engine', () => {
     });
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
     expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
-      { count: 0, alert: 0, drafts: 1 },
+      { count: 0, alert: 0, drafts: 1, toSubmit: 0 },
     ]);
-    expect(await ownDrafts()).toEqual([documentId]);
-    expect(
-      (
-        await h.views.documents(applicant, {
-          ...query,
-          includePluginDrafts: true,
-        })
-      ).data,
-    ).toHaveLength(0);
+    const [own] = await listed('draft');
+    expect(own).toMatchObject({ id: documentId, status: 'draft' });
+    expect(own).not.toHaveProperty('pluginDraft');
     await documents.updateMany({
       filter: { id: documentId },
       values: { ext, pluginSource },
@@ -462,8 +450,20 @@ describe('engine', () => {
     ).rejects.toMatchObject({ code: 'NOT_PARTICIPANT' });
     await kernel.deleteDraft({ documentId, source: 'example' });
     expect(deleted).toEqual(['deleted']);
-    await h.submit((await draft()).documentId);
+    const submitted = (await draft()).documentId;
+    await h.submit(submitted);
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
+    // Once submitted, it is revised under Returned like any other request.
+    await h.engine.withdraw({
+      documentId: submitted,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    expect(await listed('draft')).toEqual([]);
+    expect(await listed('returned')).toMatchObject([{ id: submitted }]);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0, toSubmit: 0 },
+    ]);
   });
   it('removes inaccessible plugin drafts from both badge and task groups when a flow is deleted', async () => {
     await h.install(flowPackage({ nodes: [approve('fin')] }));

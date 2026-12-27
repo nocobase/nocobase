@@ -9,6 +9,8 @@ const TONE: Readonly<Record<string, string>> = {
   unread: 'bg-secondary border-transparent text-secondary-foreground',
   read: 'text-foreground',
   draft: 'bg-muted text-muted-foreground',
+  toSubmit:
+    'bg-(--status-warning-background) text-(--status-warning) border-transparent',
   running: 'bg-primary/10 text-primary border-transparent',
   returned:
     'bg-(--status-warning-background) text-(--status-warning) border-transparent',
@@ -21,7 +23,13 @@ const TONE: Readonly<Record<string, string>> = {
   terminated: 'bg-muted text-muted-foreground',
 };
 
-/** A document (`documentStatusKey`) or copy status, and nothing else: not the step it is at. */
+/** The labels that are not a document's own status. */
+const LIST_LABELS: readonly string[] = ['read', 'unread', 'toSubmit'];
+
+/**
+ * A document (`documentStatusKey`) or copy status, or `toSubmit` for a draft someone was asked to submit, and nothing
+ * else: not the step it is at.
+ */
 export function StatusBadge({
   status,
   className,
@@ -30,10 +38,9 @@ export function StatusBadge({
   className?: string;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const label =
-    status === 'read' || status === 'unread'
-      ? t(`center.list.${status}`)
-      : t(`center.status.${status}`, { defaultValue: status });
+  const label = LIST_LABELS.includes(status)
+    ? t(`center.list.${status}`)
+    : t(`center.status.${status}`, { defaultValue: status });
   return (
     <Badge
       variant='outline'

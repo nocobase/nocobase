@@ -13,7 +13,10 @@ import type { CenterBoxTab } from '../../extensions/slots.js';
 export interface BoxTotals {
   readonly count: number;
   readonly alert: number;
+  /** The viewer's own drafts, in neither `count` nor `alert`. */
   readonly drafts: number;
+  /** Those of `alert` that are drafts the viewer was asked to submit. */
+  readonly toSubmit: number;
 }
 
 export interface BoxFilter {
@@ -29,9 +32,9 @@ export interface BoxTab {
   /** A key of this plugin, unless the source is an extension's and names its own namespace. */
   readonly labelKey: string;
   readonly filter?: BoxFilter;
-  /** Draws the number in red. */
-  readonly alert?: boolean;
   readonly count?: (totals: BoxTotals) => number;
+  /** How many of `count` need the viewer first, drawn in red. */
+  readonly alert?: (totals: BoxTotals) => number;
 }
 
 const all: BoxTab = { value: 'all', labelKey: 'center.statusTabs.all' };
@@ -50,14 +53,15 @@ const TABS: Readonly<Record<string, readonly BoxTab[]>> = {
       value: 'returned',
       labelKey: 'center.statusTabs.returned',
       filter: { documents: 'returned' },
-      alert: true,
-      count: ({ alert }) => alert,
+      count: ({ alert, toSubmit }) => alert - toSubmit,
+      alert: ({ alert, toSubmit }) => alert - toSubmit,
     },
     {
       value: 'draft',
       labelKey: 'center.statusTabs.draft',
       filter: { documents: 'draft' },
-      count: ({ drafts }) => drafts,
+      count: ({ drafts, toSubmit }) => drafts + toSubmit,
+      alert: ({ toSubmit }) => toSubmit,
     },
     {
       value: 'closed',
@@ -100,17 +104,17 @@ export function boxTabs(
   extension?: readonly CenterBoxTab[],
 ): readonly BoxTab[] {
   if (TABS[box]) return TABS[box];
-  return (extension ?? []).map(({ value, labelKey, alert, count }) => ({
-    value,
-    labelKey,
-    ...(alert ? { alert } : {}),
-    ...(count
-      ? {
-          count: (totals: BoxTotals) =>
-            count === 'rest' ? totals.count - totals.alert : totals[count],
-        }
-      : {}),
-  }));
+  return (extension ?? []).map(({ value, labelKey, alert, count }) => {
+    if (!count) return { value, labelKey };
+    const number = (totals: BoxTotals): number =>
+      count === 'rest' ? totals.count - totals.alert : totals[count];
+    return {
+      value,
+      labelKey,
+      count: number,
+      ...(alert ? { alert: number } : {}),
+    };
+  });
 }
 
 export function boxTabOf(
@@ -136,12 +140,13 @@ export function totalsOf(
   box: string,
   approvalKey = '',
 ): BoxTotals {
-  const totals = { count: 0, alert: 0, drafts: 0 };
+  const totals = { count: 0, alert: 0, drafts: 0, toSubmit: 0 };
   for (const group of groupsOf(groups, box)) {
     if (approvalKey && group.approvalKey !== approvalKey) continue;
     totals.count += group.count;
     totals.alert += group.alert ?? 0;
     totals.drafts += group.drafts ?? 0;
+    totals.toSubmit += group.toSubmit ?? 0;
   }
   return totals;
 }
