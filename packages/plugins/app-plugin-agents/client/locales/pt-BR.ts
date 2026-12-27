@@ -892,6 +892,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     setPrices: 'Definir preços',
     chart: {
       title: 'Tendência diária',
+      loadFailed: 'Não foi possível carregar o gráfico',
       metric: 'Mostrar',
       cost: 'Custo',
       tokens: 'Fichas',

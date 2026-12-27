@@ -863,6 +863,7 @@ const viVN: LocaleResource<typeof enUS> = {
     setPrices: 'Thiết lập giá',
     chart: {
       title: 'Xu hướng hàng ngày',
+      loadFailed: 'Không thể tải biểu đồ',
       metric: 'Hiển thị',
       cost: 'Chi phí',
       tokens: 'Mã thông báo',

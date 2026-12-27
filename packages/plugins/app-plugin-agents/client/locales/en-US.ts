@@ -478,6 +478,7 @@ const pages = {
     setPrices: 'Set prices',
     chart: {
       title: 'Daily trend',
+      loadFailed: 'Unable to load the chart',
       metric: 'Show',
       cost: 'Cost',
       tokens: 'Tokens',

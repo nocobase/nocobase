@@ -32,7 +32,6 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type { AgentName } from '../../../shared/agents.js';
 import {
@@ -73,14 +72,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.js';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart.js';
+import type { ChartConfig } from '../../components/ui/chart.js';
 import {
   Select,
   SelectContent,
@@ -125,6 +117,7 @@ import {
   usageCsv,
   type ChartMetric,
 } from './model.js';
+import { ChartArea } from './chart-area.js';
 import { DateRangePicker } from './date-range-picker.js';
 import { LegacyChatUse, OtherModelUse } from './other-use.js';
 import { PricesPanel } from './prices/index.js';
@@ -618,7 +611,6 @@ function TrendChart({
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(`${day}T00:00:00Z`));
-  const stacked = chart.series.length > 1;
   return (
     <Card size='sm' className='min-w-0'>
       <CardHeader>
@@ -640,55 +632,16 @@ function TrendChart({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={config} className='aspect-auto h-48 w-full'>
-          <BarChart accessibilityLayer data={[...chart.points]}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey='day'
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={16}
-              tickFormatter={dayLabel}
+        <ChartArea className='h-48'>
+          {(charts) => (
+            <charts.TrendBars
+              chart={chart}
+              config={config}
+              format={format}
+              dayLabel={dayLabel}
             />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width='auto'
-              tickFormatter={format}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(label) =>
-                    typeof label === 'string' ? dayLabel(label) : label
-                  }
-                  formatter={(value, name) => (
-                    <span className='flex w-full justify-between gap-3'>
-                      <span className='text-muted-foreground'>
-                        {config[String(name)]?.label}
-                      </span>
-                      <span className='font-mono tabular-nums'>
-                        {format(Number(value))}
-                      </span>
-                    </span>
-                  )}
-                />
-              }
-            />
-            {stacked ? <ChartLegend content={<ChartLegendContent />} /> : null}
-            {chart.series.map((series, index) => (
-              <Bar
-                key={series.id}
-                dataKey={series.id}
-                stackId='day'
-                fill={`var(--color-${series.id})`}
-                radius={index === chart.series.length - 1 ? [3, 3, 0, 0] : 0}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
+          )}
+        </ChartArea>
       </CardContent>
     </Card>
   );

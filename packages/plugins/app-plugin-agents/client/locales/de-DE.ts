@@ -887,6 +887,7 @@ const deDE: LocaleResource<typeof enUS> = {
     setPrices: 'Preise festlegen',
     chart: {
       title: 'Tagestrend',
+      loadFailed: 'Das Diagramm konnte nicht geladen werden',
       metric: 'Anzeigen',
       cost: 'Kosten',
       tokens: 'Token',

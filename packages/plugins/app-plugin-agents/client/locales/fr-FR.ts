@@ -904,6 +904,7 @@ const frFR: LocaleResource<typeof enUS> = {
     setPrices: 'Définir les prix',
     chart: {
       title: 'Tendance quotidienne',
+      loadFailed: 'Impossible de charger le graphique',
       metric: 'Afficher',
       cost: 'Coût',
       tokens: 'Jetons',

@@ -6,7 +6,6 @@
  */
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type {
   ModelUsageReport,
@@ -21,12 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card.js';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart.js';
+import type { ChartConfig } from '../../components/ui/chart.js';
 import {
   Table,
   TableBody,
@@ -37,6 +31,7 @@ import {
   TableRow,
 } from '../../components/ui/table.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
+import { ChartArea } from './chart-area.js';
 import {
   chartCurrency,
   formatAmount,
@@ -136,45 +131,16 @@ function OtherUseChart({
           </TabsList>
         </Tabs>
       </div>
-      <ChartContainer config={config} className='aspect-auto h-32 w-full'>
-        <BarChart accessibilityLayer data={points}>
-          <CartesianGrid vertical={false} />
-          <XAxis
-            dataKey='day'
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={16}
-            tickFormatter={dayLabel}
+      <ChartArea className='h-32'>
+        {(charts) => (
+          <charts.OtherUseBars
+            points={points}
+            config={config}
+            format={format}
+            dayLabel={dayLabel}
           />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width='auto'
-            tickFormatter={format}
-          />
-          <ChartTooltip
-            cursor={false}
-            content={
-              <ChartTooltipContent
-                labelFormatter={(label) =>
-                  typeof label === 'string' ? dayLabel(label) : label
-                }
-                formatter={(value) => (
-                  <span className='font-mono tabular-nums'>
-                    {format(Number(value))}
-                  </span>
-                )}
-              />
-            }
-          />
-          <Bar
-            dataKey='value'
-            fill='var(--color-value)'
-            radius={[3, 3, 0, 0]}
-          />
-        </BarChart>
-      </ChartContainer>
+        )}
+      </ChartArea>
     </div>
   );
 }

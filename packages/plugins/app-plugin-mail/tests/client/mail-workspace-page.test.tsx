@@ -545,6 +545,46 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(compose).toBeDisabled();
   });
 
+  it.each(['mail', 'mailTeam', 'mailAccounts'])(
+    'restores the shared navigation when the %s page is retried after the Mail client could not be downloaded',
+    async (name) => {
+      const downloadFailure = new TypeError('Failed to fetch');
+      const loadPage = routeDefinition(name).componentLoader!;
+      vi.doMock('../../client/mail-client.js', () => {
+        throw downloadFailure;
+      });
+      try {
+        mail.listAccounts.mockRejectedValueOnce(downloadFailure);
+        mail.listProviders.mockRejectedValueOnce(downloadFailure);
+        mail.listLabels.mockRejectedValueOnce(downloadFailure);
+        await renderPage(
+          <MailWorkspaceProvider>
+            <MailRouteSidebar
+              closeMobile={() => undefined}
+              collapsed={false}
+              routeId={MAIL_ROUTE_ID}
+            />
+          </MailWorkspaceProvider>,
+          '/mailboxes',
+        );
+        await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledOnce());
+        await expect(loadPage()).rejects.toThrow();
+        expect(screen.queryByRole('button', { name: 'Compose' })).toBeNull();
+      } finally {
+        vi.doUnmock('../../client/mail-client.js');
+      }
+      // The page's Retry loads the page again; nothing else is pressed.
+      await act(async () => {
+        await loadPage();
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Compose' }),
+      ).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Starred' })).toBeVisible();
+      expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('offers no Compose without a connected account', async () => {
     mail.listAccounts.mockResolvedValue([]);
     const seen = vi.fn();
