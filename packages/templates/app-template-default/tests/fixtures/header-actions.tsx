@@ -11,7 +11,6 @@ import { Button } from '../../client/components/ui/button';
 import { HeaderActionBar } from '../../client/layouts/components/header-actions';
 import { LayoutHeader } from '../../client/layouts/components/layout-header';
 import enUS from '../../client/locales/en-US';
-import '../../client/styles.css';
 
 // The header's buttons in the real stylesheet: ordinary ones and one beside the account menu, their `data-slot` replaced
 // as a tooltip around a button does. `?current` marks the inbox as the current page and `?dark` uses the dark colors.
