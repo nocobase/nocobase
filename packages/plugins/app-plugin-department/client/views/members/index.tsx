@@ -132,7 +132,8 @@ export function MembersView(): ReactElement {
   // The page's own route path: drawers return here, also under a business menu path such as /hr/departments.
   const listPath = useResolvedPath('.').pathname;
   const mobile = useIsMobile();
-  const { createButton, revision, highlight } = useDepartmentWorkspace();
+  const { createButton, addMembersButton, revision, highlight } =
+    useDepartmentWorkspace();
   const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
   const [query, setQuery] = useState('');
@@ -352,8 +353,11 @@ export function MembersView(): ReactElement {
       ))}
       {access.manage ? (
         <Button
-          // A workspace that styles the buttons adding a department keeps this one secondary to them.
-          variant={createButton ? 'outline' : 'default'}
+          // A workspace that styles only the buttons adding a department keeps this one secondary to them.
+          variant={createButtonVariant(
+            addMembersButton ?? (createButton && 'outline'),
+            'default',
+          )}
           onClick={addMembers}
           className={cn(mobile && 'w-full')}
         >

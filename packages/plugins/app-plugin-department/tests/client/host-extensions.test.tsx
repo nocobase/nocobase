@@ -394,6 +394,23 @@ describe('workspace', () => {
     },
   );
 
+  it.each(['primary', 'outline'] as const)(
+    'keeps Add members primary beside a button adding a department that is %s',
+    async (createButton) => {
+      const { wrap } = archive({ createButton, addMembersButton: 'primary' });
+      await renderDepartmentPage(MEMBERS, { wrap });
+      const [add] = await screen.findAllByRole('button', {
+        name: 'Add department',
+      });
+      const isPrimary = (button: HTMLElement) =>
+        button.classList.contains('bg-primary');
+      expect(isPrimary(add!)).toBe(createButton === 'primary');
+      expect(
+        isPrimary(screen.getByRole('button', { name: 'Add members' })),
+      ).toBe(true);
+    },
+  );
+
   it('lets a session keep the editor open and then save with its own message', async () => {
     const { directory, wrap, opened, submitted } = takenOver([
       { status: 'open' },
