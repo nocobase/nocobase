@@ -1071,10 +1071,29 @@ describe('useVariables', () => {
     expect(value).toEqual(['First', 'Second']);
   });
 
+  it('keeps distinct percent-containing keys when loading variables from an array', async () => {
+    const { result } = renderHook(() => useVariables(), { wrapper: Providers });
+    await waitFor(() => expect(result.current).toBeTruthy());
+    const ids = ['VAT%25', 'VAT%'];
+    mockRequest.onGet(/^\/users\/VAT/).reply(({ url }) => {
+      const path = new URL(url, 'http://localhost').pathname;
+      const params = parseRequest({ path, method: 'GET' });
+      return [200, { data: { name: params && params.associatedIndex } }];
+    });
+
+    const { value } = await result.current.parseVariable('{{ $source.belongsToField.name }}', {
+      name: '$source',
+      collectionName: 'users',
+      ctx: ids.map((id) => ({ id })),
+    });
+
+    expect(value).toEqual(ids);
+  });
+
   it.each([false, true])('preserves composite keys through association request parsing (array=%s)', async (asArray) => {
     const { result } = renderHook(() => useVariables(), { wrapper: Providers });
     await waitFor(() => expect(result.current).toBeTruthy());
-    const key = { orderNo: '上海/A+B & C#1', lineNo: 2 };
+    const key = { orderNo: '上海/A+B & C#1%25', lineNo: 2 };
     const record = { id: 99, ...key };
     let path = '';
     mockRequest.onGet(/^\/orderLines\//).replyOnce(({ url }) => {

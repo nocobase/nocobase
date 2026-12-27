@@ -20,6 +20,41 @@ describe('relation repository', () => {
     await db.close();
   });
 
+  it('keeps similar order codes distinct for scalar and composite source keys', async () => {
+    const orders = db.collection({
+      name: 'orders',
+      autoGenId: false,
+      filterTargetKey: ['code', 'year'],
+      fields: [
+        { type: 'string', name: 'code', primaryKey: true },
+        { type: 'integer', name: 'year' },
+        { type: 'hasMany', name: 'lines', sourceKey: 'code', foreignKey: 'orderCode' },
+      ],
+    });
+    const lines = db.collection({
+      name: 'lines',
+      fields: [{ type: 'string', name: 'orderCode' }],
+    });
+    await db.sync();
+    const codes = ['VAT%25', 'VAT%', '1%32', '12', '%31', '1'];
+    for (const code of codes) {
+      await orders.repository.create({ values: { code, year: 2026 } });
+      await lines.repository.create({ values: { orderCode: code } });
+    }
+
+    for (const code of codes) {
+      const key = { code, year: 2026 };
+      const json = JSON.stringify(key);
+      for (const sourceId of [code, key, json, encodeURIComponent(json)]) {
+        const rows = await db.getRepository('orders.lines', sourceId).find();
+        expect(
+          rows.map((row) => row.get('orderCode')),
+          JSON.stringify(sourceId),
+        ).toEqual([code]);
+      }
+    }
+  });
+
   it('should not convert string source id to number', async () => {
     db.collection({
       name: 'tags',

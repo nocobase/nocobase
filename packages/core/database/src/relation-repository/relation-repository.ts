@@ -56,9 +56,10 @@ export abstract class RelationRepository {
 
   decodeMultiTargetKey(str: string) {
     try {
-      const decoded = decodeURIComponent(str);
-      const parsed = JSON.parse(decoded);
-      return typeof parsed === 'object' && parsed !== null ? parsed : decoded;
+      // The router passes JSON directly, while older callers may pass a URI-encoded composite key.
+      const json = str.startsWith('%') ? decodeURIComponent(str) : str;
+      const parsed = JSON.parse(json);
+      return typeof parsed === 'object' && parsed !== null ? parsed : str;
     } catch (e) {
       return false;
     }

@@ -14,6 +14,11 @@ import { FilterItem } from './filterItem';
 import { ResourceError } from './flowResource';
 import { markDataSourceDirty } from '../utils/dataSourceDirty';
 
+export function encodeAssociationSourceId(sourceId: string | number) {
+  // Resourcer decodes the path and then the association key. Escape literal percent signs for the first pass.
+  return encodeURIComponent(String(sourceId).replace(/%/g, '%25'));
+}
+
 export abstract class BaseRecordResource<TData = any> extends APIResource<TData> {
   protected resourceName: string;
   protected sourceId: string | number | null = null;
@@ -87,7 +92,7 @@ export abstract class BaseRecordResource<TData = any> extends APIResource<TData>
       if (this.sourceId && this.resourceName.includes('.')) {
         // 处理关联资源，如 users.tags 或 users.profile
         const [parentResource, childResource] = this.resourceName.split('.');
-        const sourceId = encodeURIComponent(String(this.sourceId));
+        const sourceId = encodeAssociationSourceId(this.sourceId);
         url = `${parentResource}/${sourceId}/${childResource}:${action || 'get'}`;
       } else {
         url = `${this.resourceName}:${action || 'get'}`;

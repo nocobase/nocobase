@@ -8,6 +8,7 @@
  */
 
 import { untracked } from '@formily/reactive';
+import { encodeAssociationSourceId } from '@nocobase/flow-engine';
 import { getValuesByPath } from '@nocobase/utils/client';
 import _ from 'lodash';
 import React, { createContext, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -84,7 +85,7 @@ const getAssociationSourceId = (
       return;
     }
 
-    return encodeURIComponent(JSON.stringify(filterByTk));
+    return JSON.stringify(filterByTk);
   }
 
   return record?.[sourceRecordKey];
@@ -168,7 +169,7 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
             const sourceId = getAssociationSourceId(item, associationField, sourceCollection);
             if (!options?.doNotRequest && shouldToRequest(item?.[key], item, currentVariablePath) && sourceId != null) {
               if (associationField?.target) {
-                const url = `/${collectionName}/${encodeURIComponent(String(sourceId))}/${key}:${getAction(
+                const url = `/${collectionName}/${encodeAssociationSourceId(sourceId)}/${key}:${getAction(
                   associationField.type,
                 )}`;
                 if (hasRequested(url)) {
@@ -201,7 +202,7 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
           associationField?.target
         ) {
           const sourceId = getAssociationSourceId(current, associationField, sourceCollection);
-          const url = `/${collectionName}/${encodeURIComponent(String(sourceId))}/${key}:${getAction(
+          const url = `/${collectionName}/${encodeAssociationSourceId(sourceId)}/${key}:${getAction(
             associationField.type,
           )}`;
           let data = null;

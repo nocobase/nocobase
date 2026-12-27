@@ -15,6 +15,7 @@ import {
   useDataBlockRequestGetter,
   useSourceId,
 } from '@nocobase/client';
+import { encodeAssociationSourceId } from '@nocobase/flow-engine';
 import { useContext, useMemo } from 'react';
 import { useStorageUploadProps } from './useStorageUploadProps';
 
@@ -28,7 +29,7 @@ export const useUploadFiles = () => {
     let action = `${collection.name}:create`;
     if (association) {
       const [s, t] = association.split('.');
-      action = `${s}/${encodeURIComponent(String(sourceId))}/${t}:create`;
+      action = `${s}/${encodeAssociationSourceId(sourceId)}/${t}:create`;
     }
     return action;
   }, [collection.name, association, sourceId]);

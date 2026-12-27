@@ -9,7 +9,7 @@
 
 import { InboxOutlined, LoadingOutlined } from '@ant-design/icons';
 import { ActionModel, ActionSceneEnum, Icon } from '@nocobase/client-v2';
-import { escapeT, useFlowContext } from '@nocobase/flow-engine';
+import { encodeAssociationSourceId, escapeT, useFlowContext } from '@nocobase/flow-engine';
 import { useRequest } from 'ahooks';
 import { Button, Upload } from 'antd';
 import { UploadFile } from 'antd/es/upload/interface';
@@ -55,7 +55,7 @@ export function getUploadAction(action: string, storageAction: unknown, dataSour
 
 export function getAssociationUploadAction(associationResourceName: string, sourceId: string | number) {
   const [parentResource, childResource] = associationResourceName.split('.');
-  return `${parentResource}/${encodeURIComponent(String(sourceId))}/${childResource}:create`;
+  return `${parentResource}/${encodeAssociationSourceId(sourceId)}/${childResource}:create`;
 }
 
 export function getUploadDataSourceHeaders(dataSourceKey?: string) {
