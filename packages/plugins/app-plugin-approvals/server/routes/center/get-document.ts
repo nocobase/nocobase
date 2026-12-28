@@ -14,7 +14,7 @@ import {
   centerSchemas,
   tags,
   viewerOf,
-  DisplayLocaleQuery,
+  DocumentQuery,
   DocumentParams,
   approvalRouteMiddleware,
   noStore,
@@ -46,13 +46,14 @@ const approvalFlowsGetDocument: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       apiValidator('param', DocumentParams),
-      apiValidator('query', DisplayLocaleQuery),
+      apiValidator('query', DocumentQuery),
       async (c) => {
         const params = c.req.valid('param');
         return c.json({
           data: await views().document(
             params.id,
             await viewerOf(c, app, c.req.valid('query').locale),
+            c.req.valid('query').taskId,
           ),
         });
       },

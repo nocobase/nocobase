@@ -5,6 +5,7 @@
  *
  * A case using an assertion of a later phase is `unsupported`, a browser case `needsBrowser`, test code `localOnly`.
  */
+import { containerBranches } from '../../shared/definition/node-paths.js';
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
@@ -161,6 +162,18 @@ function branchesOf(
     for (const node of nodes) {
       if (!isObject(node) || typeof node['key'] !== 'string') continue;
       found.set(node['key'], within);
+      for (const child of containerBranches(node))
+        walk(
+          [child.node],
+          [
+            ...within,
+            {
+              gate: node['key'],
+              branch: child.node.key,
+              ...(child.when !== undefined ? { when: child.when } : {}),
+            },
+          ],
+        );
       if (Array.isArray(node['branches']))
         for (const branch of node['branches'])
           if (isObject(branch) && typeof branch['key'] === 'string')

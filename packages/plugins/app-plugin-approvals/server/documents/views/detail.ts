@@ -63,6 +63,7 @@ export async function documentDetail(
   ctx: ViewContext,
   documentId: string,
   viewer: Viewer,
+  taskId?: string,
 ): Promise<ApprovalDocument> {
   const db = ctx.db();
   // Read revision before the materialized values so the response never pairs older values with a newer revision.
@@ -123,6 +124,10 @@ export async function documentDetail(
           (task.status === 'pending' || task.status === 'waiting'),
       )
     : [];
+  const selected = myOpen.find(
+    (task) => task.status === 'pending' && String(task.id) === taskId,
+  );
+  const selection = selected ? [selected] : myOpen;
   const personalSession =
     run?.status === 'running' &&
     !!ctx.options.extensions?.seatResolver &&
@@ -174,6 +179,10 @@ export async function documentDetail(
             model.places.get(nodeRun.nodeKey)?.node,
             tasks,
           ),
+          id: String(nodeRun.id),
+          ...(nodeRun.ext?.containerRunId
+            ? { containerId: nodeRun.ext.containerRunId }
+            : {}),
           key: nodeRun.nodeKey,
           name: nodeName(model, nodeRun.nodeKey, viewer.locale),
           type: nodeRun.nodeType,
@@ -214,7 +223,7 @@ export async function documentDetail(
   }
 
   const access = model
-    ? ctx.access(model, status, identity, myOpen)
+    ? ctx.access(model, status, identity, selection, selected)
     : new Map<string, VisibleAccess>();
   const baseActions = await actions(
     ctx,
@@ -323,7 +332,7 @@ export async function documentDetail(
       ? await formPage(
           ctx,
           model,
-          pageNode(ctx, status, identity, myOpen, runTasks, viewer),
+          pageNode(ctx, status, identity, selection, runTasks, viewer),
           viewer.locale,
         )
       : { ui: null }),

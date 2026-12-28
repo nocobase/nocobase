@@ -9,6 +9,19 @@ export interface PlacedNode {
   readonly pointer: string;
 }
 
+export function containerBranches(
+  node: unknown,
+): { node: FlowNode; when?: string; index: number }[] {
+  const config = (node as { config?: { branches?: unknown } } | null)?.config;
+  if (!Array.isArray(config?.branches)) return [];
+  return config.branches.flatMap(
+    (branch: { node?: FlowNode; when?: string }, index) =>
+      branch?.node && typeof branch.node === 'object'
+        ? [{ node: branch.node, when: branch.when, index }]
+        : [],
+  );
+}
+
 export function* placedNodes(
   nodes: readonly FlowNode[],
   path: NodePath = [],
@@ -18,6 +31,12 @@ export function* placedNodes(
     const here = [...path, index];
     const at = `${pointer}/nodes/${index}`;
     yield { node, path: here, pointer: at };
+    for (const child of containerBranches(node))
+      yield {
+        node: child.node,
+        path: [...here, child.index, 0],
+        pointer: `${at}/config/branches/${child.index}/node`,
+      };
     if (node.type === 'branch')
       for (const [branchIndex, branch] of (node.branches ?? []).entries())
         yield* placedNodes(

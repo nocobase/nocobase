@@ -2,7 +2,7 @@ import type { CompiledNode, FlowModel } from '../compiler/index.js';
 import { numericDocumentValues } from '../documents/fields.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { chooseBranch, nodeAfter } from './flow.js';
+import { matchChildren, chooseBranch, nodeAfter } from './flow.js';
 import { type NodeRunRow } from './rows.js';
 
 import { text } from './titles.js';
@@ -65,6 +65,10 @@ export class PathPreview {
       return { description: preview?.description };
     };
     for (const row of history) {
+      const visit = model.places.get(row.nodeKey)?.node;
+      if (visit?.type === 'plugin')
+        for (const branch of visit.container?.branches ?? [])
+          outputs.set(branch.key, { outcome: null });
       if (row.status === 'completed')
         outputs.set(row.nodeKey, {
           outcome: row.outcome,
@@ -90,6 +94,7 @@ export class PathPreview {
         });
     }
     const steps: PathStep[] = [];
+    const queue: CompiledNode[] = [];
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
       if (node.type === 'plugin') {
@@ -102,6 +107,26 @@ export class PathPreview {
           ...(preview?.description ? { description: preview.description } : {}),
         });
         if (!preview) break;
+        if (node.container) {
+          const { keys } = matchChildren(node.container.branches, {
+            values: numericDocumentValues(model, record),
+            relationKey: (field) =>
+              model.documentModel.properties[field]?.source?.targetKey,
+            steps: outputs,
+            ...(applicant ? { applicant } : {}),
+          });
+          for (const branch of node.container.branches)
+            outputs.set(branch.key, { outcome: null });
+          for (const key of keys) {
+            const child = model.places.get(key)?.node;
+            if (child?.type === 'approve' || child?.type === 'handle')
+              queue.push(child);
+          }
+        }
+        if (queue.length) {
+          node = queue.shift();
+          continue;
+        }
         node = nodeAfter(model, node.key);
         continue;
       }
@@ -203,7 +228,13 @@ export class PathPreview {
             : {}),
         });
       }
-      node = nodeAfter(model, node.key);
+      const place = model.places.get(node.key);
+      if (place?.container)
+        steps[steps.length - 1] = {
+          ...steps[steps.length - 1],
+          containerKey: place.parent?.node,
+        };
+      node = queue.shift() ?? nodeAfter(model, node.key);
     }
     return steps;
   }

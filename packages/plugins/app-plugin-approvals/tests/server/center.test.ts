@@ -3958,3 +3958,230 @@ test('the users service resolves both single and combined assignments on the tra
     ).toEqual([staff.id]);
   });
 });
+
+test('container visits own their work, task permissions, returns and cancellation', async ({
+  app,
+  testApp,
+}) => {
+  const runtime = app.container.resolve(approvalExtensionsToken);
+  const leave = vi.fn();
+  runtime.nodeTypes.set('group', {
+    type: 'group',
+    schema: {
+      type: 'object',
+      properties: {
+        branches: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              node: { $ref: '#/$defs/approve' },
+              when: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    outcomes: ['finished'],
+    compile: () => null,
+    leave,
+    async enter({ container }) {
+      const keys = await container!.matched();
+      await container!.enterChildren(keys, { keys: [...keys] });
+      return (await container!.children()).some(
+        (row) => row.status === 'active',
+      )
+        ? { kind: 'wait' }
+        : { kind: 'complete', outcome: 'finished' };
+    },
+    container: {
+      returnable: (row) => row.outcome === 'finished',
+      async onChildSettle({ container, nodeRun }, child) {
+        expect(nodeRun.ext?.['keys']).toContain(child.nodeKey);
+        if (child.outcome === 'rejected') return { kind: 'reject' };
+        return (await container!.children()).some(
+          (row) => row.status === 'active',
+        )
+          ? { kind: 'wait' }
+          : { kind: 'complete', outcome: 'finished', values: { ok: true } };
+      },
+    },
+  });
+  for (const target of ['document', 'task'] as const)
+    registerApprovalAction(app, {
+      key: 'group.' + target,
+      nodes: ['approve'],
+      label: { 'en-US': 'Review' },
+      target,
+      roles: ['assignee'],
+      statuses: ['running'],
+      bumpRevision: false,
+      schema: z.object({}),
+      execute: () => ({ data: {} }),
+    });
+  const work = (key: string) => ({
+    ...leaveFlow.nodes[0],
+    key,
+    actions: {
+      return: ['visited', 'applicant'],
+      extensions: { 'group.task': true, 'group.document': true },
+    },
+  });
+  const { staff, lead, stamp, admin } = await setUp(app, testApp, {
+    'flow.json': {
+      ...leaveFlow,
+      nodes: [
+        work('before'),
+        {
+          key: 'group',
+          type: 'group',
+          config: {
+            branches: [
+              { node: work('lead') },
+              { node: work('other'), when: 'values.days > 1' },
+            ],
+          },
+        },
+        {
+          key: 'choice',
+          type: 'branch',
+          branches: [
+            {
+              key: 'seen',
+              when: 'steps.other.outcome == "approved"',
+              nodes: [work('after')],
+            },
+            { key: 'fallback', else: true, nodes: [] },
+          ],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: {
+          start: 'req',
+          resubmit: 'edit',
+          before: 'read',
+          after: 'read',
+          other: 'read',
+          lead: 'read',
+        },
+        days: { start: 'edit', after: 'edit' },
+        decision: { lead: 'edit' },
+        secret: { other: 'edit' },
+      },
+    },
+  });
+  const start = async () =>
+    data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          submit: true,
+          values: { reason: 'Trip', days: 2 },
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+  const path = (id: string) => '/approvalFlows/documents/' + id;
+  const view = async (id: string, taskId?: string) =>
+    data(
+      await get(lead.session, path(id) + (taskId ? '?taskId=' + taskId : '')),
+    );
+  const act = (doc: any, index = 0, action = 'approve', extra = {}) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + doc.myTasks[index].id + '/' + action,
+      request({
+        revision: doc.run.revision,
+        requestId: requestId(),
+        comment: 'Review',
+        ...extra,
+      }),
+    );
+  const open = async () => {
+    const { id } = await start();
+    await data(await act(await view(id)));
+    return view(id);
+  };
+  const preview = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/previewPath',
+      request({ values: { days: 2 } }),
+    ),
+  );
+  expect(preview.map((s: any) => [s.nodeKey, s.containerKey])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+    ['lead', 'group'],
+    ['other', 'group'],
+    ['after', undefined],
+  ]);
+  const doc = await open();
+  expect(doc.run.currentNodeKey).toBe('group');
+  expect(doc.myTasks).toHaveLength(2);
+  expect(doc.actions.extensions).toHaveLength(3);
+  expect((await view(doc.id, '99999999')).fields).toEqual(doc.fields);
+  for (const task of doc.myTasks) {
+    expect(task.returnTargets.map((t: any) => t.target)).toEqual([
+      'applicant',
+      'before',
+    ]);
+    const selected = await view(doc.id, task.id);
+    expect(selected.fields.map((f: any) => f.name)).toContain(
+      task.nodeKey === 'lead' ? 'decision' : 'secret',
+    );
+    expect(selected.fields.map((f: any) => f.name)).not.toContain(
+      task.nodeKey === 'lead' ? 'secret' : 'decision',
+    );
+  }
+  expect(doc.run.nodes.slice(2, 4)).toMatchObject([
+    { containerId: doc.run.nodes[1].id },
+    { containerId: doc.run.nodes[1].id },
+  ]);
+  const responses = await Promise.all([act(doc), act(doc, 1)]);
+  expect(responses.filter((r) => r.ok)).toHaveLength(1);
+  expect(await responses.find((r) => !r.ok)!.json()).toMatchObject({
+    error: { reason: 'DOCUMENT_CHANGED' },
+  });
+  const pending = await view(doc.id);
+  expect(pending.myTasks).toHaveLength(1);
+  expect(pending.actions.extensions).toHaveLength(2);
+  await data(await act(pending));
+  const next = await view(doc.id);
+  expect(next.myTasks[0].returnTargets.map((t: any) => t.target)).toEqual([
+    'applicant',
+    'group',
+    'before',
+  ]);
+  await data(
+    await act(next, 0, 'return', { target: 'group', values: { days: 1 } }),
+  );
+  const again = await view(doc.id);
+  expect(again.myTasks.map((t: any) => t.nodeKey)).toEqual(['lead']);
+  await data(await act(again));
+  expect((await view(doc.id)).status).toBe('approved');
+  const prior = await open();
+  await data(await act(prior, 0, 'return', { target: 'before' }));
+  expect((await view(prior.id)).run.currentNodeKey).toBe('before');
+  const back = await open();
+  await data(await act(back, 1, 'return', { target: 'applicant' }));
+  expect((await view(back.id)).status).toBe('returned');
+  const rejected = await open();
+  await data(await act(rejected, 0, 'reject'));
+  expect((await view(rejected.id)).status).toBe('rejected');
+  const stopped = await open();
+  await data(
+    await admin.fetch(
+      path(stopped.id) + '/terminate',
+      request({ requestId: requestId(), reason: 'Stop' }),
+    ),
+  );
+  expect(
+    (await view(stopped.id)).run.nodes.slice(1).map((n: any) => n.status),
+  ).toEqual(['stopped', 'stopped', 'stopped']);
+  expect(
+    leave.mock.calls.filter(([, reason]) => reason === 'cancelled'),
+  ).toHaveLength(3);
+});

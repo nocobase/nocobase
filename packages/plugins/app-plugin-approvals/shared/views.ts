@@ -117,6 +117,7 @@ export interface ApprovalPathStepView extends Pick<
   import('./hooks.js').NodeContext<object>['node'],
   'policy' | 'verdict'
 > {
+  readonly containerKey?: string;
   readonly nodeKey: string;
   readonly name: string;
   readonly type: string;
@@ -183,6 +184,8 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly id?: string;
+  readonly containerId?: string;
   readonly pluginView?: unknown;
   readonly unavailable?: boolean;
   readonly description?: string;
