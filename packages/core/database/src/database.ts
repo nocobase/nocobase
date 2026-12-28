@@ -267,7 +267,7 @@ export class Database extends EventEmitter implements AsyncEmitter {
     if (options.dialect === 'mysql') {
       this.wrapSequelizeRunForMySQL();
     } else if (this.dialect instanceof MariadbDialect) {
-      this.dialect.configureSequelize(this.sequelize);
+      this.dialect.configureSequelize(this.sequelize, sequelizeOptions.timezone);
     }
 
     this.queryInterface = buildQueryInterface(this);

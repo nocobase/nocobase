@@ -39,6 +39,25 @@ describe('timezone', () => {
     expect(date1.toISOString()).toEqual('2023-03-23T12:00:00.000Z');
   });
 
+  it.runIf(process.env.DB_DIALECT === 'mariadb')(
+    'reads winter and summer TIMESTAMP values in the session time zone',
+    async () => {
+      const collection = db.collection({
+        name: 'events',
+        timestamps: false,
+        fields: [{ name: 'stamp', type: 'datetimeTz' }],
+      });
+      await db.sync();
+      // External tables can use TIMESTAMP instead of Sequelize's default DATETIME.
+      await db.sequelize.query(`ALTER TABLE ${collection.quotedTableName()} MODIFY stamp TIMESTAMP(3) NULL`);
+
+      const stamps = [new Date('2026-01-20T09:25:22.123Z'), new Date('2026-07-20T09:25:22.123Z'), null];
+      await collection.model.bulkCreate(stamps.map((stamp) => ({ stamp })));
+      const rows = await collection.model.findAll({ order: [['id', 'ASC']] });
+      expect(rows.map((row) => row.get('stamp'))).toEqual(stamps);
+    },
+  );
+
   it('should create field with default value', async () => {
     db.collection({
       name: 'tests',
