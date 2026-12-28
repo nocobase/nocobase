@@ -44,7 +44,17 @@ function: Community approval plugin steps
   {
     "key": "approvals.container-progress",
     "title": "An applicant follows a request through a step that holds other steps",
-    "expected": "The expected path before submitting, the progress and the activity show the held steps under that step without numbers of their own, whether they are to come, under way or done. A held step ended before its people decided says Not finished."
+    "expected": "The expected path before submitting, the progress and the activity show the held steps under that step without numbers of their own, whether they are to come, under way or done. A held step ended before its people decided says Not finished. When the group itself is rejected or returned, its mark in the progress says so instead of showing a check."
+  },
+  {
+    "key": "approvals.container-task-list",
+    "title": "A participant tells their pending tasks on one document apart in the list",
+    "expected": "Waiting for me shows one row per task, and each row of a group's step names that step. Rows of ordinary steps look as before."
+  },
+  {
+    "key": "approvals.container-path-count",
+    "title": "A designer reads how many steps a simulated request goes through",
+    "expected": "The total under the path counts the steps inside a group instead of the group, and those whose conditions are not met are counted as skipped."
   },
   {
     "key": "approvals.plugin-settings",

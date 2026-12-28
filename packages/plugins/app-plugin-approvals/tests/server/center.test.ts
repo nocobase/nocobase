@@ -39,6 +39,7 @@ import { describe, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { registerApprovalAction } from '../../server/index.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
+import type { NodeResult } from '../../server/node-types.js';
 import { createApprovalNotifier } from '../../server/notifications/index.js';
 import {
   notificationServiceToken,
@@ -3965,6 +3966,7 @@ test('container visits own their work, task permissions, returns and cancellatio
 }) => {
   const runtime = app.container.resolve(approvalExtensionsToken);
   const left: unknown[] = [];
+  let settled: NodeResult = { kind: 'reject' };
   const leave = vi.fn(async ({ container, nodeRun }, reason) => {
     left.push([
       reason,
@@ -4018,7 +4020,7 @@ test('container visits own their work, task permissions, returns and cancellatio
       returnable: (row) => row.outcome === 'finished',
       async onChildSettle({ container, nodeRun }, child) {
         expect(nodeRun.ext?.['keys']).toContain(child.nodeKey);
-        if (child.outcome === 'rejected') return { kind: 'reject' };
+        if (child.outcome === 'rejected') return settled;
         return (await container!.children()).some(
           (row) => row.status === 'active',
         )
@@ -4138,10 +4140,10 @@ test('container visits own their work, task permissions, returns and cancellatio
     ['other', 'group'],
     ['after', undefined],
   ]);
-  for (const [values, matched, last] of [
-    [{ days: 0 }, 'none', 'after'],
-    [{ days: 1 }, 'lead', 'lead'],
-    [{}, 'lead,other', 'after'],
+  for (const [values, matched, last, skipped] of [
+    [{ days: 0 }, 'none', 'after', 2],
+    [{ days: 1 }, 'lead', 'lead', 1],
+    [{}, 'lead,other', 'after', undefined],
   ] as const) {
     const steps = await data(
       await staff.session.fetch(
@@ -4151,6 +4153,7 @@ test('container visits own their work, task permissions, returns and cancellatio
     );
     expect(steps[1].description).toBe(matched);
     expect(steps.at(-1).nodeKey).toBe(last);
+    expect(steps[1].skippedChildren).toBe(skipped);
   }
   const ahead = await view((await start()).id);
   expect(
@@ -4166,6 +4169,15 @@ test('container visits own their work, task permissions, returns and cancellatio
   expect(doc.run.currentNodeKey).toBe('group');
   expect(doc.myTasks).toHaveLength(2);
   expect(doc.actions.extensions).toHaveLength(3);
+  const waiting = (
+    await data(await get(lead.session, '/approvalFlows/tasks?box=pending'))
+  ).filter((item: any) => item.document.id === doc.id);
+  expect(
+    waiting.map((item: any) => [item.task.nodeKey, item.containerKey]).sort(),
+  ).toEqual([
+    ['lead', 'group'],
+    ['other', 'group'],
+  ]);
   expect((await view(doc.id, '99999999')).fields).toEqual(doc.fields);
   for (const task of doc.myTasks) {
     expect(task.returnTargets.map((t: any) => t.target)).toEqual([
@@ -4205,7 +4217,9 @@ test('container visits own their work, task permissions, returns and cancellatio
   const again = await view(doc.id);
   expect(again.myTasks.map((t: any) => t.nodeKey)).toEqual(['lead']);
   await data(await act(again));
-  expect((await view(doc.id)).status).toBe('approved');
+  const approved = await view(doc.id);
+  expect(approved.status).toBe('approved');
+  expect(approved.run.nodes.filter((n: any) => n.ended)).toEqual([]);
   const prior = await open();
   await data(await act(prior, 0, 'return', { target: 'before' }));
   expect((await view(prior.id)).run.currentNodeKey).toBe('before');
@@ -4214,7 +4228,23 @@ test('container visits own their work, task permissions, returns and cancellatio
   expect((await view(back.id)).status).toBe('returned');
   const rejected = await open();
   await data(await act(rejected, 0, 'reject'));
-  expect((await view(rejected.id)).status).toBe('rejected');
+  const ended = await view(rejected.id);
+  expect(ended.status).toBe('rejected');
+  expect(ended.run.nodes.map((n: any) => [n.key, n.ended])).toEqual([
+    ['before', undefined],
+    ['group', 'rejected'],
+    ['lead', undefined],
+    ['other', undefined],
+  ]);
+  settled = { kind: 'return' };
+  const sentBack = await open();
+  await data(await act(sentBack, 0, 'reject'));
+  const revising = await view(sentBack.id);
+  expect(revising.status).toBe('returned');
+  expect(revising.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'returned',
+  });
   const stopped = await open();
   await data(
     await admin.fetch(

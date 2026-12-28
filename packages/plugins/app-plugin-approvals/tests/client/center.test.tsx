@@ -40,6 +40,7 @@ import {
   type DocumentDetailActionProps,
 } from '../../client/index.js';
 import ApprovalCenterSidebar from '../../client/components/center-sidebar.js';
+import { PathPreview } from '../../client/components/path-preview.js';
 import { ActionDialog } from '../../client/components/action-dialog.js';
 import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
@@ -295,6 +296,36 @@ const GROUPS = {
 };
 
 describe('the todo center', () => {
+  it("names the step of a container's task, so two tasks of one document differ", async () => {
+    const item = (id: string, nodeName: string, containerKey?: string) => ({
+      task: task({ id, nodeName }),
+      ...(containerKey ? { containerKey } : {}),
+      document: summary(),
+      ui: null,
+    });
+    await open('/approvals/pending', (call) => {
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [
+            item('601', 'Finance', 'review'),
+            item('602', 'Legal', 'review'),
+            item('603', 'Manager'),
+          ],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      return { data: {}, meta: {} };
+    });
+    await screen.findAllByText('Trip to Berlin');
+    const row = (id: string) =>
+      globalThis.document.querySelector(
+        `[data-row="${id}"] [data-slot="approval-row-summary"]`,
+      )!;
+    expect(row('601')).toHaveTextContent(/^Step: Finance/);
+    expect(row('602')).toHaveTextContent(/^Step: Legal/);
+    expect(row('603')).not.toHaveTextContent('Manager');
+  });
+
   it('filters a box by approval from its toolbar and searches it by title or number (ui.todo.list)', async () => {
     const calls: ApiCall[] = [];
     await open('/approvals/pending', (call) => {
@@ -2177,6 +2208,38 @@ describe('starting an approval', () => {
     ).toEqual(['__start', 'review', 'gm'].slice(-path.children.length));
   });
 
+  it.each([
+    ['1 step, 0 skipped', [['gm']]],
+    ['2 steps, 1 skipped', [['gm'], ['cfo', { auto: 'applicant' }]]],
+    // The container stands for the steps inside it, those left out included.
+    [
+      '4 steps, 1 skipped',
+      [
+        ['review', { skippedChildren: 1 }],
+        ['finance', { containerKey: 'review' }],
+        ['legal', { containerKey: 'review' }],
+        ['gm'],
+      ],
+    ],
+    ['3 steps, 2 skipped', [['review', { skippedChildren: 2 }], ['gm']]],
+  ] as const)('counts %s under the path', async (total, steps) => {
+    renderWithApp(
+      <PathPreview
+        loading={false}
+        failed={false}
+        steps={steps.map(([nodeKey, rest]) => ({
+          nodeKey,
+          name: nodeKey,
+          type: 'approve',
+          assignees: [],
+          ...rest,
+        }))}
+      />,
+      { namespace: PACKAGE_NAME, plugins: [approvalFlows()] },
+    );
+    expect(await screen.findByText(total)).toBeVisible();
+  });
+
   it('retains valid selections on refresh and unlocks draft and submit before the new path preview returns', async () => {
     let revision = 0;
     const calls: ApiCall[] = [];
@@ -3638,6 +3701,30 @@ describe('plugin steps and drafts', () => {
       expect(rowOf('gm')).not.toBeNull();
       expect(review).not.toContainElement(rowOf('gm'));
     });
+
+    it.each([
+      [undefined, 'done'],
+      ['rejected', 'failed'],
+      ['cancelled', 'failed'],
+      ['returned', 'returned'],
+    ])(
+      'marks a container that ended %s as %s in the progress',
+      async (ended, tone) => {
+        await activity([
+          node('review', 'Joint review', {
+            id: '40',
+            type: 'gate',
+            status: 'done',
+            ...(ended ? { ended } : {}),
+          }),
+          inside('finance', 'Finance', { status: 'done' }),
+        ]);
+        fireEvent.click(screen.getByRole('tab', { name: 'Progress' }));
+        expect(
+          globalThis.document.querySelector('[data-step="review"]'),
+        ).toHaveAttribute('data-tone', tone);
+      },
+    );
 
     it('names who returned the document from inside a container, whose other child is not finished', async () => {
       await activity(
