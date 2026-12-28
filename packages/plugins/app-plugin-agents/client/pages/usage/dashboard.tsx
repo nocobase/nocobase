@@ -16,7 +16,11 @@ import { actionAccess } from '@nocobase/authorization/core';
  * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
  * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
-import { ListNoResults, useHasRoute } from '@nocobase/app-client';
+import {
+  ListNoResults,
+  useHasRoute,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
@@ -52,7 +56,6 @@ import {
   AgListSkeleton,
   AgLoadError,
 } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import {
   MobileFilterField,
   MobileFilterSheet,
@@ -1114,10 +1117,7 @@ function UsageView({
         }
       : null;
 
-  const failure = useFirstLoadFailure(
-    { ...usage, data: current },
-    JSON.stringify(params),
-  );
+  const failure = useFirstLoadFailure(usage, JSON.stringify(params));
   const filtered = Boolean(
     params.agentType || params.agentId || params.userId || params.groupId,
   );

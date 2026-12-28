@@ -6,6 +6,7 @@ import {
   ListEmpty,
   ListNoResults,
   resolveListState,
+  useFirstLoadFailure,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -17,7 +18,7 @@ import {
 } from '@nocobase/app-plugin-foundation/client/page-kit';
 
 import { Puzzle } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 
 export default function PluginsPage(): ReactElement {
   const { t, i18n } = useTranslation('@nocobase/app-plugin-foundation');
@@ -43,16 +44,12 @@ export default function PluginsPage(): ReactElement {
   } = usePluginCatalog(i18n.language);
   // A failed refresh keeps the list it had; 401 and 403 get their own message instead of a generic failure.
   // A retry of a failed first load clears the query's error while it runs; keep showing the failure until it settles.
-  const [retriedError, setRetriedError] = useState<unknown>();
-  const reload = async (): Promise<void> => {
-    setRetriedError(query.error);
-    await query.refetch();
-    setRetriedError(undefined);
-  };
+  const failure = useFirstLoadFailure(query);
+  const reload = () => void query.refetch();
   const state = resolveListState(
     {
       data: query.data,
-      error: query.error ?? (query.data ? undefined : retriedError),
+      error: failure?.error ?? query.error,
       isPending: query.isPending,
     },
     groups.length,
@@ -84,7 +81,7 @@ export default function PluginsPage(): ReactElement {
           <RefreshButton
             label={t('page.refresh')}
             refreshing={query.isFetching}
-            onRefresh={() => void reload()}
+            onRefresh={reload}
           />
         }
       />
@@ -128,7 +125,7 @@ export default function PluginsPage(): ReactElement {
           error: { title: t('page.loadFailed') },
         }}
         onClear={clearAll}
-        onRetry={() => void reload()}
+        onRetry={reload}
         busy={query.isFetching}
       >
         <PluginList
