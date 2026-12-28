@@ -154,6 +154,21 @@ describe('claiming and pruning the shared store', () => {
     );
   };
 
+  it('skips temporary and expired directories when stopped while waiting for a claim', async () => {
+    const runner = await daemon(async () => true);
+    abandoned();
+    const temporary = vi.spyOn(runTemp, 'gcRunTemps');
+    runner['claimsInFlight'] = 1;
+    const collection = runner.collectGarbage();
+    const stopping = runner.stop();
+    runner['claimsInFlight'] = 0;
+    await Promise.all([collection, stopping]);
+    expect.soft(temporary).not.toHaveBeenCalled();
+    expect(existsSync(path.join(`${home}-work`, 'app', 'abandoned-task'))).toBe(
+      true,
+    );
+  });
+
   it('still updates disk state, expires workspaces and prunes when temporary GC fails', async () => {
     const prune = vi.fn(async () => true);
     const runner = await daemon(prune, async () => ({

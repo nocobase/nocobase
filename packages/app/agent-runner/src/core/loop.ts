@@ -757,11 +757,11 @@ export class RunnerDaemon {
         });
       }
       try {
-        await gcRunTemps(paths, true, log);
+        if (!this.stopping.signal.aborted) await gcRunTemps(paths, true, log);
       } catch (error) {
         log(`gc: temporary directory cleanup failed: ${String(error)}`);
       }
-      if (runRetention) {
+      if (runRetention && !this.stopping.signal.aborted) {
         try {
           const expired = await gcWorkspaces({ paths, log });
           if (expired.length > 0) this.pruneDue = true;
