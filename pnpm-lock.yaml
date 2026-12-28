@@ -773,6 +773,9 @@ importers:
       '@nocobase/authorization':
         specifier: workspace:^
         version: link:../../libs/authorization
+      '@nocobase/config':
+        specifier: workspace:^
+        version: link:../../libs/config
       '@nocobase/realtime':
         specifier: workspace:^
         version: link:../../libs/realtime

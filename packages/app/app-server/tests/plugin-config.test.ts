@@ -577,4 +577,40 @@ describe('sectionSettings()', () => {
         error.code === 'CONFIG_STORE_DISABLED',
     );
   });
+
+  it.each(['', 'nested..label', '__proto__.polluted', 'a.constructor'])(
+    'refuses the field path %j when the facade is created',
+    (field) => {
+      expect(() =>
+        sectionSettings({ get: () => undefined } as never, 'example', {
+          fields: ['enabled', field],
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          name: 'ConfigStoreError',
+          code: 'CONFIG_PATH_INVALID',
+        }) as Error,
+      );
+    },
+  );
+
+  it('hides secret-looking fields of an accessor that has neither items nor isSensitive', () => {
+    const values: Record<string, unknown> = {
+      'example.apiSecret': 'plain-secret',
+      'example.pageSize': 20,
+    };
+    const accessor = { get: (path: string) => values[path] };
+    const options = { fields: ['apiSecret', 'pageSize'] } as const;
+    expect(
+      sectionSettings(accessor as never, 'example', options).read().values,
+    ).toEqual({ apiSecret: undefined, pageSize: 20 });
+    // An accessor that judges the path itself keeps the last word.
+    expect(
+      sectionSettings(
+        { ...accessor, isSensitive: () => false } as never,
+        'example',
+        options,
+      ).read().values,
+    ).toEqual({ apiSecret: 'plain-secret', pageSize: 20 });
+  });
 });
