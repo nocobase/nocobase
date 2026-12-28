@@ -60,7 +60,10 @@ export function PathPreview({
     );
   const groups = groupPath(steps);
   // A container is counted by the steps inside it, with those its conditions leave out.
-  const left = steps.reduce((sum, step) => sum + (step.skippedChildren ?? 0), 0);
+  const left = steps.reduce(
+    (sum, step) => sum + (step.skippedChildren ?? 0),
+    0,
+  );
   const counted = groups.flatMap(({ item, children }) =>
     children.length || item.skippedChildren ? children : [item],
   );
