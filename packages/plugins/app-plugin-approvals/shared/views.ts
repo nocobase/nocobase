@@ -198,8 +198,8 @@ export interface ApprovalNodeView extends Pick<
   readonly description?: string;
   /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
   readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
-  /** How a container that is `done` ended, when it did not succeed. */
-  readonly ended?: 'rejected' | 'returned' | 'cancelled';
+  /** How a container that is `done` ended, when it did not succeed or was skipped. */
+  readonly ended?: 'rejected' | 'returned' | 'cancelled' | 'skipped';
   readonly tasks: readonly ApprovalTaskView[];
   readonly deferred?: boolean;
   /** For a node still to come: the people it would go to now. */

@@ -1155,10 +1155,13 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     name: z.string(),
     type: z.string(),
     status: z.enum(['done', 'active', 'todo', 'skipped', 'stopped']),
-    ended: z.enum(['rejected', 'returned', 'cancelled']).optional().meta({
-      description:
-        'How a finished step that holds other steps ended, when it did not succeed.',
-    }),
+    ended: z
+      .enum(['rejected', 'returned', 'cancelled', 'skipped'])
+      .optional()
+      .meta({
+        description:
+          'How a finished step that holds other steps ended, when it did not succeed or was skipped.',
+      }),
     tasks: z.array(TaskViewSchema),
     assignees: z.array(UserRefSchema).optional(),
   });

@@ -56,8 +56,8 @@ import {
 } from './presentation.js';
 
 /**
- * How a container ended without success: the results that end the round, and the `rejected` outcome an approve node
- * also records, for a container that lets the round go on.
+ * How a container ended without success: the results that end the round, the `rejected` outcome an approve node also
+ * records, for a container that lets the round go on, and `skipped`, for one none of whose steps took part.
  */
 const CONTAINER_ENDS: ReadonlyMap<string | null, ApprovalNodeView['ended']> =
   new Map([
@@ -65,6 +65,7 @@ const CONTAINER_ENDS: ReadonlyMap<string | null, ApprovalNodeView['ended']> =
     ['rejected', 'rejected'],
     ['return', 'returned'],
     ['cancel', 'cancelled'],
+    ['skipped', 'skipped'],
   ]);
 
 // ---------------------------------------------------------------------------------------------------------------

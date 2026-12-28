@@ -3707,6 +3707,7 @@ describe('plugin steps and drafts', () => {
       ['rejected', 'failed'],
       ['cancelled', 'failed'],
       ['returned', 'returned'],
+      ['skipped', 'skipped'],
     ])(
       'marks a container that ended %s as %s in the progress',
       async (ended, tone) => {
