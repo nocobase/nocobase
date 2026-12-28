@@ -66,4 +66,4 @@ auth:
 
 ## Remove it
 
-Delete the Passkey authenticator on System settings › Authentication first, then unregister the plugin. An authenticator left behind is reported as a type the application does not have; the other ways to sign in keep working. The `passkey` table and its rows stay, and work again when the plugin is registered again.
+Delete the Passkey authenticator on System settings › Authentication first, then run `pnpm nocobase plugin unregister auth-passkey` and restart. An authenticator left behind is ignored, with a warning in the log and in `pnpm nocobase config check`, and is back once the plugin is registered again; the other ways to sign in keep working. The `passkey` table and its rows stay, and work again when the plugin is registered again.

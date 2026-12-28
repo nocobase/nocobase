@@ -46,4 +46,4 @@ A passkey is never the last way to sign in, so keep another method on. An API ke
 
 ## Remove it
 
-Delete the authenticator first, then unregister the plugin. The `passkey` table stays.
+Delete the authenticator first, then run `pnpm nocobase plugin unregister auth-passkey`. The `passkey` table stays.
