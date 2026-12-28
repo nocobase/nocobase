@@ -8,12 +8,12 @@
  */
 
 import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf';
-import { PPTXLoader } from '@langchain/community/document_loaders/fs/pptx';
 import { DocxLoader } from '@langchain/community/document_loaders/fs/docx';
 import type { Document } from '@langchain/core/documents';
 import { parentPort } from 'node:worker_threads';
 import { TextLoader } from './vendor/langchain/document_loaders/fs/text';
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv';
+import { loadPptx } from './pptx';
 import { loadXlsx } from './xlsx';
 
 type ParsePayload = {
@@ -42,11 +42,6 @@ const loadPdf = async (filePath: string): Promise<Document[]> => {
 
 const loadDoc = async (filePath: string, type: 'docx' | 'doc'): Promise<Document[]> => {
   const loader = new DocxLoader(filePath, { type });
-  return loader.load();
-};
-
-const loadPptx = async (filePath: string): Promise<Document[]> => {
-  const loader = new PPTXLoader(filePath);
   return loader.load();
 };
 
