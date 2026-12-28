@@ -54,6 +54,7 @@ const resource: DemoModeResource = {
       warning:
         'Toàn bộ dữ liệu demo hiện tại sẽ được thay bằng dữ liệu mẫu ban đầu.',
       passphrase: 'Mật khẩu đặt lại',
+      passphraseRequired: 'Nhập mật khẩu đặt lại.',
       confirm: 'Xác nhận đặt lại',
       cancel: 'Hủy',
       invalid: 'Mật khẩu đặt lại không đúng.',

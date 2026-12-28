@@ -7,7 +7,11 @@ import { useApprovalSlots, type AdminQueue } from '../../extensions/slots.js';
  * page; a phone shows cards with "load more" and moves the filters into a bottom sheet. The state lives in the URL, so
  * going back from a document's page restores the view.
  */
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import {
   useInfiniteQuery,
   useQuery,
@@ -55,7 +59,6 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalApi } from '#hooks/use-approval-api';
-import { useFirstLoadFailure } from '#hooks/use-first-load-failure';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useIsMobile } from '#hooks/use-mobile';
@@ -322,9 +325,9 @@ function TaskQueue({
     return (
       <ListLoadFailed
         title={t('center.list.failed')}
-        error={failure}
-        retry={() => void query.refetch()}
-        retrying={query.isFetching}
+        error={failure.error}
+        retry={failure.retry}
+        retrying={failure.retrying}
       />
     );
   if (query.isPending) return <Loading />;
@@ -908,9 +911,9 @@ function DocumentList({
     return (
       <ListLoadFailed
         title={t('center.list.failed')}
-        error={failure}
-        retry={() => void query.refetch()}
-        retrying={query.isFetching}
+        error={failure.error}
+        retry={failure.retry}
+        retrying={failure.retrying}
       />
     );
   if (!query.data) return <Loading />;

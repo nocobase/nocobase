@@ -664,3 +664,106 @@ test('package tests drive a container through its child tasks', async () => {
   expect(report.problems).toEqual([]);
   expect(report.cases).toMatchObject([{ status: 'passed' }]);
 });
+
+test('test.check: every malformed step is reported in file order, each at its place', async () => {
+  const { readTestSuite } = await import('../../server/package-tests/cases.js');
+  const broken = (steps: unknown[], rest: object = {}) => ({
+    title: 'Broken',
+    steps,
+    ...rest,
+  });
+  const { files } = expensePackage({
+    'tests/fixtures/documents.json': ['not named'],
+    'tests/fixtures/records.json': { collections: [], unknown: true },
+    'tests/a.test.json': { title: 'No steps' },
+    'tests/b.test.json': '{',
+    'tests/c.test.json': broken(
+      [
+        'not an object',
+        { as: 'ghost' },
+        { expect: 'copies', actor: 'ghost', count: -1 },
+        { expect: 'copies', actor: 'alice', count: 1, read: 'yes' },
+        { expect: 'notices', exact: 1 },
+        {
+          expect: 'notices',
+          items: ['x', { type: 'due', to: 1 }, { type: 'due', to: 'ghost' }],
+        },
+        { expect: 'visible', as: 'alice', node: 'mgr', fields: ['title'] },
+        { expect: 'visible', as: 'alice', hidden: [1] },
+        { action: 'return', node: 'gone', target: 'nowhere', userId: 'ghost' },
+        {
+          action: 'approve',
+          nodes: ['mgr', 'lost'],
+          userIds: ['alice', 'ghost'],
+        },
+        { action: 'submit', valuesFrom: 'missing' },
+        { action: 'dance' },
+        { expect: 'magic' },
+        { expect: 'events' },
+        { expect: 'page' },
+        { clock: '+1d' },
+        { open: 'start' },
+        { fill: {} },
+      ],
+      {
+        applicant: 'ghost',
+        runs: 'browser',
+        tags: ['a', 1],
+        skip: 'later',
+        clock: '2026-01-01',
+      },
+    ),
+    'tests/code.test.ts': '',
+    'tests/notes.md': '',
+  });
+  const suite = readTestSuite(files);
+  expect(
+    suite.problems.map(({ level, code, file, path }) =>
+      [level, code, file.replace('tests/', ''), path].filter(Boolean).join(' '),
+    ),
+  ).toMatchInlineSnapshot(`
+    [
+      "error TEST_SHAPE fixtures/documents.json",
+      "error TEST_SHAPE fixtures/records.json /collections",
+      "error TEST_SHAPE fixtures/records.json /",
+      "error TEST_SHAPE a.test.json",
+      "error TEST_UNKNOWN_DOCUMENT approve/amount-at-limit.test.json /steps/0/valuesFrom",
+      "error TEST_UNKNOWN_DOCUMENT approve/small.test.json /steps/0/valuesFrom",
+      "error TEST_JSON b.test.json",
+      "error TEST_SHAPE c.test.json /steps",
+      "error TEST_UNKNOWN_ACTOR c.test.json /applicant",
+      "error TEST_UNKNOWN_ACTOR c.test.json /steps/0/as",
+      "error TEST_SHAPE c.test.json /steps/0",
+      "error TEST_UNKNOWN_ACTOR c.test.json /steps/1/actor",
+      "error TEST_SHAPE c.test.json /steps/1",
+      "error TEST_SHAPE c.test.json /steps/2",
+      "error TEST_SHAPE c.test.json /steps/3",
+      "error TEST_SHAPE c.test.json /steps/3",
+      "error TEST_SHAPE c.test.json /steps/4/items/0",
+      "error TEST_SHAPE c.test.json /steps/4/items/1",
+      "error TEST_UNKNOWN_ACTOR c.test.json /steps/4/items/2/to",
+      "error TEST_SHAPE c.test.json /steps/5",
+      "error TEST_SHAPE c.test.json /steps/6",
+      "error TEST_UNKNOWN_NODE c.test.json /steps/7/node",
+      "error TEST_UNKNOWN_NODE c.test.json /steps/7/target",
+      "error TEST_UNKNOWN_ACTOR c.test.json /steps/7/userId",
+      "error TEST_UNKNOWN_NODE c.test.json /steps/8/nodes/1",
+      "error TEST_UNKNOWN_ACTOR c.test.json /steps/8/userIds/1",
+      "error TEST_UNKNOWN_DOCUMENT c.test.json /steps/9/valuesFrom",
+      "error TEST_SHAPE c.test.json /steps/10/action",
+      "error TEST_SHAPE c.test.json /steps/11/expect",
+      "warning TEST_FILE_IGNORED notes.md",
+    ]
+  `);
+  expect(suite.codeFiles).toEqual(['tests/code.test.ts']);
+  expect(suite.cases.find(({ id }) => id === 'c')).toMatchObject({
+    file: 'tests/c.test.json',
+    title: 'Broken',
+    runs: 'browser',
+    tags: ['a'],
+    skip: 'later',
+    clock: '2026-01-01',
+    applicant: 'ghost',
+  });
+  expect(suite.cases.map(({ id }) => id)).not.toContain('a');
+});

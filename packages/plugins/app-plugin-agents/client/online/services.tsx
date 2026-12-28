@@ -11,7 +11,11 @@ import { actionAccess } from '@nocobase/authorization/core';
  * only reads sees the same rows and forms, unchangeable.
  */
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,7 +36,6 @@ import type {
 import { useModelProviders } from './use-model-providers.js';
 import { agentsKeys } from '../api/keys.js';
 import { AgListError, AgListSkeleton } from '../components/ag-states.js';
-import { useFirstLoadFailure } from '../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../components/ag-tag.js';
 import { ListPagination } from '../components/list-pagination.js';
 import { useClientPage } from '../hooks/use-client-page.js';

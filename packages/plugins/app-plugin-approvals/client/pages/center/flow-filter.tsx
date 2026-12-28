@@ -20,7 +20,7 @@ import {
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { useStartableFlows } from './use-flow-options.js';
 
-export interface ApprovalFlowOption {
+interface ApprovalFlowOption {
   readonly key: string;
   readonly label: string;
   /** What waits or is unread in this approval; 0 shows nothing. */

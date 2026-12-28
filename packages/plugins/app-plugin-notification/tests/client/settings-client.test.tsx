@@ -12,12 +12,16 @@ import {
   within,
 } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
+import type {
+  NotificationChannelView,
+  NotificationKindListItem,
+} from '../../client/settings/api.js';
 import { DeliveriesTab } from '../../client/settings/deliveries-tab.js';
 import { NotificationSettingsPage } from '../../client/settings/notification-settings-page.js';
 import { TemplateGuide } from '../../client/settings/template-guide.js';
@@ -475,9 +479,13 @@ describe('delivery log pages', () => {
   function Log({
     onChanged,
     initial = { pageSize: '10' },
+    channels = [],
+    kinds = [],
   }: {
     onChanged: () => void;
     initial?: Record<string, string | undefined>;
+    channels?: readonly NotificationChannelView[];
+    kinds?: readonly NotificationKindListItem[];
   }): ReactElement {
     const [filter, setFilter] =
       useState<Record<string, string | undefined>>(initial);
@@ -489,8 +497,8 @@ describe('delivery log pages', () => {
         selectedId={selected}
         onSelect={setSelected}
         onChanged={onChanged}
-        channels={[]}
-        kinds={[]}
+        channels={channels}
+        kinds={kinds}
       />
     );
   }
@@ -527,6 +535,127 @@ describe('delivery log pages', () => {
     );
     expect(await screen.findByText(enUS.deliveries.emptyTitle)).toBeVisible();
     expect(screen.getByRole('toolbar')).toBeVisible();
+  });
+
+  describe.each([
+    ['desktop', false],
+    ['phone', true],
+  ])('its %s toolbar', (_width, phone) => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: phone && query === '(max-width: 767px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        onchange: null,
+        dispatchEvent: () => false,
+      }));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const options = {
+      channels: [
+        { name: 'mail', type: 'smtp', channelType: 'email', config: {} },
+      ] as unknown as readonly NotificationChannelView[],
+      kinds: [
+        { id: 'approval.requested', name: 'Approval requested' },
+      ] as unknown as readonly NotificationKindListItem[],
+    };
+
+    async function open(initial: Record<string, string | undefined>) {
+      const calls: Call[] = [];
+      await render(
+        <Log onChanged={() => {}} initial={initial} {...options} />,
+        ({ path }) =>
+          path === 'notifications/deliveries'
+            ? { data: [row('d1')], meta: { statusCounts: {}, total: 40 } }
+            : permissions(['read']),
+        calls,
+      );
+      await screen.findByText('40 in total');
+      return () =>
+        calls.findLast(({ path }) => path === 'notifications/deliveries')
+          ?.query;
+    }
+
+    async function choose(label: string, option: string | RegExp) {
+      const trigger = await screen.findByRole('combobox', { name: label });
+      fireEvent.click(trigger);
+      const item = await screen.findByRole('option', { name: option });
+      // The list accepts a press only from an option the pointer or keyboard is on.
+      fireEvent.pointerMove(item);
+      fireEvent.pointerDown(item, { pointerType: 'mouse' });
+      fireEvent.mouseMove(item);
+      fireEvent.click(item);
+    }
+
+    it('filters by channel, kind and time from the first page', async () => {
+      const query = await open({ page: '2' });
+      expect(query()).toMatchObject({ page: '2' });
+      if (phone)
+        fireEvent.click(
+          screen.getByRole('button', { name: enUS.deliveries.filters }),
+        );
+      await choose(enUS.deliveries.channel, /\(mail\)$/u);
+      await waitFor(() =>
+        expect(query()).toMatchObject({ channel: 'mail', page: '1' }),
+      );
+      await choose(enUS.deliveries.kind, 'Approval requested');
+      await waitFor(() =>
+        expect(query()).toMatchObject({
+          channel: 'mail',
+          kind: 'approval.requested',
+        }),
+      );
+      expect(query()).toHaveProperty('from');
+      await choose(enUS.deliveries.time, enUS.deliveries.ranges.all);
+      await waitFor(() => expect(query()).not.toHaveProperty('from'));
+      await choose(enUS.deliveries.channel, enUS.deliveries.allChannels);
+      await waitFor(() => expect(query()).not.toHaveProperty('channel'));
+    });
+
+    it('filters by outcome and clears every filter at once', async () => {
+      const query = await open({ channel: 'mail', range: '24h', q: 'alice' });
+      expect(screen.getByRole('textbox')).toHaveValue('alice');
+      if (phone) {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: `${enUS.deliveries.filters} (2)`,
+          }),
+        );
+        await choose(enUS.deliveries.outcome, enUS.deliveries.outcomes.failed);
+      } else
+        fireEvent.click(
+          screen.getByRole('tab', { name: enUS.deliveries.outcomes.failed }),
+        );
+      await waitFor(() =>
+        expect(query()).toMatchObject({ status: 'failed', channel: 'mail' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      await waitFor(() => expect(query()).not.toHaveProperty('status'));
+      expect(query()).not.toHaveProperty('channel');
+      expect(query()).not.toHaveProperty('q');
+      expect(screen.getByPlaceholderText(enUS.deliveries.search)).toHaveValue(
+        '',
+      );
+    });
+
+    it('searches on leaving the field and clears the search alone', async () => {
+      const query = await open({ channel: 'mail' });
+      const search = screen.getByRole('textbox');
+      fireEvent.change(search, { target: { value: ' order-5 ' } });
+      expect(query()).not.toHaveProperty('q');
+      fireEvent.blur(search);
+      await waitFor(() => expect(query()).toMatchObject({ q: 'order-5' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      await waitFor(() => expect(query()).not.toHaveProperty('q'));
+      expect(query()).toMatchObject({ channel: 'mail' });
+      expect(search).toHaveValue('');
+    });
   });
 
   it('shows only the failure of a first read, and never the rows of other filters', async () => {

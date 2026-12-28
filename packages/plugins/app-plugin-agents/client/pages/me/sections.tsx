@@ -13,7 +13,7 @@ import {
   DialogDescription,
 } from '../../components/ui/dialog.js';
 import { RunnerSetup } from '../runtimes/connect-steps.js';
-import { ListEmpty } from '@nocobase/app-client';
+import { ListEmpty, useFirstLoadFailure } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,6 @@ import {
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {

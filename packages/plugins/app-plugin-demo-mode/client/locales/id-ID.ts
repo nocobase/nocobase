@@ -53,6 +53,7 @@ const resource: DemoModeResource = {
       reset: 'Atur ulang data demo',
       warning: 'Semua data demo saat ini akan diganti dengan data contoh awal.',
       passphrase: 'Frasa sandi pengaturan ulang',
+      passphraseRequired: 'Masukkan frasa sandi pengaturan ulang.',
       confirm: 'Konfirmasi pengaturan ulang',
       cancel: 'Batal',
       invalid: 'Frasa sandi salah.',

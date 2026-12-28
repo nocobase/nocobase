@@ -56,6 +56,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       reset: 'Сбросить демоданные',
       warning: 'Все текущие демоданные будут заменены исходными.',
       passphrase: 'Кодовая фраза',
+      passphraseRequired: 'Введите кодовую фразу.',
       confirm: 'Подтвердить сброс',
       cancel: 'Отмена',
       invalid: 'Неверная кодовая фраза.',

@@ -44,7 +44,7 @@ export function useRowHighlight(
   const done = useRef<DepartmentHighlight>(undefined);
   useEffect(() => {
     if (!highlight || done.current === highlight) return;
-    const row = list.current?.querySelector(
+    const row = list.current?.querySelector<HTMLElement>(
       `[data-row-id="${CSS.escape(highlight.id)}"]`,
     );
     if (!row) return;

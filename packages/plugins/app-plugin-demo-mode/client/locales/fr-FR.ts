@@ -57,6 +57,7 @@ const resource: DemoModeResource = {
       warning:
         'Toutes les données de démo seront remplacées par les données initiales.',
       passphrase: 'Phrase secrète',
+      passphraseRequired: 'Saisissez la phrase secrète.',
       confirm: 'Confirmer la réinitialisation',
       cancel: 'Annuler',
       invalid: 'Phrase secrète incorrecte.',

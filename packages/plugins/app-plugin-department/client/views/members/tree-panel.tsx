@@ -45,14 +45,13 @@ import {
   SheetTitle,
 } from '../../components/ui/sheet.js';
 import { Spinner } from '../../components/ui/spinner.js';
+import type { DirectorySearchState } from '../../hooks/use-directory-search.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import type { SearchTextInputProps } from '../../hooks/use-search-text.js';
-import {
-  useDepartmentApi,
-  useLoad,
-  type DepartmentTree,
-  type DirectorySearch,
-  type TreeDepartment,
+import type {
+  DepartmentTree,
+  DirectorySearch,
+  TreeDepartment,
 } from '../../lib/api.js';
 import { pointOut } from '../../lib/point-out.js';
 import type { DepartmentIndex } from '../../lib/tree.js';
@@ -561,7 +560,7 @@ export function DepartmentTreeView({
   const pointedOut = useRef<DepartmentHighlight>(undefined);
   useEffect(() => {
     if (!highlight || pointedOut.current === highlight) return;
-    const row = treeRef.current?.querySelector(
+    const row = treeRef.current?.querySelector<HTMLElement>(
       `[data-department-id="${CSS.escape(highlight.id)}"]`,
     );
     if (!row) return;
@@ -693,19 +692,15 @@ const CHOSEN_CLASS = 'bg-primary/8 text-primary hover:bg-primary/10';
  */
 export function DirectorySearchResults({
   text,
-  query,
-  revision,
+  search,
   selection,
   selectedPerson,
   onSelect,
   onClear,
 }: {
-  /** What the box holds, ahead of `query` while typing. */
+  /** What the box holds, ahead of the applied search while typing. */
   readonly text: string;
-  /** The applied search. */
-  readonly query: string;
-  /** Another value reads the results again in place. */
-  readonly revision: string;
+  readonly search: DirectorySearchState;
   readonly selection: TreeSelection;
   /** The selected person once read, listed first when the search has more matches than it shows and leaves them out. */
   readonly selectedPerson?: FoundPerson;
@@ -713,38 +708,24 @@ export function DirectorySearchResults({
   readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
-  const api = useDepartmentApi();
-  // Showing all of one section belongs to the query it was asked for; a new query starts collapsed.
-  const [expandedFor, setExpandedFor] = useState<{
-    readonly query: string;
-    readonly section: 'departments' | 'people';
-  } | null>(null);
-  const expanded = expandedFor?.query === query ? expandedFor.section : null;
-  const setExpanded = (section: 'departments' | 'people') =>
-    setExpandedFor({ query, section });
-  const limit = expanded ? 50 : 5;
-  const result = useLoad(() => api.search(query, limit), `${query}#${limit}`, {
-    enabled: query.length > 0,
-    revision,
-  });
   // Results show only for the words in the box: while typing, or while the new query loads, the old ones are gone.
-  const stale = query !== text.trim();
-  const waiting = stale || result.loading;
-  if (result.failure && !stale)
+  const stale = search.query !== text.trim();
+  const waiting = stale || search.loading;
+  if (search.failure && !stale)
     return (
       <ListError
         density='inline'
-        onRetry={result.reload}
-        retrying={result.loading}
+        onRetry={search.reload}
+        retrying={search.loading}
       />
     );
-  if (stale || !result.data)
+  if (stale || !search.data)
     return (
       <div className='flex justify-center p-6' role='status'>
         <Spinner />
       </div>
     );
-  const data = result.data;
+  const data = search.data;
   if (!data) return <></>;
   if (data.departments.total === 0 && data.people.total === 0)
     return (
@@ -774,12 +755,12 @@ export function DirectorySearchResults({
           {t('search.none')}
         </p>
       )}
-      {total > rows.length && expanded !== key ? (
+      {total > rows.length && search.expanded !== key ? (
         <Button
           variant='link'
           size='sm'
           className='px-2'
-          onClick={() => setExpanded(key)}
+          onClick={() => search.expand(key)}
         >
           {t('search.showAll', { count: total })}
         </Button>
@@ -787,7 +768,7 @@ export function DirectorySearchResults({
     </section>
   );
   const take = <T,>(items: readonly T[], key: 'departments' | 'people') =>
-    expanded === key ? items : items.slice(0, 5);
+    search.expanded === key ? items : items.slice(0, 5);
   const matches: readonly FoundPerson[] = take(data.people.items, 'people');
   // One of many people with the same name may be past the ones shown; the selected one always is.
   const people =
