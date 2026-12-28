@@ -13,14 +13,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
-import * as tar from 'tar';
 import { appendAppPublicPath, resolveAppPublicPath } from './app-public-path.js';
 import { executeApiRequest, type RequestOperation } from './api-client.js';
 import { resolveEnvPortalPath, type Env } from './auth-store.js';
 import { resolveEnvRelativePath } from './cli-home.js';
 import { translateCli } from './cli-locale.js';
+import { extractTarball } from './extract-tarball.js';
 import { ensurePortalBuildHtmlReadsEnvOnly } from './portal-build-html.js';
 import { buildPortalCommandEnv } from './portal-command-env.js';
 import { canReplacePortalDirectory } from './portal-path-safety.js';
@@ -281,7 +279,7 @@ async function downloadNpmTemplatePackage(params: {
 
     const tarballPath = await resolvePackedTemplateTarball(packRoot, params.source);
     try {
-      await pipeline(createReadStream(tarballPath), createGunzip(), tar.extract({ cwd: extractRoot, strip: 1 }));
+      await extractTarball(createReadStream(tarballPath), extractRoot, 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
