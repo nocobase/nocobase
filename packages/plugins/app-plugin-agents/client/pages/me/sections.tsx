@@ -297,20 +297,20 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
         </dl>
         {rows.length ? (
           <div className='overflow-hidden rounded-lg border'>
-            <Table
-              className='min-w-96 table-fixed'
-              data-testid='me-usage-agents'
-            >
+            <Table data-testid='me-usage-agents'>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('me.usage.agent')}</TableHead>
-                  <TableHead className='w-16 text-right'>
+                  {/* The name takes the width the figures leave, and is cut short there. */}
+                  <TableHead className='w-full max-w-0 min-w-20'>
+                    {t('me.usage.agent')}
+                  </TableHead>
+                  <TableHead className='text-right'>
                     {t('me.usage.runs')}
                   </TableHead>
-                  <TableHead className='w-20 text-right'>
+                  <TableHead className='text-right'>
                     {t('me.usage.tokens')}
                   </TableHead>
-                  <TableHead className='w-36 text-right'>
+                  <TableHead className='text-right'>
                     {t('me.usage.cost')}
                   </TableHead>
                 </TableRow>
@@ -319,7 +319,7 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
                 {rows.map((row) => (
                   <TableRow key={row.key} data-testid='me-usage-agent'>
                     <TableCell
-                      className='truncate'
+                      className='w-full max-w-0 min-w-20 truncate'
                       title={row.name ?? undefined}
                     >
                       {row.name ?? t('me.usage.unknownAgent')}
@@ -330,7 +330,7 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
                     <TableCell className='text-right'>
                       {formatTokens(tokensOf(row), locale)}
                     </TableCell>
-                    <TableCell className='truncate text-right'>
+                    <TableCell className='text-right'>
                       {formatCost(row.cost, locale)}
                     </TableCell>
                   </TableRow>
