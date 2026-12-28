@@ -428,6 +428,37 @@ test('downloads npm package templates with npm pack when not installed locally',
   );
 });
 
+test('keeps the existing portal with force when an npm template is missing its gzip trailer', async () => {
+  const storagePath = await makeTempDir('nocobase-cli-portal-create-storage-');
+  const templatePath = await makeTempDir('nocobase-cli-portal-create-template-');
+  const portalDir = portalWorkspacePath(storagePath, 'customer');
+  const manifest = path.join(portalDir, 'package.json');
+  const original = '{"name":"old-portal","nocobase":{}}\n';
+  await fsp.mkdir(portalDir, { recursive: true });
+  await fsp.writeFile(manifest, original);
+  await writeTemplate(templatePath);
+
+  await expect(
+    createPortalWorkspace({
+      portal: 'customer',
+      template: '@nocobase/missing-portal-template',
+      sourcePath: portalDir,
+      env: createEnv({ storagePath }),
+      force: true,
+      runCommand: async (name, args, options) => {
+        if (name === 'npm' && args[0] === 'pack' && options?.cwd) {
+          const archive = path.join(options.cwd, 'template.tgz');
+          await writeTemplateTarball(templatePath, archive);
+          const { size } = await fsp.stat(archive);
+          await fsp.truncate(archive, size - 8);
+        }
+      },
+    }),
+  ).rejects.toThrow('Failed to extract portal template');
+
+  expect(await fsp.readFile(manifest, 'utf-8')).toBe(original);
+});
+
 test('fails when the target directory exists without force', async () => {
   const storagePath = await makeTempDir('nocobase-cli-portal-create-storage-');
   const templatePath = await makeTempDir('nocobase-cli-portal-create-template-');
