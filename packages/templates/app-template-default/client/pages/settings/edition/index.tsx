@@ -97,6 +97,7 @@ export default function EditionPage(): ReactElement {
               <Separator />
               <div className='grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0'>
                 {EDITIONS.map(({ id, features }, index) => (
+                  // ui-component-exception: two fixed descriptions of what an edition adds, side by side, not a list of records
                   <div
                     key={id}
                     className={cn(

@@ -167,6 +167,7 @@ function findEditionRoutePath(
 ): string | undefined {
   for (const route of routes) {
     if (
+      route.source === 'application' &&
       route.surface === 'systemSettings' &&
       route.name === 'edition' &&
       allowedPageIds.has(route.id)
