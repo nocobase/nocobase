@@ -50,9 +50,11 @@ export function FieldsTableHeader(): ReactElement {
   return (
     <div
       aria-hidden
+      // Marked as a table heading so that the application's table style applies to this grid too.
+      data-slot='table-head'
       className={cn(
         FIELD_COLUMNS,
-        'border-b py-2 text-xs font-medium text-muted-foreground max-md:hidden',
+        'h-12 border-b bg-hover text-sm font-semibold text-foreground max-md:hidden',
       )}
     >
       <span>{t('admin.fields.field')}</span>

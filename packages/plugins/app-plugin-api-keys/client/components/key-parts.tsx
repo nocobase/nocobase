@@ -26,6 +26,7 @@ import {
 } from '../lib/format.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 import { KeySecret } from './key-secret.js';
+import { StatusBadge } from './status-badge.js';
 
 /** The days left under which an expiry is called out. */
 const EXPIRES_SOON_DAYS = 7;
@@ -47,9 +48,9 @@ export function KeyScopeSummary({
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   if (!permissions)
     return (
-      <Badge className='bg-amber-500/15 text-amber-800 dark:text-amber-300'>
+      <StatusBadge tone='warning'>
         {sameAsMeLabel ?? t('common.sameAsMe')}
-      </Badge>
+      </StatusBadge>
     );
   const counts = permissionCounts(permissions);
   return (
