@@ -7,6 +7,70 @@ const viVN: LocaleResource<typeof enUS> = {
     plugins: 'Plugin',
     pluginsDescription:
       'Các plugin ứng dụng này đang dùng, phiên bản của chúng và cách bật các plugin còn lại.',
+    edition: 'Phiên bản và hỗ trợ',
+    editionDescription:
+      'Xem phiên bản bạn đang sử dụng và các tính năng nâng cao của phiên bản thương mại, hoặc liên hệ với chúng tôi để được hỗ trợ thêm.',
+  },
+  editionSupport: {
+    title: 'Phiên bản và hỗ trợ',
+    description:
+      'Xem phiên bản bạn đang sử dụng và các tính năng nâng cao của phiên bản thương mại, hoặc liên hệ với chúng tôi để được hỗ trợ thêm.',
+    current: {
+      title: 'Phiên bản Cộng đồng',
+      description:
+        'Miễn phí, mã nguồn mở và sẵn sàng cho môi trường thực tế. Mã nguồn và dữ liệu được lưu trên máy chủ của riêng bạn, hỗ trợ cả mạng nội bộ tách biệt.',
+    },
+    upgrade: {
+      title: 'Nâng cấp lên phiên bản thương mại',
+      description:
+        'Giấy phép vĩnh viễn thanh toán một lần, không giới hạn người dùng và số ứng dụng. Nâng cấp trực tiếp trên ứng dụng hiện tại mà vẫn giữ nguyên mã nguồn và dữ liệu.',
+      portal: 'Nâng cấp trên Customer Portal',
+      pricing: 'So sánh phiên bản và giá',
+    },
+    professional: {
+      title: 'Phiên bản Chuyên nghiệp',
+      description:
+        'Phù hợp cho đội ngũ cần phê duyệt trực quan, đăng nhập doanh nghiệp và hỗ trợ chính thức.',
+      includes: 'Bao gồm toàn bộ tính năng Cộng đồng, cộng thêm',
+      features: {
+        approvals:
+          'Phê duyệt Pro: trình thiết kế trực quan, biểu quyết, chuyển tiếp và ủy quyền',
+        lifecycle:
+          'Nhánh điều kiện vòng đời và phối hợp luồng con giữa quy trình cha và con',
+        sso: 'LDAP / Active Directory cùng tích hợp Feishu, DingTalk và WeCom',
+        databases: 'Cơ sở dữ liệu mở rộng: Dameng, KingbaseES và OceanBase',
+        studio:
+          'Quy trình đa vai trò trong Studio, phê duyệt triển khai và đăng nhập doanh nghiệp',
+        support:
+          'Một lần hỗ trợ triển khai và hỗ trợ qua phiếu riêng tư (phản hồi đầu tiên trong 12 giờ)',
+      },
+    },
+    enterprise: {
+      title: 'Phiên bản Doanh nghiệp',
+      description:
+        'Phù hợp cho cộng tác nhiều nhóm, hệ thống nghiệp vụ trọng yếu và bàn giao cho nhiều khách hàng.',
+      includes: 'Bao gồm toàn bộ tính năng Chuyên nghiệp, cộng thêm',
+      features: {
+        orgChart:
+          'Quan hệ báo cáo và sơ đồ tổ chức, hỗ trợ nhập từ Excel và nhật ký thay đổi',
+        audit:
+          'Nhật ký kiểm toán cấp cơ sở dữ liệu với so sánh trước và sau, xuất dữ liệu và quản lý lưu trữ',
+        architecture:
+          'Đa cổng thông tin, không gian làm việc đa ứng dụng và kiến trúc đa khách hàng',
+        cluster: 'Cụm sẵn sàng cao (kiểm tra sẵn sàng, Redis và RabbitMQ)',
+        studio:
+          'Kế hoạch chất lượng Studio, kiểm thử hồi quy phát hành tự động và phát hành đa môi trường',
+        priority:
+          '3 ngày triển khai, đào tạo và áp dụng, cùng hỗ trợ ưu tiên (phản hồi trong 4 giờ)',
+      },
+    },
+    contact: {
+      title: 'Chưa chắc nên chọn phiên bản nào?',
+      description:
+        'Hãy cho chúng tôi biết hệ thống bạn đang xây dựng, số lượng người dùng và thời gian dự kiến vận hành. Với câu hỏi về phiên bản Cộng đồng, bạn có thể đặt câu hỏi trên diễn đàn.',
+      sales: 'Liên hệ với chúng tôi',
+      forum: 'Diễn đàn cộng đồng',
+    },
   },
   access: {
     section: 'Hệ thống',

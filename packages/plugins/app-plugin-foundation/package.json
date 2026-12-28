@@ -41,6 +41,7 @@
     "ejectable": {
       "client": {
         "plugins": "client/pages/plugins-page.tsx",
+        "edition": "client/pages/edition-page.tsx",
         "legacyFoundation": "client/pages/legacy-plugins-redirect.tsx",
         "legacyCapabilities": "client/pages/legacy-plugins-redirect.tsx",
         "legacyCapabilityDetail": "client/pages/legacy-plugins-redirect.tsx"
