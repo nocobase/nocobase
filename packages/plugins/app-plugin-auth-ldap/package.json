@@ -146,7 +146,7 @@
   "dependencies": {
     "better-auth": "catalog:",
     "hono": "catalog:",
-    "ldapts": "^9.2.0",
+    "ldapts": "^9.3.8",
     "zod": "catalog:"
   },
   "peerDependencies": {

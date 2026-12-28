@@ -19,6 +19,7 @@ import {
   ModelSelectionError,
   RequestError,
   methods,
+  promptUsage,
   resolveAgent,
   sessionModels,
 } from '@nocobase/acp-bridge/client';
@@ -877,9 +878,10 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         }),
       ]);
       rejectPrompt = undefined;
-      if (response.usage) {
+      const reported = promptUsage(response);
+      if (reported) {
         usage[0] = newUsage();
-        addUsage(usage[0], response.usage);
+        addUsage(usage[0], reported);
       }
       if (session.outputBlocks) flushStreamChunk();
       else flushLegacyChunk();

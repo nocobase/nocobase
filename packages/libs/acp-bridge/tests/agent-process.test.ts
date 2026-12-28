@@ -9,6 +9,20 @@ import {
 import * as acp from '@agentclientprotocol/sdk';
 import { expect, it, vi } from 'vitest';
 import { AgentProcess } from '../src/agent-process.js';
+import { promptUsage } from '../src/client.js';
+
+it('accepts legacy prompt usage with nullable counters and ignores malformed extensions', () => {
+  const response = { stopReason: 'end_turn' as const };
+  expect(promptUsage(response)).toBeNull();
+  const usage = { inputTokens: 5, outputTokens: 3, thoughtTokens: null };
+  const legacy = { ...response, usage };
+  expect(promptUsage(legacy)).toStrictEqual({
+    inputTokens: 5,
+    outputTokens: 3,
+  });
+  const invalid = { ...response, usage: { ...usage, inputTokens: -1 } };
+  expect(promptUsage(invalid)).toBeNull();
+});
 
 /** The marker is written only after the fixture has installed its SIGTERM handler. */
 function ready(file: string): { value: Promise<number>; close: () => void } {
