@@ -19,9 +19,10 @@ function exportedNames(file) {
     allowJs: true,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    // Inspect module exports only. Ambient libraries and workspace globals are unrelated.
+    // Only follow exports from the packed files. Ambient libraries are not package exports.
     noLib: true,
     types: [],
+    skipLibCheck: true,
     noEmit: true,
   };
   const host = ts.createCompilerHost(options);
@@ -216,8 +217,8 @@ export function checkRelease(
   const work = fs.mkdtempSync(
     path.join(os.tmpdir(), 'registry-runtime-release-'),
   );
-  const downloads = new Map();
   try {
+    const packages = new Map();
     for (const [itemName, checkPackage, source, packageName] of [
       ['feedback-form', checkFormFeedbackPackage, registry],
       ['property-fields', checkAvatarInitialsPackage, registry],
@@ -252,10 +253,11 @@ export function checkRelease(
       const floor = runtimeFloor(source, itemName, runtimePackage);
       const spec = `${runtimePackage}@${floor}`;
       try {
-        // Several components share a floor. Inspect the same tarball for every contract.
-        if (!downloads.has(spec)) {
+        // Several items share a floor. Check each against the same immutable tarball for this run.
+        if (!packages.has(spec)) {
           const itemWork = path.join(work, itemName);
           fs.mkdirSync(itemWork);
+
           const [packed] = JSON.parse(
             run('npm', [
               'pack',
@@ -275,10 +277,13 @@ export function checkRelease(
             '-C',
             itemWork,
           ]);
-          const directory = path.join(itemWork, 'package');
-          downloads.set(spec, { directory, integrity: packed.integrity });
+
+          packages.set(spec, {
+            directory: path.join(itemWork, 'package'),
+            integrity: packed.integrity,
+          });
         }
-        const { directory, integrity } = downloads.get(spec);
+        const { directory, integrity } = packages.get(spec);
         if (itemName === 'feedback-form') {
           checkFormFeedbackPeer(
             registry,

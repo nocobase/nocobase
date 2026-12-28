@@ -77,7 +77,11 @@ function EditOrder(): ReactElement {
         values={() => ({ name })}
         savedValues={{ name: 'Original' }}
         onSubmit={async () => {
-          await new Promise((resolve) => setTimeout(resolve, 3000));
+          await new Promise<void>((resolve) => {
+            window.addEventListener('order-saved', () => resolve(), {
+              once: true,
+            });
+          });
           await navigate('/orders');
         }}
       >

@@ -26,33 +26,34 @@ async function drag(
   { flick = false, panel }: { flick?: boolean; panel?: Locator } = {},
 ): Promise<{ x: number; y: number }> {
   const client = await page.context().newCDPSession(page);
-  // CDP transport latency must not turn a quick flick into a slow drag.
-  let timestamp = Date.now() / 1000;
+  // Preserve the gesture timeline even when the CDP round trips stall under load.
+  const steps = flick ? 4 : 10;
+  const interval = flick ? 10 : 20;
+  const duration = steps * interval + (flick ? 0 : 150);
+  const start = Date.now() - duration;
   const send = (
+    elapsed: number,
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     touchPoints: { x: number; y: number }[],
   ) =>
     client.send('Input.dispatchTouchEvent', {
       type,
       touchPoints,
-      ...(flick ? { timestamp: (timestamp += 0.01) } : {}),
+      timestamp: (start + elapsed) / 1000,
     });
   const before = await panel?.boundingBox();
-  const steps = flick ? 4 : 10;
-  await send('touchStart', [from]);
+  await send(0, 'touchStart', [from]);
   for (let step = 1; step <= steps; step += 1) {
-    await send('touchMove', [
+    await send(step * interval, 'touchMove', [
       {
         x: from.x + ((by.x ?? 0) * step) / steps,
         y: from.y + ((by.y ?? 0) * step) / steps,
       },
     ]);
-    if (!flick) await page.waitForTimeout(20);
   }
   // Measuring would pause a flick.
   const moved = flick ? before : await panel?.boundingBox();
-  if (!flick) await page.waitForTimeout(150);
-  await send('touchEnd', []);
+  await send(duration, 'touchEnd', []);
   await client.detach();
   return {
     x: (moved?.x ?? 0) - (before?.x ?? 0),
@@ -133,7 +134,8 @@ test.describe('drawers', () => {
     await expect(panel).toHaveCSS('transform', 'none');
     await expect(panel).toBeVisible();
     await expect(question).toHaveCount(0);
-    // The save then leaves by itself.
+    // Complete the pending save only after checking that the drag was ignored.
+    await page.evaluate(() => window.dispatchEvent(new Event('order-saved')));
     await expect(panel).toHaveCount(0);
   });
 
@@ -236,11 +238,11 @@ base.describe('views of the running application', () => {
   let state: Awaited<ReturnType<BrowserContext['storageState']>>;
   base.beforeAll(async ({ browser }) => {
     const page = await browser.newPage(mobile);
-    await page.goto(`${applicationUrl}/login`);
+    await page.goto(`${applicationUrl}/login?redirect=%2Fchat`);
     await page.locator('input').first().fill(username);
     await page.locator('input[type=password]').fill(password);
     await page.keyboard.press('Enter');
-    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    await page.waitForURL(`${applicationUrl}/chat`);
     state = await page.context().storageState();
     await page.close();
   });
