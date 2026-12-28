@@ -1068,6 +1068,59 @@ describe('the role permission editor', () => {
     );
   }
 
+  it.each([false, true])(
+    'limits business selection to search results (grouped: %s)',
+    async (grouped) => {
+      const user = userEvent.setup();
+      const objects = grouped
+        ? [
+            { ...orders, group: 'Sales' },
+            { ...users, group: 'Sales' },
+            { ...releases, group: 'Tools' },
+          ]
+        : [orders, users];
+      render(<Editor initial={{ menus: [], grants: {} }} objects={objects} />);
+      const search = screen.getByPlaceholderText('Search this tab');
+      await user.type(search, 'Users');
+      const toggle = screen.getByRole('checkbox', {
+        name: grouped ? 'All operations in Sales' : 'All operations',
+      });
+      await user.click(toggle);
+      expect(toggle).toBeChecked();
+      await user.clear(search);
+      expect(
+        screen.getByRole('checkbox', { name: 'View users' }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole('checkbox', { name: 'Delete' }),
+      ).not.toBeChecked();
+    },
+  );
+
+  it('identifies each object in a high-risk credential batch', async () => {
+    const user = userEvent.setup();
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={[
+          orders,
+          {
+            ...users,
+            actions: [{ id: 'users/delete', label: 'Delete', risk: 'high' }],
+          },
+        ]}
+        credential
+        defaultTab='objects'
+        value={{ menus: [], grants: {} }}
+        onChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'All operations' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Orders: Delete');
+    expect(dialog).toHaveTextContent('Users: Delete');
+  });
+
   it('turns off what needs View at once, says so and offers Undo', async () => {
     const user = userEvent.setup();
     render(
@@ -1428,12 +1481,19 @@ describe('the role permission editor', () => {
     )!;
     expect(summary).toHaveTextContent('2 / 3 pages open');
     await user.click(summary);
+    await user.unhover(summary);
     expect(
       await screen.findByText(
         'This role sees in System settings: Restriction rules and People.',
         { selector: '[data-slot="tooltip-content"]' },
       ),
     ).toBeVisible();
+    await user.click(summary);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
     // Second click clears the whole group, risky actions included.
     await user.click(group);
     expect(group).not.toBeChecked();
@@ -1508,11 +1568,11 @@ describe('the role permission editor', () => {
     ).toBeNull();
     // Clicking the neutral high-risk shield icon shows only that action's warning in a tooltip.
     const deleteAction = deleteBox.closest('[data-slot=permission-action]')!;
-    await user.click(
-      within(deleteAction as HTMLElement).getByRole('button', {
-        name: 'High risk',
-      }),
-    );
+    const shield = within(deleteAction as HTMLElement).getByRole('button', {
+      name: 'High risk',
+    });
+    await user.click(shield);
+    await user.unhover(shield);
     expect(
       await screen.findByText(deleteWarning, {
         selector: '[data-slot="tooltip-content"] *',
@@ -1523,6 +1583,12 @@ describe('the role permission editor', () => {
         selector: '[data-slot="tooltip-content"] *',
       }),
     ).toBeNull();
+    await user.click(shield);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
     roleView.unmount();
 
     // Credential mode keeps a single consolidated confirmation dialog when selecting all turns on several high-risk actions.

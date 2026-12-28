@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -905,6 +906,27 @@ function ScopeTag({
   );
 }
 
+function usePinnableTooltip() {
+  const [state, setState] = useState<'closed' | 'open' | 'pinned'>('closed');
+  const onOpenChange: ComponentProps<typeof Tooltip>['onOpenChange'] = (
+    next,
+    { reason },
+  ) => {
+    if (
+      state === 'pinned' &&
+      (reason === 'trigger-hover' || reason === 'trigger-focus')
+    )
+      return;
+    setState(next ? 'open' : 'closed');
+  };
+  return {
+    open: state !== 'closed',
+    onOpenChange,
+    togglePin: () =>
+      setState((current) => (current === 'pinned' ? 'closed' : 'pinned')),
+  };
+}
+
 /** Neutral shield icon of a high-risk action, with a hover/click tooltip explaining the risk. */
 function RiskTag({
   label,
@@ -913,25 +935,19 @@ function RiskTag({
   readonly label: string;
   readonly details: readonly string[];
 }): ReactElement {
-  const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
   const hasDetail = details.length > 0;
   return (
-    <Tooltip
-      open={open || pinned}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setPinned(false);
-      }}
-    >
+    <Tooltip open={open} onOpenChange={onOpenChange}>
       <TooltipTrigger
+        closeOnClick={false}
         render={
           <button
             type='button'
             data-slot='permission-risk'
             data-risk='high'
             aria-label={label}
-            onClick={() => setPinned((shown) => !shown)}
+            onClick={togglePin}
             className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
           />
         }
@@ -960,22 +976,16 @@ function SettingsPagesSummary({
   readonly label: string;
   readonly detail: string;
 }): ReactElement {
-  const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
   return (
-    <Tooltip
-      open={open || pinned}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setPinned(false);
-      }}
-    >
+    <Tooltip open={open} onOpenChange={onOpenChange}>
       <TooltipTrigger
+        closeOnClick={false}
         render={
           <button
             type='button'
             data-slot='permission-settings-summary'
-            onClick={() => setPinned((shown) => !shown)}
+            onClick={togglePin}
             className='inline-flex h-7 shrink-0 cursor-help items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
           />
         }
@@ -1991,9 +2001,15 @@ export function PermissionEditor({
         ),
       ),
     ];
+    const qualifyLabels =
+      new Set(addedHighRisk.map(({ object }) => object.id)).size > 1 ||
+      new Set(addedHighRisk.map(({ action }) => action.label)).size <
+        addedHighRisk.length;
     setPending({
       message: (words.confirmRiskyMany ?? DEFAULT_LABELS.confirmRiskyMany!)(
-        addedHighRisk.map(({ action }) => action.label),
+        addedHighRisk.map(({ action, object }) =>
+          qualifyLabels ? `${object.label}: ${action.label}` : action.label,
+        ),
       ),
       detail: details.length ? (
         <ul className='grid list-disc gap-1 pl-4'>
@@ -3066,6 +3082,9 @@ export function PermissionEditor({
       filter !== 'risky' &&
       matches(grant.label, grant.object),
   );
+  const objectsSelection = grouped
+    ? undefined
+    : quickSelection(shownObjects, value.grants, allObjects);
   const objectsPanel = (
     <div className={panelClass}>
       {/* The hint explains how pages turn operations on; a credential opens no page. */}
@@ -3102,23 +3121,19 @@ export function PermissionEditor({
                 <Checkbox
                   aria-label={words.selectAll}
                   title={words.quickAllHint}
-                  checked={
-                    quickSelection(objects, value.grants, allObjects) === 'all'
-                  }
-                  indeterminate={
-                    quickSelection(objects, value.grants, allObjects) === 'some'
-                  }
+                  checked={objectsSelection === 'all'}
+                  indeterminate={objectsSelection === 'some'}
                   disabled={
                     readOnly ||
-                    !objects.some((object) =>
+                    !shownObjects.some((object) =>
                       object.actions.some((action) => !action.managed),
                     )
                   }
                   className={LOCKED_BOX}
                   onCheckedChange={() =>
                     quickMany(
-                      objects,
-                      quickToggle(objects, value.grants, allObjects),
+                      shownObjects,
+                      quickToggle(shownObjects, value.grants, allObjects),
                       words.selectAll,
                     )
                   }
@@ -3131,14 +3146,11 @@ export function PermissionEditor({
             </span>
           </div>
           {groups.map((group) => {
-            const members = objects.filter(
-              (object) => groupOf(object) === group,
-            );
             const shown = shownObjects.filter(
               (object) => groupOf(object) === group,
             );
-            const selection = quickSelection(members, value.grants, allObjects);
-            const groupSettable = members.some((object) =>
+            const selection = quickSelection(shown, value.grants, allObjects);
+            const groupSettable = shown.some((object) =>
               object.actions.some((action) => !action.managed),
             );
             const key = `objects:${group}`;
@@ -3168,8 +3180,8 @@ export function PermissionEditor({
                         className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
-                            members,
-                            quickToggle(members, value.grants, allObjects),
+                            shown,
+                            quickToggle(shown, value.grants, allObjects),
                             group,
                           )
                         }
