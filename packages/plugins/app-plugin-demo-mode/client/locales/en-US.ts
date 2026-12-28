@@ -53,6 +53,7 @@ const resource = {
       warning:
         'This replaces all current demo data with the original sample data.',
       passphrase: 'Reset passphrase',
+      passphraseRequired: 'Enter the reset passphrase.',
       confirm: 'Confirm reset',
       cancel: 'Cancel',
       invalid: 'Incorrect reset passphrase.',
