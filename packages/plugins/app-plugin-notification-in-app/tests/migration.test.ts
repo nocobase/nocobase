@@ -25,6 +25,7 @@ const MIGRATION_NAME = '202608190002_create_notification_in_app_items' as const;
 const TARGET_MIGRATION_NAME = '202609200002_notification_in_app_target';
 const INSTANT_MIGRATION_NAME =
   '202609180001_notification_in_app_instant_columns';
+const INBOX_INDEX = '202612280001_notification_in_app_inbox_index';
 const KIND_MIGRATION_NAME = '202611220006_notification_in_app_kind_source';
 
 const sources: readonly MigrationSource[] = [
@@ -284,6 +285,7 @@ describe('in-app notification database migration', () => {
       INSTANT_MIGRATION_NAME,
       TARGET_MIGRATION_NAME,
       KIND_MIGRATION_NAME,
+      INBOX_INDEX,
     ];
     expect(loaded.map(({ name }) => name)).toEqual(names);
     expect(loaded.map(({ checksum }) => checksum)).toEqual(
@@ -327,10 +329,17 @@ describe('in-app notification database migration', () => {
         batch: 1,
         checksum: loaded[3]?.checksum,
       },
+      {
+        packageName: '@nocobase/app-plugin-notification-in-app',
+        name: INBOX_INDEX,
+        batch: 1,
+        checksum: loaded[4]?.checksum,
+      },
     ]);
     await expect(migrator.rollback()).resolves.toMatchObject({
       batch: 1,
       rolledBack: [
+        INBOX_INDEX,
         KIND_MIGRATION_NAME,
         TARGET_MIGRATION_NAME,
         INSTANT_MIGRATION_NAME,
@@ -341,6 +350,39 @@ describe('in-app notification database migration', () => {
     await expectCollection('notificationInAppItems').not.toExist();
     await expect(history(migrator)).resolves.toEqual([]);
   });
+});
+
+async function inboxIndex(connection: DatabaseConnection) {
+  const items = await connection.collections.get('notificationInAppItems');
+  return items?.indexes?.find(
+    (index) => index.name?.toLowerCase() === 'notification_in_app_inbox_idx',
+  );
+}
+
+describeMigration(INBOX_INDEX, {
+  sources,
+  up: async ({ connection, dialect }) => {
+    // Oracle indexes TIMESTAMP WITH TIME ZONE through its UTC expression.
+    expect((await inboxIndex(connection))?.db?.keys).toMatchObject([
+      { field: 'userId' },
+      dialect === 'oracle'
+        ? {
+            expression: expect.stringMatching(
+              /SYS_EXTRACT_UTC\("created_at"\)/i,
+            ),
+          }
+        : { field: 'createdAt' },
+      { field: 'id' },
+    ]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    expect(await inboxIndex(connection)).toBeUndefined();
+    await expectCollection('notificationInAppItems').toHaveIndex([
+      'userId',
+      'readAt',
+      'createdAt',
+    ]);
+  },
 });
 
 describeMigration(KIND_MIGRATION_NAME, {

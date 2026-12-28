@@ -153,7 +153,7 @@ function: Agent configuration and runs
   {
     "key": "agents.usage",
     "title": "An administrator checks agent usage",
-    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report.",
+    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report. Searching the person filter finds people beyond the first page, and reopening the filtered URL shows the selected name and the corresponding report.",
     "permission": true
   },
   {

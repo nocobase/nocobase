@@ -150,8 +150,10 @@ export function createAuthenticatorAdministration(
   const group = () =>
     config.namedEntries?.().find(({ path }) => path === GROUP);
   /** The fields the configuration accepts for a type besides `enabled`, which decide what is a secret. */
-  const declaredFields = (type: string): readonly ConfigNamedEntryField[] => {
-    const variants = group()?.variants ?? {};
+  const declaredFields = (
+    type: string,
+    variants = group()?.variants ?? {},
+  ): readonly ConfigNamedEntryField[] => {
     return Object.hasOwn(variants, type)
       ? variants[type].fields.filter(({ path }) => path !== 'enabled')
       : [];
@@ -363,12 +365,13 @@ export function createAuthenticatorAdministration(
     inspection: NamedEntryInspection,
     items: ReadonlyMap<string, AppConfigItem>,
     linkedAccountCount: number,
+    variants: NonNullable<ReturnType<typeof group>>['variants'],
   ): AuthenticatorView => {
     const definition = types.get(entry.type);
     const path = `${GROUP}.${name}`;
     const values: Record<string, unknown> = {};
     const secrets: Record<string, boolean> = {};
-    for (const field of declaredFields(entry.type)) {
+    for (const field of declaredFields(entry.type, variants)) {
       const value = valueAt(entry, field.path);
       if (field.secret) secrets[field.path] = hasValue(value);
       else if (value !== undefined)
@@ -411,9 +414,13 @@ export function createAuthenticatorAdministration(
   const describeFields = (
     text: RequestText,
     definition: AuthenticatorType,
+    variants: NonNullable<ReturnType<typeof group>>['variants'],
   ): AuthenticatorFieldView[] => {
     const declared = new Map(
-      declaredFields(definition.type).map((field) => [field.path, field]),
+      declaredFields(definition.type, variants).map((field) => [
+        field.path,
+        field,
+      ]),
     );
     const described = new Map(
       definition.fields?.map((field) => [field.path, field]),
@@ -511,8 +518,9 @@ export function createAuthenticatorAdministration(
       ]);
       const status = config.status?.();
       const storeEnabled = !!status && status.store.name !== 'none';
-      const writable = group()?.writable === true;
-      const variants = group()?.variants ?? {};
+      const schema = group();
+      const writable = schema?.writable === true;
+      const variants = schema?.variants ?? {};
       return {
         data: entries.map(({ name, entry, inspection }) =>
           describeEntry(
@@ -522,6 +530,7 @@ export function createAuthenticatorAdministration(
             inspection,
             items,
             counts.get(providerIdOf(name, entry)) ?? 0,
+            variants,
           ),
         ),
         meta: {
@@ -538,7 +547,7 @@ export function createAuthenticatorAdministration(
                 (multiple || !entries.some(({ entry }) => entry.type === type)),
               testable: !!definition.test,
               identityFields,
-              fields: describeFields(text, definition),
+              fields: describeFields(text, definition, variants),
             };
           }),
           configuration: {
