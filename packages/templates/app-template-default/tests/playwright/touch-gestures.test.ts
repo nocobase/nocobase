@@ -1,14 +1,22 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureTest, showFixture } from './fixture-page';
+import {
+  expect,
+  test as base,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
-test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
+base.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 
-test.use({
+const mobile = {
   viewport: { width: 390, height: 844 },
   hasTouch: true,
   isMobile: true,
   locale: 'en-US',
-});
+};
+base.use(mobile);
 
 /** Moves one real finger, slowly and resting before letting go unless it is a flick. Returns the panel's travel. */
 async function drag(
@@ -18,10 +26,17 @@ async function drag(
   { flick = false, panel }: { flick?: boolean; panel?: Locator } = {},
 ): Promise<{ x: number; y: number }> {
   const client = await page.context().newCDPSession(page);
+  // CDP transport latency must not turn a quick flick into a slow drag.
+  let timestamp = Date.now() / 1000;
   const send = (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     touchPoints: { x: number; y: number }[],
-  ) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+  ) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints,
+      ...(flick ? { timestamp: (timestamp += 0.01) } : {}),
+    });
   const before = await panel?.boundingBox();
   const steps = flick ? 4 : 10;
   await send('touchStart', [from]);
@@ -73,14 +88,16 @@ async function dragOut(
   return drag(page, from, by, { flick, panel });
 }
 
+const test = fixtureTest(
+  `${applicationUrl}/tests/fixtures/touch-gestures.html`,
+  mobile,
+);
 test.describe('drawers', () => {
-  const fixture = `${applicationUrl}/tests/fixtures/touch-gestures.html`;
-
   for (const side of ['right', 'left', 'bottom'] as const) {
     test(`a ${side} sheet follows the finger, slides back and closes`, async ({
       page,
     }) => {
-      await page.goto(fixture);
+      await showFixture(page);
       const open = page.getByRole('button', { name: `Open ${side}` });
       await open.tap();
       const panel = page.getByRole('dialog', { name: `Panel ${side}` });
@@ -100,7 +117,7 @@ test.describe('drawers', () => {
   test('a drag asks before it drops unsaved input, and a save locks it', async ({
     page,
   }) => {
-    await page.goto(fixture);
+    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const panel = page.getByRole('dialog', { name: 'Edit order' });
     const name = panel.getByRole('textbox', { name: 'Name' });
@@ -123,7 +140,7 @@ test.describe('drawers', () => {
   test('a drag over a picker closes only the picker, and discarding closes the form', async ({
     page,
   }) => {
-    await page.goto(fixture);
+    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const form = page.getByRole('dialog', { name: 'Edit order' });
     await form.getByRole('textbox', { name: 'Name' }).fill('Changed');
@@ -147,9 +164,10 @@ test.describe('drawers', () => {
   test('a drag on content that scrolls sideways scrolls it', async ({
     page,
   }) => {
-    await page.goto(fixture);
+    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const panel = page.getByRole('dialog', { name: 'Edit order' });
+    await opened(panel);
     const wide = panel.getByTestId('wide');
     await wide.evaluate((element) => {
       element.scrollLeft = 300;
@@ -170,14 +188,14 @@ test.describe('drawers', () => {
   });
 });
 
-test.describe('on a computer', () => {
-  test.use({
+base.describe('on a computer', () => {
+  base.use({
     viewport: { width: 1280, height: 800 },
     hasTouch: false,
     isMobile: false,
   });
 
-  test('a mouse still selects text', async ({ page }) => {
+  base('a mouse still selects text', async ({ page }) => {
     await page.goto(`${applicationUrl}/tests/fixtures/touch-gestures.html`);
     await page.getByRole('button', { name: 'Open right' }).click();
     const panel = page.getByRole('dialog', { name: 'Panel right' });
@@ -193,7 +211,7 @@ test.describe('on a computer', () => {
   });
 });
 
-const messages = Array.from({ length: 24 }, (_, index) => ({
+const messages = Array.from({ length: 25 }, (_, index) => ({
   id: `message-${index}`,
   deliveryId: `delivery-${index}`,
   notificationId: `notification-${index}`,
@@ -202,88 +220,115 @@ const messages = Array.from({ length: 24 }, (_, index) => ({
   target: null,
   kind: null,
   category: null,
-  readAt: null,
+  readAt: null as string | null,
   createdAt: '2026-10-01T08:00:00.000Z',
   updatedAt: '2026-10-01T08:00:00.000Z',
 }));
 
-test.describe('views of the running application', () => {
+base.describe('views of the running application', () => {
   const { E2E_USERNAME: username = '', E2E_PASSWORD: password = '' } =
     process.env;
-  test.skip(
+  base.skip(
     !username || !password,
     'Set E2E_USERNAME and E2E_PASSWORD to a development account.',
   );
 
-  test.beforeEach(async ({ page }) => {
+  let state: Awaited<ReturnType<BrowserContext['storageState']>>;
+  base.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage(mobile);
     await page.goto(`${applicationUrl}/login`);
     await page.locator('input').first().fill(username);
     await page.locator('input[type=password]').fill(password);
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    state = await page.context().storageState();
+    await page.close();
+  });
+  base.use({
+    storageState: async ({ browser: _browser }, run) => run(state),
   });
 
-  test('history.back() returns from an inbox message to the list, where it was', async ({
-    page,
-  }) => {
-    // Its own messages, so the account's do not matter, and marking one read changes nothing.
-    await page.route('**/api/notificationInApp/messages?*', (route) =>
-      route.fulfill({
-        json: { data: messages, meta: { total: messages.length } },
-      }),
-    );
-    await page.route('**/api/notificationInApp/messages/*/*', (route) =>
-      route.fulfill({ json: { data: null } }),
-    );
-    await page.goto(`${applicationUrl}/chat`);
-    await page.getByRole('button', { name: /^Inbox/ }).tap();
-    await page
-      .getByRole('dialog')
-      .getByRole('link')
-      .or(page.getByRole('button', { name: /open inbox|view all/i }))
-      .last()
-      .tap();
-    await expect(page).toHaveURL(/\/inbox$/);
-    await page.getByRole('tab', { name: /^Unread/ }).tap();
-    await expect(page).toHaveURL(/view=unread$/);
-    const list = page.locator('[data-inbox-item]');
-    const row = list.filter({ hasText: 'Message 20' });
-    await row.scrollIntoViewIfNeeded();
-    const place = (await row.boundingBox())!.y;
-    await row.getByRole('button').first().tap();
-    await expect(page).toHaveURL(/view=unread&item=/);
+  base(
+    'history.back() returns from an inbox message to the list, where it was',
+    async ({ page }) => {
+      const inbox = messages.map((item) => ({ ...item }));
+      await page.route('**/api/notificationInApp/messages?*', (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        const data =
+          query.get('unreadOnly') === 'true'
+            ? inbox.filter((item) => !item.readAt)
+            : inbox;
+        return route.fulfill({ json: { data, meta: { total: data.length } } });
+      });
+      await page.route(
+        '**/api/notificationInApp/messages/*/markRead',
+        (route) => {
+          const id = new URL(route.request().url()).pathname.split('/').at(-2);
+          const item = inbox.find((message) => message.id === id)!;
+          item.readAt = new Date().toISOString();
+          return route.fulfill({ json: { data: item } });
+        },
+      );
+      await page.goto(`${applicationUrl}/chat`);
+      await page.getByRole('button', { name: /^Inbox/ }).tap();
+      await page
+        .getByRole('dialog')
+        .getByRole('link')
+        .or(page.getByRole('button', { name: /open inbox|view all/i }))
+        .last()
+        .tap();
+      await expect(page).toHaveURL(/\/inbox$/);
+      await page.getByRole('tab', { name: /^Unread/ }).tap();
+      await expect(page).toHaveURL(/view=unread$/);
+      const list = page.locator('[data-inbox-item]');
+      const row = list.filter({ hasText: 'Message 20' });
+      // Leave room below the viewport for the list to shrink by one row.
+      await row.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+      // The opened row leaves Unread. Measure its predecessor, which stays in place.
+      const anchor = list.filter({ hasText: 'Message 19' });
+      const place = (await anchor.boundingBox())!.y;
+      const marked = page.waitForResponse(
+        '**/api/notificationInApp/messages/message-20/markRead',
+      );
+      await row.getByRole('button').first().tap();
+      await expect(page).toHaveURL(/view=unread&item=/);
+      expect((await marked).ok()).toBe(true);
 
-    await page.evaluate(() => history.back());
-    await expect(page).toHaveURL(/\/inbox\?view=unread$/);
-    await expect(row).toBeVisible();
-    expect(Math.abs((await row.boundingBox())!.y - place)).toBeLessThan(2);
-    // The detail left no second list behind: filtering replaced the entry, so Back leaves the inbox.
-    await page.evaluate(() => history.back());
-    await expect(page).toHaveURL(/\/chat$/);
-  });
+      await page.evaluate(() => history.back());
+      await expect(page).toHaveURL(/\/inbox\?view=unread$/);
+      await expect(row).toHaveCount(0);
+      await expect(anchor).toBeVisible();
+      expect(Math.abs((await anchor.boundingBox())!.y - place)).toBeLessThan(2);
+      // The detail left no second list behind: filtering replaced the entry, so Back leaves the inbox.
+      await page.evaluate(() => history.back());
+      await expect(page).toHaveURL(/\/chat$/);
+    },
+  );
 
   for (const how of ['history.back()', 'a swipe']) {
-    test(`${how} returns from the Agent panel's history list to the conversation, then closes`, async ({
-      page,
-    }) => {
-      await page.goto(`${applicationUrl}/settings/users`);
-      const step = async (): Promise<void> => {
-        if (how === 'a swipe') await drag(page, { x: 60, y: 500 }, { x: 290 });
-        else await page.evaluate(() => history.back());
-      };
-      await page.getByRole('button', { name: 'Open chat' }).tap();
-      const panel = page.getByTestId('chat-panel');
-      await panel.getByTestId('chat-history-button').tap();
-      const arrow = panel.getByTestId('chat-history-back');
-      await expect(arrow).toBeVisible();
-      await opened(panel);
-      await step();
-      await expect(arrow).toBeHidden();
-      await expect(panel.getByTestId('chat-history-button')).toBeVisible();
-      await opened(panel);
-      await step();
-      await expect(panel).toBeHidden();
-      await expect(page).toHaveURL(/\/settings\/users$/);
-    });
+    base(
+      `${how} returns from the Agent panel's history list to the conversation, then closes`,
+      async ({ page }) => {
+        await page.goto(`${applicationUrl}/settings/users`);
+        const step = async (): Promise<void> => {
+          if (how === 'a swipe')
+            await drag(page, { x: 60, y: 500 }, { x: 290 });
+          else await page.evaluate(() => history.back());
+        };
+        await page.getByRole('button', { name: 'Open chat' }).tap();
+        const panel = page.getByTestId('chat-panel');
+        await panel.getByTestId('chat-history-button').tap();
+        const arrow = panel.getByTestId('chat-history-back');
+        await expect(arrow).toBeVisible();
+        await opened(panel);
+        await step();
+        await expect(arrow).toBeHidden();
+        await expect(panel.getByTestId('chat-history-button')).toBeVisible();
+        await opened(panel);
+        await step();
+        await expect(panel).toBeHidden();
+        await expect(page).toHaveURL(/\/settings\/users$/);
+      },
+    );
   }
 });
