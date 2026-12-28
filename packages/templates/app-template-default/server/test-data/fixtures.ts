@@ -4,7 +4,7 @@ export const dates = {
   created_at: '2026-01-01T00:00:00.000',
   updated_at: '2026-01-01T00:00:00.000',
 };
-type Admin = { id: string; created_at: string };
+type Admin = { id: string; created_at: string | Date };
 type Row = Record<string, string | number | null>;
 type Identity = {
   id: string;
@@ -23,18 +23,6 @@ type ProtectedRecord = {
   boundary: string;
 };
 
-// Framework history, local scheduler state and the built-in price catalogue survive restarts.
-const system = new Set([
-  'sqlite_sequence',
-  'session',
-  'config_meta',
-  'config_nodes',
-  'schedule_definitions',
-  'schedule_occurrences',
-  'schedule_sync_locks',
-  'ag_model_prices',
-  'kb_indexing_settings',
-]);
 export class Fixtures {
   readonly admin: string;
   readonly initializedAt: string;
@@ -90,7 +78,10 @@ export class Fixtures {
         'Initialize the isolated database with INITIAL_ADMIN_EMAIL=admin@example.test',
       );
     this.admin = String(admin.id);
-    this.initializedAt = String(admin.created_at);
+    this.initializedAt =
+      admin.created_at instanceof Date
+        ? admin.created_at.toISOString()
+        : admin.created_at;
     this.identities.push({
       id: this.admin,
       key: 'admin',
@@ -121,20 +112,18 @@ export class Fixtures {
     const repeat = await db<Admin>('user')
       .where('id', this.values.userId)
       .first('id');
-    const tables: string[] = postgres
-      ? await db('pg_catalog.pg_tables')
-          .where('schemaname', 'public')
-          .pluck('tablename')
-      : await db('sqlite_schema').where('type', 'table').pluck('name');
+    const tables = new Set([...Object.keys(initial), ...this.rows.keys()]);
     for (const table of tables) {
-      if (postgres && !/^[a-z_][a-z0-9_]*$/.test(table))
-        throw new Error('Unexpected table in PostgreSQL test database');
-      if (system.has(table) || table.startsWith('__nocobase_')) continue;
       const expected = this.rows.get(table);
       const query = db(table);
       if (Object.hasOwn(initial, table))
         query.whereRaw('NOT (' + initial[table] + ')');
-      else if (!expected && !postgres) continue;
+      // Plugins install their own skills and versions during startup.
+      if (expected && (table === 'ag_skills' || table === 'ag_skill_versions'))
+        query.whereIn(
+          'id',
+          expected.map((row) => String(row.id)),
+        );
       if (repeat && expected) {
         const primary =
           table === 'api_key_system_keys'

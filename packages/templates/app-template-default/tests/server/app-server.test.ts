@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
+import { assertPostgresTarget } from '../../server/test-data/provider.js';
+import { dates } from '../../server/test-data/fixtures.js';
 import authConfig from '../../server/config/auth.js';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -2056,6 +2058,99 @@ describe('isolated application test data', () => {
     }
   });
 
+  it.each(['quality', 'perf'])(
+    'requires a dedicated local PostgreSQL target for %s',
+    (mode) => {
+      const name = 'test_' + mode;
+      const local = '127.0.0.1';
+      expect(() => assertPostgresTarget(mode, local, name)).not.toThrow();
+      for (const [host, database, schema] of [
+        ['example.test', name, 'public'],
+        [local, mode === 'perf' ? 'test_quality' : 'test_perf', 'public'],
+        [local, name, 'other'],
+      ])
+        expect(() =>
+          assertPostgresTarget(mode, host, database, schema),
+        ).toThrow(/dedicated loopback PostgreSQL/);
+    },
+  );
+
+  async function client(server: StandaloneServer) {
+    return server.application.container
+      .resolve(databaseManagerToken)
+      .connection('main')
+      .client<Knex>();
+  }
+
+  async function installSkill(
+    storage: string,
+    database?: Record<string, string>,
+  ) {
+    const server = await start(storage, undefined, undefined, database);
+    try {
+      const db = await client(server);
+      const id = 'plugin-skill';
+      if (await db('ag_skills').where({ id }).first()) return;
+      const admin = await db('user')
+        .where({ email: 'admin@example.test' })
+        .first('id');
+      const fields = {
+        id,
+        name: id,
+        description: id,
+        created_by_id: admin.id,
+        created_at: dates.created_at,
+      };
+      await db('ag_skills').insert({
+        ...fields,
+        slug: id,
+        updated_at: dates.updated_at,
+      });
+      await db('ag_skill_versions').insert({
+        ...fields,
+        skill_id: id,
+        version: 1,
+        content: id,
+        manifest: '[]',
+        content_hash: '0'.repeat(64),
+      });
+    } finally {
+      await server.close();
+    }
+  }
+
+  it('rejects existing departments before importing any fixture users', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-occupied-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const server = await start(storage);
+    try {
+      const db = await client(server);
+      await db('departments').insert({
+        id: '810001',
+        name: 'Existing',
+        sort: 1,
+        ...dates,
+      });
+    } finally {
+      await server.close();
+    }
+    await expect(start(storage, 'quality')).rejects.toThrow(
+      /empty business tables: departments/,
+    );
+    expect(existsSync(path.join(storage, 'quality', 'manifest.json'))).toBe(
+      false,
+    );
+    const check = await start(storage);
+    try {
+      const db = await client(check);
+      expect(await db('user').pluck('email')).toEqual(['admin@example.test']);
+      expect(await db('departments').pluck('name')).toEqual(['Existing']);
+    } finally {
+      await check.close();
+    }
+  });
+
   // Opt in only on a disposable local cluster with test_quality and test_perf.
   const port = process.env.TEST_DATA_POSTGRES_PORT;
   it.runIf(port).each(['quality', 'perf'])(
@@ -2076,7 +2171,18 @@ describe('isolated application test data', () => {
         storage,
         mode === 'quality' ? 'quality' : 'performance',
       );
-      await (await start(storage, mode, undefined, database)).close();
+      await installSkill(storage, database);
+      const seeded = await start(storage, mode, undefined, database);
+      try {
+        const db = await client(seeded);
+        expect(
+          await db('ag_skill_versions')
+            .where({ skill_id: 'plugin-skill' })
+            .first(),
+        ).toBeTruthy();
+      } finally {
+        await seeded.close();
+      }
       const file = path.join(directory, 'manifest.json');
       const original = readFileSync(file, 'utf8');
       const { bindings, missing } = JSON.parse(original);
@@ -2127,7 +2233,12 @@ describe('isolated application test data', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'template-directory-'));
     tempDirs.push(root);
     const storage = path.join(root, 'test-perf');
+    await installSkill(storage);
     const server = trackCloseable(await start(storage, 'perf'));
+    const db = await client(server);
+    expect(
+      await db('ag_skill_versions').where({ skill_id: 'plugin-skill' }).first(),
+    ).toBeTruthy();
     const read = (name: string) =>
       JSON.parse(readFileSync(path.join(storage, 'performance', name), 'utf8'));
     const { params, missing } = read('params.json');

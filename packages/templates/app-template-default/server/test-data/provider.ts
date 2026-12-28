@@ -13,6 +13,22 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { Fixtures } from './fixtures.js';
 
+export function assertPostgresTarget(
+  mode: string,
+  host: unknown,
+  database: unknown,
+  schema?: unknown,
+) {
+  if (
+    host !== '127.0.0.1' ||
+    database !== 'test_' + mode ||
+    (schema ?? 'public') !== 'public'
+  )
+    throw new Error(
+      'Test data requires dedicated loopback PostgreSQL database test_' + mode,
+    );
+}
+
 function isolatedDatabase(app: Application, mode: string) {
   const { config, paths } = app;
   const port = config.get<number>('server.port');
@@ -40,15 +56,12 @@ function isolatedDatabase(app: Application, mode: string) {
     );
   const dialect = config.get('database.connections.main.dialect');
   if (dialect === 'postgres') {
-    if (
-      config.get('database.connections.main.host') !== '127.0.0.1' ||
-      config.get('database.connections.main.database') !== 'test_' + mode ||
-      (config.get('database.connections.main.schema') ?? 'public') !== 'public'
-    )
-      throw new Error(
-        'Test data requires dedicated loopback PostgreSQL database test_' +
-          mode,
-      );
+    assertPostgresTarget(
+      mode,
+      config.get('database.connections.main.host'),
+      config.get('database.connections.main.database'),
+      config.get('database.connections.main.schema'),
+    );
   } else if (
     dialect !== 'sqlite' ||
     config.get('database.connections.main.filename') !== file ||
