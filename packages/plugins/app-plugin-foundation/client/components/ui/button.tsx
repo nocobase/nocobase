@@ -5,6 +5,8 @@ import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
 
+export { buttonVariants };
+
 export type ButtonProps = ButtonPrimitive.Props & {
   readonly size?:
     'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';

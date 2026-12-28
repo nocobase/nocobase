@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { gcWorkspaces, writeWorkspaceMeta } from '../src/core/checkout.ts';
 import {
   allocateRunTemp,
   cleanupRunTemp,
@@ -26,6 +27,8 @@ vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
   return {
     ...actual,
+    rm: vi.fn(actual.rm),
+    lstat: vi.fn(actual.lstat),
     readdir: vi.fn(actual.readdir),
     mkdir: vi.fn(actual.mkdir),
   };
@@ -61,10 +64,85 @@ describe('temporary cleanup during supervisor recovery and GC', () => {
   });
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.mocked(fs.rm).mockReset();
+    vi.mocked(fs.lstat).mockReset();
     for (const release of releases.splice(0)) await release();
     await fs.rm(root, { recursive: true, force: true });
     removeDir(home);
   });
+
+  it.each(['temporary', 'expired'])(
+    'isolates a foreign subtree and repairs the next %s directory',
+    async (kind) => {
+      const actual = await vi.importActual<typeof fs>('node:fs/promises');
+      const outside = path.join(home, 'outside');
+      await fs.writeFile(outside, '', { mode: 0o444 });
+      const dirs: string[] = [];
+      for (const subjectKey of ['one', 'two']) {
+        let dir = path.join(paths.workRoot, 'app', subjectKey);
+        if (kind === 'temporary') {
+          const allocation = await allocateRunTemp(paths, dir);
+          await allocation.lock.release();
+          dir = allocation.dir;
+        } else {
+          await fs.mkdir(dir, { recursive: true });
+          await writeWorkspaceMeta(paths, dir, {
+            subjectKey,
+            repos: [],
+            lastUsedAt: new Date(0).toISOString(),
+          });
+        }
+        dirs.push(dir);
+        const nested = path.join(dir, 'data');
+        await fs.mkdir(nested);
+        await fs.writeFile(path.join(nested, 'file'), '', { mode: 0o444 });
+        await fs.symlink(outside, path.join(nested, 'link'));
+        await fs.chmod(nested, 0o500);
+      }
+      // Fail whichever directory the filesystem returns first, including when tests run as root.
+      let blocked: string | undefined;
+      const attempts: string[] = [];
+      vi.mocked(fs.rm).mockImplementation(async (file, options) => {
+        const dir = String(file);
+        if (dirs.includes(dir)) {
+          blocked ??= dir;
+          const first = !attempts.includes(dir);
+          attempts.push(dir);
+          if (first)
+            throw Object.assign(new Error('access denied'), { code: 'EACCES' });
+        }
+        return actual.rm(file, options);
+      });
+      vi.mocked(fs.lstat).mockImplementation(async (...args) => {
+        const stat = await actual.lstat(...args);
+        if (blocked && String(args[0]) === path.join(blocked, 'data'))
+          return Object.assign(stat, { uid: process.getuid!() + 1 });
+        return stat;
+      });
+      const log = vi.fn();
+      try {
+        const removed =
+          kind === 'temporary'
+            ? (await gcRunTemps(paths, true, log)).map((item) => item.dir)
+            : await gcWorkspaces({ paths, log });
+        const other = dirs.find((dir) => dir !== blocked)!;
+        expect(attempts).toEqual([blocked, other, other]);
+        expect(removed).toEqual([other]);
+        expect(existsSync(other)).toBe(false);
+        const foreign = path.join(blocked!, 'data');
+        expect(log).toHaveBeenCalledWith(
+          expect.stringContaining(`EACCES: cannot clean ${foreign}`),
+        );
+        expect((await actual.lstat(foreign)).mode & 0o777).toBe(0o500);
+        expect((await actual.lstat(outside)).mode & 0o777).toBe(0o444);
+        for (const dir of dirs) expect(existsSync(`${dir}.lock`)).toBe(false);
+      } finally {
+        for (const dir of dirs)
+          if (existsSync(path.join(dir, 'data')))
+            await fs.chmod(path.join(dir, 'data'), 0o700);
+      }
+    },
+  );
 
   const prepare = async () => {
     const workDir = path.join(paths.workRoot, 'app', 'attempt');

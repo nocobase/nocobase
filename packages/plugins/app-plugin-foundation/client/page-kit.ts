@@ -1,4 +1,10 @@
 export {
+  FORUM_URL,
+  portalUrl,
+  readPartnerCode,
+  websiteUrl,
+} from './edition-links.js';
+export {
   PluginFilters,
   PluginList,
   Notice,

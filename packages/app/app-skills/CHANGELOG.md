@@ -1,5 +1,11 @@
 # @nocobase/app-skills
 
+## 3.0.0-beta.8
+
+### Patch Changes
+
+- 6829b25: Support quality and performance fixtures on isolated PostgreSQL databases and populate performance page parameters.
+
 ## 3.0.0-beta.7
 
 ### Patch Changes

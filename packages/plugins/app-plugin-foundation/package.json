@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-foundation",
   "displayName": "Plugins",
   "description": "Lists the plugins an application uses, their versions and states, with the commands that enable, update or disable each one.",
-  "version": "3.0.0-beta.5",
+  "version": "3.0.0-beta.6",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -41,6 +41,7 @@
     "ejectable": {
       "client": {
         "plugins": "client/pages/plugins-page.tsx",
+        "edition": "client/pages/edition-page.tsx",
         "legacyFoundation": "client/pages/legacy-plugins-redirect.tsx",
         "legacyCapabilities": "client/pages/legacy-plugins-redirect.tsx",
         "legacyCapabilityDetail": "client/pages/legacy-plugins-redirect.tsx"

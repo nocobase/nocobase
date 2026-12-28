@@ -167,6 +167,13 @@ export async function mutate<T>(
   const manager = await container.resolve(concurrencyServiceToken).getManager();
   const lock = await manager.createSynchronous('department:directory');
   async function run(db: Db) {
+    // Read before the directory, so that any save committed after this point changes the revision.
+    const state = await db.query
+      .selectFrom('departmentDirectoryState')
+      .select('revision')
+      .where('id', '=', 'directory')
+      .executeTakeFirstOrThrow<{ revision: number | string }>();
+    const revision = Number(state.revision);
     const old = await snapshot(
       container,
       db,
@@ -192,6 +199,15 @@ export async function mutate<T>(
       });
     }
     Object.assign(plan, { tree, departments, jobTitles });
+    // The lock can expire while this process is paused. The updated row stays locked until the transaction ends, so
+    // nobody else can save between this check and the commit.
+    const moved = await db.query
+      .updateTable('departmentDirectoryState')
+      .set({ revision: revision + 1 })
+      .where('id', '=', 'directory')
+      .where('revision', '=', revision)
+      .execute();
+    if (moved.updatedCount !== 1) fail('LOCK_TIMEOUT');
     const previous = group(old.rows);
     await persist(db, plan, old, structure, now, actor);
     const changed = await saveAssignments(db, previous, plan, now);

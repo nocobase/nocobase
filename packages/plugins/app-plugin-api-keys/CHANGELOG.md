@@ -1,5 +1,24 @@
 # @nocobase/app-plugin-api-keys
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [cc64f90]
+- Updated dependencies [832550a]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-plugin-notification@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
 ## 3.0.0-beta.5
 
 ### Minor Changes

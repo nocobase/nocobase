@@ -511,6 +511,40 @@ describe('application config', () => {
     }
   });
 
+  it.each([
+    ['NB12AB34', 'NB12AB34', false],
+    ['', undefined, false],
+    ['ACME', 'ACME', true],
+  ])(
+    'reads the partner’s referral code %j from the environment and never refuses to start over it',
+    async (code, expected, warns) => {
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath,
+        env: { NOCOBASE_PARTNER_CODE: code },
+      });
+      const { config } = runtime;
+      try {
+        await config.attachStore(emptyStore);
+        expect(config.get('foundation.partner.code') || undefined).toBe(
+          expected,
+        );
+        expect(config.canWriteToStore('foundation.partner.code')).toBe(false);
+        expect(config.publicValues().foundation).toEqual({
+          partner: { code },
+        });
+        const issues = (await config.validate()).filter(
+          ({ path }) => path === 'foundation.partner.code',
+        );
+        expect(issues.map(({ level }) => level)).toEqual(
+          warns ? ['warning'] : [],
+        );
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
+
   it('declares the sidebar footer’s own text only in Professional and Enterprise applications', async () => {
     const footerPaths = [
       'client.layout.sidebarFooter.title',
