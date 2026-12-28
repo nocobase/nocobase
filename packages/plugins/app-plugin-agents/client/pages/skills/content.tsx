@@ -7,7 +7,11 @@
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, PuzzleIcon, SearchIcon } from 'lucide-react';
@@ -16,7 +20,6 @@ import { Link, Outlet, useNavigate } from 'react-router';
 
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   MobileFilterField,

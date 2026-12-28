@@ -5,8 +5,10 @@ import { Check, Copy, DatabaseZap, ExternalLink } from 'lucide-react';
 import {
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
+  type FormEvent,
   type ReactElement,
 } from 'react';
 import { useHref } from 'react-router';
@@ -31,6 +33,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '../components/ui/empty.js';
+import { Input } from '../components/ui/input.js';
+import { Label } from '../components/ui/label.js';
 import { Progress } from '../components/ui/progress.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import type { DemoDataControls } from '../demo-data.js';
@@ -57,7 +61,11 @@ function StateBadge({
 
 function ResetData({ demo }: { demo: DemoDataControls }): ReactElement {
   const t = useT();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [missing, setMissing] = useState(false);
   const [error, setError] = useState<unknown>();
   if (!open)
     return (
@@ -70,37 +78,57 @@ function ResetData({ demo }: { demo: DemoDataControls }): ReactElement {
         {t('data.reset')}
       </Button>
     );
+  const close = () => {
+    setOpen(false);
+    setPassphrase('');
+    setMissing(false);
+    setError(undefined);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (demo.pending) return;
+    if (!passphrase) {
+      setMissing(true);
+      input.current?.focus();
+      return;
+    }
+    setPassphrase('');
+    setError(undefined);
+    void demo.resetWithPassphrase(passphrase).then(close).catch(setError);
+  };
   return (
     <form
+      noValidate
       className='flex flex-col gap-3 rounded-lg border p-4'
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (demo.pending) return;
-        const form = event.currentTarget;
-        const password = new FormData(form).get('password');
-        if (typeof password !== 'string') return;
-        form.reset();
-        setError(undefined);
-        void demo
-          .resetWithPassphrase(password)
-          .then(() => {
-            setOpen(false);
-          })
-          .catch(setError);
-      }}
+      onSubmit={submit}
     >
       <p className='text-sm'>{t('data.warning')}</p>
-      <label className='flex flex-col gap-2 text-sm font-medium'>
-        {t('data.passphrase')}
-        <input
-          className='h-9 w-full max-w-sm rounded-lg border bg-background px-3'
+      <div className='flex max-w-sm flex-col gap-2'>
+        <Label htmlFor={id} required>
+          {t('data.passphrase')}
+        </Label>
+        <Input
+          ref={input}
+          id={id}
           type='password'
           name='password'
           autoComplete='off'
           required
           disabled={demo.pending}
+          value={passphrase}
+          aria-invalid={missing || undefined}
+          aria-describedby={missing ? `${id}-error` : undefined}
+          onChange={(event) => {
+            setPassphrase(event.target.value);
+            setMissing(false);
+          }}
         />
-      </label>
+        {missing ? (
+          <p id={`${id}-error`} className='text-sm text-destructive'>
+            {t('data.passphraseRequired')}
+          </p>
+        ) : null}
+      </div>
       <ErrorAlert error={error} />
       <div className='flex flex-wrap gap-2'>
         <Button type='submit' variant='destructive' disabled={demo.pending}>
@@ -110,10 +138,7 @@ function ResetData({ demo }: { demo: DemoDataControls }): ReactElement {
           type='button'
           variant='outline'
           disabled={demo.pending}
-          onClick={() => {
-            setOpen(false);
-            setError(undefined);
-          }}
+          onClick={close}
         >
           {t('data.cancel')}
         </Button>

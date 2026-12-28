@@ -7,7 +7,7 @@ import type { ReactElement } from 'react';
 
 import { agentsKeys } from '../../../api/keys.js';
 import { AgListError, AgListSkeleton } from '../../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../../hooks/use-first-load-failure.js';
+import { useFirstLoadFailure } from '@nocobase/app-client';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { PricesSection } from './prices-section.js';
 

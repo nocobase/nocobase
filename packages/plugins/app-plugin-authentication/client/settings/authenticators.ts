@@ -22,7 +22,6 @@ export type {
   AuthenticatorChange,
   AuthenticatorFieldView,
   AuthenticatorListMeta,
-  AuthenticatorTestOutcome,
   AuthenticatorTypeView,
   AuthenticatorView,
 } from '../../shared/authenticators.js';

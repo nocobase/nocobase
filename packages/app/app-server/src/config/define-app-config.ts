@@ -63,14 +63,17 @@ export interface AppConfigFieldEnvOptions extends EnvironmentMetadata {
   readonly name: string;
   /** Separator used when `type: 'array'`; defaults to `','`. */
   readonly separator?: string;
-  /** When `type: 'number'`, set `true` to parse strictly with `envInteger` instead of `envNumber`. */
+  /** For a number, set `true` to parse strictly with `envInteger` instead of `envNumber`. */
   readonly integer?: boolean;
 }
 
 export type AppConfigFieldEnv = string | AppConfigFieldEnvOptions;
 
 interface AppConfigFieldBase {
-  /** Editor type for a scalar without a default value. Validation still belongs to the section. */
+  /**
+   * Editor type for a scalar without a default value. Validation still belongs to the section. With a default value,
+   * `env` parses the variable as the type of that default.
+   */
   readonly type?: 'string' | 'number' | 'boolean' | 'array' | 'object';
   /**
    * Every scalar type the value may have, for a field that took another type in an earlier version, such as a switch
@@ -481,43 +484,14 @@ function extractFieldDeclarations(
       apply[path] = field.apply;
     }
     if (field.env !== undefined) {
-      if (hasWildcard) {
-        throw new Error(
-          `Field "${path}" cannot declare an environment variable mapping on a wildcard path.`,
-        );
-      }
-      const envConfig =
-        typeof field.env === 'string' ? { name: field.env } : field.env;
-      const envName = envConfig.name.trim();
-      if (!envName) {
-        throw new Error(
-          `Field "${path}" declares an empty environment variable name.`,
-        );
-      }
-      const { name: _name, separator, integer, ...explicitMeta } = envConfig;
-      const meta: EnvironmentMetadata = {
-        ...explicitMeta,
-        ...(explicitMeta.description === undefined &&
-        field.description !== undefined
-          ? { description: field.description }
-          : {}),
-        ...(explicitMeta.secret === undefined && field.secret !== undefined
-          ? { secret: field.secret }
-          : {}),
-        required:
-          explicitMeta.required ??
-          (field.required === true && field.default === undefined),
-      };
       env ??= {};
-      if (Object.hasOwn(env, envName)) {
+      const { name, mapping } = fieldEnvironment(path, field, field.env);
+      if (Object.hasOwn(env, name)) {
         throw new Error(
-          `Duplicate environment variable "${envName}" declared on field "${path}".`,
+          `Duplicate environment variable "${name}" declared on field "${path}".`,
         );
       }
-      env[envName] = buildFieldEnvMapping(path, field.type, meta, {
-        separator,
-        integer,
-      });
+      env[name] = mapping;
     }
   }
 
@@ -531,6 +505,65 @@ function extractFieldDeclarations(
     ...(apply ? { apply } : {}),
     ...(env ? { env } : {}),
   };
+}
+
+/** The environment variable a field declares, described by the field where the declaration says nothing itself. */
+function fieldEnvironment(
+  path: string,
+  field: AppConfigField,
+  declaration: AppConfigFieldEnv,
+): { readonly name: string; readonly mapping: EnvironmentMapping } {
+  if (path.includes('*')) {
+    throw new Error(
+      `Field "${path}" cannot declare an environment variable mapping on a wildcard path.`,
+    );
+  }
+  const {
+    name: declaredName,
+    separator,
+    integer,
+    ...explicit
+  }: AppConfigFieldEnvOptions = typeof declaration === 'string'
+    ? { name: declaration }
+    : declaration;
+  const name = declaredName.trim();
+  if (!name) {
+    throw new Error(
+      `Field "${path}" declares an empty environment variable name.`,
+    );
+  }
+  const description = explicit.description ?? field.description;
+  const secret = explicit.secret ?? field.secret;
+  const metadata: EnvironmentMetadata = {
+    ...explicit,
+    ...(description === undefined ? {} : { description }),
+    ...(secret === undefined ? {} : { secret }),
+    required:
+      explicit.required ??
+      (field.required === true && field.default === undefined),
+  };
+  const mapping = buildFieldEnvMapping(
+    path,
+    field.type ?? inferFieldType(field, integer === true),
+    metadata,
+    { separator, integer },
+  );
+  return { name, mapping };
+}
+
+/**
+ * The type an environment variable is parsed as when the field declares none. A field that accepts several scalar
+ * types stays a string, because the default shows only one of them.
+ */
+function inferFieldType(
+  field: AppConfigField,
+  integer: boolean,
+): AppConfigField['type'] {
+  if (integer) return 'number';
+  if (field.types !== undefined && field.types.length > 1) return undefined;
+  if (Array.isArray(field.default)) return 'array';
+  const type = typeof field.default;
+  return type === 'boolean' || type === 'number' ? type : undefined;
 }
 
 function buildFieldEnvMapping(

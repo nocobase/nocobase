@@ -6,14 +6,14 @@ import { PASSWORD_SECTIONS, type PasswordSection } from './settings-form.js';
 
 const TABS = ['authenticators', 'session'] as const;
 
-export type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number];
 
 /** The item that adds an authenticator, in place of one of the list. */
 export const NEW_ITEM = 'new';
 export const PASSWORD_ITEM = 'password';
 
 /** What the page shows, which its address holds. */
-export interface PagePlace {
+interface PagePlace {
   readonly tab: Tab;
   /** The chosen item of the Authenticators tab, by its key; the first one unless set. */
   readonly item?: string;
@@ -27,7 +27,7 @@ const FORMER_TABS: Readonly<Record<string, PasswordSection | undefined>> = {
   password: 'rules',
 };
 
-export function placeOf(search: string | URLSearchParams): PagePlace {
+function placeOf(search: string | URLSearchParams): PagePlace {
   const params = new URLSearchParams(search);
   const tab = params.get('tab') ?? '';
   const former = Object.hasOwn(FORMER_TABS, tab) ? FORMER_TABS[tab] : undefined;

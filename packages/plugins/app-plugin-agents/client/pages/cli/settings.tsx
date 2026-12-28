@@ -8,6 +8,7 @@ import {
   ListEmpty,
   ListNoResults,
   useUnsavedChanges,
+  useFirstLoadFailure,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -37,7 +38,6 @@ import {
   type CliSettingsView,
 } from '../../../shared/cli-access.js';
 import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   Accordion,

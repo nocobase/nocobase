@@ -221,6 +221,12 @@ test('a required section that Default does not register has to be declared', () 
     ),
     ['example', 'extra', 'shorthand'],
   );
+  assert.deepEqual(
+    declaredPluginConfigSections(
+      `defineServerPlugin({ packageName: '@example/p', "config": { example: f, ...rest, [computed]: f } as const });`,
+    ),
+    ['example'],
+  );
 });
 
 test('a plugin only takes over a section the other plugin declares', () => {
