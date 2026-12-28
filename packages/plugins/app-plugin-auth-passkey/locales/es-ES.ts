@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const esES: PasskeyServerLocaleResource = {
   type: 'Clave de acceso',
-  signIn: 'Iniciar sesión con una clave de acceso',
   fields: {
     rpName: 'Nombre que muestra el navegador',
     rpNameHint:

@@ -186,7 +186,7 @@ export const passkeyAuthenticator: AuthenticatorType<PasskeyEntry> = {
     ],
     publicSignIn: {
       mode: 'button',
-      label: text('signIn', enUS.signIn),
+      label: text('type', enUS.type),
       // A passkey is added only while signed in, so it cannot be the only way into the application.
       countsAsFallbackSignIn: false,
     },

@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const idID: PasskeyServerLocaleResource = {
   type: 'Passkey',
-  signIn: 'Masuk dengan passkey',
   fields: {
     rpName: 'Nama yang ditampilkan browser',
     rpNameHint:

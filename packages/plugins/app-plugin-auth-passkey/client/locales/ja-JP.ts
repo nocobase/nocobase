@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const jaJP: PasskeyLocaleResource = {
   title: 'パスキー',
+  signIn: 'パスキーでサインイン',
   description:
     '指紋、顔、セキュリティキーでサインインします。パスキーは各自が「{{link}}」で追加します。',
   errors: {

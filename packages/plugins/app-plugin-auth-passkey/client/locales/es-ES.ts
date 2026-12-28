@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const esES: PasskeyLocaleResource = {
   title: 'Clave de acceso',
+  signIn: 'Iniciar sesión con una clave de acceso',
   description:
     'Inicia sesión con la huella dactilar, el rostro o una llave de seguridad. Cada persona añade sus claves de acceso en {{link}}.',
   errors: {

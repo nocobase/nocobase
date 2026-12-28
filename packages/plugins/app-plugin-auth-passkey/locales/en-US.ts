@@ -2,7 +2,6 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   type: 'Passkey',
-  signIn: 'Sign in with a passkey',
   fields: {
     rpName: 'Name shown by the browser',
     rpNameHint:

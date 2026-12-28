@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const ruRU: PasskeyLocaleResource = {
   title: 'Ключ доступа',
+  signIn: 'Войти с ключом доступа',
   description:
     'Вход по отпечатку пальца, лицу или ключу безопасности. Каждый добавляет свои ключи доступа в разделе «{{link}}».',
   errors: {

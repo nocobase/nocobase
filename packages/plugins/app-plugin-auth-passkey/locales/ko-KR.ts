@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const koKR: PasskeyServerLocaleResource = {
   type: '패스키',
-  signIn: '패스키로 로그인',
   fields: {
     rpName: '브라우저에 표시되는 이름',
     rpNameHint:

@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const ptBR: PasskeyLocaleResource = {
   title: 'Passkey',
+  signIn: 'Entrar com uma passkey',
   description:
     'Login com impressão digital, rosto ou chave de segurança. Cada pessoa adiciona suas passkeys em {{link}}.',
   errors: {

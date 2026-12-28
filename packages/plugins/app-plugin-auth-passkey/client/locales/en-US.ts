@@ -4,6 +4,7 @@ import errorMessages from '../error-messages.js';
 
 const messages = {
   title: 'Passkey',
+  signIn: 'Sign in with a passkey',
   description:
     'Signs people in with a fingerprint, face or security key. Everyone adds their own passkeys in {{link}}.',
   panel: {

@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const deDE: PasskeyServerLocaleResource = {
   type: 'Passkey',
-  signIn: 'Mit einem Passkey anmelden',
   fields: {
     rpName: 'Im Browser angezeigter Name',
     rpNameHint:

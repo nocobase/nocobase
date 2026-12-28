@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const koKR: PasskeyLocaleResource = {
   title: '패스키',
+  signIn: '패스키로 로그인',
   description:
     '지문, 얼굴, 보안 키로 로그인합니다. 패스키는 사용자가 “{{link}}”에서 직접 추가합니다.',
   errors: {

@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const viVN: PasskeyLocaleResource = {
   title: 'Khóa truy cập',
+  signIn: 'Đăng nhập bằng khóa truy cập',
   description:
     'Đăng nhập bằng vân tay, khuôn mặt hoặc khóa bảo mật. Mỗi người tự thêm khóa truy cập trong {{link}}.',
   errors: {

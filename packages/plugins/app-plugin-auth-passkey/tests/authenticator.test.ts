@@ -356,11 +356,11 @@ describe('passkeys in a running application', () => {
       {
         name: 'passkey',
         type: 'passkey',
-        label: 'Sign in with a passkey',
+        label: 'Passkey',
         mode: 'button',
       },
     ]);
-    expect((await signInEntries('zh-CN'))[0].label).toBe('使用通行密钥登录');
+    expect((await signInEntries('zh-CN'))[0].label).toBe('通行密钥（Passkey）');
     const { body } = await request('GET', SETTINGS, { cookie: ada });
     const { meta } = body as {
       meta: { authenticatorTypes: { type: string; addable: boolean }[] };

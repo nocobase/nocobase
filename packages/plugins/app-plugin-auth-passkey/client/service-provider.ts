@@ -31,6 +31,11 @@ export class AuthPasskeyServiceProvider extends ServiceProvider<ClientApplicatio
           defaultValue:
             'Signs people in with a fingerprint, face or security key. Everyone adds their own passkeys in {{link}}.',
         },
+        signInText: {
+          key: 'signIn',
+          ns: AUTH_PASSKEY_NAMESPACE,
+          defaultValue: 'Sign in with a passkey',
+        },
         icon: PasskeyIcon,
         clientPlugin: () => passkeyClient(),
         onSignInClick: async ({ client, onSuccess }) => {

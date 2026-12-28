@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const idID: PasskeyLocaleResource = {
   title: 'Passkey',
+  signIn: 'Masuk dengan passkey',
   description:
     'Masuk dengan sidik jari, wajah, atau kunci keamanan. Setiap orang menambahkan passkey-nya sendiri di {{link}}.',
   errors: {

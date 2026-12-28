@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const zhTW: PasskeyServerLocaleResource = {
   type: '通行金鑰（Passkey）',
-  signIn: '使用通行金鑰登入',
   fields: {
     rpName: '瀏覽器顯示的名稱',
     rpNameHint:

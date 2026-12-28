@@ -115,6 +115,11 @@ export interface ClientAuthenticatorType<
    * where each person manages their part of it. The type's name unless set.
    */
   readonly description?: SignInMethodText;
+  /**
+   * The whole text of the type's button on the sign-in page, such as "Sign in with a passkey", for a type whose name does
+   * not read well in the page's own "Continue with …".
+   */
+  readonly signInText?: SignInMethodText;
   /** A small inline SVG, drawn at once so that the sign-in button does not flicker. */
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /**

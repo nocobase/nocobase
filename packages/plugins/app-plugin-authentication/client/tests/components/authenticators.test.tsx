@@ -21,10 +21,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePasswordLogin } from '../../actions/use-password-login.js';
 import { useAuthentication } from '../../auth-provider.js';
-import type {
-  AuthenticatorPlaceholder,
-  AuthenticatorSettingsFormProps,
-  ClientAuthenticatorType,
+import {
+  AuthenticatorError,
+  type AuthenticatorPlaceholder,
+  type AuthenticatorSettingsFormProps,
+  type ClientAuthenticatorType,
 } from '../../authenticators.js';
 import {
   useAuthenticatorSignInButtons,
@@ -62,6 +63,10 @@ const namespaces = {
   '@nocobase/i18n': {
     status: { loading: 'Loading' },
     actions: { close: 'Close' },
+  },
+  '@example/authenticator': {
+    signIn: 'Sign in with a touch',
+    failed: 'Nothing was touched',
   },
 };
 /** What `GET /get-session` answers, and what else the page's Better Auth client sent. */
@@ -140,9 +145,9 @@ function SignInPage(): ReactElement {
           {content}
         </section>
       ))}
-      {buttons.map(({ id, label, disabled, onClick }) => (
+      {buttons.map(({ id, label, text, disabled, onClick }) => (
         <button key={id} type='button' disabled={disabled} onClick={onClick}>
-          {label}
+          {text ?? label}
         </button>
       ))}
       <button
@@ -220,6 +225,27 @@ describe('the sign-in page', () => {
     ]);
     // It can be tried again.
     expect(screen.getByRole('button', { name: 'Contoso' })).toBeEnabled();
+  });
+
+  it('shows the button text a type brings, and why its own sign-in failed', async () => {
+    const text = (key: string, defaultValue: string) => ({
+      ns: '@example/authenticator',
+      key,
+      defaultValue,
+    });
+    const page = await renderSignIn([{ ...oidc, type: 'touch' }], {
+      type: 'touch',
+      signInText: text('signIn', 'Sign in with a touch'),
+      onSignInClick: () => {
+        throw new AuthenticatorError(text('failed', 'Nothing was touched'));
+      },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in with a touch' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts()).toMatchObject([{ title: 'Nothing was touched' }]),
+    );
   });
 
   it('loads a form when it is shown, and keeps the password form when that fails', async () => {

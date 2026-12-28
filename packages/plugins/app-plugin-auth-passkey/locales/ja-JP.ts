@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const jaJP: PasskeyServerLocaleResource = {
   type: 'パスキー',
-  signIn: 'パスキーでサインイン',
   fields: {
     rpName: 'ブラウザーに表示される名前',
     rpNameHint:

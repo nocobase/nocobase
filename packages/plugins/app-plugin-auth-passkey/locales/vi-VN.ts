@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const viVN: PasskeyServerLocaleResource = {
   type: 'Khóa truy cập',
-  signIn: 'Đăng nhập bằng khóa truy cập',
   fields: {
     rpName: 'Tên trình duyệt hiển thị',
     rpNameHint:

@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const ruRU: PasskeyServerLocaleResource = {
   type: 'Ключ доступа',
-  signIn: 'Войти с ключом доступа',
   fields: {
     rpName: 'Имя, которое показывает браузер',
     rpNameHint:

@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const frFR: PasskeyLocaleResource = {
   title: "Clé d'accès",
+  signIn: "Se connecter avec une clé d'accès",
   description:
     "Connecte avec une empreinte digitale, le visage ou une clé de sécurité. Chacun ajoute ses clés d'accès dans {{link}}.",
   errors: {

@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const zhTW: PasskeyLocaleResource = {
   title: '通行金鑰（Passkey）',
+  signIn: '使用通行金鑰登入',
   description:
     '使用指紋、臉部或安全金鑰登入。使用者在「{{link}}」中自行新增通行金鑰。',
   errors: {

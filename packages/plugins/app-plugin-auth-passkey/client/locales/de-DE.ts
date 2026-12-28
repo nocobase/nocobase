@@ -2,6 +2,7 @@ import type { PasskeyLocaleResource } from './en-US.js';
 
 const deDE: PasskeyLocaleResource = {
   title: 'Passkey',
+  signIn: 'Mit einem Passkey anmelden',
   description:
     'Anmeldung mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel. Jede Person fügt ihre Passkeys selbst unter „{{link}}“ hinzu.',
   errors: {

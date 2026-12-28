@@ -2,7 +2,6 @@ import type { PasskeyServerLocaleResource } from './en-US.js';
 
 const ptBR: PasskeyServerLocaleResource = {
   type: 'Passkey',
-  signIn: 'Entrar com uma passkey',
   fields: {
     rpName: 'Nome exibido pelo navegador',
     rpNameHint:

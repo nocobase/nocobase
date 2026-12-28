@@ -56,7 +56,7 @@ auth:
 
 | What you see                                                   | What to do                                                                                                                                                                     |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Choosing Passkey still shows the command                       | Restart the application, and check that `server/plugins.ts` and `client/plugins.ts` both list `authPasskey()`                                                                  |
+| Choosing Passkey still shows the command                       | Restart the application, and check that `server/plugins.ts` and `client/plugins.ts` both list `authPasskey`                                                                    |
 | "Passkeys do not work at this address"                         | Browsers offer passkeys only over HTTPS, or HTTP on `localhost`, and never on an IP address. Open the application at the domain in `rpID`, or at a subdomain of it             |
 | Adding or using a passkey fails with a verification error      | `origin`, or `app.publicOrigin` when it is empty, has to be the address in the browser, scheme and port included. Behind a proxy, set `app.publicOrigin` to the public address |
 | Saving fails because `rpID` does not cover the sign-in address | Set `rpID` to the domain of the sign-in address or a parent domain of it                                                                                                       |
