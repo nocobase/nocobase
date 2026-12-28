@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Knex } from 'knex';
 
 export const dates = {
   created_at: '2026-01-01T00:00:00.000',
@@ -57,20 +57,38 @@ export class Fixtures {
   };
   readonly entities: Record<string, Row[]> = {};
   readonly counts: Record<string, number> = {};
-  readonly tables: Set<string>;
   private readonly rows = new Map<string, Row[]>();
-  constructor(private db: DatabaseSync) {
-    this.tables = new Set(
-      db
-        .prepare("SELECT name FROM sqlite_schema WHERE type='table'")
-        .all()
-        .map((r) => String(r.name)),
-    );
-    const admin = db
-      .prepare(
-        "SELECT u.id, u.created_at FROM user u JOIN authorization_permission_set_assignments a ON a.subject_id=u.id WHERE u.email='admin@example.test' AND a.permission_set_key='root'",
+  static async open(db: Knex.Transaction, database?: string) {
+    if (database) {
+      const {
+        rows: [actual],
+      } = await db.raw(
+        'SELECT current_database() AS name, current_schema() AS schema',
+      );
+      const other = await db('pg_catalog.pg_tables')
+        .whereNotIn('schemaname', [
+          'public',
+          'pg_catalog',
+          'information_schema',
+        ])
+        .first('tablename');
+      if (other || actual.name !== database || actual.schema !== 'public')
+        throw new Error('Unexpected PostgreSQL test database');
+    }
+    const admin = await db('user as u')
+      .join(
+        'authorization_permission_set_assignments as a',
+        'a.subject_id',
+        'u.id',
       )
-      .get();
+      .where({
+        'u.email': 'admin@example.test',
+        'a.permission_set_key': 'root',
+      })
+      .first('u.id', 'u.created_at');
+    return new Fixtures(admin);
+  }
+  private constructor(admin?: { id: string; created_at: string }) {
     if (!admin)
       throw new Error(
         'Initialize the isolated database with INITIAL_ADMIN_EMAIL=admin@example.test',
@@ -95,60 +113,45 @@ export class Fixtures {
     if (reference) (this.entities[table] ??= []).push(reference);
     this.counts[table] = rows.length;
   }
-  save() {
-    const db = this.db;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const initial: Record<string, string> = {
-        user: "id IN (SELECT subject_id FROM authorization_permission_set_assignments WHERE permission_set_key='root') AND email='admin@example.test'",
-        account:
-          "user_id=(SELECT id FROM user WHERE email='admin@example.test') AND provider_id='credential'",
-        authorization_permission_sets: "key IN ('root','member')",
-        authorization_permission_set_assignments:
-          "subject_id=(SELECT id FROM user WHERE email='admin@example.test') AND permission_set_key IN ('root','member')",
-      };
-      const repeat = !!db
-        .prepare('SELECT 1 FROM user WHERE id=?')
-        .get(this.values.userId);
-      for (const table of this.tables) {
-        if (system.has(table) || table.startsWith('__nocobase_')) continue;
-        const name = '"' + table.replaceAll('"', '""') + '"';
-        const where = Object.hasOwn(initial, table)
-          ? ' WHERE NOT (' + initial[table] + ')'
-          : '';
-        const expected = this.rows.get(table);
-        // Plugins write their own defaults while they start, so only the accounts and what this generator fills have to
-        // be free of other records.
-        if (!expected && !where) continue;
-        if (repeat && expected) {
-          const ids = new Set(expected.map((row) => row.id));
-          for (const row of db
-            .prepare('SELECT id FROM ' + name + where)
-            .iterate()) {
-            if (
-              (typeof row.id !== 'string' && typeof row.id !== 'number') ||
-              !ids.delete(row.id)
-            )
-              throw new Error('Unexpected test record in ' + table);
-          }
-          if (ids.size) throw new Error('Incomplete test data in ' + table);
-        } else if (
-          db.prepare('SELECT 1 FROM ' + name + where + ' LIMIT 1').get()
-        )
-          throw new Error('Test data requires empty business tables: ' + table);
-      }
-      if (!repeat)
-        for (const [table, rows] of this.rows) {
-          const columns = Object.keys(rows[0]);
-          const insert = db.prepare(
-            `INSERT INTO "${table}" (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`,
-          );
-          for (const row of rows) insert.run(...columns.map((key) => row[key]));
+  async save(db: Knex.Transaction, postgres: boolean) {
+    const initial: Record<string, string> = {
+      user: "id IN (SELECT subject_id FROM authorization_permission_set_assignments WHERE permission_set_key='root') AND email='admin@example.test'",
+      account:
+        "user_id=(SELECT id FROM \"user\" WHERE email='admin@example.test') AND provider_id='credential'",
+      authorization_permission_sets: "key IN ('root','member')",
+      authorization_permission_set_assignments:
+        "subject_id=(SELECT id FROM \"user\" WHERE email='admin@example.test') AND permission_set_key IN ('root','member')",
+    };
+    const repeat = await db('user').where('id', this.values.userId).first('id');
+    const tables: string[] = postgres
+      ? await db('pg_catalog.pg_tables')
+          .where('schemaname', 'public')
+          .pluck('tablename')
+      : await db('sqlite_schema').where('type', 'table').pluck('name');
+    for (const table of tables) {
+      if (postgres && !/^[a-z_][a-z0-9_]*$/.test(table))
+        throw new Error('Unexpected table in PostgreSQL test database');
+      if (system.has(table) || table.startsWith('__nocobase_')) continue;
+      const expected = this.rows.get(table);
+      const query = db(table);
+      if (Object.hasOwn(initial, table))
+        query.whereRaw('NOT (' + initial[table] + ')');
+      else if (!expected && !postgres) continue;
+      if (repeat && expected) {
+        const ids = new Set(expected.map((row) => String(row.id)));
+        for (const id of await query.pluck('id')) {
+          if (!ids.delete(String(id)))
+            throw new Error('Unexpected test record in ' + table);
         }
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
+        if (ids.size) throw new Error('Incomplete test data in ' + table);
+      } else if (await query.first(db.raw('1')))
+        throw new Error('Test data requires empty business tables: ' + table);
+    }
+    if (repeat) return;
+    for (const [table, rows] of this.rows) {
+      const size = postgres ? 2000 : 400;
+      for (let i = 0; i < rows.length; i += size)
+        await db(table).insert(rows.slice(i, i + size));
     }
   }
   manifest() {

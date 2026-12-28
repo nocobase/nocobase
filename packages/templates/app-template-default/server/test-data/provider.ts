@@ -9,6 +9,8 @@ import { basename, join } from 'node:path';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { Application } from '@nocobase/app-server/application';
 import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import type { Knex } from 'knex';
 import { Fixtures } from './fixtures.js';
 
 function isolatedDatabase(app: Application, mode: string) {
@@ -31,22 +33,34 @@ function isolatedDatabase(app: Application, mode: string) {
     config.get('drive.default') !== 'local' ||
     config.get('drive.disks.local.driver') !== 'fs' ||
     config.get('drive.disks.local.location') !== root ||
-    config.get('database.default') !== 'main' ||
-    config.get('database.connections.main.dialect') !== 'sqlite' ||
+    config.get('database.default') !== 'main'
+  )
+    throw new Error(
+      'Test data requires dedicated local test-' + mode + ' storage',
+    );
+  const dialect = config.get('database.connections.main.dialect');
+  if (dialect === 'postgres') {
+    if (
+      config.get('database.connections.main.host') !== '127.0.0.1' ||
+      config.get('database.connections.main.database') !== 'test_' + mode ||
+      (config.get('database.connections.main.schema') ?? 'public') !== 'public'
+    )
+      throw new Error(
+        'Test data requires dedicated loopback PostgreSQL database test_' +
+          mode,
+      );
+  } else if (
+    dialect !== 'sqlite' ||
     config.get('database.connections.main.filename') !== file ||
     !lstatSync(file).isFile() ||
     lstatSync(file).nlink !== 1
   )
-    throw new Error(
-      'Test data requires dedicated local test-' +
-        mode +
-        ' storage and its own database.sqlite',
-    );
+    throw new Error('Test data requires its own database.sqlite');
   for (const service of ['jobs', 'queue', 'messageBroker']) {
     if ((config.get(service + '.default') ?? 'memory') !== 'memory')
       throw new Error('Test data requires local jobs and queue');
   }
-  return file;
+  return dialect === 'postgres';
 }
 
 export default class TestDataProvider extends ServiceProvider<Application> {
@@ -57,7 +71,7 @@ export default class TestDataProvider extends ServiceProvider<Application> {
     if (mode !== 'quality' && mode !== 'perf')
       throw new Error('APP_TEST_DATA must be quality or perf');
     const started = Date.now();
-    const file = isolatedDatabase(this.app, mode);
+    const postgres = isolatedDatabase(this.app, mode);
     const directory = this.app.paths.storage(
       mode === 'quality' ? 'quality' : 'performance',
     );
@@ -69,10 +83,15 @@ export default class TestDataProvider extends ServiceProvider<Application> {
       throw new Error(
         'Set a private INITIAL_ADMIN_PASSWORD (12–128 characters)',
       );
-    const { DatabaseSync } = await import('node:sqlite');
-    const db = new DatabaseSync(file);
-    try {
-      const data = new Fixtures(db);
+    const db = await this.app.container
+      .resolve(databaseManagerToken)
+      .connection('main')
+      .client<Knex>();
+    const data = await db.transaction(async (tx) => {
+      const data = await Fixtures.open(
+        tx,
+        postgres ? 'test_' + mode : undefined,
+      );
       if (mode === 'quality') {
         const { quality } = await import('./quality/index.js');
         await quality(data, password, this.app);
@@ -80,31 +99,30 @@ export default class TestDataProvider extends ServiceProvider<Application> {
         const { performanceData } = await import('./perf/index.js');
         performanceData(data);
       }
-      data.save();
-      const publish = (name: string, value: unknown) => {
-        const temp = join(directory, crypto.randomUUID());
-        writeFileSync(temp, JSON.stringify(value) + '\n', {
-          flag: 'wx',
-          mode: 0o600,
-        });
-        renameSync(temp, join(directory, name));
-      };
-      if (mode === 'perf')
-        publish('params.json', { params: data.values, missing: data.missing });
-      publish('manifest.json', data.manifest());
-      this.app.container
-        .resolve(loggingToken)
-        .getLogger('test-data')
-        .info(
-          {
-            directory,
-            elapsedMs: Date.now() - started,
-            counts: data.counts,
-          },
-          'Test data ready',
-        );
-    } finally {
-      db.close();
-    }
+      await data.save(tx, postgres);
+      return data;
+    });
+    const publish = (name: string, value: unknown) => {
+      const temp = join(directory, crypto.randomUUID());
+      writeFileSync(temp, JSON.stringify(value) + '\n', {
+        flag: 'wx',
+        mode: 0o600,
+      });
+      renameSync(temp, join(directory, name));
+    };
+    if (mode === 'perf')
+      publish('params.json', { params: data.values, missing: data.missing });
+    publish('manifest.json', data.manifest());
+    this.app.container
+      .resolve(loggingToken)
+      .getLogger('test-data')
+      .info(
+        {
+          directory,
+          elapsedMs: Date.now() - started,
+          counts: data.counts,
+        },
+        'Test data ready',
+      );
   }
 }
