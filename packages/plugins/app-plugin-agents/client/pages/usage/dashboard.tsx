@@ -16,12 +16,17 @@ import { actionAccess } from '@nocobase/authorization/core';
  * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
  * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
-import { ListNoResults, useHasRoute } from '@nocobase/app-client';
+import {
+  ListNoResults,
+  useHasRoute,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   keepPreviousData,
   useQuery,
+  useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
@@ -32,7 +37,6 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type { AgentName } from '../../../shared/agents.js';
 import {
@@ -52,12 +56,19 @@ import {
   AgListSkeleton,
   AgLoadError,
 } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import {
   MobileFilterField,
   MobileFilterSheet,
 } from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
+import {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+} from '../../components/ui/combobox.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -73,14 +84,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.js';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart.js';
+import type { ChartConfig } from '../../components/ui/chart.js';
 import {
   Select,
   SelectContent,
@@ -125,6 +129,7 @@ import {
   usageCsv,
   type ChartMetric,
 } from './model.js';
+import { ChartArea } from './chart-area.js';
 import { DateRangePicker } from './date-range-picker.js';
 import { LegacyChatUse, OtherModelUse } from './other-use.js';
 import { PricesPanel } from './prices/index.js';
@@ -184,6 +189,97 @@ function useParams(): [
     setParams(next, { replace: true });
   };
   return [value, update];
+}
+
+function PersonFilter({
+  value,
+  onChange,
+  className,
+}: {
+  readonly value: string | undefined;
+  readonly onChange: (value: string | null) => void;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const selected = useQuery({
+    queryKey: [...agentsKeys.users, 'selection', value],
+    enabled: !!value,
+    queryFn: () => api.userPage({ id: value! }),
+  });
+  const people = useInfiniteQuery({
+    queryKey: [...agentsKeys.users, 'search', q],
+    enabled: open,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.userPage({ q, ...(pageParam ? { pageToken: pageParam } : {}) }),
+    getNextPageParam: (last) =>
+      typeof last.meta?.nextPageToken === 'string'
+        ? last.meta.nextPageToken
+        : undefined,
+  });
+  const all = t('usage.filters.allPeople');
+  const label = t('usage.filters.person');
+  const items = [
+    { id: ALL, name: all },
+    ...(people.data?.pages.flatMap((page) => page.data) ?? []),
+  ];
+  return (
+    <Combobox<string>
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQ('');
+      }}
+      value={value ?? ALL}
+      onValueChange={(next) => onChange(next === ALL ? null : next)}
+      filter={null}
+      onInputValueChange={setQ}
+    >
+      <ComboboxTrigger
+        aria-label={label}
+        render={
+          <Button
+            variant='outline'
+            className={
+              className ??
+              'w-full justify-between font-normal sm:w-fit sm:max-w-64 sm:min-w-44'
+            }
+          />
+        }
+      >
+        <span className='truncate'>
+          {value ? (selected.data?.data[0]?.name ?? value) : all}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent>
+        <ComboboxInput
+          aria-label={label}
+          placeholder={label}
+          showTrigger={false}
+        />
+        <ComboboxList>
+          {items.map((item) => (
+            <ComboboxItem key={item.id} value={item.id}>
+              {item.name}
+            </ComboboxItem>
+          ))}
+        </ComboboxList>
+        {people.hasNextPage && (
+          <Button
+            className='w-full'
+            variant='ghost'
+            disabled={people.isFetchingNextPage}
+            onClick={() => void people.fetchNextPage()}
+          >
+            {t('agents.loadMore')}
+          </Button>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
 }
 
 function OptionSelect({
@@ -295,10 +391,6 @@ function Toolbar({
     queryKey: agentsKeys.agentNames,
     queryFn: () => api.agentNames(),
   });
-  const people = useQuery({
-    queryKey: agentsKeys.users,
-    queryFn: () => api.users(),
-  });
   const groupBy = params.groupBy ?? 'agent';
   const groupings = USAGE_GROUP_BYS.map((group) => ({
     value: group,
@@ -370,10 +462,7 @@ function Toolbar({
             />
           </MobileFilterField>
           <MobileFilterField label={t('usage.filters.person')}>
-            <OptionSelect
-              label={t('usage.filters.person')}
-              allLabel={t('usage.filters.allPeople')}
-              options={people.data ?? []}
+            <PersonFilter
               value={params.userId}
               className='w-full'
               onChange={(value) => update({ person: value })}
@@ -461,10 +550,7 @@ function Toolbar({
         value={params.agentId}
         onChange={(value) => update({ agent: value })}
       />
-      <OptionSelect
-        label={t('usage.filters.person')}
-        allLabel={t('usage.filters.allPeople')}
-        options={people.data ?? []}
+      <PersonFilter
         value={params.userId}
         onChange={(value) => update({ person: value })}
       />
@@ -618,7 +704,6 @@ function TrendChart({
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(`${day}T00:00:00Z`));
-  const stacked = chart.series.length > 1;
   return (
     <Card size='sm' className='min-w-0'>
       <CardHeader>
@@ -640,55 +725,16 @@ function TrendChart({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={config} className='aspect-auto h-48 w-full'>
-          <BarChart accessibilityLayer data={[...chart.points]}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey='day'
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={16}
-              tickFormatter={dayLabel}
+        <ChartArea className='h-48'>
+          {(charts) => (
+            <charts.TrendBars
+              chart={chart}
+              config={config}
+              format={format}
+              dayLabel={dayLabel}
             />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width='auto'
-              tickFormatter={format}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(label) =>
-                    typeof label === 'string' ? dayLabel(label) : label
-                  }
-                  formatter={(value, name) => (
-                    <span className='flex w-full justify-between gap-3'>
-                      <span className='text-muted-foreground'>
-                        {config[String(name)]?.label}
-                      </span>
-                      <span className='font-mono tabular-nums'>
-                        {format(Number(value))}
-                      </span>
-                    </span>
-                  )}
-                />
-              }
-            />
-            {stacked ? <ChartLegend content={<ChartLegendContent />} /> : null}
-            {chart.series.map((series, index) => (
-              <Bar
-                key={series.id}
-                dataKey={series.id}
-                stackId='day'
-                fill={`var(--color-${series.id})`}
-                radius={index === chart.series.length - 1 ? [3, 3, 0, 0] : 0}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
+          )}
+        </ChartArea>
       </CardContent>
     </Card>
   );
@@ -1071,10 +1117,7 @@ function UsageView({
         }
       : null;
 
-  const failure = useFirstLoadFailure(
-    { ...usage, data: current },
-    JSON.stringify(params),
-  );
+  const failure = useFirstLoadFailure(usage, JSON.stringify(params));
   const filtered = Boolean(
     params.agentType || params.agentId || params.userId || params.groupId,
   );

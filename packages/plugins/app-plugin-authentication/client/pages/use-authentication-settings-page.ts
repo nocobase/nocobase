@@ -1,19 +1,19 @@
 import type { Path } from 'react-router';
-import { useSearchParams } from 'react-router';
+import { matchPath, useResolvedPath, useSearchParams } from 'react-router';
 
 import { useAuthenticationSettings } from '../settings/data.js';
 import { PASSWORD_SECTIONS, type PasswordSection } from './settings-form.js';
 
 const TABS = ['authenticators', 'session'] as const;
 
-export type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number];
 
 /** The item that adds an authenticator, in place of one of the list. */
 export const NEW_ITEM = 'new';
 export const PASSWORD_ITEM = 'password';
 
 /** What the page shows, which its address holds. */
-export interface PagePlace {
+interface PagePlace {
   readonly tab: Tab;
   /** The chosen item of the Authenticators tab, by its key; the first one unless set. */
   readonly item?: string;
@@ -27,7 +27,7 @@ const FORMER_TABS: Readonly<Record<string, PasswordSection | undefined>> = {
   password: 'rules',
 };
 
-export function placeOf(search: string | URLSearchParams): PagePlace {
+function placeOf(search: string | URLSearchParams): PagePlace {
   const params = new URLSearchParams(search);
   const tab = params.get('tab') ?? '';
   const former = Object.hasOwn(FORMER_TABS, tab) ? FORMER_TABS[tab] : undefined;
@@ -60,6 +60,7 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
   const settings = useAuthenticationSettings();
   const [params, setParams] = useSearchParams();
   const place = placeOf(params);
+  const { pathname: page } = useResolvedPath('.');
   const go = (next: Partial<PagePlace>, replace = true): void =>
     setParams(
       (current) => {
@@ -104,7 +105,9 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
     select: (tab) => go({ tab }),
     show: (item, section) => go({ item, section }, section !== undefined),
     open,
-    staysOnItem: ({ search = '' }) => {
+    staysOnItem: ({ pathname = page, search = '' }) => {
+      // Any other page leaves the item, whatever its query; the guides below this page only cover it.
+      if (!matchPath({ path: page, end: false }, pathname)) return false;
       const next = placeOf(search);
       return (
         next.tab === place.tab &&

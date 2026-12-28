@@ -16,6 +16,7 @@ import {
   type MailDefaultFolderNames,
   type MailSystemFolderNames,
 } from '../lib/mail-folders.js';
+import { MAIL_CLIENT_RECOVERED_EVENT } from '../load-mail-client.js';
 import {
   mailErrorMessage,
   type MailAccountView,
@@ -243,11 +244,15 @@ export function useMailNavigation({
     if (!enabled) return;
     void Promise.resolve().then(() => reload());
     const onChange = (): void => reload(false);
+    // What failed for want of the client is asked again, and its error goes.
+    const onRecovered = (): void => reload();
     window.addEventListener(MAIL_NAVIGATION_CHANGED_EVENT, onChange);
+    window.addEventListener(MAIL_CLIENT_RECOVERED_EVENT, onRecovered);
     return () => {
       // An answer arriving after the navigation went to sleep is dropped.
       accountsRequestRef.current += 1;
       window.removeEventListener(MAIL_NAVIGATION_CHANGED_EVENT, onChange);
+      window.removeEventListener(MAIL_CLIENT_RECOVERED_EVENT, onRecovered);
     };
   }, [enabled, reload]);
 

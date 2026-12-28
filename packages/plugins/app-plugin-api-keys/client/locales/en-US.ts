@@ -8,9 +8,12 @@ const messages = {
   permissions: {
     apiKeys: 'API keys',
     personalApiKeys: 'Personal API keys',
-    read: 'View system keys, member keys and key rules',
-    manage: 'Manage system keys, revoke member keys and edit rules',
-    create: 'Create personal API keys',
+    read: 'View keys',
+    readDescription: 'View system keys, member keys and key rules',
+    manage: 'Manage keys',
+    manageDescription: 'Manage system keys, revoke member keys and edit rules',
+    create: 'Create personal keys',
+    createDescription: 'Allow members to create their own personal API keys',
   },
   templates: {
     readOnly: 'Read only',

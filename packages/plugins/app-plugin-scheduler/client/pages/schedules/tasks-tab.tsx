@@ -418,7 +418,7 @@ function TaskTable({
     <div className='overflow-hidden rounded-xl border'>
       <Table>
         <TableHeader>
-          <TableRow className='bg-muted/40 hover:bg-muted/40'>
+          <TableRow>
             <TableHead>{t('tasks.columns.task')}</TableHead>
             <TableHead>{t('tasks.columns.rule')}</TableHead>
             <TableHead>{t('tasks.columns.next')}</TableHead>
@@ -450,7 +450,10 @@ function TaskTable({
                   </Link>
                   <VisibilityTag visibility={schedule.visibility} />
                 </div>
-                <div className='mt-0.5 truncate font-mono text-xs text-muted-foreground'>
+                <div
+                  className='mt-0.5 truncate font-mono text-xs text-muted-foreground'
+                  title={`${schedule.scope} · ${schedule.jobName}`}
+                >
                   {schedule.scope} · {schedule.jobName}
                 </div>
               </TableCell>

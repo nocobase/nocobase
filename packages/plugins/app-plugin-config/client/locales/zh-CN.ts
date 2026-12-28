@@ -28,6 +28,7 @@ const zhCN: ConfigClientResource = {
     savedReloading: '已保存，即将刷新页面使设置生效…',
     savedRestart: '已保存，应用重启后生效。',
     pendingRestart: '部分已保存的改动在应用重启后生效。',
+    valueRefused: '该值未被接受。',
     invalid: '请检查这些值：{{settings}}',
     conflict: '其他人先修改了配置。你的改动已保留，再次保存即可应用。',
     save: '保存',

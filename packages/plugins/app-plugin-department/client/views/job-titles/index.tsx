@@ -22,7 +22,9 @@ import { RefreshButton } from '../../components/refresh-button.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { Button } from '../../components/ui/button.js';
+import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useRowHighlight } from '../../hooks/use-row-highlight.js';
 import {
   readTableUrlState,
   useTableUrlState,
@@ -34,6 +36,7 @@ import {
   type JobTitleOrder,
 } from '../../lib/api.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
+import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { JobTitleName, JobTitleStatus } from './job-title-cells.js';
 import { useJobTitleColumns } from './use-job-title-columns.js';
@@ -52,6 +55,34 @@ const TABLE_URL = {
   sortFormat: 'orderBy',
 } as const;
 
+/** Adds a job title; `compact` leaves only its icon on a narrow phone. */
+function AddButton({
+  label,
+  variant,
+  onAdd,
+  compact = false,
+}: {
+  readonly label: string;
+  readonly variant: 'default' | 'outline';
+  readonly onAdd: () => void;
+  readonly compact?: boolean;
+}): ReactElement {
+  return (
+    <Button
+      variant={variant}
+      onClick={onAdd}
+      aria-label={label}
+      className={cn(
+        compact &&
+          'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
+      )}
+    >
+      <PlusIcon aria-hidden='true' />
+      <span className={cn(compact && 'max-sm:sr-only')}>{label}</span>
+    </Button>
+  );
+}
+
 export function JobTitlesView(): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const access = useDepartmentAccess();
@@ -59,6 +90,7 @@ export function JobTitlesView(): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const mobile = useIsMobile();
+  const { createButton, revision, highlight } = useDepartmentWorkspace();
   const [params, setParams] = useSearchParams();
   const statusParam = params.get('status');
   const status = STATUSES.includes(statusParam as (typeof STATUSES)[number])
@@ -98,7 +130,11 @@ export function JobTitlesView(): ReactElement {
         orderBy,
       }),
     queryKey,
-    { enabled: access.read },
+    { enabled: access.read, revision },
+  );
+  const listRef = useRowHighlight(
+    highlight?.kind === 'jobTitle' ? highlight : undefined,
+    list.data,
   );
   const table = useTableUrlState({
     ...TABLE_URL,
@@ -118,44 +154,25 @@ export function JobTitlesView(): ReactElement {
     () => void navigate({ pathname: 'new', search: listSearch }),
     [navigate, listSearch],
   );
-  // The header offers the first job title and every later one in the same place, once it is known which it is.
+  // Offer adding only once the page knows whether to show the empty state or the list.
   const canAdd = access.manage && Boolean(knownCounts);
   const addLabel = t('jobTitle.add');
+  const addVariant = createButtonVariant(createButton, 'default');
+  const addButton = useMemo(
+    () => ({ label: addLabel, variant: addVariant, onAdd: add }),
+    [add, addLabel, addVariant],
+  );
   const refreshLabel = t('common.refresh');
   const headerActions = useMemo(
     () =>
       access.read ? (
-        <>
-          {canAdd ? (
-            <Button
-              onClick={add}
-              aria-label={addLabel}
-              className={cn(
-                mobile &&
-                  'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
-              )}
-            >
-              <PlusIcon aria-hidden='true' />
-              <span className={cn(mobile && 'max-sm:sr-only')}>{addLabel}</span>
-            </Button>
-          ) : null}
-          <RefreshButton
-            label={refreshLabel}
-            refreshing={list.loading}
-            onRefresh={reload}
-          />
-        </>
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={list.loading}
+          onRefresh={reload}
+        />
       ) : null,
-    [
-      access.read,
-      add,
-      addLabel,
-      canAdd,
-      list.loading,
-      mobile,
-      refreshLabel,
-      reload,
-    ],
+    [access.read, list.loading, refreshLabel, reload],
   );
   useDepartmentFrameActions(headerActions);
   if (!access.loading && !access.read) return <NoAccess />;
@@ -177,11 +194,12 @@ export function JobTitlesView(): ReactElement {
         description={t(
           access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
         )}
+        action={canAdd ? <AddButton {...addButton} /> : undefined}
       />
     );
   else
     layout = (
-      <section aria-label={t('tabs.jobTitles')}>
+      <section ref={listRef} aria-label={t('tabs.jobTitles')}>
         <DataTable
           {...table}
           columns={columns}
@@ -240,6 +258,16 @@ export function JobTitlesView(): ReactElement {
                 }
               />
             </DataTableFilter>
+          }
+          // Last on the row, after Clear filters.
+          toolbar={
+            canAdd
+              ? () => (
+                  <div className='order-last ms-auto'>
+                    <AddButton {...addButton} compact={mobile} />
+                  </div>
+                )
+              : undefined
           }
           getColumnLabel={columnLabel}
           renderCard={({ original: jobTitle }, card) => (

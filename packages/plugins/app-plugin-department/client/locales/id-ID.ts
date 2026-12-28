@@ -46,6 +46,7 @@ const idID: DepartmentClientResource = {
     sort: 'Urutkan',
     sortAscending: 'Naik',
     sortBy: 'Urutkan menurut',
+    sortDefault: 'Urutan bawaan',
     sortDescending: 'Turun',
   },
   listFeedback: {
@@ -126,6 +127,7 @@ const idID: DepartmentClientResource = {
     people: 'Orang',
     none: 'Tidak ada hasil',
     showAll: 'Tampilkan semua {{count}}',
+    clear: 'Hapus pencarian',
   },
   members: {
     listLabel: 'Anggota',
@@ -136,8 +138,6 @@ const idID: DepartmentClientResource = {
       unassigned: 'Belum ditempatkan',
     },
     includeDescendants: 'Sertakan subdepartemen',
-    onlyPerson: 'Menampilkan {{name}}',
-    clearPerson: 'Tampilkan semua orang',
     leaderTag: 'Kepala',
     disabledTag: 'Dinonaktifkan',
     concurrentTag: 'Rangkap',

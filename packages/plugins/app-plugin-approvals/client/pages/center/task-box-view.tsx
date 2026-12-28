@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { CountText } from '#components/box-count';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -166,10 +167,6 @@ function useRows(
           mine: true,
           page,
           ...(documents ? { status: documents } : {}),
-          // A draft a plugin sent for submission waits for the viewer like a returned document, not among their own.
-          ...(documents === 'returned' || documents === 'draft'
-            ? { includePluginDrafts: documents === 'returned' }
-            : {}),
         });
         return {
           rows: result.data.map((document: ApprovalDocumentSummary) =>
@@ -513,15 +510,11 @@ function BoxWorkspace({
                   >
                     {tabLabel(item)}
                     {number > 0 ? (
-                      <span
-                        className={cn(
-                          'text-xs tabular-nums',
-                          item.alert
-                            ? 'text-destructive'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {number > 99 ? '99+' : number}
+                      <span className='text-xs tabular-nums'>
+                        <CountText
+                          count={number}
+                          alert={item.alert?.(totals) ?? 0}
+                        />
                       </span>
                     ) : null}
                   </TabsTrigger>

@@ -13,10 +13,12 @@ const accessZhCN: AccessLocale = {
             title: '管理 Agent 和技能',
             description:
               '修改 Agent 的设置、技能和环境变量，归档、恢复和删除 Agent，编辑技能。授予 Agent 的能力不能超出自己的权限',
-            related: '管理 Agent 和技能（自己负责的 Agent 和自己创建的技能）',
+            related: '管理（自己负责与创建）',
+            relatedDescription:
+              '仅限自己负责的 Agent 和自己创建的技能。修改 Agent 的设置、技能和环境变量，归档、恢复和删除 Agent，编辑技能。授予 Agent 的能力不能超出自己的权限。',
             relatedLabel: '我负责的 Agent 和我创建的技能',
             relatedHint: '我是负责人的 Agent，以及我创建的技能',
-            all: '管理 Agent 和技能（全部）',
+            all: '管理（全部）',
           },
         },
       },

@@ -1,5 +1,8 @@
 // A minimal application laid out the way a generated one is, with the demo mode plugin registered. Its database
 // configuration names no connection of its own, so every database it opens is one a test provisioned.
+import scheduler, {
+  defineSchedulerConfig,
+} from '@nocobase/app-plugin-scheduler/server';
 import {
   AppConfig,
   defaultAppConfigs,
@@ -31,6 +34,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
     return config;
   },
   defaultConfigs: defaultAppConfigs({
+    scheduler: defineSchedulerConfig(),
     demoMode: defineDemoModeConfig(),
     app: defineAppConfig({
       defaults: ({ routing }): AppIdentityConfig => {
@@ -57,3 +61,19 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
 });
 
 export default appRuntime;
+
+// Exercise the real pruning provider without adding Scheduler's UI authorization
+// or migrations to the other Demo Mode tests.
+export const schedulerRuntime = defineAppRuntime({
+  ...appRuntime,
+  plugins: defineServerPlugins([
+    {
+      ...scheduler,
+      routes: [],
+      serviceProviders: scheduler.serviceProviders.filter(
+        (provider) => provider.name === 'SchedulerProvider',
+      ),
+    },
+    demoMode,
+  ]),
+});

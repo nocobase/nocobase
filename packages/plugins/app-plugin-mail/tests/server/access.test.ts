@@ -209,21 +209,38 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     expect(authorization.resources.get('mail.team')).toMatchObject({
       surface: 'app',
       usedOn: ['mail.team'],
-      actions: { view: { agentDefault: true }, process: expect.anything() },
+      actions: {
+        view: { agentDefault: true },
+        process: {
+          description: expect.objectContaining({
+            key: 'access.team.actions.processDescription',
+          }),
+        },
+      },
     });
     expect(authorization.resources.get('mail.admin')).toMatchObject({
       surface: 'settings',
       usedOn: ['settings.mail'],
       actions: {
         read: expect.anything(),
-        manage: { risk: 'sensitive' },
+        manage: {
+          risk: 'sensitive',
+          description: expect.objectContaining({
+            key: 'access.settings.actions.manageDescription',
+          }),
+        },
       },
     });
     expect(authorization.resources.get('mail.settings')).toMatchObject({
       surface: 'settings',
       usedOn: ['settings.mail'],
       actions: {
-        manage: { risk: 'high' },
+        manage: {
+          risk: 'high',
+          description: expect.objectContaining({
+            key: 'access.configuration.actions.manageDescription',
+          }),
+        },
       },
     });
   });

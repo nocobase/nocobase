@@ -54,7 +54,7 @@ export function VersionHistoryDrawer({
   onView,
   onActivate,
 }: VersionHistoryDrawerProps): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const api = useManagementApi();
   const access = useFlowAccess();
   const toaster = useToaster();
@@ -95,7 +95,8 @@ export function VersionHistoryDrawer({
               const viewing = version.no === versionNo;
               const status = versionStatusLabel(t, version, approvalEnabled);
               const meta = [
-                version.createdAt && formatTime(version.createdAt).text,
+                version.createdAt &&
+                  formatTime(version.createdAt, i18n.language).text,
                 version.inFlight > 0 &&
                   t('admin.designer.inFlight', { count: version.inFlight }),
               ]

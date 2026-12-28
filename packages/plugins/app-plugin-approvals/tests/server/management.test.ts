@@ -1123,3 +1123,44 @@ test('the remote manifest omits publishing commands even with every approval act
     releaseScheme();
   }
 });
+
+test('management and designer queries stay constant as flows and roles grow', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const client = await db.client<{
+    on(event: string, cb: () => void): void;
+    off(event: string, cb: () => void): void;
+  }>();
+  const management = app.container.resolve(approvalManagementToken);
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  const totals: number[][] = [];
+  for (let i = 1; i <= 8; i++) {
+    await role(admin, 'role' + i);
+    await definitions.importPackage(openPackage('sample' + i), {
+      activate: false,
+    });
+    if (i !== 1 && i !== 8) continue;
+    await management.designerOptions();
+    await management.list('en-US');
+    let n = 0;
+    const count = () => {
+      n++;
+    };
+    client.on('query', count);
+    try {
+      const { roles } = await management.designerOptions();
+      expect(roles.some((r) => r.key === 'role' + i)).toBe(true);
+      const designer = n;
+      n = 0;
+      const list = await management.list('en-US');
+      expect(list).toHaveLength(i);
+      totals.push([designer, n]);
+    } finally {
+      client.off('query', count);
+    }
+  }
+  expect(totals[1]).toEqual(totals[0]);
+});

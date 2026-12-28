@@ -37,6 +37,7 @@ import {
 import { agentsKeys } from '../api/keys.js';
 import { SecretInput } from '../components/secret-input.js';
 import { UnsavedChangesBoundary } from '../components/unsaved-changes.js';
+import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
@@ -69,6 +70,7 @@ import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { useSetting } from '../hooks/use-access.js';
 import {
+  errorText,
   failureReason,
   ModelAnswerError,
   modelFailureText,
@@ -328,7 +330,6 @@ function ServiceForm({
       );
       onDone();
     },
-    onError: (error) => notify.error(error),
   });
 
   /** Forgets what was fetched and tested over the connection as it was. */
@@ -360,8 +361,8 @@ function ServiceForm({
   };
 
   const urlMalformed = !validBaseUrl(url);
-  const urlMissing =
-    provider !== null && !provider.defaultBaseUrl && !url.trim();
+  const urlRequired = provider !== null && !provider.defaultBaseUrl;
+  const urlMissing = urlRequired && !url.trim();
   const urlInvalid = urlMalformed || urlMissing;
   const dimensionsInvalid = (id: string): boolean =>
     dimensionsText[id] !== undefined && !validDimensions(dimensionsText[id]);
@@ -441,10 +442,18 @@ function ServiceForm({
           });
       }}
     >
+      {/* Above the fields and outside their scrolling, so it shows wherever the form is scrolled to. */}
+      {save.isError ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {errorText(t, save.error, t('common.requestFailed'))}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <FieldGroup className='-mx-4 min-h-0 flex-1 gap-5 overflow-y-auto px-4'>
         {service ? null : (
           <Field>
-            <FieldLabel htmlFor={id('provider')}>
+            <FieldLabel htmlFor={id('provider')} required>
               {t('services.add.provider')}
             </FieldLabel>
             <Select
@@ -453,7 +462,11 @@ function ServiceForm({
               onValueChange={(value: string | null) => choose(value)}
               disabled={save.isPending}
             >
-              <SelectTrigger id={id('provider')} className='w-full'>
+              <SelectTrigger
+                id={id('provider')}
+                aria-required='true'
+                className='w-full'
+              >
                 <SelectValue placeholder={t('services.add.provider')} />
               </SelectTrigger>
               <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
@@ -468,11 +481,12 @@ function ServiceForm({
         )}
 
         <Field>
-          <FieldLabel htmlFor={id('title')}>
+          <FieldLabel htmlFor={id('title')} required>
             {t('services.service.name')}
           </FieldLabel>
           <Input
             id={id('title')}
+            aria-required='true'
             value={title}
             disabled={!canManage}
             onChange={(event) => setTitle(event.target.value)}
@@ -480,7 +494,7 @@ function ServiceForm({
         </Field>
 
         <Field data-invalid={urlInvalid || undefined}>
-          <FieldLabel htmlFor={id('url')}>
+          <FieldLabel htmlFor={id('url')} required={urlRequired}>
             {t('services.connection.baseUrl')}
           </FieldLabel>
           <Input
@@ -488,7 +502,7 @@ function ServiceForm({
             className='font-mono'
             value={url}
             disabled={!canManage}
-            required={urlMissing || undefined}
+            aria-required={urlRequired || undefined}
             aria-invalid={urlInvalid || undefined}
             aria-describedby={id('url-hint')}
             placeholder={provider?.defaultBaseUrl ?? 'https://'}

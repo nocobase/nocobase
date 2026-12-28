@@ -9,6 +9,8 @@ import {
   type SystemKey,
 } from '../lib/admin-api.js';
 
+export type { SystemKey } from '../lib/admin-api.js';
+
 /** What the list's outlet gives a key's pages: a way to refresh the list after a change. */
 export interface SystemKeysOutletContext {
   readonly reload: () => void;

@@ -1,5 +1,35 @@
 # @nocobase/app-plugin-verification
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [1d01ef7]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [958bd4c]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fc4c63a]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-notification@3.0.0-beta.6
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.4
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.5
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

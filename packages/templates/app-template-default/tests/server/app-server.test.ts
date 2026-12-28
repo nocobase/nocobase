@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
+import { assertPostgresTarget } from '../../server/test-data/provider.js';
+import { dates } from '../../server/test-data/fixtures.js';
 import authConfig from '../../server/config/auth.js';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -2018,10 +2020,12 @@ describe('isolated application test data', () => {
     storage: string,
     mode?: string,
     origin = 'http://127.0.0.1:18275',
+    database: Record<string, string> = {},
   ) =>
     createStandaloneServer({
       viteDevUrl: false,
       env: {
+        ...database,
         APP_STORAGE_DIR: storage,
         APP_PUBLIC_ORIGIN: origin,
         APP_SERVER_PORT: '18275',
@@ -2054,6 +2058,148 @@ describe('isolated application test data', () => {
     }
   });
 
+  it.each(['quality', 'perf'])(
+    'requires a dedicated local PostgreSQL target for %s',
+    (mode) => {
+      const name = 'test_' + mode;
+      const local = '127.0.0.1';
+      expect(() => assertPostgresTarget(mode, local, name)).not.toThrow();
+      for (const [host, database, schema] of [
+        ['example.test', name, 'public'],
+        [local, mode === 'perf' ? 'test_quality' : 'test_perf', 'public'],
+        [local, name, 'other'],
+      ])
+        expect(() =>
+          assertPostgresTarget(mode, host, database, schema),
+        ).toThrow(/dedicated loopback PostgreSQL/);
+    },
+  );
+
+  async function client(server: StandaloneServer) {
+    return server.application.container
+      .resolve(databaseManagerToken)
+      .connection('main')
+      .client<Knex>();
+  }
+
+  async function installSkill(
+    storage: string,
+    database?: Record<string, string>,
+  ) {
+    const server = await start(storage, undefined, undefined, database);
+    try {
+      const db = await client(server);
+      const id = 'plugin-skill';
+      if (await db('ag_skills').where({ id }).first()) return;
+      const admin = await db('user')
+        .where({ email: 'admin@example.test' })
+        .first('id');
+      const fields = {
+        id,
+        name: id,
+        description: id,
+        created_by_id: admin.id,
+        created_at: dates.created_at,
+      };
+      await db('ag_skills').insert({
+        ...fields,
+        slug: id,
+        updated_at: dates.updated_at,
+      });
+      await db('ag_skill_versions').insert({
+        ...fields,
+        skill_id: id,
+        version: 1,
+        content: id,
+        manifest: '[]',
+        content_hash: '0'.repeat(64),
+      });
+    } finally {
+      await server.close();
+    }
+  }
+
+  it('rejects existing departments before importing any fixture users', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-occupied-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const server = await start(storage);
+    try {
+      const db = await client(server);
+      await db('departments').insert({
+        id: '810001',
+        name: 'Existing',
+        sort: 1,
+        ...dates,
+      });
+    } finally {
+      await server.close();
+    }
+    await expect(start(storage, 'quality')).rejects.toThrow(
+      /empty business tables: departments/,
+    );
+    expect(existsSync(path.join(storage, 'quality', 'manifest.json'))).toBe(
+      false,
+    );
+    const check = await start(storage);
+    try {
+      const db = await client(check);
+      expect(await db('user').pluck('email')).toEqual(['admin@example.test']);
+      expect(await db('departments').pluck('name')).toEqual(['Existing']);
+    } finally {
+      await check.close();
+    }
+  });
+
+  // Opt in only on a disposable local cluster with test_quality and test_perf.
+  const port = process.env.TEST_DATA_POSTGRES_PORT;
+  it.runIf(port).each(['quality', 'perf'])(
+    'starts %s on dedicated PostgreSQL storage',
+    async (mode) => {
+      const root = mkdtempSync(path.join(tmpdir(), 'template-postgres-'));
+      tempDirs.push(root);
+      const storage = path.join(root, 'test-' + mode);
+      const database = {
+        DB_DIALECT: 'postgres',
+        DB_HOST: '127.0.0.1',
+        DB_PORT: port!,
+        DB_DATABASE: 'test_' + mode,
+        DB_USERNAME: process.env.POSTGRES_USER ?? 'postgres',
+        DB_PASSWORD: process.env.POSTGRES_PASSWORD ?? '',
+      };
+      const directory = path.join(
+        storage,
+        mode === 'quality' ? 'quality' : 'performance',
+      );
+      await installSkill(storage, database);
+      const seeded = await start(storage, mode, undefined, database);
+      try {
+        const db = await client(seeded);
+        expect(
+          await db('ag_skill_versions')
+            .where({ skill_id: 'plugin-skill' })
+            .first(),
+        ).toBeTruthy();
+      } finally {
+        await seeded.close();
+      }
+      const file = path.join(directory, 'manifest.json');
+      const original = readFileSync(file, 'utf8');
+      const { bindings, missing } = JSON.parse(original);
+      checkRoutes(bindings.values, missing);
+      if (mode === 'perf')
+        expect(
+          JSON.parse(readFileSync(path.join(directory, 'params.json'), 'utf8')),
+        ).toEqual({ params: bindings.values, missing });
+      await (await start(storage, mode, undefined, database)).close();
+      expect(readFileSync(file, 'utf8')).toBe(original);
+      const other = mode === 'quality' ? 'perf' : 'quality';
+      await expect(
+        start(path.join(root, 'test-' + other), other, undefined, database),
+      ).rejects.toThrow(/dedicated loopback PostgreSQL/);
+    },
+  );
+
   function checkRoutes(
     values: Record<string, string>,
     missing: Record<string, string>,
@@ -2064,18 +2210,22 @@ describe('isolated application test data', () => {
       departmentId: expect.any(String),
       userId: expect.any(String),
     });
-    for (const name of [
-      'keyId',
-      'identityId',
-      'conversationId',
-      'agentId',
-      'skillId',
-      'actionKey',
-      'jobTitleId',
-      'token',
-      '/settings/default-access/:key/edit',
-    ]) {
-      expect(missing[name]).toBeTruthy();
+    expect(values.jobTitleId).toBeTruthy();
+    expect(missing.token).toBeTruthy();
+    expect(missing.actionKey).toBeTruthy();
+    if (values.userId === 'perf-1') {
+      expect(values).toMatchObject({
+        keyId: 'perf-personal-1',
+        identityId: 'perf-service-1',
+        conversationId: 'perf-chat-1',
+        agentId: 'perf-agent-1',
+        skillId: 'perf-skill-1',
+      });
+      for (const name of [
+        ...Object.keys(values),
+        '/settings/default-access/:key/edit',
+      ])
+        expect(missing[name]).toBeUndefined();
     }
   }
 
@@ -2083,7 +2233,12 @@ describe('isolated application test data', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'template-directory-'));
     tempDirs.push(root);
     const storage = path.join(root, 'test-perf');
+    await installSkill(storage);
     const server = trackCloseable(await start(storage, 'perf'));
+    const db = await client(server);
+    expect(
+      await db('ag_skill_versions').where({ skill_id: 'plugin-skill' }).first(),
+    ).toBeTruthy();
     const read = (name: string) =>
       JSON.parse(readFileSync(path.join(storage, 'performance', name), 'utf8'));
     const { params, missing } = read('params.json');
@@ -2094,6 +2249,13 @@ describe('isolated application test data', () => {
     expect(manifest.counts).toMatchObject({
       department_assignments: 10000,
       department_scope_entries: 100,
+      department_job_titles: 30,
+      ag_agents: 20,
+      ag_conversations: 50,
+      ag_skill_versions: 30,
+      apikey: 40,
+      api_key_system_keys: 20,
+      notification_in_app_items: 50000,
     });
     const { departmentId, userId } = params;
     expect(manifest.entities.department_assignments[0]).toMatchObject({
@@ -2112,6 +2274,29 @@ describe('isolated application test data', () => {
       .getSetCookie()
       .map((value) => value.split(';')[0])
       .join('; ');
+    const defaults = await requestApp(
+      server,
+      base + '/authorization/defaultAccess',
+      { headers: { cookie } },
+    );
+    expect(await defaults.json()).toMatchObject({
+      data: [{ key: params.key }],
+    });
+    for (const route of [
+      'apiKeys/' + params.keyId,
+      'systemApiKeys/' + params.identityId,
+      'settings/agents/' + params.agentId,
+      'agents/conversations/' + params.conversationId,
+      'agents/skills/' + params.skillId,
+    ]) {
+      const response = await requestApp(server, base + '/' + route, {
+        headers: { cookie },
+      });
+      expect({ route, status: response.status }).toEqual({
+        route,
+        status: 200,
+      });
+    }
     for (const includeDescendants of [false, true]) {
       const query = new URLSearchParams({
         departmentId,
@@ -2128,7 +2313,9 @@ describe('isolated application test data', () => {
         data: [
           {
             user: { id: userId },
-            assignments: [{ departmentId, isPrimary: true }],
+            assignments: [
+              { departmentId, jobTitleId: params.jobTitleId, isPrimary: true },
+            ],
           },
         ],
       });

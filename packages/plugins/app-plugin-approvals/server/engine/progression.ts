@@ -80,7 +80,7 @@ export class Progression {
       op.conclusionComment = result.comment ?? null;
       op.action = {
         type: result.kind,
-        comment: op.conclusionComment,
+        comment: result.cause ? null : op.conclusionComment,
         actorId: null,
       };
     }
@@ -107,10 +107,24 @@ export class Progression {
       context.values = edited;
     }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
+    const values = result.kind === 'complete' ? result.values : undefined;
     const ext =
-      result.kind === 'complete' && result.values
-        ? { values: result.values }
+      values || result.cause
+        ? {
+            ...(values ? { values } : {}),
+            ...(result.cause ? { cause: result.cause } : {}),
+          }
         : undefined;
+    const ended: NodeRunRow = {
+      ...nodeRun,
+      status: 'completed',
+      outcome,
+      endedAt: op.now,
+      ...(ext ? { ext } : {}),
+    };
+    if (op.conclusion && result.cause)
+      op.describeConclusion = async (reader) =>
+        plugin.describe?.(ended, reader);
     await this.ctx.store.finishNodeRun(
       op,
       nodeRun,
@@ -126,8 +140,9 @@ export class Progression {
         nodeType: nodeRun.nodeType,
         ...(changes ? { changes } : {}),
         outcome,
-        ...(plugin.publishResults && ext ? { values: ext.values } : {}),
-        ...(result.comment ? { comment: result.comment } : {}),
+        nodeRunId: String(nodeRun.id),
+        ...(plugin.publishResults && values ? { values } : {}),
+        ...(result.comment && !result.cause ? { comment: result.comment } : {}),
       },
       undefined,
       nodeRun.nodeKey,
@@ -135,19 +150,7 @@ export class Progression {
       null,
     );
     if (!this.ctx.options.simulateNodes)
-      await plugin.leave?.(
-        {
-          ...context,
-          nodeRun: {
-            ...nodeRun,
-            status: 'completed',
-            outcome,
-            endedAt: op.now,
-            ...(ext ? { ext } : {}),
-          },
-        },
-        'completed',
-      );
+      await plugin.leave?.({ ...context, nodeRun: ended }, 'completed');
   }
   public async resume({
     nodeRunId,
@@ -265,7 +268,7 @@ export class Progression {
         await this.ctx.store.event(
           op,
           'extension',
-          { nodeType: node.pluginType },
+          { nodeType: node.pluginType, nodeRunId: String(row.id) },
           undefined,
           node.key,
           row,

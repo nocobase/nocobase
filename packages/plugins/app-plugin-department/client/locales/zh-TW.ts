@@ -45,6 +45,7 @@ const zhTW: DepartmentClientResource = {
     sort: '排序',
     sortAscending: '升冪',
     sortBy: '排序方式',
+    sortDefault: '預設排序',
     sortDescending: '降冪',
   },
   listFeedback: {
@@ -120,6 +121,7 @@ const zhTW: DepartmentClientResource = {
     people: '人員',
     none: '沒有匹配項',
     showAll: '查看全部 {{count}} 條',
+    clear: '清除搜尋',
   },
   members: {
     listLabel: '成員',
@@ -130,8 +132,6 @@ const zhTW: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下級部門',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '顯示全部人員',
     leaderTag: '負責人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

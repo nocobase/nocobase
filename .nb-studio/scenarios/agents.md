@@ -153,7 +153,7 @@ function: Agent configuration and runs
   {
     "key": "agents.usage",
     "title": "An administrator checks agent usage",
-    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report.",
+    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report. Searching the person filter finds people beyond the first page, and reopening the filtered URL shows the selected name and the corresponding report.",
     "permission": true
   },
   {
@@ -191,6 +191,11 @@ function: Agent configuration and runs
     "title": "An administrator removes the price of a model",
     "expected": "After confirming Remove price in the price dialog, the model reads Unpriced on the Prices tab and its usage costs read “—” on the usage page; cancelling the confirmation keeps the price.",
     "permission": true
+  },
+  {
+    "key": "agents.usage-chart-retry",
+    "title": "An administrator recovers a usage chart that could not be loaded",
+    "expected": "The figures and the table stay readable, the chart's place says it could not be loaded, and after the connection is back Retry shows the chart without reloading the page."
   },
   {
     "key": "agents.prices-conflict",

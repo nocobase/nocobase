@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-auth-ldap",
   "displayName": "LDAP Authentication",
   "description": "Sign in with an LDAP directory or Microsoft Active Directory account.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -146,7 +146,7 @@
   "dependencies": {
     "better-auth": "catalog:",
     "hono": "catalog:",
-    "ldapts": "^9.2.0",
+    "ldapts": "^9.3.8",
     "zod": "catalog:"
   },
   "peerDependencies": {

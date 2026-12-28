@@ -131,6 +131,11 @@ function: Community approval management
     "permission": true
   },
   {
+    "key": "approvals.times-follow-language",
+    "title": "An approval manager reads approval times in English and in Chinese",
+    "expected": "Flows, Items and an approval's own page show times and dates the way the interface language writes them, such as Dec 23, 08:49 AM in English and 12月23日 08:49 in Chinese. A title cut short in Items reads in full on hover."
+  },
+  {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
     "expected": "In the role editor, System settings → Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",

@@ -599,7 +599,15 @@ describe('the todo center', () => {
           data: {
             ...GROUPS,
             pending: [{ ...GROUPS.pending[1]! }],
-            mine: [{ ...GROUPS.mine[0]!, count: 5, alert: 2, drafts: 1 }],
+            mine: [
+              {
+                ...GROUPS.mine[0]!,
+                count: 5,
+                alert: 2,
+                drafts: 2,
+                toSubmit: 1,
+              },
+            ],
           },
         };
       if (call.path === 'approvalFlows/tasks')
@@ -630,35 +638,82 @@ describe('the todo center', () => {
     const mine = within(nav).getByRole('link', { name: /Started by me/ });
     expect(mine).toHaveTextContent('2/5');
     fireEvent.click(mine);
+    expect(
+      await screen.findByRole('tab', { name: /Returned/ }),
+    ).toHaveTextContent(/^Returned1$/);
+    expect(screen.getByRole('tab', { name: /In progress/ })).toHaveTextContent(
+      /^In progress3$/,
+    );
     fireEvent.click(await screen.findByRole('tab', { name: /Returned/ }));
     await waitFor(() =>
       expect(
         calls.filter((c) => c.path === 'approvalFlows/documents').at(-1)?.query,
-      ).toMatchObject({
-        mine: 'true',
-        status: 'returned',
-        includePluginDrafts: 'true',
-      }),
+      ).toMatchObject({ mine: 'true', status: 'returned' }),
     );
     expect(await screen.findByText('My withdrawn trip')).toBeVisible();
     expect(screen.getByText('Withdrawn')).toBeVisible();
-    // The drafts a plugin sent are under Returned only.
     fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }));
     await waitFor(() =>
       expect(
         calls.filter((c) => c.path === 'approvalFlows/documents').at(-1)?.query,
-      ).toMatchObject({ status: 'draft', includePluginDrafts: 'false' }),
+      ).toMatchObject({ status: 'draft' }),
     );
   });
 
-  it('labels drafts a plugin started apart from returned documents, with the badges of extensions', async () => {
+  it.each([
+    ['own drafts only', { drafts: 3 }, 'Drafts3', undefined],
+    ['requests only', { alert: 2, count: 2, toSubmit: 2 }, 'Drafts2', '2'],
+    ['both', { alert: 1, count: 1, drafts: 2, toSubmit: 1 }, 'Drafts1/3', '1'],
+    ['neither', {}, 'Drafts', undefined],
+  ])(
+    'numbers the Drafts tab of one approval, in red what it was asked to submit: %s',
+    async (_, numbers, text, red) => {
+      await open('/approvals/mine?approval=trip&status=draft', (call) => {
+        if (call.path === 'approvalFlows/tasks/groups')
+          return {
+            data: {
+              ...GROUPS,
+              mine: [
+                { ...GROUPS.mine[0]!, ...numbers },
+                // Another approval, which the filter leaves out.
+                {
+                  ...GROUPS.mine[0]!,
+                  approvalKey: 'leave',
+                  count: 4,
+                  alert: 4,
+                  drafts: 5,
+                  toSubmit: 4,
+                },
+              ],
+            },
+          };
+        if (call.path === 'approvalFlows/documents') return NO_DOCUMENTS;
+        return { data: [], meta: {} };
+      });
+      const nav = await screen.findByRole('navigation', { name: 'Approvals' });
+      // The numbers have arrived once the sidebar shows them.
+      await waitFor(() =>
+        expect(
+          within(nav).getByRole('link', { name: /Started by me/ }),
+        ).toHaveTextContent(/\d/),
+      );
+      const tab = screen.getByRole('tab', { name: /Drafts/ });
+      expect(tab.textContent).toBe(text);
+      expect(tab.querySelector('.text-destructive')?.textContent).toBe(red);
+      expect(screen.getByRole('tab', { name: /Returned/ }).textContent).toBe(
+        'Returned',
+      );
+    },
+  );
+
+  it("labels drafts a plugin started apart from the applicant's own, with the badges of extensions", async () => {
     await open(
-      '/approvals/mine?status=returned',
+      '/approvals/mine?status=draft',
       (call) => {
         if (call.path === 'approvalFlows/documents')
           return {
             data: [
-              summary({ id: '8', title: 'Returned trip', status: 'returned' }),
+              summary({ id: '8', title: 'Own trip', status: 'draft' }),
               summary({
                 id: '9',
                 title: 'Requested seal',
@@ -676,17 +731,17 @@ describe('the todo center', () => {
       undefined,
       {
         documentBadges: [
-          (item) =>
-            item.status === 'draft' ? <span>From an order</span> : null,
+          (item) => (item.pluginDraft ? <span>From an order</span> : null),
         ],
       },
     );
     const draft = (await screen.findByText('Requested seal')).closest('li')!;
     expect(within(draft).getByText('To submit')).toBeInTheDocument();
     expect(within(draft).getByText('From an order')).toBeInTheDocument();
-    const returned = screen.getByText('Returned trip').closest('li')!;
-    expect(within(returned).queryByText('To submit')).toBeNull();
-    expect(within(returned).queryByText('From an order')).toBeNull();
+    const own = screen.getByText('Own trip').closest('li')!;
+    expect(within(own).getByText('Draft')).toBeInTheDocument();
+    expect(within(own).queryByText('To submit')).toBeNull();
+    expect(within(own).queryByText('From an order')).toBeNull();
   });
 
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
@@ -1320,7 +1375,7 @@ describe('the list beside its document', () => {
           summary({ id: '8', title: 'New seal', status: 'draft', pluginDraft }),
         ];
         let rows = drafts;
-        await open('/approvals/mine?status=returned', (call) => {
+        await open('/approvals/mine?status=draft', (call) => {
           if (call.method === 'DELETE') {
             rows = drafts.slice(1);
             return new Response(null, { status: 204 });
@@ -1380,7 +1435,7 @@ describe('the list beside its document', () => {
         );
         expect(screen.queryByText('Old seal')).toBeNull();
         expect(screen.getByLabelText('Location')).toHaveTextContent(
-          /^\/approvals\/mine\?status=returned$/,
+          /^\/approvals\/mine\?status=draft$/,
         );
       } finally {
         vi.unstubAllGlobals();
@@ -3349,43 +3404,50 @@ describe('plugin steps and drafts', () => {
     },
   );
 
-  it('names the plugin step that returned a document and what it came to', async () => {
-    const base = document();
-    await pages(
-      {
-        nodeTypes: [
-          {
-            ...linked,
-            step: () => 'Order rejected',
-          },
-        ],
-      },
-      (call) =>
-        call.path.endsWith('/documents/7')
-          ? {
-              data: document({
-                status: 'returned',
-                myTasks: [],
-                run: {
-                  ...base.run!,
-                  nodes: [
-                    {
-                      key: 'seal',
-                      name: 'Seal',
-                      type: 'linked',
-                      status: 'done',
-                      tasks: [],
-                    },
-                  ],
-                },
-              }),
-            }
-          : { data: [], meta: {} },
-    );
-    expect(
-      await screen.findByText(/Seal returned it: Order rejected/),
-    ).toBeInTheDocument();
-  });
+  it.each([
+    ['what it came to', undefined, 'Order rejected'],
+    ['its reason', 'Wrong supplier', 'Wrong supplier'],
+  ])(
+    'names the plugin step that returned a document and %s',
+    async (_, reason, said) => {
+      const base = document();
+      await pages(
+        {
+          nodeTypes: [
+            {
+              ...linked,
+              step: () => 'Order rejected',
+              returnReason: () => reason,
+            },
+          ],
+        },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? {
+                data: document({
+                  status: 'returned',
+                  myTasks: [],
+                  run: {
+                    ...base.run!,
+                    nodes: [
+                      {
+                        key: 'seal',
+                        name: 'Seal',
+                        type: 'linked',
+                        status: 'done',
+                        tasks: [],
+                      },
+                    ],
+                  },
+                }),
+              }
+            : { data: [], meta: {} },
+      );
+      expect(
+        await screen.findByText(new RegExp('Seal returned it: ' + said)),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('shows the latest visit of a plugin step the round went through twice', async () => {
     const base = document();
@@ -3402,6 +3464,7 @@ describe('plugin steps and drafts', () => {
       status: 'done',
       tasks: [{ ...task(), status: 'returned', comment: 'Seal again' }],
     };
+    // Events 1 and 2 are of the first visit, 3 and 4 of the second.
     const event = (id: string, outcome?: string) => ({
       id,
       runId: base.run!.id,
@@ -3409,7 +3472,12 @@ describe('plugin steps and drafts', () => {
       action: 'extension',
       nodeKey: 'seal',
       nodeName: 'Seal',
-      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      data: {
+        nodeType: 'linked',
+        nodeRunId: Number(id) < 3 ? '1' : '2',
+        ...(outcome ? { outcome } : {}),
+      },
+      pluginView: Number(id) < 3 ? 'Child 1' : 'Child 2',
       at: `2026-12-01T00:00:0${id}Z`,
     });
     const firstVisit = [event('1'), event('2', 'approved')];
@@ -3437,14 +3505,13 @@ describe('plugin steps and drafts', () => {
         nodeTypes: [
           {
             ...linked,
-            timelineRow: ({ event: recorded, node }) =>
-              recorded && node?.status === 'active'
+            timelineRow: ({ event: recorded, node, view, last }) =>
+              recorded && (!last || node?.status === 'active')
                 ? null
                 : {
                     sub: (
                       <i>
-                        Row {recorded?.id ?? 'waiting'}:{' '}
-                        {String(node?.pluginView ?? 'none')}
+                        Row {recorded?.id ?? 'waiting'}: {String(view)}
                       </i>
                     ),
                   },
@@ -3461,19 +3528,17 @@ describe('plugin steps and drafts', () => {
       );
     };
     fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
-    // Waiting again: the arrival is left to the waiting row, and neither shows the first visit.
+    // Waiting again: the arrival is left to the waiting row, and the first visit keeps its own child.
     await waitFor(() =>
-      expect(rows()).toEqual([
-        'Row 1: none',
-        'Row 2: none',
-        'Row waiting: Child 2',
-      ]),
+      expect(rows()).toEqual(['Row 2: Child 1', 'Row waiting: Child 2']),
     );
     await reload({
       nodes: [seal('done', 'Child 1'), lead, seal('done', 'Child 2')],
       events: [...firstVisit, event('3'), event('4', 'approved')],
     });
-    await waitFor(() => expect(rows().at(-1)).toBe('Row 4: Child 2'));
+    await waitFor(() =>
+      expect(rows()).toEqual(['Row 2: Child 1', 'Row 4: Child 2']),
+    );
     // Back at an earlier step, with the plugin step ahead again: its last result stays its own.
     await reload({
       nodes: [
@@ -3483,9 +3548,7 @@ describe('plugin steps and drafts', () => {
       ],
       events: firstVisit,
     });
-    await waitFor(() =>
-      expect(rows()).toEqual(['Row 1: none', 'Row 2: Child 1']),
-    );
+    await waitFor(() => expect(rows()).toEqual(['Row 2: Child 1']));
   });
 
   it.each([
@@ -3579,7 +3642,7 @@ describe('plugin steps and drafts', () => {
     // Back on the list that showed it.
     await waitFor(() =>
       expect(screen.getByLabelText('Location')).toHaveTextContent(
-        '/approvals/mine?status=returned',
+        '/approvals/mine?status=draft',
       ),
     );
     expect(rendered.toasts().map((toast) => toast.title)).toContain(
@@ -3587,12 +3650,9 @@ describe('plugin steps and drafts', () => {
     );
   });
 
-  it.each([
-    [true, '/approvals/mine?status=returned&item=7'],
-    [false, '/approvals/mine?status=draft&item=7'],
-  ])(
-    'opens the list that shows the draft after saving it (started by a plugin: %s)',
-    async (pluginDraft, path) => {
+  it.each([[true], [false]])(
+    'opens the drafts after saving one (started by a plugin: %s)',
+    async (pluginDraft) => {
       const saved = { ...requestedDraft(), pluginDraft };
       const rendered = await pages({}, (call) =>
         call.path.endsWith('/startForm')
@@ -3606,7 +3666,9 @@ describe('plugin steps and drafts', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
       await waitFor(() =>
-        expect(screen.getByLabelText('Location')).toHaveTextContent(path),
+        expect(screen.getByLabelText('Location')).toHaveTextContent(
+          '/approvals/mine?status=draft&item=7',
+        ),
       );
       expect(rendered.toasts().map((toast) => toast.title)).toContain(
         'Draft saved',

@@ -2,13 +2,13 @@ import {
   ApiClientError,
   ListError,
   type ListPlaceholderDensity,
+  type FirstLoadFailure,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircleIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { cn } from 'cn';
-import type { FirstLoadFailure } from '../hooks/use-first-load-failure.js';
 import {
   Alert,
   AlertAction,

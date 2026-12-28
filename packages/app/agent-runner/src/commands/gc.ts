@@ -179,7 +179,11 @@ export default class Gc extends RunnerCommand {
       }
       after = await readDisk(this.paths.workRoot);
     }
-    const temporaryDirectories = await gcRunTemps(this.paths, apply);
+    const temporaryDirectories = await gcRunTemps(
+      this.paths,
+      apply,
+      (message) => this.log(message),
+    );
     for (const item of temporaryDirectories)
       this.log(
         `${item.removed ? 'removed' : 'would remove'} run temporary directory: ${item.dir}`,

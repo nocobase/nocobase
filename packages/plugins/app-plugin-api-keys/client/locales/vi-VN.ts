@@ -12,10 +12,13 @@ const viVN: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'Khóa API',
     personalApiKeys: 'Khóa API cá nhân',
-    read: 'Xem khóa hệ thống, khóa của thành viên và quy tắc khóa',
-    manage:
+    read: 'Xem khóa',
+    readDescription: 'Xem khóa hệ thống, khóa của thành viên và quy tắc khóa',
+    manage: 'Quản lý khóa',
+    manageDescription:
       'Quản lý khóa hệ thống, thu hồi khóa của thành viên và chỉnh sửa quy tắc',
-    create: 'Tạo khóa API cá nhân',
+    create: 'Tạo khóa cá nhân',
+    createDescription: 'Cho phép thành viên tự tạo khóa API cá nhân của mình',
   },
   templates: {
     readOnly: 'Chỉ đọc',

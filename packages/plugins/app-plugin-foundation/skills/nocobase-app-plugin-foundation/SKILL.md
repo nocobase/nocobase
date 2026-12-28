@@ -5,7 +5,7 @@ description: Use when an application should show which plugins it uses (System s
 
 # Plugins page
 
-`@nocobase/app-plugin-foundation` adds System settings › System › Plugins: every plugin the application declares or registers, its installed version and its state, with the commands that enable, update or disable it. The page changes nothing itself and has no detail pages.
+`@nocobase/app-plugin-foundation` adds System settings › System › Plugins: every plugin the application declares or registers, its installed version and its state, with the commands that enable, update or disable it. The page changes nothing itself and has no detail pages. In Community (`ce`) applications, it also adds System settings › System › Edition and support (`/settings/edition`, gated by `page:settings.edition/access`), with optional partner referral attribution via `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`).
 
 ## Register it
 
@@ -21,7 +21,7 @@ import foundation from '@nocobase/app-plugin-foundation/server';
 foundation,
 ```
 
-It needs the authentication and authorization plugins. The factory takes no options. Earlier `/settings/foundation` and `/settings/capabilities` addresses open the plugins page.
+It needs the authentication and authorization plugins. When called without options, `foundation()` reads the application edition published by the server (`public.app.edition`) to decide whether to register Edition and support; pass `{ edition }` when an application resolves its edition statically. Earlier `/settings/foundation` and `/settings/capabilities` addresses open the plugins page.
 
 ## Who may see it
 
@@ -72,4 +72,4 @@ Override the route id `@nocobase/app-plugin-foundation:plugins` with `routeCompo
 
 Run `pnpm nocobase plugin eject foundation --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject foundation plugins foundationListPlugins`. The application loads its copy in place of the original.
 
-Pages: `plugins`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.
+Pages: `plugins`, `edition`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.

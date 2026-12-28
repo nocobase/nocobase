@@ -11,7 +11,11 @@
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -29,7 +33,6 @@ import { WorkspaceDiskTag } from './workspace-diagnostics.js';
 import type { RunnerListItem } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { ListPagination } from '../../components/list-pagination.js';
 import {

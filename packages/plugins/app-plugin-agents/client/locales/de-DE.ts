@@ -887,6 +887,7 @@ const deDE: LocaleResource<typeof enUS> = {
     setPrices: 'Preise festlegen',
     chart: {
       title: 'Tagestrend',
+      loadFailed: 'Das Diagramm konnte nicht geladen werden',
       metric: 'Anzeigen',
       cost: 'Kosten',
       tokens: 'Token',
@@ -2655,13 +2656,14 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Change Agents und Fähigkeiten',
             description:
               'Ändern Sie die Einstellungen, Fähigkeiten und Variablen eines Agent, archivieren, wiederherstellen und löschen Sie ihn und bearbeiten Sie Fähigkeiten. Einem Agent werden keine Befugnisse eingeräumt, die über die des Herausgebers hinausgehen',
-            related:
-              'Agents und Fähigkeiten ändern (Agents, die sie besitzen, und Fähigkeiten, die sie erstellt haben)',
+            related: 'Verwalten (eigene)',
+            relatedDescription:
+              'Gilt für eigene Agents und selbst erstellte Fähigkeiten. Ändern Sie die Einstellungen, Fähigkeiten und Variablen eines Agent, archivieren, wiederherstellen und löschen Sie ihn und bearbeiten Sie Fähigkeiten. Einem Agent werden keine Befugnisse eingeräumt, die über die des Herausgebers hinausgehen.',
             relatedLabel:
               'Agenten, die ich besitze, und Fähigkeiten, die ich erstellt habe',
             relatedHint:
               'Agenten, deren Eigentümer ich bin, und von mir erstellte Fähigkeiten',
-            all: 'Change Agents und Fähigkeiten (alle)',
+            all: 'Verwalten (alle)',
           },
         },
       },

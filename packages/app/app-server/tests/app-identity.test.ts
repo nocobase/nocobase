@@ -168,4 +168,71 @@ describe('application manifest identity', () => {
       apiInfo: { title: identity.name, version: '0.0.0' },
     });
   });
+
+  it.each([
+    [
+      'the default template itself',
+      {
+        name: '@nocobase/app-template-default',
+        version: '3.0.0-beta.15',
+        nocobase: { defaultTemplateVersion: '3.0.0-beta.15' },
+      },
+      {
+        version: '3.0.0-beta.15',
+        edition: 'ce',
+        templateVersion: '3.0.0-beta.15',
+      },
+    ],
+    [
+      'a Community application created from the default template',
+      {
+        name: 'my-crm',
+        version: '0.1.0',
+        nocobase: {
+          templatePackage: '@nocobase/app-template-default',
+          defaultTemplateVersion: '3.0.0-beta.15',
+        },
+      },
+      {
+        version: '0.1.0',
+        edition: 'ce',
+        templateVersion: '3.0.0-beta.15',
+      },
+    ],
+    [
+      'a commercial application with an explicit edition',
+      {
+        name: 'acme-erp',
+        version: '1.0.0',
+        nocobase: {
+          edition: 'pro',
+          templatePackage: '@nocobase/app-template-pro',
+          defaultTemplateVersion: '3.0.0-beta.15',
+        },
+      },
+      {
+        version: '1.0.0',
+        edition: 'pro',
+        templateVersion: '3.0.0-beta.15',
+      },
+    ],
+    [
+      'a third-party template without an edition declaration',
+      {
+        name: '@acme/custom-app',
+        version: '2.0.0',
+        nocobase: { templatePackage: '@acme/app-template-custom' },
+      },
+      { version: '2.0.0' },
+    ],
+  ])(
+    'publishes edition and templateVersion for %s',
+    async (_label, manifest, expectedPublicApp) => {
+      const root = createRoot();
+      writeManifest(root, 'package.json', manifest);
+      expect(
+        (await readIdentity(await createApp(root, 'development'))).publicApp,
+      ).toEqual(expectedPublicApp);
+    },
+  );
 });

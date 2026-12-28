@@ -7,7 +7,11 @@
  */
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
@@ -17,7 +21,6 @@ import { Outlet, useNavigate } from 'react-router';
 import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import {
   MobileFilterField,

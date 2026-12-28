@@ -19,6 +19,9 @@ function exportedNames(file) {
     allowJs: true,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    // Only follow exports from the packed files. Ambient libraries are not package exports.
+    noLib: true,
+    types: [],
     skipLibCheck: true,
     noEmit: true,
   };
@@ -215,6 +218,7 @@ export function checkRelease(
     path.join(os.tmpdir(), 'registry-runtime-release-'),
   );
   try {
+    const packages = new Map();
     for (const [itemName, checkPackage, source, packageName] of [
       ['feedback-form', checkFormFeedbackPackage, registry],
       ['property-fields', checkAvatarInitialsPackage, registry],
@@ -247,29 +251,39 @@ export function checkRelease(
     )) {
       const runtimePackage = packageName ?? '@nocobase/app-client';
       const floor = runtimeFloor(source, itemName, runtimePackage);
-      const itemWork = path.join(work, itemName);
-      fs.mkdirSync(itemWork);
+      const spec = `${runtimePackage}@${floor}`;
       try {
-        const [packed] = JSON.parse(
-          run('npm', [
-            'pack',
-            `${runtimePackage}@${floor}`,
-            `--registry=${registryUrl}`,
-            '--ignore-scripts',
-            '--json',
-            '--pack-destination',
+        // Several items share a floor. Check each against the same immutable tarball for this run.
+        if (!packages.has(spec)) {
+          const itemWork = path.join(work, itemName);
+          fs.mkdirSync(itemWork);
+
+          const [packed] = JSON.parse(
+            run('npm', [
+              'pack',
+              spec,
+              `--registry=${registryUrl}`,
+              '--ignore-scripts',
+              '--json',
+              '--pack-destination',
+              itemWork,
+              '--cache',
+              path.join(work, 'npm-cache'),
+            ]),
+          );
+          run('tar', [
+            '-xzf',
+            path.join(itemWork, packed.filename),
+            '-C',
             itemWork,
-            '--cache',
-            path.join(work, 'npm-cache'),
-          ]),
-        );
-        run('tar', [
-          '-xzf',
-          path.join(itemWork, packed.filename),
-          '-C',
-          itemWork,
-        ]);
-        const directory = path.join(itemWork, 'package');
+          ]);
+
+          packages.set(spec, {
+            directory: path.join(itemWork, 'package'),
+            integrity: packed.integrity,
+          });
+        }
+        const { directory, integrity } = packages.get(spec);
         if (itemName === 'feedback-form') {
           checkFormFeedbackPeer(
             registry,
@@ -284,7 +298,7 @@ export function checkRelease(
             'The downloaded runtime does not match the declared floor.',
           );
         console.log(
-          `${itemName} registry release allowed: ${runtimePackage}@${version} (${packed.integrity}).`,
+          `${itemName} registry release allowed: ${runtimePackage}@${version} (${integrity}).`,
         );
       } catch (error) {
         throw new Error(

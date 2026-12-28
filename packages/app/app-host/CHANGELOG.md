@@ -1,5 +1,18 @@
 # @nocobase/app-host
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 90a0130: Count reclaimable inactive file cache when checking Linux container memory for application starts.
+
+  Export `sampleNodeMemory()` from `@nocobase/app-host/management` so node monitors can use the same reading as Host admission. It returns `totalBytes` (physical memory capped by any effective limit) and `availableBytes` (available memory before Host reserves and startup budgets).
+
+- Updated dependencies [820f016]
+- Updated dependencies [1952789]
+  - @nocobase/config@3.0.0-beta.2
+  - @nocobase/app-server@5.0.0-beta.29
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

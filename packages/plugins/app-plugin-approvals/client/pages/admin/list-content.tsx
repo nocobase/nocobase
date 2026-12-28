@@ -4,7 +4,11 @@
  * documents in flight, who can start it and its state, filtered by category, state, sort order and a search. A row
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
-import { ListNoResults, usePageBreadcrumb } from '@nocobase/app-client';
+import {
+  ListNoResults,
+  usePageBreadcrumb,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -71,7 +75,6 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalSlots } from '#extensions/slots';
-import { useFirstLoadFailure } from '#hooks/use-first-load-failure';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
@@ -279,7 +282,7 @@ function VersionCell({
   flow: ApprovalFlowListItem;
   onGo: (path: string) => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const drafts = editableOtherVersions(flow);
   const newestDraft = drafts[0];
   const draftPath = newestDraft
@@ -318,7 +321,7 @@ function VersionCell({
       ) : matches(flow, 'pending') ? null : (
         <div className='text-xs whitespace-nowrap text-muted-foreground'>
           {t('admin.list.publishedSame', {
-            time: formatTime(flow.currentVersion.createdAt).text,
+            time: formatTime(flow.currentVersion.createdAt, i18n.language).text,
           })}
         </div>
       )}
@@ -923,7 +926,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     body = (
       <ListLoadFailed
         title={t('admin.list.failed')}
-        error={failure}
+        error={failure.error}
         retry={refresh}
         retrying={list.isFetching}
       />
@@ -985,7 +988,7 @@ export default function ApprovalAdminListPage(): ReactElement {
       <div className='overflow-hidden rounded-xl ring-1 ring-foreground/10'>
         <Table>
           <TableHeader>
-            <TableRow className='bg-muted/40'>
+            <TableRow>
               <TableHead className='pl-4'>{t('admin.list.approval')}</TableHead>
               <TableHead>{t('admin.list.version')}</TableHead>
               <TableHead className='text-right'>

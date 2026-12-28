@@ -235,23 +235,27 @@ function eventRow(
     event.action === 'extension' &&
     nodeTypes.find((item) => item.type === event.data['nodeType']);
   if (plugin) {
+    const recorded = events.filter(
+      (item) =>
+        item.action === 'extension' &&
+        item.runId === event.runId &&
+        item.nodeKey === event.nodeKey,
+    );
     const last =
-      events
-        .filter(
-          (item) =>
-            item.action === 'extension' &&
-            item.runId === event.runId &&
-            item.nodeKey === event.nodeKey,
-        )
+      recorded
+        .filter((item) => item.data['nodeRunId'] === event.data['nodeRunId'])
         .at(-1)?.id === event.id;
+    // A step returned to earlier and reached again has a node per visit; only the last event is of the latest.
+    const latest =
+      event.runId === document.run?.id && recorded.at(-1)?.id === event.id;
     const row = plugin.timelineRow?.({
       document,
       event,
       last,
-      ...(last && event.runId === document.run?.id
+      view: event.pluginView,
+      ...(latest
         ? {
-            // A step returned to earlier and reached again has a node per visit; the last event is of the latest.
-            node: document.run.nodes
+            node: document.run?.nodes
               .filter(
                 (node) => node.key === event.nodeKey && node.status !== 'todo',
               )
@@ -680,7 +684,12 @@ export function FlowTimeline({
         const plugin = nodeTypes.find((item) => item.type === node.type);
         const row = node.unavailable
           ? undefined
-          : plugin?.timelineRow?.({ document, node, last: true });
+          : plugin?.timelineRow?.({
+              document,
+              node,
+              view: node.pluginView,
+              last: true,
+            });
         return plugin || node.unavailable
           ? {
               title: node.name || plugin?.name,

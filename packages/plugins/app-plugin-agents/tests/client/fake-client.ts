@@ -161,6 +161,7 @@ export const clientMocks = {
       RequiredMark: actual.RequiredMark,
       ListEmpty: actual.ListEmpty,
       ListError: actual.ListError,
+      useFirstLoadFailure: actual.useFirstLoadFailure,
       ListNoResults: actual.ListNoResults,
       createRealtimeRefresh: actual.createRealtimeRefresh,
       refreshRealtimeQueries: actual.refreshRealtimeQueries,

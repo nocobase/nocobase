@@ -46,6 +46,7 @@ const frFR: DepartmentClientResource = {
     sort: 'Trier',
     sortAscending: 'Croissant',
     sortBy: 'Trier par',
+    sortDefault: 'Ordre par défaut',
     sortDescending: 'Décroissant',
   },
   listFeedback: {
@@ -127,6 +128,7 @@ const frFR: DepartmentClientResource = {
     people: 'Personnes',
     none: 'Aucun résultat',
     showAll: 'Afficher les {{count}}',
+    clear: 'Effacer la recherche',
   },
   members: {
     listLabel: 'Membres',
@@ -137,8 +139,6 @@ const frFR: DepartmentClientResource = {
       unassigned: 'Non affectés',
     },
     includeDescendants: 'Inclure les sous-services',
-    onlyPerson: 'Affichage de {{name}}',
-    clearPerson: 'Afficher tout le monde',
     leaderTag: 'Responsable',
     disabledTag: 'Désactivé',
     concurrentTag: 'Secondaire',

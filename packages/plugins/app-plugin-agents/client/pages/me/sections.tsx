@@ -13,7 +13,7 @@ import {
   DialogDescription,
 } from '../../components/ui/dialog.js';
 import { RunnerSetup } from '../runtimes/connect-steps.js';
-import { ListEmpty } from '@nocobase/app-client';
+import { ListEmpty, useFirstLoadFailure } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,6 @@ import {
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError } from '../../components/ag-states.js';
-import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -40,6 +39,14 @@ import {
   CardTitle,
 } from '../../components/ui/card.js';
 import { FieldGroup, FieldSeparator } from '../../components/ui/field.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 
 import { DefaultAgentPreference } from '../../profile/default-agent.js';
@@ -288,48 +295,48 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
           ))}
         </dl>
         {rows.length ? (
-          <table
-            className='w-full table-fixed text-sm'
-            data-testid='me-usage-agents'
-          >
-            <thead className='text-xs text-muted-foreground'>
-              <tr className='border-b'>
-                <th className='py-1.5 pr-2 text-left font-medium'>
-                  {t('me.usage.agent')}
-                </th>
-                <th className='w-14 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.runs')}
-                </th>
-                <th className='w-16 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.tokens')}
-                </th>
-                <th className='py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.cost')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className='divide-y tabular-nums'>
-              {rows.map((row) => (
-                <tr key={row.key} data-testid='me-usage-agent'>
-                  <td
-                    className='truncate py-1.5 pr-2'
-                    title={row.name ?? undefined}
-                  >
-                    {row.name ?? t('me.usage.unknownAgent')}
-                  </td>
-                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {number.format(row.runs)}
-                  </td>
-                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {formatTokens(tokensOf(row), locale)}
-                  </td>
-                  <td className='truncate py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {formatCost(row.cost, locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className='overflow-hidden rounded-lg border'>
+            <Table data-testid='me-usage-agents'>
+              <TableHeader>
+                <TableRow>
+                  {/* The name takes the width the figures leave, and is cut short there. */}
+                  <TableHead className='w-full max-w-0 min-w-20'>
+                    {t('me.usage.agent')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.runs')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.tokens')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.cost')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className='tabular-nums'>
+                {rows.map((row) => (
+                  <TableRow key={row.key} data-testid='me-usage-agent'>
+                    <TableCell
+                      className='w-full max-w-0 min-w-20 truncate'
+                      title={row.name ?? undefined}
+                    >
+                      {row.name ?? t('me.usage.unknownAgent')}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {number.format(row.runs)}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {formatTokens(tokensOf(row), locale)}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {formatCost(row.cost, locale)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         ) : null}
         {totals.pricedRuns < totals.runs ? (
           <p

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   appConfigErrors,
+  declaredPluginConfigSections,
   importsSchedulerTokens,
   policyErrors,
   requiredConfigSections,
@@ -196,6 +197,14 @@ test('a configuration template is published and only forwards the plugin factory
 test('a required section that Default does not register has to be declared', () => {
   assert.deepEqual(checkConfig({ required: ['app', 'knowledge'] }), []);
   assert.deepEqual(checkConfig({ declared: undefined, required: ['app'] }), []);
+  assert.deepEqual(
+    checkConfig({
+      declared: undefined,
+      required: ['example'],
+      declaredConfigSections: ['example'],
+    }),
+    [],
+  );
   assert.match(
     checkConfig({ required: ['search'] })[0],
     /names "search", which Default does not register/,
@@ -205,6 +214,18 @@ test('a required section that Default does not register has to be declared', () 
       "const a = { requiredConfigSections: ['mail'] }; class P { static readonly requiredConfigSections = ['jobs'] as const; } // requiredConfigSections: ['no']",
     ),
     ['mail', 'jobs'],
+  );
+  assert.deepEqual(
+    declaredPluginConfigSections(
+      "export default defineServerPlugin({ packageName: '@example/p', config: { example: defineExampleConfig(), 'extra': { factory: extraConfig, replaces: '@example/other' }, shorthand } }); // defineServerPlugin({ config: { commented: f } })",
+    ),
+    ['example', 'extra', 'shorthand'],
+  );
+  assert.deepEqual(
+    declaredPluginConfigSections(
+      `defineServerPlugin({ packageName: '@example/p', "config": { example: f, ...rest, [computed]: f } as const });`,
+    ),
+    ['example'],
   );
 });
 

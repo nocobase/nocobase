@@ -175,42 +175,49 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Wissen lesen',
             description:
               'Systemwissen und Wissen aus den mit der Person verknüpften Räumen lesen',
-            related: 'Wissen lesen (mit der Person verknüpfte Räume)',
+            related: 'Lesen (verknüpft)',
+            allDescription:
+              'Wissen in allen Bereichen einschließlich Systemwissen lesen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
-            all: 'Wissen lesen (alle)',
+            all: 'Lesen (alle)',
           },
           propose: {
             title: 'Wissen vorschlagen',
             description:
               'Änderungen vorschlagen, über die jemand mit Bearbeitungsrecht entscheidet; mehr kann Agents nicht gewährt werden',
-            related: 'Wissen vorschlagen (mit der Person verknüpfte Räume)',
+            related: 'Vorschlagen (verknüpft)',
+            allDescription:
+              'In allen Bereichen Änderungen zur Prüfung vorschlagen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
-            all: 'Wissen vorschlagen (alle)',
+            all: 'Vorschlagen (alle)',
           },
           edit: {
             title: 'Wissen bearbeiten',
             description:
               'Bearbeiten, archivieren, als geprüft markieren und über Vorschläge entscheiden; für Systemwissen ist „alle“ erforderlich',
-            related: 'Wissen bearbeiten (mit der Person verknüpfte Räume)',
+            related: 'Bearbeiten (verknüpft)',
+            allDescription:
+              'In allen Bereichen einschließlich Systemwissen bearbeiten, archivieren, verifizieren und Vorschläge prüfen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
-            all: 'Wissen bearbeiten (alle)',
+            all: 'Bearbeiten (alle)',
           },
           manage: {
             title: 'Wissenszugriff verwalten',
             description:
               'Festlegen, wer auf jeden Ordner und Artikel zugreifen darf, und selbst immer Zugriff auf alles behalten; für Systemwissen ist „alle“ erforderlich',
-            related:
-              'Wissenszugriff verwalten (mit der Person verknüpfte Räume)',
+            related: 'Zugriff verwalten (verknüpft)',
+            allDescription:
+              'Zugriff auf Ordner und Artikel in allen Bereichen einschließlich Systemwissen verwalten.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
-            all: 'Wissenszugriff verwalten (alle)',
+            all: 'Zugriff verwalten (alle)',
           },
         },
       },

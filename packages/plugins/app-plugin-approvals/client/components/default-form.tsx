@@ -771,21 +771,26 @@ function Subtable({
   return (
     <div className='@container grid min-w-0 gap-2'>
       {rows.length ? (
-        <div className='grid gap-2 @lg:block @lg:overflow-x-auto'>
+        <div className='grid gap-2 @lg:block @lg:overflow-x-auto @lg:rounded-lg @lg:border'>
           <table className='block w-full text-left text-sm @lg:table'>
-            <thead className='sr-only border-b text-xs text-muted-foreground @lg:not-sr-only @lg:table-header-group'>
+            {/* A plain table, since its rows stack as cards in a narrow form; its headings carry the table primitive's slots, so they take the shared heading style. */}
+            <thead
+              data-slot='table-header'
+              className='sr-only border-b bg-hover @lg:not-sr-only @lg:table-header-group'
+            >
               <tr>
                 {columns.map((column) => (
                   <th
                     scope='col'
-                    className='px-2 py-1 font-medium'
+                    data-slot='table-head'
+                    className='h-12 px-3 font-semibold text-foreground'
                     key={column.name}
                   >
                     {column.title ?? column.name}
                   </th>
                 ))}
                 {onChange && many ? (
-                  <th>
+                  <th data-slot='table-head'>
                     <span className='sr-only'>
                       {t('center.form.rowActions')}
                     </span>
@@ -814,7 +819,7 @@ function Subtable({
                   <tr
                     key={key}
                     className={cn(
-                      'grid min-w-0 gap-2 rounded-md border p-2 @lg:table-row @lg:rounded-none @lg:border-x-0 @lg:border-t-0 @lg:p-0',
+                      'grid min-w-0 gap-2 rounded-md border p-2 @lg:table-row @lg:rounded-none @lg:border-x-0 @lg:border-t-0 @lg:p-0 @lg:last:border-b-0',
                       removed && 'text-muted-foreground line-through',
                     )}
                   >
@@ -845,7 +850,7 @@ function Subtable({
                       const labelId = `${id}-${index}-${column.name}`;
                       return (
                         <td
-                          className='grid min-w-0 gap-1 break-words @lg:table-cell @lg:min-w-24 @lg:px-2 @lg:py-1'
+                          className='grid min-w-0 gap-1 break-words @lg:table-cell @lg:min-w-24 @lg:px-3 @lg:py-2'
                           key={column.name}
                         >
                           <span
@@ -914,7 +919,7 @@ function Subtable({
                       );
                     })}
                     {onChange && many ? (
-                      <td className='justify-self-end'>
+                      <td className='justify-self-end @lg:px-3 @lg:text-right'>
                         <Button
                           size='xs'
                           className='whitespace-nowrap'
@@ -1051,7 +1056,7 @@ function ShownValue({
   value: unknown;
   target?: AttachmentTarget | undefined;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   if (field.widget === 'file' || field.widget === 'files')
     return (
       <AttachmentField
@@ -1107,7 +1112,7 @@ function ShownValue({
         </span>
       );
   }
-  const text = formatShownValue(t, field, value);
+  const text = formatShownValue(t, field, value, i18n.language);
   if (typeof value === 'string' && value.trim()) {
     const href =
       field.widget === 'phone'

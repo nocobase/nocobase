@@ -24,19 +24,25 @@ const pagesKoKR: MailPagesResource = {
       description: '구성원의 동기화된 메일(보내지 않은 임시 저장 메일 제외)',
       actions: {
         view: '보기',
-        process: '처리(읽음·읽지 않음 표시, 별표, 보관, API를 통한 이동·삭제)',
+        process: '처리',
+        processDescription:
+          '읽음 및 읽지 않음 표시, 별표, 보관, API를 통한 이동 및 삭제',
       },
     },
     settings: {
       title: '메일함',
       actions: {
         read: '보기',
-        manage: '관리(구성원의 동기화 및 전송 재시도·취소)',
+        manage: '관리',
+        manageDescription: '구성원의 동기화 및 전송 재시도, 취소',
       },
     },
     configuration: {
       title: '메일함 설정',
-      actions: { manage: '제공업체 및 실행 설정 변경' },
+      actions: {
+        manage: '설정 변경',
+        manageDescription: '제공업체 및 실행 설정 변경',
+      },
     },
   },
   pages: {

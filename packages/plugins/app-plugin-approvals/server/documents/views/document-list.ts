@@ -64,9 +64,7 @@ export async function documents(
   const includeDrafts =
     query.mine &&
     query.versionNo === undefined &&
-    (query.includePluginDrafts ||
-      statuses.length === 0 ||
-      statuses.includes('draft'));
+    (statuses.length === 0 || statuses.includes('draft'));
   const runStatuses =
     statuses.length === 0
       ? undefined
@@ -246,12 +244,6 @@ async function draftPage(
     .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
     .where('v.state', '=', 'ready')
     .where('d.status', '=', 'draft');
-  if (query.includePluginDrafts !== undefined)
-    source = source.where(
-      'd.pluginSource',
-      query.includePluginDrafts ? 'is not' : 'is',
-      null,
-    );
   const reference = query.refKey;
   if (query.mine || !viewer.canView)
     source = source.where('d.applicantId', '=', viewer.id);

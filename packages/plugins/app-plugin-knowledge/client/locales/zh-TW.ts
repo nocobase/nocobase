@@ -155,37 +155,43 @@ const zhTW: LocaleResource<typeof enUS> = {
           read: {
             title: '閱讀知識',
             description: '閱讀系統知識，以及與自己相關的空間的知識',
-            related: '閱讀知識（與自己相關的空間）',
+            related: '閱讀（相關空間）',
+            allDescription: '閱讀所有空間的知識，包括系統知識。',
             relatedLabel: '與我相關的空間',
             relatedHint: '由系統決定哪些空間與我相關',
-            all: '閱讀知識（全部）',
+            all: '閱讀（全部）',
           },
           propose: {
             title: '提議知識',
             description:
               '提出修改，由有編輯權限的人決定；Agent 最多只能被授予這一項',
-            related: '提議知識（與自己相關的空間）',
+            related: '提議（相關空間）',
+            allDescription: '在所有空間提出修改，由有編輯權限的人審核。',
             relatedLabel: '與我相關的空間',
             relatedHint: '由系統決定哪些空間與我相關',
-            all: '提議知識（全部）',
+            all: '提議（全部）',
           },
           edit: {
             title: '編輯知識',
             description:
               '編輯、封存、標記為已核對，並決定提議；系統知識需要「全部」',
-            related: '編輯知識（與自己相關的空間）',
+            related: '編輯（相關空間）',
+            allDescription:
+              '在所有空間編輯、封存、標記已核對並處理提議，包括系統知識。',
             relatedLabel: '與我相關的空間',
             relatedHint: '由系統決定哪些空間與我相關',
-            all: '編輯知識（全部）',
+            all: '編輯（全部）',
           },
           manage: {
             title: '管理知識權限',
             description:
               '變更每個資料夾和文章的存取權限，並始終可以存取全部內容；系統知識需要「全部」',
-            related: '管理知識權限（與自己相關的空間）',
+            related: '管理權限（相關空間）',
+            allDescription:
+              '管理所有空間的資料夾和文章的存取權限，包括系統知識。',
             relatedLabel: '與我相關的空間',
             relatedHint: '由系統決定哪些空間與我相關',
-            all: '管理知識權限（全部）',
+            all: '管理權限（全部）',
           },
         },
       },

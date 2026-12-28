@@ -25,22 +25,25 @@ const pagesIdID: MailPagesResource = {
         'Surat anggota yang telah disinkronkan, kecuali draf yang belum dikirim.',
       actions: {
         view: 'Lihat',
-        process:
-          'Proses (tandai telah atau belum dibaca, beri bintang, arsipkan; pindahkan atau hapus melalui API)',
+        process: 'Proses',
+        processDescription:
+          'Tandai telah atau belum dibaca, beri bintang, arsipkan; pindahkan atau hapus melalui API',
       },
     },
     settings: {
       title: 'Kotak surat',
       actions: {
         read: 'Lihat',
-        manage:
-          'Kelola (coba lagi dan batalkan sinkronisasi serta pengiriman anggota)',
+        manage: 'Kelola',
+        manageDescription:
+          'Coba lagi dan batalkan sinkronisasi serta pengiriman anggota',
       },
     },
     configuration: {
       title: 'Konfigurasi kotak surat',
       actions: {
-        manage: 'Ubah penyedia dan pengaturan runtime',
+        manage: 'Ubah pengaturan',
+        manageDescription: 'Ubah penyedia dan pengaturan runtime',
       },
     },
   },

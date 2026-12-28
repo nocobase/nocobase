@@ -290,6 +290,16 @@ describe('BackendScheduleExecutor', () => {
     await expect(subject.countJob()).resolves.toBe(1);
   });
 
+  it('starts consuming once after opening for cleanup without reopening or rewriting rules', async () => {
+    const { backend, executor: subject } = executor();
+    await subject.setup({ consume: false });
+    await subject.removeJob('job-1');
+    await subject.addJob(job());
+    await Promise.all([subject.setup(), subject.setup()]);
+    await subject.setup({ consume: false });
+    expect(backend.calls).toEqual(['open', 'write:job-1', 'consume']);
+  });
+
   it('delivers events in order and logs a failing subscriber', async () => {
     const { backend, logger, executor: subject } = executor();
     await subject.setup();

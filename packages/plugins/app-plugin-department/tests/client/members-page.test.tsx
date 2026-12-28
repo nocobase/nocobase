@@ -48,6 +48,11 @@ const rowOf = async (name: string) =>
 const dialog = () => screen.findByRole('dialog');
 /** The current scope named at the start of the list's toolbar. */
 const scope = () => document.querySelector<HTMLElement>('[data-member-scope]')!;
+const searchBox = () =>
+  screen.getByRole<HTMLInputElement>('searchbox', {
+    name: 'Search departments, names or usernames',
+  });
+const result = (name: RegExp) => screen.findByRole('button', { name });
 /** The drawer once its data loaded: it replaces its loading state with a new panel, so look it up by its content. */
 const drawerWith = (text: string) =>
   waitFor(() => {
@@ -212,6 +217,19 @@ describe('Departments & members', () => {
         page: '1',
       }),
     );
+
+    // Clearing the sort brings back the list's own order, and with it the menu loses the choice to clear.
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Default order' }),
+    );
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('orderBy'));
+    expect(history.path()).not.toContain('orderBy');
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await screen.findByRole('menuitem', { name: 'Asc' });
+    expect(screen.queryByRole('menuitem', { name: 'Default order' })).toBe(
+      null,
+    );
   });
 
   it('shows a department and its job title on one line each, and a dash for a person without a department', async () => {
@@ -227,21 +245,198 @@ describe('Departments & members', () => {
     expect(within(unassigned).getByText('—')).toBeTruthy();
   });
 
-  it('finds people by name and shows only the chosen person', async () => {
-    await renderDepartmentPage(MEMBERS);
+  it('finds people by name, marks the chosen one among the results and returns to the department once cleared', async () => {
+    const { calls, history } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-legal`,
+    );
+    await rowOf('Riley Parker');
+    const query = () =>
+      Object.fromEntries(new URLSearchParams(history.path().split('?')[1]));
+    await userEvent.type(searchBox(), 'avery');
+    await userEvent.click(await result(/^Avery Collins avery\.collins/));
     await rowOf('Avery Collins');
-    await userEvent.type(
-      screen.getByLabelText('Search departments, names or usernames'),
-      'riley',
-    );
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: /^Riley Parker riley\.parker/,
-      }),
-    );
-    await waitFor(() => expect(scope().textContent).toBe('Riley Parker'));
-    expect(screen.getByRole('button', { name: 'Show everyone' })).toBeTruthy();
     expect(within(await table()).getAllByRole('row')).toHaveLength(2);
+    expect(searchBox().value).toBe('avery');
+    expect((await result(/^Avery Collins/)).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    // The list names nobody above itself and has nothing of its own to clear.
+    expect(scope()).toBeNull();
+    const [person] = calls.filter((call) => call.query?.userId);
+    expect(query()).toEqual({
+      department: 'd-ops-legal',
+      q: 'avery',
+      person: person!.query!.userId,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await rowOf('Riley Parker');
+    expect(document.activeElement).toBe(searchBox());
+    expect(scope().textContent).toBe('Legal Affairs');
+    expect(query()).toEqual({ department: 'd-ops-legal' });
+
+    // Back returns to the person, then to the search without a choice; Forward goes the same way again.
+    for (const [step, text, name] of [
+      [-1, 'avery', 'Avery Collins'],
+      [-1, 'avery', 'Riley Parker'],
+      [1, 'avery', 'Avery Collins'],
+      [1, '', 'Riley Parker'],
+    ] as const) {
+      await (step < 0 ? history.back() : history.forward());
+      await rowOf(name);
+      expect(searchBox().value).toBe(text);
+    }
+    // What the box shows after going back and forth is what the URL says, so nothing applies on its own.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(query()).toEqual({ department: 'd-ops-legal' });
+  });
+
+  it('opens on the person a link names among people of the same name, and points out their row', async () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    try {
+      const seed = demoSeed();
+      const twins = Array.from({ length: 8 }, (_, index) => ({
+        ...seed.people[0]!,
+        id: `twin-${index}`,
+        name: 'Jordan Twin',
+        username: `jordan.twin${index}`,
+      }));
+      const directory = new DirectoryDouble({
+        ...seed,
+        people: [...seed.people, ...twins],
+      });
+      // The tree answers last, after the person's row has been read.
+      let answerTree!: () => void;
+      const treeAsked = new Promise<void>((resolve) => {
+        answerTree = resolve;
+      });
+      const { calls } = await renderDepartmentPage(
+        `${MEMBERS}?department=d-ops-legal&q=Jordan+Twin&person=twin-7`,
+        {
+          directory,
+          answer: (call) =>
+            call.path === 'departments/tree'
+              ? treeAsked.then(() => answerDirectory(directory, call))
+              : undefined,
+        },
+      );
+      await waitFor(() =>
+        expect(calls.some((call) => call.query?.userId === 'twin-7')).toBe(
+          true,
+        ),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        answerTree();
+      });
+      expect(await screen.findByDisplayValue('Jordan Twin')).toBe(searchBox());
+      // Past the five results shown, the selected one is still among them.
+      await waitFor(async () =>
+        expect(
+          (await result(/jordan\.twin7/)).getAttribute('aria-current'),
+        ).toBe('true'),
+      );
+      expect(
+        screen
+          .getAllByRole('button', { name: /^Jordan Twin/ })
+          .filter((button) => button.hasAttribute('aria-current')),
+      ).toHaveLength(1);
+      const row = within(await table())
+        .getByText('jordan.twin7')
+        .closest('tr');
+      expect(animate.mock.contexts).toEqual([row]);
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it.each(['arrive', 'fail'])(
+    'points out a located person once the search results, which move the list on a phone, %s',
+    async (outcome) => {
+      const animate = vi.fn();
+      Element.prototype.animate = animate;
+      try {
+        const directory = new DirectoryDouble(demoSeed());
+        const [person] = directory.members({ page: 1, pageSize: 1 }).data;
+        const { name, id, username } = person!.user;
+        let answerSearch!: () => void;
+        const searchAsked = new Promise<void>((resolve) => {
+          answerSearch = resolve;
+        });
+        await renderDepartmentPage(
+          `${MEMBERS}?${new URLSearchParams({ q: name, person: id })}`,
+          {
+            directory,
+            answer: (call) =>
+              call.path === 'departments/search'
+                ? searchAsked.then(() =>
+                    outcome === 'fail'
+                      ? refusal(500, 'INTERNAL')
+                      : answerDirectory(directory, call),
+                  )
+                : undefined,
+          },
+        );
+        const row = (await within(await table()).findByText(username)).closest(
+          'tr',
+        );
+        expect(animate).not.toHaveBeenCalled();
+        answerSearch();
+        await waitFor(() => expect(animate.mock.contexts).toEqual([row]));
+      } finally {
+        delete (Element.prototype as { animate?: unknown }).animate;
+      }
+    },
+  );
+
+  it('ignores an address that names nobody beside the search', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-legal&q=avery&person=`,
+    );
+    await rowOf('Riley Parker');
+    expect((await result(/^Avery Collins/)).hasAttribute('aria-current')).toBe(
+      false,
+    );
+    expect(scope().textContent).toBe('Legal Affairs');
+    expect(calls.some((call) => call.query?.userId !== undefined)).toBe(false);
+  });
+
+  it('reads the search results again with the list on Refresh', async () => {
+    const { directory } = await renderDepartmentPage(
+      `${MEMBERS}?q=legal&department=d-ops-legal`,
+    );
+    const chosen = await result(/^Legal Affairs/);
+    directory.updateDepartment('d-ops-legal', { name: 'Legal Counsel' });
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    // The words and the choice stay, and the results are replaced where they are.
+    await waitFor(() => expect(chosen.textContent).toContain('Legal Counsel'));
+    expect(chosen.getAttribute('aria-current')).toBe('true');
+    expect(searchBox().value).toBe('legal');
+  });
+
+  it('leaves the text of an IME composition alone until it ends', async () => {
+    const { calls } = await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    const searches = () =>
+      calls
+        .filter((call) => call.path === 'departments/search')
+        .map((call) => call.query?.q);
+    const box = searchBox();
+    // Composing starts before the letters typed just before it have applied.
+    fireEvent.input(box, { target: { value: 'ri' } });
+    fireEvent.compositionStart(box);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches()).toEqual([]);
+    fireEvent.input(box, { target: { value: 'ri ley' }, isComposing: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches()).toEqual([]);
+    expect(box.value).toBe('ri ley');
+    fireEvent.input(box, { target: { value: 'riley' }, isComposing: true });
+    fireEvent.compositionEnd(box);
+    await result(/^Riley Parker/);
+    expect(searches()).toEqual(['riley']);
+    expect(searchBox()).toBe(box);
   });
 
   it('keeps the selected department while a search finds nothing, and clearing it returns to the tree', async () => {
@@ -936,8 +1131,12 @@ describe('Departments & members', () => {
       expect(
         await screen.findByText('No matching departments or people'),
       ).toBeTruthy();
-      // The filter buttons are hidden while searching; the bar still names the scope the message keeps.
-      expect(screen.queryByRole('button', { name: /^Unassigned/ })).toBeNull();
+      // The list the message says is unchanged stays below it.
+      expect(
+        within(screen.getByRole('region', { name: 'Members' })).getByText(
+          'Yael Boyd',
+        ),
+      ).toBeTruthy();
       expect(bar().textContent).toBe('Unassigned');
       await userEvent.click(
         screen.getByRole('button', { name: 'Clear filters' }),
@@ -1432,97 +1631,6 @@ describe('Departments & members', () => {
         vi.unstubAllGlobals();
       }
     });
-    it('returns focus to the search box, keeping the query, when a phone search hid the entry the panel opened from', async () => {
-      const resize = stubWindowWidth();
-      try {
-        await renderDepartmentPage(MEMBERS, {
-          memberListActions: [
-            {
-              key: 'import',
-              order: 1,
-              render: ({ open }) => (
-                <button type='button' onClick={open}>
-                  Import
-                </button>
-              ),
-              Title: () => 'Import people',
-              Panel: ({ close }) => (
-                <button type='button' onClick={close}>
-                  Cancel
-                </button>
-              ),
-            },
-          ],
-        });
-        await rowOf('Avery Collins');
-        await userEvent.type(
-          screen.getByRole('searchbox', {
-            name: 'Search departments, names or usernames',
-          }),
-          'Human',
-        );
-        const closes: Record<string, (drawer: HTMLElement) => void> = {
-          mouse: (drawer) =>
-            fireEvent(
-              within(drawer).getByRole('button', { name: 'Close' }),
-              new PointerEvent('click', {
-                bubbles: true,
-                cancelable: true,
-                detail: 1,
-                pointerType: 'mouse',
-              }),
-            ),
-          cancel: (drawer) =>
-            fireEvent.click(
-              within(drawer).getByRole('button', { name: 'Cancel' }),
-            ),
-          escape: () =>
-            fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
-        };
-        for (const [way, close] of Object.entries(closes)) {
-          // The desktop keeps the entry beside the search results; the phone shows the results in place of the toolbar.
-          await resize(false, false);
-          await userEvent.click(
-            await screen.findByRole('button', { name: 'Import' }),
-          );
-          const drawer = await screen.findByRole('dialog', {
-            name: 'Import people',
-          });
-          await resize(true, false);
-          await waitFor(() =>
-            expect(
-              screen.queryByRole('button', { name: 'Import', hidden: true }),
-            ).toBeNull(),
-          );
-          close(drawer);
-          await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-          const search = screen.getByRole('searchbox', {
-            name: 'Search departments, names or usernames',
-          });
-          await waitFor(() =>
-            expect({ way, focus: document.activeElement }).toEqual({
-              way,
-              focus: search,
-            }),
-          );
-          expect((search as HTMLInputElement).value).toBe('Human');
-          document
-            .querySelector('[data-slot="route-overlay-pointer-hold"]')
-            ?.remove();
-        }
-
-        // Back on the desktop the entry is shown again, and closing returns to it.
-        await resize(false, false);
-        const entry = await screen.findByRole('button', { name: 'Import' });
-        await userEvent.click(entry);
-        await screen.findByRole('dialog', { name: 'Import people' });
-        await userEvent.keyboard('{Escape}');
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        await waitFor(() => expect(document.activeElement).toBe(entry));
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
   });
 
   describe('choosing departments and people', () => {
@@ -1854,6 +1962,17 @@ describe('Departments & members', () => {
       );
       const remove = await drawerWith(
         'There are no members in this department',
+      );
+      // Nothing is marked wrong until Delete is pressed without a department for the records.
+      expect(within(remove).queryByRole('alert')).toBeNull();
+      await userEvent.click(
+        within(remove).getByRole('button', { name: 'Delete' }),
+      );
+      expect((await within(remove).findByRole('alert')).textContent).toBe(
+        'Choose a department',
+      );
+      expect(document.activeElement?.getAttribute('aria-labelledby')).toBe(
+        'remove-records-to',
       );
       // The only department has no other to take its records, so they are archived.
       await userEvent.click(

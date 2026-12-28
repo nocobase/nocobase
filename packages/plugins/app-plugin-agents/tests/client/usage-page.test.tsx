@@ -26,6 +26,19 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
+// The charts' own module: a test may hold its download back or fail it.
+const chartsModule = vi.hoisted(() => ({
+  load: vi.fn<() => Promise<void>>(),
+}));
+vi.mock('../../client/pages/usage/load-charts.js', async (original) => ({
+  loadCharts: async () => {
+    await chartsModule.load();
+    return (
+      await original<typeof import('../../client/pages/usage/load-charts.js')>()
+    ).loadCharts();
+  },
+}));
+
 globalThis.ResizeObserver ??= class {
   public observe(): void {}
   public unobserve(): void {}
@@ -80,6 +93,7 @@ const usageCalls = () => callsTo('GET', 'settings/agents/usage');
 describe('Agent management › Usage', () => {
   beforeEach(() => {
     routeExists.mockReset().mockReturnValue(false);
+    chartsModule.load.mockReset().mockResolvedValue(undefined);
     resetApi({
       'settings/agents/usage': (request) =>
         report(request.query.groupBy as UsageReport['groupBy']),
@@ -138,6 +152,7 @@ describe('Agent management › Usage', () => {
     expect(await screen.findByText('usage.chart.title')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'A1' })).toBeVisible();
     expect(usageCalls()).toHaveLength(1);
+    expect(callsTo('GET', 'agents/users')).toHaveLength(0);
     expect(callsTo('GET', 'settings/agents/usage/groups')).toHaveLength(1);
     expect(usageCalls()[0]?.query).toMatchObject({
       groupBy: 'agent',
@@ -149,6 +164,31 @@ describe('Agent management › Usage', () => {
     expect(
       screen.queryByRole('tab', { name: 'usage.groups.model' }),
     ).toBeNull();
+  });
+
+  it('shows the figures while the charts download, and downloads them again on retry', async () => {
+    let fail!: (error: Error) => void;
+    chartsModule.load.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    expect(await screen.findByTestId('usage-kpi-cost')).toHaveTextContent('$1');
+    expect(screen.getByRole('cell', { name: /^A1/u })).toBeVisible();
+    expect(
+      screen.getByRole('status', { name: 'common.loading' }),
+    ).toBeInTheDocument();
+    fail(new TypeError('Failed to fetch dynamically imported module'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'usage.chart.loadFailed',
+    );
+    expect(screen.getByTestId('usage-kpi-cost')).toHaveTextContent('$1');
+    await userEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="chart"]')).not.toBeNull(),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('reads the report again on Refresh', async () => {

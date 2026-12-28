@@ -56,6 +56,7 @@ const resource: DemoModeResource = {
       warning:
         'Alle Demodaten werden durch die ursprünglichen Beispieldaten ersetzt.',
       passphrase: 'Passphrase zum Zurücksetzen',
+      passphraseRequired: 'Geben Sie die Passphrase zum Zurücksetzen ein.',
       confirm: 'Zurücksetzen bestätigen',
       cancel: 'Abbrechen',
       invalid: 'Falsche Passphrase.',

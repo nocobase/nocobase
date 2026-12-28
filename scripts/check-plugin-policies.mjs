@@ -107,6 +107,66 @@ export function requiredConfigSections(source) {
   return sections;
 }
 
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current)
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/** The name of an object member, written as an identifier or a string; undefined for a computed one. */
+function memberName({ name }) {
+  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
+    ? name.text
+    : undefined;
+}
+
+/** The section names in the `config` object of a `defineServerPlugin()` argument. */
+function configSectionNames(argument) {
+  const definition = unwrapExpression(argument);
+  if (!ts.isObjectLiteralExpression(definition)) return [];
+  return definition.properties
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) && memberName(property) === 'config',
+    )
+    .map((property) => unwrapExpression(property.initializer))
+    .filter(ts.isObjectLiteralExpression)
+    .flatMap((config) => config.properties)
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) ||
+        ts.isShorthandPropertyAssignment(property) ||
+        ts.isMethodDeclaration(property),
+    )
+    .map(memberName)
+    .filter((name) => name !== undefined);
+}
+
+/** The sections a source declares in `defineServerPlugin({ config: { <section>: ... } })`. */
+export function declaredPluginConfigSections(source) {
+  if (!source.includes('defineServerPlugin') || !source.includes('config'))
+    return [];
+  const sections = [];
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'defineServerPlugin' &&
+      node.arguments.length > 0
+    )
+      sections.push(...configSectionNames(node.arguments[0]));
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest));
+  return sections;
+}
+
 /** Whether `files` publishes a path, by naming it or a directory above it. */
 function isPublished(files, path) {
   return (files ?? []).some((entry) => {
@@ -123,7 +183,13 @@ function isPublished(files, path) {
  */
 export function appConfigErrors(
   plugin,
-  { required = [], templateSections = new Set(), readTemplate, manifestOf },
+  {
+    required = [],
+    declaredConfigSections = [],
+    templateSections = new Set(),
+    readTemplate,
+    manifestOf,
+  },
 ) {
   let config;
   try {
@@ -132,10 +198,15 @@ export function appConfigErrors(
     return [error.message];
   }
   const errors = [];
+  const declared = new Set(declaredConfigSections);
   for (const section of new Set(required))
-    if (!templateSections.has(section) && config?.namespace !== section)
+    if (
+      !templateSections.has(section) &&
+      !declared.has(section) &&
+      config?.namespace !== section
+    )
       errors.push(
-        `requiredConfigSections names "${section}", which Default does not register: declare it in nocobase.appConfig, so plugin register adds it`,
+        `requiredConfigSections names "${section}", which Default does not register: declare it in defineServerPlugin({ config }) or nocobase.appConfig`,
       );
   if (!config) return errors;
 
@@ -207,6 +278,7 @@ if (process.argv[1] === import.meta.filename) {
     if (!existsSync(path)) continue;
     const cwd = join(root, 'plugins', entry.name);
     const required = [];
+    const declaredConfigSections = [];
     for (const file of globSync('**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}', {
       cwd,
       exclude: [
@@ -217,8 +289,10 @@ if (process.argv[1] === import.meta.filename) {
       ],
     })) {
       const source = readFileSync(join(cwd, file), 'utf8');
-      if (file.startsWith('server/') && !/(?:^|\/)tests\//u.test(file))
+      if (file.startsWith('server/') && !/(?:^|\/)tests\//u.test(file)) {
         required.push(...requiredConfigSections(source));
+        declaredConfigSections.push(...declaredPluginConfigSections(source));
+      }
       if (importsSchedulerTokens(source)) {
         console.error(
           `packages/plugins/${entry.name}/${file}: register schedules through @nocobase/app-server/jobs instead of Scheduler tokens`,
@@ -231,6 +305,7 @@ if (process.argv[1] === import.meta.filename) {
       ...policyErrors(plugin, template, registrations),
       ...appConfigErrors(plugin, {
         required,
+        declaredConfigSections,
         templateSections,
         readTemplate: (file) =>
           existsSync(join(cwd, file))

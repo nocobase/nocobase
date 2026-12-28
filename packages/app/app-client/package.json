@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-client",
-  "version": "4.0.0-beta.28",
+  "version": "4.0.0-beta.30",
   "description": "React runtime for NocoBase applications.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -99,6 +99,7 @@
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
+    "@nocobase/config": "workspace:^",
     "@nocobase/realtime": "workspace:^"
   },
   "devDependencies": {

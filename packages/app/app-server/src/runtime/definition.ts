@@ -3,6 +3,7 @@ import { resolveDatabaseConfig } from '../database/resolve-config.js';
 import type { AppDatabaseConfig } from '../database/types.js';
 import type { AppConfigFactory } from '../config/index.js';
 import type { ConfigMap } from '@nocobase/config';
+import { resolvePluginConfigSections } from '@nocobase/config/plugin-sections';
 import {
   AppConfig,
   defineConfigStoreSettings,
@@ -162,6 +163,31 @@ export async function resolveAppRuntime(
   appConfig.defineSections(
     new Map([['config', defineConfigStoreSettings.rules!]]),
   );
+  const pluginConfigs = resolvePluginConfigSections(
+    context.plugins.plugins.map(({ definition: plugin }) => plugin),
+    'Server',
+  );
+  const hostSections = definition.defaultConfigs?.sections;
+  if (pluginConfigs.size > 0) {
+    const pluginDefaults: Record<string, unknown> = {};
+    const pluginRules = new Map<
+      string,
+      NonNullable<AppConfigFactory['rules']>
+    >();
+    for (const [section, factory] of pluginConfigs) {
+      // When the host declares a full defineAppConfig section with rules in server/config/,
+      // skip the plugin's factory so validators do not run twice and host rules win cleanly.
+      if (hostSections?.has(section)) continue;
+      pluginDefaults[section] = factory(runtime);
+      if (factory.rules) pluginRules.set(section, factory.rules);
+    }
+    if (Object.keys(pluginDefaults).length > 0) {
+      runtime.config.mergeDefaults(pluginDefaults as ConfigMap);
+    }
+    if (pluginRules.size > 0) {
+      runtime.config.defineSections(pluginRules);
+    }
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
     if (definition.defaultConfigs.sections) {

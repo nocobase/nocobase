@@ -23,7 +23,7 @@ function: Schedules
   {
     "key": "schedules.list",
     "title": "An administrator inspects an automated schedule",
-    "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs.",
+    "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs. A source cut short under a task's name reads in full on hover.",
     "permission": true
   },
   {

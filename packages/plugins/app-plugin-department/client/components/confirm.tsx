@@ -28,6 +28,8 @@ const PHONE_FOOTER =
 export interface ConfirmOptions {
   readonly title: ReactNode;
   readonly description?: ReactNode;
+  /** Shown between the question and its buttons. */
+  readonly content?: ReactNode;
   readonly confirmLabel?: ReactNode;
   readonly destructive?: boolean;
   readonly bottomOnMobile?: boolean;
@@ -108,6 +110,7 @@ export function useConfirm(): {
             </AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {options?.content}
         <AlertDialogFooter className={bottom ? PHONE_FOOTER : undefined}>
           <Button variant='outline' onClick={() => finish(false)}>
             {t('common.cancel')}

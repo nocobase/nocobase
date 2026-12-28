@@ -12,9 +12,14 @@ const resource: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'Kunci API',
     personalApiKeys: 'Kunci API pribadi',
-    read: 'Lihat kunci sistem, kunci anggota, dan aturan kunci',
-    manage: 'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
-    create: 'Buat kunci API pribadi',
+    read: 'Lihat kunci',
+    readDescription: 'Lihat kunci sistem, kunci anggota, dan aturan kunci',
+    manage: 'Kelola kunci',
+    manageDescription:
+      'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
+    create: 'Buat kunci pribadi',
+    createDescription:
+      'Izinkan anggota membuat kunci API pribadi mereka sendiri',
   },
   templates: {
     readOnly: 'Hanya-baca',

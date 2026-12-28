@@ -12,9 +12,12 @@ const jaJP: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API キー',
     personalApiKeys: '個人 API キー',
-    read: 'システムキー、メンバーのキー、キーのルールの表示',
-    manage: 'システムキーの管理、メンバーのキーの失効、ルールの変更',
-    create: '個人 API キーの作成',
+    read: 'キーを表示',
+    readDescription: 'システムキー、メンバーのキー、キーのルールの表示',
+    manage: 'キーを管理',
+    manageDescription: 'システムキーの管理、メンバーのキーの失効、ルールの変更',
+    create: '個人キーを作成',
+    createDescription: 'メンバー自身の個人 API キーを作成できます',
   },
   templates: {
     readOnly: '読み取り専用',

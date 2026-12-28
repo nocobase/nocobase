@@ -24,21 +24,24 @@ const pagesViVN: MailPagesResource = {
       description: 'Thư đã đồng bộ của các thành viên, trừ thư nháp chưa gửi.',
       actions: {
         view: 'Xem',
-        process:
-          'Xử lý (đánh dấu đã đọc hoặc chưa đọc, gắn sao, lưu trữ; di chuyển hoặc xóa qua API)',
+        process: 'Xử lý',
+        processDescription:
+          'Đánh dấu đã đọc hoặc chưa đọc, gắn sao, lưu trữ; di chuyển hoặc xóa qua API',
       },
     },
     settings: {
       title: 'Hộp thư',
       actions: {
         read: 'Xem',
-        manage: 'Quản lý (thử lại và hủy đồng bộ, gửi thư của thành viên)',
+        manage: 'Quản lý',
+        manageDescription: 'Thử lại và hủy đồng bộ, gửi thư của thành viên',
       },
     },
     configuration: {
       title: 'Cấu hình hộp thư',
       actions: {
-        manage: 'Thay đổi nhà cung cấp và cài đặt vận hành',
+        manage: 'Thay đổi cài đặt',
+        manageDescription: 'Thay đổi nhà cung cấp và cài đặt vận hành',
       },
     },
   },

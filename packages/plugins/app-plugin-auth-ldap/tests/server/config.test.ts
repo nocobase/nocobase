@@ -656,6 +656,7 @@ describe('the client certificate', () => {
     expect(shown).not.toContain('PRIVATE KEY');
     expect(shown).not.toContain('wrong-secret');
     const rules = defineLdapConfig().rules;
+    expect(rules?.liveMode).toBe('subscribe');
     expect(rules?.secret).toEqual(
       expect.arrayContaining(['bindPassword', 'tls.key', 'tls.passphrase']),
     );

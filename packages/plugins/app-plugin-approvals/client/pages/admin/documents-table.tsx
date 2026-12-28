@@ -7,7 +7,11 @@ import { useApprovalSlots, type AdminQueue } from '../../extensions/slots.js';
  * page; a phone shows cards with "load more" and moves the filters into a bottom sheet. The state lives in the URL, so
  * going back from a document's page restores the view.
  */
-import { ListEmpty, ListNoResults } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import {
   useInfiniteQuery,
   useQuery,
@@ -55,7 +59,6 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalApi } from '#hooks/use-approval-api';
-import { useFirstLoadFailure } from '#hooks/use-first-load-failure';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useIsMobile } from '#hooks/use-mobile';
@@ -242,6 +245,7 @@ function useOpenDocument(): (
 /** "Approval, #no, applicant submitted at", without the approval on its own tab. */
 function subline(
   t: ReturnType<typeof useApprovalFlowsTranslation>['t'],
+  locale: string,
   document: ApprovalDocumentSummary,
   { approval, applicant }: { approval: boolean; applicant: boolean },
 ): string {
@@ -252,10 +256,10 @@ function subline(
       ? applicant && document.initiator
         ? t('admin.documents.submittedBy', {
             name: document.initiator.nickname,
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
         : t('admin.documents.submittedAt', {
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
       : null,
   ]
@@ -265,16 +269,38 @@ function subline(
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------
 
+interface QueueListProps {
+  readonly approvalKey: string;
+  readonly fixed: boolean;
+}
+
 function QueueList({
+  queue,
+  ...props
+}: QueueListProps & { queue: AdminQueue }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const open = useOpenDocument();
+  return queue.list ? (
+    <queue.list
+      {...props}
+      mobile={mobile}
+      open={(documentId) => open(documentId)}
+      formatWaited={(since) => formatWaited(t, since)}
+    />
+  ) : (
+    <TaskQueue {...props} queue={queue} />
+  );
+}
+
+function TaskQueue({
   queue,
   approvalKey,
   fixed,
-}: {
-  approvalKey: string;
-  fixed: boolean;
-  queue: AdminQueue;
+}: QueueListProps & {
+  queue: Extract<AdminQueue, { list?: undefined }>;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
   const counts = useTaskCounts();
   const Queue = queue.render;
@@ -299,9 +325,9 @@ function QueueList({
     return (
       <ListLoadFailed
         title={t('center.list.failed')}
-        error={failure}
-        retry={() => void query.refetch()}
-        retrying={query.isFetching}
+        error={failure.error}
+        retry={failure.retry}
+        retrying={failure.retrying}
       />
     );
   if (query.isPending) return <Loading />;
@@ -339,7 +365,9 @@ function QueueList({
         more={more}
         hasMore={query.hasNextPage}
         filtered={!!approvalKey}
-        subline={(document, parts) => subline(t, document, parts)}
+        subline={(document, parts) =>
+          subline(t, i18n.language, document, parts)
+        }
         formatWaited={(since) => formatWaited(t, since)}
       />
     </>
@@ -838,7 +866,7 @@ function Waited({
   document: ApprovalDocumentSummary;
   icon?: boolean;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const since =
     document.waitingSince ?? document.lastActionAt ?? document.startedAt;
   if (!LIVE.has(document.status) || !since) return null;
@@ -853,7 +881,7 @@ function Waited({
             ? 'text-(--status-warning)'
             : 'text-muted-foreground',
       )}
-      title={formatTime(since).title}
+      title={formatTime(since, i18n.language).title}
     >
       {icon ? <Clock aria-hidden className='size-3.5' /> : null}
       {formatWaited(t, since)}
@@ -872,7 +900,7 @@ function DocumentList({
   onChange: Update;
   onPage: (page: number) => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
   const open = useOpenDocument();
   const failure = useFirstLoadFailure(
@@ -883,9 +911,9 @@ function DocumentList({
     return (
       <ListLoadFailed
         title={t('center.list.failed')}
-        error={failure}
-        retry={() => void query.refetch()}
-        retrying={query.isFetching}
+        error={failure.error}
+        retry={failure.retry}
+        retrying={failure.retrying}
       />
     );
   if (!query.data) return <Loading />;
@@ -965,7 +993,7 @@ function DocumentList({
                   </span>
                   <span className='flex items-center gap-2 text-xs text-muted-foreground'>
                     <span className='min-w-0 flex-1 truncate'>
-                      {subline(t, document, {
+                      {subline(t, i18n.language, document, {
                         approval: !view.fixed,
                         applicant: true,
                       })}
@@ -987,7 +1015,8 @@ function DocumentList({
                       <span className='text-muted-foreground'>
                         {document.endedAt
                           ? t('admin.documents.endedAt', {
-                              time: formatTime(document.endedAt).text,
+                              time: formatTime(document.endedAt, i18n.language)
+                                .text,
                             })
                           : null}
                       </span>
@@ -1026,7 +1055,7 @@ function DocumentList({
     >
       <Table>
         <TableHeader>
-          <TableRow className='bg-muted/40'>
+          <TableRow>
             <TableHead className='pl-4'>
               {t('admin.documents.columns.document')}
             </TableHead>
@@ -1047,7 +1076,7 @@ function DocumentList({
         <TableBody>
           {data.map((document) => {
             const live = LIVE.has(document.status);
-            const metaText = subline(t, document, {
+            const metaText = subline(t, i18n.language, document, {
               approval: !view.fixed,
               applicant: false,
             });
@@ -1066,6 +1095,7 @@ function DocumentList({
                     <div className='min-w-0'>
                       <a
                         href={href}
+                        title={document.title}
                         className='block truncate font-medium hover:underline'
                         onClick={(event) => {
                           event.stopPropagation();
@@ -1100,7 +1130,8 @@ function DocumentList({
                     <span className='text-xs text-muted-foreground tabular-nums'>
                       {document.endedAt
                         ? t('admin.documents.endedAt', {
-                            time: formatTime(document.endedAt).text,
+                            time: formatTime(document.endedAt, i18n.language)
+                              .text,
                           })
                         : '—'}
                     </span>

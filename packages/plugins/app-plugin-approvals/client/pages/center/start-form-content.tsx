@@ -31,6 +31,7 @@ import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
 import { useLeaveGuard } from '#components/leave-guard';
 import { PathPreview } from '#components/path-preview';
+import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -376,8 +377,6 @@ function StartFormBody({
   const { documentBanners: banners, confirmations } = useApprovalSlots();
   // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
   const requested = draft?.pluginDraft === true;
-  // The list that shows this draft.
-  const draftsPath = boxTabPath('mine', requested ? 'returned' : 'draft');
   const preview = usePathPreview(
     form.key,
     values,
@@ -538,10 +537,10 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(
-        selectedPath('mine', result.id, requested ? 'returned' : 'draft'),
-        { replace: Boolean(onBack), state: entry },
-      );
+      void navigate(selectedPath('mine', result.id, 'draft'), {
+        replace: Boolean(onBack),
+        state: entry,
+      });
     } else {
       toaster.show({
         type: 'success',
@@ -693,7 +692,7 @@ function StartFormBody({
         ),
       });
       if (onRemoved) onRemoved();
-      else void navigate(draftsPath, { replace: true });
+      else void navigate(boxTabPath('mine', 'draft'), { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);
@@ -800,9 +799,7 @@ function StartFormBody({
           <div className='flex flex-wrap items-center gap-2'>
             <h1 className='text-xl font-semibold'>{form.name}</h1>
             {draft ? (
-              <Badge variant='secondary'>
-                {t(requested ? 'center.list.toSubmit' : 'center.status.draft')}
-              </Badge>
+              <StatusBadge status={requested ? 'toSubmit' : 'draft'} />
             ) : null}
             <span className='ml-auto flex gap-1.5'>
               {form.category ? (

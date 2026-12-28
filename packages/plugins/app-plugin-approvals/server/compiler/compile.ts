@@ -104,7 +104,7 @@ function compileNode(
         pluginType: custom.type,
         compiled: types
           ?.get(custom.type)
-          ?.compile(custom.config, { key: custom.key }),
+          ?.compile(custom.config, { key: custom.key, users }),
       };
     }
   }

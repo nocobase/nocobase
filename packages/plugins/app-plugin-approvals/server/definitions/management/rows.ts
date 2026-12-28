@@ -137,7 +137,7 @@ export async function versionRow(
 /** Running and returned documents of `key` by version id. */
 export async function inFlight(
   db: DatabaseConnection,
-  key: string,
+  key?: string,
 ): Promise<Map<string, number>> {
   // A zero count with a key means there are only historical references.
   const counts = new Map<string, number>();
@@ -148,7 +148,12 @@ export async function inFlight(
     .groupBy({
       by: ['versionId'],
       filter: (f) =>
-        f.and([f.string('approvalKey').eq(key), f.number('versionId').gt(0)]),
+        key === undefined
+          ? f.number('versionId').gt(0)
+          : f.and([
+              f.string('approvalKey').eq(key),
+              f.number('versionId').gt(0),
+            ]),
       aggregate: (a) => ({ total: a.count() }),
     });
   for (const doc of documents) counts.set(String(doc.versionId), 0);
@@ -161,7 +166,7 @@ export async function inFlight(
     }>(COLLECTIONS.runs)
     .groupBy({
       by: ['versionId', 'latest', 'status'],
-      filter: { approvalKey: key },
+      ...(key === undefined ? {} : { filter: { approvalKey: key } }),
       aggregate: (a) => ({ total: a.count() }),
     });
   for (const run of runs) {
@@ -173,13 +178,16 @@ export async function inFlight(
   return counts;
 }
 
-export async function versionViews(
+export async function versionDetails(
   ctx: ManagementContext,
   db: DatabaseConnection,
-  flow: FlowRow,
   rows: readonly StoredVersion[],
-  counts: ReadonlyMap<string, number>,
-): Promise<ApprovalVersionView[]> {
+): Promise<{
+  refs: Map<string, ApprovalUserRef>;
+  metaById:
+    | ReadonlyMap<string, import('../../spi.js').VersionExtensionData>
+    | undefined;
+}> {
   const refs = await userRefs(
     db,
     rows.map((row) => row.authorId),
@@ -191,6 +199,18 @@ export async function versionViews(
           rows.map((row) => String(row.id)),
         )
       : undefined;
+  return { refs, metaById };
+}
+
+export async function versionViews(
+  ctx: ManagementContext,
+  db: DatabaseConnection,
+  flow: FlowRow,
+  rows: readonly StoredVersion[],
+  counts: ReadonlyMap<string, number>,
+  details?: Awaited<ReturnType<typeof versionDetails>>,
+): Promise<ApprovalVersionView[]> {
+  const { refs, metaById } = details ?? (await versionDetails(ctx, db, rows));
   return rows.map((row) => {
     const meta = metaById?.get(String(row.id));
     return {

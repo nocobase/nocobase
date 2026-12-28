@@ -7,6 +7,71 @@ const deDE: LocaleResource<typeof enUS> = {
     plugins: 'Plugins',
     pluginsDescription:
       'Welche Plugins diese Anwendung nutzt, in welcher Version, und wie man die übrigen aktiviert.',
+    edition: 'Edition und Support',
+    editionDescription:
+      'Sehen Sie Ihre aktuelle Edition und die erweiterten Funktionen der kommerziellen Editionen oder kontaktieren Sie uns für weitere Unterstützung.',
+  },
+  editionSupport: {
+    title: 'Edition und Support',
+    description:
+      'Sehen Sie Ihre aktuelle Edition und die erweiterten Funktionen der kommerziellen Editionen oder kontaktieren Sie uns für weitere Unterstützung.',
+    current: {
+      title: 'Community-Version',
+      description:
+        'Kostenlos, Open Source und bereit für den Produktiveinsatz. Code und Daten bleiben auf Ihren eigenen Servern, auch in isolierten Netzen.',
+    },
+    upgrade: {
+      title: 'Auf eine kommerzielle Edition upgraden',
+      description:
+        'Einmalige Dauerlizenz ohne Gebühren pro Benutzer oder Anwendung. Upgraden Sie diese Anwendung direkt und behalten Sie bestehenden Code und Daten.',
+      portal: 'Im Customer Portal upgraden',
+      pricing: 'Editionen und Preise vergleichen',
+    },
+    professional: {
+      title: 'Professional-Edition',
+      description:
+        'Für Teams, die visuelle Freigaben, Unternehmensanmeldung und offiziellen Support benötigen.',
+      includes: 'Alles aus Community, zusätzlich',
+      features: {
+        approvals:
+          'Freigaben Pro: visueller Designer, Abstimmungen, Weiterleitung und Vertretung',
+        lifecycle:
+          'Bedingte Verzweigungen im Lebenszyklus und über- sowie untergeordnete Teilabläufe',
+        sso: 'LDAP / Active Directory sowie Integration mit Feishu, DingTalk und WeCom',
+        databases: 'Weitere Datenbanken: Dameng, KingbaseES und OceanBase',
+        studio:
+          'Studio-Workflows mit mehreren Rollen, Bereitstellungsfreigaben und Unternehmensanmeldung',
+        support:
+          'Einmaliger Bereitstellungsservice und privater Ticket-Support (Erstreaktion innerhalb von 12 Stunden)',
+      },
+    },
+    enterprise: {
+      title: 'Enterprise-Edition',
+      description:
+        'Für teamübergreifende Zusammenarbeit, geschäftskritische Systeme und Auslieferungen an mehrere Kunden.',
+      includes: 'Alles aus Professional, zusätzlich',
+      features: {
+        orgChart:
+          'Berichtslinien und Organigramme mit Excel-Import und Änderungsprotokollen',
+        audit:
+          'Audit-Protokolle auf Datenbankebene mit Vorher-Nachher-Vergleich, Export und Aufbewahrungsfristen',
+        architecture:
+          'Multi-Portal, Multi-App-Arbeitsbereich und Mandantenfähigkeit',
+        cluster:
+          'Hochverfügbarkeits-Clustering (Bereitschaftsprüfungen, Redis und RabbitMQ)',
+        studio:
+          'Studio-Qualitätspläne, automatisierte Release-Regression und umgebungsübergreifende Releases',
+        priority:
+          '3 Tage Bereitstellung, Schulung und Einführung sowie Prioritätssupport (Erstreaktion innerhalb von 4 Stunden)',
+      },
+    },
+    contact: {
+      title: 'Nicht sicher, welche Edition passt?',
+      description:
+        'Sagen Sie uns, welches System Sie aufbauen, wie viele Personen es nutzen und wann der Start geplant ist. Fragen zur Community-Edition können Sie im Forum stellen.',
+      sales: 'Kontakt aufnehmen',
+      forum: 'Forum der Community',
+    },
   },
   access: {
     section: 'System',

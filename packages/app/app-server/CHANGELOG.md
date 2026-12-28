@@ -1,5 +1,43 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.30
+
+### Patch Changes
+
+- 0760761: An environment variable of a `defineAppConfig()` field without `type` is now read as the type of its boolean, number or array default, and as an integer when the field sets `integer: true`; it used to arrive as text. `sectionSettings()` refuses an unusable field path when it is created instead of on the first save, and hides fields with secret-looking names when the configuration it reads cannot say what is sensitive.
+- 4b3b8b2: Reduce time spent checking secret fields and listing sign-in methods without retaining redaction decisions across requests.
+- 15e0891: Add System settings › Edition and support to `@nocobase/app-plugin-foundation` for Community applications (`ce`): the edition in use, what Professional and Enterprise add, and links to upgrade in Customer Portal, compare prices, contact NocoBase or ask in the forum. `@nocobase/app-server` now publishes `edition` and `templateVersion` in `public.app` from the application's `package.json` so existing Community applications get the page automatically when upgrading while commercial editions never register it. A partner who provides the application sets `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`) to their referral code, and the Customer Portal link carries it without a change to the template or the image.
+- Updated dependencies [0760761]
+  - @nocobase/config@3.0.0-beta.3
+
+## 5.0.0-beta.29
+
+### Minor Changes
+
+- 820f016: Simplify server and client plugin configuration with zero-template declarations, field-aggregated server rules, typed client configuration reads, and a high-level settings route facade.
+
+  - Add `envNumber()` in `@nocobase/config` to parse finite floating-point and integer environment variables.
+  - Add `config` (with `replaces`) on `defineServerPlugin()` and `defineClientPlugin()` so plugins register configuration sections without `templates/` or `nocobase.appConfig`, while keeping existing host templates and `server/config/` overrides backward compatible.
+  - Support dual-mode host overrides on server sections: a lightweight `defineAppConfig(() => ({ ... }))` merges defaults while keeping plugin rules, and a full `defineAppConfig({ ... })` with rules replaces the plugin factory completely.
+  - Allow co-locating `default`, `writable`, `readonly`, `apply`, `public`, `secret`, and `env` inside `defineAppConfig({ fields })`, merge top-level and field-level `apply` policies into one map, and change the default `liveMode` from `'subscribe'` to `'read-on-use'`.
+  - Preserve startup subscription checks for i18n, concurrency, and LDAP. Isolate nested array defaults across factory calls and honor explicit field sensitivity in environment mappings.
+  - Add `sectionSettings()` in `@nocobase/app-server/config` as a read/write facade for scalar settings routes.
+  - Add `ClientAppConfig` module augmentation and typed `config.get()` overloads in `@nocobase/app-client`, and silence development warnings on `config.public.get(path, defaultValue)` when a default value is supplied.
+  - Update plugin policy checks, `app-skills`, and add `@nocobase/app-plugin-config-example` demonstrating the neutral `example` configuration contract end to end.
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- Updated dependencies [820f016]
+- Updated dependencies [3aa7d9f]
+- Updated dependencies [1952789]
+- Updated dependencies [9932395]
+  - @nocobase/config@3.0.0-beta.2
+  - @nocobase/jobs@3.0.0-beta.5
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/session@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.3
+
 ## 5.0.0-beta.28
 
 ### Minor Changes

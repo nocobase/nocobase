@@ -904,6 +904,7 @@ const frFR: LocaleResource<typeof enUS> = {
     setPrices: 'Définir les prix',
     chart: {
       title: 'Tendance quotidienne',
+      loadFailed: 'Impossible de charger le graphique',
       metric: 'Afficher',
       cost: 'Coût',
       tokens: 'Jetons',
@@ -2695,13 +2696,14 @@ const frFR: LocaleResource<typeof enUS> = {
             title: 'Agents de changement et compétences',
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
-            related:
-              'Modifier les agents et les compétences (agents que la personne possède et compétences qu’elle a créées)',
+            related: 'Gérer (les siens)',
+            relatedDescription:
+              "S'applique aux agents possédés et aux compétences créées par l'utilisateur. Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
               "Agents dont je suis propriétaire et compétences que j'ai créées",
-            all: 'Agents de changement et compétences (tous)',
+            all: 'Gérer (tous)',
           },
         },
       },

@@ -29,21 +29,24 @@ const pagesEnUS = {
       description: "Members' synchronized mail, except unsent drafts.",
       actions: {
         view: 'View',
-        process:
-          'Process (mark read or unread, star, archive; move or delete through the API)',
+        process: 'Process',
+        processDescription:
+          'Mark read or unread, star, archive; move or delete through the API',
       },
     },
     settings: {
       title: 'Mailboxes',
       actions: {
         read: 'View',
-        manage: "Manage (retry and cancel members' syncs and sends)",
+        manage: 'Manage',
+        manageDescription: "Retry and cancel members' syncs and sends",
       },
     },
     configuration: {
       title: 'Mailbox configuration',
       actions: {
-        manage: 'Change Providers and runtime settings',
+        manage: 'Change settings',
+        manageDescription: 'Change Providers and runtime settings',
       },
     },
   },

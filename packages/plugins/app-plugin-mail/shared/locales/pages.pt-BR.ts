@@ -25,22 +25,25 @@ const pagesPtBR: MailPagesResource = {
         'E-mails sincronizados dos membros, exceto rascunhos não enviados.',
       actions: {
         view: 'Visualizar',
-        process:
-          'Processar (marcar como lido ou não lido, marcar com estrela, arquivar; mover ou excluir pela API)',
+        process: 'Processar',
+        processDescription:
+          'Marcar como lido ou não lido, marcar com estrela, arquivar; mover ou excluir pela API',
       },
     },
     settings: {
       title: 'Caixas de correio',
       actions: {
         read: 'Visualizar',
-        manage:
-          'Gerenciar (tentar novamente e cancelar sincronizações e envios dos membros)',
+        manage: 'Gerenciar',
+        manageDescription:
+          'Tentar novamente e cancelar sincronizações e envios dos membros',
       },
     },
     configuration: {
       title: 'Configuração das caixas de correio',
       actions: {
-        manage: 'Alterar provedores e configurações de execução',
+        manage: 'Alterar configurações',
+        manageDescription: 'Alterar provedores e configurações de execução',
       },
     },
   },

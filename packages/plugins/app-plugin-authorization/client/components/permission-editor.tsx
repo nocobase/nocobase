@@ -10,12 +10,13 @@ import {
   ArrowUpRightIcon,
   BlocksIcon,
   BriefcaseBusinessIcon,
-  CircleCheckIcon,
   ChevronDownIcon,
+  Code2Icon,
   InfoIcon,
   LayoutGridIcon,
-  SlidersHorizontalIcon,
   SearchIcon,
+  ShieldAlertIcon,
+  SlidersHorizontalIcon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -66,7 +68,12 @@ import {
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { TooltipProvider } from '#components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { HumanOnlyTag } from './human-only-tag.js';
 import {
   applyQuickSet,
@@ -219,6 +226,9 @@ export interface PermissionEditorLabels {
   readonly confirmDisableTitle: string;
   /** Before turning on a high-risk action; its warning follows. */
   readonly confirmRisky: (action: string) => string;
+  /** Before turning on several high-risk actions at once in credential mode. */
+  readonly confirmRiskyMany?:
+    ((actions: readonly string[]) => string) | undefined;
   readonly confirmRiskyTitle: string;
   readonly confirmRiskyAction: string;
   readonly cancel: string;
@@ -245,6 +255,9 @@ export interface PermissionEditorLabels {
   /** Above the settings pages: the ones this role sees in System settings. */
   readonly settingsVisible: (pages: readonly string[]) => string;
   readonly settingsNoneVisible: string;
+  /** Compact summary pill in the System settings toolbar: opened pages out of pages with an entry. */
+  readonly settingsPagesOpen?:
+    ((visible: number, total: number) => string) | undefined;
   /** Beside a public page, which has no checkbox. */
   readonly publicPage: string;
   readonly searchPages: string;
@@ -274,8 +287,8 @@ export interface PermissionEditorLabels {
   /** A settings module whose actions are on while its page is not open. */
   readonly pageNotOpen: string;
   readonly openPage: string;
-  /** A settings module whose only actions are on objects that work without its page. */
-  readonly noPageNeeded: string;
+  /** @deprecated No longer shown inline; unlinked resources work without cluttering the row. */
+  readonly noPageNeeded?: string | undefined;
   /** A settings page that opens, while what it lists cannot be viewed. */
   readonly pageMissingView: string;
   /** Turned off at once, with what needed it; the message offers Undo. */
@@ -354,6 +367,11 @@ export interface PermissionEditorProps {
    * columns, a module and the actions it allows, with no page to warn about, and there is no Warnings filter.
    */
   readonly credential?: boolean | undefined;
+  /**
+   * Ask before turning on a high-risk operation. Defaults to `Boolean(credential)`: credentials confirm in place,
+   * while role editors review every high-risk grant together before saving.
+   */
+  readonly confirmHighRisk?: boolean | undefined;
 }
 
 /** A line under an object; `warning` draws attention, such as a default access that opens every record. */
@@ -402,7 +420,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   selectObject: (object) => `All operations on ${object}`,
   selectGroup: (group) => `All operations in ${group}`,
   selectAll: 'All operations',
-  quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
+  quickAllHint: 'Turns on or off all configurable operations',
   sameAsViewShort: 'Same as view',
   objectsHint:
     'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
@@ -423,6 +441,8 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   confirm: 'Turn off',
   confirmDisableTitle: 'Turn these off too?',
   confirmRisky: (action) => `“${action}” is a high-risk operation.`,
+  confirmRiskyMany: (actions) =>
+    `This turns on ${actions.length} high-risk operations: ${list(actions)}.`,
   confirmRiskyTitle: 'Turn on a high-risk operation?',
   confirmRiskyAction: 'Turn on',
   cancel: 'Cancel',
@@ -445,6 +465,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   settingsVisible: (pages) =>
     `This role sees in System settings: ${list(pages)}.`,
   settingsNoneVisible: 'This role sees no System settings pages.',
+  settingsPagesOpen: (visible, total) => `${visible} / ${total} pages open`,
   publicPage: 'Everyone',
   searchPages: 'Search pages',
   onlyChecked: 'Only checked',
@@ -716,12 +737,6 @@ const COLUMN_HEAD =
  * and without a fill, so the group bars below read as the next level.
  */
 const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
-/** The column titles of a flat list: shown, filled, only once the columns are. */
-const COLUMN_HEAD_WIDE = 'hidden @min-[40rem]/list:grid';
-/**
- * The first row of a list whose head is hidden while the list is narrow: the frame already draws the line above it.
- */
-const FIRST_ROW_UNDER_HIDDEN_HEAD = 'border-t-0 @min-[40rem]/list:border-t';
 /**
  * The boxes of the editor. One that can be changed is white even on a grey group bar; one that cannot is grey and fully
  * opaque, so a locked checked box never looks like a lighter checked or partly selected one.
@@ -821,7 +836,7 @@ function ScopeTag({
     parts.length > 1
       ? `${parts[0]?.text ?? ''} +${parts.length - 1}`
       : (parts[0]?.text ?? '');
-  const fullText = parts.map((part) => part.text).join(' · ');
+  const fullText = parts.map((part) => part.text).join(', ');
   const className = cn(
     'inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-full border bg-background px-2 text-xs leading-5',
     following && 'border-dashed text-muted-foreground',
@@ -891,9 +906,103 @@ function ScopeTag({
   );
 }
 
+function usePinnableTooltip() {
+  const [state, setState] = useState<'closed' | 'open' | 'pinned'>('closed');
+  const onOpenChange: ComponentProps<typeof Tooltip>['onOpenChange'] = (
+    next,
+    { reason },
+  ) => {
+    if (
+      state === 'pinned' &&
+      (reason === 'trigger-hover' || reason === 'trigger-focus')
+    )
+      return;
+    setState(next ? 'open' : 'closed');
+  };
+  return {
+    open: state !== 'closed',
+    onOpenChange,
+    togglePin: () =>
+      setState((current) => (current === 'pinned' ? 'closed' : 'pinned')),
+  };
+}
+
+/** Neutral shield icon of a high-risk action, with a hover/click tooltip explaining the risk. */
+function RiskTag({
+  label,
+  details,
+}: {
+  readonly label: string;
+  readonly details: readonly string[];
+}): ReactElement {
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
+  const hasDetail = details.length > 0;
+  return (
+    <Tooltip open={open} onOpenChange={onOpenChange}>
+      <TooltipTrigger
+        closeOnClick={false}
+        render={
+          <button
+            type='button'
+            data-slot='permission-risk'
+            data-risk='high'
+            aria-label={label}
+            onClick={togglePin}
+            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+          />
+        }
+      >
+        <ShieldAlertIcon aria-hidden className='size-3.5' />
+      </TooltipTrigger>
+      <TooltipContent
+        className={hasDetail ? 'flex-col items-start gap-1' : undefined}
+      >
+        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
+        {details.map((line) => (
+          <span key={line} className='leading-snug opacity-90'>
+            {line}
+          </span>
+        ))}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Compact summary pill in the System settings toolbar, with a hover/click tooltip listing open pages. */
+function SettingsPagesSummary({
+  label,
+  detail,
+}: {
+  readonly label: string;
+  readonly detail: string;
+}): ReactElement {
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
+  return (
+    <Tooltip open={open} onOpenChange={onOpenChange}>
+      <TooltipTrigger
+        closeOnClick={false}
+        render={
+          <button
+            type='button'
+            data-slot='permission-settings-summary'
+            onClick={togglePin}
+            className='inline-flex h-7 shrink-0 cursor-help items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+          />
+        }
+      >
+        <InfoIcon aria-hidden className='size-3.5 shrink-0' />
+        <span className='whitespace-nowrap tabular-nums'>{label}</span>
+      </TooltipTrigger>
+      <TooltipContent className='max-w-sm leading-snug'>
+        {detail}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /**
- * One action: a checkbox with its name, its risk and, while on, its data scope. A risk tag reads softer until the action
- * is on; the tag of an action only a person may take shows only in an editor of what a credential may do.
+ * One action: a checkbox with its name, tooltip details for sensitive/described or high-risk actions, and its data
+ * scope while on.
  */
 function OperationItem({
   object,
@@ -925,49 +1034,124 @@ function OperationItem({
   const enabled = Boolean(grants[action.id]);
   const locked = readOnly || Boolean(action.managed);
   const humanOnly = credential ? action.humanOnly : undefined;
-  const description = [
-    action.description,
-    humanOnly ?? (action.managed ? labels.managed : undefined),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const highRiskDetails =
+    action.risk === 'high'
+      ? [
+          ...new Set(
+            [
+              action.warning,
+              action.description,
+              object.notice,
+              !humanOnly && action.managed ? labels.managed : undefined,
+            ].filter((item): item is string => Boolean(item)),
+          ),
+        ]
+      : [];
+  const labelTipDetails =
+    action.risk === 'high'
+      ? []
+      : [
+          ...new Set(
+            [
+              action.description,
+              !humanOnly && action.managed ? labels.managed : undefined,
+            ].filter((item): item is string => Boolean(item)),
+          ),
+        ];
+  const showLabelTooltip =
+    action.risk === 'sensitive' || labelTipDetails.length > 0;
+  const srDescription = [
+    ...new Set(
+      [
+        action.risk === 'high'
+          ? labels.highRisk
+          : action.risk === 'sensitive'
+            ? labels.sensitive
+            : undefined,
+        action.description,
+        action.risk === 'high' ? action.warning : undefined,
+        action.risk === 'high' ? object.notice : undefined,
+        humanOnly ?? (action.managed ? labels.managed : undefined),
+      ].filter((item): item is string => Boolean(item)),
+    ),
+  ].join(' ');
+  const labelEl = (
+    <label
+      htmlFor={controlId}
+      className={cn(
+        'min-w-0 cursor-pointer text-sm leading-5 break-words',
+        enabled && 'font-medium',
+        locked && 'cursor-default',
+        humanOnly && locked && 'text-muted-foreground',
+        action.lapsed
+          ? 'text-muted-foreground line-through'
+          : showLabelTooltip &&
+              'underline decoration-muted-foreground/45 decoration-dotted underline-offset-[3px] hover:decoration-muted-foreground/80',
+      )}
+    >
+      {action.label}
+    </label>
+  );
   return (
     <div
       data-slot='permission-action'
       data-enabled={enabled ? '' : undefined}
+      data-risk={action.risk}
       className='inline-flex max-w-full min-w-0 items-start gap-1.5'
     >
       <Checkbox
         id={controlId}
         checked={enabled}
         disabled={locked}
-        aria-describedby={description ? `${controlId}-description` : undefined}
-        className={cn(
-          'mt-0.5',
-          action.risk === 'high' &&
-            'data-checked:border-destructive data-checked:bg-destructive',
-          LOCKED_BOX,
-        )}
+        aria-describedby={
+          srDescription ? `${controlId}-description` : undefined
+        }
+        className={cn('mt-0.5', LOCKED_BOX)}
         onCheckedChange={(on: boolean) => onToggle(action, on)}
       />
       <span className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1'>
-        <label
-          htmlFor={controlId}
-          title={description || undefined}
-          className={cn(
-            'min-w-0 cursor-pointer text-sm leading-5 break-words',
-            enabled && 'font-medium',
-            locked && 'cursor-default',
-            humanOnly && locked && 'text-muted-foreground',
-            action.lapsed && 'text-muted-foreground line-through',
-          )}
-        >
-          {action.label}
-        </label>
-        {description && (
+        {showLabelTooltip ? (
+          <Tooltip>
+            <TooltipTrigger render={labelEl} />
+            <TooltipContent
+              className={
+                action.risk === 'sensitive' && labelTipDetails.length > 0
+                  ? 'flex-col items-start gap-0.5'
+                  : undefined
+              }
+            >
+              {action.risk === 'sensitive' && (
+                <span
+                  className={
+                    labelTipDetails.length > 0 ? 'font-medium' : undefined
+                  }
+                >
+                  {labels.sensitive}
+                </span>
+              )}
+              {labelTipDetails.map((line) => (
+                <span
+                  key={line}
+                  className={cn(
+                    'leading-snug',
+                    action.risk === 'sensitive' && 'opacity-90',
+                  )}
+                >
+                  {line}
+                </span>
+              ))}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          labelEl
+        )}
+        {srDescription && (
           <span id={`${controlId}-description`} className='sr-only'>
-            {description}
+            {srDescription}
           </span>
+        )}
+        {action.risk === 'high' && (
+          <RiskTag label={labels.highRisk} details={highRiskDetails} />
         )}
         {humanOnly && (
           <HumanOnlyTag title={humanOnly} label={labels.humanOnly} />
@@ -980,20 +1164,6 @@ function OperationItem({
             {labels.lapsed}
           </span>
         )}
-        {action.risk && (
-          <span
-            data-slot='permission-risk'
-            className={cn(
-              'inline-flex shrink-0 rounded px-1.5 text-[11px] leading-[1.125rem] font-medium whitespace-nowrap',
-              action.risk === 'high'
-                ? 'bg-destructive/10 text-destructive'
-                : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
-              !enabled && 'opacity-75',
-            )}
-          >
-            {action.risk === 'high' ? labels.highRisk : labels.sensitive}
-          </span>
-        )}
         {enabled && !!action.scopes?.length && (
           <ScopeTag
             object={object}
@@ -1004,11 +1174,6 @@ function OperationItem({
             labels={labels}
             onScope={(slotId, value) => onScope(action, slotId, value)}
           />
-        )}
-        {enabled && action.warning && (
-          <span className='basis-full text-xs leading-5 text-destructive'>
-            {action.warning}
-          </span>
         )}
       </span>
     </div>
@@ -1024,7 +1189,7 @@ function InlineHint({
   action,
   children,
 }: {
-  readonly tone?: 'info' | 'warning' | 'danger' | 'success';
+  readonly tone?: 'info' | 'warning' | 'danger';
   readonly icon?: ReactNode;
   readonly slot?: string;
   readonly role?: 'note';
@@ -1043,21 +1208,12 @@ function InlineHint({
           ? 'text-amber-700 dark:text-amber-400'
           : tone === 'danger'
             ? 'text-destructive'
-            : tone === 'success'
-              ? 'text-emerald-700 dark:text-emerald-400'
-              : 'text-muted-foreground',
+            : 'text-muted-foreground',
       )}
     >
       <span className='flex min-w-0 flex-1 basis-48 items-start gap-1.5'>
         <span aria-hidden className='mt-1 flex shrink-0 [&>svg]:size-3'>
-          {icon ??
-            (tone === 'warning' ? (
-              <TriangleAlertIcon />
-            ) : tone === 'success' ? (
-              <CircleCheckIcon />
-            ) : (
-              <InfoIcon />
-            ))}
+          {icon ?? (tone === 'warning' ? <TriangleAlertIcon /> : <InfoIcon />)}
         </span>
         <span className='min-w-0'>{children}</span>
       </span>
@@ -1096,6 +1252,7 @@ function HintAction({
  */
 function GroupHeader({
   title,
+  count,
   checkbox,
   expanded,
   toggleLabel,
@@ -1103,6 +1260,7 @@ function GroupHeader({
   className,
 }: {
   readonly title: string;
+  readonly count?: string | undefined;
   readonly checkbox: ReactNode;
   readonly expanded: boolean;
   readonly toggleLabel: string;
@@ -1129,6 +1287,11 @@ function GroupHeader({
           onClick={onToggle}
         >
           <span className='min-w-0 break-words'>{title}</span>
+          {count && (
+            <span className='shrink-0 font-normal tracking-normal text-muted-foreground/75 normal-case tabular-nums'>
+              {count}
+            </span>
+          )}
           <ChevronDownIcon
             aria-hidden
             className={cn(
@@ -1156,7 +1319,7 @@ function objectNames(
 ): string {
   return ids
     .flatMap((id) => objects.find((item) => item.id === id)?.label ?? [])
-    .join(' · ');
+    .join(', ');
 }
 
 /**
@@ -1336,7 +1499,7 @@ function MenuRows({
                                   !warning.action.label.includes(
                                     warning.object.label,
                                   )
-                                  ? `${warning.object.label} · ${warning.action.label}`
+                                  ? `${warning.object.label}: ${warning.action.label}`
                                   : warning.action.label,
                               )}
                             </HintAction>
@@ -1543,8 +1706,10 @@ export function PermissionEditor({
   lapsed,
   onRemoveLapsed,
   credential = false,
+  confirmHighRisk,
 }: PermissionEditorProps): ReactElement {
   const words: PermissionEditorLabels = { ...DEFAULT_LABELS, ...labels };
+  const shouldConfirmHighRisk = confirmHighRisk ?? credential;
   const id = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   // An unrestricted role holds everything: its tabs show every page and action on, read-only.
@@ -1795,11 +1960,79 @@ export function PermissionEditor({
     setFlash(undefined);
     onChange(previous);
   };
+  const confirmBatchHighRisk = (
+    candidate: PermissionChange,
+    applyDraft: (draft: PermissionValue) => PermissionChange,
+  ): boolean => {
+    if (!shouldConfirmHighRisk) return false;
+    const addedHighRisk = Object.keys(candidate.grants)
+      .filter((actionId) => !value.grants[actionId])
+      .flatMap((actionId) => {
+        const found = findAction(allObjects, actionId);
+        return found?.action.risk === 'high' ? [found] : [];
+      });
+    if (!addedHighRisk.length) return false;
+    setToast(undefined);
+    if (addedHighRisk.length === 1) {
+      const first = addedHighRisk[0];
+      if (!first) return false;
+      const { action, object } = first;
+      setPending({
+        message: [words.confirmRisky(action.label), action.warning]
+          .filter(Boolean)
+          .join(' '),
+        detail: object.notice,
+        apply: (draft) => {
+          const change = applyDraft(draft);
+          return {
+            value: { menus: draft.menus, grants: change.grants },
+            notices: change.notices,
+          };
+        },
+      });
+      return true;
+    }
+    const details = [
+      ...new Set(
+        addedHighRisk.flatMap(({ action, object }) =>
+          [action.warning, object.notice].filter((line): line is string =>
+            Boolean(line),
+          ),
+        ),
+      ),
+    ];
+    const qualifyLabels =
+      new Set(addedHighRisk.map(({ object }) => object.id)).size > 1 ||
+      new Set(addedHighRisk.map(({ action }) => action.label)).size <
+        addedHighRisk.length;
+    setPending({
+      message: (words.confirmRiskyMany ?? DEFAULT_LABELS.confirmRiskyMany!)(
+        addedHighRisk.map(({ action, object }) =>
+          qualifyLabels ? `${object.label}: ${action.label}` : action.label,
+        ),
+      ),
+      detail: details.length ? (
+        <ul className='grid list-disc gap-1 pl-4'>
+          {details.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : undefined,
+      apply: (draft) => {
+        const change = applyDraft(draft);
+        return {
+          value: { menus: draft.menus, grants: change.grants },
+          notices: change.notices,
+        };
+      },
+    });
+    return true;
+  };
   const toggle = (action: PermissionAction, enabled: boolean): void => {
     if (readOnly) return;
     if (enabled) {
-      // A high-risk action is turned on only after reading what it lets a person do.
-      if (action.risk === 'high') {
+      // Credentials confirm high-risk actions in place; role editors review them together before saving.
+      if (action.risk === 'high' && shouldConfirmHighRisk) {
         setToast(undefined);
         setPending({
           message: [words.confirmRisky(action.label), action.warning]
@@ -1872,9 +2105,17 @@ export function PermissionEditor({
   };
   const quick = (object: PermissionObject, mode: PermissionQuickSet): void => {
     if (readOnly) return;
+    const change = applyQuickSet(allObjects, value.grants, object, mode);
+    if (
+      mode === 'all' &&
+      confirmBatchHighRisk(change, (draft) =>
+        applyQuickSet(allObjects, draft.grants, object, mode),
+      )
+    )
+      return;
     const { others } = quickSetRemovals(allObjects, value.grants, object, mode);
     commit(
-      applyQuickSet(allObjects, value.grants, object, mode),
+      change,
       others.length
         ? [
             words.turnedOff(
@@ -1891,6 +2132,14 @@ export function PermissionEditor({
     group: string,
   ): void => {
     if (readOnly) return;
+    const change = applyQuickSetMany(allObjects, value.grants, targets, mode);
+    if (
+      mode === 'all' &&
+      confirmBatchHighRisk(change, (draft) =>
+        applyQuickSetMany(allObjects, draft.grants, targets, mode),
+      )
+    )
+      return;
     const others = quickSetManyRemovals(
       allObjects,
       value.grants,
@@ -1898,7 +2147,7 @@ export function PermissionEditor({
       mode,
     );
     commit(
-      applyQuickSetMany(allObjects, value.grants, targets, mode),
+      change,
       others.length
         ? [
             words.turnedOff(
@@ -2107,7 +2356,7 @@ export function PermissionEditor({
   const needle = query.trim().toLocaleLowerCase();
   const matches = (...texts: readonly (string | undefined)[]): boolean =>
     !needle || texts.some((text) => text?.toLocaleLowerCase().includes(needle));
-  const toolbar = (
+  const renderToolbar = (summary?: ReactNode): ReactElement => (
     <div
       data-slot='permission-toolbar'
       className='flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2'
@@ -2143,15 +2392,30 @@ export function PermissionEditor({
           </button>
         ))}
       </div>
-      <div className='flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2'>
-        <label className='inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground'>
-          <Switch
-            size='sm'
-            checked={showIds}
-            onCheckedChange={(on: boolean) => setShowIds(on)}
-          />
-          {words.showIds}
-        </label>
+      <div className='flex min-w-0 flex-wrap items-center gap-2'>
+        {summary}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type='button'
+                role='switch'
+                aria-checked={showIds}
+                aria-label={words.showIds}
+                data-slot='permission-show-ids'
+                onClick={() => setShowIds((on) => !on)}
+                className={cn(
+                  'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                  showIds &&
+                    'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+                )}
+              />
+            }
+          >
+            <Code2Icon aria-hidden className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{words.showIds}</TooltipContent>
+        </Tooltip>
         <div className='w-full @min-[40rem]/permissions:w-56'>
           <InputGroup>
             <InputGroupAddon>
@@ -2219,7 +2483,7 @@ export function PermissionEditor({
   const menusPanel = (
     <div className={panelClass}>
       {readOnlyHint}
-      {menus.length > 0 && toolbar}
+      {menus.length > 0 && renderToolbar()}
       {messages}
       {menus.length && !shownMenus.length ? (
         noMatches(words.noMatchingPages)
@@ -2274,23 +2538,6 @@ export function PermissionEditor({
         {hint.text}
       </InlineHint>
     ));
-  /** What an object's actions allow, such as granting roles: it reads as a warning while a high-risk one is on. */
-  const noticeLine = (object: PermissionObject): ReactElement | null =>
-    object.notice ? (
-      <InlineHint
-        key={`${object.id}-notice`}
-        slot='permission-object-notice'
-        tone={
-          object.actions.some(
-            (action) => action.risk === 'high' && value.grants[action.id],
-          )
-            ? 'danger'
-            : 'info'
-        }
-      >
-        {object.notice}
-      </InlineHint>
-    ) : null;
   const footnoteLine = (object: PermissionObject): ReactElement | null =>
     object.footnote ? (
       <p
@@ -2331,9 +2578,7 @@ export function PermissionEditor({
     const actions = [...basic, ...business];
     const status = objectStatus(object, value.grants);
     const selection = quickSelection([object], value.grants, allObjects);
-    const settable = object.actions.some(
-      (action) => !action.risk && !action.managed,
-    );
+    const settable = object.actions.some((action) => !action.managed);
     const allHumanOnly =
       credential &&
       object.actions.length > 0 &&
@@ -2426,7 +2671,6 @@ export function PermissionEditor({
             </InlineHint>
           )}
           {hintLines(object.id)}
-          {noticeLine(object)}
           {footnoteLine(object)}
         </div>
       </section>
@@ -2469,7 +2713,7 @@ export function PermissionEditor({
     page.objects.some((object) => warnedObject(object.id));
   const shownSettings = settings.filter(
     (page) =>
-      (matches(page.label, page.code, ...(page.parentPath ?? [])) ||
+      (matches(page.label, page.group, page.code, ...(page.parentPath ?? [])) ||
         page.objects.some((object) =>
           object.actions.some((action) => matches(action.label)),
         )) &&
@@ -2477,17 +2721,26 @@ export function PermissionEditor({
       (filter !== 'risky' || pageRisky(page)) &&
       (filter !== 'warnings' || pageWarned(page)),
   );
-  const settingsGroups = [
-    ...new Set(shownSettings.map((page) => page.group ?? '')),
-  ];
   const settingsGrouped =
     new Set(settings.map((page) => page.group ?? '')).size > 1;
-  const visibleSettings = settings.filter(canOpenPage);
+  const settingsGroupOf = (page: PermissionSettingsPage): string =>
+    settingsGrouped && !page.group && page.standalone
+      ? words.otherGroup
+      : (page.group ?? '');
+  const settingsGroups = [...new Set(shownSettings.map(settingsGroupOf))].sort(
+    (left, right) => {
+      if (left === right) return 0;
+      if (left === '') return -1;
+      if (right === '') return 1;
+      if (left === words.otherGroup) return 1;
+      if (right === words.otherGroup) return -1;
+      return 0;
+    },
+  );
+  const settingsWithEntry = settings.filter((page) => Boolean(entryOf(page)));
+  const visibleSettings = settingsWithEntry.filter(canOpenPage);
   // A credential opens no page: its rows have no page column.
   const settingsRowClass = credential ? OBJECT_ROW : SETTINGS_ROW;
-  // A settings object's notice explains what its actions allow: it shows once any of them is on.
-  const noticeShown = (object: PermissionObject): boolean =>
-    object.actions.some((action) => value.grants[action.id]);
   const toggleCollapsed = (key: string): void =>
     setCollapsedGroups((current) => {
       const next = new Set(current);
@@ -2496,10 +2749,7 @@ export function PermissionEditor({
     });
   const isFolded = (key: string): boolean =>
     !filtering && collapsedGroups.has(key);
-  const settingsRow = (
-    page: PermissionSettingsPage,
-    first = false,
-  ): ReactElement => {
+  const settingsRow = (page: PermissionSettingsPage): ReactElement => {
     const titleId = `${id}-settings-${page.id}`;
     const entry = entryOf(page);
     const entryObject = page.objects[0];
@@ -2507,7 +2757,7 @@ export function PermissionEditor({
     const status = objectStatus(settingsPageObject(page), value.grants);
     const selection = quickSelection(page.objects, value.grants, allObjects);
     const settable = page.objects.some((object) =>
-      object.actions.some((action) => !action.risk && !action.managed),
+      object.actions.some((action) => !action.managed),
     );
     const allHumanOnly =
       credential &&
@@ -2518,6 +2768,10 @@ export function PermissionEditor({
         ),
       );
     const access = pageAccessState(page);
+    const displayedParentPath =
+      settingsGrouped && page.group && page.parentPath?.[0] === page.group
+        ? page.parentPath.slice(1)
+        : (page.parentPath ?? []);
     // Every action of the page's objects but the one that opens it, in one aligned grid: View, then ordinary, sensitive
     // and high-risk ones. A name two objects share says which object it belongs to.
     const items = page.objects
@@ -2540,7 +2794,7 @@ export function PermissionEditor({
     const named = items.map(({ object, action }) => ({
       object,
       action: shared.has(action.label)
-        ? { ...action, label: `${object.label} · ${action.label}` }
+        ? { ...action, label: `${object.label}: ${action.label}` }
         : action,
     }));
     const missing = settingsPageMissing(page, value.grants);
@@ -2550,10 +2804,7 @@ export function PermissionEditor({
         aria-labelledby={titleId}
         data-slot='permission-settings-page'
         data-state={status.state}
-        className={cn(
-          settingsRowClass,
-          first && !settingsGrouped && FIRST_ROW_UNDER_HIDDEN_HEAD,
-        )}
+        className={settingsRowClass}
       >
         <div className='flex min-w-0 items-start gap-2.5'>
           <Checkbox
@@ -2572,12 +2823,12 @@ export function PermissionEditor({
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
-            {page.parentPath?.length ? (
+            {displayedParentPath.length ? (
               <p
                 data-slot='permission-settings-parent'
                 className='text-xs leading-4 break-words text-muted-foreground'
               >
-                {page.parentPath.join(' › ')}
+                {displayedParentPath.join(' › ')}
               </p>
             ) : null}
             <h3
@@ -2690,62 +2941,88 @@ export function PermissionEditor({
               {words.pageMissingView}
             </InlineHint>
           )}
-          {access === 'fine' && (
-            <InlineHint slot='permission-settings-page-optional' tone='success'>
-              {words.noPageNeeded}
-            </InlineHint>
-          )}
           {page.objects.flatMap((object) => hintLines(object.id))}
-          {page.objects.map((object) =>
-            noticeShown(object) ? noticeLine(object) : null,
-          )}
           {page.objects.map(footnoteLine)}
         </div>
       </section>
     );
   };
+  const shownSettingsTargets = shownSettings.flatMap((page) => page.objects);
+  const allSettingsSelection = quickSelection(
+    shownSettingsTargets,
+    value.grants,
+    allObjects,
+  );
+  const anySettingsSettable = shownSettingsTargets.some((object) =>
+    object.actions.some((action) => !action.managed),
+  );
+  const settingsSummary =
+    !credential && settingsWithEntry.length > 0 ? (
+      <SettingsPagesSummary
+        label={(words.settingsPagesOpen ?? DEFAULT_LABELS.settingsPagesOpen!)(
+          visibleSettings.length,
+          settingsWithEntry.length,
+        )}
+        detail={
+          visibleSettings.length
+            ? words.settingsVisible(visibleSettings.map((page) => page.label))
+            : words.settingsNoneVisible
+        }
+      />
+    ) : undefined;
   const settingsPanel = (
     <div className={panelClass}>
       {readOnlyHint}
-      {!credential && (
-        <p
-          data-slot='permission-settings-summary'
-          className='rounded-md bg-muted/50 px-3 py-2 text-sm'
-        >
-          {visibleSettings.length
-            ? words.settingsVisible(visibleSettings.map((page) => page.label))
-            : words.settingsNoneVisible}
-        </p>
-      )}
-      {toolbar}
+      {renderToolbar(settingsSummary)}
       {messages}
       {shownSettings.length ? (
         <div data-slot='permission-settings-table' className={LIST_FRAME}>
           <div
-            aria-hidden
-            className={cn(
-              settingsRowClass,
-              COLUMN_HEAD,
-              // Group bars read as the next level under a plain head; a flat list keeps the head's fill.
-              settingsGrouped ? COLUMN_HEAD_PLAIN : COLUMN_HEAD_WIDE,
-            )}
+            data-slot='permission-settings-head'
+            className={cn(settingsRowClass, COLUMN_HEAD)}
           >
-            <span className='pl-6.5'>{words.settingsPageColumn}</span>
+            <div className='flex min-w-0 items-center gap-2.5'>
+              <Checkbox
+                aria-label={words.selectAll}
+                title={words.quickAllHint}
+                checked={allSettingsSelection === 'all'}
+                indeterminate={allSettingsSelection === 'some'}
+                disabled={readOnly || !anySettingsSettable}
+                className={LOCKED_BOX}
+                onCheckedChange={() =>
+                  quickMany(
+                    shownSettingsTargets,
+                    quickToggle(shownSettingsTargets, value.grants, allObjects),
+                    words.selectAll,
+                  )
+                }
+              />
+              <span aria-hidden>{words.settingsPageColumn}</span>
+            </div>
             {!credential && (
-              <span className='hidden text-center whitespace-nowrap @min-[40rem]/list:inline'>
+              <span
+                aria-hidden
+                className='hidden text-center whitespace-nowrap @min-[40rem]/list:inline'
+              >
                 {words.settingsEntryColumn}
               </span>
             )}
-            <span className='hidden @min-[40rem]/list:inline'>
+            <span aria-hidden className='hidden @min-[40rem]/list:inline'>
               {words.settingsActionsColumn}
             </span>
           </div>
           {settingsGroups.map((group) => {
-            const members = settings.filter(
-              (page) => (page.group ?? '') === group,
+            const shownMembers = shownSettings.filter(
+              (page) => settingsGroupOf(page) === group,
             );
-            const targets = members.flatMap((page) => page.objects);
+            const targets = shownMembers.flatMap((page) => page.objects);
             const selection = quickSelection(targets, value.grants, allObjects);
+            const groupSettable = targets.some((object) =>
+              object.actions.some((action) => !action.managed),
+            );
+            const enabledInGroup = shownMembers.filter(
+              (page) => settingsLevel(page, value.grants) !== 'none',
+            ).length;
             const key = `settings:${group}`;
             const folded = settingsGrouped && Boolean(group) && isFolded(key);
             return (
@@ -2760,6 +3037,7 @@ export function PermissionEditor({
                   <GroupHeader
                     className='border-t'
                     title={group}
+                    count={`${enabledInGroup}/${shownMembers.length}`}
                     expanded={!folded}
                     toggleLabel={words.toggleGroup(group)}
                     onToggle={() => toggleCollapsed(key)}
@@ -2769,7 +3047,7 @@ export function PermissionEditor({
                         title={words.quickAllHint}
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
-                        disabled={readOnly}
+                        disabled={readOnly || !groupSettable}
                         className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
@@ -2782,15 +3060,7 @@ export function PermissionEditor({
                     }
                   />
                 )}
-                {!folded &&
-                  shownSettings
-                    .filter((page) => (page.group ?? '') === group)
-                    .map((page, index) =>
-                      settingsRow(
-                        page,
-                        index === 0 && group === settingsGroups[0],
-                      ),
-                    )}
+                {!folded && shownMembers.map(settingsRow)}
               </div>
             );
           })}
@@ -2812,6 +3082,9 @@ export function PermissionEditor({
       filter !== 'risky' &&
       matches(grant.label, grant.object),
   );
+  const objectsSelection = grouped
+    ? undefined
+    : quickSelection(shownObjects, value.grants, allObjects);
   const objectsPanel = (
     <div className={panelClass}>
       {/* The hint explains how pages turn operations on; a credential opens no page. */}
@@ -2824,7 +3097,7 @@ export function PermissionEditor({
           <span className='min-w-0'>{words.objectsHint}</span>
         </p>
       )}
-      {(objects.length > 0 || Boolean(lapsed?.length)) && toolbar}
+      {(objects.length > 0 || Boolean(lapsed?.length)) && renderToolbar()}
       {readOnlyHint}
       {messages}
       {shownObjects.length ? (
@@ -2848,18 +3121,19 @@ export function PermissionEditor({
                 <Checkbox
                   aria-label={words.selectAll}
                   title={words.quickAllHint}
-                  checked={
-                    quickSelection(objects, value.grants, allObjects) === 'all'
+                  checked={objectsSelection === 'all'}
+                  indeterminate={objectsSelection === 'some'}
+                  disabled={
+                    readOnly ||
+                    !shownObjects.some((object) =>
+                      object.actions.some((action) => !action.managed),
+                    )
                   }
-                  indeterminate={
-                    quickSelection(objects, value.grants, allObjects) === 'some'
-                  }
-                  disabled={readOnly}
                   className={LOCKED_BOX}
                   onCheckedChange={() =>
                     quickMany(
-                      objects,
-                      quickToggle(objects, value.grants, allObjects),
+                      shownObjects,
+                      quickToggle(shownObjects, value.grants, allObjects),
                       words.selectAll,
                     )
                   }
@@ -2872,13 +3146,13 @@ export function PermissionEditor({
             </span>
           </div>
           {groups.map((group) => {
-            const members = objects.filter(
-              (object) => groupOf(object) === group,
-            );
             const shown = shownObjects.filter(
               (object) => groupOf(object) === group,
             );
-            const selection = quickSelection(members, value.grants, allObjects);
+            const selection = quickSelection(shown, value.grants, allObjects);
+            const groupSettable = shown.some((object) =>
+              object.actions.some((action) => !action.managed),
+            );
             const key = `objects:${group}`;
             const folded = grouped && isFolded(key);
             return (
@@ -2902,12 +3176,12 @@ export function PermissionEditor({
                         title={words.quickAllHint}
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
-                        disabled={readOnly}
+                        disabled={readOnly || !groupSettable}
                         className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
-                            members,
-                            quickToggle(members, value.grants, allObjects),
+                            shown,
+                            quickToggle(shown, value.grants, allObjects),
                             group,
                           )
                         }
@@ -2948,7 +3222,7 @@ export function PermissionEditor({
               >
                 <span className='min-w-0 break-words text-muted-foreground line-through'>
                   {grant.object
-                    ? `${grant.object} · ${grant.label}`
+                    ? `${grant.object}: ${grant.label}`
                     : grant.label}
                 </span>
                 <span className='rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'>

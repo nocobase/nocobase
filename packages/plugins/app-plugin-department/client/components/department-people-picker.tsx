@@ -38,7 +38,7 @@ import {
   type PeoplePage,
 } from '../lib/directory.js';
 import { useDepartmentTranslation } from '../lib/i18n.js';
-import { knownPersonName, rememberPersonNames } from '../lib/person-names.js';
+import { usePersonNameStore } from '../lib/person-names.js';
 import { buildTree, type TreeItem } from '../lib/picker-tree.js';
 import { DepartmentTreeList } from './department-tree-list.js';
 import {
@@ -180,6 +180,7 @@ export function DepartmentPeoplePicker(
 ): ReactElement {
   const { t } = useDepartmentTranslation();
   const [ownOpen, setOwnOpen] = useState(false);
+  const names = usePersonNameStore();
   const controlled = props.open !== undefined;
   const open = controlled ? Boolean(props.open) : ownOpen;
   const setOpen = (next: boolean) => {
@@ -194,7 +195,7 @@ export function DepartmentPeoplePicker(
   );
   const remember = (people: readonly DepartmentPerson[]) => {
     if (people.length === 0) return;
-    rememberPersonNames(people);
+    names.remember(people);
     setKnown((current) => {
       const next = new Map(current);
       for (const person of people) next.set(person.id, person);
@@ -247,6 +248,7 @@ function PeopleDialog({
 }): ReactElement {
   const { t } = useDepartmentTranslation();
   const directory = useDepartmentDirectory();
+  const pageNames = usePersonNameStore();
   const candidates = typeof data === 'object' ? data : undefined;
   const business = data !== 'management' && !candidates;
   const options = useDepartmentOptions('any', business);
@@ -323,7 +325,7 @@ function PeopleDialog({
       ? candidates.selectedName(id)
       : business
         ? undefined
-        : knownPersonName(id)) ??
+        : pageNames.get(id)) ??
     id;
   const [attempt, setAttempt] = useState(0);
   const groupKey =

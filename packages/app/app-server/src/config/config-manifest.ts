@@ -24,7 +24,7 @@ import {
 
 export interface ConfigManifestPath extends Omit<
   AppConfigField,
-  'type' | 'secret'
+  'type' | 'secret' | 'public' | 'writable' | 'readonly' | 'apply' | 'env'
 > {
   /** Dotted path relative to its section. */
   readonly path: string;

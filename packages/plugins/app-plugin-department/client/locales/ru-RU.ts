@@ -40,6 +40,7 @@ const ruRU: DepartmentClientResource = {
     sort: 'Сортировка',
     sortAscending: 'По возрастанию',
     sortBy: 'Сортировать по',
+    sortDefault: 'Порядок по умолчанию',
     sortDescending: 'По убыванию',
   },
   listFeedback: {
@@ -116,6 +117,7 @@ const ruRU: DepartmentClientResource = {
     people: 'Сотрудники',
     none: 'Ничего не найдено',
     showAll: 'Показать все: {{count}}',
+    clear: 'Очистить поиск',
   },
   members: {
     listLabel: 'Сотрудники',
@@ -126,8 +128,6 @@ const ruRU: DepartmentClientResource = {
       unassigned: 'Без отдела',
     },
     includeDescendants: 'Включая подотделы',
-    onlyPerson: 'Показан сотрудник: {{name}}',
-    clearPerson: 'Показать всех',
     leaderTag: 'Руководитель',
     disabledTag: 'Отключён',
     concurrentTag: 'По совместительству',

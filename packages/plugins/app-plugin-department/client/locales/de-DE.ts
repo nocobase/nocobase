@@ -46,6 +46,7 @@ const deDE: DepartmentClientResource = {
     sort: 'Sortieren',
     sortAscending: 'Aufst.',
     sortBy: 'Sortieren nach',
+    sortDefault: 'Standardreihenfolge',
     sortDescending: 'Abst.',
   },
   listFeedback: {
@@ -126,6 +127,7 @@ const deDE: DepartmentClientResource = {
     people: 'Personen',
     none: 'Keine Treffer',
     showAll: 'Alle {{count}} anzeigen',
+    clear: 'Suche löschen',
   },
   members: {
     listLabel: 'Mitglieder',
@@ -136,8 +138,6 @@ const deDE: DepartmentClientResource = {
       unassigned: 'Nicht zugeordnet',
     },
     includeDescendants: 'Unterabteilungen einbeziehen',
-    onlyPerson: '{{name}} wird angezeigt',
-    clearPerson: 'Alle anzeigen',
     leaderTag: 'Leitung',
     disabledTag: 'Deaktiviert',
     concurrentTag: 'Zusätzlich',

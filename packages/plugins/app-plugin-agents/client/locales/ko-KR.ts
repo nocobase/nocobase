@@ -862,6 +862,7 @@ const koKR: LocaleResource<typeof enUS> = {
     setPrices: '가격 설정',
     chart: {
       title: '일별 추이',
+      loadFailed: '차트를 불러오지 못했습니다',
       metric: '표시',
       cost: '비용',
       tokens: '토큰',
@@ -2568,10 +2569,12 @@ const koKR: LocaleResource<typeof enUS> = {
             title: '에이전트와 스킬 관리',
             description:
               '에이전트의 설정, 스킬, 변수를 변경하고 에이전트를 보관, 복원, 삭제하며 스킬을 편집할 수 있습니다. 편집하는 사용자에게 없는 권한은 에이전트에 부여할 수 없습니다.',
-            related: '에이전트와 스킬 관리(소유한 에이전트와 만든 스킬)',
+            related: '관리(본인 소유 및 생성)',
+            relatedDescription:
+              '본인이 소유한 에이전트와 직접 만든 스킬에만 적용됩니다. 에이전트의 설정, 스킬, 변수를 변경하고 에이전트를 보관, 복원, 삭제하며 스킬을 편집할 수 있습니다. 편집하는 사용자에게 없는 권한은 에이전트에 부여할 수 없습니다.',
             relatedLabel: '내가 소유한 에이전트와 만든 스킬',
             relatedHint: '내가 소유자인 에이전트와 내가 만든 스킬',
-            all: '에이전트와 스킬 관리(전체)',
+            all: '관리(전체)',
           },
         },
       },

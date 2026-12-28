@@ -351,6 +351,8 @@ export interface ApprovalEventView {
   readonly viaAgent: boolean;
   readonly action: string;
   readonly data: Readonly<Record<string, unknown>>;
+  /** What the viewer may see of the visit of a plugin's step the event belongs to (`data.nodeRunId`). */
+  readonly pluginView?: unknown;
   readonly at: string;
 }
 
@@ -370,6 +372,8 @@ export interface ApprovalTaskGroup {
   readonly alert?: number;
   /** Under `mine` only: the viewer's own drafts; those a plugin sent them are in `alert`. */
   readonly drafts?: number;
+  /** Under `mine` only: those of `alert` that are drafts a plugin sent the viewer to submit; the rest were returned. */
+  readonly toSubmit?: number;
 }
 
 /** The todo center's navigation: the approvals each source holds. `unassigned` for administrators only. */
@@ -410,8 +414,6 @@ export interface TaskPage {
 }
 
 export interface DocumentListQuery {
-  /** Of the drafts: only those a plugin created (`true`), beside the returned documents, or none of them (`false`). */
-  readonly includePluginDrafts?: boolean | undefined;
   readonly mine: boolean;
   readonly refKey?: string;
   readonly status?: readonly string[];

@@ -12,9 +12,12 @@ const koKR: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API 키',
     personalApiKeys: '개인 API 키',
-    read: '시스템 키, 구성원 키, 키 규칙 보기',
-    manage: '시스템 키 관리, 구성원 키 폐기, 키 규칙 변경',
-    create: '개인 API 키 만들기',
+    read: '키 보기',
+    readDescription: '시스템 키, 구성원 키, 키 규칙 보기',
+    manage: '키 관리',
+    manageDescription: '시스템 키 관리, 구성원 키 폐기, 키 규칙 변경',
+    create: '개인 키 만들기',
+    createDescription: '구성원이 자신의 개인 API 키를 만들 수 있습니다',
   },
   templates: {
     readOnly: '읽기 전용',

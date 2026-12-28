@@ -541,6 +541,85 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     },
   );
 
+  it('keeps the search and New system key when a search fails, and clearing it lists every key again', async () => {
+    const user = userEvent.setup();
+    mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+      can: true,
+      isPending: false,
+    });
+    mocks.systemKeys = [systemKey];
+    await renderUi(<SystemKeysPage />, ['/settings/api-keys']);
+    expect(await screen.findByText('ERP sync')).toBeVisible();
+    const search = screen.getByRole('textbox', { name: 'Search keys' });
+    mocks.listsDown = true;
+    await user.type(search, 'ERP');
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+    // The rows of the search before are not an answer to this one.
+    expect(screen.queryByText('ERP sync')).not.toBeInTheDocument();
+    expect(search).toBeVisible();
+    expect(search).toHaveValue('ERP');
+    expect(search).toHaveFocus();
+    expect(screen.getByLabelText('New system key')).toBeVisible();
+    mocks.listsDown = false;
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(await screen.findByText('ERP sync')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Retry' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the search when Retry follows a failed one, and lists what it matches', async () => {
+    const user = userEvent.setup();
+    mocks.systemKeys = [
+      systemKey,
+      { ...systemKey, identityId: 'other', name: 'Billing' },
+    ];
+    await renderUi(<SystemKeysPage />, ['/settings/api-keys']);
+    expect(await screen.findByText('Billing')).toBeVisible();
+    const search = screen.getByRole('textbox', { name: 'Search keys' });
+    mocks.listsDown = true;
+    await user.type(search, 'ERP');
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    mocks.listsDown = false;
+    const sent = mocks.systemKeyQueries.length;
+    await user.click(retry);
+    expect(await screen.findByText('ERP sync')).toBeVisible();
+    expect(mocks.systemKeyQueries.slice(sent)).toEqual([
+      expect.objectContaining({ search: 'ERP' }),
+    ]);
+    expect(search).toHaveValue('ERP');
+    expect(screen.queryByText('Billing')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the search and filter when reading member keys fails, and Clear filters lists them again', async () => {
+    const user = userEvent.setup();
+    mocks.memberKeys = [memberKey];
+    await renderUi(<MemberKeysPage />, ['/settings/api-keys/members']);
+    expect(await screen.findByText('Laptop script')).toBeVisible();
+    const idle = screen.getByRole('tab', { name: 'Unused for 90 days' });
+    await user.click(idle);
+    await screen.findByText('No matching results');
+    const search = screen.getByRole('textbox', {
+      name: 'Search keys or members',
+    });
+    mocks.listsDown = true;
+    await user.type(search, 'x');
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument();
+    expect(search).toBeVisible();
+    expect(search).toHaveValue('x');
+    expect(idle).toHaveAttribute('aria-selected', 'true');
+    mocks.listsDown = false;
+    await user.click(screen.getByRole('button', { name: enUS.members.reset }));
+    expect(await screen.findByText('Laptop script')).toBeVisible();
+    expect(search).toHaveValue('');
+  });
+
   it('keeps the search and filter over member keys that match nothing, and Clear filters lists them again', async () => {
     const user = userEvent.setup();
     mocks.memberKeys = [memberKey];

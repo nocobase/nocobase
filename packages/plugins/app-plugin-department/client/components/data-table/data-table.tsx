@@ -618,6 +618,7 @@ export function DataTable<TData, TValue = unknown>({
                 ? rows.map((row) => (
                     <TableRow
                       key={row.id}
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? 'selected' : undefined}
                       className={onRowClick ? 'cursor-pointer' : undefined}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -699,6 +700,7 @@ function DataTableCard<TData>({
   return (
     <li
       data-slot='data-table-card'
+      data-row-id={row.id}
       data-state={row.getIsSelected() ? 'selected' : undefined}
       className={placed ? undefined : 'relative [&>*:first-child]:pr-14'}
     >

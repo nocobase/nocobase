@@ -1,0 +1,197 @@
+name: V3 Pro Website Changelog
+
+# Commits a Pro release's changelog to nocobase/website-v3 as homepage/content/changelog/pro-<channel>-<version>.md, with .zh-CN.md and .ja-JP.md translations beside it. The website merges it into the NocoBase release it was published with, or shows it on its own, when it is built. scripts/pro-website-changelog.mjs renders the entry from the Pro release commit alone: its changelogs, the editions in its scripts/changelog-scopes.json, and the OSS-Release trailer that names the open-source release of a joint release.
+#
+# V3 Release and V3 Release Pro call this once Pro is published. A manual dispatch with a Pro tag sends it again, which is also how a past release is backfilled. An entry the website already has is left alone, so wording corrected there stays; delete its files in website-v3 first to write it again. The open-source entry has files of its own (v3-github-release.yml), so the two never overwrite each other.
+#
+# Requires the NocoBase App (vars.NOCOBASE_APP_ID) to be installed on nocobase/nocobase3-pro with contents read and on nocobase/website-v3 with contents write; it is. Best effort: every failure is a warning and a Feishu card, and the release never fails because of the website. A release with no user-facing changes is not a failure and sends nothing.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Pro release tag'
+        type: string
+        required: true
+    secrets:
+      NOCOBASE_APP_PRIVATE_KEY:
+        required: true
+      # Only used to report a failure; without it the failure is a warning alone.
+      RELEASE_RESULT_FEISHU_WEBHOOK_URL:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Pro release tag, e.g. release-beta/2026-12-28.1 or release/2026-12-28.1'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  website-changelog:
+    name: Publish the Pro changelog to the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      # The workflow's own ref carries the script; only the changelogs are read from the tagged Pro commit, so a backfill of a tag cut before the script existed works too.
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Create a read token for the Pro repository
+        id: pro_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
+
+      # The Pro commit stays in the runner's temporary directory, and the token only in this step.
+      - name: Render the website entry
+        id: entry
+        if: steps.pro_token.outcome == 'success'
+        continue-on-error: true
+        env:
+          TAG: ${{ inputs.tag }}
+          PRO_TOKEN: ${{ steps.pro_token.outputs.token }}
+        run: |
+          git init --quiet "$RUNNER_TEMP/pro"
+          git -C "$RUNNER_TEMP/pro" fetch --quiet --depth=1 --no-tags \
+            "https://x-access-token:${PRO_TOKEN}@github.com/nocobase/nocobase3-pro.git" \
+            "+refs/tags/${TAG}:refs/tags/${TAG}"
+          node scripts/pro-website-changelog.mjs "$TAG" --root "$RUNNER_TEMP/pro" > "$RUNNER_TEMP/website-entry.md"
+          if [ -s "$RUNNER_TEMP/website-entry.md" ]; then
+            echo "render=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Pro $TAG has no user-facing changes, so the website gets no entry for it"
+          fi
+
+      - name: Create a website token
+        id: website_token
+        if: steps.entry.outputs.render == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: website-v3
+          permission-contents: write
+
+      # The App token stays in this checkout's credentials so the next step can push; this job never pushes elsewhere.
+      - name: Check out the website
+        id: website
+        if: steps.website_token.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/website-v3
+          ref: main
+          path: website-v3
+          fetch-depth: 1
+          token: ${{ steps.website_token.outputs.token }}
+
+      # The open-source release of a joint release pushes its own entry at about the same time. A rejected push starts again from the new main and renders the entry afresh rather than rebasing, because the commit only ever adds this entry's files.
+      - name: Commit the entry to the website
+        id: commit
+        if: steps.website.outcome == 'success'
+        continue-on-error: true
+        working-directory: website-v3
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          git config user.name "nocobase[bot]"
+          git config user.email "179432756+nocobase[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            if [ "$attempt" -gt 1 ]; then
+              sleep $((attempt * 5))
+              git fetch --depth=1 origin main
+              git reset --hard --quiet FETCH_HEAD
+            fi
+            # Every file of the entry the script wrote, the English one first; none when the website has the entry.
+            output=$(node "$GITHUB_WORKSPACE/scripts/pro-website-changelog.mjs" "$TAG" \
+              --root "$RUNNER_TEMP/pro" \
+              --out-dir homepage/content/changelog)
+            if [ -z "$output" ]; then
+              echo "::notice::The website already has the entry for Pro $TAG, which is left alone"
+              exit 0
+            fi
+            mapfile -t files <<< "$output"
+            git add -- "${files[@]}"
+            git commit --quiet -m "chore(changelog): add pro $TAG"
+            if git push origin HEAD:main; then
+              echo "Committed ${files[*]} to nocobase/website-v3."
+              {
+                echo "### Website changelog of Pro"
+                echo
+                echo "Committed the \`${files[0]%.md}\` entry to [nocobase/website-v3](${{ github.server_url }}/nocobase/website-v3/commit/$(git rev-parse HEAD))."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push attempt $attempt was rejected; retrying from the new main."
+          done
+          echo "Could not push to nocobase/website-v3 main after 5 attempts"
+          exit 1
+
+      - name: Report a failed website update
+        id: failed
+        if: >-
+          always() && (failure() || steps.pro_token.outcome == 'failure' || steps.entry.outcome == 'failure'
+          || steps.website_token.outcome == 'failure' || steps.website.outcome == 'failure'
+          || steps.commit.outcome == 'failure')
+        env:
+          TAG: ${{ inputs.tag }}
+          # Each step runs only after the one before it succeeded, so at most one of them failed. STAGE is how the Feishu card names it.
+          STEP: >-
+            ${{ steps.pro_token.outcome == 'failure' && 'Create a read token for the Pro repository'
+            || steps.entry.outcome == 'failure' && 'Render the website entry'
+            || steps.website_token.outcome == 'failure' && 'Create a website token'
+            || steps.website.outcome == 'failure' && 'Check out the website'
+            || steps.commit.outcome == 'failure' && 'Commit the entry to the website'
+            || 'Check out the repository or set up Node.js' }}
+          STAGE: >-
+            ${{ (steps.pro_token.outcome == 'failure' || steps.website_token.outcome == 'failure') && '申请 token'
+            || (steps.website.outcome == 'failure' || steps.commit.outcome == 'failure') && '推送'
+            || '生成' }}
+        run: |
+          {
+            echo "step=$STEP"
+            echo "stage=$STAGE"
+          } >> "$GITHUB_OUTPUT"
+          echo "::warning::The website changelog for Pro $TAG was not published: \"$STEP\" failed. Run V3 Pro Website Changelog with tag $TAG to resend it."
+
+      # Only a failure is reported; a published entry sends nothing.
+      - name: Notify Feishu about the failed website update
+        if: always() && steps.failed.outcome == 'success'
+        continue-on-error: true
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: nocobase/nocobase3-pro
+          TITLE: NocoBase 3 Pro 更新日志未发布到官网
+          STATUS: failure
+          STATUS_TEXT_FAILURE: 需要人工重发
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CONTENT: |
+            版本：`${{ inputs.tag }}`
+            失败环节：**${{ steps.failed.outputs.stage }}**（${{ steps.failed.outputs.step }}）
+
+            Pro 已正常发布，只是官网少了这一次的 Pro 更新。处理后手动运行 V3 Pro Website Changelog，填入这个 tag 即可重发。
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::warning::RELEASE_RESULT_FEISHU_WEBHOOK_URL is not set, so no Feishu notification was sent"
+            exit 0
+          fi
+          ./scripts/feishu-notify.sh

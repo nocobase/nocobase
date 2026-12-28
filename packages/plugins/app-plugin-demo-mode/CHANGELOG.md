@@ -1,5 +1,70 @@
 # @nocobase/app-plugin-demo-mode
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 0760761: The passphrase form that resets the demo data uses the standard fields and says under the field when the passphrase is missing.
+- Updated dependencies [8622a56]
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [832550a]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-plugin-agents@3.0.0-beta.8
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- 6fec74f: Allow demo visitors with the deployment passphrase to reset demo data and automatically sign visitors in on guest pages.
+
+### Patch Changes
+
+- 3aa7d9f: Keep daily demo resets running after application restarts and allow a schedule executor opened for cleanup to start consuming jobs on a later setup call.
+- 65b6632: Hide Sign out in the account menu for visitors Demo Mode signed in automatically; people who signed in themselves keep it. Plugins can hide account menu entries for some viewers with `HideUserMenuItems`.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- Updated dependencies [e9fb740]
+- Updated dependencies [53ea727]
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [3aa7d9f]
+- Updated dependencies [65b6632]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fc4c63a]
+- Updated dependencies [e22982f]
+- Updated dependencies [e9fb740]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-agents@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/jobs@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+
 ## 3.0.0-beta.5
 
 ### Patch Changes

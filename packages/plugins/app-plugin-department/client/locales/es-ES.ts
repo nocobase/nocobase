@@ -46,6 +46,7 @@ const esES: DepartmentClientResource = {
     sort: 'Ordenar',
     sortAscending: 'Asc',
     sortBy: 'Ordenar por',
+    sortDefault: 'Orden predeterminado',
     sortDescending: 'Desc',
   },
   listFeedback: {
@@ -125,6 +126,7 @@ const esES: DepartmentClientResource = {
     people: 'Personas',
     none: 'Sin resultados',
     showAll: 'Mostrar los {{count}}',
+    clear: 'Borrar búsqueda',
   },
   members: {
     listLabel: 'Miembros',
@@ -135,8 +137,6 @@ const esES: DepartmentClientResource = {
       unassigned: 'Sin asignar',
     },
     includeDescendants: 'Incluir subdepartamentos',
-    onlyPerson: 'Mostrando a {{name}}',
-    clearPerson: 'Mostrar a todos',
     leaderTag: 'Responsable',
     disabledTag: 'Deshabilitado',
     concurrentTag: 'Adicional',

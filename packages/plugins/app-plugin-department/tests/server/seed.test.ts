@@ -40,13 +40,12 @@ test('opens a seeded directory with unique headcounts and ordered primary assign
   });
 });
 
+const migrations = {
+  packageName: '@nocobase/app-plugin-department',
+  directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+};
 describeMigration('202612180001_department_directory', {
-  sources: [
-    {
-      packageName: '@nocobase/app-plugin-department',
-      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
-    },
-  ],
+  sources: [migrations],
   up: async ({ connection }) => {
     for (const table of [
       'departments',
@@ -55,6 +54,28 @@ describeMigration('202612180001_department_directory', {
       'departmentScopeEntries',
     ])
       expect(await connection.query.selectFrom(table).exists()).toBe(false);
+  },
+});
+
+describeMigration('202612280001_department_directory_state', {
+  sources: [migrations],
+  up: async ({ connection, expectCollection }) => {
+    const state = expectCollection('departmentDirectoryState');
+    await state.toHaveField('id', {
+      type: 'string',
+      nullable: false,
+      length: 64,
+    });
+    await state.toHaveField('revision', { type: 'bigInt', nullable: false });
+    const rows = await connection
+      .repository('departmentDirectoryState')
+      .findMany();
+    expect(rows.map((r) => [r.id, Number(r.revision)])).toEqual([
+      ['directory', 0],
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('departmentDirectoryState').not.toExist();
   },
 });
 

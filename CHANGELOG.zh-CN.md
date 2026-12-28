@@ -2,6 +2,81 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
+
+### 🎉 新特性
+
+- **[应用基础]** 在 `@nocobase/app-plugin-foundation` 中为社区版新增「版本与支持」系统设置页，提供升级与联系入口，并支持伙伴通过 `NOCOBASE_PARTNER_CODE` 配置推荐码。 ([#12623](https://github.com/nocobase/nocobase/pull/12623))
+
+### 🚀 优化
+
+- **[服务端]** 数据量较大时，登录方式设置、收件箱、智能体用量筛选和审批列表加载更快。 ([#12629](https://github.com/nocobase/nocobase/pull/12629))
+- **[界面]** API 密钥列表和其他设置列表的表头现在与用户列表一致，状态标记更清晰，手机上的 API 密钥以卡片显示。 ([#12630](https://github.com/nocobase/nocobase/pull/12630))
+- **[部门]** 「部门与成员」的搜索在选中结果、刷新或后退后保留，并在搜索结果中标出选中的部门或人员。 ([#12631](https://github.com/nocobase/nocobase/pull/12631))
+- **[配置]** 插件设置的环境变量按默认值的类型读取，开关和数字不再变成文本；演示数据重置时，未填口令会在输入框下方提示。 ([#12639](https://github.com/nocobase/nocobase/pull/12639))
+
+### 🐛 修复
+
+- **[应用模板]** 修复默认模板在隔离 PostgreSQL 库上无法启动质量和性能测试数据的问题，并补齐性能测试页面参数。 ([#12635](https://github.com/nocobase/nocobase/pull/12635))
+- **[配置]** 配置示例的设置接口仅返回提供者地址的协议、主机和端口，避免泄露凭据。 ([#12636](https://github.com/nocobase/nocobase/pull/12636))
+- **[部门]** 在手机上定位「部门与成员」中的成员时，高亮的卡片会完整显示，不再被提示条或搜索结果挡住。 ([#12637](https://github.com/nocobase/nocobase/pull/12637))
+- **[通知]** 修复了 SQL Server 上通知和收件箱插件无法安装或升级的问题。 ([#12638](https://github.com/nocobase/nocobase/pull/12638))
+- **[Agent 运行器]** Runner 现在会重试清理自身拥有的只读目录，遇到无法删除的目录时仍会继续清理其他过期工作目录。 ([#12642](https://github.com/nocobase/nocobase/pull/12642))
+
+## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
+
+### 🎉 新特性
+
+- **[审批]** 审批中心改为列表与详情并排展示，侧边栏按审批流程分组，并支持键盘切换和打印。 ([#12568](https://github.com/nocobase/nocobase/pull/12568))
+- **[认证]**
+  - 在双栏的身份认证设置页集中管理所有登录方式，无需重启即可关闭密码登录，并防止误关最后一种登录方式。 ([#12579](https://github.com/nocobase/nocobase/pull/12579))
+  - 在「身份认证」设置中一键开启两步验证，用户可在「账号与安全」中用身份验证器应用和备用码自行设置。 ([#12587](https://github.com/nocobase/nocobase/pull/12587))
+- **[界面]** 在手机上可以将侧边抽屉和底部面板向其边缘拖动来关闭，从站内信详情后退会回到站内信列表。 ([#12589](https://github.com/nocobase/nocobase/pull/12589))
+- **[配置]** 支持零模板前后端插件配置声明、字段聚合的服务端配置规则、类型安全的客户端配置读取与高层设置接口封装。 ([#12612](https://github.com/nocobase/nocobase/pull/12612))
+- **[部门]** 支持在自定义工作区复用部门页面、统一保存相关目录变更，并改进桌面和移动端的成员与职位操作。 ([#12618](https://github.com/nocobase/nocobase/pull/12618))
+
+### 🚀 优化
+
+- **[审批]**
+  - 审批插件可更新单据、根据节点结果选择分支，并将草稿放入申请人的“待我处理”。 ([#12533](https://github.com/nocobase/nocobase/pull/12533))
+  - “待我处理”现在分开显示待发起和待修改的审批，审批动态会显示插件节点的进展。 ([#12538](https://github.com/nocobase/nocobase/pull/12538))
+  - 插件可通过注册钩子定制审批定义的编辑、试跑检查、启用和删除，无需再继承管理服务。 ([#12567](https://github.com/nocobase/nocobase/pull/12567))
+  - 插件提供的审批节点可以按环境指定人员，用每位用户自己的语言说明结束原因，并在审批动态中保留每一次经过的记录。 ([#12570](https://github.com/nocobase/nocobase/pull/12570))
+  - 需要本人填写并提交的待发起审批改为显示在“我发起的”的“草稿”中，带“待发起”标签并以红字计数，不再混在“已退回”里。 ([#12617](https://github.com/nocobase/nocobase/pull/12617))
+- **[界面]**
+  - 所有表单统一在标签文字右侧显示相同样式的必填星号，并为编码工具的「添加价格」补上必填标记。 ([#12549](https://github.com/nocobase/nocobase/pull/12549))
+  - 缩小手机上系统设置和个人设置的页面标题，并统一各页的标题大小。 ([#12553](https://github.com/nocobase/nocobase/pull/12553))
+  - API 密钥、AI 用量、插件和审批管理的列表不再有单独的白色底块，与其他列表一样和页面背景同色。 ([#12576](https://github.com/nocobase/nocobase/pull/12576))
+  - 用户和运行环境列表现在会明确区分暂无数据、没有匹配结果和加载失败，并在提示下方直接提供「清除筛选」或「重试」。 ([#12577](https://github.com/nocobase/nocobase/pull/12577))
+  - 修改密码、修改显示名称和邀请用户弹窗有未保存内容时，关闭前先询问；保存失败的提示显示在表单上方；审批时间跟随界面语言。 ([#12592](https://github.com/nocobase/nocobase/pull/12592))
+- **[应用模板]** 手机顶栏的收件箱和“更多”图标靠得更近，未读数始终完整显示。 ([#12551](https://github.com/nocobase/nocobase/pull/12551))
+- **[演示模式]**
+  - 演示模式下，自动登录的访客不再在账户菜单中看到“退出登录”。 ([#12552](https://github.com/nocobase/nocobase/pull/12552))
+  - 演示站可以启用口令重置演示数据，访客打开登录、注册等页面时会自动进入应用。 ([#12573](https://github.com/nocobase/nocobase/pull/12573))
+- **[部门]** 部门成员和职位列表支持对全部结果排序，行操作统一收进菜单，已使用的职位会说明不能删除的原因。 ([#12578](https://github.com/nocobase/nocobase/pull/12578))
+- **[客户端]** 减少首屏下载的 JavaScript：邮件、站内信和审批的代码在首次使用时才加载；Agent 用量页先显示数据，再加载图表。 ([#12593](https://github.com/nocobase/nocobase/pull/12593))
+- **[通知]** 在发送记录、投递详情和发送测试的结果中，显示通知投递失败的具体原因和修复方法。 ([#12595](https://github.com/nocobase/nocobase/pull/12595))
+- **[权限]** 简化角色与 API 密钥权限配置界面，采用中性风险提示、真全选复选框和更简洁的操作名称。 ([#12624](https://github.com/nocobase/nocobase/pull/12624))
+
+### 🐛 修复
+
+- **[部门]** 在部门、成员和职位表单中有未保存内容时，按浏览器后退会先询问是否放弃；手机上选择“放弃”后表单会正常关闭。 ([#12482](https://github.com/nocobase/nocobase/pull/12482))
+- **[审批]**
+  - 管理员可在终止审批时跳过出错的钩子，重复决策返回首次结果，删除未使用的审批会清理草稿和附件，校验提示也会指出未知选项。 ([#12531](https://github.com/nocobase/nocobase/pull/12531))
+  - 手机端从审批单据返回时回到列表原来的位置，再返回一次即可离开列表，「更多」菜单的选项不再换行。 ([#12585](https://github.com/nocobase/nocobase/pull/12585))
+- **[界面]**
+  - 系统设置搜索框和邮箱文件夹与侧栏菜单对齐，手机端设置目录页的返回箭头和标题与列表对齐；邮箱中可搜索的下拉框未展开时显示手形，展开后显示输入光标。 ([#12554](https://github.com/nocobase/nocobase/pull/12554))
+  - 邮箱设置加载失败时不再显示为 0 个账号、模板或标签；各设置页的列表现在会区分暂无数据、无匹配结果和加载失败，并提供「清除筛选」或「重试」。 ([#12582](https://github.com/nocobase/nocobase/pull/12582))
+- **[应用托管]** Linux 容器中可回收的文件缓存足以满足内存需求时，应用可以正常启动。 ([#12561](https://github.com/nocobase/nocobase/pull/12561))
+- **[Agent]** 可以在运行环境中清除旧额度记录，让因达到额度阈值而暂停的工具立即恢复接活，阈值保持不变。 ([#12586](https://github.com/nocobase/nocobase/pull/12586))
+- **[应用模板]** 登录页未填写密码时，错误提示显示在输入框下方，不再挤在输入框内。 ([#12590](https://github.com/nocobase/nocobase/pull/12590))
+- **[演示模式]** 应用重启后，演示数据仍会在每天设定的时间自动重置。 ([#12591](https://github.com/nocobase/nocobase/pull/12591))
+- **[通知]** 修复通知投递失败时可能不显示设置页链接的问题，并将等待重试的渠道测试显示为警告，而不是错误。 ([#12597](https://github.com/nocobase/nocobase/pull/12597))
+- **[部署]** 新建应用的 Docker 镜像默认使用 Node.js 24.24.0，新发布的解决方案镜像使用该版本或更高版本。 ([#12606](https://github.com/nocobase/nocobase/pull/12606))
+- **[知识库]** 保存知识库索引设置、重建或重试索引时，如果 `expectedRevision` 格式有误，接口会返回 HTTP 400 并指出该字段。 ([#12622](https://github.com/nocobase/nocobase/pull/12622))
+- **[服务端]** 修复了影响 HTTP 请求、LDAP 登录、邮件处理和 Agent 会话的安全漏洞。 ([#12625](https://github.com/nocobase/nocobase/pull/12625))
+- **[API 密钥]** API 密钥页搜索失败后保留搜索框、筛选和新建按钮；离开身份认证设置时，如有未保存的修改会先询问。 ([#12626](https://github.com/nocobase/nocobase/pull/12626))
+
 ## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
 
 ### 🎉 新特性

@@ -1,5 +1,88 @@
 # @nocobase/app-plugin-approvals
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- 4b3b8b2: Load approval management lists and designer role members in batches as the number of flows and roles grows.
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [cc64f90]
+- Updated dependencies [832550a]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-plugin-notification@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.3
+
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- 0ede83a: Rebuild the approval center as a list beside the selected document. The sidebar folds the approvals of each list under it and shows returned and unread numbers; returned and withdrawn requests move from Waiting for me to Started by me → Returned. Approvers can move through the list with J and K and continue with the next task after a decision. The list's scrollbar floats over its right edge without taking width from the rows. An approval's status stands beside its title, with the current step and waiting time below. Approvals print from a dedicated layout, and copies stay unread until their reader marks them.
+
+  `sidebarMenus` can still turn the center's sidebar off but no longer rearranges its entries. Extensions add lists and footer links with `centerNavItems`, supply their numbers with `TaskBoxProvider.groups`, and replace the print view with `documentPrint`.
+
+- aa69c2c: List the drafts a plugin started for someone under Drafts in Started by me, marked To submit, instead of under Returned. The Drafts tab shows how many of them wait in red before all drafts, and Returned counts returned and withdrawn requests only. `GET /approvalFlows/tasks/groups` reports them as `toSubmit`, and the `includePluginDrafts` parameter of `GET /approvalFlows/documents` is removed.
+- 7b05b06: Let plugin steps keep the people they name in the environment configuration, say why they ended a request in each reader's language, show what every visit of a step came to in Activity, and add a queue of requests without tasks to the approvals list. The simple condition editor also reads and writes `not (field hasAny [...])`.
+- 9d67961: Label requests waiting to be submitted apart from those to revise, let plugin steps show live progress in Activity, use plugin results in the condition editor, save a draft after a required value is cleared, and let a plugin supply the dialog that deletes an approval.
+- 63f2ab6: Allow approval plugins to save validated document changes, branch on typed step results, cancel requests, and send drafts to applicants for submission.
+- ceeebd2: Every settings list now tells an empty list, a search or filter without matches and a failed first load apart, with one centered message on the page instead of an empty table, a zero count or a bordered box. Search and filters give way to the message only when there are no records at all. Clear filters and Retry sit under the message. Create buttons wait until the list has loaded; data rules, job titles, the first department and the first role now offer theirs in the page header.
+
+  Mail settings no longer reports zero accounts, templates, labels or signatures, or offers to connect a first mailbox, when they could not be loaded.
+
+  An application that ejected one of these pages keeps its own copy. The plugin list's `empty` content now replaces the whole list instead of a row inside its frame.
+
+### Patch Changes
+
+- bb5954b: Times and dates in approval flows, items, approval pages, printouts and notification texts now follow the interface language, such as `Dec 23, 08:49 AM` in English, instead of a fixed `12-23 08:49`. A title cut short in the items list shows in full on hover. `formatTime` from `@nocobase/app-plugin-approvals/definition` takes the locale as its second argument, before `now`, and `formatShownValue` takes it as an optional last argument.
+- 0057221: Return to the approval list where it was left on a phone: going back keeps the scroll position and no longer leaves a second copy of the list in the browser history, also after a decision closes the document. The phone's Back gesture no longer dismisses an action while it is being submitted, and the entries of the More menus stay on one line.
+- d90cab6: Let extensions customize approval definitions with `definitionHooks` on the extension registry (`editable`, `writtenFiles`, `review`, `activated` and `removing`) and call the management service's version operations directly. Add `appliesToNode`, `canonical`, `APPROVAL_KEY_PATTERN` and `TestRunStatus` to `/definition` and `branchNames` to `/client/designer`. Subclassing the management service, `removeFlow`, the re-export of `/server/spi` from `/server` and the `/server/spi` names marked `@deprecated` still work and will be removed during the beta.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- fc4c63a: Show the API key, AI usage, plugin and approval management lists on the page background instead of a white panel, as the other lists already are, and give the plugin list's header the same grey background as theirs.
+- e22982f: Download less JavaScript before the first page. The Mail client, the inbox popover's contents and the approval form rules are downloaded when they are first used, and the Agent usage page shows its figures before it downloads the charts, with a retry when they cannot be loaded. The client behind `mailClientToken` and `useMailClient()` keeps its methods but is no longer `instanceof MailClient`.
+- 55b6535: Let approval managers terminate requests after hook failures, replay concurrent decisions once, remove drafts and attachments when deleting unused flows, and clarify unknown configuration errors.
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [1d01ef7]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [958bd4c]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-notification@3.0.0-beta.6
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/lifecycle@3.0.0-beta.3
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

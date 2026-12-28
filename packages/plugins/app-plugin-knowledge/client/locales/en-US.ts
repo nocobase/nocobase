@@ -173,37 +173,45 @@ const enUS = {
             title: 'Read knowledge',
             description:
               'Read the system knowledge and that of the spaces related to them',
-            related: 'Read knowledge (spaces related to them)',
+            related: 'Read (related)',
+            allDescription:
+              'Read knowledge in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
-            all: 'Read knowledge (all)',
+            all: 'Read (all)',
           },
           propose: {
             title: 'Propose knowledge',
             description:
               'Propose a change for someone who may edit to decide; what agents may be given',
-            related: 'Propose knowledge (spaces related to them)',
+            related: 'Propose (related)',
+            allDescription:
+              'Propose changes in any space for an editor to review.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
-            all: 'Propose knowledge (all)',
+            all: 'Propose (all)',
           },
           edit: {
             title: 'Edit knowledge',
             description:
               'Edit, archive and mark verified, and decide proposals; system knowledge needs all',
-            related: 'Edit knowledge (spaces related to them)',
+            related: 'Edit (related)',
+            allDescription:
+              'Edit, archive, verify, and review proposals in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
-            all: 'Edit knowledge (all)',
+            all: 'Edit (all)',
           },
           manage: {
             title: 'Manage knowledge access',
             description:
               'Change who may access each folder and article, and keep access to all of it; system knowledge needs all',
-            related: 'Manage knowledge access (spaces related to them)',
+            related: 'Manage access (related)',
+            allDescription:
+              'Manage access to folders and articles in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
-            all: 'Manage knowledge access (all)',
+            all: 'Manage access (all)',
           },
         },
       },
