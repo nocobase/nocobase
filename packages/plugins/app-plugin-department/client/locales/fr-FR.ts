@@ -128,6 +128,7 @@ const frFR: DepartmentClientResource = {
     people: 'Personnes',
     none: 'Aucun résultat',
     showAll: 'Afficher les {{count}}',
+    clear: 'Effacer la recherche',
   },
   members: {
     listLabel: 'Membres',

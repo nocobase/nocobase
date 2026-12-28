@@ -126,6 +126,7 @@ const esES: DepartmentClientResource = {
     people: 'Personas',
     none: 'Sin resultados',
     showAll: 'Mostrar los {{count}}',
+    clear: 'Borrar búsqueda',
   },
   members: {
     listLabel: 'Miembros',

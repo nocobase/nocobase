@@ -162,7 +162,7 @@ export function MembersView(): ReactElement {
   const searching = Boolean(search.text.trim());
   const searchRef = useRef<HTMLInputElement>(null);
   const clearSearch = () => {
-    applySearch('');
+    search.clear();
     // The button that cleared the search leaves with it.
     searchRef.current?.focus();
   };
@@ -229,7 +229,11 @@ export function MembersView(): ReactElement {
     if (located !== highlight) setLocated(highlight);
   } else if (located?.id !== (list.person ?? undefined))
     setLocated(list.person ? { kind: 'person', id: list.person } : undefined);
-  const listRef = useRowHighlight(located, members.data);
+  const listRef = useRowHighlight(
+    located,
+    // The members can arrive before the tree, while the page still shows its placeholder instead of the list.
+    knownTree || tree.failure ? members.data : undefined,
+  );
   const table = useTableUrlState({
     ...TABLE_URL,
     rowCount:
@@ -538,7 +542,11 @@ export function MembersView(): ReactElement {
   );
 
   const searchBox = (
-    <DirectorySearchBox inputRef={searchRef} inputProps={search.inputProps} />
+    <DirectorySearchBox
+      inputRef={searchRef}
+      inputProps={search.inputProps}
+      onClear={clearSearch}
+    />
   );
   const found = selection.kind === 'person' ? rows[0] : undefined;
   const searchResults = (

@@ -127,6 +127,7 @@ const deDE: DepartmentClientResource = {
     people: 'Personen',
     none: 'Keine Treffer',
     showAll: 'Alle {{count}} anzeigen',
+    clear: 'Suche löschen',
   },
   members: {
     listLabel: 'Mitglieder',

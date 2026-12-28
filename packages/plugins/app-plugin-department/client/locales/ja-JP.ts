@@ -125,6 +125,7 @@ const jaJP: DepartmentClientResource = {
     people: 'メンバー',
     none: '一致する結果はありません',
     showAll: '{{count}}件をすべて表示',
+    clear: '検索をクリア',
   },
   members: {
     listLabel: 'メンバー',

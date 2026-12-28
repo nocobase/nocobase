@@ -127,6 +127,7 @@ const idID: DepartmentClientResource = {
     people: 'Orang',
     none: 'Tidak ada hasil',
     showAll: 'Tampilkan semua {{count}}',
+    clear: 'Hapus pencarian',
   },
   members: {
     listLabel: 'Anggota',

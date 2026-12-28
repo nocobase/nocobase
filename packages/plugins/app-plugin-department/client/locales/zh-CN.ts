@@ -121,6 +121,7 @@ const zhCN: DepartmentClientResource = {
     people: '人员',
     none: '没有匹配项',
     showAll: '查看全部 {{count}} 条',
+    clear: '清空搜索',
   },
   members: {
     listLabel: '成员',

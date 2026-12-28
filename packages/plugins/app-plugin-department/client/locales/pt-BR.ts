@@ -127,6 +127,7 @@ const ptBR: DepartmentClientResource = {
     people: 'Pessoas',
     none: 'Nenhum resultado',
     showAll: 'Mostrar todos os {{count}}',
+    clear: 'Limpar pesquisa',
   },
   members: {
     listLabel: 'Membros',

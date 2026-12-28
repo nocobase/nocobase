@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   SearchIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   memo,
@@ -34,6 +35,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from '../../components/ui/input-group.js';
 import {
@@ -643,9 +645,11 @@ export function DepartmentTreeView({
 export function DirectorySearchBox({
   inputRef,
   inputProps,
+  onClear,
 }: {
   readonly inputRef?: Ref<HTMLInputElement>;
   readonly inputProps: SearchTextInputProps;
+  readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   return (
@@ -658,11 +662,22 @@ export function DirectorySearchBox({
         {...inputProps}
         type='search'
         enterKeyHint='search'
-        // Where a member list panel returns focus when searching on a phone hid the entry that opened it.
-        data-directory-search=''
         placeholder={t('search.placeholder')}
         aria-label={t('search.placeholder')}
+        // The button below clears on every browser, phones included; WebKit's own would be a second one.
+        className='[&::-webkit-search-cancel-button]:appearance-none'
       />
+      {inputProps.value ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('search.clear')}
+            onClick={onClear}
+          >
+            <XIcon />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
     </InputGroup>
   );
 }

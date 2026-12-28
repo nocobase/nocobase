@@ -117,6 +117,7 @@ const ruRU: DepartmentClientResource = {
     people: 'Сотрудники',
     none: 'Ничего не найдено',
     showAll: 'Показать все: {{count}}',
+    clear: 'Очистить поиск',
   },
   members: {
     listLabel: 'Сотрудники',

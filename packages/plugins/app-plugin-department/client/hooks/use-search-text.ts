@@ -29,6 +29,8 @@ export function useSearchText(
 ): {
   readonly text: string;
   readonly inputProps: SearchTextInputProps;
+  /** Empties the box, which applies like deleting its text. */
+  readonly clear: () => void;
   /** Drops text that has not been applied yet, before something else changes the URL. */
   readonly discard: () => void;
 } {
@@ -77,6 +79,10 @@ export function useSearchText(
         setSent(settled);
         onApply(settled);
       },
+    },
+    clear: () => {
+      setText('');
+      setComposing(false);
     },
     discard: () => setText(applied),
   };

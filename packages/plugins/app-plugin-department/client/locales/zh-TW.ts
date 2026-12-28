@@ -121,6 +121,7 @@ const zhTW: DepartmentClientResource = {
     people: '人員',
     none: '沒有匹配項',
     showAll: '查看全部 {{count}} 條',
+    clear: '清除搜尋',
   },
   members: {
     listLabel: '成員',
