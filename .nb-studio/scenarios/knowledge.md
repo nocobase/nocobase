@@ -113,6 +113,11 @@ function: Knowledge spaces and documents
     "permission": true
   },
   {
+    "key": "knowledge.invalid-index-revision",
+    "title": "An administrator submits a malformed revision when saving indexing settings, rebuilding, or retrying",
+    "expected": "Each API request returns HTTP 400 and identifies expectedRevision as the invalid field."
+  },
+  {
     "key": "knowledge.indexing-settings",
     "title": "An administrator changes global knowledge indexing settings",
     "expected": "When indexing is enabled, a manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them; a key also given Manage can.",
