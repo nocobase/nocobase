@@ -65,7 +65,8 @@ class StubAuthProvider extends ServiceProvider {
       middleware: (): MiddlewareHandler => async (context, next) => {
         context.set('authz', {
           identity: { principal: { id: 'admin-1' } },
-          can: async () => true,
+          can: async ({ action }: { action: string }) =>
+            action === 'read' || context.req.header('x-test-role') !== 'reader',
           require: async () => undefined,
         });
         await next();
@@ -311,7 +312,15 @@ describe('app-plugin-config-example zero-template server configuration', () => {
           providers: { name: string; endpoint?: string }[];
         };
       };
-      for (const response of [createdHttp, settings]) {
+      const readerRes = await fixture.request('/example/settings', {
+        headers: { 'x-test-role': 'reader' },
+      });
+      expect(readerRes.status).toBe(200);
+      const reader = (await readerRes.json()) as {
+        data: { canManage: boolean };
+      };
+      expect(reader.data.canManage).toBe(false);
+      for (const response of [createdHttp, settings, reader]) {
         expect(
           credentials.some((value) => JSON.stringify(response).includes(value)),
         ).toBe(false);
