@@ -12,15 +12,6 @@ const PACKAGE = '@nocobase/app-plugin-authentication';
 
 /** System settings › Accounts › Authentication (`/settings/authentication`). */
 export const AUTHENTICATION_SETTINGS_ROUTE_ID: string = `${PACKAGE}:authenticationSettings`;
-/**
- * The former single sign-on guide (`/settings/authentication/sso`), which only leads back to the Authentication page now
- * that providers are added there. The id and the route stay for the time being, for whoever overrides the page.
- */
-export const AUTHENTICATION_SSO_GUIDE_ROUTE_ID: string = `${PACKAGE}:authenticationSsoGuide`;
-/** @deprecated Two-factor authentication is turned on from the Authentication page, so its guide and this route are gone. */
-export const AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID: string = `${PACKAGE}:authenticationTwoFactorGuide`;
-/** The guide to turning on passkeys (`/settings/authentication/passkey`). */
-export const AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID: string = `${PACKAGE}:authenticationPasskeyGuide`;
 /** Personal settings › Account › Account and security (`/me/security`). */
 export const ACCOUNT_SECURITY_ROUTE_ID: string = `${PACKAGE}:accountSecurity`;
 
@@ -39,22 +30,6 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'settings.title' },
       componentLoader: () => import('./pages/authentication-settings-page.js'),
-      children: [
-        {
-          name: 'authenticationSsoGuide',
-          path: 'sso',
-          presentation: { kind: 'child-page' },
-          breadcrumb: { title: 'sso.breadcrumb' },
-          componentLoader: () => import('./pages/sso-guide-page.js'),
-        },
-        {
-          name: 'authenticationPasskeyGuide',
-          path: 'passkey',
-          presentation: { kind: 'child-page' },
-          breadcrumb: { title: 'guide.passkey.title' },
-          componentLoader: () => import('./pages/passkey-guide-page.js'),
-        },
-      ],
     },
   ]);
 

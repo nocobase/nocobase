@@ -1990,7 +1990,7 @@ describe('managing authenticators', () => {
         within(form)
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label')),
-      ).toEqual(['Copy Activate Company directory']);
+      ).toEqual(['Copy Company directory']);
       page.unmount();
 
       types.push({

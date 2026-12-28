@@ -171,6 +171,8 @@ this.release = container.resolve(authenticatorTypesToken).register<AcmeEntry>({
 - For System settings › Authentication, a type declares `label`, `fields` (each with a `path`, `label`, `secret`, `options` and the like, and `validate(value)` to say in the person's language why a typed value cannot be used), `identityFields`, `callbackHints()` for values to register with the provider, and `test()`. Without `fields` its entries are listed but not edited there.
 - For the sign-in page, `build()` also returns `publicSignIn` (`{ label, provider?, mode: 'button' | 'form', inApp? }`). Without it the type has no entry on the sign-in page. It is public: put no secret in it.
 - In the browser, a type may add `icon`, drawn on its sign-in button and in the linked accounts of the Account and security page, `onSignInClick()` for its button (`signIn.social()` otherwise), and `inApp` (`match()` and `signIn()`) to sign in without a click inside the provider's own app. `signInForm`, `accountSecurityPanel` and `settingsForm` are loaders such as `() => import('./sign-in-form.js')`, so each component is fetched only when it is shown. Do not wrap them in `React.lazy()`.
+- `description`, a text or a `{ key, ns, defaultValue }` of a client locale, says under the title of a type there is one of what it is for. `{{link}}` in it becomes a link to Account and security.
+- `onSignInClick()` and the panel throw `AuthenticatorError` from `@nocobase/app-plugin-authentication/client` for a failure only the type can explain, such as a prompt the person closed: `new AuthenticatorError({ key, ns, defaultValue }, { code })`. Its text is shown to the person; the message of any other error never is.
 - `settingsForm` replaces the generated fields on System settings › Authentication, while the page keeps the name, the callback URL, "Test connection" and the save bar. It gets `AuthenticatorSettingsFormProps`: `value` and `onChange` for the settings, `disabled`, and, for a form that needs more, `isCreate`, `readOnly`, `authenticator`, `typeMeta`, `fields`, `secrets` (which are saved, never their values), `problems` by field path, `callbackUrl` and `authBase`. While an authenticator is added (`isCreate`), `callbackUrl` follows the typed name and a form of your own type shows it when the provider needs one; while one is changed, the page already shows the type's `callbackHints` above the form, so do not show it again.
 
 ## Offer a type that is not running yet
@@ -189,6 +191,8 @@ container.resolve(authenticatorPlaceholdersToken).register({
 ```
 
 `title` and `activationPrompt` are text or a `{ key, ns, defaultValue }` of a client locale, and `icon` is optional. Give `activation`, a loader of a component that gets `{ type }`, instead of `activationPrompt` to show something else than a line to copy. Once the server runs the type, its settings form takes the place of the placeholder. `register()` returns a function that removes it.
+
+`passkeyPlaceholder`, from the same entry, is the placeholder of `@nocobase/app-plugin-auth-passkey`; the template registers it in `client/service-provider.ts`.
 
 ## Provide a type from the application
 
@@ -271,7 +275,7 @@ Then add the entry, for example `acme: { type: 'acme-oauth', signUp: 'create' }`
 - Better Auth stores the tokens `getToken()` returns as the person's own and lets them read them. Never return a token that belongs to the application or the organization; pass what `getUserInfo()` needs in `raw`.
 - The type is configured in code, `config.yml` or the environment. To let the configuration store and the settings change its entries, provide it from a plugin, which declares the fields.
 
-Feishu, DingTalk and WeCom need such a type. The guide under System settings › Authentication › Single sign-on (OIDC) › How to enable writes the whole provider for each of them:
+Feishu, DingTalk and WeCom need such a type. Write the provider as above, with these differences:
 
 | Platform | What differs from `oidc`                                                                                                                                                                                | Account id |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |

@@ -110,6 +110,11 @@ export interface ClientAuthenticatorType<
   /** The same `type` the server registers. */
   readonly type: string;
   readonly title?: SignInMethodText;
+  /**
+   * What the type does, below its name in the settings; `{{link}}` in the text becomes a link to Account and security,
+   * where each person manages their part of it. The type's name unless set.
+   */
+  readonly description?: SignInMethodText;
   /** A small inline SVG, drawn at once so that the sign-in button does not flicker. */
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /**
@@ -130,6 +135,21 @@ export interface ClientAuthenticatorType<
   readonly accountSecurityPanel?: LazyComponentLoader<AccountSecurityPanelProps>;
   /** Replaces the type's generated settings form. */
   readonly settingsForm?: LazyComponentLoader<AuthenticatorSettingsFormProps>;
+}
+
+/**
+ * Why something an authenticator type does in the browser failed, in the type's own words. Thrown from `onSignInClick`
+ * or `inApp.signIn`, the sign-in page shows it; `useAuthenticationErrorResolver()` resolves it like any other error.
+ */
+export class AuthenticatorError extends Error {
+  public override readonly name: string = 'AuthenticatorError';
+
+  public constructor(
+    public readonly text: SignInMethodText,
+    public readonly code?: string,
+  ) {
+    super(text.defaultValue);
+  }
 }
 
 /** An authenticator type the application could offer once somebody activates it. */

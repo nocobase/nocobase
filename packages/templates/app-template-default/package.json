@@ -32,6 +32,7 @@
     "@nocobase/app-cli-client": "workspace:*",
     "@nocobase/app-client": "workspace:*",
     "@nocobase/app-plugin-approvals": "workspace:*",
+    "@nocobase/app-plugin-auth-passkey": "workspace:*",
     "@nocobase/app-plugin-knowledge": "workspace:*",
     "@nocobase/app-plugin-mail": "workspace:*",
     "@nocobase/app-plugin-table-views": "workspace:*",

@@ -85,7 +85,8 @@ The registered plugins add these three. Keep any other client plugin or option t
    - `username()`, `apiKey()`, `deviceAuthorization()` and `bearer()` move when they use only the options shown above. Keep in code an entry with another option, a callback or a schema, such as a `validateClient` that is not a plain list, or an `apiKey([...])` with several configurations.
    - A provider in `socialProviders` with only a client id and secret becomes `type: social`, with `provider` set to its former key.
    - A `genericOAuth()` provider without callbacks (`getUserInfo`, `mapProfileToUser`) becomes `type: oidc`. **Name the entry exactly as the former `providerId`**: the name is stored in the `account` table and is part of the callback URL, so another name detaches every linked account. A name holds up to 32 lowercase letters, digits and hyphens and starts with a letter; keep a provider whose `providerId` does not fit in code.
-   - `ldap(runtime)`, `passkey()`, `organization()` and every other plugin stay in `plugins`.
+   - `ldap(runtime)`, `organization()` and every other plugin stay in `plugins`.
+   - `passkey()` stays, or moves as [Passkeys](#passkeys) describes.
    - `twoFactor()` stays, or moves as [Two-factor authentication](#two-factor-authentication) describes.
      Moving `apiKey()` also applies the key rules to Better Auth's own `POST /api/auth/api-key/create`, which skipped them for a plugin built in `server/config/auth.ts`: with `apiKeys.allowSameAsMe` off, the default, it answers `403` `SAME_AS_ME_DISABLED`. A project whose code calls that endpoint creates a key with permissions through `POST /api/apiKeys` instead, or turns the rule on. Keys that exist keep working.
 3. Remove each moved entry from `plugins` or `socialProviders`. An entry left in both places stays controlled by code, and turning the authenticator off then has no effect.
@@ -175,6 +176,21 @@ TARGET's authentication plugin brings two-factor authentication, with a migratio
 
 A project that built two-factor authentication itself, from the former guide at `/settings/authentication/two-factor`, keeps working: `twoFactor()` in `plugins` wins over the authenticator, and the migration keeps an existing `twoFactor` table and its rows, in a rollback too, and only adds the columns it lacks: `verified`, `failedVerificationCount` and `lockedUntil`. Never delete the project's own migration. To move over, remove `twoFactor()`, `twoFactorClient()` and the project's own sign-in step and account section, and turn the authenticator on; the people enrolled stay enrolled. That guide, its `authenticationTwoFactorGuide` ejectable unit and its texts are gone: a project that ejected the page removes it with its registration.
 
+## Passkeys
+
+TARGET preinstalls `@nocobase/app-plugin-auth-passkey` in `devDependencies` without registering it, and its `client/service-provider.ts` registers `passkeyPlaceholder`, so that `+` in System settings › Authentication shows the command that registers the plugin. Merge both; do not register the plugin unless the project asks for passkeys. When it does, `pnpm nocobase plugin register auth-passkey` is enough, and the plugin's `nocobase-app-plugin-auth-passkey` Skill covers the settings.
+
+A project that built passkeys itself, from the former guide at `/settings/authentication/passkey`, keeps working without the plugin. To move over, register the plugin, remove `passkey()`, `passkeyClient()`, the project's own sign-in button and account section, and add the authenticator with the same `rpID`; another one makes every registered passkey unusable. The plugin's migration keeps the project's `passkey` table and its rows, in a rollback too. The plugin reads the former guide's columns, with `credentialID` stored as `credentialId`; a table of another shape needs a new migration first. Never delete the project's own migration.
+
+## The former guide pages
+
+The single sign-on, two-factor and passkey guides under `/settings/authentication/` are gone, with `AUTHENTICATION_SSO_GUIDE_ROUTE_ID`, `AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`, `AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`, the `authenticationSsoGuide` and `authenticationPasskeyGuide` ejectable units, and the `client/page-parts/sso-guide-page` and `client/page-parts/method-guide-page` entries. Search the project for these names and for `/settings/authentication/sso`, `/two-factor` and `/passkey`:
+
+- A project that ejected a guide removes the page with its route registration, or keeps it with its own copy of the content it imported.
+- A `routeComponentOverrides` entry for one of the route ids goes away.
+- A replaced or ejected Authentication page no longer needs `<Outlet />`.
+- `GET /api/authentication/settings` no longer returns `guide` or `configNote` with a method. Remove what reads them.
+
 ## Linked accounts
 
 Accounts of an authenticator are matched by the provider's own id. Signed out, a person whose provider account has the email of an existing user is no longer merged into that user: the sign-in is refused and says to link the account in Account and security first, where linking works whatever the email. Accounts linked before the upgrade keep signing in. A provider configured in code keeps the project's `account.accountLinking`, so a project that relies on merging by verified email keeps that provider in code.
@@ -191,6 +207,7 @@ An OIDC authenticator reads the account id from `sub`. Changing its issuer, clie
 - [ ] `pnpm nocobase config set auth.authenticators.device.enabled=false --target store` turns the device sign-in off without a restart, and `config unset` restores it.
 - [ ] With the hooks, an OIDC or social authenticator added in System settings › Authentication appears on the sign-in page after a reload, signs in, and goes away once it is turned off. The settings page lists it under "Sign-in page contents".
 - [ ] With two-factor authentication turned on, a person sets it up on Account and security, and their next sign-in with the password asks for the code. A person without it signs in as before.
+- [ ] `+` in System settings › Authentication offers Passkey and shows the registration command, or the settings form once the plugin is registered.
 - [ ] The password form still shows while `GET /api/authentication/signIn` fails.
 - [ ] The log names no authenticator that could not be used.
 

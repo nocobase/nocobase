@@ -505,7 +505,6 @@ export async function collectAuthenticationSettings(
       providers: oidcProviders.map((provider) => provider.id),
       ...incompleteProviders(oidcProviders),
       ...codeProviders(oidcProviders, input.authenticators?.managedProviderIds),
-      guide: 'sso',
     },
     {
       id: 'social',
@@ -534,7 +533,6 @@ export async function collectAuthenticationSettings(
         socialProviders,
         input.authenticators?.managedProviderIds,
       ),
-      guide: 'social',
     },
     {
       id: 'twoFactor',
@@ -561,13 +559,16 @@ export async function collectAuthenticationSettings(
         'passkey.description',
         'Sign in with a fingerprint, face or security key',
       ),
-      config: 'passkey()',
-      configNote: text('migration', 'Database migration'),
-      status: plugin('passkey') ? 'enabled' : 'notConfigured',
+      config: pluginConfig('passkey', 'passkey'),
+      status: statusWith(
+        plugin('passkey') ? 'enabled' : 'notConfigured',
+        authenticatorsOf('passkey'),
+      ),
+      ...editedAuthenticator(authenticatorOf('passkey')),
+      ...failedAuthenticators(authenticatorsOf('passkey')),
       ...(plugin('passkey') ? { origin: pluginOrigin('passkey') } : {}),
       signInEntry: true,
       providers: [],
-      guide: 'passkey',
     },
   ];
 

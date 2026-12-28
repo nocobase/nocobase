@@ -464,6 +464,19 @@ test('approval migrations select the server databases without selecting client c
   assert.deepEqual(selectPackageSuites([plugin + 'client/index.ts']), []);
 });
 
+test('passkey migrations select the server databases without selecting client changes', () => {
+  const plugin = 'packages/plugins/app-plugin-auth-passkey/';
+  assert.deepEqual(
+    selectPackageSuites([plugin + 'database/migrations/create.ts']),
+    ['postgres', 'mysql', 'oracle', 'mssql'].map((dialect) => ({
+      dialect,
+      filter: '@nocobase/app-plugin-auth-passkey',
+      tests: 'tests/migration.test.ts',
+    })),
+  );
+  assert.deepEqual(selectPackageSuites([plugin + 'client/index.ts']), []);
+});
+
 const serverBackups = ['postgres', 'mysql'].map((dialect) => ({
   dialect,
   filter: '@nocobase/backup',

@@ -39,6 +39,16 @@ export const packageSuites = [
     filter: '@nocobase/app-plugin-approvals',
     tests: ['tests/database/migrations.test.ts'],
   })),
+  ...['postgres', 'mysql', 'oracle', 'mssql'].map((dialect) => ({
+    // A credential ID is longer than some dialects index, and its counter does not fit a signed integer column.
+    paths: [
+      'packages/plugins/app-plugin-auth-passkey/database/',
+      'packages/plugins/app-plugin-auth-passkey/tests/migration.test.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-auth-passkey',
+    tests: ['tests/migration.test.ts'],
+  })),
   ...['postgres', 'mysql'].map((dialect) => ({
     paths: ['packages/libs/backup/'],
     dialect,
