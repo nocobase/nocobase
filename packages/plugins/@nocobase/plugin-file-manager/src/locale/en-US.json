@@ -15,6 +15,7 @@
   "Endpoint": "Endpoint",
   "Extension name": "Extension name",
   "File collection": "File collection",
+  "File collections do not support this action.": "File collections do not support this action.",
   "File manager": "File manager",
   "Renaming": "Renaming",
   "Keep original filename (will be overwrite if filename is existed)": "Keep original filename (will be overwrite if filename is existed)",

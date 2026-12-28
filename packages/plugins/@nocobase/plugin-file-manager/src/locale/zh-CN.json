@@ -16,6 +16,7 @@
   "Endpoint": "接入点",
   "Extension name": "扩展名",
   "File collection": "文件数据表",
+  "File collections do not support this action.": "文件表不支持此操作。",
   "File manager": "文件管理器",
   "File name": "文件名",
   "File pre-process parameters": "文件预处理参数",
