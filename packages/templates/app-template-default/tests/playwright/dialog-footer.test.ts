@@ -50,7 +50,15 @@ async function geometry(page: Page) {
 }
 
 async function checkGeometry(page: Page) {
-  await expect(page.getByTestId('cancel')).toBeVisible();
+  const cancelButton = page.getByTestId('cancel');
+  await expect(cancelButton).toBeVisible();
+  // Two samples can agree while the opening animation is still at its initial scale.
+  await cancelButton.evaluate(async (button) => {
+    const panel = button.closest('[role=dialog], [role=alertdialog]')!;
+    await Promise.all(
+      panel.getAnimations().map((animation) => animation.finished),
+    );
+  });
   let previous = '';
   await expect
     .poll(
