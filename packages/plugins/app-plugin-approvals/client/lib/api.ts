@@ -285,11 +285,14 @@ export function approvalApi(client: ApiClient): ApprovalApi {
         path: 'approvalFlows/documents',
         query: { pageSize: 20, ...query },
       }),
-    document: (documentId, locale) =>
+    document: (documentId, locale, taskId) =>
       data(
         client.request<{ data: ApprovalDocument }>({
           path: documentPath(documentId),
-          ...(locale ? { query: { locale } } : {}),
+          query: {
+            ...(locale ? { locale } : {}),
+            ...(taskId ? { taskId } : {}),
+          },
         }),
       ),
     events: (documentId, pageToken, locale) =>
