@@ -173,38 +173,37 @@ const viVN: LocaleResource<typeof enUS> = {
             title: 'Đọc kiến thức',
             description:
               'Đọc kiến thức hệ thống và kiến thức của các không gian liên quan đến mình',
-            related: 'Đọc kiến thức (không gian liên quan đến mình)',
+            related: 'Đọc (liên quan)',
             relatedLabel: 'Không gian liên quan đến tôi',
             relatedHint: 'Ứng dụng quyết định không gian nào liên quan đến ai',
-            all: 'Đọc kiến thức (tất cả)',
+            all: 'Đọc (tất cả)',
           },
           propose: {
             title: 'Đề xuất kiến thức',
             description:
               'Đề xuất thay đổi để người có quyền chỉnh sửa quyết định; đây là quyền cao nhất có thể cấp cho tác nhân',
-            related: 'Đề xuất kiến thức (không gian liên quan đến mình)',
+            related: 'Đề xuất (liên quan)',
             relatedLabel: 'Không gian liên quan đến tôi',
             relatedHint: 'Ứng dụng quyết định không gian nào liên quan đến ai',
-            all: 'Đề xuất kiến thức (tất cả)',
+            all: 'Đề xuất (tất cả)',
           },
           edit: {
             title: 'Chỉnh sửa kiến thức',
             description:
               'Chỉnh sửa, lưu trữ, đánh dấu đã xác minh và quyết định đề xuất; kiến thức hệ thống cần quyền “tất cả”',
-            related: 'Chỉnh sửa kiến thức (không gian liên quan đến mình)',
+            related: 'Chỉnh sửa (liên quan)',
             relatedLabel: 'Không gian liên quan đến tôi',
             relatedHint: 'Ứng dụng quyết định không gian nào liên quan đến ai',
-            all: 'Chỉnh sửa kiến thức (tất cả)',
+            all: 'Chỉnh sửa (tất cả)',
           },
           manage: {
             title: 'Quản lý truy cập kiến thức',
             description:
               'Thay đổi người được truy cập từng thư mục và bài viết, đồng thời luôn giữ quyền truy cập tất cả; kiến thức hệ thống cần quyền “tất cả”',
-            related:
-              'Quản lý truy cập kiến thức (không gian liên quan đến mình)',
+            related: 'Quản lý truy cập (liên quan)',
             relatedLabel: 'Không gian liên quan đến tôi',
             relatedHint: 'Ứng dụng quyết định không gian nào liên quan đến ai',
-            all: 'Quản lý truy cập kiến thức (tất cả)',
+            all: 'Quản lý truy cập (tất cả)',
           },
         },
       },

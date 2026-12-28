@@ -12,10 +12,14 @@ const ruRU: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API-ключи',
     personalApiKeys: 'Личные API-ключи',
-    read: 'Просмотр системных ключей, ключей участников и правил',
-    manage:
+    read: 'Просмотр ключей',
+    readDescription: 'Просмотр системных ключей, ключей участников и правил',
+    manage: 'Управление ключами',
+    manageDescription:
       'Управление системными ключами, отзыв ключей участников и изменение правил',
-    create: 'Создание личных API-ключей',
+    create: 'Создание личных ключей',
+    createDescription:
+      'Позволяет участникам создавать собственные личные API-ключи',
   },
   templates: {
     readOnly: 'Только чтение',

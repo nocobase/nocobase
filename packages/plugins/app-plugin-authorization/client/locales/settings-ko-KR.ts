@@ -491,7 +491,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '사용자를 삭제하면 계정이 영구적으로 삭제되어 더 이상 로그인할 수 없으며 되돌릴 수 없습니다. 신뢰할 수 있는 관리자에게만 부여하세요.',
   },
   reviewAndSave: '검토 후 저장',
-  unsavedRisky: '저장하지 않은 변경 사항 · 고위험 권한 포함',
+  unsavedRisky: '저장하지 않은 변경 사항 (고위험 권한 포함)',
   review: {
     extensionRisky: '고위험: {{count}}',
     title: '변경 사항 검토',
@@ -601,7 +601,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}의 모든 기능',
     selectGroup: '{{group}}의 모든 기능',
     selectAll: '모든 기능',
-    quickAllHint: '주의 기능과 고위험 기능을 제외한 모든 기능을 켭니다',
+    quickAllHint: '설정 가능한 모든 기능을 켜거나 끕니다',
     sameAsViewShort: '보기와 동일',
     objectsHint:
       '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따르며 보기 범위가 바뀌면 함께 바뀝니다.',
@@ -622,6 +622,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: '끄기',
     confirmDisableTitle: '관련 기능도 함께 끄시겠습니까?',
     confirmRisky: '“{{action}}” 기능은 위험도가 높습니다.',
+    confirmRiskyMany: '고위험 기능 {{count}}개를 함께 켭니다: {{actions}}.',
     confirmRiskyTitle: '고위험 기능을 켜시겠습니까?',
     confirmRiskyAction: '켜기',
     dismiss: '닫기',
@@ -661,6 +662,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: '이 역할에 표시되는 시스템 설정: {{pages}}.',
     settingsNoneVisible:
       '이 역할에는 시스템 설정 페이지가 표시되지 않습니다. 표시하려면 “페이지 열기”를 켜세요.',
+    settingsPagesOpen: '{{visible}} / {{total}}개 페이지 열림',
     publicPage: '모든 사용자',
     searchPages: '페이지 검색',
     onlyChecked: '선택한 항목만',

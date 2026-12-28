@@ -455,7 +455,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '刪除使用者會永久移除其帳號，對方將無法再登入，且無法復原。請只授予可信任的管理員。',
   },
   reviewAndSave: '檢查並儲存',
-  unsavedRisky: '有未儲存的變更 · 含高風險權限',
+  unsavedRisky: '有未儲存的變更（含高風險權限）',
   review: {
     extensionRisky: '高風險：{{count}}',
     title: '檢查變更',
@@ -564,7 +564,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}} 的所有操作',
     selectGroup: '{{group}} 中的所有操作',
     selectAll: '所有操作',
-    quickAllHint: '開啟除敏感和高風險以外的所有操作',
+    quickAllHint: '全選或取消全選所有可設定操作',
     sameAsViewShort: '同檢視',
     objectsHint:
       '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍，並隨之變化。',
@@ -583,6 +583,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: '關閉',
     confirmDisableTitle: '也要關閉這些操作嗎？',
     confirmRisky: '「{{action}}」是高風險操作。',
+    confirmRiskyMany: '此操作將同時開啟 {{count}} 項高風險操作：{{actions}}。',
     confirmRiskyTitle: '要開啟高風險操作嗎？',
     confirmRiskyAction: '開啟',
     dismiss: '關閉訊息',
@@ -618,6 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: '此角色在系統設定中看得到：{{pages}}。',
     settingsNoneVisible:
       '此角色看不到任何系統設定頁面。開啟「進入頁面」即可顯示。',
+    settingsPagesOpen: '已開放 {{visible}} / {{total}} 頁',
     publicPage: '所有人',
     searchPages: '搜尋頁面',
     onlyChecked: '只顯示已勾選',

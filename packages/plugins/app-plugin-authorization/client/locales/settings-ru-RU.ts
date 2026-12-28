@@ -496,7 +496,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Учётные записи удаляются навсегда: эти пользователи больше не смогут войти, и отменить это нельзя. Предоставляйте это право только доверенным администраторам.',
   },
   reviewAndSave: 'Проверить и сохранить',
-  unsavedRisky: 'Есть несохранённые изменения · с правами высокого риска',
+  unsavedRisky: 'Есть несохранённые изменения (с правами высокого риска)',
   review: {
     extensionRisky: 'Высокий риск: {{count}}',
     title: 'Проверка изменений',
@@ -614,8 +614,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Все действия: {{object}}',
     selectGroup: 'Все действия в группе «{{group}}»',
     selectAll: 'Все действия',
-    quickAllHint:
-      'Включает все действия, кроме действий повышенного и высокого риска',
+    quickAllHint: 'Включает или отключает все настраиваемые действия',
     sameAsViewShort: 'Как просмотр',
     objectsHint:
       'Вместе со страницей отмечаются действия по умолчанию, которые можно включить автоматически. Изменения прав вступят в силу только после сохранения. Нажмите на метку, чтобы настроить область данных. Пунктирная рамка означает, что область та же, что у просмотра, и меняется вместе с ней.',
@@ -640,6 +639,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Отключить',
     confirmDisableTitle: 'Отключить и эти действия?',
     confirmRisky: '«{{action}}» — действие высокого риска.',
+    confirmRiskyMany:
+      'Будет включено {{count}} действий высокого риска: {{actions}}.',
     confirmRiskyTitle: 'Включить действие высокого риска?',
     confirmRiskyAction: 'Включить',
     dismiss: 'Скрыть',
@@ -698,6 +699,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Страницы, которые эта роль видит в настройках системы: {{pages}}.',
     settingsNoneVisible:
       'Эта роль не видит страниц в настройках системы. Чтобы открыть страницу, включите «Доступ».',
+    settingsPagesOpen: 'Открыто {{visible}} / {{total}} стр.',
     publicPage: 'Доступна всем',
     searchPages: 'Поиск страниц',
     onlyChecked: 'Только отмеченные',

@@ -482,7 +482,7 @@ const settings = {
       'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
-  unsavedRisky: 'Unsaved changes · includes high-risk permissions',
+  unsavedRisky: 'Unsaved changes (includes high-risk permissions)',
   review: {
     extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
@@ -592,8 +592,7 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint:
-      'Turns on every operation except sensitive and high-risk ones',
+    quickAllHint: 'Turns on or off all configurable operations',
     sameAsViewShort: 'Same as view',
     objectsHint:
       'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
@@ -614,6 +613,8 @@ const settings = {
     confirm: 'Turn off',
     confirmDisableTitle: 'Turn these off too?',
     confirmRisky: '“{{action}}” is a high-risk operation.',
+    confirmRiskyMany:
+      'This turns on {{count}} high-risk operations: {{actions}}.',
     confirmRiskyTitle: 'Turn on a high-risk operation?',
     confirmRiskyAction: 'Turn on',
     dismiss: 'Dismiss',
@@ -653,6 +654,7 @@ const settings = {
     settingsVisible: 'This role sees in System settings: {{pages}}.',
     settingsNoneVisible:
       'This role sees no System settings pages. Turn on Enter page to show one.',
+    settingsPagesOpen: '{{visible}} / {{total}} pages open',
     publicPage: 'Everyone',
     searchPages: 'Search pages',
     onlyChecked: 'Only checked',

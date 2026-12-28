@@ -31,6 +31,13 @@ describe('the businesses on the authorization plugin', () => {
       expect(
         type.items?.get('kb.knowledge')?.actions.map((a) => a.name),
       ).toEqual(expect.arrayContaining(['read.related', 'read.all']));
+      expect(
+        authz.resources.get('kb.knowledge')?.actions['read.related'],
+      ).toMatchObject({
+        description: expect.objectContaining({
+          key: 'access.businesses.knowledge.actions.read.description',
+        }),
+      });
     } finally {
       await testDatabase.destroy();
     }

@@ -499,7 +499,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   reviewAndSave: 'Tinjau dan simpan',
   unsavedRisky:
-    'Ada perubahan yang belum disimpan · termasuk izin berisiko tinggi',
+    'Ada perubahan yang belum disimpan (termasuk izin berisiko tinggi)',
   review: {
     extensionRisky: 'Risiko tinggi: {{count}}',
     title: 'Tinjau perubahan',
@@ -610,8 +610,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Semua tindakan pada {{object}}',
     selectGroup: 'Semua tindakan di {{group}}',
     selectAll: 'Semua tindakan',
-    quickAllHint:
-      'Mengaktifkan semua tindakan, kecuali yang sensitif dan berisiko tinggi',
+    quickAllHint: 'Aktifkan atau nonaktifkan semua tindakan yang dapat diatur',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
       'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat” dan ikut berubah bersamanya.',
@@ -632,6 +631,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Nonaktifkan',
     confirmDisableTitle: 'Nonaktifkan yang ini juga?',
     confirmRisky: '“{{action}}” adalah tindakan berisiko tinggi.',
+    confirmRiskyMany:
+      'Ini mengaktifkan {{count}} tindakan berisiko tinggi: {{actions}}.',
     confirmRiskyTitle: 'Aktifkan tindakan berisiko tinggi?',
     confirmRiskyAction: 'Aktifkan',
     dismiss: 'Tutup',
@@ -672,6 +673,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Halaman Pengaturan sistem yang terlihat oleh peran ini: {{pages}}.',
     settingsNoneVisible:
       'Peran ini tidak melihat halaman Pengaturan sistem apa pun. Aktifkan “Buka halaman” untuk menampilkannya.',
+    settingsPagesOpen: '{{visible}} / {{total}} halaman terbuka',
     publicPage: 'Semua orang',
     searchPages: 'Cari halaman',
     onlyChecked: 'Hanya yang dicentang',

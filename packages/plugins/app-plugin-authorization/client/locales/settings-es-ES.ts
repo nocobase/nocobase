@@ -505,7 +505,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Eliminar usuarios borra sus cuentas para siempre: ya no podrán iniciar sesión y no se puede deshacer. Concédelo solo a administradores de confianza.',
   },
   reviewAndSave: 'Revisar y guardar',
-  unsavedRisky: 'Cambios sin guardar · incluye permisos de alto riesgo',
+  unsavedRisky: 'Cambios sin guardar (incluye permisos de alto riesgo)',
   review: {
     extensionRisky: 'Alto riesgo: {{count}}',
     title: 'Revisar los cambios',
@@ -619,8 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Todas las acciones de {{object}}',
     selectGroup: 'Todas las acciones en {{group}}',
     selectAll: 'Todas las acciones',
-    quickAllHint:
-      'Activa todas las acciones, salvo las sensibles y las de alto riesgo',
+    quickAllHint: 'Activa o desactiva todas las acciones configurables',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
       'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver» y cambian con él.',
@@ -643,6 +642,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Desactivar',
     confirmDisableTitle: '¿Desactivar también estas acciones?',
     confirmRisky: '«{{action}}» es una acción de alto riesgo.',
+    confirmRiskyMany:
+      'Esto activa {{count}} acciones de alto riesgo: {{actions}}.',
     confirmRiskyTitle: '¿Activar una acción de alto riesgo?',
     confirmRiskyAction: 'Activar',
     dismiss: 'Cerrar',
@@ -693,6 +694,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Páginas que ve este rol en Configuración del sistema: {{pages}}.',
     settingsNoneVisible:
       'Este rol no ve ninguna página en Configuración del sistema. Activa «Abrir página» para mostrar una.',
+    settingsPagesOpen: '{{visible}} / {{total}} páginas abiertas',
     publicPage: 'Todos',
     searchPages: 'Buscar páginas',
     onlyChecked: 'Solo marcadas',

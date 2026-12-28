@@ -12,9 +12,12 @@ const zhCN: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API 密钥',
     personalApiKeys: '个人 API 密钥',
-    read: '查看系统密钥、成员密钥和密钥规则',
-    manage: '管理系统密钥、撤销成员密钥和修改规则',
-    create: '创建个人 API 密钥',
+    read: '查看密钥',
+    readDescription: '查看系统密钥、成员密钥和密钥规则',
+    manage: '管理密钥',
+    manageDescription: '管理系统密钥、撤销成员密钥和修改规则',
+    create: '创建个人密钥',
+    createDescription: '允许成员创建自己的个人 API 密钥',
   },
   templates: {
     readOnly: '只读',

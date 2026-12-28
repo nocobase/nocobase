@@ -24,19 +24,25 @@ const pagesJaJP: MailPagesResource = {
       description: 'メンバーの同期済みメール（未送信の下書きを除く）',
       actions: {
         view: '表示',
-        process: '処理（既読・未読、スター、アーカイブ、API での移動・削除）',
+        process: '処理',
+        processDescription:
+          '既読や未読、スター、アーカイブ、API での移動や削除',
       },
     },
     settings: {
       title: 'メールボックス',
       actions: {
         read: '表示',
-        manage: '管理（メンバーの同期と送信の再試行・キャンセル）',
+        manage: '管理',
+        manageDescription: 'メンバーの同期と送信の再試行、キャンセル',
       },
     },
     configuration: {
       title: 'メールボックス設定',
-      actions: { manage: 'プロバイダーと動作設定の変更' },
+      actions: {
+        manage: '設定の変更',
+        manageDescription: 'プロバイダーと動作設定の変更',
+      },
     },
   },
   pages: {

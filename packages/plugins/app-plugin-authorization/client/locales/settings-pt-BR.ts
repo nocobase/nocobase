@@ -501,7 +501,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Excluir usuários remove as contas para sempre: eles não poderão mais entrar, e isso não pode ser desfeito. Conceda somente a administradores de confiança.',
   },
   reviewAndSave: 'Revisar e salvar',
-  unsavedRisky: 'Alterações não salvas · inclui permissões de alto risco',
+  unsavedRisky: 'Alterações não salvas (inclui permissões de alto risco)',
   review: {
     extensionRisky: 'Alto risco: {{count}}',
     title: 'Revisar alterações',
@@ -617,8 +617,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Todas as ações de {{object}}',
     selectGroup: 'Todas as ações em {{group}}',
     selectAll: 'Todas as ações',
-    quickAllHint:
-      'Ativa todas as ações, exceto as sensíveis e as de alto risco',
+    quickAllHint: 'Ativa ou desativa todas as ações configuráveis',
     sameAsViewShort: 'Igual a “Ver”',
     objectsHint:
       'Marcar uma página também marca as ações padrão que podem ser ativadas automaticamente. As alterações de permissões só valem depois de salvas. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver” e muda com ele.',
@@ -641,6 +640,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Desativar',
     confirmDisableTitle: 'Desativar estas ações também?',
     confirmRisky: '“{{action}}” é uma ação de alto risco.',
+    confirmRiskyMany: 'Isso ativa {{count}} ações de alto risco: {{actions}}.',
     confirmRiskyTitle: 'Ativar uma ação de alto risco?',
     confirmRiskyAction: 'Ativar',
     dismiss: 'Dispensar',
@@ -690,6 +690,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Páginas que este papel vê em Configurações do sistema: {{pages}}.',
     settingsNoneVisible:
       'Este papel não vê nenhuma página em Configurações do sistema. Ative “Abrir página” para mostrar uma.',
+    settingsPagesOpen: '{{visible}} / {{total}} páginas abertas',
     publicPage: 'Todos',
     searchPages: 'Pesquisar páginas',
     onlyChecked: 'Somente marcadas',

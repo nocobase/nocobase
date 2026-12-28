@@ -175,41 +175,41 @@ const koKR: LocaleResource<typeof enUS> = {
             title: '지식 베이스 보기',
             description:
               '시스템 지식 베이스와 본인과 관련된 공간의 문서를 볼 수 있습니다',
-            related: '지식 베이스 보기(관련된 공간)',
+            related: '보기(관련 공간)',
             relatedLabel: '나와 관련된 공간',
             relatedHint:
               '누가 어떤 공간과 관련되는지는 애플리케이션이 결정합니다',
-            all: '지식 베이스 보기(전체)',
+            all: '보기(전체)',
           },
           propose: {
             title: '변경 제안',
             description:
               '편집 권한이 있는 사람이 결정할 변경안을 제안합니다. 에이전트에게도 부여할 수 있습니다',
-            related: '변경 제안(관련된 공간)',
+            related: '제안(관련 공간)',
             relatedLabel: '나와 관련된 공간',
             relatedHint:
               '누가 어떤 공간과 관련되는지는 애플리케이션이 결정합니다',
-            all: '변경 제안(전체)',
+            all: '제안(전체)',
           },
           edit: {
             title: '지식 베이스 편집',
             description:
               '편집, 보관, 검증 표시, 제안 수락과 거절을 할 수 있습니다. 시스템 지식 베이스에는 “전체”가 필요합니다',
-            related: '지식 베이스 편집(관련된 공간)',
+            related: '편집(관련 공간)',
             relatedLabel: '나와 관련된 공간',
             relatedHint:
               '누가 어떤 공간과 관련되는지는 애플리케이션이 결정합니다',
-            all: '지식 베이스 편집(전체)',
+            all: '편집(전체)',
           },
           manage: {
             title: '지식 베이스 접근 관리',
             description:
               '폴더와 문서별로 접근할 수 있는 사람을 변경하며, 본인은 항상 모두 접근할 수 있습니다. 시스템 지식 베이스에는 “전체”가 필요합니다',
-            related: '지식 베이스 접근 관리(관련된 공간)',
+            related: '접근 관리(관련 공간)',
             relatedLabel: '나와 관련된 공간',
             relatedHint:
               '누가 어떤 공간과 관련되는지는 애플리케이션이 결정합니다',
-            all: '지식 베이스 접근 관리(전체)',
+            all: '접근 관리(전체)',
           },
         },
       },

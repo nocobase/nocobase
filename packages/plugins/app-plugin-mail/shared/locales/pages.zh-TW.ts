@@ -22,20 +22,24 @@ const pagesZhTW: MailPagesResource = {
       description: '成員已同步的郵件，不含未寄出的草稿。',
       actions: {
         view: '檢視',
-        process: '處理（標記已讀或未讀、星號、封存，以及透過 API 移動或刪除）',
+        process: '處理',
+        processDescription:
+          '標記已讀或未讀、星號、封存，以及透過 API 移動或刪除',
       },
     },
     settings: {
       title: '信箱',
       actions: {
         read: '檢視',
-        manage: '管理（重試和取消成員的同步與傳送）',
+        manage: '管理',
+        manageDescription: '重試和取消成員的同步與傳送',
       },
     },
     configuration: {
       title: '信箱設定',
       actions: {
-        manage: '修改提供者和執行設定',
+        manage: '修改設定',
+        manageDescription: '修改提供者和執行設定',
       },
     },
   },

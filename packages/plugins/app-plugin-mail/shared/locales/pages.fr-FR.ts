@@ -25,22 +25,26 @@ const pagesFrFR: MailPagesResource = {
         'Messages synchronisés des membres, hors brouillons non envoyés.',
       actions: {
         view: 'Afficher',
-        process:
-          'Traiter (marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API)',
+        process: 'Traiter',
+        processDescription:
+          'Marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API',
       },
     },
     settings: {
       title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
-        manage:
-          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+        manage: 'Gérer',
+        manageDescription:
+          'Relancer et annuler les synchronisations et envois des membres',
       },
     },
     configuration: {
       title: 'Configuration des boîtes mail',
       actions: {
-        manage: "Modifier les fournisseurs et les paramètres d'exécution",
+        manage: 'Modifier les paramètres',
+        manageDescription:
+          "Modifier les fournisseurs et les paramètres d'exécution",
       },
     },
   },

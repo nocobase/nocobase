@@ -600,14 +600,21 @@ export function dependentsOf(
   return result;
 }
 
+interface RequirementClosureOptions {
+  readonly excludeRisky?: boolean | undefined;
+  readonly explicit?: ReadonlySet<string> | undefined;
+}
+
 /**
  * What turning one action on also turns on, following requirements transitively, even through ones already on; and
- * the requirements that are off and can never be turned on automatically (risky, or managed by the application).
+ * the requirements that are off and cannot be turned on automatically (high-risk ones outside an explicit selection,
+ * any risky one when `excludeRisky` is set, or actions managed by the application).
  */
 function requirementClosure(
   objects: readonly PermissionObject[],
   grants: PermissionGrants,
   id: string,
+  options?: RequirementClosureOptions,
 ): {
   readonly enable: readonly string[];
   readonly risky: readonly string[];
@@ -633,7 +640,11 @@ function requirementClosure(
         managed.push(current);
         continue;
       }
-      if (found.action.risk) {
+      if (
+        options?.excludeRisky
+          ? Boolean(found.action.risk)
+          : found.action.risk === 'high' && !options?.explicit?.has(current)
+      ) {
         risky.push(current);
         continue;
       }
@@ -650,6 +661,7 @@ function enableWithRequirements(
   objects: readonly PermissionObject[],
   grants: PermissionGrants,
   ids: readonly string[],
+  options?: PermissionQuickSetOptions,
 ): PermissionChange {
   let next: PermissionGrants = grants;
   const explicit = new Set(ids);
@@ -658,7 +670,10 @@ function enableWithRequirements(
   for (const id of ids) {
     const found = findAction(objects, id);
     if (!found || found.action.managed || next[id]) continue;
-    const { enable, risky, managed } = requirementClosure(objects, next, id);
+    const { enable, risky, managed } = requirementClosure(objects, next, id, {
+      excludeRisky: options?.excludeRisky,
+      explicit,
+    });
     if (risky.length || managed.length) {
       notices.push({
         kind: 'missing-requirement',
@@ -779,6 +794,12 @@ export function setActionEnabled(
 
 export type PermissionQuickSet = 'all' | 'view' | 'none';
 
+/** Options for quick-setting actions on objects or groups. */
+export interface PermissionQuickSetOptions {
+  /** Leave sensitive and high-risk actions off when selecting all (such as API key quick templates). */
+  readonly excludeRisky?: boolean | undefined;
+}
+
 /** What a quick button would turn off, including actions of other objects that require them. */
 export function quickSetRemovals(
   objects: readonly PermissionObject[],
@@ -806,58 +827,66 @@ export function quickSetRemovals(
 }
 
 /**
- * Which quick setting an object's actions match: none on, only View, every action Enable all turns on (risky and
- * managed ones are left as they are), or a custom mix.
+ * Which quick setting an object's actions match: none on, only View, every action Enable all turns on (managed ones
+ * stay as they are, and risky ones too when `excludeRisky` is set), or a custom mix.
  */
 export function quickSetLevel(
   object: PermissionObject,
   grants: PermissionGrants,
+  options?: PermissionQuickSetOptions,
 ): PermissionQuickSet | 'custom' {
+  const excludeRisky = Boolean(options?.excludeRisky);
   const on = object.actions.filter((action) => grants[action.id]);
   if (!on.length) return 'none';
   const view = viewActionOf(object);
   if (view && on.length === 1 && on[0] === view) return 'view';
   const all = object.actions.filter(
-    (action) => !action.risk && !action.managed,
+    (action) => !action.managed && (!excludeRisky || !action.risk),
   );
   if (all.length && all.every((action) => grants[action.id])) return 'all';
   return 'custom';
 }
 
 /**
- * The actions of the targets Enable all would turn on, or has: neither risky nor managed, and with no risky or managed
- * requirement still off, since Enable all leaves those off until the requirement is turned on by hand.
+ * The actions of the targets Enable all would turn on, or has: not managed, not risky when `excludeRisky` is set, and
+ * with no unmanaged requirement outside the targets still blocking it.
  */
 function quickSettable(
   objects: readonly PermissionObject[],
   targets: readonly PermissionObject[],
   grants: PermissionGrants,
+  options?: PermissionQuickSetOptions,
 ): PermissionAction[] {
-  return targets.flatMap((object) =>
-    object.actions.filter((action) => {
-      if (action.risk || action.managed) return false;
-      if (grants[action.id]) return true;
-      const { risky, managed } = requirementClosure(objects, grants, action.id);
-      return !risky.length && !managed.length;
-    }),
+  const excludeRisky = Boolean(options?.excludeRisky);
+  const candidates = targets.flatMap((object) =>
+    object.actions.filter(
+      (action) => !action.managed && (!excludeRisky || !action.risk),
+    ),
   );
+  const explicit = new Set(candidates.map((action) => action.id));
+  return candidates.filter((action) => {
+    if (grants[action.id]) return true;
+    const { risky, managed } = requirementClosure(objects, grants, action.id, {
+      excludeRisky,
+      explicit,
+    });
+    return !risky.length && !managed.length;
+  });
 }
 
 /**
  * The state of the checkbox that sets objects at once: `all` while Enable all has nothing left to turn on, `none` while
- * nothing is on, `some` otherwise. Risky and managed actions, and those that need one still off, are left out of `all`,
- * so an object whose only off actions are high risk still reads as fully set. Targets with nothing Enable all could turn
- * on, such as a module of high-risk actions only, read as `all` once every action that can be set is on. Pass every
- * object when the targets' actions require actions of others.
+ * nothing is on, `some` otherwise. Pass every object when the targets' actions require actions of others.
  */
 export function quickSelection(
   targets: readonly PermissionObject[],
   grants: PermissionGrants,
   objects: readonly PermissionObject[] = targets,
+  options?: PermissionQuickSetOptions,
 ): 'none' | 'some' | 'all' {
   const actions = targets.flatMap((object) => object.actions);
   if (!actions.some((action) => grants[action.id])) return 'none';
-  const settable = quickSettable(objects, targets, grants);
+  const settable = quickSettable(objects, targets, grants, options);
   const counted = settable.length
     ? settable
     : actions.filter((action) => !action.managed);
@@ -866,31 +895,50 @@ export function quickSelection(
 
 /**
  * What a click on the checkbox that sets objects at once does: Enable all while nothing is on or it would turn something
- * on, otherwise Disable all, so a second click always takes back what is on even when risky actions stay off. With
- * nothing on, Enable all still runs, to say what has to be turned on first.
+ * on, otherwise Disable all, so a second click always takes back what is on. With nothing on, Enable all still runs, to
+ * say what has to be turned on first.
  */
 export function quickToggle(
   targets: readonly PermissionObject[],
   grants: PermissionGrants,
   objects: readonly PermissionObject[] = targets,
+  options?: PermissionQuickSetOptions,
 ): PermissionQuickSet {
-  return quickSelection(targets, grants, objects) === 'none' ||
-    quickSettable(objects, targets, grants).some((action) => !grants[action.id])
+  return quickSelection(targets, grants, objects, options) === 'none' ||
+    quickSettable(objects, targets, grants, options).some(
+      (action) => !grants[action.id],
+    )
     ? 'all'
     : 'none';
 }
 
-/** One quick setting applied to several objects in turn, such as a whole group. */
+/** One quick setting applied to several objects at once, such as a whole group or table. */
 export function applyQuickSetMany(
   objects: readonly PermissionObject[],
   grants: PermissionGrants,
   targets: readonly PermissionObject[],
   mode: PermissionQuickSet,
+  options?: PermissionQuickSetOptions,
 ): PermissionChange {
+  const excludeRisky = Boolean(options?.excludeRisky);
+  if (mode === 'all') {
+    const ids = [
+      ...new Set(
+        targets.flatMap((target) =>
+          target.actions
+            .filter(
+              (action) => !action.managed && (!excludeRisky || !action.risk),
+            )
+            .map((action) => action.id),
+        ),
+      ),
+    ];
+    return enableWithRequirements(objects, grants, ids, options);
+  }
   let current = grants;
   const notices: PermissionNotice[] = [];
   for (const target of targets) {
-    const change = applyQuickSet(objects, current, target, mode);
+    const change = applyQuickSet(objects, current, target, mode, options);
     current = change.grants;
     for (const notice of change.notices)
       if (
@@ -918,18 +966,20 @@ export function quickSetManyRemovals(
   return [...found.values()];
 }
 
-/** Enable all (risky ones excepted), View only, or Disable all for one object. */
+/** Enable all (managed ones excepted, and risky ones when `excludeRisky` is set), View only, or Disable all for one object. */
 export function applyQuickSet(
   objects: readonly PermissionObject[],
   grants: PermissionGrants,
   object: PermissionObject,
   mode: PermissionQuickSet,
+  options?: PermissionQuickSetOptions,
 ): PermissionChange {
+  const excludeRisky = Boolean(options?.excludeRisky);
   if (mode === 'all') {
     const ids = object.actions
-      .filter((action) => !action.risk && !action.managed)
+      .filter((action) => !action.managed && (!excludeRisky || !action.risk))
       .map((action) => action.id);
-    return enableWithRequirements(objects, grants, ids);
+    return enableWithRequirements(objects, grants, ids, options);
   }
   const { own, others } = quickSetRemovals(objects, grants, object, mode);
   const blocked = managedBlock(objects, grants, own);
@@ -940,7 +990,7 @@ export function applyQuickSet(
   ]);
   const view = viewActionOf(object);
   if (mode === 'view' && view && !view.managed && !removed[view.id])
-    return enableWithRequirements(objects, removed, [view.id]);
+    return enableWithRequirements(objects, removed, [view.id], options);
   return { grants: removed, notices: [] };
 }
 
@@ -1336,7 +1386,7 @@ export function pageAccessGaps(
 
 /**
  * Turn on the actions a page opens with by default, with their requirements and default scopes. Actions already on,
- * risky ones and managed ones stay as they are; `added` lists the ones turned on, requirements included.
+ * high-risk ones and managed ones stay as they are; `added` lists the ones turned on, requirements included.
  */
 export function enableDefaults(
   objects: readonly PermissionObject[],
@@ -1347,7 +1397,8 @@ export function enableDefaults(
   const notices: PermissionNotice[] = [];
   for (const id of ids) {
     const action = findAction(objects, id)?.action;
-    if (!action || action.risk || action.managed || next[id]) continue;
+    if (!action || action.risk === 'high' || action.managed || next[id])
+      continue;
     const change = setActionEnabled(objects, next, id, true);
     next = change.grants;
     notices.push(

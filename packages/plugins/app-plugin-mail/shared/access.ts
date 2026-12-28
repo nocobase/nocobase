@@ -66,7 +66,10 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
     description: text('team.description'),
     actions: {
       view: { title: text('team.actions.view'), agentDefault: true },
-      process: { title: text('team.actions.process') },
+      process: {
+        title: text('team.actions.process'),
+        description: text('team.actions.processDescription'),
+      },
     },
   },
   {
@@ -79,6 +82,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
       read: { title: text('settings.actions.read') },
       manage: {
         title: text('settings.actions.manage'),
+        description: text('settings.actions.manageDescription'),
         risk: 'sensitive',
       },
     },
@@ -91,6 +95,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
     actions: {
       manage: {
         title: text('configuration.actions.manage'),
+        description: text('configuration.actions.manageDescription'),
         risk: 'high',
       },
     },

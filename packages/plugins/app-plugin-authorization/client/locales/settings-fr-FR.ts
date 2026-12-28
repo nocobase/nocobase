@@ -508,7 +508,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   reviewAndSave: 'Vérifier et enregistrer',
   unsavedRisky:
-    'Modifications non enregistrées · avec des autorisations à haut risque',
+    'Modifications non enregistrées (avec des autorisations à haut risque)',
   review: {
     extensionRisky: 'Haut risque : {{count}}',
     title: 'Vérifier les modifications',
@@ -624,8 +624,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Toutes les actions sur {{object}}',
     selectGroup: 'Toutes les actions de {{group}}',
     selectAll: 'Toutes les actions',
-    quickAllHint:
-      'Active toutes les actions, sauf les actions sensibles et à haut risque',
+    quickAllHint: 'Active ou désactive toutes les actions configurables',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
       'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir » et change avec lui.',
@@ -648,6 +647,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Désactiver',
     confirmDisableTitle: 'Désactiver aussi ces actions ?',
     confirmRisky: '« {{action}} » est une action à haut risque.',
+    confirmRiskyMany:
+      'Cela active {{count}} actions à haut risque : {{actions}}.',
     confirmRiskyTitle: 'Activer une action à haut risque ?',
     confirmRiskyAction: 'Activer',
     dismiss: 'Ignorer',
@@ -697,6 +698,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'Ce rôle voit dans les paramètres système : {{pages}}.',
     settingsNoneVisible:
       'Ce rôle ne voit aucune page des paramètres système. Activez « Accès à la page » pour en afficher une.',
+    settingsPagesOpen: '{{visible}} / {{total}} pages ouvertes',
     publicPage: 'Tout le monde',
     searchPages: 'Rechercher une page',
     onlyChecked: 'Cochées uniquement',

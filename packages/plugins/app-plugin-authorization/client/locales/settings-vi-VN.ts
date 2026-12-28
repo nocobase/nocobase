@@ -496,7 +496,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Xóa người dùng sẽ xóa vĩnh viễn tài khoản của họ: họ không thể đăng nhập nữa và không thể hoàn tác. Chỉ cấp quyền này cho quản trị viên đáng tin cậy.',
   },
   reviewAndSave: 'Xem lại và lưu',
-  unsavedRisky: 'Có thay đổi chưa lưu · gồm quyền rủi ro cao',
+  unsavedRisky: 'Có thay đổi chưa lưu (gồm quyền rủi ro cao)',
   review: {
     extensionRisky: 'Rủi ro cao: {{count}}',
     title: 'Xem lại thay đổi',
@@ -606,7 +606,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Mọi thao tác trên {{object}}',
     selectGroup: 'Mọi thao tác trong {{group}}',
     selectAll: 'Tất cả thao tác',
-    quickAllHint: 'Bật mọi thao tác, trừ thao tác nhạy cảm và rủi ro cao',
+    quickAllHint: 'Bật hoặc tắt mọi thao tác có thể cấu hình',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
       'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem và thay đổi theo phạm vi đó.',
@@ -627,6 +627,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Tắt',
     confirmDisableTitle: 'Tắt cả các thao tác này?',
     confirmRisky: '“{{action}}” là thao tác rủi ro cao.',
+    confirmRiskyMany:
+      'Thao tác này sẽ bật {{count}} quyền rủi ro cao: {{actions}}.',
     confirmRiskyTitle: 'Bật thao tác rủi ro cao?',
     confirmRiskyAction: 'Bật',
     dismiss: 'Đóng thông báo',
@@ -666,6 +668,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'Trong Cài đặt hệ thống, vai trò này thấy: {{pages}}.',
     settingsNoneVisible:
       'Vai trò này không thấy trang nào trong Cài đặt hệ thống. Bật “Mở trang” để hiện một trang.',
+    settingsPagesOpen: 'Đã mở {{visible}} / {{total}} trang',
     publicPage: 'Mọi người',
     searchPages: 'Tìm trang',
     onlyChecked: 'Chỉ mục đã chọn',

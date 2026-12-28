@@ -2663,12 +2663,13 @@ const ptBR: LocaleResource<typeof enUS> = {
             title: 'Agents de mudança e competências',
             description:
               'Altere as configurações, habilidades e variáveis de um Agent, arquive, restaure e exclua, e edite habilidades. Um Agent não recebe nenhuma capacidade além da do próprio editor',
-            related:
-              'Alterar agentes e habilidades (agentes que a pessoa possui e habilidades que ela criou)',
+            related: 'Gerenciar (próprios)',
+            relatedDescription:
+              'Aplica-se aos agentes que a pessoa possui e às habilidades que ela criou. Altere as configurações, habilidades e variáveis de um Agent, arquive, restaure e exclua, e edite habilidades. Um Agent não recebe nenhuma capacidade além da do próprio editor.',
             relatedLabel: 'Agentes que possuo e habilidades que criei',
             relatedHint:
               'Agentes dos quais sou proprietário e habilidades que criei',
-            all: 'Agents de mudança e habilidades (todos)',
+            all: 'Gerenciar (todos)',
           },
         },
       },

@@ -175,42 +175,41 @@ const frFR: LocaleResource<typeof enUS> = {
             title: 'Lire les connaissances',
             description:
               'Lire les connaissances du système et celles des espaces liés à la personne',
-            related: 'Lire les connaissances (espaces liés à la personne)',
+            related: 'Lire (liés)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
-            all: 'Lire les connaissances (toutes)',
+            all: 'Lire (toutes)',
           },
           propose: {
             title: 'Proposer des connaissances',
             description:
               'Proposer une modification sur laquelle statue une personne autorisée à modifier ; c’est le maximum accordable aux agents',
-            related: 'Proposer des connaissances (espaces liés à la personne)',
+            related: 'Proposer (liés)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
-            all: 'Proposer des connaissances (toutes)',
+            all: 'Proposer (toutes)',
           },
           edit: {
             title: 'Modifier les connaissances',
             description:
               'Modifier, archiver, marquer comme vérifié et statuer sur les propositions ; les connaissances du système exigent « toutes »',
-            related: 'Modifier les connaissances (espaces liés à la personne)',
+            related: 'Modifier (liés)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
-            all: 'Modifier les connaissances (toutes)',
+            all: 'Modifier (toutes)',
           },
           manage: {
             title: 'Gérer l’accès aux connaissances',
             description:
               'Choisir qui peut accéder à chaque dossier et article, en conservant toujours l’accès à l’ensemble ; les connaissances du système exigent « toutes »',
-            related:
-              'Gérer l’accès aux connaissances (espaces liés à la personne)',
+            related: 'Gérer l’accès (liés)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
-            all: 'Gérer l’accès aux connaissances (toutes)',
+            all: 'Gérer l’accès (toutes)',
           },
         },
       },

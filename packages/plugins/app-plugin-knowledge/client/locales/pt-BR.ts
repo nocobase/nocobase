@@ -174,42 +174,41 @@ const ptBR: LocaleResource<typeof enUS> = {
             title: 'Ler conhecimento',
             description:
               'Ler o conhecimento do sistema e o dos espaços relacionados à pessoa',
-            related: 'Ler conhecimento (espaços relacionados à pessoa)',
+            related: 'Ler (relacionados)',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
-            all: 'Ler conhecimento (todos)',
+            all: 'Ler (todos)',
           },
           propose: {
             title: 'Propor conhecimento',
             description:
               'Propor uma alteração para alguém com permissão de edição decidir; é o máximo que pode ser concedido a agentes',
-            related: 'Propor conhecimento (espaços relacionados à pessoa)',
+            related: 'Propor (relacionados)',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
-            all: 'Propor conhecimento (todos)',
+            all: 'Propor (todos)',
           },
           edit: {
             title: 'Editar conhecimento',
             description:
               'Editar, arquivar, marcar como verificado e decidir propostas; o conhecimento do sistema exige “todos”',
-            related: 'Editar conhecimento (espaços relacionados à pessoa)',
+            related: 'Editar (relacionados)',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
-            all: 'Editar conhecimento (todos)',
+            all: 'Editar (todos)',
           },
           manage: {
             title: 'Gerenciar o acesso ao conhecimento',
             description:
               'Alterar quem pode acessar cada pasta e artigo, mantendo sempre o acesso a tudo; o conhecimento do sistema exige “todos”',
-            related:
-              'Gerenciar o acesso ao conhecimento (espaços relacionados à pessoa)',
+            related: 'Gerenciar acesso (relacionados)',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
-            all: 'Gerenciar o acesso ao conhecimento (todos)',
+            all: 'Gerenciar acesso (todos)',
           },
         },
       },

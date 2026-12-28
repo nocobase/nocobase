@@ -874,6 +874,19 @@ export function permissionWorkspace(
       });
     }
   }
+  // Group settings pages that share a multi-page parent menu or module so their header is shown once instead of
+  // repeating on every row; single-page parents stay ungrouped.
+  const parentCounts = new Map<string, number>();
+  for (const page of settings) {
+    const top = page.parentPath?.[0];
+    if (top) parentCounts.set(top, (parentCounts.get(top) ?? 0) + 1);
+  }
+  for (let index = 0; index < settings.length; index += 1) {
+    const page = settings[index];
+    const top = page?.parentPath?.[0];
+    if (page && top && (parentCounts.get(top) ?? 0) > 1)
+      settings[index] = { ...page, group: top };
+  }
   // Settings capabilities no settings page uses, such as an index rebuild run from elsewhere: listed last, with their
   // actions only, so every settings permission can be set and is counted.
   const onSettingsPages = new Set(

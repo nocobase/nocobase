@@ -25,22 +25,25 @@ const pagesDeDE: MailPagesResource = {
         'Synchronisierte E-Mails der Mitglieder, ohne nicht gesendete Entwürfe.',
       actions: {
         view: 'Anzeigen',
-        process:
-          'Bearbeiten (Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen)',
+        process: 'Bearbeiten',
+        processDescription:
+          'Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen',
       },
     },
     settings: {
       title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
-        manage:
-          'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+        manage: 'Verwalten',
+        manageDescription:
+          'Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen',
       },
     },
     configuration: {
       title: 'Postfach-Konfiguration',
       actions: {
-        manage: 'Provider und Laufzeiteinstellungen ändern',
+        manage: 'Einstellungen ändern',
+        manageDescription: 'Provider und Laufzeiteinstellungen ändern',
       },
     },
   },
