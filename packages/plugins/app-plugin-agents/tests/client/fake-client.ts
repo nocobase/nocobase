@@ -198,7 +198,7 @@ export const clientMocks = {
   },
   i18n: () => ({
     useTranslation: () => ({ t: interpolate, i18n: { language: 'en-US' } }),
-    useLocale: () => ({ locale: 'en-US' }),
+    useLocale: () => ({ locale: 'en-US', locales: [] }),
     withNamespace: (_namespace: string, component: unknown) => component,
   }),
   authorization: () => ({

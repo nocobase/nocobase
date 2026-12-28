@@ -34,10 +34,10 @@ export const CHAT_PANEL_WIDTH = 420;
 
 /**
  * The panel's frame: from `CHAT_DOCK_QUERY` (1280px) up an `<aside>` docked beside the content, which narrows; from
- * `md` to there the same aside floats over the content's right side instead of squeezing it; covering the content
- * while expanded; below `md` a full-screen right-side drawer that swipes right to close. Its left edge drags it wider
+ * `md` to there the same aside floats over the content's end side instead of squeezing it; covering the content
+ * while expanded; below `md` a full-screen drawer from the end side that swipes back to close. Its inner edge drags it wider
  * or narrower (`width` pixels by default, at most half the window docked), and the width the person chose is kept
- * across visits.
+ * across visits. The end side is the right one, or the left one in a right-to-left language.
  */
 export function ConversationPanelFrame({
   children,
@@ -166,9 +166,9 @@ export function ConversationPanelFrame({
           id={CHAT_PANEL_ID}
           {...marker}
           showCloseButton={false}
-          // Full-screen right-side drawer: dragging right dismisses it, and while only the visual viewport shrinks,
+          // Full-screen drawer from the end side: dragging it back there dismisses it, and while only the visual viewport shrinks,
           // the keyboard fit moves its top to the visible area's and ends it where the keyboard begins.
-          className='w-full gap-0 border-l-0 bg-background text-foreground shadow-none'
+          className='w-full gap-0 border-s-0 bg-background text-foreground shadow-none'
           data-testid='chat-panel'
           data-mode='mobile'
         >
@@ -194,8 +194,8 @@ export function ConversationPanelFrame({
         expanded
           ? 'absolute inset-0 z-30'
           : docks
-            ? 'relative max-w-[50vw] shrink-0 border-l'
-            : 'absolute inset-y-0 right-0 z-30 max-w-[calc(100vw-3rem)] border-l shadow-xl',
+            ? 'relative max-w-[50vw] shrink-0 border-s'
+            : 'absolute inset-y-0 end-0 z-30 max-w-[calc(100vw-3rem)] border-s shadow-xl',
       )}
       style={expanded ? undefined : { width: chosenWidth }}
     >
@@ -214,7 +214,7 @@ export function ConversationPanelFrame({
 const RESIZE_STEP = 16;
 
 /**
- * The panel's left edge: dragging it, or the arrow keys while it has the focus, makes the panel wider or narrower; the
+ * The panel's inner edge: dragging it, or the arrow keys while it has the focus, makes the panel wider or narrower; the
  * width is kept once the drag ends. A double click, or Home, goes back to the application's width.
  */
 function ResizeHandle({
@@ -238,6 +238,14 @@ function ResizeHandle({
     onResize(clamped);
     if (keep) writePanelWidth(clamped);
   };
+  // The panel is at the end side, so moving the edge left widens it, or right in a right-to-left language.
+  const widening = (element: HTMLElement): 1 | -1 =>
+    getComputedStyle(element).direction === 'rtl' ? 1 : -1;
+  const draggedWidth = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    start: { readonly x: number; readonly width: number },
+  ): number =>
+    start.width + (event.clientX - start.x) * widening(event.currentTarget);
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -247,19 +255,19 @@ function ResizeHandle({
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const start = dragRef.current;
-    // The panel is on the right: moving the edge left widens it.
-    if (start) resize(start.width + start.x - event.clientX, false);
+    if (start) resize(draggedWidth(event, start), false);
   };
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const start = dragRef.current;
     if (!start) return;
     dragRef.current = null;
     setDragging(false);
-    resize(start.width + start.x - event.clientX, true);
+    resize(draggedWidth(event, start), true);
   };
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'ArrowLeft') resize(width + RESIZE_STEP, true);
-    else if (event.key === 'ArrowRight') resize(width - RESIZE_STEP, true);
+    const step = RESIZE_STEP * widening(event.currentTarget);
+    if (event.key === 'ArrowRight') resize(width + step, true);
+    else if (event.key === 'ArrowLeft') resize(width - step, true);
     else if (event.key === 'Home') {
       onResize(defaultWidth);
       writePanelWidth(null);
@@ -287,9 +295,9 @@ function ResizeHandle({
         writePanelWidth(null);
       }}
       onKeyDown={onKeyDown}
-      className='group/resize absolute inset-y-0 left-0 z-10 w-1.5 -translate-x-0.5 cursor-col-resize touch-none outline-none'
+      className='group/resize absolute inset-y-0 start-0 z-10 w-1.5 -translate-x-0.5 rtl:translate-x-0.5 cursor-col-resize touch-none outline-none'
     >
-      <span className='absolute inset-y-0 left-0.5 w-0.5 bg-transparent transition-colors group-hover/resize:bg-primary/40 group-focus-visible/resize:bg-primary group-data-[dragging]/resize:bg-primary' />
+      <span className='absolute inset-y-0 start-0.5 w-0.5 bg-transparent transition-colors group-hover/resize:bg-primary/40 group-focus-visible/resize:bg-primary group-data-[dragging]/resize:bg-primary' />
     </div>
   );
 }
