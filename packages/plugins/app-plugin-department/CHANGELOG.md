@@ -1,5 +1,27 @@
 # @nocobase/app-plugin-department
 
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- bf36d6f: Keep the search of Departments & members in the address and keep its results on screen after a choice, with the chosen department or person marked. A link with `?q=<name>&person=<userId>` fills the search box, selects exactly that person and points out their row; it replaces `?person=&personName=`. The person's name and its clear button above the list are gone: emptying the search box returns to the department shown before.
+
+### Patch Changes
+
+- 26a0ccc: On a phone, point out a located member only once the search results above the list have loaded, and scroll their card clear of the message at the bottom of the screen. Long search results no longer push the card out of sight.
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.3
+
 ## 3.0.0-beta.4
 
 ### Minor Changes

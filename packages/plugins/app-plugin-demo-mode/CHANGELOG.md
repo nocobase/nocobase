@@ -1,5 +1,26 @@
 # @nocobase/app-plugin-demo-mode
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 0760761: The passphrase form that resets the demo data uses the standard fields and says under the field when the passphrase is missing.
+- Updated dependencies [8622a56]
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [832550a]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-plugin-agents@3.0.0-beta.8
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
 ## 3.0.0-beta.6
 
 ### Minor Changes
