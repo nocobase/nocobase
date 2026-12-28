@@ -1,5 +1,33 @@
 # @nocobase/app-plugin-notification-providers
 
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- 1d01ef7: Failed notification deliveries now say what went wrong and how to fix it, in the delivery log, the delivery details and the result of a test send. A test send waits for its first attempt, so a failed test no longer shows as sent. A channel type explains its own error codes with an optional static `describeError({ code, category })`; SMS, email, group bot and browser push channels provide it in all 12 languages. Failed browser pushes now carry stable `PUSH_*` codes.
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [1d01ef7]
+- Updated dependencies [958bd4c]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-notification@3.0.0-beta.6
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.3
+
 ## 3.0.0-beta.3
 
 ### Minor Changes

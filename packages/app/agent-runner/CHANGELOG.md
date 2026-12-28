@@ -1,5 +1,13 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+- Updated dependencies [9932395]
+  - @nocobase/acp-bridge@3.0.0-beta.3
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

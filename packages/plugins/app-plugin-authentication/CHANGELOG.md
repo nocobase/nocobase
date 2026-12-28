@@ -1,5 +1,57 @@
 # @nocobase/app-plugin-authentication
 
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- 0b6afc3: Two-factor authentication is built in. It is off by default; an administrator turns it on with one switch in System settings › Authentication, without a restart and without code.
+
+  - Each person who wants it sets it up on Personal settings › Account and security with an authenticator app, saves backup codes, and can replace the codes or turn it off there. The QR code is drawn in the browser.
+  - Signing in with a password then asks for the six-digit code or a backup code, and can trust the device. People who have not set it up, and social, OIDC and LDAP sign-in, are not asked.
+  - The new `two-factor` authenticator has the settings `issuer` and `trustDeviceDays` (0 to 365, 0 asks at every sign-in). `GET /api/authentication/capabilities` reports `trustDeviceDays`.
+  - A migration adds `user.twoFactorEnabled` and the `twoFactor` table. An application that created them from the former guide keeps its own, with the people enrolled; the migration only adds the columns its table lacks, and rolling back removes nothing of it.
+  - A sign-in page needs `useAuthenticatorSignInMethods()` to show the second step, and takes its heading from the new `useTwoFactorChallenge()`.
+  - Its description on the settings page links to Account and security, where people set it up.
+  - The two-factor guide page, its `authenticationTwoFactorGuide` ejectable unit and its texts are gone. `AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID` is deprecated and names no route any more. `qrcode.react` is a new peer dependency.
+
+- 95224fb: Manage every way to sign in on one page: System settings › Authentication now has an Authenticators tab with the list on the left and the chosen authenticator's settings on the right, and a Sessions & security tab.
+
+  - Add, change, test, turn on or off and delete social, OIDC and other plugins' authenticators in place. The switch at the top of an authenticator applies at once, without a restart, and keeps unsaved changes; everything else, sign-in with a username and bearer token access included, is saved with its form. Email and password holds the password rules, registration and recovery. The single sign-on guide is gone; its address and those of the former tabs lead to the new places.
+  - Password sign-in can be turned off there (`auth.emailAndPassword.enabled`, `passwordSignIn` in `PATCH /api/authentication/settings`). Sign-in by email and by username and password registration stop at once; passwords and usernames are kept. `GET /api/authentication/capabilities` reports `passwordSignInAvailable`, and `usePasswordSignInAvailable()` lets a sign-in page leave out its password form.
+  - The last way to sign in cannot be turned off, restored to off or deleted: the server answers `400` `AUTHENTICATION_LAST_SIGN_IN_METHOD`.
+  - While password sign-in is off, a person cannot unlink the last account they can still sign in with, on Account and security or through `POST /api/auth/unlink-account`.
+  - Social and OIDC sign-in show the provider's icon on the sign-in, Account and security and settings pages, unless the type registers its own.
+  - A social sign-in takes an optional `label`, the name on its button and in the list of authenticators, as OIDC does; without one the button shows the provider's name.
+  - `authenticatorPlaceholdersToken` lets a plugin or application offer an authenticator type that is not running yet, with how to activate it, and a type's `settingsForm` receives the type, fields, saved secrets, problems and callback URL.
+  - `client/page-parts/authentication-settings-page` exports `AuthenticatorsTab` in place of `MethodsTab`, `RegistrationTab` and `PasswordTab`, and no longer `Issues`: a project that ejected the Authentication page ejects it again.
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- cba3b38: System keys and Review member keys keep the search box, the filters and the New system key button when a search or filter fails, so it can be changed or cleared without reloading the page. The Authentication settings ask before unsaved changes to Email & password are left for another page through a link, the back arrow of a phone or the browser's Back.
+- bb5954b: Changing a password or display name and inviting users now ask before Cancel, the close button, Escape or a click outside drops what was typed. While a password or display name is being saved, its dialog stays open and the browser's Back button does not leave the page.
+
+  A failed save now shows above the first field of the change password, display name, invite users, new role and model service dialogs and of the Appearance page, and what was typed stays. A wrong current password, a new password of the wrong length, two new passwords that differ and an Appearance value the server refuses are told under their own fields.
+
+  The model service dialog marks its required fields, and deleting a role asks in an alert dialog that a click outside no longer closes.
+
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [9932395]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.3
+
 ## 3.0.0-beta.5
 
 ### Patch Changes

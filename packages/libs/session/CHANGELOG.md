@@ -1,5 +1,11 @@
 # @nocobase/session
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+
 ## 3.0.0-beta.2
 
 ### Patch Changes

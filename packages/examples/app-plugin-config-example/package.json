@@ -12,7 +12,7 @@
       "zh-CN": "演示零模板前后端插件配置、字段聚合声明、运行时热更新、动态命名提供者与配置存储迁移。"
     }
   },
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",

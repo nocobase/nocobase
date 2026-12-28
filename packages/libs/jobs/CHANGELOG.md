@@ -1,5 +1,11 @@
 # @nocobase/jobs
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 3aa7d9f: Keep daily demo resets running after application restarts and allow a schedule executor opened for cleanup to start consuming jobs on a later setup call.
+
 ## 3.0.0-beta.4
 
 ### Patch Changes
