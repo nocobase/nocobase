@@ -11,10 +11,14 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { Form } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
+import { CONTEXT_TYPE } from '../../../common/constants';
 import { TriggerCustomActionConfig } from '../TriggerCustomActionConfig';
 
 const remoteSelectState = vi.hoisted(() => ({
+  translate: vi.fn((key: string) => 'translated: ' + key),
+  type: 0,
   propsList: [] as Array<{
+    mapOptions: (record: Record<string, unknown>) => { label: string | number; value: string | number };
     cacheKey?: string;
     onSearch?: (value: string) => void;
     request: () => Promise<any[]>;
@@ -35,7 +39,7 @@ vi.mock('@nocobase/flow-engine', () => ({
   FlowContextSelector: () => null,
   useFlowEngine: () => ({
     context: {
-      t: (key: string) => key,
+      t: remoteSelectState.translate,
       api: {
         resource: (name: string) => ({
           list: name === 'users' ? usersListMock : rolesListMock,
@@ -59,15 +63,11 @@ vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
   parseCollectionName: (value: string) => ['main', value],
   TriggerCollectionRecordSelect: () => <div data-testid="trigger-collection-record-select" />,
   useCurrentWorkflowContext: () => ({
-    config: { type: 0, collection: 'posts' },
+    config: { type: remoteSelectState.type, collection: 'posts' },
   }),
   useWorkflowVariableOptions: () => [],
   WorkflowVariableJsonTextArea: () => <textarea aria-label="workflow-variable-json-textarea" />,
   WorkflowVariableWrapper: ({ render, value, onChange }: any) => render({ value, onChange }),
-}));
-
-vi.mock('../locale', () => ({
-  useT: () => (key: string) => key,
 }));
 
 usersListMock.mockImplementation(async () => ({
@@ -83,6 +83,36 @@ rolesListMock.mockImplementation(async () => ({
 }));
 
 describe('TriggerCustomActionConfig', () => {
+  it('keeps data labels literal, including template-like nicknames, but translates role templates', () => {
+    remoteSelectState.propsList = [];
+    remoteSelectState.type = CONTEXT_TYPE.MULTIPLE_RECORDS;
+    try {
+      render(
+        <Form>
+          <TriggerCustomActionConfig />
+        </Form>,
+      );
+      const mapper = (key: string) => {
+        const props = remoteSelectState.propsList.find((item) => item.cacheKey === key);
+        if (!props) throw new Error('Expected a select for ' + key);
+        return props.mapOptions;
+      };
+      const user = mapper('workflow-custom-action-trigger:users');
+      const role = mapper('workflow-custom-action-trigger:roles');
+      const record = mapper('workflow:custom-action-trigger-records:main:posts');
+      remoteSelectState.translate.mockClear();
+      expect(user({ id: 1, nickname: 'Sample actor' })).toEqual({ label: 'Sample actor', value: 1 });
+      expect(user({ id: 2, nickname: '{{t("Admin")}}' }).label).toBe('{{t("Admin")}}');
+      expect(role({ name: 'team', title: 'Demo role' }).label).toBe('Demo role');
+      expect(record({ id: 3, title: 'Sample record' })).toEqual({ label: 'Sample record', value: 3 });
+      expect(record({ id: 4, title: 0 }).label).toBe(0);
+      expect(remoteSelectState.translate).not.toHaveBeenCalled();
+      expect(role({ name: 'admin', title: '{{t("Admin")}}' }).label).toBe('translated: {{t("Admin")}}');
+    } finally {
+      remoteSelectState.type = CONTEXT_TYPE.GLOBAL;
+    }
+  });
+
   it('uses searchable remote selects for actor and role with debounced 200-item requests', async () => {
     vi.useFakeTimers();
     usersListMock.mockClear();

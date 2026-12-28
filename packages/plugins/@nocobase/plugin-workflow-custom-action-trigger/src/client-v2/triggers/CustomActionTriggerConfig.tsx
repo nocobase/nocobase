@@ -14,7 +14,7 @@ import { CollectionCascader, AppendsSelect } from '@nocobase/plugin-workflow/cli
 import { Form, Radio, Space, Tooltip } from 'antd';
 import React, { useEffect, useRef } from 'react';
 import { CONTEXT_TYPE, CONTEXT_TYPE_OPTIONS } from '../../common/constants';
-import { useT } from '../locale';
+import { translateConfigLabel, useT } from '../locale';
 
 type ContextTypeRadioProps = {
   value?: number;
@@ -84,7 +84,7 @@ function TriggerRolesField() {
           const response = await api.resource('roles').list({ fields: ['name', 'title'], paginate: false });
           return response.data.data;
         }}
-        mapOptions={({ name, title }) => ({ value: name, label: title ? t(title) : name })}
+        mapOptions={({ name, title }) => ({ value: name, label: title ? translateConfigLabel(title, t) : name })}
       />
     </Form.Item>
   );
