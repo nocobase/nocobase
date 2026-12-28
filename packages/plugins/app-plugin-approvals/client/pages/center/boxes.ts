@@ -19,7 +19,7 @@ export interface BoxTotals {
   readonly toSubmit: number;
 }
 
-export interface BoxFilter {
+interface BoxFilter {
   readonly result?: TaskResult;
   readonly read?: boolean;
   /** Document statuses, for "Started by me". */

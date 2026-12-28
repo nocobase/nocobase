@@ -1537,6 +1537,41 @@ describe('field-aggregated defineAppConfig', () => {
     expect(config.publicValues()).toEqual({ example: { enabled: false } });
   });
 
+  it.each([
+    ['a boolean default', { default: true }, {}, 'boolean'],
+    ['a number default', { default: 0.5 }, {}, 'number'],
+    [
+      'integer over a number default',
+      { default: 20 },
+      { integer: true },
+      'integer',
+    ],
+    ['integer without a default', {}, { integer: true }, 'integer'],
+    ['an array default', { default: ['a'] }, { separator: ';' }, 'strings'],
+    ['a string default', { default: 'a' }, {}, 'string'],
+    ['no default', {}, {}, 'string'],
+    [
+      'several accepted types',
+      { default: true, types: ['boolean', 'string'] as const },
+      {},
+      'string',
+    ],
+    [
+      'a declared type over the default',
+      { type: 'string' as const, default: 5 },
+      {},
+      'string',
+    ],
+  ])(
+    'parses the environment variable of a field with %s by its type',
+    (_case, field, env, type) => {
+      const { rules } = defineAppConfig({
+        fields: { value: { ...field, env: { name: 'EXAMPLE_VALUE', ...env } } },
+      });
+      expect(rules?.env?.['EXAMPLE_VALUE']?.type).toBe(type);
+    },
+  );
+
   it('deep-merges explicit defaults on top of synthesized field defaults', () => {
     const factory = defineAppConfig<{
       readonly nested: { readonly a: number; readonly b: number };

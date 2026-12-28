@@ -56,6 +56,7 @@ const koKR: LocaleResource<typeof enUS> = {
       reset: '데모 데이터 초기화',
       warning: '모든 데모 데이터를 초기 샘플 데이터로 교체합니다.',
       passphrase: '초기화 암호',
+      passphraseRequired: '초기화 암호를 입력하세요.',
       confirm: '초기화 확인',
       cancel: '취소',
       invalid: '초기화 암호가 올바르지 않습니다.',

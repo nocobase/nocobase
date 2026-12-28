@@ -99,6 +99,7 @@
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
+    "@nocobase/config": "workspace:^",
     "@nocobase/realtime": "workspace:^"
   },
   "devDependencies": {

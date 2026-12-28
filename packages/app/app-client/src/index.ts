@@ -286,6 +286,11 @@ export {
   type ListPlaceholderDensity,
   type ListPlaceholderOptions,
 } from './list-placeholder.js';
+export {
+  useFirstLoadFailure,
+  type FirstLoadFailure,
+  type FirstLoadQuery,
+} from './first-load-failure.js';
 
 export {
   SubmissionController,

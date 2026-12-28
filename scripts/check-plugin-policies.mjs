@@ -119,47 +119,51 @@ function unwrapExpression(node) {
   return current;
 }
 
+/** The name of an object member, written as an identifier or a string; undefined for a computed one. */
+function memberName({ name }) {
+  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
+    ? name.text
+    : undefined;
+}
+
+/** The section names in the `config` object of a `defineServerPlugin()` argument. */
+function configSectionNames(argument) {
+  const definition = unwrapExpression(argument);
+  if (!ts.isObjectLiteralExpression(definition)) return [];
+  return definition.properties
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) && memberName(property) === 'config',
+    )
+    .map((property) => unwrapExpression(property.initializer))
+    .filter(ts.isObjectLiteralExpression)
+    .flatMap((config) => config.properties)
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) ||
+        ts.isShorthandPropertyAssignment(property) ||
+        ts.isMethodDeclaration(property),
+    )
+    .map(memberName)
+    .filter((name) => name !== undefined);
+}
+
 /** The sections a source declares in `defineServerPlugin({ config: { <section>: ... } })`. */
 export function declaredPluginConfigSections(source) {
   if (!source.includes('defineServerPlugin') || !source.includes('config'))
     return [];
   const sections = [];
-  const file = ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest);
   const visit = (node) => {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'defineServerPlugin' &&
       node.arguments.length > 0
-    ) {
-      const arg = unwrapExpression(node.arguments[0]);
-      if (ts.isObjectLiteralExpression(arg)) {
-        for (const prop of arg.properties) {
-          if (
-            ts.isPropertyAssignment(prop) &&
-            prop.name.getText(file) === 'config'
-          ) {
-            const init = unwrapExpression(prop.initializer);
-            if (ts.isObjectLiteralExpression(init)) {
-              for (const sectionProp of init.properties) {
-                if (
-                  (ts.isPropertyAssignment(sectionProp) ||
-                    ts.isShorthandPropertyAssignment(sectionProp) ||
-                    ts.isMethodDeclaration(sectionProp)) &&
-                  (ts.isIdentifier(sectionProp.name) ||
-                    ts.isStringLiteralLike(sectionProp.name))
-                ) {
-                  sections.push(sectionProp.name.text);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+    )
+      sections.push(...configSectionNames(node.arguments[0]));
     ts.forEachChild(node, visit);
   };
-  visit(file);
+  visit(ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest));
   return sections;
 }
 

@@ -54,6 +54,7 @@ const resource: DemoModeResource = {
       warning:
         'Los datos iniciales sustituirán a todos los datos de demostración actuales.',
       passphrase: 'Frase de acceso',
+      passphraseRequired: 'Introduce la frase de acceso.',
       confirm: 'Confirmar restablecimiento',
       cancel: 'Cancelar',
       invalid: 'Frase de acceso incorrecta.',

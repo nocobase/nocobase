@@ -130,7 +130,7 @@ const PERSONAL_SETTINGS_OVERLAY_PARAM = 'personalSettings';
 export type SidebarReturnArea =
   'app' | 'systemSettings' | 'personalSettings' | `workspace:${string}`;
 
-export interface SidebarReturnEntry {
+interface SidebarReturnEntry {
   readonly area: SidebarReturnArea;
   readonly to: string;
 }

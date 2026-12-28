@@ -17,7 +17,23 @@ export function department(data: Fixtures, n: number) {
   return id;
 }
 
-export function assign(data: Fixtures, userId: string, departmentId: string) {
+export function jobTitle(data: Fixtures, n: number) {
+  const id = String(710000 + n);
+  data.add(
+    'department_job_titles',
+    { id, name: 'Job title ' + n, ...dates },
+    { id },
+  );
+  if (n === 1) data.values.jobTitleId = id;
+  return id;
+}
+
+export function assign(
+  data: Fixtures,
+  userId: string,
+  departmentId: string,
+  jobTitleId?: string,
+) {
   const id = 'primary-' + userId;
   data.add(
     'department_assignments',
@@ -25,10 +41,11 @@ export function assign(data: Fixtures, userId: string, departmentId: string) {
       id,
       user_id: userId,
       department_id: departmentId,
+      job_title_id: jobTitleId ?? null,
       is_primary: 1,
       started_at: dates.created_at,
       ...dates,
     },
-    { id, userId, departmentId, isPrimary: 1 },
+    { id, userId, departmentId, jobTitleId: jobTitleId ?? null, isPrimary: 1 },
   );
 }
