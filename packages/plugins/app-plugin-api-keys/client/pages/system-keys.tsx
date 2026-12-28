@@ -56,7 +56,7 @@ export default function SystemKeysPage(): ReactElement {
       tab='system'
       actions={
         <>
-          {mayManage && !unread ? (
+          {mayManage && keys ? (
             <Button
               className={PHONE_ICON}
               nativeButton={false}
@@ -76,7 +76,8 @@ export default function SystemKeysPage(): ReactElement {
       }
       after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
     >
-      {empty || (error && unread) ? null : (
+      {/* Only a first read that failed leaves nothing to search; a search that failed can still be changed. */}
+      {empty || (error && !keys) ? null : (
         <div className='flex flex-wrap items-center gap-2'>
           <InputGroup className='w-full sm:w-72'>
             <InputGroupAddon>

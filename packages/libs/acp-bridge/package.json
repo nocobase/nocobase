@@ -67,7 +67,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "^1.8.0",
+    "@agentclientprotocol/sdk": "^2.16.1",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -16,7 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePasswordLogin } from '../../actions/use-password-login.js';
@@ -880,6 +880,9 @@ describe('managing authenticators', () => {
     listed,
     plugins = [],
     options,
+    ui = <AuthenticationSettingsPage />,
+    route = `/settings/authentication${at ? `?${at}` : ''}`,
+    ready = () => screen.findByRole('complementary'),
   }: {
     readonly items?: readonly AuthenticatorView[];
     /** The query of the page's address. */
@@ -890,6 +893,10 @@ describe('managing authenticators', () => {
     readonly listed?: () => unknown;
     readonly plugins?: readonly ReturnType<typeof typePlugin>[];
     readonly options?: Parameters<typeof authentication>[0];
+    /** What to render instead of the page alone, where it starts and what tells it is there. */
+    readonly ui?: ReactElement;
+    readonly route?: string;
+    readonly ready?: () => Promise<HTMLElement>;
   } = {}) {
     const server: ServerState = { items, revision: 'r1' };
     const writes: ApiCall[] = [];
@@ -905,9 +912,9 @@ describe('managing authenticators', () => {
       ],
       ...more,
     });
-    const page = await renderWithApp(<AuthenticationSettingsPage />, {
+    const page = await renderWithApp(ui, {
       plugins: [authentication(options), ...plugins],
-      route: `/settings/authentication${at ? `?${at}` : ''}`,
+      route,
       namespaces: {
         ...namespaces,
         '@example/ldap': { title: 'Company directory' },
@@ -933,7 +940,7 @@ describe('managing authenticators', () => {
         }
       }),
     });
-    await screen.findByRole('complementary');
+    await ready();
     return { page, writes, server };
   }
   /** The list beside the settings; on a phone a select replaces it. */
@@ -1696,6 +1703,104 @@ describe('managing authenticators', () => {
     choose(/^corp/u);
     press('Keep editing', await screen.findByRole('alertdialog'));
     expect(form).toHaveTextContent('Unsaved changes');
+  });
+
+  describe('with an unsaved password setting', () => {
+    /** The page at its own address, with the ways out of it the application draws around it. */
+    function Shell(): ReactElement {
+      const navigate = useNavigate();
+      return (
+        <>
+          <Link to='/settings/appearance'>Appearance</Link>
+          <Link replace to='/settings'>
+            Back to settings
+          </Link>
+          <Link to='/settings/authentication/ldap'>LDAP details</Link>
+          <button type='button' onClick={() => navigate(-1)}>
+            Browser back
+          </button>
+          <output>{useLocation().pathname}</output>
+          <Routes>
+            <Route
+              path='/settings/authentication'
+              element={<AuthenticationSettingsPage />}
+            />
+            <Route
+              path='*'
+              element={
+                <Link to='/settings/authentication'>Authentication</Link>
+              }
+            />
+          </Routes>
+        </>
+      );
+    }
+    const address = () => document.querySelector('output')?.textContent;
+    const follow = (name: string) =>
+      fireEvent.click(screen.getByRole('link', { name }));
+    const minimum = () => screen.getByLabelText('Minimum length');
+
+    /** Opens the page from another one, as history then holds it, and changes the minimum length. */
+    async function change() {
+      await open({
+        ui: <Shell />,
+        route: '/settings/users',
+        ready: () => screen.findByRole('link', { name: 'Authentication' }),
+      });
+      follow('Authentication');
+      await pane('Email & password');
+      fill(minimum(), '10');
+    }
+
+    it.each([
+      [
+        'a link to another page',
+        () => follow('Appearance'),
+        '/settings/appearance',
+      ],
+      [
+        'the back arrow of a phone',
+        () => follow('Back to settings'),
+        '/settings',
+      ],
+      [
+        'a link to a page with an address below it',
+        () => follow('LDAP details'),
+        '/settings/authentication/ldap',
+      ],
+      ['the browser’s Back', () => press('Browser back'), '/settings/users'],
+    ])('asks before %s leaves the page', async (_, leave, destination) => {
+      await change();
+      leave();
+      press('Keep editing', await screen.findByRole('alertdialog'));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(address()).toBe('/settings/authentication');
+      expect(minimum()).toHaveValue('10');
+
+      // A refused Back puts the history entry back in a task of its own.
+      await reactAct(() => new Promise((done) => setTimeout(done)));
+      leave();
+      press('Discard changes', await screen.findByRole('alertdialog'));
+      await waitFor(() => expect(address()).toBe(destination));
+    });
+
+    it('keeps it without asking on another part of the item, and asks on another item', async () => {
+      await change();
+      const form = await pane('Email & password');
+      const section = (name: string) =>
+        fireEvent.click(within(form).getByRole('tab', { name }));
+      section('Registration & invitations');
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Minimum length')).toBeNull(),
+      );
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      section('Sign-in & password');
+      await waitFor(() => expect(minimum()).toHaveValue('10'));
+
+      choose(/^corp/u);
+      press('Discard changes', await screen.findByRole('alertdialog'));
+      expect(await pane('corp')).toBeVisible();
+    });
   });
 
   it('offers the bearer switch by itself while the code configures the command line sign-in', async () => {
