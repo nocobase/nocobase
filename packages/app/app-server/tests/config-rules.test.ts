@@ -14,6 +14,7 @@ import {
   envString,
   isSecret,
   matchApply,
+  matchesConfigPath,
   readonlyReason,
   variantOf,
   type AppConfigFactory,
@@ -905,6 +906,36 @@ it('describes merged variants without instances, credentials or fixed-path varia
   ]);
 });
 
+it('matches every secret prefix and re-evaluates changed rules', () => {
+  const rules = {
+    secret: ['account.password', 'providers.*.key', 'a.**.b.**.pin'],
+  };
+  for (const path of [
+    '',
+    'account.password',
+    'account.password.hash',
+    'account.passwordHint',
+    'providers.one.key',
+    'providers.one.key.value',
+    'a.b.pin',
+    'a.x.b.y.pin.child',
+    'a.x.b.y',
+  ]) {
+    const parts = path.split('.');
+    expect(isSecret(rules, path)).toBe(
+      Boolean(path) &&
+        parts.some((_, i) =>
+          rules.secret.some((pattern) =>
+            matchesConfigPath(pattern, parts.slice(0, i + 1).join('.')),
+          ),
+        ),
+    );
+  }
+  expect(isSecret(rules, 'account.apiKey')).toBe(false);
+  rules.secret.push('account.apiKey');
+  expect(isSecret(rules, 'account.apiKey')).toBe(true);
+});
+
 describe('scoped configuration variants', () => {
   const target = {
     section: 'delivery',
@@ -975,6 +1006,18 @@ describe('scoped configuration variants', () => {
       }),
     ).toThrow();
   });
+  it('rechecks secrets when the same entry changes provider', async () => {
+    const config = await createConfig({ delivery });
+    config.registerConfigVariants([alpha, beta]);
+    const rules = config.sectionRules().get('delivery')!;
+    const value = { providers: { a: { type: 'alpha' } } };
+    expect(isSecret(rules, 'providers.a.token', value)).toBe(false);
+    expect(isSecret(rules, 'providers.a.code', value)).toBe(true);
+    value.providers.a.type = 'beta';
+    expect(isSecret(rules, 'providers.a.token', value)).toBe(true);
+    expect(isSecret(rules, 'providers.a.server.pin', value)).toBe(false);
+  });
+
   it('checks both names of a scoped alias before and after its first write', async () => {
     const config = await createConfig({ delivery });
     config.registerConfigVariants([
