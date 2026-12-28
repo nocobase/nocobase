@@ -11,6 +11,7 @@ import {
   parseAggregateTag,
   parsePackageTag,
   readPackagesFromTags,
+  renderChangelogLines,
   renderPackageTable,
   resolveDirectories,
 } from '../../scripts/release-notes.mjs';
@@ -40,6 +41,40 @@ test('lists every published package with a link to its changelog at the tagged c
       `| \`@nocobase/app-installer\` | [0.1.0-beta.10](${url}) |`,
       '| `@nocobase/unknown` | 1.0.0 |',
     ],
+  );
+});
+
+test('opens with the changelog section without its pull request links', () => {
+  const tag = 'nocobase-v3-beta/2026-12-28.1';
+  const pr = (number) =>
+    `([#${number}](https://github.com/nocobase/nocobase/pull/${number}))`;
+  const changelog = [
+    '# Changelog',
+    '',
+    `## [${tag}](https://github.com/nocobase/nocobase/releases/tag/x)`,
+    '',
+    '### 🐛 Bug Fixes',
+    '',
+    `- **[Server]** Fix error #500, see [the guide](https://docs.nocobase.com/). ${pr(1)}`,
+    '- **[Agents]**',
+    `  - One. ${pr(2)} by @chenos`,
+    '',
+  ].join('\n');
+  assert.deepEqual(renderChangelogLines(changelog, tag), [
+    [
+      '### 🐛 Bug Fixes',
+      '',
+      '- **[Server]** Fix error #500, see [the guide](https://docs.nocobase.com/).',
+      '- **[Agents]**',
+      '  - One. by @chenos',
+    ].join('\n'),
+    '',
+    '## Packages',
+    '',
+  ]);
+  assert.deepEqual(
+    renderChangelogLines(changelog, 'nocobase-v3/2027-01-01.1'),
+    [],
   );
 });
 
