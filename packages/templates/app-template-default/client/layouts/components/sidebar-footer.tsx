@@ -1,19 +1,13 @@
-import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { ShieldCheck } from 'lucide-react';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
-import { Link, useInRouterContext } from 'react-router';
+import type { ReactElement, ReactNode } from 'react';
 
 import manifest from '../../../package.json' with { type: 'json' };
 import { appEdition as edition, templatePackage } from '#lib/edition';
 import { useShellConfig, type ProductEdition } from '#lib/shell-config';
 import type { SidebarFooterText } from '../../config/shell.js';
-import {
-  useAllowedPageIds,
-  useRouteTree,
-} from '../../routing/route-context.js';
 import { Badge } from '#components/ui/badge';
 import { SidebarFooter, useSidebar } from '#components/ui/sidebar';
 import {
@@ -58,7 +52,6 @@ const editionLabel = edition ? EDITION_BADGE_LABELS[edition] : undefined;
 export function AppSidebarFooter(): ReactElement | null {
   const { t } = useTranslation();
   const { sidebarFooter } = useShellConfig();
-  const editionPath = useEditionPagePath(edition);
   if (sidebarFooter === false) return null;
   const shortVersion = `v${templateVersion ?? manifest.version}`;
   const versionLabel =
@@ -109,11 +102,7 @@ export function AppSidebarFooter(): ReactElement | null {
             {partnership}
           </p>
           {edition ? (
-            <EditionBadge
-              edition={edition}
-              title={versionLabel}
-              to={editionPath}
-            />
+            <EditionBadge edition={edition} title={versionLabel} />
           ) : (
             <p
               className='shrink-0 text-muted-foreground tabular-nums'
@@ -142,13 +131,7 @@ export function AppSidebarFooter(): ReactElement | null {
           <p className='truncate font-medium text-sidebar-foreground'>
             {partnership}
           </p>
-          {edition ? (
-            <EditionBadge
-              edition={edition}
-              title={editionPath ? t('edition.title') : undefined}
-              to={editionPath}
-            />
-          ) : null}
+          {edition ? <EditionBadge edition={edition} /> : null}
         </div>
         <p
           className='mt-0.5 truncate leading-4 text-muted-foreground tabular-nums'
@@ -161,77 +144,22 @@ export function AppSidebarFooter(): ReactElement | null {
   );
 }
 
-function findEditionRoutePath(
-  routes: readonly AppClientRegisteredRoute[],
-  allowedPageIds: ReadonlySet<string>,
-): string | undefined {
-  for (const route of routes) {
-    if (
-      route.source === 'application' &&
-      route.surface === 'systemSettings' &&
-      route.name === 'edition' &&
-      allowedPageIds.has(route.id)
-    ) {
-      return route.path;
-    }
-    if (route.children?.length) {
-      const found = findEditionRoutePath(route.children, allowedPageIds);
-      if (found) return found;
-    }
-  }
-  return undefined;
-}
-
-/**
- * Community administrators who may open System settings › Edition and support can jump straight there from the `CE`
- * badge in the sidebar footer; other viewers and commercial editions keep a static label.
- */
-function useEditionPagePath(
-  currentEdition: ProductEdition | undefined,
-): string | undefined {
-  const inRouter = useInRouterContext();
-  const routes = useRouteTree();
-  const allowedPageIds = useAllowedPageIds();
-  return useMemo(() => {
-    if (currentEdition !== 'ce' || !inRouter) return undefined;
-    return findEditionRoutePath(routes, allowedPageIds);
-  }, [allowedPageIds, currentEdition, inRouter, routes]);
-}
-
 function EditionBadge({
   edition,
   title,
-  to,
 }: {
   readonly edition: ProductEdition;
   readonly title?: string;
-  readonly to?: string;
 }): ReactElement {
-  const badgeClassName = cn(
-    'shrink-0 font-semibold tracking-wide',
-    EDITION_BADGE_CLASSES[edition],
-    to &&
-      'transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary',
-  );
-  if (to) {
-    return (
-      <Badge
-        render={<Link to={to} />}
-        variant='outline'
-        data-edition={edition}
-        title={title}
-        className={badgeClassName}
-      >
-        {EDITION_BADGE_LABELS[edition]}
-      </Badge>
-    );
-  }
   return (
     <Badge
       variant='outline'
       data-edition={edition}
       title={title}
-      className={badgeClassName}
+      className={cn(
+        'shrink-0 font-semibold tracking-wide',
+        EDITION_BADGE_CLASSES[edition],
+      )}
     >
       {EDITION_BADGE_LABELS[edition]}
     </Badge>
