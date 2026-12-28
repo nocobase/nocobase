@@ -2,7 +2,7 @@ import type { CompiledNode, FlowModel } from '../compiler/index.js';
 import { numericDocumentValues } from '../documents/fields.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { chooseBranch, nodeAfter } from './flow.js';
+import { chooseBranch, nodeAfter, stepOutput } from './flow.js';
 import { type NodeRunRow } from './rows.js';
 
 import { text } from './titles.js';
@@ -51,7 +51,7 @@ export class PathPreview {
             'Undeclared approval node outcome.',
           );
         if (result.save) record = { ...record, ...result.save };
-        outputs.set(node.key, result);
+        outputs.set(node.key, stepOutput(result.outcome, result));
         return {};
       }
       const preview = await plugin.preview?.(node.compiled, {
@@ -66,10 +66,7 @@ export class PathPreview {
     };
     for (const row of history) {
       if (row.status === 'completed')
-        outputs.set(row.nodeKey, {
-          outcome: row.outcome,
-          values: row.ext?.values,
-        });
+        outputs.set(row.nodeKey, stepOutput(row.outcome, row.ext ?? {}));
       else if (
         row.status === 'active' &&
         model.places.get(row.nodeKey)?.node.type === 'plugin'

@@ -32,6 +32,7 @@ import {
   checkExpressionTypes,
   ExpressionSyntaxError,
   parseExpression,
+  type FieldReference,
   type ValueType,
 } from '../../shared/expressions.js';
 import {
@@ -80,6 +81,7 @@ import {
 } from './schema-validation.js';
 import { definitionSchemas } from './definition-schemas.js';
 import type { ApprovalCheckExtension } from '../spi.js';
+import type { ResultFieldTypes } from '../node-types.js';
 
 /** A field of a collection as the checks see it: its type, as `@nocobase/db` names field types. */
 export type CheckFieldTypes = ReadonlyMap<string, string>;
@@ -107,6 +109,8 @@ export interface ApprovalCheckContext {
   readonly roles?: ReadonlySet<string>;
   /** Extensions supplied by the application or discovered by the offline CLI. */
   readonly extensions?: readonly ApprovalCheckExtension[];
+  /** By node key, what `resolveResultFields` answered. Without an entry the node's `resultFields` decide. */
+  readonly resultFields?: ReadonlyMap<string, ResultFieldTypes>;
 }
 
 export interface ApprovalPackage {
@@ -1035,31 +1039,17 @@ function checkBranch(
     }
     if (!fields) return;
     for (const problem of checkExpressionTypes(tree, (reference) => {
-      if (reference.scope === 'steps') {
-        const step = availableSteps.get(reference.step);
-        if (!step) return undefined;
-        if (reference.name === 'outcome') return 'string';
-        if (!reference.name.startsWith('values.') || !('config' in step))
-          return undefined;
-        const key = reference.name.slice(7);
-        for (const { runtime } of context.extensions ?? []) {
-          const outputs = runtime.nodeTypes
-            .get(step.type)
-            ?.resultFields?.(step.config);
-          if (outputs && Object.hasOwn(outputs, key)) return outputs[key];
-        }
-        return undefined;
-      }
-      const applicant = context.applicantFields;
-      const applicantType = applicant?.get(reference.name);
+      const applicantType = context.applicantFields?.get(reference.name);
       const valueType =
-        reference.scope === 'values'
-          ? fields.get(reference.name)
-          : applicantType === undefined
-            ? applicant
-              ? undefined
-              : 'unknown'
-            : valueTypeOf(applicantType);
+        reference.scope === 'steps'
+          ? stepValueType(reference, availableSteps, context)
+          : reference.scope === 'values'
+            ? fields.get(reference.name)
+            : applicantType === undefined
+              ? context.applicantFields
+                ? undefined
+                : 'unknown'
+              : valueTypeOf(applicantType);
       if (valueType === 'relation')
         problems.add(
           'error',
@@ -1069,7 +1059,7 @@ function checkBranch(
           {
             check: 4,
             path,
-            params: { field: reference.name },
+            params: { field: reference.name, at: reference.at + 1 },
           },
         );
       return valueType === 'relation' ? 'unknown' : valueType;
@@ -1086,6 +1076,30 @@ function checkBranch(
         },
       );
   });
+}
+
+/** What a condition reads from an earlier step: its outcome, or a result its type declares. */
+function stepValueType(
+  reference: Extract<FieldReference, { scope: 'steps' }>,
+  availableSteps: ReadonlyMap<string, FlowNode>,
+  context: ApprovalCheckContext,
+): ValueType | 'relation' | undefined {
+  const step = availableSteps.get(reference.step);
+  if (!step) return undefined;
+  if (reference.name === 'outcome') return 'string';
+  if (!reference.name.startsWith('values.') || !('config' in step))
+    return undefined;
+  const name = reference.name.slice('values.'.length);
+  const resolved = context.resultFields?.get(step.key);
+  if (resolved)
+    return Object.hasOwn(resolved, name) ? resolved[name] : undefined;
+  for (const { runtime } of context.extensions ?? []) {
+    const declared = runtime.nodeTypes
+      .get(step.type)
+      ?.resultFields?.(step.config);
+    if (declared && Object.hasOwn(declared, name)) return declared[name];
+  }
+  return undefined;
 }
 
 function checkPermissions(

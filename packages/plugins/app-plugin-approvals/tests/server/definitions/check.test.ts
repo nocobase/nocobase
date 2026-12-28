@@ -1,10 +1,11 @@
 // flow-json.md section 6: check.schema, check.semantic, check.example; env.md section 9: env.flowjson.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { withStoredPeople } from '../../../server/definitions/env.js';
 import { hasErrors } from '../../../shared/definition/problems.js';
 import { checkApprovalPackage } from '../../../server/definitions/check.js';
+import { checkApprovalPackageFully } from '../../../server/code/check.js';
 import {
   withoutOptionalActions,
   approvalPackage,
@@ -410,6 +411,72 @@ describe('check.semantic', () => {
     ]);
     expect(problems('steps.review.values.score == true')).toEqual([
       'WHEN_TYPE',
+    ]);
+  });
+
+  it('checks results against the types a node type looks up', async () => {
+    const extensions = exampleChecks();
+    const resolveResultFields = vi.fn(async () => ({
+      amount: 'number' as const,
+      code: 'string' as const,
+      tags: 'list' as const,
+      owner: 'relation' as const,
+    }));
+    extensions[0].runtime.nodeTypes.set('review', {
+      type: 'review',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      resultFields: () => ({ amount: 'unknown', gone: 'unknown' }),
+      resolveResultFields,
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const problems = async (when: string) =>
+      (
+        await checkApprovalPackageFully(
+          approvalPackage({
+            'flow.json': changedFlow((flow) => {
+              flow.nodes[1].branches[0].when = when;
+              flow.nodes.unshift({
+                key: 'review',
+                type: 'review',
+                name: 'Review',
+                config: { flow: 'other' },
+              });
+            }),
+          }),
+          { ...checkContext, extensions },
+        )
+      ).filter(({ code }) => code.startsWith('WHEN_'));
+    const from = 'steps.review.values.';
+    for (const when of [
+      `${from}amount > 10 and ${from}amount != null`,
+      `${from}code == "10" or ${from}tags hasAny ["a"]`,
+      `(${from}amount * 2 - 1) / 3 >= values.total`,
+    ])
+      expect(await problems(when)).toEqual([]);
+    expect(resolveResultFields).toHaveBeenCalledWith({ flow: 'other' });
+    for (const when of [
+      `${from}tags == "a"`,
+      `${from}amount > "10"`,
+      `${from}code < values.total`,
+      `${from}code hasAny ["a"]`,
+      `not (values.total > 1 and (${from}amount + ${from}code) * 2 > 3)`,
+      `${from}owner == "42"`,
+    ])
+      expect(await problems(when)).toEqual([
+        expect.objectContaining({
+          code: 'WHEN_TYPE',
+          level: 'error',
+          path: '/nodes/2/branches/0/when',
+          params: expect.objectContaining({ at: expect.any(Number) }),
+        }),
+      ]);
+    // What it looked up is the whole answer.
+    expect((await problems(`${from}gone == 1`)).map((p) => p.code)).toEqual([
+      'WHEN_FIELD_UNKNOWN',
     ]);
   });
 

@@ -401,25 +401,33 @@ export function simpleCondition(source: string): SimpleCondition | undefined {
   return collect(tree) ? { logic, rows } : undefined;
 }
 
-function literalSource(text: string): string {
+function literalSource(text: string, asText = false): string {
   const value = text.trim();
+  if (asText && value !== 'null') return JSON.stringify(value);
   if (value === 'true' || value === 'false' || value === 'null') return value;
   if (value !== '' && Number.isFinite(Number(value))) return value;
   return JSON.stringify(value);
 }
 
-function valueSource(row: ConditionRow): string {
+function valueSource(row: ConditionRow, asText: boolean): string {
   if (['in', 'not in', 'hasAny', 'hasAll', 'not hasAny'].includes(row.op))
     return `[${row.value
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean)
-      .map(literalSource)
+      .map((item) => literalSource(item, asText))
       .join(', ')}]`;
-  return literalSource(row.value);
+  return literalSource(row.value, asText);
 }
 
-export function conditionSource(condition: SimpleCondition): string {
+/**
+ * The expression of the rows. What `isText` says of a row's field keeps its value as text, so that `123` compared with a
+ * contract number does not become a number; without it, a value that looks like a number or a boolean is one.
+ */
+export function conditionSource(
+  condition: SimpleCondition,
+  isText: (field: string) => boolean = () => false,
+): string {
   const rows = condition.rows.filter((row) => row.field);
   if (rows.length === 0) return 'true';
   return rows
@@ -427,9 +435,10 @@ export function conditionSource(condition: SimpleCondition): string {
       const field = row.field.startsWith('steps.')
         ? row.field
         : 'values.' + row.field;
+      const value = valueSource(row, isText(row.field));
       return row.op === 'not hasAny'
-        ? `not (${field} hasAny ${valueSource(row)})`
-        : `${field} ${row.op} ${valueSource(row)}`;
+        ? `not (${field} hasAny ${value})`
+        : `${field} ${row.op} ${value}`;
     })
     .join(` ${condition.logic} `);
 }

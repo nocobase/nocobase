@@ -43,6 +43,8 @@ export interface NodeRunRow {
   readonly nodeKey: string;
   readonly ext?: {
     values?: JsonObject;
+    /** The names in `values` that conditions read as numbers (`NodeResult.numbers`). */
+    numbers?: string[];
     cause?: JsonObject;
     missingAtEntry?: boolean;
   } | null;

@@ -27,6 +27,7 @@ export {
   type ApprovalModel,
   readDocumentModel,
   modelFieldAt,
+  conditionValueType,
   importFieldName,
   newFieldPermissions,
 } from './definition/model.js';

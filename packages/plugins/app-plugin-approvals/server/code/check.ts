@@ -5,7 +5,11 @@ import {
   flowCondition,
   type UserScopeCondition,
 } from '../../shared/user-scope.js';
-import { pointerSegment } from '../definitions/json-source.js';
+import { parseJsonSource, pointerSegment } from '../definitions/json-source.js';
+import { definitionSchemas } from '../definitions/definition-schemas.js';
+import { validateAgainstSchema } from '../definitions/schema-validation.js';
+import type { ResultFieldTypes } from '../node-types.js';
+import type { Flow } from '../../shared/definition/types.js';
 import { checkRelationTargets } from '../definitions/field-model-check.js';
 import {
   MODEL_FILE,
@@ -26,10 +30,42 @@ import { checkTestFiles } from '../package-tests/cases.js';
 import { checkApprovalHooks } from './hooks.js';
 
 import { placedNodes } from '../../shared/definition/node-paths.js';
+
+/** By node key, the result types that node types have to look up. A flow the checks refuse anyway has none. */
+async function resolvedResultFields(
+  pkg: ApprovalPackage,
+  context: ApprovalCheckContext,
+): Promise<ReadonlyMap<string, ResultFieldTypes>> {
+  const resolved = new Map<string, ResultFieldTypes>();
+  const types = (context.extensions ?? []).flatMap(({ runtime }) =>
+    [...runtime.nodeTypes.values()].filter((type) => type.resolveResultFields),
+  );
+  if (!types.length) return resolved;
+  const parsed = parseJsonSource(pkg.files.get('flow.json') ?? '');
+  if (
+    !parsed.ok ||
+    validateAgainstSchema(definitionSchemas(context).flow, parsed.value).length
+  )
+    return resolved;
+  for (const { node } of placedNodes((parsed.value as Flow).nodes)) {
+    const type = types.find((entry) => entry.type === (node.type as string));
+    if (type?.resolveResultFields)
+      resolved.set(
+        node.key,
+        await type.resolveResultFields(Reflect.get(node, 'config')),
+      );
+  }
+  return resolved;
+}
+
 export async function checkApprovalPackageFully(
   pkg: ApprovalPackage,
-  context: ApprovalCheckContext = {},
+  given: ApprovalCheckContext = {},
 ): Promise<ApprovalProblem[]> {
+  const context: ApprovalCheckContext = {
+    ...given,
+    resultFields: await resolvedResultFields(pkg, given),
+  };
   const service = context.userScopes;
   const document = parseDocumentModel(pkg.files.get(MODEL_FILE));
   const errors: ApprovalProblem[] = [];
