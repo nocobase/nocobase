@@ -10,7 +10,6 @@ import {
   Building2Icon,
   ChevronDownIcon,
   PlusIcon,
-  UserIcon,
   UserPlusIcon,
   UsersIcon,
   XIcon,
@@ -49,7 +48,11 @@ import { Switch } from '../../components/ui/switch.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
-import { useRowHighlight } from '../../hooks/use-row-highlight.js';
+import {
+  useLocatedPerson,
+  useRowHighlight,
+} from '../../hooks/use-row-highlight.js';
+import { useSearchText } from '../../hooks/use-search-text.js';
 import {
   readTableUrlState,
   useTableUrlState,
@@ -85,11 +88,16 @@ const TABLE_URL = {
   sortFormat: 'orderBy',
 } as const;
 
-/** The list's state in the URL, so a link, a refresh and Back restore the selected department, filter, sort and page. */
+/**
+ * The list's state in the URL, so a link, a refresh and Back restore the selected department, the search, the filter,
+ * the sort and the page. `person` narrows the list to one person found by the search `q` and counts only together with
+ * it; `department` stays beside both as what the list returns to once the search is cleared.
+ */
 function useListParams() {
   const [params, setParams] = useSearchParams();
   const department = params.get('department');
-  const person = params.get('person');
+  const query = (params.get('q') ?? '').trim();
+  const person = (query && params.get('person')) || null;
   const assignmentParam = params.get('assignment');
   const assignment: AssignmentFilter = FILTERS.includes(
     assignmentParam as AssignmentFilter,
@@ -121,7 +129,7 @@ function useListParams() {
   return {
     department,
     person,
-    personName: params.get('personName'),
+    query,
     assignment,
     includeDescendants,
     page: paginationState.pageIndex + 1,
@@ -144,10 +152,17 @@ export function MembersView(): ReactElement {
     useDepartmentWorkspace();
   const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
-  const [query, setQuery] = useState('');
+  const applySearch = (query: string) =>
+    list.update(
+      { q: query || null, person: null },
+      // Typing is one step in the history, but leaving a person is one of its own, so Back returns to them.
+      { replace: !list.person },
+    );
+  const search = useSearchText(list.query, applySearch);
+  const searching = Boolean(search.text.trim());
   const searchRef = useRef<HTMLInputElement>(null);
   const clearSearch = () => {
-    setQuery('');
+    search.clear();
     // The button that cleared the search leaves with it.
     searchRef.current?.focus();
   };
@@ -170,10 +185,13 @@ export function MembersView(): ReactElement {
       ? list.department
       : null;
   const selection: TreeSelection = list.person
-    ? { kind: 'person', id: list.person, name: list.personName ?? '' }
+    ? { kind: 'person', id: list.person }
     : department
       ? { kind: 'department', id: department }
       : { kind: 'all' };
+  // A person's row is in no department's list, so it carries no department's badges and defaults.
+  const listedDepartment =
+    selection.kind === 'department' ? selection.id : null;
   const membersKey = JSON.stringify([
     selection,
     list.assignment,
@@ -206,8 +224,9 @@ export function MembersView(): ReactElement {
     { enabled: access.read, revision },
   );
   const listRef = useRowHighlight(
-    highlight?.kind === 'person' ? highlight : undefined,
-    members.data,
+    useLocatedPerson(highlight, list.person),
+    // The members can arrive before the tree, while the page still shows its placeholder instead of the list.
+    knownTree || tree.failure ? members.data : undefined,
   );
   const table = useTableUrlState({
     ...TABLE_URL,
@@ -216,9 +235,12 @@ export function MembersView(): ReactElement {
   });
   const reloadTree = tree.reload;
   const reloadMembers = members.reload;
+  // The search results are read where they show, so a reload reaches them as another revision.
+  const [reloads, setReloads] = useState(0);
   const reload = useCallback(() => {
     reloadTree();
     reloadMembers();
+    setReloads((count) => count + 1);
   }, [reloadTree, reloadMembers]);
   // Members can be added once a list of them has been read; a later one that loads or fails keeps the button.
   const [membersRead, setMembersRead] = useState(false);
@@ -267,28 +289,40 @@ export function MembersView(): ReactElement {
     ],
   );
   const framed = useDepartmentFrameActions(headerActions);
+  const { discard } = search;
+  /** Selects in the tree, which leaves the search. */
   const select = useCallback(
     (next: TreeSelection) => {
-      setQuery('');
+      discard();
       setSheet(false);
       list.update({
+        q: null,
         department: next.kind === 'department' ? next.id : null,
-        person: next.kind === 'person' ? next.id : null,
-        personName: next.kind === 'person' ? next.name : null,
+        person: null,
         page: null,
       });
     },
-    [list],
+    [list, discard],
   );
+  /** Selects a search result, which keeps the search and, under a person, the department to return to. */
+  const selectResult = (next: TreeSelection) => {
+    if (next.kind === 'all') return;
+    if (selection.kind === next.kind && selection.id === next.id) return;
+    list.update(
+      next.kind === 'person'
+        ? { person: next.id, page: null }
+        : { department: next.id, person: null, page: null },
+    );
+  };
   const outlet: MembersOutletContext = {
     reload,
     select: (id) => select(id ? { kind: 'department', id } : { kind: 'all' }),
     tree: tree.data,
-    selectedDepartmentId: department,
+    selectedDepartmentId: listedDepartment,
     canManage: access.manage,
     listPath,
   };
-  const columns = useMemberColumns(access.manage, department);
+  const columns = useMemberColumns(access.manage, listedDepartment);
   if (!access.loading && !access.read) return <NoAccess />;
 
   const hasChildren = department
@@ -303,22 +337,15 @@ export function MembersView(): ReactElement {
     void navigate({ pathname, search: location.search });
   const addMembers = () => open('add');
 
-  // What the list shows, named once for the desktop toolbar and the phone's department bar; the pager states the count.
-  const scopeName =
-    selection.kind === 'department'
-      ? (selectedDepartment?.name ?? '')
-      : selection.kind === 'person'
-        ? selection.name
-        : list.assignment === 'all'
-          ? t('tree.allPeople')
-          : // Assigned or Unassigned under Everyone: the list shows only those people, so the scope says so.
-            t(`members.filter.${list.assignment}`);
-  const ScopeIcon =
-    selection.kind === 'department'
-      ? Building2Icon
-      : selection.kind === 'person'
-        ? UserIcon
-        : UsersIcon;
+  // The scope is named once for the desktop toolbar and the phone's department bar; the pager states the count. Under a
+  // person it is what clearing the search returns to: the phone's bar keeps naming it and the toolbar leaves it out.
+  const scopeName = department
+    ? (selectedDepartment?.name ?? '')
+    : list.assignment === 'all'
+      ? t('tree.allPeople')
+      : // Assigned or Unassigned under Everyone: the list shows only those people, so the scope says so.
+        t(`members.filter.${list.assignment}`);
+  const ScopeIcon = department ? Building2Icon : UsersIcon;
   const scope = (
     <span
       data-member-scope=''
@@ -351,21 +378,7 @@ export function MembersView(): ReactElement {
           </span>
         )}
       </label>
-    ) : selection.kind === 'person' ? (
-      <div className='flex items-center gap-2 text-sm'>
-        {mobile ? (
-          <span>{t('members.onlyPerson', { name: selection.name })}</span>
-        ) : null}
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-label={t('members.clearPerson')}
-          onClick={() => select({ kind: 'all' })}
-        >
-          <XIcon />
-        </Button>
-      </div>
-    ) : (
+    ) : selection.kind === 'person' ? null : (
       <SegmentedFilter
         label={t('members.filter.label')}
         value={list.assignment}
@@ -422,13 +435,9 @@ export function MembersView(): ReactElement {
       ? list.assignment !== 'all'
       : hasChildren && !list.includeDescendants);
   const clearFilters = () =>
-    list.update({
-      person: null,
-      personName: null,
-      assignment: null,
-      descendants: null,
-      page: null,
-    });
+    selection.kind === 'person'
+      ? clearSearch()
+      : list.update({ assignment: null, descendants: null, page: null });
   const body = (
     <DataTable
       {...table}
@@ -467,7 +476,7 @@ export function MembersView(): ReactElement {
       onRetry={members.reload}
       onClearFilters={narrowed && !rows.length ? clearFilters : undefined}
       // A phone has no header to sort from: its filter leads the row that holds the table's own Sort menu.
-      search={mobile ? filter : undefined}
+      search={mobile ? (filter ?? undefined) : undefined}
       getColumnLabel={() => t('members.columns.name')}
       renderCard={({ original: row }, card) => (
         <article
@@ -476,7 +485,7 @@ export function MembersView(): ReactElement {
         >
           <div className='min-w-0 flex-1 space-y-1'>
             <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-              <MemberName row={row} departmentId={department} />
+              <MemberName row={row} departmentId={listedDepartment} />
               <span className='font-mono text-sm text-muted-foreground'>
                 {row.user.username}
               </span>
@@ -526,6 +535,33 @@ export function MembersView(): ReactElement {
       canManage={access.manage}
       onAction={() => setSheet(false)}
       highlight={highlight?.kind === 'department' ? highlight : undefined}
+    />
+  );
+
+  const searchBox = (
+    <DirectorySearchBox
+      inputRef={searchRef}
+      inputProps={search.inputProps}
+      onClear={clearSearch}
+    />
+  );
+  const found = selection.kind === 'person' ? rows[0] : undefined;
+  const searchResults = (
+    <DirectorySearchResults
+      text={search.text}
+      query={list.query}
+      revision={`${revision ?? ''}#${reloads}`}
+      selection={selection}
+      selectedPerson={
+        found && {
+          ...found.user,
+          primaryDepartmentPath: found.assignments.find(
+            (item) => item.isPrimary,
+          )?.departmentPath,
+        }
+      }
+      onSelect={selectResult}
+      onClear={clearSearch}
     />
   );
 
@@ -589,29 +625,21 @@ export function MembersView(): ReactElement {
             </Button>
           ) : null}
         </div>
-        <DirectorySearchBox
-          inputRef={searchRef}
-          value={query}
-          onChange={setQuery}
-        />
-        {query.trim() ? (
-          <div className='rounded-xl border bg-card p-2'>
-            <DirectorySearchResults
-              query={query}
-              onSelect={select}
-              onClear={clearSearch}
-            />
+        {searchBox}
+        {searching ? (
+          // Scrolls on its own, so the list stays in reach below a long result.
+          <div className='max-h-[42dvh] overflow-y-auto rounded-xl border bg-card p-2'>
+            {searchResults}
           </div>
-        ) : (
-          <section
-            ref={listRef}
-            aria-label={t('members.listLabel')}
-            className='space-y-3'
-          >
-            <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
-            {body}
-          </section>
-        )}
+        ) : null}
+        <section
+          ref={listRef}
+          aria-label={t('members.listLabel')}
+          className='space-y-3'
+        >
+          <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
+          {body}
+        </section>
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent
             side='bottom'
@@ -672,23 +700,9 @@ export function MembersView(): ReactElement {
                 </Button>
               ) : null}
             </div>
-            <div className='p-3 pb-2'>
-              <DirectorySearchBox
-                inputRef={searchRef}
-                value={query}
-                onChange={setQuery}
-              />
-            </div>
+            <div className='p-3 pb-2'>{searchBox}</div>
             <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
-              {query.trim() ? (
-                <DirectorySearchResults
-                  query={query}
-                  onSelect={select}
-                  onClear={clearSearch}
-                />
-              ) : (
-                treeBody
-              )}
+              {searching ? searchResults : treeBody}
             </div>
           </section>
           {/* Laid out like the Users list: the toolbar above the table, its pagination below. */}
@@ -700,7 +714,7 @@ export function MembersView(): ReactElement {
             {/* One toolbar row: the current scope, its filter, and the actions on the far side. */}
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div className='flex min-w-0 flex-wrap items-center gap-3'>
-                {scope}
+                {selection.kind === 'person' ? null : scope}
                 {selection.kind === 'department' ? (
                   <span aria-hidden className='h-4 w-px bg-border' />
                 ) : null}

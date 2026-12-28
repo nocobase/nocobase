@@ -27,7 +27,17 @@ function: Departments and members
   {
     "key": "department-members.search",
     "title": "A department manager searches the directory for a department or a person",
-    "expected": "Matching departments and people replace the tree; choosing one shows that department or only that person. A search without matches shows one message saying the current member scope remains unchanged, while the list and the toolbar keep the selected department or Unassigned filter; Clear search returns to the tree with the same scope still named."
+    "expected": "Matching departments and people take the tree's place while the words stay in the box and in the address. Choosing one marks it among the results and lists that department or only that person, whose name is not repeated above the list. Emptying the box returns to the tree and the department or filter shown before the person, and browser Back returns to the person. A search without matches shows one message saying the current member scope remains unchanged, while the list and the toolbar keep the selected department or Unassigned filter; Clear search returns to the tree with the same scope still named."
+  },
+  {
+    "key": "department-members.locate-person",
+    "title": "A department manager opens a link to one of several people with the same name",
+    "expected": "The search box holds the name, only the person the link names is marked among the results, even when more people match than are shown, and the list shows only that person, whose row is tinted for a moment. Refreshing the page shows the same again."
+  },
+  {
+    "key": "department-members.search-input-method",
+    "title": "A department manager searches with a Chinese input method",
+    "expected": "Composing is not interrupted and searches for nothing until the characters are chosen; then the people whose names contain them are listed and the box keeps the focus."
   },
   {
     "key": "department-members.add-members",
@@ -62,7 +72,7 @@ function: Departments and members
   {
     "key": "department-members.phone-search",
     "title": "A department manager searches the directory on a phone",
-    "expected": "A search without matches shows one message with Clear search while the bar keeps naming the current department or Unassigned filter; clearing brings back the same members and filter."
+    "expected": "The results show in a box above the members, choosing a person marks them there and lists only their card below, and emptying the search box brings back the members of the department the bar names. A search without matches shows one message with Clear search while the bar and the members below keep the current department or Unassigned filter; clearing brings back the same members and filter."
   },
   {
     "key": "department-members.read-only",

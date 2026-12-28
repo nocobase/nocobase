@@ -121,6 +121,7 @@ const zhCN: DepartmentClientResource = {
     people: '人员',
     none: '没有匹配项',
     showAll: '查看全部 {{count}} 条',
+    clear: '清空搜索',
   },
   members: {
     listLabel: '成员',
@@ -131,8 +132,6 @@ const zhCN: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下级部门',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '显示全部人员',
     leaderTag: '负责人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

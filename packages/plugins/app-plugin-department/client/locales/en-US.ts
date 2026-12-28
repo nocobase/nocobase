@@ -124,6 +124,7 @@ const pages = {
     people: 'People',
     none: 'No matches',
     showAll: 'Show all {{count}}',
+    clear: 'Clear search',
   },
   members: {
     listLabel: 'Members',
@@ -134,8 +135,6 @@ const pages = {
       unassigned: 'Unassigned',
     },
     includeDescendants: 'Include sub-departments',
-    onlyPerson: 'Showing {{name}}',
-    clearPerson: 'Show everyone',
     leaderTag: 'Head',
     disabledTag: 'Disabled',
     concurrentTag: 'Additional',

@@ -127,6 +127,7 @@ const ptBR: DepartmentClientResource = {
     people: 'Pessoas',
     none: 'Nenhum resultado',
     showAll: 'Mostrar todos os {{count}}',
+    clear: 'Limpar pesquisa',
   },
   members: {
     listLabel: 'Membros',
@@ -137,8 +138,6 @@ const ptBR: DepartmentClientResource = {
       unassigned: 'Sem departamento',
     },
     includeDescendants: 'Incluir subdepartamentos',
-    onlyPerson: 'Mostrando {{name}}',
-    clearPerson: 'Mostrar todos',
     leaderTag: 'Responsável',
     disabledTag: 'Desativado',
     concurrentTag: 'Adicional',

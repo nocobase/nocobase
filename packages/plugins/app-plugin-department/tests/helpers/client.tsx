@@ -247,6 +247,7 @@ const EMBEDDED_CHILDREN = departmentPageChildren('members').map((child) => {
 export interface TestHistory {
   readonly open: (path: string) => Promise<void>;
   readonly back: () => Promise<void>;
+  readonly forward: () => Promise<void>;
   /**
    * Waits until a refused Back is undone on a page reached with `open`. The navigation boundary returns to the page
    * after the refusal and drops any navigation until it has arrived; arriving turns the page's PUSH into a POP.
@@ -405,6 +406,7 @@ export async function renderDepartmentPage(
   const history: TestHistory = {
     open: (to) => act(async () => void (await navigate!(to))),
     back: () => act(async () => void (await navigate!(-1))),
+    forward: () => act(async () => void (await navigate!(1))),
     restored: () => waitFor(() => expect(type).toBe('POP')),
     path: () => path,
   };
