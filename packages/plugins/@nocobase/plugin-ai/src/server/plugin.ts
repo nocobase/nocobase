@@ -313,7 +313,28 @@ export class PluginAIServer extends Plugin {
         knowledgeBase.actions.push('aiSettings:listStorages');
       }
     });
-    this.app.acl.allow('aiConversations', '*', 'loggedIn');
+    this.app.acl.allow(
+      'aiConversations',
+      [
+        'list',
+        'get',
+        'create',
+        'update',
+        'destroy',
+        'unreadCount',
+        'unreadCounts',
+        'getMessages',
+        'sendMessages',
+        'abort',
+        'resumeStream',
+        'resendMessages',
+        'updateOptions',
+        'updateToolArgs',
+        'updateUserDecision',
+        'resumeToolCall',
+      ],
+      'loggedIn',
+    );
     this.app.acl.allow('aiWorkflowTasks', ['list', 'unreadCount', 'getBySession', 'accept', 'reject'], 'loggedIn');
     this.app.acl.allow('aiFiles', 'create', 'loggedIn');
     this.app.acl.allow('aiSettings', 'publicGet', 'loggedIn');
