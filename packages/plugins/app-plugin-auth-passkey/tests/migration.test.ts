@@ -13,7 +13,7 @@ import { createMigrator } from '@nocobase/db';
 import { expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const NAME = '202612280001_create_passkey';
+const NAME = '202612280002_create_passkey';
 const authentication = {
   packageName: '@nocobase/app-plugin-authentication',
   directory: path.join(
