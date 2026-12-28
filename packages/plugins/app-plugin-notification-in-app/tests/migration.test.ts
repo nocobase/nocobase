@@ -25,6 +25,7 @@ const MIGRATION_NAME = '202608190002_create_notification_in_app_items' as const;
 const TARGET_MIGRATION_NAME = '202609200002_notification_in_app_target';
 const INSTANT_MIGRATION_NAME =
   '202609180001_notification_in_app_instant_columns';
+const INBOX_INDEX = '202612280001_notification_in_app_inbox_index';
 const KIND_MIGRATION_NAME = '202611220006_notification_in_app_kind_source';
 
 const sources: readonly MigrationSource[] = [
@@ -284,6 +285,7 @@ describe('in-app notification database migration', () => {
       INSTANT_MIGRATION_NAME,
       TARGET_MIGRATION_NAME,
       KIND_MIGRATION_NAME,
+      INBOX_INDEX,
     ];
     expect(loaded.map(({ name }) => name)).toEqual(names);
     expect(loaded.map(({ checksum }) => checksum)).toEqual(
@@ -327,10 +329,17 @@ describe('in-app notification database migration', () => {
         batch: 1,
         checksum: loaded[3]?.checksum,
       },
+      {
+        packageName: '@nocobase/app-plugin-notification-in-app',
+        name: INBOX_INDEX,
+        batch: 1,
+        checksum: loaded[4]?.checksum,
+      },
     ]);
     await expect(migrator.rollback()).resolves.toMatchObject({
       batch: 1,
       rolledBack: [
+        INBOX_INDEX,
         KIND_MIGRATION_NAME,
         TARGET_MIGRATION_NAME,
         INSTANT_MIGRATION_NAME,
@@ -341,6 +350,22 @@ describe('in-app notification database migration', () => {
     await expectCollection('notificationInAppItems').not.toExist();
     await expect(history(migrator)).resolves.toEqual([]);
   });
+});
+
+describeMigration(INBOX_INDEX, {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('notificationInAppItems').toHaveIndex([
+      'userId',
+      'createdAt',
+      'id',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    const items = expectCollection('notificationInAppItems');
+    await items.not.toHaveIndex(['userId', 'createdAt', 'id']);
+    await items.toHaveIndex(['userId', 'readAt', 'createdAt']);
+  },
 });
 
 describeMigration(KIND_MIGRATION_NAME, {
