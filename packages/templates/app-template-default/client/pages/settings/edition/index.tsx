@@ -76,6 +76,7 @@ export default function EditionPage(): ReactElement {
             </CardHeader>
             <CardContent className='grid gap-4 md:grid-cols-2'>
               {EDITIONS.map(({ id, features }) => (
+                // ui-component-exception: two fixed descriptions of what an edition adds, side by side, not a list of records
                 <div
                   key={id}
                   className='flex flex-col gap-3 rounded-lg border border-border p-4'
