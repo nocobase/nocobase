@@ -298,19 +298,19 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
         {rows.length ? (
           <div className='overflow-hidden rounded-lg border'>
             <Table
-              className='min-w-80 table-fixed'
+              className='min-w-96 table-fixed'
               data-testid='me-usage-agents'
             >
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('me.usage.agent')}</TableHead>
-                  <TableHead className='w-20 text-right'>
+                  <TableHead className='w-16 text-right'>
                     {t('me.usage.runs')}
                   </TableHead>
                   <TableHead className='w-20 text-right'>
                     {t('me.usage.tokens')}
                   </TableHead>
-                  <TableHead className='w-24 text-right'>
+                  <TableHead className='w-36 text-right'>
                     {t('me.usage.cost')}
                   </TableHead>
                 </TableRow>

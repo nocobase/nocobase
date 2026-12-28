@@ -160,7 +160,7 @@ export function NotificationPreferenceTable({
       aria-labelledby='notification-preferences-title'
       className='overflow-hidden rounded-xl border bg-card text-sm text-card-foreground'
     >
-      <header className='space-y-0.5 border-b px-3 py-3'>
+      <header className='space-y-0.5 border-b px-4 py-3'>
         <h2
           id='notification-preferences-title'
           className='text-base font-semibold'
@@ -182,11 +182,11 @@ export function NotificationPreferenceTable({
         <div className='divide-y'>
           {groups.map((group) => (
             <Fragment key={group.key}>
-              <h3 className='bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground'>
+              <h3 className='bg-muted/40 px-4 py-1.5 text-xs font-medium text-muted-foreground'>
                 {group.label}
               </h3>
               {group.kinds.map((kind) => (
-                <div key={kind.id} className='space-y-2 px-3 py-3'>
+                <div key={kind.id} className='space-y-2 px-4 py-3'>
                   <p>{kindName(kind)}</p>
                   <ul className='space-y-2'>
                     {columns
@@ -283,7 +283,7 @@ export function NotificationPreferenceTable({
         </div>
       )}
       {view.kinds.length && anyRequired ? (
-        <p className='border-t px-3 py-3 text-xs text-muted-foreground'>
+        <p className='border-t px-4 py-3 text-xs text-muted-foreground'>
           {t('preferences.requiredHint')}
         </p>
       ) : null}
