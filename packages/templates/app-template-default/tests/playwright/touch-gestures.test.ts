@@ -18,26 +18,34 @@ async function drag(
   { flick = false, panel }: { flick?: boolean; panel?: Locator } = {},
 ): Promise<{ x: number; y: number }> {
   const client = await page.context().newCDPSession(page);
+  // Preserve the gesture timeline even when the CDP round trips stall under load.
+  const steps = flick ? 4 : 10;
+  const interval = flick ? 10 : 20;
+  const duration = steps * interval + (flick ? 0 : 150);
+  const start = Date.now() - duration;
   const send = (
+    elapsed: number,
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     touchPoints: { x: number; y: number }[],
-  ) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+  ) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints,
+      timestamp: (start + elapsed) / 1000,
+    });
   const before = await panel?.boundingBox();
-  const steps = flick ? 4 : 10;
-  await send('touchStart', [from]);
+  await send(0, 'touchStart', [from]);
   for (let step = 1; step <= steps; step += 1) {
-    await send('touchMove', [
+    await send(step * interval, 'touchMove', [
       {
         x: from.x + ((by.x ?? 0) * step) / steps,
         y: from.y + ((by.y ?? 0) * step) / steps,
       },
     ]);
-    if (!flick) await page.waitForTimeout(20);
   }
   // Measuring would pause a flick.
   const moved = flick ? before : await panel?.boundingBox();
-  if (!flick) await page.waitForTimeout(150);
-  await send('touchEnd', []);
+  await send(duration, 'touchEnd', []);
   await client.detach();
   return {
     x: (moved?.x ?? 0) - (before?.x ?? 0),
@@ -116,7 +124,8 @@ test.describe('drawers', () => {
     await expect(panel).toHaveCSS('transform', 'none');
     await expect(panel).toBeVisible();
     await expect(question).toHaveCount(0);
-    // The save then leaves by itself.
+    // Complete the pending save only after checking that the drag was ignored.
+    await page.evaluate(() => window.dispatchEvent(new Event('order-saved')));
     await expect(panel).toHaveCount(0);
   });
 
@@ -215,13 +224,15 @@ test.describe('views of the running application', () => {
     'Set E2E_USERNAME and E2E_PASSWORD to a development account.',
   );
 
-  test.beforeEach(async ({ page }) => {
-    await page.goto(`${applicationUrl}/login`);
+  async function signIn(page: Page, destination: string) {
+    await page.goto(
+      `${applicationUrl}/login?redirect=${encodeURIComponent(destination)}`,
+    );
     await page.locator('input').first().fill(username);
     await page.locator('input[type=password]').fill(password);
     await page.keyboard.press('Enter');
-    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
-  });
+    await page.waitForURL(`${applicationUrl}${destination}`);
+  }
 
   test('history.back() returns from an inbox message to the list, where it was', async ({
     page,
@@ -235,7 +246,7 @@ test.describe('views of the running application', () => {
     await page.route('**/api/notificationInApp/messages/*/*', (route) =>
       route.fulfill({ json: { data: null } }),
     );
-    await page.goto(`${applicationUrl}/chat`);
+    await signIn(page, '/chat');
     await page.getByRole('button', { name: /^Inbox/ }).tap();
     await page
       .getByRole('dialog')
@@ -266,7 +277,7 @@ test.describe('views of the running application', () => {
     test(`${how} returns from the Agent panel's history list to the conversation, then closes`, async ({
       page,
     }) => {
-      await page.goto(`${applicationUrl}/settings/users`);
+      await signIn(page, '/settings/users');
       const step = async (): Promise<void> => {
         if (how === 'a swipe') await drag(page, { x: 60, y: 500 }, { x: 290 });
         else await page.evaluate(() => history.back());
