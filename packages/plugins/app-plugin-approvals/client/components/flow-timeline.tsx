@@ -627,32 +627,19 @@ export function FlowTimeline({
   const happened: { at: string; first: boolean; row: Row }[] = [];
   let previous = run.startedAt;
   const groups = groupNodes(run.nodes);
-  const visits = new Map<ApprovalNodeView, ContainerVisit>(
-    groups.flatMap(({ item: node, children: nodes }) =>
-      nodes.length && node.status !== 'todo'
-        ? [
-            [
-              node,
-              {
-                node,
-                nodes,
-                happened: [],
-                heading:
-                  node.status === 'done'
-                    ? events
-                        .filter(
-                          (event) =>
-                            event.action === 'extension' &&
-                            event.data['nodeRunId'] === node.id,
-                        )
-                        .at(-1)
-                    : undefined,
-              },
-            ] as const,
-          ]
-        : [],
-    ),
-  );
+  /** The events whose content a container's own line stands for: that it was entered, and how it ended. */
+  const covered = new Set<string>();
+  const visits = new Map<ApprovalNodeView, ContainerVisit>();
+  for (const { item: node, children: nodes } of groups) {
+    if (!nodes.length || node.status === 'todo') continue;
+    const own = events.filter(
+      (event) =>
+        event.action === 'extension' && event.data['nodeRunId'] === node.id,
+    );
+    const heading = node.status === 'done' ? own.at(-1) : undefined;
+    for (const event of [own[0], heading]) if (event) covered.add(event.id);
+    visits.set(node, { node, nodes, happened: [], heading });
+  }
   /** The visit an event of a child step, or of the container itself, belongs to. */
   const visitOf = (event: ApprovalEventView): ContainerVisit | undefined => {
     const own = [...visits.values()].filter(({ node, nodes }) =>
@@ -747,11 +734,8 @@ export function FlowTimeline({
       }
     );
   };
-  const headings = new Set(
-    [...visits.values()].flatMap(({ heading }) => heading?.id ?? []),
-  );
   for (const event of events) {
-    if (event.runSeq !== run.seq || headings.has(event.id)) continue;
+    if (event.runSeq !== run.seq || covered.has(event.id)) continue;
     if (
       !tracesOf(event).length &&
       ((history?.moves.has(event.action) && shownDecisions.has(event.id)) ||

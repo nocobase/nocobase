@@ -3500,6 +3500,17 @@ describe('plugin steps and drafts', () => {
       expect(views).toEqual([undefined]);
     });
 
+    /** What the engine records for the container itself: always that it was entered, later how it ended. */
+    const event = (id: string, at: string) => ({
+      id,
+      runId: '90',
+      runSeq: 1,
+      action: 'extension',
+      nodeKey: 'review',
+      nodeName: 'Joint review',
+      data: { nodeType: 'gate', nodeRunId: '40' },
+      at,
+    });
     const rowOf = (key: string) =>
       globalThis.document.querySelector<HTMLElement>(`[data-node="${key}"]`)!;
     const activity = async (
@@ -3528,42 +3539,37 @@ describe('plugin steps and drafts', () => {
     };
 
     it('nests the children under a container under way and one still to come', async () => {
-      const nested = await activity([
-        node('review', 'Joint review', { id: '40', type: 'gate' }),
-        inside('finance', 'Finance', {
-          status: 'done',
-          tasks: [
-            {
-              ...finance,
-              status: 'approved',
-              comment: 'Fine',
-              actedAt: '2026-12-01T00:00:00Z',
-            },
-          ],
-        }),
-        inside('legal', 'Legal', { tasks: [legal] }),
-        node('final', 'Final gate', { type: 'gate', status: 'todo' }),
-        node('board', 'Board', { status: 'todo', containerKey: 'final' }),
-      ]);
+      const nested = await activity(
+        [
+          node('review', 'Joint review', { id: '40', type: 'gate' }),
+          inside('finance', 'Finance', {
+            status: 'done',
+            tasks: [
+              {
+                ...finance,
+                status: 'approved',
+                comment: 'Fine',
+                actedAt: '2026-12-01T00:00:00Z',
+              },
+            ],
+          }),
+          inside('legal', 'Legal', { tasks: [legal] }),
+          node('final', 'Final gate', { type: 'gate', status: 'todo' }),
+          node('board', 'Board', { status: 'todo', containerKey: 'final' }),
+        ],
+        [event('0', '2026-11-30T00:00:00Z')],
+      );
       expect(nested).toEqual(['finance', 'legal', 'board']);
       const review = rowOf('review');
       expect(within(review).getByText('Fine')).toBeVisible();
+      // Its line says it was entered; the event does not repeat it inside.
+      expect(within(review).getAllByText('Joint review')).toHaveLength(1);
       expect(review).toContainElement(rowOf('legal'));
       expect(screen.getAllByText('Fine')).toHaveLength(1);
       expect(rowOf('final')).toContainElement(rowOf('board'));
     });
 
     it('reads a finished container from its last event, with the child it cut short', async () => {
-      const event = (id: string, at: string) => ({
-        id,
-        runId: '90',
-        runSeq: 1,
-        action: 'extension',
-        nodeKey: 'review',
-        nodeName: 'Joint review',
-        data: { nodeType: 'gate', nodeRunId: '40' },
-        at,
-      });
       await activity(
         [
           node('review', 'Joint review', {
@@ -3588,7 +3594,10 @@ describe('plugin steps and drafts', () => {
           }),
           node('gm', 'General manager'),
         ],
-        [event('1', '2026-12-01T00:00:01Z')],
+        [
+          event('0', '2026-11-30T00:00:00Z'),
+          event('1', '2026-12-01T00:00:01Z'),
+        ],
         {},
         {
           ...gate,
@@ -3601,7 +3610,7 @@ describe('plugin steps and drafts', () => {
       await waitFor(() =>
         expect(within(rowOf('review')).getByText('Settled 1')).toBeVisible(),
       );
-      expect(screen.getAllByText('Settled 1')).toHaveLength(1);
+      expect(screen.getAllByText(/^Settled/)).toHaveLength(1);
       expect(within(review).getByText('Fine')).toBeVisible();
       expect(rowOf('legal')).toHaveTextContent(/Legal.*Not finished.*Bob/);
       expect(rowOf('gm')).not.toBeNull();
