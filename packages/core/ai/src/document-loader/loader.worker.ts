@@ -8,10 +8,11 @@
  */
 
 import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf';
-import { PPTXLoader } from '@langchain/community/document_loaders/fs/pptx';
 import { DocxLoader } from '@langchain/community/document_loaders/fs/docx';
-import type { Document } from '@langchain/core/documents';
+import { Document } from '@langchain/core/documents';
+import { readFile } from 'node:fs/promises';
 import { parentPort } from 'node:worker_threads';
+import { parseOffice } from 'officeparser';
 import { TextLoader } from './vendor/langchain/document_loaders/fs/text';
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv';
 import { loadXlsx } from './xlsx';
@@ -46,8 +47,12 @@ const loadDoc = async (filePath: string, type: 'docx' | 'doc'): Promise<Document
 };
 
 const loadPptx = async (filePath: string): Promise<Document[]> => {
-  const loader = new PPTXLoader(filePath);
-  return loader.load();
+  const ast = await parseOffice(await readFile(filePath));
+  const { value: pageContent } = await ast.to('text', {
+    includeImages: false,
+    textConfig: { preserveLayout: false },
+  });
+  return pageContent ? [new Document({ pageContent, metadata: { source: filePath } })] : [];
 };
 
 const loadTxt = async (filePath: string): Promise<Document[]> => {

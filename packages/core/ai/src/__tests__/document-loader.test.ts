@@ -11,6 +11,7 @@ import { loadByWorker } from '../document-loader';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { OfficeConverter } from 'officeparser';
 import * as XLSX from 'xlsx';
 
 describe('Document loader worker', () => {
@@ -22,6 +23,11 @@ describe('Document loader worker', () => {
     const filePath = path.join(tempDir, filename);
     await writeFile(filePath, content);
     return filePath;
+  };
+
+  const createPptxFile = async (markdown: string) => {
+    const { value } = await OfficeConverter.convert(Buffer.from(markdown), 'pptx', { parseConfig: { fileType: 'md' } });
+    return createTempFile('source.pptx', Buffer.from(value));
   };
 
   afterEach(async () => {
@@ -59,6 +65,22 @@ describe('Document loader worker', () => {
     expect(documents).toHaveLength(1);
     expect(documents[0].pageContent).toBe('Sheet: Sheet1\nname\tvalue\nalpha\t1');
     expect(documents[0].metadata.source).toBe(filePath);
+  });
+
+  it('loads PPTX text and table cells as a single plain text document', async () => {
+    const filePath = await createPptxFile('销售报告\n\n|Item|Value|\n|---|---|\n|Orders|1842|');
+
+    const documents = await loadByWorker('.pptx', { filePath });
+
+    expect(documents).toHaveLength(1);
+    expect(documents[0].pageContent).toBe('销售报告\nItem\nValue\nOrders\n1842');
+    expect(documents[0].metadata.source).toBe(filePath);
+  });
+
+  it('returns no documents for an empty PPTX', async () => {
+    const filePath = await createPptxFile('');
+
+    expect(await loadByWorker('.pptx', { filePath })).toEqual([]);
   });
 
   it('does not parse legacy ppt files', async () => {
