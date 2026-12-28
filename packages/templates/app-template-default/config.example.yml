@@ -100,11 +100,6 @@ client:
   systemSettings:
     entry: sidebar
     # enabled: true
-  # The referral code of the NocoBase partner who provides this application. System settings › Edition and support, which
-  # Community applications have, adds it to its Customer Portal link. NOCOBASE_PARTNER_CODE sets it without
-  # a change to this file or to the image.
-  # partner:
-  #   code: NB12AB34
   layout:
     # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
     # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
@@ -118,6 +113,13 @@ client:
     # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
     # the sidebar's ground, with the page as a raised card beside it).
     sidebarVariant: sidebar
+
+# foundation:
+#   # The referral code of the NocoBase partner who provides this application. System settings › Edition and support,
+#   # which Community applications have, adds it to its Customer Portal link. NOCOBASE_PARTNER_CODE sets it without
+#   # a change to this file or to the image.
+#   partner:
+#     code: NB12AB34
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not

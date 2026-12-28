@@ -140,7 +140,13 @@ function createPublicConfig(
           ...withDrive,
           i18n: { ...readConfigSection(published.i18n), defaultLocale },
         };
-  if (!appPackage.displayName && !appPackage.version) return withLocale;
+  if (
+    !appPackage.displayName &&
+    !appPackage.version &&
+    !appPackage.edition &&
+    !appPackage.templateVersion
+  )
+    return withLocale;
   return {
     ...withLocale,
     app: {
@@ -149,6 +155,10 @@ function createPublicConfig(
         ? { displayName: appPackage.displayName }
         : {}),
       ...(appPackage.version ? { version: appPackage.version } : {}),
+      ...(appPackage.edition ? { edition: appPackage.edition } : {}),
+      ...(appPackage.templateVersion
+        ? { templateVersion: appPackage.templateVersion }
+        : {}),
     },
   };
 }

@@ -526,10 +526,15 @@ describe('application config', () => {
       const { config } = runtime;
       try {
         await config.attachStore(emptyStore);
-        expect(config.get('client.partner.code') || undefined).toBe(expected);
-        expect(config.canWriteToStore('client.partner.code')).toBe(false);
+        expect(config.get('foundation.partner.code') || undefined).toBe(
+          expected,
+        );
+        expect(config.canWriteToStore('foundation.partner.code')).toBe(false);
+        expect(config.publicValues().foundation).toEqual({
+          partner: { code },
+        });
         const issues = (await config.validate()).filter(
-          ({ path }) => path === 'client.partner.code',
+          ({ path }) => path === 'foundation.partner.code',
         );
         expect(issues.map(({ level }) => level)).toEqual(
           warns ? ['warning'] : [],

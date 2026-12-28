@@ -4,7 +4,7 @@ import {
   portalUrl,
   readPartnerCode,
   websiteUrl,
-} from '../../client/pages/settings/edition/links.js';
+} from '../../client/edition-links.js';
 
 describe('Edition and support links', () => {
   it('lead to Customer Portal and the website in the viewer’s language', () => {

@@ -308,24 +308,15 @@ it('places database browsing in Data and files and hides its card when access is
       ['permissionManagement', '/settings/roles'],
     ],
   ];
-  // Only Community applications have Edition and support.
-  const system =
-    appEdition === 'ce'
-      ? [['systemSettings.system', [['edition', '/settings/edition']]]]
-      : [];
   expect(catalog(routes)).toEqual([
     account,
     [
       'systemSettings.data',
       [['databaseExplorer', '/settings/database-explorer']],
     ],
-    ...system,
   ]);
-  // The empty Data and files category is hidden; the others stay.
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
-    account,
-    ...system,
-  ]);
+  // The empty Data and files category is hidden; Accounts and permissions stays.
+  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([account]);
 });
 
 describe('Settings menu primitives', () => {

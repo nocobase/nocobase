@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-foundation
 
-Adds System settings › System › Plugins: the plugins an application uses, their versions and states, grouped as enabled and not enabled, with the commands that enable, update or disable each one. The page changes nothing itself, because enabling or disabling a plugin changes the application's code and takes effect after a restart; it has no detail pages.
+Adds System settings › System › Plugins: the plugins an application uses, their versions and states, grouped as enabled and not enabled, with the commands that enable, update or disable each one. The page changes nothing itself, because enabling or disabling a plugin changes the application's code and takes effect after a restart; it has no detail pages. In Community applications (`ce`), it also adds System settings › System › Edition and support, showing what the commercial editions add and linking to Customer Portal, pricing, contact and the community forum.
 
 ## Registering the plugin
 
@@ -10,12 +10,12 @@ import foundation from '@nocobase/app-plugin-foundation/server';
 
 // client/plugins.ts
 import foundation from '@nocobase/app-plugin-foundation/client';
-// foundation() takes no options.
+// foundation() reads the application edition published by the server; pass { edition } to set it explicitly.
 ```
 
-The plugin needs the authentication and authorization plugins, which every application built from the default template registers. Its page reads the query cache the application's routes provide. It contributes no CLI commands, build hooks or configuration section.
+The plugin needs the authentication and authorization plugins, which every application built from the default template registers. Its page reads the query cache the application's routes provide. It contributes no CLI commands or build hooks, and registers the `foundation` configuration section automatically on the server (`foundation.partner.code`, mapped from `NOCOBASE_PARTNER_CODE` and published to the browser for the Customer Portal referral link).
 
-The page is `/settings/plugins`, route id `@nocobase/app-plugin-foundation:plugins`. The earlier `/settings/foundation`, `/settings/capabilities` and `/settings/capabilities/:entryId` addresses open it. An application replaces the whole page with `routeComponentOverrides` for that route id; `usePlugins()` from the client entry reads the same data.
+The pages are `/settings/plugins` (route id `@nocobase/app-plugin-foundation:plugins`) and, in Community applications, `/settings/edition` (route id `@nocobase/app-plugin-foundation:edition`, gated by `page:settings.edition/access`). The earlier `/settings/foundation`, `/settings/capabilities` and `/settings/capabilities/:entryId` addresses open the plugins page. An application replaces a page with `routeComponentOverrides` for its route id; `usePlugins()` from the client entry reads the plugins data.
 
 ## Who can see it
 
@@ -67,4 +67,4 @@ Earlier versions scanned the application and showed a capability overview and gu
 
 Run `pnpm nocobase plugin eject foundation --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject foundation plugins foundationListPlugins`. The application loads its copy in place of the original.
 
-Pages: `plugins`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.
+Pages: `plugins`, `edition`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.

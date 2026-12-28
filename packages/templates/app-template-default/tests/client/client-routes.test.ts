@@ -9,7 +9,6 @@ import {
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
-import { appEdition } from '../../client/lib/edition.js';
 import applicationRoutes from '../../client/routes.ts';
 import { buildSettingsCatalog } from '../../client/routing/route-navigation.js';
 
@@ -108,9 +107,6 @@ describe('app client routes', () => {
       },
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
-      ...(appEdition === 'ce'
-        ? [{ name: 'edition', authorizedAs: 'settings.edition' }]
-        : []),
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
       { name: 'personalAppearance', authorizedAs: null },
@@ -138,7 +134,6 @@ describe('app client routes', () => {
       '/settings/restriction-rules',
       '/settings/permission-check',
       '/settings/database-explorer',
-      ...(appEdition === 'ce' ? ['/settings/edition'] : []),
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
       await expect(loader()).resolves.toMatchObject({

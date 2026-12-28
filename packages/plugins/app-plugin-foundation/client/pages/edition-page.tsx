@@ -1,10 +1,3 @@
-import { ClientApplicationContext } from '@nocobase/app-client';
-import { useAppLocale } from '@nocobase/app-plugin-i18n/client';
-import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
-import { Check, ExternalLink } from 'lucide-react';
-import { useContext, useId, type ReactElement } from 'react';
-
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
@@ -18,9 +11,17 @@ import {
   CardTitle,
 } from '#components/ui/card';
 import { Separator } from '#components/ui/separator';
-
-import manifest from '../../../../package.json' with { type: 'json' };
-import { FORUM_URL, portalUrl, readPartnerCode, websiteUrl } from './links.js';
+import { ClientApplicationContext } from '@nocobase/app-client';
+import {
+  FORUM_URL,
+  portalUrl,
+  readPartnerCode,
+  websiteUrl,
+} from '@nocobase/app-plugin-foundation/client/page-kit';
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { Check, ExternalLink } from 'lucide-react';
+import { useContext, useId, type ReactElement } from 'react';
 
 /** What each commercial edition adds for an application; the pricing page has the whole comparison and the prices. */
 const EDITIONS = [
@@ -48,37 +49,39 @@ const EDITIONS = [
   },
 ] as const;
 
-const metadata: { readonly defaultTemplateVersion?: string } =
-  manifest.nocobase;
-const templateVersion = metadata.defaultTemplateVersion ?? manifest.version;
-
 /**
  * The edition a Community application runs on, what the commercial editions add, and where to buy one or ask about it.
  * Prices stay on the website: an application installed today still shows this page after they change.
  */
 export default function EditionPage(): ReactElement {
-  const { t } = useTranslation();
-  const { locale } = useAppLocale();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-foundation');
   const config = useContext(ClientApplicationContext)?.config;
-  const partnerCode = readPartnerCode(config?.get<unknown>('partner.code'));
+  const templateVersion =
+    config?.public.get('app.templateVersion') ??
+    config?.public.get('app.version');
+  const partnerCode = readPartnerCode(
+    config?.public.get('foundation.partner.code'),
+  );
   const upgradeId = useId();
   const contactId = useId();
 
   return (
     <PageContainer>
       <PageHeader
-        title={t('edition.title')}
-        description={t('edition.description')}
+        title={t('editionSupport.title')}
+        description={t('editionSupport.description')}
       />
       <div className='flex max-w-4xl flex-col gap-6'>
         <Card>
           <CardHeader>
             <CardTitle className='flex flex-wrap items-center gap-2'>
-              <h2>{t('edition.current.title')}</h2>
-              <StatusBadge>{`v${templateVersion}`}</StatusBadge>
+              <h2>{t('editionSupport.current.title')}</h2>
+              {templateVersion ? (
+                <StatusBadge>{`v${templateVersion}`}</StatusBadge>
+              ) : null}
             </CardTitle>
             <CardDescription>
-              {t('edition.current.description')}
+              {t('editionSupport.current.description')}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -87,10 +90,10 @@ export default function EditionPage(): ReactElement {
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 id={upgradeId}>{t('edition.upgrade.title')}</h2>
+                <h2 id={upgradeId}>{t('editionSupport.upgrade.title')}</h2>
               </CardTitle>
               <CardDescription>
-                {t('edition.upgrade.description')}
+                {t('editionSupport.upgrade.description')}
               </CardDescription>
             </CardHeader>
             <CardContent className='flex flex-col gap-4'>
@@ -109,15 +112,15 @@ export default function EditionPage(): ReactElement {
                   >
                     <div className='flex flex-col gap-1'>
                       <h3 className='font-medium'>
-                        {t(`edition.${id}.title`)}
+                        {t(`editionSupport.${id}.title`)}
                       </h3>
                       <p className='leading-5 text-muted-foreground md:min-h-10'>
-                        {t(`edition.${id}.description`)}
+                        {t(`editionSupport.${id}.description`)}
                       </p>
                     </div>
                     <div className='flex flex-col gap-2.5'>
                       <p className='text-xs font-medium text-muted-foreground'>
-                        {t(`edition.${id}.includes`)}
+                        {t(`editionSupport.${id}.includes`)}
                       </p>
                       <ul className='flex flex-col gap-2 leading-6'>
                         {features.map((feature) => (
@@ -127,7 +130,7 @@ export default function EditionPage(): ReactElement {
                               className='mt-1 size-4 shrink-0 text-primary'
                             />
                             <span>
-                              {t(`edition.${id}.features.${feature}`)}
+                              {t(`editionSupport.${id}.features.${feature}`)}
                             </span>
                           </li>
                         ))}
@@ -140,11 +143,11 @@ export default function EditionPage(): ReactElement {
             <CardFooter className='flex flex-wrap gap-2'>
               <OutboundLink
                 href={portalUrl(partnerCode)}
-                label={t('edition.upgrade.portal')}
+                label={t('editionSupport.upgrade.portal')}
               />
               <OutboundLink
-                href={websiteUrl('pricing', locale)}
-                label={t('edition.upgrade.pricing')}
+                href={websiteUrl('pricing', i18n.language)}
+                label={t('editionSupport.upgrade.pricing')}
                 variant='outline'
               />
             </CardFooter>
@@ -155,21 +158,21 @@ export default function EditionPage(): ReactElement {
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 id={contactId}>{t('edition.contact.title')}</h2>
+                <h2 id={contactId}>{t('editionSupport.contact.title')}</h2>
               </CardTitle>
               <CardDescription>
-                {t('edition.contact.description')}
+                {t('editionSupport.contact.description')}
               </CardDescription>
             </CardHeader>
             <CardFooter className='flex flex-wrap gap-2'>
               <OutboundLink
-                href={websiteUrl('contact', locale)}
-                label={t('edition.contact.sales')}
+                href={websiteUrl('contact', i18n.language)}
+                label={t('editionSupport.contact.sales')}
                 variant='outline'
               />
               <OutboundLink
                 href={FORUM_URL}
-                label={t('edition.contact.forum')}
+                label={t('editionSupport.contact.forum')}
                 variant='ghost'
               />
             </CardFooter>

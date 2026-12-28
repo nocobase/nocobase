@@ -1,4 +1,4 @@
-import { defineAppConfig, envString } from '@nocobase/app-server/config';
+import { defineAppConfig } from '@nocobase/app-server/config';
 import {
   allowsCustomSidebarFooter,
   appEdition,
@@ -39,7 +39,6 @@ interface ClientSettings {
   };
   readonly personalSettings?: { readonly openMode?: string };
   readonly systemSettings?: { readonly entry?: string };
-  readonly partner?: { readonly code?: string };
   readonly layout?: {
     readonly sidebarFooter?:
       'default' | 'compact' | false | ClientSidebarFooterText;
@@ -126,17 +125,6 @@ const footerFields = {
   },
 } as const;
 
-/** Set where the application is deployed, so no settings page writes it. */
-const deploymentFields = {
-  'partner.code': {
-    type: 'string',
-    description:
-      'Referral code of the NocoBase partner who provides this application, such as NB12AB34.',
-  },
-} as const;
-
-const partnerCodePattern = /^NB[A-Z0-9]{6}$/iu;
-
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -170,22 +158,13 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
     defaults: { personalSettings: { openMode: 'page' } },
-    fields: { ...declared, ...deploymentFields },
+    fields: declared,
     writable: Object.keys(declared),
     apply: Object.fromEntries(
       Object.keys(declared).map((path) => [path, 'live' as const]),
     ),
     liveMode: 'read-on-use',
-    env: {
-      NOCOBASE_PARTNER_CODE: envString('partner.code', {
-        description:
-          'Referral code of the NocoBase partner who provides this application, such as NB12AB34. System settings › Edition and support adds it to its Customer Portal link.',
-      }),
-    },
-    validate(
-      { app, personalSettings, systemSettings, layout, partner },
-      context,
-    ) {
+    validate({ app, personalSettings, systemSettings, layout }, context) {
       if (
         app?.title !== undefined &&
         (typeof app.title !== 'string' || !app.title.trim())
@@ -243,17 +222,6 @@ export function clientConfig(edition: ProductEdition | undefined) {
         if (href !== undefined && !isValidHttpUrl(href))
           context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
       }
-      // A mistyped code only leaves the partner out of the link, so it never keeps the application from starting.
-      const code: unknown = partner?.code;
-      if (
-        code !== undefined &&
-        code !== '' &&
-        !(typeof code === 'string' && partnerCodePattern.test(code.trim()))
-      )
-        context.warning(
-          'partner.code',
-          'Use the referral code from Customer Portal, NB and six letters or digits; this one is ignored.',
-        );
       for (const [path, value, choices] of [
         ['app.defaultColorScheme', app?.defaultColorScheme, schemes],
         ['app.defaultTheme', app?.defaultTheme, themes],

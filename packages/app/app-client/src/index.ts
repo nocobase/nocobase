@@ -106,6 +106,7 @@ export {
   type AppClientRenderConfig,
 } from './config.js';
 export type {
+  AppProductEdition,
   ClientAppConfig,
   ClientConfigPath,
   ClientConfigValue,
