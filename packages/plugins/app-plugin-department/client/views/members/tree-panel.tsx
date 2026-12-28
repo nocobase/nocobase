@@ -694,6 +694,7 @@ const CHOSEN_CLASS = 'bg-primary/8 text-primary hover:bg-primary/10';
 export function DirectorySearchResults({
   text,
   query,
+  revision,
   selection,
   selectedPerson,
   onSelect,
@@ -703,6 +704,8 @@ export function DirectorySearchResults({
   readonly text: string;
   /** The applied search. */
   readonly query: string;
+  /** Another value reads the results again in place. */
+  readonly revision: string;
   readonly selection: TreeSelection;
   /** The selected person once read, listed first when the search has more matches than it shows and leaves them out. */
   readonly selectedPerson?: FoundPerson;
@@ -722,6 +725,7 @@ export function DirectorySearchResults({
   const limit = expanded ? 50 : 5;
   const result = useLoad(() => api.search(query, limit), `${query}#${limit}`, {
     enabled: query.length > 0,
+    revision,
   });
   // Results show only for the words in the box: while typing, or while the new query loads, the old ones are gone.
   const stale = query !== text.trim();

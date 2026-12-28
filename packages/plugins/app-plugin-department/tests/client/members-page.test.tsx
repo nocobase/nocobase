@@ -351,6 +351,31 @@ describe('Departments & members', () => {
     }
   });
 
+  it('ignores an address that names nobody beside the search', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-legal&q=avery&person=`,
+    );
+    await rowOf('Riley Parker');
+    expect((await result(/^Avery Collins/)).hasAttribute('aria-current')).toBe(
+      false,
+    );
+    expect(scope().textContent).toBe('Legal Affairs');
+    expect(calls.some((call) => call.query?.userId !== undefined)).toBe(false);
+  });
+
+  it('reads the search results again with the list on Refresh', async () => {
+    const { directory } = await renderDepartmentPage(
+      `${MEMBERS}?q=legal&department=d-ops-legal`,
+    );
+    const chosen = await result(/^Legal Affairs/);
+    directory.updateDepartment('d-ops-legal', { name: 'Legal Counsel' });
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    // The words and the choice stay, and the results are replaced where they are.
+    await waitFor(() => expect(chosen.textContent).toContain('Legal Counsel'));
+    expect(chosen.getAttribute('aria-current')).toBe('true');
+    expect(searchBox().value).toBe('legal');
+  });
+
   it('leaves the text of an IME composition alone until it ends', async () => {
     const { calls } = await renderDepartmentPage(MEMBERS);
     await rowOf('Avery Collins');
@@ -359,7 +384,11 @@ describe('Departments & members', () => {
         .filter((call) => call.path === 'departments/search')
         .map((call) => call.query?.q);
     const box = searchBox();
+    // Composing starts before the letters typed just before it have applied.
+    fireEvent.input(box, { target: { value: 'ri' } });
     fireEvent.compositionStart(box);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches()).toEqual([]);
     fireEvent.input(box, { target: { value: 'ri ley' }, isComposing: true });
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(searches()).toEqual([]);

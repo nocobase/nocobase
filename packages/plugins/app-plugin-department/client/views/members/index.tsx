@@ -48,7 +48,10 @@ import { Switch } from '../../components/ui/switch.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
-import { useRowHighlight } from '../../hooks/use-row-highlight.js';
+import {
+  useLocatedPerson,
+  useRowHighlight,
+} from '../../hooks/use-row-highlight.js';
 import { useSearchText } from '../../hooks/use-search-text.js';
 import {
   readTableUrlState,
@@ -63,10 +66,7 @@ import {
 } from '../../lib/api.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { indexDepartments } from '../../lib/tree.js';
-import {
-  createButtonVariant,
-  type DepartmentHighlight,
-} from '../../lib/workspace.js';
+import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { MemberName } from './member-cells.js';
 import { useMemberColumns } from './use-member-columns.js';
@@ -97,7 +97,7 @@ function useListParams() {
   const [params, setParams] = useSearchParams();
   const department = params.get('department');
   const query = (params.get('q') ?? '').trim();
-  const person = query ? params.get('person') : null;
+  const person = (query && params.get('person')) || null;
   const assignmentParam = params.get('assignment');
   const assignment: AssignmentFilter = FILTERS.includes(
     assignmentParam as AssignmentFilter,
@@ -223,14 +223,8 @@ export function MembersView(): ReactElement {
     membersKey,
     { enabled: access.read, revision },
   );
-  // Points out the person the host names, or else the one the URL selects, once for as long as they stay selected.
-  const [located, setLocated] = useState<DepartmentHighlight>();
-  if (highlight?.kind === 'person') {
-    if (located !== highlight) setLocated(highlight);
-  } else if (located?.id !== (list.person ?? undefined))
-    setLocated(list.person ? { kind: 'person', id: list.person } : undefined);
   const listRef = useRowHighlight(
-    located,
+    useLocatedPerson(highlight, list.person),
     // The members can arrive before the tree, while the page still shows its placeholder instead of the list.
     knownTree || tree.failure ? members.data : undefined,
   );
@@ -241,9 +235,12 @@ export function MembersView(): ReactElement {
   });
   const reloadTree = tree.reload;
   const reloadMembers = members.reload;
+  // The search results are read where they show, so a reload reaches them as another revision.
+  const [reloads, setReloads] = useState(0);
   const reload = useCallback(() => {
     reloadTree();
     reloadMembers();
+    setReloads((count) => count + 1);
   }, [reloadTree, reloadMembers]);
   // Members can be added once a list of them has been read; a later one that loads or fails keeps the button.
   const [membersRead, setMembersRead] = useState(false);
@@ -553,6 +550,7 @@ export function MembersView(): ReactElement {
     <DirectorySearchResults
       text={search.text}
       query={list.query}
+      revision={`${revision ?? ''}#${reloads}`}
       selection={selection}
       selectedPerson={
         found && {

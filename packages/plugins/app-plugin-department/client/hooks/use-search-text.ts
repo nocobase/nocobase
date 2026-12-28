@@ -11,6 +11,7 @@ import {
 export interface SearchTextInputProps {
   readonly value: string;
   readonly onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onCompositionStart: () => void;
   readonly onCompositionEnd: (
     event: CompositionEvent<HTMLInputElement>,
   ) => void;
@@ -64,10 +65,8 @@ export function useSearchText(
     text,
     inputProps: {
       value: text,
-      onChange: (event) => {
-        setText(event.target.value);
-        setComposing((event.nativeEvent as InputEvent).isComposing === true);
-      },
+      onChange: (event) => setText(event.target.value),
+      onCompositionStart: () => setComposing(true),
       onCompositionEnd: (event) => {
         setText(event.currentTarget.value);
         setComposing(false);
