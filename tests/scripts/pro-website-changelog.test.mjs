@@ -17,7 +17,9 @@ import { parse } from 'yaml';
 
 import {
   buildProEntry,
+  markEditions,
   readOssTag,
+  readScopes,
   renderEntryFiles,
   unlinkPrivate,
 } from '../../scripts/pro-website-changelog.mjs';
@@ -101,8 +103,8 @@ test('a joint release is listed under the open-source batch it was published wit
     '',
   ].join('\n');
   assert.deepEqual(renderEntryFiles(entry), {
-    'pro-beta-2026-11-24.1.md': `${matter}\n### 🎉 New Features\n\n- **[Mail]** New.\n`,
-    'pro-beta-2026-11-24.1.zh-CN.md': `${matter}\n### 🎉 新特性\n\n- **[邮件]** 新。\n`,
+    'pro-beta-2026-11-24.1.md': `${matter}\n### 🎉 New Features\n\n- **[Mail]** {{edition:professional}} New.\n`,
+    'pro-beta-2026-11-24.1.zh-CN.md': `${matter}\n### 🎉 新特性\n\n- **[邮件]** {{edition:professional}} 新。\n`,
   });
 });
 
@@ -120,6 +122,33 @@ test('a release of Pro alone keeps its own batch and has no url', () => {
   assert.equal(name, 'pro-stable-2026-12-28.1.md');
   assert.match(content, /^batch: "2026-12-28\.1"$/mu);
   assert.doesNotMatch(content, /url:|undefined|github/u);
+});
+
+test('each change is marked with the edition of its module', () => {
+  const scopes = {
+    audit: { en: 'Audit logs', zh: '审计日志', edition: 'enterprise' },
+    mail: { en: 'Mail', zh: '邮件' },
+    jobs: { en: 'Jobs', zh: '任务', edition: 'enterprise' },
+    'jobs-basic': { en: 'Jobs', zh: '任务' },
+  };
+  const E = '{{edition:enterprise}}';
+  const P = '{{edition:professional}}';
+  assert.equal(
+    markEditions(
+      '### 🐛 Bug Fixes\n\n- **[Audit logs]**\n  - One.\n  - Two.\n- **[Mail]** Three.\n- **[Jobs]** Mixed.\n- **[General]** Four.',
+      'en',
+      scopes,
+    ),
+    `### 🐛 Bug Fixes\n\n- **[Audit logs]**\n  - ${E} One.\n  - ${E} Two.\n- **[Mail]** ${P} Three.\n- **[Jobs]** ${P} Mixed.\n- **[General]** ${P} Four.`,
+  );
+  assert.equal(
+    markEditions('- **[审计日志]** 一。', 'zh-CN', scopes),
+    `- **[审计日志]** ${E} 一。`,
+  );
+  assert.equal(
+    markEditions('- **[Audit logs]** One.', 'en', {}),
+    `- **[Audit logs]** ${P} One.`,
+  );
 });
 
 test('a release without user-facing changes has no entry', () => {
@@ -164,10 +193,15 @@ test('links only the private repository can resolve become text', () => {
   );
 });
 
-test('writes only its own files, keeps publishedAt, and leaves an unchanged entry alone', (t) => {
+test('writes only its own files, and leaves an entry the website has alone', (t) => {
   const { directory, pro, release } = repository(t);
   const joint = 'release-beta/2026-11-27.4';
   release('release-beta/2026-11-27.3', `- **[A]** Alone. ${pr(1)}`);
+  mkdirSync(path.join(pro, 'scripts'));
+  writeFileSync(
+    path.join(pro, 'scripts/changelog-scopes.json'),
+    '{ "a": { "en": "A", "zh": "A", "ja": "A", "edition": "enterprise" } }',
+  );
   release(joint, `- **[A]** Joint. ${pr(2)}`, 'nocobase-v3-beta/2026-11-27.3');
   release('release-beta/2026-11-28.1', 'No user-facing changes.');
   assert.equal(readOssTag(joint, pro), 'nocobase-v3-beta/2026-11-27.3');
@@ -203,9 +237,21 @@ test('writes only its own files, keeps publishedAt, and leaves an unchanged entr
   ]);
   for (const name of Object.keys(written).slice(1))
     assert.match(written[name], /^batch: "2026-11-27\.3"$/mu);
-  run(joint);
-  run('release-beta/2026-11-27.3');
-  assert.deepEqual(read(), written);
+  // The editions come from the tagged commit, and a tag from before the file existed has none.
+  assert.deepEqual(readScopes('release-beta/2026-11-27.3', pro), {});
+  assert.match(
+    written['pro-beta-2026-11-27.3.md'],
+    /\{\{edition:professional\}\} Alone\.$/mu,
+  );
+  assert.match(
+    written['pro-beta-2026-11-27.4.md'],
+    /\{\{edition:enterprise\}\} Joint\.$/mu,
+  );
+  // Wording corrected on the website survives a resend.
+  const edited = path.join(out, 'pro-beta-2026-11-27.4.md');
+  writeFileSync(edited, 'corrected\n');
+  assert.equal(run(joint), '');
+  assert.equal(readFileSync(edited, 'utf8'), 'corrected\n');
 });
 
 test('the commit step survives a push that lands first, and a rerun commits nothing', (t) => {
@@ -254,7 +300,7 @@ test('the commit step survives a push that lands first, and a rerun commits noth
         RUNNER_TEMP: path.dirname(pro),
       },
     });
-  assert.match(run(), /attempt 1 was rejected[\s\S]*\(add\)/u);
+  assert.match(run(), /attempt 1 was rejected[\s\S]*Committed /u);
   assert.deepEqual(
     git(remote, 'ls-tree', '--name-only', `main:${content}`).split('\n'),
     ['README.md', 'beta-2026-12-28.1.md', 'pro-beta-2026-12-28.1.md', ''],

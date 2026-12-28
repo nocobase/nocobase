@@ -1,8 +1,8 @@
 name: V3 Pro Website Changelog
 
-# Commits a Pro release's changelog to nocobase/website-v3 as homepage/content/changelog/pro-<channel>-<version>.md, with .zh-CN.md and .ja-JP.md translations beside it. The website merges it into the NocoBase release it was published with, or shows it on its own, when it is built. scripts/pro-website-changelog.mjs renders the entry from the Pro release commit alone: its changelogs, and the OSS-Release trailer that names the open-source release of a joint release.
+# Commits a Pro release's changelog to nocobase/website-v3 as homepage/content/changelog/pro-<channel>-<version>.md, with .zh-CN.md and .ja-JP.md translations beside it. The website merges it into the NocoBase release it was published with, or shows it on its own, when it is built. scripts/pro-website-changelog.mjs renders the entry from the Pro release commit alone: its changelogs, the editions in its scripts/changelog-scopes.json, and the OSS-Release trailer that names the open-source release of a joint release.
 #
-# V3 Release and V3 Release Pro call this once Pro is published. A manual dispatch with a Pro tag sends it again, which is also how a past release is backfilled: an unchanged entry is not committed again, and a rewritten one keeps its publishedAt. The open-source entry has files of its own (v3-github-release.yml), so the two never overwrite each other.
+# V3 Release and V3 Release Pro call this once Pro is published. A manual dispatch with a Pro tag sends it again, which is also how a past release is backfilled. An entry the website already has is left alone, so wording corrected there stays; delete its files in website-v3 first to write it again. The open-source entry has files of its own (v3-github-release.yml), so the two never overwrite each other.
 #
 # Requires the NocoBase App (vars.NOCOBASE_APP_ID) to be installed on nocobase/nocobase3-pro with contents read and on nocobase/website-v3 with contents write; it is. Best effort: every failure is a warning and a Feishu card, and the release never fails because of the website. A release with no user-facing changes is not a failure and sends nothing.
 
@@ -103,7 +103,7 @@ jobs:
           fetch-depth: 1
           token: ${{ steps.website_token.outputs.token }}
 
-      # The open-source release of a joint release pushes its own entry at about the same time. A rejected push starts again from the new main and renders the entry afresh rather than rebasing, because the commit only ever adds, replaces or removes this entry's files.
+      # The open-source release of a joint release pushes its own entry at about the same time. A rejected push starts again from the new main and renders the entry afresh rather than rebasing, because the commit only ever adds this entry's files.
       - name: Commit the entry to the website
         id: commit
         if: steps.website.outcome == 'success'
@@ -120,20 +120,19 @@ jobs:
               git fetch --depth=1 origin main
               git reset --hard --quiet FETCH_HEAD
             fi
-            # Every file of the entry the script wrote, left unchanged or removed: the English file comes first.
+            # Every file of the entry the script wrote, the English one first; none when the website has the entry.
             output=$(node "$GITHUB_WORKSPACE/scripts/pro-website-changelog.mjs" "$TAG" \
               --root "$RUNNER_TEMP/pro" \
               --out-dir homepage/content/changelog)
-            mapfile -t files <<< "$output"
-            if git cat-file -e "HEAD:${files[0]}" 2> /dev/null; then verb=update; else verb=add; fi
-            git add --all -- "${files[@]}"
-            if git diff --cached --quiet; then
-              echo "The website already has the entry for Pro $TAG."
+            if [ -z "$output" ]; then
+              echo "::notice::The website already has the entry for Pro $TAG, which is left alone"
               exit 0
             fi
-            git commit --quiet -m "chore(changelog): $verb pro $TAG"
+            mapfile -t files <<< "$output"
+            git add -- "${files[@]}"
+            git commit --quiet -m "chore(changelog): add pro $TAG"
             if git push origin HEAD:main; then
-              echo "Committed ${files[*]} to nocobase/website-v3 ($verb)."
+              echo "Committed ${files[*]} to nocobase/website-v3."
               {
                 echo "### Website changelog of Pro"
                 echo
