@@ -102,9 +102,8 @@ export function AuthenticatorForm({
   const { t } = useAuthenticationTranslation();
   const api = useAuthenticatorApi();
   const toaster = useToaster();
-  const settingsForm = useService(clientAuthenticatorTypesToken).get(
-    type.type,
-  )?.settingsForm;
+  const clientType = useService(clientAuthenticatorTypesToken).get(type.type);
+  const settingsForm = clientType?.settingsForm;
   const formId = useId();
   const creating = authenticator === undefined;
   const { fields } = type;
@@ -345,11 +344,15 @@ export function AuthenticatorForm({
     );
     if (typedName?.trim() === '') setTypedName(undefined);
   };
+  const placeholders = clientType?.settingPlaceholders?.(values) ?? {};
   const settingField = (field: AuthenticatorFieldView): ReactElement => (
     <SettingField
       key={field.path}
       id={`${formId}-${field.path}`}
-      field={field}
+      field={{
+        ...field,
+        placeholder: placeholders[field.path] ?? field.placeholder,
+      }}
       disabled={!editable || saving || readonly.has(field.path)}
       locked={editable && readonly.has(field.path)}
       problem={problems[field.path]}

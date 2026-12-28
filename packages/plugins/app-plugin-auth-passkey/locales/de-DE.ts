@@ -8,10 +8,10 @@ const deDE: PasskeyServerLocaleResource = {
       'Diesen Namen sehen Personen beim Hinzufügen und Verwenden eines Passkeys. Wenn leer, der Name der Anwendung.',
     rpID: 'Domain',
     rpIDHint:
-      'Die Domain, zu der Passkeys gehören, z. B. example.com. Wenn leer, die Domain der öffentlichen Adresse. Eine Änderung macht alle bereits hinzugefügten Passkeys unbrauchbar.',
+      'Die Domain, zu der Passkeys gehören. Wenn leer, die Domain der Anmeldeadresse. Eine Änderung macht alle bereits hinzugefügten Passkeys unbrauchbar.',
     origin: 'Anmeldeadresse',
     originHint:
-      'Die Adresse, unter der die Anwendung geöffnet wird, z. B. https://app.example.com. Wenn leer, die öffentliche Adresse. Passkeys benötigen HTTPS, außer auf localhost.',
+      'Die Adresse, unter der die Anwendung geöffnet wird. Wenn leer, die öffentliche Adresse. Passkeys benötigen HTTPS, außer auf localhost.',
   },
   problems: {
     rpID: '{{label}} muss eine Domain wie example.com sein, ohne https:// und ohne Port.',

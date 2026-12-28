@@ -8,10 +8,10 @@ const idID: PasskeyServerLocaleResource = {
       'Yang dilihat orang saat menambahkan atau memakai passkey. Nama aplikasi jika kosong.',
     rpID: 'Domain',
     rpIDHint:
-      'Domain pemilik passkey, misalnya example.com. Domain alamat publik jika kosong. Mengubahnya membuat semua passkey yang sudah ditambahkan tidak dapat dipakai.',
+      'Domain pemilik passkey. Domain alamat masuk jika kosong. Mengubahnya membuat semua passkey yang sudah ditambahkan tidak dapat dipakai.',
     origin: 'Alamat masuk',
     originHint:
-      'Alamat untuk membuka aplikasi, misalnya https://app.example.com. Alamat publik jika kosong. Passkey memerlukan HTTPS, kecuali di localhost.',
+      'Alamat untuk membuka aplikasi. Alamat publik jika kosong. Passkey memerlukan HTTPS, kecuali di localhost.',
   },
   problems: {
     rpID: '{{label}} harus berupa domain seperti example.com, tanpa https:// atau port.',

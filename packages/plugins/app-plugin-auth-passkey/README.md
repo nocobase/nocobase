@@ -20,7 +20,7 @@ The application template preinstalls the plugin without registering it. Until it
 
 ## Settings
 
-There is one passkey authenticator. Its settings apply without a restart.
+There is one passkey authenticator. Its settings apply without a restart. `rpID` and `origin` are under Advanced settings, where an empty field shows the value in effect; while `app.publicOrigin` is not set they follow the address of the request, and an empty field shows nothing.
 
 | Setting  | Meaning                                                                                                                                         | When empty                        |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |

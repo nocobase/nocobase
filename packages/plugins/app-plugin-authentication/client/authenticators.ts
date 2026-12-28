@@ -138,6 +138,13 @@ export interface ClientAuthenticatorType<
   readonly inApp?: AuthenticatorInAppAdapter;
   /** The type's section on the person's Account and security page. */
   readonly accountSecurityPanel?: LazyComponentLoader<AccountSecurityPanelProps>;
+  /**
+   * What empty fields of the generated settings form show, by path, for a value that follows from the other settings as
+   * they are typed. It replaces what the server gives for the field; an empty text shows nothing. It is never saved.
+   */
+  readonly settingPlaceholders?: (
+    values: Readonly<Record<string, unknown>>,
+  ) => Readonly<Record<string, string>>;
   /** Replaces the type's generated settings form. */
   readonly settingsForm?: LazyComponentLoader<AuthenticatorSettingsFormProps>;
 }

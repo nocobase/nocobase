@@ -29,6 +29,7 @@ import {
 } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
+import { betterAuth } from 'better-auth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -80,6 +81,57 @@ describe('the settings of the passkey authenticator', () => {
       rpName: 'Acme',
       rpID: 'example.com',
       origin: 'https://id.example.com',
+    });
+  });
+
+  it.each([
+    [
+      { name: 'crm', publicOrigin: 'https://app.example.com:8443/' },
+      {
+        rpName: 'crm',
+        rpID: 'app.example.com',
+        origin: 'https://app.example.com:8443',
+      },
+    ],
+    // Only the request tells the address here.
+    [
+      { name: 'main' },
+      { rpName: 'NocoBase', rpID: undefined, origin: undefined },
+    ],
+  ])('shows what is in effect while %j is all it knows', async (app, shown) => {
+    const context = { publicBasePath: '/', ...app };
+    const fields = passkeyAuthenticator.fields!;
+    expect(
+      Object.fromEntries(
+        fields.map(({ path, placeholder }) => [
+          path,
+          typeof placeholder === 'function'
+            ? placeholder(context)
+            : placeholder,
+        ]),
+      ),
+    ).toEqual(shown);
+    expect(
+      fields.filter(({ advanced }) => advanced).map(({ path }) => path),
+    ).toEqual(['rpID', 'origin']);
+
+    const { plugins } = passkeyAuthenticator.build(
+      { type: 'passkey' },
+      { name: 'passkey', app: context },
+    );
+    const auth = betterAuth({
+      baseURL: context.publicOrigin,
+      secret: 'passkey-authenticator-secret-of-32-characters',
+      logger: { disabled: true },
+      plugins: [...plugins!],
+    });
+    const response = await auth.handler(
+      new Request(
+        'https://elsewhere.example/api/auth/passkey/generate-authenticate-options',
+      ),
+    );
+    expect(await response.json()).toMatchObject({
+      rpId: shown.rpID ?? 'elsewhere.example',
     });
   });
 
@@ -400,12 +452,22 @@ describe('passkeys in a running application', () => {
     ]);
     expect((await signInEntries('zh-CN'))[0].label).toBe('通行密钥（Passkey）');
     const { body } = await request('GET', SETTINGS, { cookie: ada });
-    const { meta } = body as {
+    const { data, meta } = body as {
+      data: { name: string; values: object }[];
       meta: { authenticatorTypes: { type: string; addable: boolean }[] };
     };
     expect(
       meta.authenticatorTypes.find(({ type }) => type === 'passkey'),
-    ).toMatchObject({ addable: false });
+    ).toMatchObject({
+      addable: false,
+      fields: [
+        { path: 'rpName', placeholder: 'NocoBase' },
+        { path: 'rpID', placeholder: 'app.example.com', advanced: true },
+        { path: 'origin', placeholder: ORIGIN, advanced: true },
+      ],
+    });
+    // What the form shows for an empty setting is not saved.
+    expect(data.find(({ name }) => name === 'passkey')!.values).toEqual({});
     expect(
       await write('POST', '', { name: 'second', type: 'passkey', values: {} }),
     ).toMatchObject({ status: 400 });

@@ -8,10 +8,10 @@ const viVN: PasskeyServerLocaleResource = {
       'Tên mọi người thấy khi thêm hoặc dùng khóa truy cập. Nếu để trống, dùng tên ứng dụng.',
     rpID: 'Tên miền',
     rpIDHint:
-      'Tên miền của khóa truy cập, chẳng hạn example.com. Nếu để trống, dùng tên miền của địa chỉ công khai. Thay đổi giá trị này khiến mọi khóa truy cập đã thêm không dùng được nữa.',
+      'Tên miền của khóa truy cập. Nếu để trống, dùng tên miền của địa chỉ đăng nhập. Thay đổi giá trị này khiến mọi khóa truy cập đã thêm không dùng được nữa.',
     origin: 'Địa chỉ đăng nhập',
     originHint:
-      'Địa chỉ mở ứng dụng, chẳng hạn https://app.example.com. Nếu để trống, dùng địa chỉ công khai. Khóa truy cập cần HTTPS, trừ localhost.',
+      'Địa chỉ mở ứng dụng. Nếu để trống, dùng địa chỉ công khai. Khóa truy cập cần HTTPS, trừ localhost.',
   },
   problems: {
     rpID: '{{label}} phải là tên miền như example.com, không có https:// hoặc cổng.',

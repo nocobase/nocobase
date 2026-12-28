@@ -8,10 +8,10 @@ const frFR: PasskeyServerLocaleResource = {
       "Ce que l'on voit en ajoutant ou en utilisant une clé d'accès. Si ce champ est vide, le nom de l'application.",
     rpID: 'Domaine',
     rpIDHint:
-      "Le domaine auquel appartiennent les clés d'accès, par exemple example.com. Si ce champ est vide, celui de l'adresse publique. Le modifier rend inutilisables toutes les clés d'accès déjà ajoutées.",
+      "Le domaine auquel appartiennent les clés d'accès. Si ce champ est vide, celui de l'adresse de connexion. Le modifier rend inutilisables toutes les clés d'accès déjà ajoutées.",
     origin: 'Adresse de connexion',
     originHint:
-      "L'adresse à laquelle on ouvre l'application, par exemple https://app.example.com. Si ce champ est vide, l'adresse publique. Les clés d'accès exigent HTTPS, sauf sur localhost.",
+      "L'adresse à laquelle on ouvre l'application. Si ce champ est vide, l'adresse publique. Les clés d'accès exigent HTTPS, sauf sur localhost.",
   },
   problems: {
     rpID: '{{label}} : saisissez un domaine comme example.com, sans https:// ni port.',

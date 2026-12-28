@@ -79,7 +79,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.configure-passkeys",
     "title": "An administrator adds passkey sign-in with the passkey plugin registered",
-    "expected": "Passkey is saved with its display name, domain and address, the sign-in page offers Sign in with a passkey, and Passkey is no longer offered under Add an authenticator. Turning it off with the switch at the top applies at once and removes the button. A passkey is never the last way to sign in: turning off the last other method is refused.",
+    "expected": "Passkey can be saved without filling in a domain or an address: both are under the collapsed Advanced settings, where the empty fields show the domain and address of the application that apply. The sign-in page offers Sign in with a passkey, and Passkey is no longer offered under Add an authenticator. Turning it off with the switch at the top applies at once and removes the button. A passkey is never the last way to sign in: turning off the last other method is refused.",
     "permission": true
   },
   {

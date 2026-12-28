@@ -1128,6 +1128,51 @@ describe('managing authenticators', () => {
     ).toBeVisible();
   });
 
+  it('shows what an empty setting stands for, following the draft, and saves none of it', async () => {
+    types.push(
+      builtin('acme', 'Acme', [
+        { ...field, path: 'title', label: 'Title' },
+        {
+          ...field,
+          path: 'domain',
+          label: 'Domain',
+          placeholder: 'app.example.com',
+          advanced: true,
+        },
+        { ...field, path: 'address', label: 'Address', advanced: true },
+      ]),
+    );
+    const { writes } = await open({
+      items: [named('acme', 'acme', 'Acme')],
+      at: 'item=authenticator:acme',
+      plugins: [
+        typePlugin({
+          type: 'acme',
+          settingPlaceholders: ({ address }) =>
+            address ? { domain: `of ${address as string}` } : {},
+        }),
+      ],
+    });
+    const form = await pane('Acme');
+    const domain = within(form).getByLabelText('Domain');
+    const address = within(form).getByLabelText('Address');
+    expect(domain).not.toBeVisible();
+    fireEvent.click(within(form).getByText('Advanced settings'));
+    expect(domain).toBeVisible();
+    expect(domain).toHaveValue('');
+    expect(domain).toHaveAttribute('placeholder', 'app.example.com');
+    fill(address, 'id');
+    expect(domain).toHaveAttribute('placeholder', 'of id');
+    fill(address, '');
+    fill(within(form).getByLabelText('Title'), 'Contoso');
+    press('Save', form);
+    await waitFor(() =>
+      expect(writes.map(({ json }) => json)).toEqual([
+        { revision: 'r1', values: { title: 'Contoso' } },
+      ]),
+    );
+  });
+
   /** A social sign-in whose tenant only Microsoft uses. */
   const social = {
     ...builtin('social', 'Social sign-in'),
