@@ -1345,11 +1345,12 @@ test('container entry is atomic and every active child leaves once on interrupti
     requestId: randomUUID(),
     reason: 'Stopped',
   });
-  expect((await f.trail()).sort()).toEqual([
-    'node.fin.afterLeave:cancelled',
+  // In the order the steps were entered, on a withdrawal and on a termination.
+  expect(await f.trail()).toEqual([
+    'node.lead.afterLeave:cancelled',
     'node.fin.afterLeave:cancelled',
     'node.lead.afterLeave:cancelled',
-    'node.lead.afterLeave:cancelled',
+    'node.fin.afterLeave:cancelled',
   ]);
   await f.publish('', group('values.amount > 3'));
   expect((await f.start()).status).toBe('approved');

@@ -43,6 +43,7 @@ import { DefaultForm } from '#components/default-form';
 import { ApprovalMark } from '#components/approval-mark';
 
 import { Avatar } from '#components/flow-diagram/node-visuals';
+import { groupNodes } from '#lib/container-steps';
 import { FlowSteps } from '#components/flow-steps';
 import { FlowTimeline } from '#components/flow-timeline';
 import { useLeaveGuard } from '#components/leave-guard';
@@ -81,6 +82,7 @@ import { Textarea } from '#components/ui/textarea';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useRequestId } from '#hooks/use-request-id';
+import { useTaskForms } from '#hooks/use-task-forms';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
 import { documentStatusKey } from '../../../shared/document-status.js';
 import type { ActionResult } from '#lib/api';
@@ -228,6 +230,27 @@ export interface DocumentDetailProps {
   readonly onRemoved?: () => void;
 }
 
+/** A document as one of the viewer's tasks sees it: `stepTaskId`, while their tasks belong to several steps. */
+type LoadedDocument = ApprovalDocument & { readonly stepTaskId?: string };
+
+const pendingTasks = (document: ApprovalDocument) =>
+  document.myTasks.filter(
+    (task) => task.status === 'pending' && task.kind !== 'cc',
+  );
+
+/**
+ * The task whose step decides what the page shows: the wanted one, or the first. None while all of the viewer's
+ * tasks belong to one step, which the server's own choice already covers.
+ */
+function stepTask(
+  document: ApprovalDocument,
+  wanted: string | undefined,
+): string | undefined {
+  const pending = pendingTasks(document);
+  if (new Set(pending.map((task) => task.nodeKey)).size < 2) return undefined;
+  return (pending.find((task) => task.id === wanted) ?? pending[0])?.id;
+}
+
 /** A document with what the viewer may do on it, on its own page or beside the list it was chosen in. */
 export function DocumentDetail({
   id,
@@ -240,11 +263,53 @@ export function DocumentDetail({
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
   const history = useHistory();
+  const queryClient = useQueryClient();
+  const queryKey = [...DOCUMENT_QUERY_KEY, id, i18n.language];
+  // The task the viewer is on, for a reload to show again.
+  const wanted = useRef(source?.taskId);
+  /** The document as `taskId` sees it; asked for again when that is not the view it should have. */
+  const load = async (
+    taskId: string | undefined,
+    sent?: string,
+  ): Promise<LoadedDocument> => {
+    let loaded = await api.document(id, i18n.language, sent);
+    const chosen = stepTask(loaded, taskId);
+    if (chosen !== sent) loaded = await api.document(id, i18n.language, chosen);
+    return chosen ? { ...loaded, stepTaskId: chosen } : loaded;
+  };
+  const show = async (loaded: LoadedDocument) => {
+    // A reload that started before this one would bring the earlier view back.
+    await queryClient.cancelQueries({ queryKey, exact: true });
+    wanted.current = loaded.stepTaskId ?? wanted.current;
+    queryClient.setQueryData<LoadedDocument>(queryKey, loaded);
+  };
+  /** Shows what an action answered with, seen by the task the viewer goes on with. */
+  const settle = async (next: ApprovalDocument) => {
+    const chosen = stepTask(next, wanted.current);
+    let loaded: LoadedDocument = next;
+    let complete = true;
+    if (chosen)
+      try {
+        loaded = await load(chosen, chosen);
+      } catch {
+        // The action itself went through: its answer shows until the next load succeeds.
+        const first = stepTask(next, undefined);
+        loaded = { ...next, ...(first ? { stepTaskId: first } : {}) };
+        complete = false;
+      }
+    await show(loaded);
+    if (!complete)
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+  };
   const document = useQuery({
-    queryKey: [...DOCUMENT_QUERY_KEY, id, i18n.language],
+    queryKey,
     gcTime: 0,
     placeholderData: keepPreviousData,
-    queryFn: () => api.document(id, i18n.language),
+    queryFn: () =>
+      load(
+        wanted.current,
+        queryClient.getQueryData<LoadedDocument>(queryKey)?.stepTaskId,
+      ),
     refetchOnWindowFocus: (query) =>
       Boolean(query.state.data?.myCopies?.length),
     refetchOnReconnect: 'always',
@@ -261,7 +326,10 @@ export function DocumentDetail({
       i18n.language,
       document.data?.run?.id,
       document.data?.status,
-      document.data?.fields.map((field) => field.name),
+      // Each step's view has fields of its own, and the events are the same for all of them.
+      document.data?.stepTaskId
+        ? document.data.run?.revision
+        : document.data?.fields.map((field) => field.name),
     ],
     gcTime: 0,
     refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
@@ -333,6 +401,8 @@ export function DocumentDetail({
       onBack={onBack}
       onHandled={onHandled}
       source={source}
+      onSettled={settle}
+      onSwitch={async (taskId) => show(await load(taskId, taskId))}
       onReload={() => {
         void document.refetch();
         void events.refetch();
@@ -384,14 +454,19 @@ function Back({
 
 /** The step the round got to last: where a returned document came back from. */
 const lastReached = (document: ApprovalDocument) =>
-  document.run?.nodes.filter((node) => node.status !== 'todo').at(-1);
+  groupNodes(
+    document.run?.nodes.filter((node) => node.status !== 'todo') ?? [],
+  ).at(-1);
 
 /**
  * Who sent the document back, and why (the main card of a returned document). Somebody at an earlier step may have
- * returned it to another step of the same round, so only the last step's tasks count; a plugin's step has none.
+ * returned it to another step of the same round, so only the last step's tasks count, those inside a container
+ * included; another plugin's step has none.
  */
 function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
-  return (lastReached(document)?.tasks ?? [])
+  const last = lastReached(document);
+  return (last ? [last.item, ...last.children] : [])
+    .flatMap((node) => node.tasks)
     .filter((task) => task.status === 'returned')
     .sort((a, b) => (a.actedAt ?? '').localeCompare(b.actedAt ?? ''))
     .at(-1);
@@ -480,14 +555,20 @@ function DocumentView({
   onBack,
   onHandled,
   source,
+  onSettled,
+  onSwitch,
   onReload,
 }: {
-  document: ApprovalDocument;
+  document: LoadedDocument;
   events: readonly ApprovalEventView[];
   back: string;
   onBack: (() => void) | undefined;
   onHandled: (() => void) | undefined;
   source: Partial<DocumentLinkState> | null;
+  /** Shows the document an action answered with. */
+  onSettled: (next: ApprovalDocument) => Promise<void>;
+  /** Loads and shows the document as another step's task sees it. */
+  onSwitch: (taskId: string) => Promise<void>;
   onReload: () => void;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
@@ -506,14 +587,16 @@ function DocumentView({
     revision: number;
     values: FormValues;
   } | null>(null);
-  const pending = document.myTasks.filter(
-    (task) => task.status === 'pending' && task.kind !== 'cc',
-  );
+  const pending = pendingTasks(document);
   // The row it was opened from names the seat, when the viewer holds several.
   const [selectedId, setSelectedId] = useState(
     pending.find((item) => item.id === source?.taskId)?.id ?? pending[0]?.id,
   );
-  const task = pending.find((item) => item.id === selectedId) ?? pending[0];
+  const { stepTaskId } = document;
+  // The fields and the page of a step belong to its task, so the loaded view decides which one shows.
+  const task =
+    pending.find((item) => item.id === (stepTaskId ?? selectedId)) ??
+    pending[0];
   const resubmitting = document.actions.resubmit;
   const extra = combineContributions(
     approvalClientSlots.documentOperations.map((contribute) =>
@@ -539,32 +622,17 @@ function DocumentView({
       task?.allowed?.includes('approve') || task?.allowed?.includes('complete'),
     );
   const formKey = task?.id ?? 'document';
-  const initial = useMemo<FormValues>(
-    () => ({ ...document.values }),
-    [document.values],
-  );
-  // A countersigner can also hold an added task on the same node (D8).
-  const [drafts, setDrafts] = useState<Record<string, FormValues>>({});
-  const [opinions, setOpinions] = useState<Record<string, string>>({});
-  const values = drafts[formKey] ?? initial;
-  const opinion = opinions[formKey] ?? '';
-  const setOpinion = (value: string) =>
-    setOpinions((current) => ({ ...current, [formKey]: value }));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  // Status, revision or actual values reset the form. A new translation keeps unsaved edits.
-  const { status, run: currentRun } = document;
-  const snapshot = useMemo(
-    () =>
-      JSON.stringify([status, currentRun?.id, currentRun?.revision, initial]),
-    [status, currentRun?.id, currentRun?.revision, initial],
-  );
-  const [shown, setShown] = useState(snapshot);
-  if (shown !== snapshot) {
-    setShown(snapshot);
-    setDrafts({});
-    setOpinions({});
-    setErrors({});
-  }
+  // A countersigner can also hold an added task on the same node (D8), or tasks at steps that run side by side.
+  const {
+    initial,
+    values,
+    opinion,
+    errors,
+    dirty,
+    change,
+    setOpinion,
+    setErrors,
+  } = useTaskForms(document, formKey, stepTaskId !== undefined);
   const [operation, setOperation] = useState<
     (Operation & { decision?: OpenedDecision }) | null
   >(() =>
@@ -575,15 +643,12 @@ function DocumentView({
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const editable = editing && document.fields.some(isEditable);
-  const dirty = Object.values(drafts).some(
-    (draft) => JSON.stringify(draft) !== JSON.stringify(initial),
-  );
   const guard = useLeaveGuard(dirty);
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   const queryKey = [...DOCUMENT_QUERY_KEY, document.id];
   const settle = async (next: ApprovalDocument) => {
-    queryClient.setQueryData([...queryKey, language], next);
+    await onSettled(next);
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey,
@@ -653,7 +718,6 @@ function DocumentView({
   };
 
   const afterTask = async (action: string, result: ActionResult) => {
-    guard.release();
     setOpinion('');
     await settle(result.document);
     const next = result.next;
@@ -673,6 +737,8 @@ function DocumentView({
       });
       return;
     }
+    // Only now: the input of the seats that remain still asks before leaving.
+    guard.release();
     if (onHandled) {
       toaster.show({ type: 'success', title: done });
       onHandled();
@@ -1004,7 +1070,9 @@ function DocumentView({
   // The viewer's own task, or for everyone else the one that has been open longest at the current step.
   const waitingSince = task
     ? (task.workStartedAt ?? task.createdAt)
-    : currentNode?.tasks
+    : nodes
+        .filter((node) => node.status === 'active')
+        .flatMap((node) => node.tasks)
         .filter((item) => ['pending', 'unassigned'].includes(item.status))
         .map((item) => item.workStartedAt ?? item.createdAt)
         .sort()[0];
@@ -1013,7 +1081,41 @@ function DocumentView({
     activeIndex >= 0
       ? nodes.slice(activeIndex + 1).find((node) => node.status === 'todo')
       : undefined;
-  const sameNodeTasks = pending.length > 1;
+  // Approving inside a container moves nothing on by itself; the container decides when it ends.
+  const inContainer = nodes.some(
+    (node) =>
+      node.containerId && node.tasks.some((item) => item.id === task?.id),
+  );
+
+  const chooseTask = async (id: string) => {
+    if (busy) return;
+    setFailure(null);
+    direct.settle();
+    if (stepTaskId) {
+      setBusy('switch');
+      try {
+        await onSwitch(id);
+      } catch (error) {
+        // The page stays on the task whose fields it has.
+        setFailure(errorMessage(t, error));
+        return;
+      } finally {
+        setBusy(null);
+      }
+    }
+    setErrors({});
+    setSelectedId(id);
+  };
+  /** Tasks of one step differ by the seat, tasks of several steps by the step first. */
+  const taskTitle = (item: ApprovalTaskView) => {
+    const seat =
+      firstAnswer(approvalClientSlots.taskLabels, item) ??
+      t('center.detail.myTask');
+    if (!stepTaskId) return seat;
+    return pending.filter((other) => other.nodeKey === item.nodeKey).length > 1
+      ? item.nodeName + t('center.flow.separator') + seat
+      : item.nodeName;
+  };
 
   // Without an approval page of its own, the fields this step fills in move into the task card (ui.md 4.4).
   const split = !document.ui && Boolean(task) && editable;
@@ -1026,6 +1128,7 @@ function DocumentView({
     attachmentTarget: {
       documentId: document.id,
       approvalKey: document.approvalKey,
+      ...(stepTaskId ? { taskId: stepTaskId } : {}),
     },
     changedFields: resubmitting
       ? returnedChanges(events, document.run?.id)
@@ -1035,18 +1138,7 @@ function DocumentView({
     readOnly:
       !editable ||
       (resubmitting && (resubmission.pending || busy === 'resubmit')),
-    onChange: (name, value) => {
-      setDrafts((current) => ({
-        ...current,
-        [formKey]: { ...(current[formKey] ?? initial), [name]: value },
-      }));
-      if (errors[name])
-        setErrors((current) => {
-          const next = { ...current };
-          delete next[name];
-          return next;
-        });
-    },
+    onChange: change,
     task: {
       nodeKey: resubmitting
         ? 'start'
@@ -1097,21 +1189,20 @@ function DocumentView({
         data-slot='approval-task-card'
       >
         <CardHeader className='border-b bg-primary/5 pt-3'>
-          {sameNodeTasks ? (
+          {pending.length > 1 ? (
             <Tabs
               value={task.id}
-              onValueChange={(value) => {
-                setSelectedId(String(value));
-                setErrors({});
-                setFailure(null);
-                direct.settle();
-              }}
+              className='min-w-0 overflow-x-auto'
+              onValueChange={(value) => void chooseTask(String(value))}
             >
               <TabsList>
                 {pending.map((item) => (
-                  <TabsTrigger key={item.id} value={item.id}>
-                    {firstAnswer(approvalClientSlots.taskLabels, item) ??
-                      t('center.detail.myTask')}
+                  <TabsTrigger
+                    key={item.id}
+                    value={item.id}
+                    disabled={busy !== null}
+                  >
+                    {taskTitle(item)}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -1146,7 +1237,7 @@ function DocumentView({
         </CardContent>
         {!mobile && (taskButtons.length || moreButtons.length) ? (
           <CardFooter className='flex flex-wrap gap-2'>
-            {nextNode && task.allowed?.includes('approve') ? (
+            {nextNode && !inContainer && task.allowed?.includes('approve') ? (
               <span className='min-w-0 text-xs text-muted-foreground'>
                 {t('center.detail.nextStep', { node: nextNode.name })}
               </span>
@@ -1562,7 +1653,7 @@ function Outcome({
     );
   if (document.status === 'returned') {
     // An extension's step sends a document back without anybody's task; what it came to is the reason.
-    const node = returned ? undefined : lastReached(document);
+    const node = returned ? undefined : lastReached(document)?.item;
     const plugin = node && nodeTypes.find((item) => item.type === node.type);
     const caption =
       node && (plugin?.returnReason?.(node) ?? plugin?.step?.(node));

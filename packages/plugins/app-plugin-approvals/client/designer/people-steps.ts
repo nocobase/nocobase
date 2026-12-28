@@ -8,7 +8,12 @@ import {
  * The people of each step (ui.md 5.10): who starts the approval, who handles each node and who receives the CC, read
  * from flow.json (roles, the way, several people) and env.json (the specific people), and how they are written back.
  */
-import { columnNodes, placedNodes, type Flow } from './flow-model.js';
+import {
+  columnNodes,
+  containerBranches,
+  placedNodes,
+  type Flow,
+} from './flow-model.js';
 import type { PluginNode } from '../../shared/definition/types.js';
 import {
   isSequential,
@@ -38,6 +43,14 @@ export interface PeopleStep {
   readonly type: string;
   readonly name: string;
   readonly branch?: string;
+  /** The container step that holds it, and which of the container's children it is. */
+  readonly container?: {
+    readonly key: string;
+    readonly type: string;
+    readonly name: string;
+    readonly config: unknown;
+    readonly index: number;
+  };
   /** Start and CC take roles and people together, any of which qualifies; a handling node takes one of them. */
   readonly anyOf: boolean;
   readonly allUsers?: boolean;
@@ -125,17 +138,35 @@ export function peopleSteps(
       ? scopeStep('start', initiators)
       : {}),
   };
-  const placed = [...placedNodes(flow.nodes)].map((item) => item.node);
-  const nodes = placed.flatMap((node): PeopleStep[] => {
+  const placed = [...placedNodes(flow.nodes)];
+  const containers = new Map(
+    placed.flatMap(({ node }) => {
+      const held = containerBranches(node);
+      if (!held.length) return [];
+      const container = node as unknown as PluginNode;
+      const { key, type, config } = container;
+      const name =
+        text(container.name) ||
+        nodeTypes.find((item) => item.type === type)?.name ||
+        type;
+      return held.map(
+        ({ node: child, index }) =>
+          [child.key, { key, type, name, config, index }] as const,
+      );
+    }),
+  );
+  const nodes = placed.flatMap(({ node }): PeopleStep[] => {
     if (node.type === 'branch') return [];
     const custom = node as unknown as PluginNode;
     const plugin = nodeTypes.find((type) => type.type === custom.type);
     const branch = branches.get(node.key);
+    const container = containers.get(node.key);
     const common = {
       key: node.key,
       type: node.type,
       name: nodeName(t, node, text),
       ...(branch ? { branch } : {}),
+      ...(container ? { container } : {}),
       people: nodeUsers(env, node.key),
     };
     if (!['approve', 'handle', 'cc'].includes(node.type)) {

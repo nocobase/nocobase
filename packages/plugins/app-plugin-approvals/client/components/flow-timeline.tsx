@@ -10,13 +10,14 @@ import {
 } from '../extensions/history.js';
 import { useApprovalSlots } from '../extensions/slots.js';
 import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
-import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
+import type { TimelineRow, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
 import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { asRecord, eventChanges } from '#lib/document-history';
+import { groupNodes } from '#lib/container-steps';
 import { formatPeople, formatValue, formatWaited } from '#lib/format';
 import { buttons as actionRegistry, actionLabel } from '../action-buttons.js';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
@@ -30,6 +31,9 @@ import type {
 } from '../../shared/views.js';
 import { FieldHistoryValue, SubtableHistory } from './field-history-value.js';
 import { People, Time } from './person-name.js';
+
+/** A line of the activity; a container's has the lines of its child steps under it. */
+type Row = TimelineRow & { readonly children?: readonly Row[] };
 
 type ValueLabel = (kind: ValueKind, value: string) => string;
 
@@ -138,6 +142,11 @@ function Rows({ rows }: { rows: readonly Row[] }): ReactElement {
               <p className='mt-1.5 rounded-md bg-muted px-2.5 py-1.5 break-words whitespace-pre-wrap'>
                 {row.comment}
               </p>
+            ) : null}
+            {row.children?.length ? (
+              <div className='mt-3' data-slot='approval-substeps'>
+                <Rows rows={row.children} />
+              </div>
             ) : null}
           </div>
         </li>
@@ -554,6 +563,30 @@ function todoRow(t: Translate, node: ApprovalNodeView): Row {
   };
 }
 
+/** A container's child that the container ended before its people decided. */
+function cutShortRow(t: Translate, node: ApprovalNodeView): Row {
+  const people = node.tasks.flatMap((task) =>
+    task.status === 'cancelled' && task.assignee ? [task.assignee] : [],
+  );
+  return {
+    key: `stopped-${node.id ?? node.key}`,
+    tone: 'note',
+    title: node.name,
+    action: t('center.steps.stopped'),
+    sub: people.length ? <People people={people} /> : undefined,
+    data: { 'data-node': node.key, 'data-node-status': node.status },
+  };
+}
+
+/** A visit of a container in the current round, with what happened inside it. */
+interface ContainerVisit {
+  readonly node: ApprovalNodeView;
+  readonly nodes: readonly ApprovalNodeView[];
+  readonly happened: { readonly at: string; readonly row: Row }[];
+  /** The event its line reads from, once it ended by itself. */
+  readonly heading: ApprovalEventView | undefined;
+}
+
 export function FlowTimeline({
   document,
   events,
@@ -593,15 +626,57 @@ export function FlowTimeline({
   // What already happened, in time order; the submission always first.
   const happened: { at: string; first: boolean; row: Row }[] = [];
   let previous = run.startedAt;
-  for (const node of run.nodes) {
-    if (node.status === 'todo') continue;
-    if (isCc(node)) {
-      if (node.status === 'skipped') continue;
-      // A cc without tasks keeps its place after the node before it.
-      const at = node.tasks.map((task) => task.createdAt).sort()[0] ?? previous;
-      happened.push({ at, first: false, row: ccRow(t, node, at) });
-      continue;
-    }
+  const groups = groupNodes(run.nodes);
+  const visits = new Map<ApprovalNodeView, ContainerVisit>(
+    groups.flatMap(({ item: node, children: nodes }) =>
+      nodes.length && node.status !== 'todo'
+        ? [
+            [
+              node,
+              {
+                node,
+                nodes,
+                happened: [],
+                heading:
+                  node.status === 'done'
+                    ? events
+                        .filter(
+                          (event) =>
+                            event.action === 'extension' &&
+                            event.data['nodeRunId'] === node.id,
+                        )
+                        .at(-1)
+                    : undefined,
+              },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  /** The visit an event of a child step, or of the container itself, belongs to. */
+  const visitOf = (event: ApprovalEventView): ContainerVisit | undefined => {
+    const own = [...visits.values()].filter(({ node, nodes }) =>
+      event.taskId
+        ? nodes.some((child) =>
+            child.tasks.some((task) => task.id === event.taskId),
+          )
+        : event.data['nodeRunId'] === node.id ||
+          nodes.some((child) => child.key === event.nodeKey),
+    );
+    // Without a task the event only names its step: the visit under way when it happened.
+    return (
+      own
+        .filter(({ nodes }) =>
+          nodes.some((child) =>
+            child.tasks.some((task) => task.createdAt <= event.at),
+          ),
+        )
+        .at(-1) ?? own[0]
+    );
+  };
+  /** What people did at a step, and what they changed with it. */
+  const actedRows = (node: ApprovalNodeView): { at: string; row: Row }[] => {
+    const rows: { at: string; row: Row }[] = [];
     for (const task of node.tasks) {
       if (task.kind === 'cc' || !acted(history, task.status) || !task.actedAt)
         continue;
@@ -618,9 +693,8 @@ export function FlowTimeline({
             )
           : undefined;
       if (moved) shownDecisions.add(moved.id);
-      happened.push({
+      rows.push({
         at: task.actedAt,
-        first: false,
         row: {
           ...taskRow(history, t, label, task, moved),
           ...(event
@@ -628,8 +702,31 @@ export function FlowTimeline({
             : {}),
         },
       });
-      if (task.actedAt > previous) previous = task.actedAt;
     }
+    return rows;
+  };
+  for (const { item: node } of groups) {
+    if (node.status === 'todo') continue;
+    const visit = visits.get(node);
+    if (visit) {
+      visit.happened.push(...visit.nodes.flatMap(actedRows));
+      const last = visit.happened
+        .map(({ at }) => at)
+        .sort()
+        .at(-1);
+      if (last && last > previous) previous = last;
+      continue;
+    }
+    if (isCc(node)) {
+      if (node.status === 'skipped') continue;
+      // A cc without tasks keeps its place after the node before it.
+      const at = node.tasks.map((task) => task.createdAt).sort()[0] ?? previous;
+      happened.push({ at, first: false, row: ccRow(t, node, at) });
+      continue;
+    }
+    const rows = actedRows(node);
+    happened.push(...rows.map((row) => ({ ...row, first: false })));
+    for (const { at } of rows) if (at > previous) previous = at;
   }
   const historyRow = (event: ApprovalEventView): Row | null => {
     if (tracesOf(event).length) return resolvedRow(label, event, document);
@@ -650,8 +747,11 @@ export function FlowTimeline({
       }
     );
   };
+  const headings = new Set(
+    [...visits.values()].flatMap(({ heading }) => heading?.id ?? []),
+  );
   for (const event of events) {
-    if (event.runSeq !== run.seq) continue;
+    if (event.runSeq !== run.seq || headings.has(event.id)) continue;
     if (
       !tracesOf(event).length &&
       ((history?.moves.has(event.action) && shownDecisions.has(event.id)) ||
@@ -664,12 +764,93 @@ export function FlowTimeline({
     )
       continue;
     const row = historyRow(event);
-    if (row)
+    const visit = visitOf(event);
+    if (row && visit) visit.happened.push({ at: event.at, row });
+    else if (row)
       happened.push({
         at: event.at,
         first: event.action === 'submit' || event.action === 'resubmit',
         row,
       });
+  }
+  const insideOf = ({ nodes, happened: inside }: ContainerVisit): Row[] => [
+    ...inside.sort((a, b) => a.at.localeCompare(b.at)).map((item) => item.row),
+    ...nodes
+      .filter((node) => node.status === 'active')
+      .map((node) => activeRow(history, t, node)),
+    ...nodes
+      .filter(
+        (node) =>
+          node.status === 'stopped' &&
+          !node.tasks.some((task) => task.status === 'returned'),
+      )
+      .map((node) => cutShortRow(t, node)),
+  ];
+  const activeRowOf = (node: ApprovalNodeView): Row => {
+    const plugin = nodeTypes.find((item) => item.type === node.type);
+    const row = node.unavailable
+      ? undefined
+      : plugin?.timelineRow?.({
+          document,
+          node,
+          view: node.pluginView,
+          last: true,
+        });
+    return plugin || node.unavailable
+      ? {
+          title: node.name || plugin?.name,
+          tone: 'active',
+          sub: node.unavailable
+            ? t('center.unavailableNode', { type: node.type })
+            : row
+              ? undefined
+              : (plugin?.step?.(node) ?? plugin?.description),
+          ...row,
+          key: 'active-' + node.key,
+          data: { 'data-node': node.key, 'data-node-status': node.status },
+          children: visits.has(node) ? insideOf(visits.get(node)!) : [],
+        }
+      : activeRow(history, t, node);
+  };
+  for (const visit of visits.values()) {
+    const { node, nodes, heading } = visit;
+    if (node.status === 'active') continue;
+    const plugin = nodeTypes.find((item) => item.type === node.type);
+    const cutShort = node.status === 'stopped';
+    // A container somebody returned from, or that ended with the round, recorded nothing of its own.
+    const row =
+      heading && !cutShort
+        ? historyRow(heading)
+        : plugin?.timelineRow?.({
+            document,
+            node,
+            view: node.pluginView,
+            last: true,
+          });
+    const at =
+      heading?.at ??
+      visit.happened
+        .map((item) => item.at)
+        .sort()
+        .at(-1) ??
+      nodes
+        .flatMap((child) => child.tasks.map((task) => task.createdAt))
+        .sort()[0] ??
+      previous;
+    happened.push({
+      at,
+      first: false,
+      row: {
+        title: node.name || plugin?.name,
+        tone: cutShort ? 'note' : 'done',
+        ...(cutShort ? { action: t('center.steps.stopped') } : {}),
+        time: at,
+        ...row,
+        key: `container-${node.id ?? node.key}`,
+        data: { 'data-node': node.key, 'data-node-status': node.status },
+        children: insideOf(visit),
+      },
+    });
   }
   happened.sort(
     (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
@@ -678,33 +859,9 @@ export function FlowTimeline({
   const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   const rows: Row[] = [
     ...happened.map((item) => item.row),
-    ...run.nodes
-      .filter((node) => node.status === 'active' && !isCc(node))
-      .map((node): Row => {
-        const plugin = nodeTypes.find((item) => item.type === node.type);
-        const row = node.unavailable
-          ? undefined
-          : plugin?.timelineRow?.({
-              document,
-              node,
-              view: node.pluginView,
-              last: true,
-            });
-        return plugin || node.unavailable
-          ? {
-              title: node.name || plugin?.name,
-              tone: 'active',
-              sub: node.unavailable
-                ? t('center.unavailableNode', { type: node.type })
-                : row
-                  ? undefined
-                  : (plugin?.step?.(node) ?? plugin?.description),
-              ...row,
-              key: 'active-' + node.key,
-              data: { 'data-node': node.key, 'data-node-status': node.status },
-            }
-          : activeRow(history, t, node);
-      }),
+    ...groups
+      .filter(({ item }) => item.status === 'active' && !isCc(item))
+      .map(({ item: node }) => activeRowOf(node)),
     // Withdrawn or returned: the applicant has it now.
     ...(document.status === 'returned'
       ? [
@@ -725,9 +882,12 @@ export function FlowTimeline({
           },
         ]
       : []),
-    ...run.nodes
-      .filter((node) => node.status === 'todo')
-      .map((node) => todoRow(t, node)),
+    ...groups
+      .filter(({ item }) => item.status === 'todo')
+      .map(({ item, children }) => ({
+        ...todoRow(t, item),
+        children: children.map((child) => todoRow(t, child)),
+      })),
     {
       key: 'end',
       tone: final

@@ -208,6 +208,7 @@ export async function documentDetail(
     nodes.push(
       ...todo.map((step) => ({
         key: step.nodeKey,
+        ...(step.containerKey ? { containerKey: step.containerKey } : {}),
         ...(step.policy ? { policy: step.policy } : {}),
         ...(step.verdict ? { verdict: step.verdict } : {}),
         // The engine names a step in the default locale; the page shows it in the viewer's.

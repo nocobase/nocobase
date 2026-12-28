@@ -156,6 +156,7 @@ export {
 export type { NoticeExtension } from './notifications/templates.js';
 
 export {
+  containerBranches,
   placedNodes,
   type NodePath,
   type PlacedNode,

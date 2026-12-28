@@ -1142,6 +1142,7 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
   const nodeViewSchema = z.object({
     id: z.string().optional(),
     containerId: z.string().optional(),
+    containerKey: z.string().optional(),
     pluginView: z.unknown().optional(),
     unavailable: z.boolean().optional(),
     description: z.string().optional(),

@@ -13,6 +13,7 @@ import { Check, CornerUpLeft, X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Time } from './person-name.js';
+import { groupNodes } from '#lib/container-steps';
 import { formatPeople } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
@@ -34,6 +35,8 @@ export interface Step {
   readonly tone: Tone;
   readonly caption: ReactNode;
   readonly time?: string | null;
+  /** The steps inside this one, without numbers of their own. */
+  readonly children?: readonly Step[];
 }
 
 const ACTED = new Set([
@@ -84,28 +87,18 @@ export function FlowSteps({
   // A branch nobody named has no name of its own; it is still a step people can see was taken.
   const stepName = (node: { readonly name: string; readonly type: string }) =>
     node.name || (node.type === 'branch' ? t('center.steps.branch') : '');
-  const steps: Step[] = [
-    {
-      key: '__start',
-      name: t('center.steps.submit'),
-      tone: 'done',
-      caption: document.initiator?.nickname ?? '',
-      time: run.startedAt,
-    },
-  ];
-  for (const node of run.nodes) {
+  const stepOf = (node: ApprovalNodeView): Step => {
     if (node.status === 'skipped' || node.status === 'stopped') {
-      steps.push({
+      return {
         key: node.key,
         name: stepName(node),
         tone: 'skipped',
         caption: t(`center.steps.${node.status}`),
-      });
-      continue;
+      };
     }
     const plugin = nodeTypes.find((item) => item.type === node.type);
     if (plugin || node.unavailable) {
-      steps.push({
+      return {
         key: node.key,
         name: node.name || plugin?.name || node.type,
         tone: node.status,
@@ -115,11 +108,10 @@ export function FlowSteps({
             node.description ??
             plugin?.description ??
             ''),
-      });
-      continue;
+      };
     }
     if (node.status === 'todo') {
-      steps.push({
+      return {
         key: node.key,
         name: stepName(node),
         tone: 'todo',
@@ -128,8 +120,7 @@ export function FlowSteps({
           : node.assignees?.length
             ? formatPeople(t, node.assignees).text
             : '',
-      });
-      continue;
+      };
     }
     const acted = lastActed(node, history);
     if (node.status === 'active') {
@@ -141,7 +132,7 @@ export function FlowSteps({
       const unassigned = node.tasks.some(
         (task) => task.status === 'unassigned',
       );
-      steps.push({
+      return {
         key: node.key,
         name: stepName(node),
         tone: endedTone(acted) ?? 'active',
@@ -162,10 +153,9 @@ export function FlowSteps({
                 })
               : '',
           ]) || t('center.flow.inProgress'),
-      });
-      continue;
+      };
     }
-    steps.push({
+    return {
       key: node.key,
       name: stepName(node),
       tone: endedTone(acted) ?? 'done',
@@ -179,8 +169,22 @@ export function FlowSteps({
           })
         : '',
       time: acted?.actedAt ?? null,
+    };
+  };
+  const steps: Step[] = [
+    {
+      key: '__start',
+      name: t('center.steps.submit'),
+      tone: 'done',
+      caption: document.initiator?.nickname ?? '',
+      time: run.startedAt,
+    },
+  ];
+  for (const { item, children } of groupNodes(run.nodes))
+    steps.push({
+      ...stepOf(item),
+      ...(children.length ? { children: children.map(stepOf) } : {}),
     });
-  }
   const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   steps.push({
     key: '__end',
@@ -208,7 +212,8 @@ export function StepRail({
     <ol className='flex flex-col' aria-label={label} data-slot='approval-steps'>
       {steps.map((step, index) => (
         <li
-          key={step.key}
+          // A round that went back passes the same step again.
+          key={`${step.key}-${index}`}
           className='flex gap-3'
           data-step={step.key}
           data-tone={step.tone}
@@ -232,31 +237,23 @@ export function StepRail({
               index < steps.length - 1 && 'pb-4',
             )}
           >
-            <div className='flex items-baseline gap-2'>
-              <span
-                className={cn(
-                  'min-w-0 flex-1 font-medium break-words',
-                  (step.tone === 'todo' || step.tone === 'skipped') &&
-                    'font-normal text-muted-foreground',
-                )}
-              >
-                {step.name}
-                {step.kind ? (
-                  <span className='ml-2 text-xs font-normal text-muted-foreground'>
-                    {step.kind}
-                  </span>
-                ) : null}
-              </span>
-              {step.time ? (
-                <span className='shrink-0 text-xs text-muted-foreground'>
-                  <Time value={step.time} />
-                </span>
-              ) : null}
-            </div>
-            {step.caption ? (
-              <div className='mt-0.5 text-xs break-words text-muted-foreground'>
-                {step.caption}
-              </div>
+            <StepText step={step} />
+            {step.children?.length ? (
+              <ul className='mt-2.5 grid gap-2.5' data-slot='approval-substeps'>
+                {step.children.map((child, childIndex) => (
+                  <li
+                    key={`${child.key}-${childIndex}`}
+                    className='flex gap-2'
+                    data-step={child.key}
+                    data-tone={child.tone}
+                  >
+                    <StepDot tone={child.tone} />
+                    <div className='min-w-0 flex-1'>
+                      <StepText step={child} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </div>
         </li>
@@ -265,17 +262,60 @@ export function StepRail({
   );
 }
 
-function StepDot({ tone, index }: { tone: Tone; index: number }): ReactElement {
-  let content: ReactNode = index + 1;
-  if (tone === 'done') content = <Check className='size-3.5' aria-hidden />;
-  if (tone === 'failed') content = <X className='size-3.5' aria-hidden />;
+/** What a step's line says: its name and kind, when, and who. */
+function StepText({ step }: { step: Step }): ReactElement {
+  return (
+    <>
+      <div className='flex items-baseline gap-2'>
+        <span
+          className={cn(
+            'min-w-0 flex-1 font-medium break-words',
+            (step.tone === 'todo' || step.tone === 'skipped') &&
+              'font-normal text-muted-foreground',
+          )}
+        >
+          {step.name}
+          {step.kind ? (
+            <span className='ml-2 text-xs font-normal text-muted-foreground'>
+              {step.kind}
+            </span>
+          ) : null}
+        </span>
+        {step.time ? (
+          <span className='shrink-0 text-xs text-muted-foreground'>
+            <Time value={step.time} />
+          </span>
+        ) : null}
+      </div>
+      {step.caption ? (
+        <div className='mt-0.5 text-xs break-words text-muted-foreground'>
+          {step.caption}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** A numbered dot, or a small one without a number for a step inside another. */
+function StepDot({
+  tone,
+  index,
+}: {
+  tone: Tone;
+  index?: number;
+}): ReactElement {
+  const icon = index === undefined ? 'size-3' : 'size-3.5';
+  let content: ReactNode = index === undefined ? null : index + 1;
+  if (tone === 'done') content = <Check className={icon} aria-hidden />;
+  if (tone === 'failed') content = <X className={icon} aria-hidden />;
   if (tone === 'returned')
-    content = <CornerUpLeft className='size-3.5' aria-hidden />;
+    content = <CornerUpLeft className={icon} aria-hidden />;
   return (
     <span
       aria-hidden
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs',
+        'grid shrink-0 place-items-center rounded-full border-2 text-xs',
+        index === undefined ? 'size-5' : 'size-6',
         tone === 'done' &&
           'border-(--status-success) bg-(--status-success) text-white',
         tone === 'active' &&

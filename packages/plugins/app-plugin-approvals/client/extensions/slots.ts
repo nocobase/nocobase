@@ -298,6 +298,16 @@ export interface ApprovalClientNodeType {
     onChange?: (config: unknown) => void;
     people?: readonly Person[];
   }>;
+  /**
+   * A step that holds child steps in `config.branches[].node`. The plugin draws them side by side on the diagram, as a
+   * group in the step list and under the step in the progress and the activity; the step only words its parts.
+   */
+  readonly container?: {
+    /** What stands over the child of `config.branches[index]`, such as its condition; `null` for nothing. */
+    branchLabel(config: unknown, index: number): ReactNode;
+    /** What the bar where the children meet again says, such as when the step is complete. */
+    join(config: unknown): ReactNode;
+  };
   activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
   step?(node: import('../../shared/views.js').ApprovalNodeView): string;
   /** Why the step sent the document back, on the page of whoever is to revise it; `step` without it. */
@@ -315,7 +325,7 @@ export interface ApprovalClientNodeType {
 /** A row of a plugin's step in the activity. */
 export interface NodeTimelineEntry {
   readonly document: ApprovalDocument;
-  /** What the step recorded; left out on the row of a step that is waiting now. */
+  /** What the step recorded; left out on the row of a step that is waiting now, or of a container cut short. */
   readonly event?: ApprovalEventView;
   /** Whether `event` is the last one of its visit of the step. */
   readonly last: boolean;
@@ -324,7 +334,7 @@ export interface NodeTimelineEntry {
    * returned and resubmitted, keeps what each visit showed.
    */
   readonly view?: unknown;
-  /** The step as it is now, on its waiting row and on the last event of the current round. */
+  /** The step as it is now, on its row without an event and on the last event of the current round. */
   readonly node?: import('../../shared/views.js').ApprovalNodeView | undefined;
 }
 export interface DocumentBanner {

@@ -117,6 +117,7 @@ export interface ApprovalPathStepView extends Pick<
   import('./hooks.js').NodeContext<object>['node'],
   'policy' | 'verdict'
 > {
+  /** The key of the container step it belongs to, which precedes it in the path. */
   readonly containerKey?: string;
   readonly nodeKey: string;
   readonly name: string;
@@ -184,8 +185,12 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  /** The visit's id; a step still to come has none. */
   readonly id?: string;
+  /** The `id` of the container visit that entered this step. */
   readonly containerId?: string;
+  /** For a step still to come inside a container: the container's `key`. */
+  readonly containerKey?: string;
   readonly pluginView?: unknown;
   readonly unavailable?: boolean;
   readonly description?: string;

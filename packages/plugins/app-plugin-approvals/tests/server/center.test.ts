@@ -3964,7 +3964,17 @@ test('container visits own their work, task permissions, returns and cancellatio
   testApp,
 }) => {
   const runtime = app.container.resolve(approvalExtensionsToken);
-  const leave = vi.fn();
+  const left: unknown[] = [];
+  const leave = vi.fn(async ({ container, nodeRun }, reason) => {
+    left.push([
+      reason,
+      nodeRun.nodeKey,
+      (await container!.children()).map((row: any) => [
+        row.nodeKey,
+        row.status,
+      ]),
+    ]);
+  });
   runtime.nodeTypes.set('group', {
     type: 'group',
     schema: {
@@ -4118,6 +4128,16 @@ test('container visits own their work, task permissions, returns and cancellatio
     ['other', 'group'],
     ['after', undefined],
   ]);
+  const ahead = await view((await start()).id);
+  expect(
+    ahead.run.nodes.map((n: any) => [n.key, n.status, n.containerKey]),
+  ).toEqual([
+    ['before', 'active', undefined],
+    ['group', 'todo', undefined],
+    ['lead', 'todo', 'group'],
+    ['other', 'todo', 'group'],
+    ['after', 'todo', undefined],
+  ]);
   const doc = await open();
   expect(doc.run.currentNodeKey).toBe('group');
   expect(doc.myTasks).toHaveLength(2);
@@ -4181,7 +4201,18 @@ test('container visits own their work, task permissions, returns and cancellatio
   expect(
     (await view(stopped.id)).run.nodes.slice(1).map((n: any) => n.status),
   ).toEqual(['stopped', 'stopped', 'stopped']);
-  expect(
-    leave.mock.calls.filter(([, reason]) => reason === 'cancelled'),
-  ).toHaveLength(3);
+  // Returned to an earlier step, returned to the applicant, terminated: each finds its child steps closed.
+  const closed = [
+    'cancelled',
+    'group',
+    [
+      ['lead', 'cancelled'],
+      ['other', 'cancelled'],
+    ],
+  ];
+  expect(left.filter(([reason]: any) => reason === 'cancelled')).toEqual([
+    closed,
+    closed,
+    closed,
+  ]);
 });
