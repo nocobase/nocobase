@@ -153,8 +153,6 @@ overrides:
   'html-to-text@10>deepmerge-ts': 9.0.0
   # Retain the domutils fix shipped in mailparser's bundled HTML parser.
   'htmlparser2@10>domutils': 4.1.2
-  # Remove when style-to-js accepts a style-to-object release using inline-style-parser >= 0.2.11.
-  'style-to-object@1>inline-style-parser': 0.2.11
   'parse5@>=8 <8.1.1': 8.1.1
   # GHSA-35jh-r3h4-6jhm, GHSA-4xc9-xhrj-v574, GHSA-jf85-cpcp-j695; remove when Mammoth requires argparse >= 1.0.10, which removes its vulnerable Lodash 3 dependency.
   'argparse@>=1.0.0 <1.0.10': ^1.0.10
