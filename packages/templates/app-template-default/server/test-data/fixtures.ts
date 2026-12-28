@@ -4,7 +4,8 @@ export const dates = {
   created_at: '2026-01-01T00:00:00.000',
   updated_at: '2026-01-01T00:00:00.000',
 };
-type Row = { id: string | number } & Record<string, string | number | null>;
+type Admin = { id: string; created_at: string };
+type Row = Record<string, string | number | null>;
 type Identity = {
   id: string;
   key: string;
@@ -44,15 +45,8 @@ export class Fixtures {
     page: 'members',
   };
   readonly missing: Record<string, string> = {
-    '/settings/default-access/:key/edit':
-      'Create a default access rule and use its key instead of the role key.',
-    keyId: 'Create an API key for the signed-in test user.',
-    identityId: 'Configure an API key identity and use its ID.',
-    conversationId: 'Start a conversation with an available agent.',
-    jobTitleId: 'Create a job title in the department directory.',
-    actionKey: 'Choose an installed department action.',
-    agentId: 'Register a runnable agent to open its settings.',
-    skillId: 'Install a versioned skill first.',
+    actionKey:
+      'No department member action is registered in the default template.',
     token: 'Create a fresh invitation for each redemption.',
   };
   readonly entities: Record<string, Row[]> = {};
@@ -62,10 +56,12 @@ export class Fixtures {
     if (database) {
       const {
         rows: [actual],
-      } = await db.raw(
+      } = await db.raw<{ rows: [{ name: string; schema: string }] }>(
         'SELECT current_database() AS name, current_schema() AS schema',
       );
-      const other = await db('pg_catalog.pg_tables')
+      const other = await db<{ schemaname: string; tablename: string }>(
+        'pg_catalog.pg_tables',
+      )
         .whereNotIn('schemaname', [
           'public',
           'pg_catalog',
@@ -75,7 +71,7 @@ export class Fixtures {
       if (other || actual.name !== database || actual.schema !== 'public')
         throw new Error('Unexpected PostgreSQL test database');
     }
-    const admin = await db('user as u')
+    const admin = await db<Admin>('user as u')
       .join(
         'authorization_permission_set_assignments as a',
         'a.subject_id',
@@ -85,10 +81,10 @@ export class Fixtures {
         'u.email': 'admin@example.test',
         'a.permission_set_key': 'root',
       })
-      .first('u.id', 'u.created_at');
+      .first<Admin>('u.id', 'u.created_at');
     return new Fixtures(admin);
   }
-  private constructor(admin?: { id: string; created_at: string }) {
+  private constructor(admin?: Admin) {
     if (!admin)
       throw new Error(
         'Initialize the isolated database with INITIAL_ADMIN_EMAIL=admin@example.test',
@@ -122,7 +118,9 @@ export class Fixtures {
       authorization_permission_set_assignments:
         "subject_id=(SELECT id FROM \"user\" WHERE email='admin@example.test') AND permission_set_key IN ('root','member')",
     };
-    const repeat = await db('user').where('id', this.values.userId).first('id');
+    const repeat = await db<Admin>('user')
+      .where('id', this.values.userId)
+      .first('id');
     const tables: string[] = postgres
       ? await db('pg_catalog.pg_tables')
           .where('schemaname', 'public')
@@ -138,8 +136,14 @@ export class Fixtures {
         query.whereRaw('NOT (' + initial[table] + ')');
       else if (!expected && !postgres) continue;
       if (repeat && expected) {
-        const ids = new Set(expected.map((row) => String(row.id)));
-        for (const id of await query.pluck('id')) {
+        const primary =
+          table === 'api_key_system_keys'
+            ? 'identity_id'
+            : table === 'ag_model_services'
+              ? 'name'
+              : 'id';
+        const ids = new Set(expected.map((row) => String(row[primary])));
+        for (const id of await query.pluck(primary)) {
           if (!ids.delete(String(id)))
             throw new Error('Unexpected test record in ' + table);
         }
