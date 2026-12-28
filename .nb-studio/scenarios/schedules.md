@@ -23,7 +23,7 @@ function: Schedules
   {
     "key": "schedules.list",
     "title": "An administrator inspects an automated schedule",
-    "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs.",
+    "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs. A source cut short under a task's name reads in full on hover.",
     "permission": true
   },
   {
@@ -110,6 +110,16 @@ function: Schedules
     "key": "schedules.instance-lost",
     "title": "A run whose instance stopped responding is shown as interrupted",
     "expected": "When the instance running a task stops renewing it for a minute, the run shows Interrupted with a note that another instance took over, the next run proceeds normally, and a late result from the stopped instance does not change either run."
+  },
+  {
+    "key": "schedules.runs-default-range",
+    "title": "An administrator opens Runs when nothing ran in the default time range",
+    "expected": "The page says there are no runs in this time range and suggests a longer one, and the filters stay in place, without an empty table or pagination."
+  },
+  {
+    "key": "schedules.load-failed",
+    "title": "An administrator opens Schedules while tasks or runs cannot be loaded",
+    "expected": "The page says the list could not be loaded and offers Retry instead of an empty table or a zero count. After Retry succeeds the list appears."
   }
 ]
 ```

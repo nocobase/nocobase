@@ -58,14 +58,18 @@ const page: PermissionSettingsPage = {
 const all = [customers, roles];
 
 describe('permission editor rules', () => {
-  it('turns on the defaults a page declares at their default scope, but never a risky one', () => {
+  it('turns on the defaults a page declares at their default scope, including sensitive ones, but never high-risk ones', () => {
     const change = enableDefaults(all, {}, [
       'customers.view',
       'customers.export',
+      'roles.update',
     ]);
-    expect(change.added).toEqual(['customers.view']);
+    expect(change.added).toEqual(['customers.view', 'customers.export']);
     // No chosen scope: the action uses its slot's default.
-    expect(change.grants).toEqual({ 'customers.view': {} });
+    expect(change.grants).toEqual({
+      'customers.view': {},
+      'customers.export': {},
+    });
   });
 
   it('sets several objects at once with one quick setting and reads which setting each matches', () => {
@@ -79,15 +83,27 @@ describe('permission editor rules', () => {
     };
     const objects = [customers, notes];
     expect(quickSetLevel(customers, {})).toBe('none');
-    // All leaves risky operations off, so a sensitive Export does not stop the object reading as All.
+    // All enables every configurable action, including sensitive ones; excludeRisky leaves them off.
     const everything = applyQuickSetMany(objects, {}, objects, 'all').grants;
     expect(Object.keys(everything).sort()).toEqual([
+      'customers.export',
       'customers.view',
       'notes.edit',
       'notes.view',
     ]);
-    expect(quickSetLevel(customers, everything)).toBe('view');
+    expect(quickSetLevel(customers, everything)).toBe('all');
     expect(quickSetLevel(notes, everything)).toBe('all');
+    const safeOnly = applyQuickSetMany(objects, {}, objects, 'all', {
+      excludeRisky: true,
+    }).grants;
+    expect(Object.keys(safeOnly).sort()).toEqual([
+      'customers.view',
+      'notes.edit',
+      'notes.view',
+    ]);
+    expect(quickSetLevel(customers, safeOnly, { excludeRisky: true })).toBe(
+      'view',
+    );
     expect(
       quickSetLevel(notes, { 'notes.edit': {}, 'customers.view': {} }),
     ).toBe('custom');
@@ -108,28 +124,41 @@ describe('permission editor rules', () => {
     });
   });
 
-  it('reads the checkbox of objects as all while every action but risky ones is on', () => {
+  it('reads the checkbox of objects as all only once every configurable action is on', () => {
     const notes: PermissionObject = {
       id: 'notes',
       label: 'Notes',
       actions: [{ id: 'notes.view', label: 'View', view: true }],
     };
     expect(quickSelection([customers, notes], {})).toBe('none');
-    // A sensitive Export left off does not keep Customers from reading as all.
-    expect(quickSelection([customers], { 'customers.view': {} })).toBe('all');
+    // A sensitive Export left off makes Customers partly selected unless excludeRisky is set.
+    expect(quickSelection([customers], { 'customers.view': {} })).toBe('some');
+    expect(
+      quickSelection([customers], { 'customers.view': {} }, [customers], {
+        excludeRisky: true,
+      }),
+    ).toBe('all');
+    expect(
+      quickSelection([customers], {
+        'customers.view': {},
+        'customers.export': {},
+      }),
+    ).toBe('all');
     expect(quickSelection([customers, notes], { 'customers.view': {} })).toBe(
       'some',
     );
     expect(
       quickSelection([customers, notes], {
         'customers.view': {},
+        'customers.export': {},
         'notes.view': {},
       }),
     ).toBe('all');
-    // Roles' high-risk change is left off, so its read alone is all.
-    expect(quickSelection([roles], { 'roles.read': {} })).toBe('all');
-    // An object with nothing Enable all turns on reads as all once every action that can be set is on, alone or in a
-    // group, as a read-only administrator holding everything sees it.
+    // Roles' high-risk change left off makes Roles partly selected until turned on too.
+    expect(quickSelection([roles], { 'roles.read': {} })).toBe('some');
+    expect(
+      quickSelection([roles], { 'roles.read': {}, 'roles.update': {} }),
+    ).toBe('all');
     const risky: PermissionObject = {
       id: 'purge',
       label: 'Purge',
@@ -150,7 +179,7 @@ describe('permission editor rules', () => {
         'purge.audit': {},
       }),
     ).toBe('all');
-    // A key's Users shows a sensitive View and actions only a person may take: View alone is all of it.
+    // Managed actions (such as people-only ones in a key) are skipped: View alone is all of it.
     const users: PermissionObject = {
       id: 'users',
       label: 'Users',
@@ -167,7 +196,7 @@ describe('permission editor rules', () => {
     expect(quickSelection([users], { 'users.view': {} })).toBe('all');
   });
 
-  it('turns a group off on the second click once Enable all has nothing left to turn on', () => {
+  it('turns a group on completely on the first click and off on the second, while respecting external high-risk requirements', () => {
     const purge: PermissionObject = {
       id: 'purge',
       label: 'Purge',
@@ -176,18 +205,24 @@ describe('permission editor rules', () => {
     const group = [roles, purge];
     expect(quickToggle(group, {})).toBe('all');
     const enabled = applyQuickSetMany(group, {}, group, quickToggle(group, {}));
-    // High-risk actions still need their own confirmation: Enable all leaves them off.
-    expect(enabled.grants).toEqual({ 'roles.read': {} });
+    // True select-all enables every configurable action, including high-risk ones.
+    expect(enabled.grants).toEqual({
+      'roles.read': {},
+      'roles.update': {},
+      'purge.run': {},
+    });
     expect(quickSelection(group, enabled.grants)).toBe('all');
     expect(quickToggle(group, enabled.grants)).toBe('none');
-    // The second click takes back everything on, a high-risk action turned on by hand included.
-    const withRisky = { ...enabled.grants, 'purge.run': {} };
+    // The second click takes back everything on.
     expect(
-      applyQuickSetMany(group, withRisky, group, quickToggle(group, withRisky))
-        .grants,
+      applyQuickSetMany(
+        group,
+        enabled.grants,
+        group,
+        quickToggle(group, enabled.grants),
+      ).grants,
     ).toEqual({});
-    // An ordinary action that needs a sensitive one still off stays off under Enable all, so it never keeps the group
-    // from reading as all, until that requirement is turned on by hand.
+    // A sensitive requirement is auto-enabled, while an external high-risk requirement still stays off until enabled.
     const users: PermissionObject = {
       id: 'users',
       label: 'Users',
@@ -201,29 +236,32 @@ describe('permission editor rules', () => {
         { id: 'users.create', label: 'Create users' },
       ],
     };
-    const accounts = [roles, users];
-    const opened = applyQuickSetMany(accounts, {}, accounts, 'all').grants;
-    expect(opened).toEqual({ 'roles.read': {} });
-    expect(quickSelection(accounts, opened)).toBe('all');
-    expect(quickToggle(accounts, opened)).toBe('none');
-    const viewing = { ...opened, 'users.view': {} };
-    expect(quickSelection(accounts, viewing)).toBe('some');
-    expect(quickToggle(accounts, viewing)).toBe('all');
-    // A requirement in another object is found among every object passed.
-    const creating: PermissionObject = {
+    const invites: PermissionObject = {
       id: 'invites',
       label: 'Invites',
       actions: [
-        { id: 'invites.send', label: 'Send', requires: ['users.view'] },
+        { id: 'invites.send', label: 'Send', requires: ['roles.update'] },
       ],
     };
-    expect(
-      quickSelection([roles, creating], opened, [...accounts, creating]),
-    ).toBe('all');
-    // A group of high-risk actions only has nothing for Enable all, so a click clears what is on.
+    const accounts = [users, invites];
+    const allObjects = [roles, users, invites];
+    const opened = applyQuickSetMany(allObjects, {}, accounts, 'all');
+    expect(opened.grants).toEqual({ 'users.view': {}, 'users.create': {} });
+    expect(opened.notices).toEqual([
+      expect.objectContaining({
+        kind: 'missing-requirement',
+        blocked: ['Send'],
+        ids: ['roles.update'],
+      }),
+    ]);
+    expect(quickSelection(accounts, opened.grants, allObjects)).toBe('all');
+    expect(quickToggle(accounts, opened.grants, allObjects)).toBe('none');
+    const withRoleUpdate = { ...opened.grants, 'roles.update': {} };
+    expect(quickSelection(accounts, withRoleUpdate, allObjects)).toBe('some');
+    expect(quickToggle(accounts, withRoleUpdate, allObjects)).toBe('all');
+    // A single-action high-risk group toggles on and then off cleanly.
+    expect(quickToggle([purge], {})).toBe('all');
     expect(quickToggle([purge], { 'purge.run': {} })).toBe('none');
-    // With nothing on, a click still runs Enable all, which says what has to be turned on first.
-    expect(quickToggle([users], {})).toBe('all');
   });
 
   it('sets a settings page to none, view or manage, risky actions included in manage', () => {

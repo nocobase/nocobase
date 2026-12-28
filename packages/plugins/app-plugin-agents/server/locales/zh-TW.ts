@@ -29,10 +29,12 @@ const zhTW: LocaleResource<typeof enUS> = {
             title: '改變Agents和技能',
             description:
               '更改Agent的設定、技能和變數、存檔、恢復和刪除以及編輯技能。Agent沒有被賦予編輯者自己以外的任何能力',
-            related: '變更 Agent 和技能（本人擁有的 Agent 和本人建立的技能）',
+            related: '管理（本人擁有與建立）',
+            relatedDescription:
+              '僅限本人擁有的 Agent 和本人建立的技能。更改 Agent 的設定、技能和變數，封存、還原和刪除 Agent，以及編輯技能。授予 Agent 的能力不能超出自己的權限。',
             relatedLabel: '我擁有的 Agent 和我建立的技能',
             relatedHint: '我擁有的 Agent，以及我建立的技能',
-            all: '變更Agents與技能（全部）',
+            all: '管理（全部）',
           },
         },
       },

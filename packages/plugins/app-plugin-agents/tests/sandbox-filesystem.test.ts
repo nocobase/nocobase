@@ -46,7 +46,9 @@ describe('Slice-01 closed Sandbox filesystem and output budgets', () => {
     expect(await fs.readFile('/tmp/input')).toBe('owned');
     expect(await fs.exists('/etc/hosts')).toBe(false);
     await dispose();
-    expect(fs.getAllPaths()).toEqual([]);
+    expect(fs.getAllPaths()).toEqual(['/']);
+    await dispose();
+    expect(await fs.readdir('/')).toEqual([]);
   });
 
   it('uses the aggregate InMemoryFs byte budget and renames at full capacity without copying', async () => {

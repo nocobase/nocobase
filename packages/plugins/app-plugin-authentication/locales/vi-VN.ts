@@ -31,6 +31,7 @@ const viVN: AuditLocaleResource = {
       username: 'Đăng nhập bằng tên người dùng',
       deviceAuthorization: 'Đăng nhập từ dòng lệnh',
       bearer: 'Mã thông báo Bearer',
+      twoFactor: 'Xác thực hai yếu tố',
       social: 'Đăng nhập bằng mạng xã hội',
       oidc: 'Đăng nhập một lần (OIDC)',
     },
@@ -56,6 +57,8 @@ const viVN: AuditLocaleResource = {
       label: 'Tên trên trang đăng nhập',
       labelHint:
         'Chữ trên nút đăng nhập. Để trống sẽ dùng tên của phương thức.',
+      socialLabelHint:
+        'Chữ trên nút đăng nhập. Để trống sẽ dùng tên của nhà cung cấp, chẳng hạn GitHub.',
       discoveryUrl: 'URL khám phá',
       discoveryUrlHint:
         'Địa chỉ cấu hình OpenID Connect của nhà cung cấp. Các địa chỉ khác được tìm tự động.',
@@ -70,6 +73,12 @@ const viVN: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Ngăn người khác dùng mã đăng nhập. Chỉ tắt khi nhà cung cấp không hỗ trợ.',
+      issuer: 'Tên trong ứng dụng xác thực',
+      issuerHint:
+        'Hiển thị cạnh mã trong Google Authenticator, 1Password và các ứng dụng khác. Để trống thì là NocoBase.',
+      trustDeviceDays: 'Tin cậy thiết bị trong (ngày)',
+      trustDeviceDaysHint:
+        'Từ 0 đến 365. Trong thời gian này, thiết bị tin cậy không yêu cầu mã; 0 nghĩa là yêu cầu mỗi lần đăng nhập.',
     },
     signUp: {
       create: 'Tạo người dùng',
@@ -99,6 +108,7 @@ const viVN: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}} phải là một khoảng thời gian, ví dụ 30s, 10m hoặc 1h.',
+      trustDeviceDays: '{{label}} phải là số nguyên từ 0 đến 365.',
     },
     errors: {
       readOnly: 'Ứng dụng này không thể thay đổi cấu hình khi đang chạy.',
@@ -116,6 +126,8 @@ const viVN: AuditLocaleResource = {
         '{{name}} đang được dùng: {{labels}}. Trước tiên hãy chọn phương thức khác ở đó.',
       identityChange:
         'Thay đổi này có thể khiến {{total}} tài khoản đã liên kết không đăng nhập được. Hãy xác nhận để tiếp tục.',
+      lastSignInMethod:
+        'Đây là cách đăng nhập cuối cùng. Hãy bật một phương thức đăng nhập khác trước.',
       secretRequired:
         'Địa chỉ thuộc một máy chủ khác, vì vậy cần nhập lại khóa bí mật. Nếu khóa bí mật do bản triển khai đặt, hãy đổi địa chỉ tại đó.',
       testLimited: 'Quá nhiều lần kiểm tra kết nối. Hãy thử lại sau một phút.',

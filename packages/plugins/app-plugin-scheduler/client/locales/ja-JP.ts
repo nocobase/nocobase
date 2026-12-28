@@ -8,7 +8,7 @@ const jaJP: SchedulerResource = {
     title: 'スケジュールタスク',
     description:
       '業務タスクとシステム保守タスク（@nocobase/jobs に登録されたもの）の実行状況を確認し、操作します。',
-    loadFailed: 'スケジュールタスクを読み込めませんでした。',
+    loadFailed: 'スケジュールタスクを読み込めませんでした',
     loading: '読み込み中…',
     retry: '再試行',
     reset: 'リセット',
@@ -130,7 +130,7 @@ const jaJP: SchedulerResource = {
   },
   detail: {
     back: 'タスク一覧に戻る',
-    notFound: 'このタスクを読み込めませんでした。',
+    notFound: 'このタスクを読み込めませんでした',
     readOnly: '読み取り専用',
     running: '実行中',
     inactive:
@@ -157,7 +157,6 @@ const jaJP: SchedulerResource = {
     runs: 'このタスクの実行履歴',
     runsHint:
       '実行の詳細を開くと、経過と概要（機密情報は伏せ字）を確認できます。',
-    noRuns: '条件に一致する実行はありません',
   },
   runs: {
     task: 'タスク',
@@ -188,6 +187,11 @@ const jaJP: SchedulerResource = {
     noRuns: '条件に一致する実行はありません',
     kept_one: '履歴は{{count}}日間保存されます',
     kept_other: '履歴は{{count}}日間保存されます',
+    loadFailed: '実行履歴を読み込めませんでした',
+    empty: '実行履歴はまだありません',
+    emptyHint: '実行するたびに結果がここに表示されます。',
+    emptyInRange: 'この期間の実行はありません',
+    emptyInRangeHint: '期間を長くすると、以前の実行を表示できます。',
   },
   trigger: {
     scheduled: 'スケジュール',

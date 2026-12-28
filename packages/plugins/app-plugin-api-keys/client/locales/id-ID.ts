@@ -12,9 +12,14 @@ const resource: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'Kunci API',
     personalApiKeys: 'Kunci API pribadi',
-    read: 'Lihat kunci sistem, kunci anggota, dan aturan kunci',
-    manage: 'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
-    create: 'Buat kunci API pribadi',
+    read: 'Lihat kunci',
+    readDescription: 'Lihat kunci sistem, kunci anggota, dan aturan kunci',
+    manage: 'Kelola kunci',
+    manageDescription:
+      'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
+    create: 'Buat kunci pribadi',
+    createDescription:
+      'Izinkan anggota membuat kunci API pribadi mereka sendiri',
   },
   templates: {
     readOnly: 'Hanya-baca',
@@ -45,6 +50,11 @@ const resource: LocaleResource<typeof enUS> = {
     loadFailed: 'Gagal memuat. Coba lagi.',
     retry: 'Coba lagi',
     notFound: 'Kunci ini tidak ada atau bukan milik Anda.',
+    signedOut: 'Sesi berakhir',
+    signedOutHint: 'Masuk lagi untuk melihat kunci ini.',
+    forbidden: 'Akses ditolak',
+    forbiddenHint:
+      'Anda tidak memiliki izin untuk melihat kunci ini. Hubungi administrator.',
   },
   personal: {
     title: 'Kunci API pribadi',
@@ -55,8 +65,7 @@ const resource: LocaleResource<typeof enUS> = {
     count_other: '{{count}} kunci',
     newKey: 'Kunci pribadi baru',
     empty: 'Anda belum memiliki kunci API',
-    emptyCannotCreate:
-      'Anda tidak memiliki kunci API, dan peran Anda tidak mengizinkan pembuatannya.',
+    emptyCannotCreate: 'Peran Anda tidak mengizinkan pembuatannya.',
     cannotCreate:
       'Peran Anda tidak mengizinkan pembuatan kunci. Anda tetap dapat melihat dan mencabut kunci yang sudah ada.',
     columns: {
@@ -82,6 +91,8 @@ const resource: LocaleResource<typeof enUS> = {
       'Nilai lama langsung tidak berlaku. Nama dan izin tetap sama. Masa berlaku dihitung ulang sejak penggantian dan dapat menjadi lebih pendek karena batas yang berlaku saat ini.',
     rotateFailed: 'Gagal merotasi kunci.',
     rotated: 'Nilai baru untuk “{{name}}”',
+    emptyHint:
+      'Buat satu untuk memanggil API sebagai diri Anda dari skrip atau alat.',
   },
   system: {
     title: 'Kunci API',
@@ -191,6 +202,8 @@ const resource: LocaleResource<typeof enUS> = {
       disabledIdle:
         'Dinonaktifkan otomatis setelah {{days}} hari tidak digunakan',
     },
+    emptyHint:
+      'Buat satu agar integrasi dapat memanggil API tanpa akun seseorang.',
   },
   members: {
     hint: 'Lihat ringkasan izin dan waktu terakhir digunakan untuk kunci pribadi semua anggota. Pengguna dengan izin pengelolaan dapat mencabut kunci. Rahasia kunci disembunyikan dan izinnya tidak dapat diubah.',
@@ -206,13 +219,15 @@ const resource: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Anggota',
     },
-    empty: 'Tidak ada kunci yang cocok',
+    empty: 'Belum ada kunci anggota',
     previous: 'Sebelumnya',
     next: 'Berikutnya',
     revokeTitle: 'Cabut “{{name}}” milik {{member}}?',
     revokeDescription:
       'Semua yang memakai kunci ini langsung berhenti berfungsi, dan {{member}} tidak dapat memulihkannya. Tindakan ini tidak dapat dibatalkan.',
     revoked: 'Kunci dicabut',
+    emptyHint:
+      'Kunci pribadi yang dibuat anggota muncul di sini untuk ditinjau.',
   },
   rules: {
     newKeysOnly:

@@ -27,7 +27,17 @@ function: Departments and members
   {
     "key": "department-members.search",
     "title": "A department manager searches the directory for a department or a person",
-    "expected": "Matching departments and people replace the tree; choosing one shows that department or only that person. A search without matches shows one message saying the current member scope remains unchanged, while the list and the toolbar keep the selected department or Unassigned filter; Clear search returns to the tree with the same scope still named."
+    "expected": "Matching departments and people take the tree's place while the words stay in the box and in the address. Choosing one marks it among the results and lists that department or only that person, whose name is not repeated above the list. Emptying the box returns to the tree and the department or filter shown before the person, and browser Back returns to the person. A search without matches shows one message saying the current member scope remains unchanged, while the list and the toolbar keep the selected department or Unassigned filter; Clear search returns to the tree with the same scope still named."
+  },
+  {
+    "key": "department-members.locate-person",
+    "title": "A department manager opens a link to one of several people with the same name",
+    "expected": "The search box holds the name, only the person the link names is marked among the results, even when more people match than are shown, and the list shows only that person, whose row is tinted for a moment. Refreshing the page shows the same again."
+  },
+  {
+    "key": "department-members.search-input-method",
+    "title": "A department manager searches with a Chinese input method",
+    "expected": "Composing is not interrupted and searches for nothing until the characters are chosen; then the people whose names contain them are listed and the box keeps the focus."
   },
   {
     "key": "department-members.add-members",
@@ -62,7 +72,7 @@ function: Departments and members
   {
     "key": "department-members.phone-search",
     "title": "A department manager searches the directory on a phone",
-    "expected": "A search without matches shows one message with Clear search while the bar keeps naming the current department or Unassigned filter; clearing brings back the same members and filter."
+    "expected": "The results show in a box above the members, choosing a person marks them there and lists only their card below, and emptying the search box brings back the members of the department the bar names. A search without matches shows one message with Clear search while the bar and the members below keep the current department or Unassigned filter; clearing brings back the same members and filter."
   },
   {
     "key": "department-members.read-only",
@@ -74,6 +84,21 @@ function: Departments and members
     "key": "department-members.leave-unsaved",
     "title": "A department manager presses browser Back with unsaved department or member changes",
     "expected": "With changes in Add department, Department details, Add members or the member editor, Back asks \"Discard unsaved changes?\" once. Cancel keeps the drawer, its values and its address; Discard returns to the list. Without changes, or right after a save, Back does not ask."
+  },
+  {
+    "key": "department-members.empty",
+    "title": "A department manager opens Departments & members before any department exists",
+    "expected": "The page says there are no departments yet and what to do first, on the page background without a frame, tree or member list. Add department appears once, in the page header before Refresh; a reader sees no button and is told whom to ask."
+  },
+  {
+    "key": "department-members.load-failed",
+    "title": "A department manager opens Departments & members while the departments cannot be loaded",
+    "expected": "The tree says it could not be loaded and offers Retry, and Add department is not offered until it has loaded. Once it has, a refresh that fails keeps Add department."
+  },
+  {
+    "key": "department-members.search-no-match",
+    "title": "A person searches the department tree for something that is not there",
+    "expected": "The tree gives way to a message that no department or person matches; the member list keeps showing the selected department. Clear filters empties the search and brings the tree back."
   }
 ]
 ```

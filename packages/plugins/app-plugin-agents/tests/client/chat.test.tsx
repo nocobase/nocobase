@@ -1454,12 +1454,45 @@ describe('Personal settings › Agent', () => {
     expect(screen.getByTestId('me-runtimes')).not.toHaveTextContent(
       'me.runtimes.askAdmin',
     );
-    expect(await screen.findByTestId('me-usage-empty')).toBeInTheDocument();
+    expect(await screen.findByText('me.usage.none')).toBeInTheDocument();
     runnersFail = true;
     await act(() =>
       client.refetchQueries({ queryKey: ['agents', 'runners', 'personal'] }),
     );
     expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
     expect(screen.getByTestId('me-runtime')).toHaveTextContent('Laptop');
+  });
+
+  it('tells that the runtimes could not be read from having none, and offers Add only once they are known', async () => {
+    let fail = true;
+    resetApi(
+      routes({
+        'agents/chatPreferences': preferences,
+        'me/agents/runners': () => {
+          if (fail) throw new Error('offline');
+          return [];
+        },
+        'me/agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
+      }),
+    );
+    const { AgentPreferenceSections } =
+      await import('../../client/pages/me/sections.js');
+    render(
+      <QueryClientProvider client={chatClient()}>
+        <MemoryRouter>
+          <AgentPreferenceSections />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const card = await screen.findByTestId('me-runtimes');
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      'me.runtimes.loadFailed',
+    );
+    expect(within(card).queryByText('me.runtimes.none')).toBeNull();
+    expect(within(card).queryByTestId('me-runtimes-add')).toBeNull();
+    fail = false;
+    fireEvent.click(within(card).getByRole('button', { name: 'list.retry' }));
+    expect(await within(card).findByText('me.runtimes.none')).toBeVisible();
+    expect(within(card).getByTestId('me-runtimes-add')).toBeEnabled();
   });
 });

@@ -33,6 +33,7 @@ const viVN: ConfigClientResource = {
       'Đã lưu. Thay đổi có hiệu lực sau khi ứng dụng khởi động lại.',
     pendingRestart:
       'Một số thay đổi đã lưu sẽ có hiệu lực sau khi ứng dụng khởi động lại.',
+    valueRefused: 'Giá trị này không được chấp nhận.',
     invalid: 'Hãy kiểm tra các giá trị này: {{settings}}',
     conflict:
       'Người khác đã thay đổi cấu hình trước. Thay đổi của bạn vẫn được giữ; hãy lưu lại để áp dụng.',

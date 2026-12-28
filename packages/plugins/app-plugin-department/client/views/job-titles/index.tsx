@@ -1,4 +1,4 @@
-import { resolveListState } from '@nocobase/app-client';
+import { ListEmpty, resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { BriefcaseBusinessIcon, PlusIcon } from 'lucide-react';
@@ -19,10 +19,7 @@ import {
   DataTableSearch,
 } from '../../components/data-table/index.js';
 import { RefreshButton } from '../../components/refresh-button.js';
-import {
-  DirectoryEmpty,
-  DirectoryLoading,
-} from '../../components/directory-empty.js';
+import { DirectoryLoading } from '../../components/directory-loading.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { Button } from '../../components/ui/button.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
@@ -57,6 +54,34 @@ const TABLE_URL = {
   sortColumns: ['name', 'activeCount', 'departmentCount'],
   sortFormat: 'orderBy',
 } as const;
+
+/** Adds a job title; `compact` leaves only its icon on a narrow phone. */
+function AddButton({
+  label,
+  variant,
+  onAdd,
+  compact = false,
+}: {
+  readonly label: string;
+  readonly variant: 'default' | 'outline';
+  readonly onAdd: () => void;
+  readonly compact?: boolean;
+}): ReactElement {
+  return (
+    <Button
+      variant={variant}
+      onClick={onAdd}
+      aria-label={label}
+      className={cn(
+        compact &&
+          'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
+      )}
+    >
+      <PlusIcon aria-hidden='true' />
+      <span className={cn(compact && 'max-sm:sr-only')}>{label}</span>
+    </Button>
+  );
+}
 
 export function JobTitlesView(): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
@@ -116,6 +141,27 @@ export function JobTitlesView(): ReactElement {
     rowCount: list.loading || list.error ? undefined : list.data?.meta.total,
   });
   const reload = list.reload;
+  const actions = useJobTitleActions(reload);
+  const { columns, columnLabel } = useJobTitleColumns(access.manage, actions);
+  const counts = list.data?.meta.counts;
+  // The last counts that arrived, kept while a search, a filter or a reload loads, so the page decides between the
+  // empty box and the list from known data instead of showing the list's toolbar before the first answer.
+  const [knownCounts, setKnownCounts] = useState(counts);
+  if (counts && counts !== knownCounts) setKnownCounts(counts);
+  const failed = Boolean(list.failure);
+  const { search: listSearch } = location;
+  const add = useCallback(
+    () => void navigate({ pathname: 'new', search: listSearch }),
+    [navigate, listSearch],
+  );
+  // Offer adding only once the page knows whether to show the empty state or the list.
+  const canAdd = access.manage && Boolean(knownCounts);
+  const addLabel = t('jobTitle.add');
+  const addVariant = createButtonVariant(createButton, 'default');
+  const addButton = useMemo(
+    () => ({ label: addLabel, variant: addVariant, onAdd: add }),
+    [add, addLabel, addVariant],
+  );
   const refreshLabel = t('common.refresh');
   const headerActions = useMemo(
     () =>
@@ -126,64 +172,29 @@ export function JobTitlesView(): ReactElement {
           onRefresh={reload}
         />
       ) : null,
-    [access.read, refreshLabel, list.loading, reload],
+    [access.read, list.loading, refreshLabel, reload],
   );
   useDepartmentFrameActions(headerActions);
-  const actions = useJobTitleActions(reload);
-  const { columns, columnLabel } = useJobTitleColumns(access.manage, actions);
-  const counts = list.data?.meta.counts;
-  // The last counts that arrived, kept while a search, a filter or a reload loads, so the page decides between the
-  // empty box and the list from known data instead of showing the list's toolbar before the first answer.
-  const [knownCounts, setKnownCounts] = useState(counts);
-  if (counts && counts !== knownCounts) setKnownCounts(counts);
   if (!access.loading && !access.read) return <NoAccess />;
   const rows = list.data?.data ?? [];
   const outlet: JobTitlesOutletContext = { reload, rows };
-  const open = (pathname: string) =>
-    void navigate({ pathname, search: location.search });
-  const add = access.manage ? (
-    <Button
-      variant={createButtonVariant(createButton, 'default')}
-      onClick={() => open('new')}
-      aria-label={t('jobTitle.add')}
-      className={cn(
-        mobile &&
-          'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
-      )}
-    >
-      <PlusIcon aria-hidden='true' />
-      <span className={cn(mobile && 'max-sm:sr-only')}>
-        {t('jobTitle.add')}
-      </span>
-    </Button>
-  ) : null;
   const filtered = search !== '' || status !== 'all';
-  // Until the first counts arrive a neutral placeholder shows, so neither the add button nor the empty box flashes. No
-  // job title exists at all, whatever the search and status filter: one box offering the first job title replaces the
+  // Until the first counts arrive a neutral placeholder shows, so the empty state does not flash. No
+  // job title exists at all, whatever the search and status filter: one message replaces the
   // search, the filter and the table. A search or filter without matches keeps the table's own message, and a failed
   // load shows its retry even when the last known counts were empty.
   let layout: ReactElement;
-  if (!knownCounts && !list.error)
+  if (!knownCounts && !failed)
     layout = <DirectoryLoading label={t('common.loading')} />;
-  else if (knownCounts && knownCounts.all === 0 && !list.error)
+  else if (knownCounts && knownCounts.all === 0 && !failed)
     layout = (
-      <DirectoryEmpty
-        icon={<BriefcaseBusinessIcon className='size-5' />}
+      <ListEmpty
+        icon={<BriefcaseBusinessIcon />}
         title={t('empty.noJobTitles')}
         description={t(
           access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
         )}
-        action={
-          access.manage ? (
-            <Button
-              variant={createButtonVariant(createButton, 'default')}
-              onClick={() => open('new')}
-            >
-              <PlusIcon />
-              {t('empty.addJobTitle')}
-            </Button>
-          ) : undefined
-        }
+        action={canAdd ? <AddButton {...addButton} /> : undefined}
       />
     );
   else
@@ -208,7 +219,7 @@ export function JobTitlesView(): ReactElement {
           listState={resolveListState(
             {
               data: list.data,
-              error: table.error ?? list.error,
+              error: table.error ?? list.failure,
               isPending: list.loading && !list.data,
             },
             list.data?.meta.total ?? 0,
@@ -249,8 +260,14 @@ export function JobTitlesView(): ReactElement {
             </DataTableFilter>
           }
           // Last on the row, after Clear filters.
-          toolbar={() =>
-            add ? <div className='order-last ms-auto'>{add}</div> : null
+          toolbar={
+            canAdd
+              ? () => (
+                  <div className='order-last ms-auto'>
+                    <AddButton {...addButton} compact={mobile} />
+                  </div>
+                )
+              : undefined
           }
           getColumnLabel={columnLabel}
           renderCard={({ original: jobTitle }, card) => (

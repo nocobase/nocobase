@@ -1,5 +1,7 @@
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelContext,
   ChannelInstance,
   ChannelPreparationInput,
@@ -30,6 +32,7 @@ import {
   type PreparedImMessage,
 } from '../channel.js';
 import { validateWeComWebhookConfig } from '../config.js';
+import { describeWeComError } from '../guidance.js';
 import { evaluateJsonResult } from '../result.js';
 
 export interface WeComWebhookChannelConfig {
@@ -55,6 +58,11 @@ export class WeComWebhookChannel implements ChannelInstance<
     'providers.wecomWebhook',
     'WeCom group bot',
   );
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeWeComError(error);
+  }
   /** The webhook's host only: its query carries the key. */
   static summarize(
     config: WeComWebhookChannelConfig,

@@ -91,8 +91,21 @@ function matchPath(
   path: string,
   allowDescendants: boolean,
 ): boolean {
+  if (!allowDescendants && !pattern.includes('*'))
+    return path !== '' && pattern === path;
   const parts = pattern.split('.');
   const segments = path ? path.split('.') : [];
+  if (!parts.includes('**')) {
+    if (
+      allowDescendants
+        ? segments.length > parts.length
+        : segments.length !== parts.length
+    )
+      return false;
+    return segments.every(
+      (segment, i) => parts[i] === '*' || parts[i] === segment,
+    );
+  }
   // Each set contains the lengths of the path prefix matched so far. This also handles multiple globstars.
   let matched = new Set([0]);
   for (const part of parts) {
@@ -277,12 +290,17 @@ export function isSecret(
   path: string,
   selectorOrSectionValue?: unknown,
 ): boolean {
-  return (
-    scopedSecret(rules, path, selectorOrSectionValue) ||
-    prefixes(path, true).some((prefix) =>
-      rules.secret.some((pattern) => matchesConfigPath(pattern, prefix)),
-    )
-  );
+  if (scopedSecret(rules, path, selectorOrSectionValue)) return true;
+  if (!path) return false;
+  // Literal rules need only a segment boundary. Keep glob matching and variant
+  // selection live so edits never reuse a previous redaction decision.
+  let candidates: string[] | undefined;
+  return rules.secret.some((pattern) => {
+    if (!pattern.includes('*') && pattern)
+      return path === pattern || path.startsWith(pattern + '.');
+    candidates ??= prefixes(path, true);
+    return candidates.some((prefix) => matchesConfigPath(pattern, prefix));
+  });
 }
 
 /** Publishing an entire path also exposes any secret list members below it. */

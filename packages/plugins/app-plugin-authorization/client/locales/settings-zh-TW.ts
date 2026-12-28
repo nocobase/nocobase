@@ -77,6 +77,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '此規則提供的基本存取範圍將會移除，現有的角色授權和其他規則不受影響。此操作無法復原。',
     back: '返回預設範圍',
     open: '檢視 / 編輯',
+    emptyTitle: '尚無預設存取範圍',
+    emptyHint: '新增後，擁有操作權限的人都能存取所選範圍內的資料。',
   },
   sharingRules: {
     title: '共用規則',
@@ -108,6 +110,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '您編輯期間，此規則已變更或移除。請重新載入後再儲存，您的草稿尚未儲存。',
     duplicate: '此識別碼已有人使用，請改用其他識別碼。',
+    emptyTitle: '尚無共用規則',
+    emptyHint: '新增後，可以把角色範圍之外的資料共用給指定的人。',
   },
   restrictionRules: {
     title: '限制規則',
@@ -139,6 +143,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '您編輯期間，此規則已變更或移除。請重新載入後再儲存，您的草稿尚未儲存。',
     duplicate: '此識別碼已有人使用，請改用其他識別碼。',
+    emptyTitle: '尚無限制規則',
+    emptyHint: '新增後，可以限制指定的人最多能存取哪些資料。',
   },
   permissionCheck: {
     key: {
@@ -449,7 +455,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '刪除使用者會永久移除其帳號，對方將無法再登入，且無法復原。請只授予可信任的管理員。',
   },
   reviewAndSave: '檢查並儲存',
-  unsavedRisky: '有未儲存的變更 · 含高風險權限',
+  unsavedRisky: '有未儲存的變更（含高風險權限）',
   review: {
     extensionRisky: '高風險：{{count}}',
     title: '檢查變更',
@@ -531,7 +537,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 金鑰不能擁有頁面存取權限，也不能擁有 {{count}} 個類別中僅限使用者本人執行的操作，因此已隱藏這些權限。',
     hiddenPagesOnly:
-      'API 金鑰不能擁有頁面存取權限，因此已隱藏頁面權限。敏感和高風險操作不會自動勾選，請依需要逐項開啟。',
+      'API 金鑰無法開啟頁面，頁面權限已隱藏。全選包含敏感和高風險操作，快捷範本會略過這兩類操作。',
     hiddenShow: '顯示已隱藏的項目',
     hiddenHide: '隱藏',
     hiddenPages: '所有頁面存取權限',
@@ -558,7 +564,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}} 的所有操作',
     selectGroup: '{{group}} 中的所有操作',
     selectAll: '所有操作',
-    quickAllHint: '開啟除敏感和高風險以外的所有操作',
+    quickAllHint: '全選或取消全選所有可設定操作',
     sameAsViewShort: '同檢視',
     objectsHint:
       '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍，並隨之變化。',
@@ -577,6 +583,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: '關閉',
     confirmDisableTitle: '也要關閉這些操作嗎？',
     confirmRisky: '「{{action}}」是高風險操作。',
+    confirmRiskyMany: '此操作將同時開啟 {{count}} 項高風險操作：{{actions}}。',
     confirmRiskyTitle: '要開啟高風險操作嗎？',
     confirmRiskyAction: '開啟',
     dismiss: '關閉訊息',
@@ -612,6 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: '此角色在系統設定中看得到：{{pages}}。',
     settingsNoneVisible:
       '此角色看不到任何系統設定頁面。開啟「進入頁面」即可顯示。',
+    settingsPagesOpen: '已開放 {{visible}} / {{total}} 頁',
     publicPage: '所有人',
     searchPages: '搜尋頁面',
     onlyChecked: '只顯示已勾選',

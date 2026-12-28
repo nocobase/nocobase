@@ -28,6 +28,7 @@ import ApprovalManagementHome from '../../client/pages/admin/home-content.js';
 import { AdminSections } from '../../client/pages/admin/sections.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
+import { withoutRetries } from '../helpers/without-retries.js';
 
 function Breadcrumb(): ReactElement {
   const levels = usePageBreadcrumbLevels() ?? [];
@@ -260,6 +261,42 @@ describe('admin UX fixes', () => {
         enableFlow: true,
       });
     });
+  });
+
+  it('keeps a failed first load apart from having no approval, and clears a search that matches none', async () => {
+    let fail = true;
+    await setupApp(
+      withoutRetries(
+        <Routes>
+          <Route
+            path='/settings/approvals/flows'
+            element={<ApprovalFlowsListPage />}
+          />
+        </Routes>,
+      ),
+      '/settings/approvals/flows?q=nothing',
+      (call) => {
+        if (call.path.includes('permissions'))
+          return grants(['view', 'manage'], ['view']);
+        if (call.path === 'approvalFlows')
+          return fail
+            ? Response.json({}, { status: 503 })
+            : { meta: { editable: true }, data: [pendingFlow] };
+        return { data: {} };
+      },
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The approvals could not be loaded',
+    );
+    expect(screen.queryByText('No approvals yet')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No approval matches')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      await screen.findByRole('switch', { name: /Leave request/i }),
+    ).toBeInTheDocument();
   });
 
   it('lets an extension replace the dialog that deletes an approval', async () => {

@@ -1,5 +1,8 @@
 import { createAuthClient } from 'better-auth/client';
-import type { usernameClient } from 'better-auth/client/plugins';
+import type {
+  twoFactorClient,
+  usernameClient,
+} from 'better-auth/client/plugins';
 
 import type { ClientAuthenticatorEntry } from './authenticators.js';
 
@@ -30,6 +33,7 @@ export type AuthConfig = import('better-auth').BetterAuthClientOptions & {
  */
 export interface AuthClientPluginRegistry {
   username: ReturnType<typeof usernameClient<{ displayUsername: false }>>;
+  'two-factor': ReturnType<typeof twoFactorClient>;
 }
 
 export type AuthClient = ReturnType<

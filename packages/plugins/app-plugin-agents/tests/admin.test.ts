@@ -25,6 +25,37 @@ describe('admin API', () => {
     await h?.close();
   });
 
+  it('pages active people, searches beyond the first page and resolves only listed IDs', async () => {
+    h = await createHarness();
+    const users = [
+      { id: 'a', name: 'Alice' },
+      { id: 'b', name: 'Bob' },
+    ];
+    h.services.people.provide({
+      names: async () => new Map([['removed', 'Former member']]),
+      list: async () => users,
+    });
+    const get = (query: string) =>
+      h.request('GET', '/agents/users' + query, {
+        user: 'admin',
+        can: ['agents.agents/read'],
+      });
+    expect((await get('')).body).toMatchObject({
+      data: users,
+      meta: { total: 2 },
+    });
+    const first = await get('?pageSize=1');
+    expect(first.body.data).toEqual([users[0]]);
+    const next = await get(
+      '?pageSize=1&pageToken=' + first.body.meta.nextPageToken,
+    );
+    expect(next.body.data).toEqual([users[1]]);
+    expect((await get('?q=BO')).body.data).toEqual([users[1]]);
+    expect((await get('?id=b')).body.data).toEqual([users[1]]);
+    expect((await get('?id=removed')).body.data).toEqual([]);
+    expect((await get('?pageSize=101')).status).toBe(400);
+  });
+
   it('protects scopes in ejected routes that only required a signed-in person', async () => {
     h = await createHarness();
     const agentId = await h.createAgent();

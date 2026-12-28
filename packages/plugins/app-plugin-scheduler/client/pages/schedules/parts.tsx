@@ -1,5 +1,5 @@
 /** Small pieces the views share: badges for states, types and triggers, inline code, facts, cards and filters. */
-import { copyText } from '@nocobase/app-client';
+import { copyText, type ListPlaceholderDensity } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
@@ -187,10 +187,17 @@ export function LoadError({
   title,
   error,
   onRetry,
+  retrying,
+  density,
+  keepsRows,
 }: {
   readonly title: string;
   readonly error: unknown;
   readonly onRetry: () => void;
+  readonly retrying?: boolean;
+  readonly density?: ListPlaceholderDensity;
+  /** Rows read before are still shown below. */
+  readonly keepsRows?: boolean;
 }): ReactElement | null {
   const { t } = useSchedulerTranslation();
   return (
@@ -199,6 +206,9 @@ export function LoadError({
       errorTitle={title}
       retryLabel={t('page.retry')}
       onRetry={onRetry}
+      retrying={retrying}
+      density={density}
+      keepsRows={keepsRows}
     />
   );
 }

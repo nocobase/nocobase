@@ -50,12 +50,9 @@ const zhCN: DepartmentClientResource = {
   },
   listFeedback: {
     clear: '清空筛选',
-    empty: '暂无数据',
-    failed: '列表加载失败',
     forbidden: '无权访问',
     listChanged: '列表已变化，请重试。',
     loading: '加载中',
-    noResults: '无结果',
     refreshFailed: '刷新失败，仍显示旧数据',
     retry: '重试',
     retrying: '正在重试…',
@@ -106,7 +103,6 @@ const zhCN: DepartmentClientResource = {
     departmentsReadOnly: '还没有添加部门，请联系部门管理员添加。',
     jobTitlesHint: '先添加第一个职位，再为部门成员设置职位。',
     jobTitlesReadOnly: '还没有添加职位，请联系部门管理员添加。',
-    addJobTitle: '添加职位',
   },
   tree: {
     title: '部门',
@@ -120,12 +116,12 @@ const zhCN: DepartmentClientResource = {
   search: {
     noMatchTitle: '没有匹配的部门或人员',
     noMatchHint: '当前成员范围保持不变。',
-    clear: '清空搜索',
     placeholder: '搜索部门、姓名或账号',
     departments: '部门',
     people: '人员',
     none: '没有匹配项',
     showAll: '查看全部 {{count}} 条',
+    clear: '清空搜索',
   },
   members: {
     listLabel: '成员',
@@ -136,8 +132,6 @@ const zhCN: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下级部门',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '显示全部人员',
     leaderTag: '负责人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

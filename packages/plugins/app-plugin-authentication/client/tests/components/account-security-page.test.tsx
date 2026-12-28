@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
 import type { AuthClient } from '../../auth-client.js';
@@ -18,6 +18,14 @@ import type {
 
 const providers = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
+}));
+/** What the server says about password sign-in; `undefined` until it has answered. */
+const capability = vi.hoisted(() => ({
+  current: undefined as { passwordSignInAvailable: boolean } | undefined,
+}));
+/** What the page under test answers a navigation, such as the browser's Back button. */
+const navigation = vi.hoisted(() => ({
+  guard: (): boolean | Promise<boolean> => true,
 }));
 const toast = vi.hoisted(() => vi.fn(() => 'toast'));
 /** What the application's plugins registered for `clientAuthenticatorTypesToken`: here one type. */
@@ -64,21 +72,19 @@ vi.mock('@nocobase/app-client', async (importOriginal) => ({
   ).useOverlayBackDismiss,
   RequiredMark: (await importOriginal<typeof import('@nocobase/app-client')>())
     .RequiredMark,
+  useNavigationGuard: (guard: (attempt: object) => boolean) => {
+    navigation.guard = () => guard({});
+  },
   useToaster: () => ({ show: toast }),
   useService: () => authenticatorTypes,
-  useClientApplication: () => ({
-    config: {
-      public: {
-        has: () => true,
-        get: () => true,
-      },
-    },
-  }),
 }));
 vi.mock('../../auth-provider.js', async () => {
   const { useContext } = await import('react');
   return { useAuthentication: () => useContext(authentication.context) };
 });
+vi.mock('../../password-reset-capability.js', () => ({
+  usePasswordResetCapability: () => ({ data: capability.current }),
+}));
 vi.mock('../../settings/data.js', () => ({
   useAuthenticationProviders: () => providers.current,
 }));
@@ -161,6 +167,31 @@ function list<TItem>(overrides: Partial<ListQuery<TItem>>): ListQuery<TItem> {
   return { failed: false, loading: false, reload: vi.fn(), ...overrides };
 }
 
+/** Every way to close the open dialog without saving. */
+const CLOSINGS: readonly (readonly [string, () => void])[] = [
+  [
+    'Cancel',
+    () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+  ],
+  ['×', () => fireEvent.click(screen.getByRole('button', { name: /close/iu }))],
+  ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+  [
+    'the backdrop',
+    () => {
+      const backdrop = document.querySelector('[data-slot=dialog-overlay]')!;
+      fireEvent.pointerDown(backdrop);
+      fireEvent.mouseDown(backdrop);
+      fireEvent.click(backdrop);
+    },
+  ],
+];
+
+/** Whether `first` stands before `second` on the page. */
+const isBefore = (first: Element, second: Element): boolean =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+
 const ok = <TData,>(data: TData) => Promise.resolve({ data, error: null });
 
 describe('the frame of the Account and security page', () => {
@@ -233,16 +264,52 @@ describe('the profile section', () => {
     });
   });
 
+  it('neither leaves nor asks on browser Back while the name is being saved, and asks once that failed', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { input, save } = renderProfile(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    fireEvent.change(input, { target: { value: 'Ada Lovelace' } });
+    fireEvent.click(save);
+    expect(navigation.guard()).toBe(false);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    answer({ data: null, error: { status: 500 } });
+    await screen.findByRole('alert');
+    act(() => void navigation.guard());
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+  });
+
   it('keeps what was typed when the change is refused', async () => {
     const { input, save, onChanged } = renderProfile(() =>
       Promise.resolve({ data: null, error: { status: 500 } }),
     );
     fireEvent.change(input, { target: { value: 'Ada Lovelace' } });
     fireEvent.click(save);
-    expect(await screen.findByRole('alert')).toBeVisible();
+    const alert = await screen.findByRole('alert');
+    expect(isBefore(alert, input)).toBe(true);
     expect(input).toHaveValue('Ada Lovelace');
     expect(onChanged).not.toHaveBeenCalled();
   });
+
+  it.each(CLOSINGS)(
+    'asks before %s drops a changed name, and not when nothing changed',
+    async (_way, closeDialog) => {
+      const { input } = renderProfile(vi.fn());
+      fireEvent.change(input, { target: { value: 'Ada Lovelace' } });
+      closeDialog();
+      expect(await screen.findByRole('alertdialog')).toBeVisible();
+      confirm('Keep editing');
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(input).toHaveValue('Ada Lovelace');
+      fireEvent.change(input, { target: { value: 'Ada' } });
+      closeDialog();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    },
+  );
 });
 
 describe('the password section', () => {
@@ -273,46 +340,100 @@ describe('the password section', () => {
     expect(screen.getByText(enUS.account.password.none)).toBeInTheDocument();
   });
 
-  it('ignores an answer that arrives after the dialog was cancelled', async () => {
-    let fail: (error: unknown) => void = () => undefined;
-    const changePassword = vi.fn(
-      () =>
-        new Promise<never>((_resolve, reject) => {
-          fail = reject;
-        }),
-    );
+  /** Opens the dialog and fills it in; `save` submits it. */
+  function openFilled(changePassword: () => Promise<unknown>) {
+    const onChanged = vi.fn();
     render(
       <PasswordPanel
         client={{ changePassword } as unknown as AuthClient}
         hasPassword
-        onChanged={() => undefined}
+        onChanged={onChanged}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    fireEvent.change(screen.getByLabelText('Current password*'), {
-      target: { value: 'old-secret' },
-    });
-    for (const label of ['New password*', 'Confirm new password*'])
-      fireEvent.change(screen.getByLabelText(label), {
-        target: { value: 'new-secret-123' },
-      });
-    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
+    const current = screen.getByLabelText('Current password*');
+    const next = screen.getByLabelText('New password*');
+    const repeat = screen.getByLabelText('Confirm new password*');
+    fireEvent.change(current, { target: { value: 'old-secret' } });
+    for (const field of [next, repeat])
+      fireEvent.change(field, { target: { value: 'new-secret-123' } });
+    return {
+      onChanged,
+      current,
+      next,
+      repeat,
+      save: () => fireEvent.submit(next.closest('form')!),
+    };
+  }
+
+  it('stays open until the change is answered, sends it once and closes without asking', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const changePassword = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { save, onChanged } = openFilled(changePassword);
+    save();
+    save();
     expect(changePassword).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await act(async () => {
-      fail({ error: { code: 'INVALID_PASSWORD' }, status: 400 });
-      await Promise.resolve();
-    });
-    // The closed dialog has no form to show the failure in, so it is a toast.
-    expect(toast).toHaveBeenCalledWith({
-      type: 'error',
-      title: enUS.errors.INVALID_PASSWORD,
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(screen.getByLabelText('Current password*')).toHaveValue('');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await act(() => Promise.resolve());
+    expect(navigation.guard()).toBe(false);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    answer({ data: { token: 'renewed' }, error: null });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onChanged).toHaveBeenCalledWith('renewed');
   });
+
+  it('tells a refused password beside its field, and any other failure above the fields', async () => {
+    const refusals = [
+      { status: 400, code: 'INVALID_PASSWORD' },
+      { status: 400, code: 'PASSWORD_TOO_SHORT' },
+      { status: 500 },
+    ];
+    const { save, current, next } = openFilled(() =>
+      Promise.resolve({ data: null, error: refusals.shift() }),
+    );
+    save();
+    await waitFor(() =>
+      expect(current).toHaveAccessibleDescription(enUS.errors.INVALID_PASSWORD),
+    );
+    fireEvent.change(current, { target: { value: 'old-secret-2' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    save();
+    await waitFor(() =>
+      expect(next).toHaveAccessibleDescription(enUS.errors.PASSWORD_TOO_SHORT),
+    );
+    save();
+    const alert = await screen.findByText(enUS.errors.generic);
+    expect(isBefore(alert, current)).toBe(true);
+    expect(current).toHaveValue('old-secret-2');
+    expect(next).toHaveValue('new-secret-123');
+  });
+
+  it.each(['New password*', 'Confirm new password*'])(
+    'stops saying the new passwords differ once %s is changed',
+    (label) => {
+      const changePassword = vi.fn();
+      const { save, repeat } = openFilled(changePassword);
+      fireEvent.change(repeat, { target: { value: 'new-secret-124' } });
+      save();
+      expect(repeat).toHaveAccessibleDescription(
+        enUS.account.password.mismatch,
+      );
+      expect(changePassword).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-12' },
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(repeat).not.toHaveAttribute('aria-invalid');
+    },
+  );
 
   it('offers no signing out of other devices when there are none, and keeps this session', async () => {
     const changePassword = vi.fn(() => ok({ token: null }));
@@ -356,53 +477,31 @@ describe('the password section', () => {
     expect(screen.getByText('Sign out of other devices (2)')).toBeVisible();
   });
 
-  it('sends no second change while the first is still answered, even after the dialog is reopened', async () => {
-    const answers: ((value: unknown) => void)[] = [];
-    const changePassword = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          answers.push(resolve);
-        }),
-    );
-    const onChanged = vi.fn();
-    render(
-      <PasswordPanel
-        client={{ changePassword } as unknown as AuthClient}
-        hasPassword
-        onChanged={onChanged}
-      />,
-    );
-    const fillAndSave = (): void => {
-      fireEvent.change(screen.getByLabelText('Current password*'), {
-        target: { value: 'old-secret' },
-      });
-      for (const label of ['New password*', 'Confirm new password*'])
-        fireEvent.change(screen.getByLabelText(label), {
-          target: { value: 'new-secret-123' },
-        });
-      fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
-    };
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    fillAndSave();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    // The form starts empty, but Save waits for the first change.
-    expect(screen.getByLabelText('Current password*')).toHaveValue('');
-    expect(screen.getByRole('button', { name: /Save/u })).toBeDisabled();
-    fillAndSave();
-    expect(changePassword).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      answers[0]!({ data: { token: 'renewed' }, error: null });
-      await Promise.resolve();
-    });
-    // The first change still reports its new session, and Save works again.
-    expect(onChanged).toHaveBeenCalledWith('renewed');
-    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
-    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
-    expect(changePassword).toHaveBeenCalledTimes(2);
-  });
+  it.each(CLOSINGS)(
+    'asks before %s drops what was typed, and closes an untouched dialog at once',
+    async (_way, closeDialog) => {
+      render(
+        <PasswordPanel
+          client={client}
+          hasPassword
+          onChanged={() => undefined}
+        />,
+      );
+      const opener = screen.getByRole('button', { name: 'Change password' });
+      fireEvent.click(opener);
+      closeDialog();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(opener);
+      const current = screen.getByLabelText('Current password*');
+      fireEvent.change(current, { target: { value: 'old-secret' } });
+      closeDialog();
+      expect(await screen.findByRole('alertdialog')).toBeVisible();
+      confirm('Keep editing');
+      expect(current).toHaveValue('old-secret');
+    },
+  );
 
-  it('opens empty again after the dialog is cancelled', () => {
+  it('opens empty again after what was typed is discarded', async () => {
     render(
       <PasswordPanel client={client} hasPassword onChanged={() => undefined} />,
     );
@@ -417,10 +516,13 @@ describe('the password section', () => {
       target: { value: 'two' },
     });
     fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'The new passwords do not match.',
-    );
+    expect(
+      screen.getByLabelText('Confirm new password*'),
+    ).toHaveAccessibleDescription('The new passwords do not match.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('alertdialog');
+    confirm('Discard changes');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     expect(screen.getByLabelText('Current password*')).toHaveValue('');
     expect(screen.getByLabelText('New password*')).toHaveValue('');
@@ -712,7 +814,11 @@ describe('the devices section', () => {
 });
 
 describe('the linked accounts section', () => {
-  const github = { id: 'github', name: 'GitHub' };
+  beforeEach(() => {
+    capability.current = { passwordSignInAvailable: true };
+  });
+
+  const github = { type: 'social', id: 'github', name: 'GitHub' };
   const linked: LinkedAccount = {
     id: 'a1',
     providerId: 'github',
@@ -730,7 +836,7 @@ describe('the linked accounts section', () => {
     refetch: vi.fn(),
   };
 
-  it('shows a provider under its sign-in page name, with the icon of its authenticator type or a key', async () => {
+  it('shows a provider under its sign-in page name, with its own icon or a key', async () => {
     providers.current = {
       ...loaded,
       data: [
@@ -749,6 +855,12 @@ describe('the linked accounts section', () => {
         },
         // Configured by the application's code.
         github,
+        {
+          id: 'acme-id',
+          name: 'Acme ID',
+          label: 'Acme ID',
+          authenticatorType: 'acme-id',
+        },
       ],
     };
     render(
@@ -767,14 +879,17 @@ describe('the linked accounts section', () => {
     expect(acme).not.toHaveTextContent('Acme');
     expect(within(acme).getByTestId('acme-icon')).toHaveClass('size-4');
     expect(acme.querySelectorAll('svg')).toHaveLength(1);
-    for (const [id, name] of [
-      ['corp', 'Contoso'],
-      ['github', 'GitHub'],
+    for (const [id, name, plain] of [
+      ['corp', 'Contoso', false],
+      ['github', 'GitHub', false],
+      ['acme-id', 'Acme ID', true],
     ] as const) {
       const row = screen.getByTestId(`linked-account-${id}`);
       expect(row).toHaveTextContent(name);
       expect(row.querySelectorAll('svg')).toHaveLength(1);
-      expect(row.querySelector('svg')).toHaveClass('lucide-key-round');
+      expect(
+        row.querySelector('svg')?.classList.contains('lucide-key-round'),
+      ).toBe(plain);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     expect(await screen.findByText('Unlink 艾克米?')).toBeInTheDocument();
@@ -878,6 +993,26 @@ describe('the linked accounts section', () => {
     expect(await screen.findByText('Not linked')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
+  });
+
+  it('counts a password as a way to sign in only while the server has it on', () => {
+    providers.current = loaded;
+    const panel = () => (
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list({ items: [credential, linked] })}
+      />
+    );
+    capability.current = undefined;
+    const { rerender } = render(panel());
+    const unlink = screen.getByRole('button', { name: 'Unlink' });
+    expect(unlink).toBeDisabled();
+    capability.current = { passwordSignInAvailable: false };
+    rerender(panel());
+    expect(unlink).toBeDisabled();
+    capability.current = { passwordSignInAvailable: true };
+    rerender(panel());
+    expect(unlink).toBeEnabled();
   });
 
   it('asks before unlinking an account', async () => {

@@ -24,9 +24,12 @@ import type {
 } from '../documents/views.js';
 import {
   DOCUMENT_SORTS,
+  TASK_RESULTS,
   type ApprovalTaskGroups,
   type DocumentPage,
   type DocumentSort,
+  type TaskPage,
+  type TaskResult,
 } from '../../shared/views.js';
 import type { ApprovalActionResult } from '../documents/service.js';
 import type { ApprovalPrecheckInput } from '../engine/engine.js';
@@ -224,7 +227,6 @@ const displayLocale = z
 
 export const DocumentListQuery: z.ZodType<{
   locale?: string | undefined;
-  includePluginDrafts?: boolean | undefined;
   mine?: boolean | undefined;
   refKey?: string | undefined;
   status?: string | undefined;
@@ -236,10 +238,6 @@ export const DocumentListQuery: z.ZodType<{
   pageSize: number;
 }> = z.object({
   locale: displayLocale,
-  includePluginDrafts: booleanQuery.optional().meta({
-    description:
-      'Include my plugin-created drafts with returned documents when mine=true and status=returned.',
-  }),
   mine: booleanQuery.optional().meta({
     description: '`true`: the documents the caller started, drafts included.',
   }),
@@ -575,6 +573,7 @@ export const StartFormSchema: z.ZodType<ApprovalStartForm> = z
     versionNo: z.number().int(),
     name: z.string(),
     icon: z.string(),
+    category: z.string(),
     description: z.string().optional(),
     fields: z.array(FieldViewSchema),
     viewerId: z.string().meta({ description: 'The signed-in applicant.' }),
@@ -683,6 +682,9 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
           'How each summary field is shown: its input type and display widget, decimals and currency.',
       }),
     status: z.string(),
+    pluginDraft: z.boolean().optional().meta({
+      description: 'A draft an extension started for its applicant to submit.',
+    }),
     revisionCause,
     initiator: UserRefSchema.nullable(),
     versionNo: z.number().int().nullable(),
@@ -722,6 +724,10 @@ export const EventSchema: z.ZodType<ApprovalEventView> = z
       description:
         'Submission data may include the visible initialValues for that round. Decision data may include changes keyed by visible field, each with from, to and optional computed.',
     }),
+    pluginView: z.unknown().optional().meta({
+      description:
+        'What the caller may see of the visit of an extension step that the event belongs to, in any round.',
+    }),
     at: z.string(),
   })
   .meta({ ref: 'ApprovalFlowsEvent' });
@@ -735,13 +741,31 @@ export const TaskGroupSchema: z.ZodType<
     icon: z.string(),
     count: z.number().int().meta({
       description:
-        'What still needs me: pending tasks with my documents to revise, unread copies or unassigned tasks; 0 under `done` and `mine`.',
+        'What is active: my pending tasks, my running and returned documents, unread copies or unassigned tasks; 0 under `done`.',
+    }),
+    alert: z.number().int().optional().meta({
+      description:
+        'Those of `count` that need me first: returned documents and drafts a plugin sent me under `mine`.',
+    }),
+    drafts: z.number().int().optional().meta({
+      description:
+        'Under `mine`: my own drafts, which `count` leaves out. Those a plugin sent me are in `alert`.',
+    }),
+    toSubmit: z.number().int().optional().meta({
+      description:
+        'Under `mine`: those of `alert` that are drafts a plugin sent me to submit. The rest of `alert` was returned.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsTaskGroup' });
 
 export const CursorMeta: z.ZodType<{ nextPageToken?: string | undefined }> =
   z.object({ nextPageToken: z.string().optional() });
+export const TaskPageMeta: z.ZodType<TaskPage['meta']> = z.object({
+  nextPageToken: z.string().optional(),
+  total: z.number().int().optional().meta({ description: 'With `page` only.' }),
+  page: z.number().int().optional(),
+  pageSize: z.number().int().optional(),
+});
 export const PageMeta: z.ZodType<{
   total: number;
   page: number;
@@ -971,6 +995,9 @@ interface CenterSchemas {
     pageToken?: string | undefined;
     box: string;
     read?: boolean | undefined;
+    result?: TaskResult | undefined;
+    status?: string | undefined;
+    page?: number | undefined;
     approvalKey?: string | undefined;
     q?: string | undefined;
   }>;
@@ -1012,6 +1039,17 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     read: booleanQuery
       .optional()
       .meta({ description: '`box=cc` only: `false` lists the unread copies.' }),
+    result: z.enum(TASK_RESULTS).optional().meta({
+      description:
+        '`box=done` only: the tasks I approved or completed, rejected or returned.',
+    }),
+    status: z.string().trim().min(1).max(50).optional().meta({
+      description: 'A tab of a box an extension adds; ignored elsewhere.',
+    }),
+    page: z.coerce.number().int().min(1).max(100_000).optional().meta({
+      description:
+        '`box=pending`, `done` and `cc`: reads this page with the total instead of following `pageToken`.',
+    }),
     approvalKey: z.string().regex(APPROVAL_KEY_PATTERN).optional(),
     q: z.string().trim().min(1).max(100).optional().meta({
       description:
@@ -1218,6 +1256,17 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       ),
       task: TaskViewSchema,
       copy: CopySchema.optional(),
+      batch: z
+        .object({
+          revision: openedRevision,
+          actions: z.array(z.enum(['approve', 'reject', 'return'])),
+          approveNeedsComment: z.boolean().optional(),
+        })
+        .optional()
+        .meta({
+          description:
+            'What the caller may decide without opening the document, with the `revision` to send. Absent where the step asks for a value.',
+        }),
       document: DocumentSummarySchema,
       ui: assetsSchema.nullable(),
     })

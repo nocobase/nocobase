@@ -51,12 +51,9 @@ const ptBR: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Limpar filtros',
-    empty: 'Ainda não há dados',
-    failed: 'Não foi possível carregar a lista',
     forbidden: 'Acesso negado',
     listChanged: 'A lista mudou. Tente novamente.',
     loading: 'Carregando',
-    noResults: 'Nenhum resultado',
     refreshFailed: 'Falha ao atualizar; exibindo os dados anteriores',
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',
@@ -112,7 +109,6 @@ const ptBR: DepartmentClientResource = {
       'Adicione o primeiro cargo e depois atribua-o às pessoas dos departamentos.',
     jobTitlesReadOnly:
       'Nenhum cargo foi adicionado ainda. Peça a quem gerencia os departamentos para adicioná-los.',
-    addJobTitle: 'Adicionar cargo',
   },
   tree: {
     title: 'Departamentos',
@@ -126,12 +122,12 @@ const ptBR: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Nenhum departamento ou pessoa corresponde',
     noMatchHint: 'O escopo atual de membros não muda.',
-    clear: 'Limpar pesquisa',
     placeholder: 'Pesquisar departamentos, nomes ou usuários',
     departments: 'Departamentos',
     people: 'Pessoas',
     none: 'Nenhum resultado',
     showAll: 'Mostrar todos os {{count}}',
+    clear: 'Limpar pesquisa',
   },
   members: {
     listLabel: 'Membros',
@@ -142,8 +138,6 @@ const ptBR: DepartmentClientResource = {
       unassigned: 'Sem departamento',
     },
     includeDescendants: 'Incluir subdepartamentos',
-    onlyPerson: 'Mostrando {{name}}',
-    clearPerson: 'Mostrar todos',
     leaderTag: 'Responsável',
     disabledTag: 'Desativado',
     concurrentTag: 'Adicional',

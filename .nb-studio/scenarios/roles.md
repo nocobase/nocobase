@@ -13,7 +13,7 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, any other failure is told above the role name, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
@@ -31,19 +31,19 @@ function: Roles and permission inspection
   {
     "key": "roles.high-risk-warning",
     "title": "An administrator reviews the impact of granting a high-risk permission",
-    "expected": "In Business operations and System settings, a high-risk permission with a description shows it in the confirmation dialog and beside the selected action after confirmation. The warning disappears when the action is cleared.",
+    "expected": "In Business operations and System settings, hovering over a shield shows the high-risk action’s explanation. Clicking pins it until dismissed, and clicking again closes it. Selecting the action updates the role draft immediately without a confirmation dialog or inline warning.",
     "permission": true
   },
   {
     "key": "roles.settings-group-toggle",
     "title": "An administrator turns all of a settings module's operations on and then off again",
-    "expected": "In System settings, clicking the checkbox beside Users turns on every Users operation except sensitive and high-risk ones, which still need their own confirmation, and the module then shows as fully checked; clicking it again clears every Users operation. A read-only System administrator holding every permission sees Restriction rules and every other module fully checked, not partly.",
+    "expected": "Selecting a settings module or the entire table checks every editable operation in the current results, including sensitive and high-risk operations, without a dialog. Selecting it again clears those operations. The read-only System administrator sees all operations checked.",
     "permission": true
   },
   {
     "key": "roles.users-risk-warning",
     "title": "An administrator grants Delete on Users and reads that action's own risk",
-    "expected": "Selecting only View users shows no warning about assigning roles. Selecting Delete asks for confirmation explaining that deleted accounts can no longer sign in, and after confirming, the red warning under Delete describes deleting users; the role-assignment warning appears only when Assign roles is selected.",
+    "expected": "The shield beside Delete explains that deleted users can no longer sign in. Selecting Delete updates the draft immediately. The warning about assigning roles appears only in the tooltip for Assign roles.",
     "permission": true
   },
   {
@@ -87,7 +87,7 @@ function: Roles and permission inspection
   {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
-    "expected": "The removed role is no longer selectable for assignment.",
+    "expected": "A confirmation names the role and stays open when the area outside it is clicked. The removed role is no longer selectable for assignment.",
     "permission": true
   },
   {
@@ -181,12 +181,18 @@ function: Roles and permission inspection
   {
     "key": "roles.editor-layout",
     "title": "An administrator scans a role's permissions on a desktop and on a phone",
-    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, the Enter page title on one line, and each module's actions side by side, wrapping onto the next line only when the row is full, with no action name or Sensitive or High risk tag broken across lines; at 390 px each module stacks with its switch beside its title and its actions wrapping below it. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
+    "expected": "On desktop, Business operations shows each module beside its actions, with View and its scope together. System settings aligns Module, Enter page, and Operations in columns. On a phone, actions wrap below each module and its switch. High-risk actions have neutral shields and sensitive or described actions have dotted underlines. The code icon toggles permission IDs. The compact page count shows which pages are open in a tooltip that stays visible after a click and closes on a second click."
   },
   {
     "key": "roles.blocked-requirement-visible",
     "title": "An administrator turns on an operation far down the list whose View is off",
     "expected": "After scrolling System settings down to Restriction rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+  },
+  {
+    "key": "roles.business-selection",
+    "title": "An administrator grants all matching business operations",
+    "expected": "The table or group checkbox changes only the objects in the search or filter results. Clearing the filter shows hidden objects unchanged. Without filters, selecting all includes sensitive and high-risk operations and enables required sensitive prerequisites.",
+    "permission": true
   },
   {
     "key": "roles.checkbox-states",
@@ -213,13 +219,13 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-page-access",
     "title": "An administrator grants System settings actions without the page",
-    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only and a dash in Enter page, which reads No page of its own on a phone.",
+    "expected": "Actions that require a closed page show Open the page, which opens it and clears the warning. Actions that work independently show no warning or extra label. Granting data rules alone does not prompt the administrator to open Roles. Capabilities without a page show a dash in the Enter page column.",
     "permission": true
   },
   {
     "key": "roles.settings-flat-list",
     "title": "An administrator finds a System settings permission where the settings menu puts it",
-    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default access, Sharing rules and Restriction rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
+    "expected": "System settings groups pages from the same multi-page module under a collapsible heading with a selection checkbox. Single pages appear directly in the table. Searching for a module shows its matching pages."
   },
   {
     "key": "roles.data-rule-hints",

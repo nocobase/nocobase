@@ -51,12 +51,9 @@ const idID: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Hapus filter',
-    empty: 'Belum ada data',
-    failed: 'Tidak dapat memuat daftar',
     forbidden: 'Akses ditolak',
     listChanged: 'Daftar telah berubah. Silakan coba lagi.',
     loading: 'Memuat',
-    noResults: 'Tidak ada hasil',
     refreshFailed: 'Gagal menyegarkan; menampilkan data sebelumnya',
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
@@ -112,7 +109,6 @@ const idID: DepartmentClientResource = {
       'Tambahkan jabatan pertama, lalu berikan kepada orang di departemen mereka.',
     jobTitlesReadOnly:
       'Belum ada jabatan yang ditambahkan. Minta orang yang mengelola departemen untuk menambahkannya.',
-    addJobTitle: 'Tambah jabatan',
   },
   tree: {
     title: 'Departemen',
@@ -126,12 +122,12 @@ const idID: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Tidak ada departemen atau orang yang cocok',
     noMatchHint: 'Cakupan anggota saat ini tetap sama.',
-    clear: 'Hapus pencarian',
     placeholder: 'Cari departemen, nama, atau nama pengguna',
     departments: 'Departemen',
     people: 'Orang',
     none: 'Tidak ada hasil',
     showAll: 'Tampilkan semua {{count}}',
+    clear: 'Hapus pencarian',
   },
   members: {
     listLabel: 'Anggota',
@@ -142,8 +138,6 @@ const idID: DepartmentClientResource = {
       unassigned: 'Belum ditempatkan',
     },
     includeDescendants: 'Sertakan subdepartemen',
-    onlyPerson: 'Menampilkan {{name}}',
-    clearPerson: 'Tampilkan semua orang',
     leaderTag: 'Kepala',
     disabledTag: 'Dinonaktifkan',
     concurrentTag: 'Rangkap',

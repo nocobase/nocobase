@@ -1,6 +1,7 @@
 import { QUERY_BATCH_SIZE } from '../../batches.js';
 import type { JsonObject } from '@nocobase/lifecycle';
 import { compatibleDraft } from '../relations.js';
+import { isPluginDraft } from '../lifecycle.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
@@ -63,9 +64,7 @@ export async function documents(
   const includeDrafts =
     query.mine &&
     query.versionNo === undefined &&
-    (query.includePluginDrafts ||
-      statuses.length === 0 ||
-      statuses.includes('draft'));
+    (statuses.length === 0 || statuses.includes('draft'));
   const runStatuses =
     statuses.length === 0
       ? undefined
@@ -245,8 +244,6 @@ async function draftPage(
     .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
     .where('v.state', '=', 'ready')
     .where('d.status', '=', 'draft');
-  if (query.includePluginDrafts)
-    source = source.where('d.pluginSource', 'is not', null);
   const reference = query.refKey;
   if (query.mine || !viewer.canView)
     source = source.where('d.applicantId', '=', viewer.id);
@@ -291,6 +288,7 @@ async function draftPage(
         'd.applicantId as applicantId',
         'd.status as status',
         'd.runId as runId',
+        'd.pluginSource as pluginSource',
         'v.id as versionId',
       ])
       .orderBy('d.id', 'asc')
@@ -576,6 +574,7 @@ async function buildDocumentSummaries(
         ),
         ...fields,
         status: 'draft',
+        ...(isPluginDraft(document) ? { pluginDraft: true } : {}),
         initiator: refs.get(document.applicantId) ?? null,
         versionNo: null,
         currentNodeKey: null,

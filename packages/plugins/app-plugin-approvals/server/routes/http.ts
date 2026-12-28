@@ -32,7 +32,7 @@ import {
 } from 'hono';
 
 import notificationsEnUS from '../../shared/locales/notifications.en-US.js';
-import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/definition/field-model.js';
+import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/time-zone-header.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 
 import {

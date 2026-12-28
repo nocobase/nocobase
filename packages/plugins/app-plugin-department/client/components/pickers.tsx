@@ -3,6 +3,7 @@
  * phone) to pick from the department tree. People are chosen with the shared `DepartmentPeoplePicker`, the same
  * dialog business pages and the reporting page use.
  */
+import { useSwipeDismiss } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { CheckIcon, SearchIcon } from 'lucide-react';
@@ -106,6 +107,11 @@ function PickerContent({
 }: DepartmentPickerDialogProps): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const mobile = useIsMobile();
+  // Full screen on a phone, it goes back to the form below by a drag to the right, as the form itself does.
+  const swipeRef = useSwipeDismiss({
+    side: mobile ? 'right' : undefined,
+    onDismiss: () => onOpenChange(false),
+  });
   const [filter, setFilter] = useState('');
   const [draft, setDraft] = useState<ReadonlySet<string>>(() => new Set(value));
   const rows = useMemo(() => ordered(departments ?? []), [departments]);
@@ -153,6 +159,7 @@ function PickerContent({
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
+        ref={swipeRef}
         className={cn(
           'flex max-h-[80dvh] flex-col gap-3 sm:max-w-lg',
           mobile &&

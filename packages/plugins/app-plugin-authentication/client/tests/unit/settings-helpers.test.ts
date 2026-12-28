@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  canUnlink,
-  passwordSignInKnownOn,
-} from '../../pages/linked-accounts.js';
+import { canUnlink } from '../../pages/linked-accounts.js';
 import {
   providerEntries,
   signInEntryName,
@@ -101,37 +98,6 @@ describe('the name and callback of an authenticator', () => {
   it('holds what somebody types to a name the server accepts', () => {
     expect(toAuthenticatorName('1-Acme ID_2')).toBe('acmeid2');
     expect(toAuthenticatorName('a'.repeat(40))).toHaveLength(32);
-  });
-});
-
-describe('passwordSignInKnownOn', () => {
-  const config = (values: Record<string, unknown>) => ({
-    has: (path: string) => path in values,
-    get: (path: string) => values[path],
-  });
-
-  it('counts a password only when the application publishes that password sign-in is on', () => {
-    expect(
-      passwordSignInKnownOn(config({ 'auth.emailAndPassword.enabled': true })),
-    ).toBe(true);
-    expect(
-      passwordSignInKnownOn(config({ 'auth.emailAndPassword.enabled': false })),
-    ).toBe(false);
-    // An application without defineAuthConfig publishes nothing: password sign-in may be off.
-    expect(passwordSignInKnownOn(config({}))).toBe(false);
-  });
-
-  it('keeps the only provider when the password switch is not published', () => {
-    const accounts = [
-      { id: 'a1', providerId: 'credential' },
-      { id: 'a2', providerId: 'github' },
-    ];
-    expect(
-      canUnlink(accounts[1]!, accounts, {
-        password: passwordSignInKnownOn(config({})),
-        providers: ['github'],
-      }),
-    ).toBe(false);
   });
 });
 

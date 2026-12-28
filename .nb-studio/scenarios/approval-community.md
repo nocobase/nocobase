@@ -131,6 +131,11 @@ function: Community approval management
     "permission": true
   },
   {
+    "key": "approvals.times-follow-language",
+    "title": "An approval manager reads approval times in English and in Chinese",
+    "expected": "Flows, Items and an approval's own page show times and dates the way the interface language writes them, such as Dec 23, 08:49 AM in English and 12月23日 08:49 in Chinese. A title cut short in Items reads in full on hover."
+  },
+  {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
     "expected": "In the role editor, System settings → Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",
@@ -259,6 +264,16 @@ function: Community approval management
     "title": "An applicant sees how the people of a step were found",
     "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not.",
     "permission": true
+  },
+  {
+    "key": "approvals.documents-no-match",
+    "title": "An approval manager opens Items when no approval is in progress",
+    "expected": "The page says there are none under the current tab and filters, which stay in place. With filters set, Clear filters under the message resets them; it never says that no approval was ever submitted while other tabs hold some."
+  },
+  {
+    "key": "approvals.flows-load-failed",
+    "title": "An approval manager opens Flows while they cannot be loaded",
+    "expected": "The page says the flows could not be loaded and offers Retry, without the guide for the first approval flow or a button to create one. After Retry succeeds the flows appear."
   }
 ]
 ```

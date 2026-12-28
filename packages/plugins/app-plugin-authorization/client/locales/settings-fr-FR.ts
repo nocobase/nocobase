@@ -88,6 +88,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'L’accès de base fourni par cette règle est supprimé. Les autorisations des rôles et les autres règles sont conservées. Cette action est irréversible.',
     back: 'Retour aux périmètres par défaut',
     open: 'Voir / modifier',
+    emptyTitle: 'Aucun accès par défaut pour le moment',
+    emptyHint:
+      'Ajoutez-en un pour que toute personne autorisée à une opération accède aux enregistrements choisis.',
   },
   sharingRules: {
     title: 'Règles de partage',
@@ -121,6 +124,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
+    emptyTitle: 'Aucune règle de partage pour le moment',
+    emptyHint:
+      'Ajoutez-en une pour donner à certaines personnes des enregistrements que leurs rôles ne couvrent pas.',
   },
   restrictionRules: {
     title: 'Règles de restriction',
@@ -153,6 +159,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
+    emptyTitle: 'Aucune règle de restriction pour le moment',
+    emptyHint:
+      'Ajoutez-en une pour limiter les enregistrements accessibles à certaines personnes.',
   },
   permissionCheck: {
     key: {
@@ -499,7 +508,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   reviewAndSave: 'Vérifier et enregistrer',
   unsavedRisky:
-    'Modifications non enregistrées · avec des autorisations à haut risque',
+    'Modifications non enregistrées (avec des autorisations à haut risque)',
   review: {
     extensionRisky: 'Haut risque : {{count}}',
     title: 'Vérifier les modifications',
@@ -588,7 +597,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'L’accès aux pages et les actions réservées aux personnes (domaines : {{count}}) ne peuvent pas être accordés aux clés API : ces autorisations sont masquées.',
     hiddenPagesOnly:
-      'Les clés API ne peuvent pas accéder aux pages : les autorisations correspondantes sont masquées. Les actions sensibles et à haut risque ne sont jamais sélectionnées automatiquement : activez une par une celles dont la clé a besoin.',
+      'Les clés API ne peuvent pas ouvrir de pages. Les droits correspondants sont masqués. « Tout sélectionner » inclut les opérations sensibles et à haut risque. Les modèles rapides les excluent.',
     hiddenShow: 'Afficher les éléments masqués',
     hiddenHide: 'Masquer',
     hiddenPages: 'Accès à toutes les pages',
@@ -615,8 +624,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Toutes les actions sur {{object}}',
     selectGroup: 'Toutes les actions de {{group}}',
     selectAll: 'Toutes les actions',
-    quickAllHint:
-      'Active toutes les actions, sauf les actions sensibles et à haut risque',
+    quickAllHint: 'Active ou désactive toutes les actions configurables',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
       'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir » et change avec lui.',
@@ -639,6 +647,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Désactiver',
     confirmDisableTitle: 'Désactiver aussi ces actions ?',
     confirmRisky: '« {{action}} » est une action à haut risque.',
+    confirmRiskyMany:
+      'Cela active {{count}} actions à haut risque : {{actions}}.',
     confirmRiskyTitle: 'Activer une action à haut risque ?',
     confirmRiskyAction: 'Activer',
     dismiss: 'Ignorer',
@@ -688,6 +698,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'Ce rôle voit dans les paramètres système : {{pages}}.',
     settingsNoneVisible:
       'Ce rôle ne voit aucune page des paramètres système. Activez « Accès à la page » pour en afficher une.',
+    settingsPagesOpen: '{{visible}} / {{total}} pages ouvertes',
     publicPage: 'Tout le monde',
     searchPages: 'Rechercher une page',
     onlyChecked: 'Cochées uniquement',

@@ -90,6 +90,8 @@ const deDE: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
     unsaved: 'Ungespeicherte Änderungen',
+    emptyHint:
+      'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',
   },
   logs: {
     deliveryOperations: 'Zustellungen',
@@ -323,6 +325,11 @@ const deDE: LocaleResource<typeof enUS> = {
       'E-Mail-, Gruppenbot-, SMS- und Browser-Push-Kanäle erscheinen hier, sobald sie hinzugefügt sind.',
     emptyTitle: 'Noch keine Kanäle',
     pendingCount: 'Ausstehend oder in Wiederholung: {{count}}',
+    showDelivery: 'Zustellungsdetails anzeigen',
+    testPending:
+      'Der Test wird noch gesendet. Das Ergebnis steht in den Zustellungsdetails.',
+    testRetrying:
+      'Der erste Versuch ist fehlgeschlagen. Es wird automatisch erneut gesendet.',
     showDeliveries: 'Zustellprotokoll anzeigen',
     testDisabled: 'Der Kanal ist deaktiviert.',
     testSending: 'Wird gesendet…',
@@ -445,6 +452,7 @@ const deDE: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Idempotenzschlüssel',
     nextRun: 'Nächster Versuch',
     lastError: 'Letzter Fehler',
+    howToFix: 'So beheben Sie es',
     unknownHint:
       'Der Anbieter hat das Ergebnis nicht bestätigt. Die Nachricht wurde möglicherweise zugestellt; bei einem erneuten Versuch könnte sie doppelt ankommen.',
     attempts: 'Versuche',
@@ -491,6 +499,9 @@ const deDE: LocaleResource<typeof enUS> = {
       timeout: 'Zeitüberschreitung bei der Anfrage',
       unknown: 'Zustellung fehlgeschlagen',
     },
+    emptyInRange: 'Keine Zustellungen in diesem Zeitraum',
+    emptyInRangeHint:
+      'Wählen Sie einen längeren Zeitraum, um ältere Zustellungen zu sehen.',
   },
   preferences: {
     title: 'Benachrichtigungen',

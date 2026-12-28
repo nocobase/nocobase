@@ -2,6 +2,8 @@ import type { NotificationSettingField } from '@nocobase/app-plugin-notification
 import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelContext,
   ChannelInstance,
   NotificationContent,
@@ -27,6 +29,7 @@ import { notificationProviderText } from '../../i18n.js';
 import { postJson } from '../../http.js';
 import type { PreparedImMessage } from '../channel.js';
 import { formatImMarkdown, formatImText } from '../channel.js';
+import { describeFeishuError } from '../guidance.js';
 import { evaluateJsonResult } from '../result.js';
 import { validateFeishuWebhookConfig } from '../config.js';
 import {
@@ -153,6 +156,11 @@ export class FeishuWebhookChannel implements ChannelInstance<
     'providers.feishuWebhook',
     'Feishu webhook',
   );
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeFeishuError(error);
+  }
   static validateConfig(config: FeishuWebhookChannelConfig): void {
     validateFeishuWebhookConfig(config);
   }

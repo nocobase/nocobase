@@ -17,4 +17,18 @@ export default {
       },
     },
   },
+  list: {
+    empty: { title: '데이터가 없습니다' },
+    noResults: {
+      title: '일치하는 결과가 없습니다',
+      description: '검색어나 필터를 변경한 후 다시 시도하세요.',
+    },
+    error: {
+      title: '데이터를 불러오지 못했습니다',
+      description: '네트워크 연결을 확인한 후 다시 시도하세요.',
+    },
+    clearFilters: '필터 지우기',
+    retry: '다시 시도',
+    retrying: '다시 시도 중…',
+  },
 };

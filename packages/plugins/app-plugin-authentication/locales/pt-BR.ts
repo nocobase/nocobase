@@ -31,6 +31,7 @@ const ptBR: AuditLocaleResource = {
       username: 'Acesso com nome de usuário',
       deviceAuthorization: 'Acesso pela linha de comando',
       bearer: 'Token Bearer',
+      twoFactor: 'Autenticação em duas etapas',
       social: 'Acesso com rede social',
       oidc: 'Logon único (OIDC)',
     },
@@ -58,6 +59,8 @@ const ptBR: AuditLocaleResource = {
         'Define se o acesso com uma conta ainda não vinculada cria um usuário ou se somente usuários existentes podem acessar.',
       label: 'Nome na página de acesso',
       labelHint: 'Texto do botão de acesso. O nome do método quando vazio.',
+      socialLabelHint:
+        'Texto do botão de acesso. O nome do provedor, como GitHub, quando vazio.',
       discoveryUrl: 'URL de descoberta',
       discoveryUrlHint:
         'O endereço da configuração OpenID Connect do provedor. Os outros endereços são encontrados automaticamente.',
@@ -72,6 +75,12 @@ const ptBR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Impede que outra pessoa use o código de acesso. Desative somente se o provedor não oferecer suporte.',
+      issuer: 'Nome no aplicativo autenticador',
+      issuerHint:
+        'Aparece ao lado do código no Google Authenticator, 1Password e outros aplicativos. NocoBase se estiver vazio.',
+      trustDeviceDays: 'Confiar nos dispositivos (dias)',
+      trustDeviceDaysHint:
+        'De 0 a 365. Durante esse período, um dispositivo confiável não pede o código; com 0, ele é pedido em cada login.',
     },
     signUp: {
       create: 'Criar um usuário',
@@ -99,6 +108,7 @@ const ptBR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} deve ser uma duração, por exemplo 30s, 10m ou 1h.',
+      trustDeviceDays: '{{label}} deve ser um número inteiro de 0 a 365.',
     },
     errors: {
       readOnly:
@@ -116,6 +126,8 @@ const ptBR: AuditLocaleResource = {
         '{{name}} está em uso: {{labels}}. Escolha outro método lá primeiro.',
       identityChange:
         'Esta alteração pode impedir o acesso de {{total}} contas vinculadas. Confirme para continuar.',
+      lastSignInMethod:
+        'Esta é a última forma de entrar. Ative antes outro método de login.',
       secretRequired:
         'O endereço é de outro servidor, por isso é preciso informar o segredo novamente. Se a implantação define o segredo, altere o endereço nela.',
       testLimited: 'Muitos testes de conexão. Tente novamente em um minuto.',

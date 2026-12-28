@@ -34,12 +34,14 @@ const userRow = {
 };
 const options = { data: { roleScopes: [] } };
 
+const emptyTitle = { 'en-US': 'No data yet', 'zh-CN': '暂无数据' } as const;
+
 describe.each([
   ['en-US', enUS],
   ['zh-CN', zhCN],
 ] as const)('%s', (language, copy) => {
   it.each(['users'] as const)(
-    'keeps the compact empty status and hides creation for a read-only %s list',
+    'shows the empty list and hides creation for a read-only %s list',
     async (kind) => {
       await renderWithApp(
         <Routes>
@@ -60,7 +62,7 @@ describe.each([
         },
       );
       expect((await screen.findByRole('status')).textContent).toBe(
-        copy.listFeedback.empty,
+        emptyTitle[language],
       );
       expect(
         screen.queryByRole('button', {
@@ -68,7 +70,7 @@ describe.each([
         }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByText(copy.listFeedback.noResults),
+        screen.queryByText(copy.management.noMatch),
       ).not.toBeInTheDocument();
     },
   );
@@ -104,11 +106,74 @@ describe.each([
           name: copy.management.newUser,
         }),
       ).toHaveLength(1);
-      expect(screen.getByRole('status').textContent).toBe(
-        copy.listFeedback.empty,
-      );
+      expect(screen.getByRole('status').textContent).toBe(emptyTitle[language]);
     },
   );
+});
+
+it('separates a search that matches nothing from a failed first load, and recovers from both in place', async () => {
+  const user = userEvent.setup();
+  let failing = true;
+  let release!: () => void;
+  const retried = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(async ({ path, query }) => {
+      if (path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
+      if (path === 'users/options') return options;
+      reads += 1;
+      if (reads > 1 && failing) await retried;
+      if (failing)
+        return Response.json({ error: { message: 'down' } }, { status: 503 });
+      return query.q
+        ? { data: [], meta: { total: 0 } }
+        : { data: [userRow], meta: { total: 1 } };
+    }),
+  });
+
+  const headerActions = () =>
+    screen.queryAllByRole('button', {
+      name: new RegExp(
+        `^(${enUS.management.newUser}|${enUS.invitations.invite})$`,
+      ),
+    });
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(enUS.management.loadFailed);
+  expect(alert).toHaveTextContent(enUS.management.failed);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByText(emptyTitle['en-US'])).not.toBeInTheDocument();
+  expect(screen.queryByText('0 users')).not.toBeInTheDocument();
+  expect(headerActions()).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(
+    await screen.findByRole('button', { name: 'Retrying…' }),
+  ).toBeDisabled();
+  failing = false;
+  release();
+  expect(await screen.findByRole('link', { name: 'Alice' })).toBeVisible();
+  expect(headerActions()).toHaveLength(2);
+
+  const search = screen.getByRole('textbox', {
+    name: enUS.management.userSearch,
+  });
+  await user.type(search, 'nobody');
+  expect(await screen.findByText(enUS.management.noMatch)).toBeVisible();
+  expect(search).toBeVisible();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByText('0 users')).not.toBeInTheDocument();
+  expect(screen.queryByText(emptyTitle['en-US'])).not.toBeInTheDocument();
+  expect(headerActions()).toHaveLength(2);
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(await screen.findByRole('link', { name: 'Alice' })).toBeVisible();
+  expect(search).toHaveValue('');
+  await waitFor(() => expect(search).toHaveFocus());
 });
 
 it.each(['disable', 'enable', 'revokeSessions'] as const)(
@@ -865,6 +930,84 @@ describe('Invite users', () => {
     ).toBeVisible();
     await user.clear(input);
     expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('asks before unsent addresses are dropped, keeps them above a failed send, and closes the results without asking', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(({ path, method }) => {
+        if (path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (path === 'users/options') return roleOptions;
+        if (path === 'users/invitations' && method === 'POST')
+          return failing
+            ? Response.json(
+                { error: { code: 400, message: 'Bad request' } },
+                { status: 400 },
+              )
+            : {
+                data: [
+                  {
+                    email: 'new@example.test',
+                    outcome: 'invited',
+                    emailSent: true,
+                  },
+                ],
+              };
+        return { data: [], meta: { total: 0 } };
+      }),
+    });
+    const opener = await screen.findByRole('button', {
+      name: enUS.invitations.invite,
+    });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    // Untouched, it closes at once.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(opener);
+    const dialog = within(await screen.findByRole('dialog'));
+    const input = dialog.getByRole('textbox', {
+      name: enUS.invitations.emails,
+    });
+    await user.type(input, 'new@example.test');
+    const closings = [
+      () =>
+        user.click(
+          dialog.getByRole('button', { name: enUS.management.cancel }),
+        ),
+      () => user.click(dialog.getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+      () => user.click(document.querySelector('[data-slot=dialog-overlay]')!),
+    ];
+    for (const close of closings) {
+      await close();
+      const asked = within(await screen.findByRole('alertdialog'));
+      await user.click(
+        asked.getByRole('button', { name: enUS.management.keepEditing }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(input).toHaveValue('new@example.test');
+    }
+    const send = dialog.getByRole('button', { name: enUS.invitations.send });
+    await user.click(send);
+    const alert = await dialog.findByRole('alert');
+    expect(
+      alert.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(input).toHaveValue('new@example.test');
+    failing = false;
+    await user.click(send);
+    await dialog.findByRole('list', { name: enUS.invitations.results });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('refuses more than 50 addresses or an address over 255 characters before sending', async () => {

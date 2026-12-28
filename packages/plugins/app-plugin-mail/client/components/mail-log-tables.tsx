@@ -1,4 +1,6 @@
+import { ListEmpty } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { RefreshCw, Send } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
@@ -35,6 +37,13 @@ export function MailErrorReason({
       <code className='rounded bg-muted px-1'>{error.code}</code>
     </span>
   );
+}
+
+/** The caller's own activity sits in a card, so what replaces its list is compact. */
+interface MailLogRead {
+  readonly loading: boolean;
+  readonly error?: string;
+  readonly onRetry?: () => void;
 }
 
 export interface MailLogActions<T> {
@@ -96,11 +105,12 @@ export function MailSyncRunsTable({
   runs,
   accountLabel,
   loading,
+  error,
+  onRetry,
   actions,
-}: {
+}: MailLogRead & {
   readonly runs: readonly MailSyncRunView[];
   readonly accountLabel: (accountId: string) => ReactNode;
-  readonly loading: boolean;
   readonly actions?: MailLogActions<MailSyncRunView>;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -187,7 +197,23 @@ export function MailSyncRunsTable({
     <MailDataList
       className='rounded-none border-0'
       columns={columns}
+      density='inline'
+      empty={
+        <ListEmpty
+          density='inline'
+          description={t('pages.activity.emptySyncsHint', {
+            defaultValue:
+              'Each synchronization of your accounts appears here with its result.',
+          })}
+          icon={<RefreshCw />}
+          title={t('pages.activity.emptySyncs', {
+            defaultValue: 'No synchronizations yet',
+          })}
+        />
+      }
+      error={error}
       loading={loading}
+      onRetry={onRetry}
       rowKey={(run) => run.id}
       rows={runs}
       slot='mail-sync-run-row'
@@ -251,11 +277,12 @@ export function MailOwnSubmissionsTable({
   submissions,
   accountLabel,
   loading,
+  error,
+  onRetry,
   actions,
-}: {
+}: MailLogRead & {
   readonly submissions: readonly MailSubmissionLogView[];
   readonly accountLabel: (accountId: string) => ReactNode;
-  readonly loading: boolean;
   readonly actions: MailLogActions<MailSubmissionLogView>;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -397,7 +424,23 @@ export function MailOwnSubmissionsTable({
     <MailDataList
       className='rounded-none border-0'
       columns={columns}
+      density='inline'
+      empty={
+        <ListEmpty
+          density='inline'
+          description={t('pages.activity.emptySendsHint', {
+            defaultValue:
+              'Messages you send from this app appear here with their result.',
+          })}
+          icon={<Send />}
+          title={t('pages.activity.emptySends', {
+            defaultValue: 'No sends yet',
+          })}
+        />
+      }
+      error={error}
       loading={loading}
+      onRetry={onRetry}
       rowClassName={(row) => row.recipientOf !== undefined && 'bg-muted/20'}
       rowKey={(row) => `${row.recipientOf ?? ''}:${row.key}`}
       rows={rows}

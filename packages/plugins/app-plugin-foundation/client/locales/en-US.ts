@@ -19,7 +19,10 @@ const enUS = {
     attention_other: '{{count}} plugins need attention and are listed first.',
     search: 'Search by name or package',
     refresh: 'Refresh',
-    empty: 'No plugins match.',
+    empty: 'No plugins match',
+    loadFailed: 'The plugins could not be loaded',
+    noPlugins: 'No plugins',
+    noPluginsHint: 'Plugins registered in this application appear here.',
   },
   filters: {
     label: 'Show',
@@ -148,11 +151,8 @@ const enUS = {
     retry: 'Retry',
     retrying: 'Retrying…',
     signIn: 'Sign in',
-    empty: 'No plugins',
-    noResults: 'No plugins match',
     forbidden: 'You do not have permission to view plugins',
     unauthenticated: 'Your session has expired; sign in again',
-    failed: 'The plugins could not be loaded',
   },
   pendingFeedback: {
     longWait: 'This is taking longer than usual. You can keep waiting.',

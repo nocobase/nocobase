@@ -310,7 +310,7 @@ const idID: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Templat',
     loading: 'Memuat templat…',
-    empty: 'Belum ada templat.',
+    empty: 'Belum ada templat',
     emptyHint: 'Buat templat untuk digunakan kembali di editor email.',
     new: 'Templat baru',
     edit: 'Edit templat',
@@ -331,7 +331,7 @@ const idID: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Label',
     loading: 'Memuat label…',
-    empty: 'Belum ada label.',
+    empty: 'Belum ada label',
     emptyHint: 'Buat satu untuk mengatur pesan secara visual.',
     new: 'Label baru',
     edit: 'Sunting label',
@@ -494,7 +494,7 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Tanda tangan akun',
       list: 'Tanda tangan',
       loading: 'Memuat tanda tangan…',
-      empty: 'Belum ada tanda tangan.',
+      empty: 'Belum ada tanda tangan',
       emptyHint: 'Buat satu untuk akun email yang terhubung.',
       new: 'Tanda tangan baru',
       edit: 'Edit tanda tangan',

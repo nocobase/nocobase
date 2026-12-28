@@ -7,6 +7,7 @@ import { useApprovalSlots, type AdminQueue } from '../../extensions/slots.js';
  * page; a phone shows cards with "load more" and moves the filters into a bottom sheet. The state lives in the URL, so
  * going back from a document's page restores the view.
  */
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import {
   useInfiniteQuery,
   useQuery,
@@ -14,7 +15,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { cn } from 'cn';
-import { ChevronRight, Clock, Filter, Search } from 'lucide-react';
+import { ChevronRight, Clock, FileText, Filter, Search } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -29,13 +30,6 @@ import { ApprovalMark } from '#components/approval-mark';
 import { People } from '#components/person-name';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '#components/ui/empty';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -61,11 +55,11 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalApi } from '#hooks/use-approval-api';
+import { useFirstLoadFailure } from '#hooks/use-first-load-failure';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useTaskCounts } from '#hooks/use-task-counts';
-import { errorMessage } from '#lib/errors';
 import { formatTime, formatWaited, olderThan } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { documentStatusKey } from '../../../shared/document-status.js';
@@ -76,6 +70,7 @@ import type {
   DocumentPage,
   DocumentSort,
 } from '../../../shared/views.js';
+import { ListLoadFailed, ListRefreshFailed } from './list-states.js';
 import { adminDocumentPagePath } from './paths.js';
 import type { DocumentLinkState } from '../center/shared.js';
 import {
@@ -132,7 +127,7 @@ export function DocumentsTable({
   const access = useFlowAccess();
   const { adminQueues } = useApprovalSlots();
   const api = useApprovalApi();
-  const { i18n } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
   const [search, setSearch] = useSearchParams();
   const requested = search.get('state') as DocumentTab | null;
@@ -208,12 +203,22 @@ export function DocumentsTable({
           fixed={view.fixed}
         />
       ) : (
-        <DocumentList
-          view={view}
-          query={query}
-          onChange={update}
-          onPage={(next) => update({ page: next > 1 ? String(next) : '' })}
-        />
+        <>
+          {query.isError && query.data ? (
+            <ListRefreshFailed
+              title={t('center.list.failed')}
+              error={query.error}
+              retry={() => void query.refetch()}
+              retrying={query.isFetching}
+            />
+          ) : null}
+          <DocumentList
+            view={view}
+            query={query}
+            onChange={update}
+            onPage={(next) => update({ page: next > 1 ? String(next) : '' })}
+          />
+        </>
       )}
     </div>
   );
@@ -237,6 +242,7 @@ function useOpenDocument(): (
 /** "Approval, #no, applicant submitted at", without the approval on its own tab. */
 function subline(
   t: ReturnType<typeof useApprovalFlowsTranslation>['t'],
+  locale: string,
   document: ApprovalDocumentSummary,
   { approval, applicant }: { approval: boolean; applicant: boolean },
 ): string {
@@ -247,10 +253,10 @@ function subline(
       ? applicant && document.initiator
         ? t('admin.documents.submittedBy', {
             name: document.initiator.nickname,
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
         : t('admin.documents.submittedAt', {
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
       : null,
   ]
@@ -260,16 +266,38 @@ function subline(
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------
 
+interface QueueListProps {
+  readonly approvalKey: string;
+  readonly fixed: boolean;
+}
+
 function QueueList({
+  queue,
+  ...props
+}: QueueListProps & { queue: AdminQueue }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const open = useOpenDocument();
+  return queue.list ? (
+    <queue.list
+      {...props}
+      mobile={mobile}
+      open={(documentId) => open(documentId)}
+      formatWaited={(since) => formatWaited(t, since)}
+    />
+  ) : (
+    <TaskQueue {...props} queue={queue} />
+  );
+}
+
+function TaskQueue({
   queue,
   approvalKey,
   fixed,
-}: {
-  approvalKey: string;
-  fixed: boolean;
-  queue: AdminQueue;
+}: QueueListProps & {
+  queue: Extract<AdminQueue, { list?: undefined }>;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
   const counts = useTaskCounts();
   const Queue = queue.render;
@@ -289,9 +317,17 @@ function QueueList({
   });
   const items: ApprovalTaskListItem[] =
     query.data?.pages.flatMap((entry) => entry.data) ?? [];
+  const failure = useFirstLoadFailure(query, `${queue.box}\n${approvalKey}`);
+  if (failure)
+    return (
+      <ListLoadFailed
+        title={t('center.list.failed')}
+        error={failure}
+        retry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   if (query.isPending) return <Loading />;
-  if (query.isError)
-    return <Failed error={query.error} retry={() => void query.refetch()} />;
 
   const total = approvalKey
     ? items.length
@@ -308,18 +344,30 @@ function QueueList({
     </Button>
   ) : null;
   return (
-    <Queue
-      items={items}
-      open={open}
-      fixed={fixed}
-      mobile={mobile}
-      total={total}
-      more={more}
-      hasMore={query.hasNextPage}
-      filtered={!!approvalKey}
-      subline={(document, parts) => subline(t, document, parts)}
-      formatWaited={(since) => formatWaited(t, since)}
-    />
+    <>
+      {query.isError ? (
+        <ListRefreshFailed
+          title={t('center.list.failed')}
+          error={query.error}
+          retry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      ) : null}
+      <Queue
+        items={items}
+        open={open}
+        fixed={fixed}
+        mobile={mobile}
+        total={total}
+        more={more}
+        hasMore={query.hasNextPage}
+        filtered={!!approvalKey}
+        subline={(document, parts) =>
+          subline(t, i18n.language, document, parts)
+        }
+        formatWaited={(since) => formatWaited(t, since)}
+      />
+    </>
   );
 }
 
@@ -768,29 +816,6 @@ function Loading(): ReactElement {
   );
 }
 
-function Failed({
-  error,
-  retry,
-}: {
-  error: unknown;
-  retry: () => void;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
-  return (
-    <Empty className='border'>
-      <EmptyHeader>
-        <EmptyTitle>{t('center.list.failed')}</EmptyTitle>
-        <EmptyDescription>{errorMessage(t, error)}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button variant='outline' onClick={retry}>
-          {t('center.list.retry')}
-        </Button>
-      </EmptyContent>
-    </Empty>
-  );
-}
-
 /** Where a document in flight is and who holds it; red when nobody can. */
 function Where({
   document,
@@ -838,7 +863,7 @@ function Waited({
   document: ApprovalDocumentSummary;
   icon?: boolean;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const since =
     document.waitingSince ?? document.lastActionAt ?? document.startedAt;
   if (!LIVE.has(document.status) || !since) return null;
@@ -853,7 +878,7 @@ function Waited({
             ? 'text-(--status-warning)'
             : 'text-muted-foreground',
       )}
-      title={formatTime(since).title}
+      title={formatTime(since, i18n.language).title}
     >
       {icon ? <Clock aria-hidden className='size-3.5' /> : null}
       {formatWaited(t, since)}
@@ -872,12 +897,23 @@ function DocumentList({
   onChange: Update;
   onPage: (page: number) => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
   const open = useOpenDocument();
-  if (query.isPending) return <Loading />;
-  if (query.isError)
-    return <Failed error={query.error} retry={() => void query.refetch()} />;
+  const failure = useFirstLoadFailure(
+    query,
+    [view.tab, view.sort, view.approvalKey, view.versionNo, view.q].join('\n'),
+  );
+  if (failure)
+    return (
+      <ListLoadFailed
+        title={t('center.list.failed')}
+        error={failure}
+        retry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  if (!query.data) return <Loading />;
   const first = query.data.pages[0];
   const data = mobile
     ? query.data.pages.flatMap((entry) => entry.data)
@@ -888,49 +924,49 @@ function DocumentList({
   );
   if (!data.length && view.page === 1)
     return filtered ? (
-      <Empty className='border'>
-        <EmptyHeader>
-          <EmptyTitle>{t('admin.documents.noMatches')}</EmptyTitle>
-          <EmptyDescription>
-            {t(
-              view.tab === 'all'
-                ? 'admin.documents.noMatchesHintAll'
-                : 'admin.documents.noMatchesHint',
-              { tab: t(`admin.documents.tabs.${view.tab}`) },
-            )}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent className='flex-row justify-center'>
-          {view.tab === 'all' ? null : (
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => onChange({ state: 'all', sort: undefined })}
-            >
-              {t('admin.documents.showAll')}
-            </Button>
-          )}
-          <Button
-            size='sm'
-            variant='ghost'
-            onClick={() =>
-              onChange({
-                q: undefined,
-                docVersion: undefined,
-                ...(view.fixed ? {} : { approval: undefined }),
-              })
-            }
-          >
-            {t('admin.documents.clearFilters')}
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <ListNoResults
+        title={t('admin.documents.noMatches')}
+        description={
+          view.tab === 'all' ? (
+            t('admin.documents.noMatchesHintAll')
+          ) : (
+            <>
+              {t('admin.documents.noMatchesHint', {
+                tab: t(`admin.documents.tabs.${view.tab}`),
+              })}{' '}
+              <Button
+                variant='link'
+                className='h-auto p-0'
+                onClick={() => onChange({ state: 'all', sort: undefined })}
+              >
+                {t('admin.documents.showAll')}
+              </Button>
+            </>
+          )
+        }
+        onClear={() =>
+          onChange({
+            q: undefined,
+            docVersion: undefined,
+            ...(view.fixed ? {} : { approval: undefined }),
+          })
+        }
+      />
+    ) : view.tab === 'all' ? (
+      <ListEmpty
+        icon={<FileText />}
+        title={t('admin.documents.empty.all')}
+        description={t('admin.documents.emptyAllHint')}
+      />
     ) : (
-      <Empty className='border'>
-        <EmptyHeader>
-          <EmptyTitle>{t(`admin.documents.empty.${view.tab}`)}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
+      // A tab is a condition too: nothing in it says nothing about the other tabs.
+      <ListNoResults
+        icon={<FileText />}
+        title={t(`admin.documents.empty.${view.tab}`)}
+        description={t('admin.documents.emptyHint', {
+          tab: t('admin.documents.tabs.all'),
+        })}
+      />
     );
   const busy = query.isFetching && !query.isFetchingNextPage;
   if (mobile)
@@ -954,7 +990,7 @@ function DocumentList({
                   </span>
                   <span className='flex items-center gap-2 text-xs text-muted-foreground'>
                     <span className='min-w-0 flex-1 truncate'>
-                      {subline(t, document, {
+                      {subline(t, i18n.language, document, {
                         approval: !view.fixed,
                         applicant: true,
                       })}
@@ -976,7 +1012,8 @@ function DocumentList({
                       <span className='text-muted-foreground'>
                         {document.endedAt
                           ? t('admin.documents.endedAt', {
-                              time: formatTime(document.endedAt).text,
+                              time: formatTime(document.endedAt, i18n.language)
+                                .text,
                             })
                           : null}
                       </span>
@@ -1015,7 +1052,7 @@ function DocumentList({
     >
       <Table>
         <TableHeader>
-          <TableRow className='bg-muted/40'>
+          <TableRow>
             <TableHead className='pl-4'>
               {t('admin.documents.columns.document')}
             </TableHead>
@@ -1036,7 +1073,7 @@ function DocumentList({
         <TableBody>
           {data.map((document) => {
             const live = LIVE.has(document.status);
-            const metaText = subline(t, document, {
+            const metaText = subline(t, i18n.language, document, {
               approval: !view.fixed,
               applicant: false,
             });
@@ -1055,6 +1092,7 @@ function DocumentList({
                     <div className='min-w-0'>
                       <a
                         href={href}
+                        title={document.title}
                         className='block truncate font-medium hover:underline'
                         onClick={(event) => {
                           event.stopPropagation();
@@ -1089,7 +1127,8 @@ function DocumentList({
                     <span className='text-xs text-muted-foreground tabular-nums'>
                       {document.endedAt
                         ? t('admin.documents.endedAt', {
-                            time: formatTime(document.endedAt).text,
+                            time: formatTime(document.endedAt, i18n.language)
+                              .text,
                           })
                         : '—'}
                     </span>

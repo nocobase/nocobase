@@ -8,7 +8,7 @@ const idID: SchedulerResource = {
     title: 'Jadwal',
     description:
       'Pantau dan kendalikan tugas bisnis dan tugas pemeliharaan sistem yang terdaftar di @nocobase/jobs.',
-    loadFailed: 'Jadwal tidak dapat dimuat.',
+    loadFailed: 'Jadwal tidak dapat dimuat',
     loading: 'Memuat…',
     retry: 'Coba lagi',
     reset: 'Atur ulang',
@@ -69,7 +69,7 @@ const idID: SchedulerResource = {
       last: 'Eksekusi terakhir',
       actions: 'Tindakan',
     },
-    noMatch: 'Tidak ada tugas yang cocok dengan filter ini.',
+    noMatch: 'Tidak ada tugas yang cocok dengan filter ini',
     neverRan: 'Belum pernah berjalan',
     readOnly: {
       active: 'Hanya baca · Aktif',
@@ -130,7 +130,7 @@ const idID: SchedulerResource = {
   },
   detail: {
     back: 'Kembali ke daftar tugas',
-    notFound: 'Tugas ini tidak dapat dimuat.',
+    notFound: 'Tugas ini tidak dapat dimuat',
     readOnly: 'Hanya baca',
     running: 'Sedang berjalan',
     inactive:
@@ -157,7 +157,6 @@ const idID: SchedulerResource = {
     runs: 'Eksekusi tugas ini',
     runsHint:
       'Buka eksekusi untuk melihat lini waktu dan ringkasannya yang sudah disamarkan.',
-    noRuns: 'Tidak ada eksekusi yang cocok dengan filter ini.',
   },
   runs: {
     task: 'Tugas',
@@ -185,9 +184,15 @@ const idID: SchedulerResource = {
     },
     details: 'Detail',
     detailsOf: 'Detail eksekusi {{title}} pada {{time}}',
-    noRuns: 'Tidak ada eksekusi yang cocok dengan filter ini.',
+    noRuns: 'Tidak ada eksekusi yang cocok dengan filter ini',
     kept_one: 'Riwayat disimpan selama {{count}} hari',
     kept_other: 'Riwayat disimpan selama {{count}} hari',
+    loadFailed: 'Tidak dapat memuat eksekusi',
+    empty: 'Belum ada eksekusi',
+    emptyHint: 'Setiap eksekusi muncul di sini beserta hasilnya.',
+    emptyInRange: 'Tidak ada eksekusi dalam rentang waktu ini',
+    emptyInRangeHint:
+      'Pilih rentang waktu yang lebih panjang untuk melihat eksekusi sebelumnya.',
   },
   trigger: {
     scheduled: 'Terjadwal',

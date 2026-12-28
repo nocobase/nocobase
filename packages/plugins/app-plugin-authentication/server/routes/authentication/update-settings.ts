@@ -3,10 +3,12 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
   AUTHENTICATION_SETTINGS_ID,
   authenticationToken,
+  authenticatorAdministrationToken,
   credentialRouteSecurity,
   authenticationSettingsServiceToken,
   AuthenticationSettingsSavedSchema,
   AuthenticationSettingsUpdateSchema,
+  requestText,
   requireAuthenticationSettings,
   requireAuthenticationSettingsConfigure,
   updateAuthenticationSettings,
@@ -28,6 +30,7 @@ const authenticationUpdateSettings: AppApiRouteContribution<AppPluginApplication
   defineApiRoutes(({ container, config }) => {
     const auth = container.resolve(authenticationToken);
     const settings = container.resolve(authenticationSettingsServiceToken);
+    const authenticators = container.resolve(authenticatorAdministrationToken);
     return (
       new Hono()
         // A refusal of the configuration (a stale revision, an invalid value, a locked setting) in the standard body.
@@ -46,8 +49,9 @@ const authenticationUpdateSettings: AppApiRouteContribution<AppPluginApplication
               requiresAll: [`${AUTHENTICATION_SETTINGS_ID}/read`],
             }),
             operationId: 'authenticationUpdateSettings',
-            summary: 'Change the registration, password and session settings',
-            description: `Saves the registration, password, password reset, session and rate limit settings that \`GET /api/authentication/settings\` marks \`editable\`, as values over the deployment's. Only the fields given change, and they apply to new requests at once. \`passwordResetMailer: null\` returns to the mailer the deployment or the defaults select. \`invitationMailer\` saves \`users.invitations.mailer\` in the same update, and \`null\` likewise returns to the default. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions. \`change.takesEffect\` is \`shadowed\` while an environment variable keeps a value in use.`,
+            summary:
+              'Change the password sign-in, registration and session settings',
+            description: `Saves the password sign-in, registration, password, password reset, session and rate limit settings that \`GET /api/authentication/settings\` marks \`editable\`, as values over the deployment's. Only the fields given change, and they apply to new requests at once. \`passwordResetMailer: null\` returns to the mailer the deployment or the defaults select. \`invitationMailer\` saves \`users.invitations.mailer\` in the same update, and \`null\` likewise returns to the default. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions. \`change.takesEffect\` is \`shadowed\` while an environment variable keeps a value in use.`,
             tags: ['Authentication'],
             responses: {
               200: dataResponse(
@@ -57,7 +61,7 @@ const authenticationUpdateSettings: AppApiRouteContribution<AppPluginApplication
               ...apiErrorResponses,
               400: apiErrorResponse(
                 400,
-                'A value is not valid (`CONFIG_INVALID`), the deployment locks a setting (`CONFIG_PATH_NOT_WRITABLE`), or the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`).',
+                'A value is not valid (`CONFIG_INVALID`), the deployment locks a setting (`CONFIG_PATH_NOT_WRITABLE`), the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`), or `passwordSignIn: false` would leave nobody a way to sign in (`AUTHENTICATION_LAST_SIGN_IN_METHOD`).',
               ),
               409: apiErrorResponse(
                 409,
@@ -73,6 +77,11 @@ const authenticationUpdateSettings: AppApiRouteContribution<AppPluginApplication
               config,
               context.req.valid('json'),
               context.get('auth')!.user.id,
+              {
+                text: requestText(context),
+                hasOtherSignInMethod: () =>
+                  authenticators.hasOtherSignInMethod(),
+              },
             );
             return context.json({
               data: {

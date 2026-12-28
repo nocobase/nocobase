@@ -326,18 +326,23 @@ it('reviews every change before saving and marks high-risk permissions', async (
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
-  // A high-risk setting is turned on only after confirming it.
-  await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
-  const confirmation = await screen.findByRole('alertdialog');
-  expect(confirmation).toHaveTextContent(editWarning);
-  await user.click(
-    within(confirmation).getByRole('button', {
-      name: editor.confirmRiskyAction,
-    }),
-  );
-  expect(screen.getByRole('checkbox', { name: 'Change roles' })).toBeChecked();
+  // High-risk settings turn on directly in role mode (reviewed together before save), with their warning in a tooltip.
+  const changeRoles = screen.getByRole('checkbox', { name: 'Change roles' });
+  await user.click(changeRoles);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(changeRoles).toBeChecked();
   expect(
-    screen.getByText(editWarning, { selector: ':not(.sr-only)' }),
+    screen.queryByText(editWarning, { selector: ':not(.sr-only)' }),
+  ).toBeNull();
+  await user.click(
+    within(
+      changeRoles.closest('[data-slot=permission-action]') as HTMLElement,
+    ).getByRole('button', { name: editor.highRisk }),
+  );
+  expect(
+    await screen.findByText(editWarning, {
+      selector: '[data-slot="tooltip-content"] *',
+    }),
   ).toBeVisible();
   expect(screen.getByText(words.unsavedRisky)).toBeVisible();
 

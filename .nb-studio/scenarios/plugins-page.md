@@ -49,6 +49,11 @@ function: Plugins settings page
     "key": "plugins-page.phone",
     "title": "An administrator reviews plugins and copies a command on a phone",
     "expected": "At 390px each plugin stacks its title, state, version and action without overflow, and the command dialog scrolls so every command and its copy button can be reached."
+  },
+  {
+    "key": "plugins-page.load-failed",
+    "title": "An administrator opens Plugins while the list cannot be loaded",
+    "expected": "The page says the plugins could not be loaded and offers Retry, without filters showing zero. After Retry succeeds the plugins appear."
   }
 ]
 ```

@@ -478,7 +478,6 @@ const adminJaJP: LocaleResource<typeof admin> = {
     noMatchesHintAll:
       '一致する申請はありません。別のキーワードや条件をお試しください。',
     showAll: 'すべて表示',
-    clearFilters: '絞り込みを解除',
     search: '番号、タイトル、申請者で検索',
     version: 'バージョン',
     allVersions: 'すべてのバージョン',
@@ -510,6 +509,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     shown: '{{total}}件中{{shown}}件を表示',
     denied: '申請を表示する権限がありません',
     deniedHint: 'すべての申請を見るには「すべての申請を表示」権限が必要です。',
+    emptyHint: '「{{tab}}」に切り替えると、ほかの状態の申請を表示できます。',
+    emptyAllHint: '申請が提出されると、ここに表示されます。',
   },
   notice: {
     event: 'イベント',

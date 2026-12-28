@@ -10,6 +10,8 @@ const centerEsES: LocaleResource<typeof center> = {
     markRead: 'Marcar como leído',
     markUnread: 'Marcar como no leído',
     round: 'Envío {{seq}}',
+    unreadHint:
+      'Esta copia no está leída. Abrirla no la marca como leída; use el botón de arriba al terminar.',
   },
   tabs: {
     pending: 'Pendientes de mí',
@@ -30,6 +32,8 @@ const centerEsES: LocaleResource<typeof center> = {
     searchApprovals: 'Filtrar aprobaciones',
     selectedApproval: 'Aprobación seleccionada',
     clear: 'Borrar filtros',
+    searchIn: 'Buscar en {{name}}',
+    clearSearch: 'Borrar búsqueda',
   },
   emptyHint: {
     pending: 'Las solicitudes aparecerán aquí cuando te lleguen.',
@@ -45,10 +49,49 @@ const centerEsES: LocaleResource<typeof center> = {
     inProgress: 'En curso',
     finished: 'Concluidas',
     draft: 'Borradores',
+    all: 'Todas',
+    returned: 'Devueltas',
+  },
+  count: {
+    withAlert: '{{alert}} requieren atención, {{count}} activas',
+    active: '{{count}} activas',
+  },
+  resultTabs: {
+    approved: 'Aprobadas',
+    rejected: 'Rechazadas',
+    returned: 'Devueltas',
+  },
+  batch: {
+    enter: 'Por lotes',
+    exit: 'Salir del lote',
+    selectAll: 'Seleccionar las disponibles ({{count}})',
+    selected: '{{count}} seleccionadas',
+    clear: 'Limpiar',
+    approve: 'Aprobar ({{count}})',
+    return: 'Devolver ({{count}})',
+    reject: 'Rechazar ({{count}})',
+    confirm: {
+      approve: '¿Aprobar las aprobaciones seleccionadas ({{count}})?',
+      return: '¿Devolver las aprobaciones seleccionadas ({{count}})?',
+      reject: '¿Rechazar las aprobaciones seleccionadas ({{count}})?',
+    },
+    hint: {
+      approve: 'Cada aprobación pasa a su siguiente paso.',
+      return: 'Cada aprobación vuelve a su solicitante para que la corrija.',
+      reject:
+        'Al rechazar, cada aprobación termina. Para pedir cambios, devuélvala.',
+    },
+    skipped: 'Se omiten porque su paso no lo permite: {{count}}.',
+    opinion: 'Comentario para todas',
+    opinionRequired: 'Obligatorio; se añade a cada aprobación',
+    opinionOptional: 'Opcional; se añade a cada aprobación',
+    progress: '{{done}} de {{count}}',
+    done: '{{action}}: {{count}} completadas',
+    needsDocument:
+      'Abra esta aprobación para gestionarla: su paso pide datos u ofrece otras opciones.',
   },
   list: {
     toSubmit: 'Por enviar',
-    toRevise: 'Por corregir',
     view: 'Ver',
     unread: 'No leída',
     loadMore: 'Cargar más',
@@ -64,6 +107,15 @@ const centerEsES: LocaleResource<typeof center> = {
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada',
+    field: '{{label}}: {{value}}',
+    actingFor: 'por {{name}}',
+    label: 'Lista de aprobaciones',
+    total: 'Total: {{count}}',
+    loadMoreCount: 'Cargar más (quedan {{count}})',
+    switch: 'Cambiar de aprobación',
+    shownOf: 'Mostrando {{shown}} de {{total}}',
+    shown: 'Mostrando {{shown}}',
+    showAll: 'Mostrar todas',
   },
   start: {
     action: 'Iniciar una aprobación',
@@ -73,6 +125,9 @@ const centerEsES: LocaleResource<typeof center> = {
     emptyAdmin: 'Crea una en la administración de aprobaciones.',
     toAdmin: 'Ir a la administración de aprobaciones',
     uncategorized: 'Otros',
+    hint: 'Aprobaciones que puede iniciar: {{count}}. Elija una para rellenar su formulario.',
+    categories: 'Categorías',
+    back: 'Volver a elegir aprobación',
   },
   form: {
     reviewCurrent:
@@ -119,6 +174,8 @@ const centerEsES: LocaleResource<typeof center> = {
     noFields: 'No hay nada que rellenar aquí.',
     dropped:
       'La aprobación ha cambiado. No se enviarán estos campos: {{fields}}',
+    title: 'Rellenar el formulario',
+    hint: 'Al enviarla, aparecerá entre las que ha iniciado y pasará al primer paso.',
   },
   leave: {
     title: '¿Salir de esta página?',
@@ -128,10 +185,12 @@ const centerEsES: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'Se determina al llegar a este paso',
-    title: 'Flujo de aprobación',
-    titleCount_one: 'Flujo de aprobación ({{count}} paso)',
-    titleCount_many: 'Flujo de aprobación ({{count}} pasos)',
-    titleCount_other: 'Flujo de aprobación ({{count}} pasos)',
+    title: 'Flujo de aprobación previsto',
+    hint: 'Pasos en este orden: {{count}}',
+    filling: 'Rellenando el formulario',
+    titleCount_one: 'Flujo de aprobación previsto ({{count}} paso)',
+    titleCount_many: 'Flujo de aprobación previsto ({{count}} pasos)',
+    titleCount_other: 'Flujo de aprobación previsto ({{count}} pasos)',
     failed: 'No se pudo calcular el flujo de aprobación previsto.',
     empty: 'Rellena el formulario para ver a las personas asignadas previstas.',
     stale: 'No se pudo actualizar el flujo; se muestra el resultado anterior.',
@@ -282,6 +341,14 @@ const centerEsES: LocaleResource<typeof center> = {
     send: 'Enviar',
     more: 'Más',
     nextItem: 'Siguiente',
+    none: 'Seleccione una aprobación para verla aquí',
+    backToList: 'Volver a la lista',
+    print: 'Imprimir',
+    sides: {
+      progress: 'Progreso',
+      activity: 'Actividad',
+      info: 'Datos',
+    },
   },
   withdraw: {
     never: 'Esta solicitud no se puede retirar',
@@ -297,6 +364,7 @@ const centerEsES: LocaleResource<typeof center> = {
     record: 'Registro de negocio',
     submitted: 'Enviada',
     ended: 'Concluida',
+    status: 'Estado',
   },
   done: 'Hecho: {{action}}',
   op: {

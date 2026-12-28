@@ -21,11 +21,7 @@ const messages = {
       store: 'Saved here',
     },
     columns: {
-      actions: 'Actions',
       source: 'Source',
-      method: 'Method',
-      config: 'Configuration',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} day',
@@ -38,21 +34,8 @@ const messages = {
       seconds_other: '{{count}} seconds',
     },
     tabs: {
-      methods: 'Sign-in methods',
-      registration: 'Registration',
-      password: 'Password & recovery',
+      authenticators: 'Authenticators',
       session: 'Sessions & security',
-    },
-    issues: {
-      title_one: '{{count}} item needs attention',
-      title_other: '{{count}} items need attention',
-      passwordResetUnavailable:
-        'Password recovery is off: people who forget their password must ask an administrator to reset it.',
-      publicOriginMissing:
-        'app.publicOrigin is not set: links in emails and third-party sign-in callback URLs cannot be built.',
-      registrationFeedback:
-        'Registering with an email that already has an account gives the person no guidance. Turn on sign-in after registration, email verification or an existing-user notice.',
-      view: 'View',
     },
     status: {
       enabled: 'On',
@@ -62,14 +45,8 @@ const messages = {
       notConfigured: 'Not configured',
     },
     methods: {
-      details: 'Details',
-      howToEnable: 'How to enable',
       missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
-      noteMigration:
-        'Methods that need new tables (two-factor authentication, passkeys) need a database migration.',
-      noteUsers:
-        'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
         title: 'Password',
         descriptionEmail: 'Email and a password',
@@ -102,17 +79,6 @@ const messages = {
         description: 'Sign in with a fingerprint, face or security key',
       },
     },
-    signInPage: {
-      title: 'Sign-in page contents',
-      password: 'Email or username and password',
-      signUp: 'No account? Register',
-      forgotPassword: 'Forgot password',
-      providers: 'Sign in with {{names}}',
-      noProviders: 'Third-party sign-in buttons',
-      noButton: 'configured, no button on the sign-in page',
-      notRendered: 'enabled, but your sign-in page doesn’t show it',
-      hidden: 'not shown',
-    },
     registration: {
       title: 'Self-registration',
       selfSignUp: 'People can register themselves',
@@ -129,17 +95,11 @@ const messages = {
       inviteEmail: 'Invitation emails',
     },
     password: {
-      title: 'Password rules',
-      username: 'Username',
-      usernameValue:
-        '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
       minLength: 'Minimum length',
       maxLength: 'Maximum length',
       characters: 'characters',
     },
     reset: {
-      title: 'Forgot password (recovery by email)',
-      off: 'Off',
       enabled: 'Recover by email',
       senderMailer: 'Uses the mailer {{name}}',
       senderInline: 'Uses auth.email ({{provider}})',
@@ -147,7 +107,7 @@ const messages = {
       sender_custom: 'The application’s own callback',
       sender_none: 'No mail sender is configured',
       publicOrigin: 'Public address of the application',
-      publicOriginMissing: 'not set, so reset links cannot be built',
+      publicOriginMissing: 'Not set, so reset links cannot be built',
       customLabel: 'Reset emails',
       mailer: 'Mailer',
       mailerDefault: 'Default mailer ({{name}})',
@@ -172,13 +132,13 @@ const messages = {
       signingKeys: 'Signing keys',
       keys_authSecret: 'A single auth.secret, without versions',
       keys_authSecrets_one:
-        'Set in auth.secrets · current v{{version}}, {{count}} older version kept',
+        'Set in auth.secrets, current v{{version}}, {{count}} older version kept',
       keys_authSecrets_other:
-        'Set in auth.secrets · current v{{version}}, {{count}} older versions kept',
+        'Set in auth.secrets, current v{{version}}, {{count}} older versions kept',
       keys_secretsKeys_one:
-        'Derived from secrets.keys · current v{{version}}, {{count}} older version kept',
+        'Derived from secrets.keys, current v{{version}}, {{count}} older version kept',
       keys_secretsKeys_other:
-        'Derived from secrets.keys · current v{{version}}, {{count}} older versions kept',
+        'Derived from secrets.keys, current v{{version}}, {{count}} older versions kept',
       oauthTokens: 'Third-party tokens',
       encrypted: 'Stored encrypted',
       notEncrypted: 'Stored unencrypted',
@@ -210,7 +170,7 @@ const messages = {
       discardDescription:
         'Your changes have not been saved. If you continue, they are lost.',
       keepEditing: 'Keep editing',
-      readOnlyFrom: 'Can’t be changed here · set by',
+      readOnlyFrom: 'Can’t be changed here, set by',
       unit: 'Unit',
       units: {
         seconds: 'seconds',
@@ -243,6 +203,7 @@ const messages = {
           'A setting you changed is fixed by the deployment and can’t be changed here.',
         forbidden: 'You don’t have permission to change these settings.',
         failed: 'Could not save the settings. Try again.',
+        partial: 'Only some of the changes were saved.',
       },
     },
   },
@@ -254,15 +215,6 @@ const messages = {
       'app.publicOrigin is not set, so the prompt uses the address you are browsing ({{origin}}). Confirm it is the public address.',
     notes: 'Notes',
     after: 'After deploying',
-    twoFactor: {
-      title: 'Turn on two-factor authentication',
-      description:
-        'Once it is on, people set up an authenticator app in Account and security, and after their password they enter a 6-digit code. It takes a code change, a database migration and a redeployment: give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). This page saves nothing.',
-      note1:
-        'Nobody is forced to use it: each person sets it up for themselves in Account and security.',
-      after:
-        'Under Sign-in methods the row shows On, and Account and security shows a Two-factor authentication section.',
-    },
     passkey: {
       title: 'Turn on passkeys',
       description:
@@ -272,7 +224,7 @@ const messages = {
       note2:
         'Changing the domain after deployment invalidates every passkey already added.',
       after:
-        'Under Sign-in methods the row shows On, the sign-in page offers “Sign in with a passkey”, and Account and security shows a Passkeys section.',
+        'The sign-in page offers “Sign in with a passkey”, and Account and security shows a Passkeys section.',
     },
   },
   prompt: {
@@ -344,19 +296,6 @@ const messages = {
     },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
-    twoFactor: {
-      intro:
-        'Turn on two-factor authentication in this NocoBase application (the official Better Auth plugin twoFactor).',
-      add: 'In server/config/auth.ts, add twoFactor({ issuer: {{appName}} }) from better-auth/plugins to the plugins, and in client/config/auth.ts add twoFactorClient() from better-auth/client/plugins, keeping the plugins already there.',
-      migration:
-        'Add a migration in database/main/migrations/ that follows the twoFactor schema of the installed better-auth version (the Skill has the one for 1.7.21): create the twoFactor table and add twoFactorEnabled to user, with a down. Do not run better-auth’s own migrate or schema generation.',
-      account:
-        'Add a Two-factor authentication section to Account and security (extend the page or replace it with authentication({ accountSecurityComponentLoader })): people turn it on with their password, scan the code with an authenticator app, verify it, keep their backup codes and turn it off again. It stays optional for everyone.',
-      signIn:
-        'On the sign-in page, when sign-in answers twoFactorRedirect, ask for the code and finish with twoFactor.verifyTotp, or twoFactor.verifyBackupCode for a backup code.',
-      tests:
-        'Confirm Account and security shows the Two-factor authentication section. Add a migration test and a sign-in flow test, and run lint, typecheck, test and build.',
-    },
     passkey: {
       intro:
         'Turn on passkeys in this NocoBase application (the official Better Auth plugin passkey, from the @better-auth/passkey package).',
@@ -406,24 +345,20 @@ const messages = {
       'Updates with the choices above; edit it before copying if needed.',
     deploy: '4. Deploy',
     deployDescription:
-      'Set {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET in the deployment and redeploy. Under Sign-in methods the row shows On, and the sign-in page shows “Sign in with {{name}}”.',
+      'Set {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET in the deployment and redeploy. Under Authenticators it is on, and the sign-in page shows “Sign in with {{name}}”.',
     back: 'Back',
   },
 
   authenticatorUi: {
     listFailed: 'Could not load the authenticators.',
     loadFailed: 'This part of the page could not be loaded.',
-    edit: 'Edit',
-    editNamed: 'Edit {{name}}',
-    view: 'View',
-    viewNamed: 'View {{name}}',
-    close: 'Close',
     copy: 'Copy {{name}}',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
     columns: {
       name: 'Name',
       type: 'Type',
+      config: 'Configured in {{path}}',
     },
     signIn: {
       failed: 'Could not sign in. Please try again.',
@@ -435,13 +370,9 @@ const messages = {
     },
     form: {
       addTitle: 'Add an authenticator',
-      editTitle: 'Edit {{name}}',
       addDescription: 'It is used as soon as it is saved, without a restart.',
       nameHint:
         'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
-      enabled: 'Turned on',
-      usernameHint:
-        'When off, people can only sign in with their email and password.',
       callbackUrl: 'Callback URL',
       callbackHint: 'Register this address with the identity provider.',
       locked: 'The deployment sets this, so it cannot be changed here.',
@@ -458,13 +389,9 @@ const messages = {
         name: 'Use up to 32 lowercase letters, digits and hyphens, starting with a letter.',
         nameTaken: 'This name is taken.',
       },
-    },
-    restore: {
-      title: 'Restore {{name}}?',
-      description:
-        'The settings saved here are removed, and those of the deployment are used again.',
-      action: 'Restore the deployed settings',
-      done: '{{name}} was restored',
+      added: '{{name}} was added',
+      create: 'Add and turn on',
+      advanced: 'Advanced settings',
     },
     identityChange: {
       title: 'Change how accounts are recognized?',
@@ -472,6 +399,71 @@ const messages = {
         'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
       action: 'Change anyway',
     },
+    actionsFor: 'Actions for {{name}}',
+    use: 'Use {{name}}',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    turnedOn: '{{name}} is on',
+    turnedOff: '{{name}} is off',
+    toggleFailed: 'Could not change {{name}}. Please try again.',
+    linkedAccounts: 'Linked accounts',
+    usedByLabel: 'Used by',
+    usedBy: 'Used by {{names}}',
+    inCode:
+      'The application’s code configures this in {{path}}, so it is only shown here.',
+    notOnPage: 'This is on, but your sign-in page doesn’t show it.',
+    openSettings: 'Open settings',
+    password: {
+      title: 'Email & password',
+      rules: 'Sign-in & password',
+      registration: 'Registration & invitations',
+      recovery: 'Password recovery',
+      off: 'Nobody can sign in, register or recover an account with a password. Passwords, usernames and these settings are kept.',
+      username: 'Sign-in with a username',
+      usernameHint:
+        'When off, people can only sign in with their email and password.',
+    },
+    commandLine: {
+      bearer: 'Bearer token access',
+      bearerHint:
+        'Command-line tools call the API with this token after signing in.',
+    },
+    apiKeys: {
+      description:
+        'Keys are created and revoked on the API keys page. While this is off, existing keys are kept but not accepted.',
+      manage: 'Manage API keys',
+    },
+    twoFactor: {
+      description:
+        'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in {{link}}.',
+    },
+    activation: {
+      title: 'Activate {{name}}',
+      hint: 'Give this line to your development agent. Once the application is redeployed, this type can be added here.',
+    },
+    remove: {
+      title: 'Delete {{name}}?',
+      description:
+        'People can no longer sign in with it from now on, and its settings are deleted.',
+      linked:
+        'People can no longer sign in with it from now on, and its settings are deleted. Linked accounts: {{total}}.',
+      action: 'Delete',
+      done: '{{name}} was deleted',
+      failed: 'Could not delete {{name}}. Please try again.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Two-factor authentication',
+    description: 'Enter the six-digit code from your authenticator app.',
+    code: 'Verification code',
+    backupDescription:
+      'Enter one of the backup codes you saved. Each works once.',
+    backupCode: 'Backup code',
+    trust: 'Trust this device for {{duration}}',
+    submit: 'Verify',
+    useBackup: 'Use a backup code',
+    useApp: 'Use the authenticator app',
+    back: 'Back to sign-in',
   },
   account: {
     title: 'Account & security',
@@ -507,6 +499,42 @@ const messages = {
       revokeOthers: 'Sign out of other devices',
       revokeOthersCount_one: 'Sign out of other devices ({{count}})',
       revokeOthersCount_other: 'Sign out of other devices ({{count}})',
+    },
+    twoFactor: {
+      title: 'Two-factor authentication',
+      descriptionOn:
+        'After your password, signing in asks for a code from your authenticator app.',
+      descriptionOff:
+        'Asks for a code from an authenticator app after your password, so nobody can sign in with your password alone.',
+      noPassword:
+        'Your account has no password, so there is nothing to protect with a second step.',
+      setUp: 'Set up',
+      newCodes: 'New backup codes',
+      turnOff: 'Turn off',
+      setUpTitle: 'Set up two-factor authentication',
+      setUpDescription:
+        'You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password. Enter your password to start.',
+      continue: 'Continue',
+      scan: 'Scan the QR code with your authenticator app, then enter the code it shows.',
+      qrCode: 'QR code for your authenticator app',
+      keyHint: 'Can’t scan it? Enter this key in the app instead:',
+      key: 'Setup key',
+      code: 'Six-digit code',
+      verify: 'Verify and turn on',
+      codesTitle: 'Save your backup codes',
+      codesDescription:
+        'Without your phone, each code signs you in once. They are shown only now, so keep them somewhere safe.',
+      copyCodes: 'Copy codes',
+      done: 'I have saved them',
+      newCodesTitle: 'Create new backup codes?',
+      newCodesDescription:
+        'Your current backup codes stop working. Enter your password to continue.',
+      createCodes: 'Create new codes',
+      turnOffTitle: 'Turn off two-factor authentication?',
+      turnOffDescription:
+        'Signing in will ask for your password alone, and your backup codes stop working. Enter your password to continue.',
+      turnedOn: 'Two-factor authentication is on',
+      turnedOff: 'Two-factor authentication is off',
     },
     devices: {
       title: 'Signed-in devices',

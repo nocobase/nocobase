@@ -53,11 +53,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
-    empty: 'データはまだありません',
-    noResults: '条件に一致する結果はありません',
     forbidden: 'アクセス権限がありません',
     unauthenticated: 'セッションが切れました',
-    failed: '一覧を読み込めませんでした',
   },
   pendingFeedback: {
     longWait: '通常より時間がかかっています。このままお待ちください。',
@@ -71,6 +68,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshing: '再読み込み中',
   },
   management: {
+    noMatch: '検索や絞り込みの条件に一致するユーザーはいません。',
+    loadFailed: 'ユーザーを読み込めませんでした',
     outcomeRetryRefused:
       '保存を再試行しましたが、次の理由で受け付けられませんでした。前回の保存が完了したかどうかは、まだわかりません。ユーザー一覧で確認し、見つからない場合は「未保存として続行」を選び、フォームを編集してもう一度保存してください。',
     assignRoleRequired:

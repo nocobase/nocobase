@@ -77,13 +77,13 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-draft",
     "title": "An applicant submits a draft created on their behalf",
-    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
+    "expected": "Only the applicant sees the draft under Drafts in Started by me, marked To submit, and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
     "permission": true
   },
   {
     "key": "approvals.plugin-draft-removal",
     "title": "An applicant checks pending work after an administrator deletes an approval with a plugin draft",
-    "expected": "The draft disappears from Waiting for me and no longer counts toward the badge."
+    "expected": "The draft disappears from Drafts in Started by me and no longer counts toward the badge."
   },
   {
     "key": "approvals.plugin-start",
@@ -93,13 +93,18 @@ function: Community approval plugin steps
   },
   {
     "key": "approvals.plugin-to-submit",
-    "title": "An applicant opens Waiting for me with a draft a plugin started and a returned request",
-    "expected": "The draft appears under To submit and the returned request under To revise, each with its own status."
+    "title": "An applicant tells a draft a plugin started from their own drafts and returned requests",
+    "expected": "The draft a plugin started appears only under Drafts in Started by me, marked To submit in a warning color, beside the applicant's own drafts marked Draft; the returned request appears only under Returned. The Drafts tab gives the drafts to submit in red before all drafts in gray, such as 1/3, or one number when there is only one kind, and matches the list for a single approval too. Returned gives only the returned requests, in red. The draft to submit and the returned request both count in the Approval center's badge and in the red number of Started by me; the applicant's own drafts do not."
+  },
+  {
+    "key": "approvals.plugin-draft-save",
+    "title": "An applicant saves a draft a plugin started to finish it later",
+    "expected": "The link in the notification opens the draft's form directly. After saving, the applicant is on Drafts in Started by me with the draft still marked To submit and the entered values kept."
   },
   {
     "key": "approvals.plugin-discard",
     "title": "An applicant discards a draft a plugin started",
-    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Waiting for me and the draft is no longer there."
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Drafts in Started by me and the draft is no longer there. On a wide window the next item in the list opens in its place."
   },
   {
     "key": "approvals.draft-cleared-value",
@@ -120,6 +125,46 @@ function: Community approval plugin steps
     "key": "approvals.plugin-returned-by",
     "title": "An applicant opens a request a plugin step returned after an approver had returned it to an earlier step",
     "expected": "The banner names the plugin step and its reason, not the approver or the approver's comment."
+  },
+  {
+    "key": "approvals.plugin-people",
+    "title": "An administrator assigns people to a plugin step",
+    "expected": "The node list includes the plugin step and still shows it when filtered to Missing people. After people are chosen and saved, the step names them, also after reopening the version. Someone who may view the flow but not configure it sees the same people and cannot change them.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-people-missing",
+    "title": "An administrator enables an imported version whose plugin step has nobody assigned",
+    "expected": "The version stays inactive and names the plugin step that needs people. It can be enabled once people are assigned to that step."
+  },
+  {
+    "key": "approvals.plugin-reason",
+    "title": "A participant reads why a plugin step ended a request",
+    "expected": "The plugin step in Activity and the applicant's notification give the reason in the reader's own language. A reader who may not know the reason sees that the request ended and no reason from the plugin.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-return-reason",
+    "title": "An applicant opens a request a plugin step sent back with a comment only some people may read",
+    "expected": "The banner above the form gives the comment to an applicant who may read it. For an applicant who may not, the banner says that the request was returned and shows no comment.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-terminate-notice",
+    "title": "An applicant is notified that a plugin terminated their request, with a notification text that includes the reason",
+    "expected": "The notification gives the reason in the applicant's language. When the plugin withholds the reason from the applicant, the text leaves it empty and never shows the recorded one.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-earlier-rounds",
+    "title": "An applicant looks back at a plugin step after resubmitting a returned request",
+    "expected": "Activity keeps an entry for the plugin step in every round, each with the details of its own run."
+  },
+  {
+    "key": "approvals.plugin-queue",
+    "title": "An administrator works through a queue a plugin adds to Approval administration",
+    "expected": "Items offers the plugin's queue with a badge for the number of requests waiting in it. Choosing it lists those requests and opens the selected one. People who may not manage approvals see neither the queue nor its number.",
+    "permission": true
   }
 ]
 ```

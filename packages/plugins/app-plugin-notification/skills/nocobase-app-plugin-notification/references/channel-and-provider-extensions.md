@@ -19,6 +19,7 @@ Implement `ChannelInstance` in a class, and register the class once with `regist
 | `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                                |
 | Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                       |
 | Static `fields`                 | Optional settings an administrator fills in on the settings page, one input each. See below for a list of choices.                                     |
+| Static `describeError(error)`   | Optional cause and fix of a failed delivery, from its `code` and `category` alone. See below.                                                          |
 | `diagnose()`                    | Optional configuration problems, `{ message, blocksTest?, link? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
 | `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                                |
 
@@ -36,6 +37,19 @@ A `select` field lists fixed `options`, or the entry names of another configurat
 ```
 
 A problem's `link` leads to what fixes it, where `{{link}}` stands in the message: a tab of the notification settings page (`{ text, tab, field? }`) or another page of the application (`{ text, path: '/settings/authentication' }`). A path to another site is shown as text.
+
+`describeError({ code, category })` turns the stable codes `send()` returns into what an administrator reads in the delivery log, the delivery details and the result of a test send: `summary`, the precise cause in one short sentence without a final period, `action`, the steps that fix it, and optionally `link`, the page of this application where it is fixed (`{ text, path: '/settings/notifications' }`). Give translation descriptors (`{ ns, key, defaultValue }`) rather than strings, because the texts are resolved in the reader's language each time a delivery is shown and nothing is stored, so deliveries that failed earlier are explained too. Match `code` first and fall back to `category`; return `undefined` for anything else, and the page shows the general text of the category. The method never receives the provider's message, and codes the notification service sets itself (`LEASE_EXPIRED`, `PROVIDER_TIMEOUT`, `PROVIDER_UNAVAILABLE`) are not passed.
+
+```ts
+static describeError({ code }: ChannelErrorInput): ChannelErrorGuidance | undefined {
+  if (code !== 'KEY_REVOKED') return undefined;
+  return {
+    summary: { ns: NAMESPACE, key: 'errors.keyRevoked.summary', defaultValue: 'The API key was revoked' },
+    action: { ns: NAMESPACE, key: 'errors.keyRevoked.action', defaultValue: 'Create a new key and enter it in the channel.' },
+    link: { text: { ns: NAMESPACE, key: 'errors.channelsLink', defaultValue: 'Notification channels' }, path: '/settings/notifications' },
+  };
+}
+```
 
 The context has exactly these members:
 

@@ -1,6 +1,10 @@
 import type { NotificationTarget } from '@nocobase/app-plugin-notification/client';
 import type { ApiClient } from '@nocobase/app-client';
 
+import { MESSAGES_PATH } from './unread-count.js';
+
+export { fetchUnreadCount } from './unread-count.js';
+
 export type InboxMutationAction = 'read' | 'unread' | 'delete';
 
 export interface InboxItem {
@@ -36,8 +40,6 @@ export interface InboxListResponse {
   readonly nextPageToken?: string;
 }
 
-const MESSAGES_PATH = 'notificationInApp/messages';
-
 export async function fetchInbox(
   client: ApiClient,
   filters: InboxFilters,
@@ -63,19 +65,6 @@ export async function fetchInbox(
     };
   }
   throw new Error('Inbox returned an invalid response.');
-}
-
-export async function fetchUnreadCount(
-  client: ApiClient,
-  signal?: AbortSignal,
-): Promise<number> {
-  const response = await client.request<{
-    readonly data: { readonly count: number };
-  }>({
-    path: `${MESSAGES_PATH}/unreadCount`,
-    signal,
-  });
-  return response.data.count;
 }
 
 /** Unread items per category key; items sent without a category are counted under `undefined`. */

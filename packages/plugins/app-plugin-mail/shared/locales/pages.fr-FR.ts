@@ -25,22 +25,26 @@ const pagesFrFR: MailPagesResource = {
         'Messages synchronisés des membres, hors brouillons non envoyés.',
       actions: {
         view: 'Afficher',
-        process:
-          'Traiter (marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API)',
+        process: 'Traiter',
+        processDescription:
+          'Marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API',
       },
     },
     settings: {
       title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
-        manage:
-          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+        manage: 'Gérer',
+        manageDescription:
+          'Relancer et annuler les synchronisations et envois des membres',
       },
     },
     configuration: {
       title: 'Configuration des boîtes mail',
       actions: {
-        manage: "Modifier les fournisseurs et les paramètres d'exécution",
+        manage: 'Modifier les paramètres',
+        manageDescription:
+          "Modifier les fournisseurs et les paramètres d'exécution",
       },
     },
   },
@@ -73,6 +77,12 @@ const pagesFrFR: MailPagesResource = {
     activity: {
       sends: 'Envois',
       syncs: 'Synchronisations',
+      emptySends: 'Aucun envoi pour le moment',
+      emptySendsHint:
+        'Les messages envoyés depuis cette application apparaissent ici avec leur résultat.',
+      emptySyncs: 'Aucune synchronisation pour le moment',
+      emptySyncsHint:
+        'Chaque synchronisation de vos comptes apparaît ici avec son résultat.',
     },
     logs: {
       started: 'Début',
@@ -153,7 +163,7 @@ const pagesFrFR: MailPagesResource = {
       memberAccount: 'Membre · compte',
       counterpart: 'Avec',
       selectAll: 'Tout sélectionner sur cette page',
-      empty: 'Aucun courrier synchronisé ne correspond.',
+      empty: 'Aucun courrier synchronisé ne correspond',
       readOnly: "Lecture seule. L'ouvrir ne le marque pas comme lu.",
       applied: '{{succeeded}} mis à jour, {{failed}} en échec.',
       actions: {
@@ -268,7 +278,6 @@ const pagesFrFR: MailPagesResource = {
         search: 'Rechercher un fournisseur',
         allTypes: 'Tous les types',
         allStatuses: 'Tous les états',
-        noMatches: 'Aucun fournisseur ne correspond à ces filtres.',
         actionsFor: 'Actions pour {{name}}',
         edit: 'Modifier',
         enable: 'Activer',
@@ -295,6 +304,8 @@ const pagesFrFR: MailPagesResource = {
           "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
         inUseDescription_other:
           "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
+        emptyHint:
+          'Les membres pourront connecter leur boîte mail dès qu’un fournisseur sera ajouté.',
       },
       provider: {
         title: 'Configuration du fournisseur',
@@ -410,15 +421,16 @@ const pagesFrFR: MailPagesResource = {
         status: 'État',
         showRuns: 'Journaux de synchronisation',
         showRunsOf: 'Journaux de synchronisation de {{address}}',
-        noMatches: 'Aucun compte ne correspond à ces filtres.',
-        empty: "Aucun membre n'a encore connecté de compte.",
+        empty: "Aucun membre n'a encore connecté de compte",
         note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Boîtes mail › Paramètres de messagerie.',
+        emptyHint:
+          'Les comptes apparaissent ici dès que les membres connectent leur boîte mail.',
       },
       logs: {
         accountFilter: 'Compte : {{address}}',
         removeAccountFilter: 'Retirer le filtre de compte',
         asOf: 'Au {{time}} ; inchangé en changeant de page',
-        empty: 'Aucun enregistrement sur cette période.',
+        empty: 'Aucun enregistrement sur cette période',
         keep: 'Retour',
         retrySyncTitle: 'Relancer cette synchronisation ?',
         retrySyncDescription:
@@ -441,6 +453,8 @@ const pagesFrFR: MailPagesResource = {
           "Le message n'est pas envoyé. Le membre le retrouve toujours dans son historique d'envoi.",
         cancelSend: "Annuler l'envoi",
         cancelSendDone: 'Envoi annulé.',
+        emptyHint:
+          'Choisissez une période plus longue pour voir les enregistrements antérieurs.',
       },
       runtime: {
         groups: {

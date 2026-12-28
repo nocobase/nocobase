@@ -8,7 +8,7 @@ const frFR: SchedulerResource = {
     title: 'Planifications',
     description:
       'Surveiller et piloter les tâches métier et de maintenance système enregistrées auprès de @nocobase/jobs.',
-    loadFailed: 'Impossible de charger les planifications.',
+    loadFailed: 'Impossible de charger les planifications',
     loading: 'Chargement…',
     retry: 'Réessayer',
     reset: 'Réinitialiser',
@@ -73,7 +73,7 @@ const frFR: SchedulerResource = {
       last: 'Dernière exécution',
       actions: 'Actions',
     },
-    noMatch: 'Aucune tâche ne correspond à ces filtres.',
+    noMatch: 'Aucune tâche ne correspond à ces filtres',
     neverRan: 'Jamais exécutée',
     readOnly: {
       active: 'Lecture seule · Active',
@@ -135,7 +135,7 @@ const frFR: SchedulerResource = {
   },
   detail: {
     back: 'Retour aux tâches',
-    notFound: 'Impossible de charger cette tâche.',
+    notFound: 'Impossible de charger cette tâche',
     readOnly: 'Lecture seule',
     running: 'En cours d’exécution',
     inactive:
@@ -162,7 +162,6 @@ const frFR: SchedulerResource = {
     runs: 'Exécutions de cette tâche',
     runsHint:
       'Ouvrez une exécution pour voir sa chronologie et son résumé expurgé.',
-    noRuns: 'Aucune exécution ne correspond à ces filtres.',
   },
   runs: {
     task: 'Tâche',
@@ -190,10 +189,16 @@ const frFR: SchedulerResource = {
     },
     details: 'Détails',
     detailsOf: 'Détails de l’exécution de {{title}} à {{time}}',
-    noRuns: 'Aucune exécution ne correspond à ces filtres.',
+    noRuns: 'Aucune exécution ne correspond à ces filtres',
     kept_one: 'L’historique est conservé {{count}} jour',
     kept_other: 'L’historique est conservé {{count}} jours',
     kept_many: 'L’historique est conservé {{count}} jours',
+    loadFailed: 'Impossible de charger les exécutions',
+    empty: 'Aucune exécution pour l’instant',
+    emptyHint: 'Chaque exécution apparaît ici avec son résultat.',
+    emptyInRange: 'Aucune exécution sur cette période',
+    emptyInRangeHint:
+      'Choisissez une période plus longue pour voir les exécutions antérieures.',
   },
   trigger: {
     scheduled: 'Planifiée',

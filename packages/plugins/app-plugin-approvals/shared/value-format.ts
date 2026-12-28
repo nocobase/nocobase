@@ -1,22 +1,40 @@
 type Translate = (key: string) => string;
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/** `MM-DD HH:mm` this year, `YYYY-MM-DD HH:mm` otherwise; the full local time is the title. */
+/**
+ * A time in the reader's language, as the task center shows it: `Dec 23, 08:49 AM` this year, with the year otherwise;
+ * the title holds the full date and time. Without a `locale` it follows the browser's (or the server's) own.
+ */
 export function formatTime(
   value: string | null | undefined,
+  locale?: string,
   now: Date = new Date(),
 ): { text: string; title: string } {
   if (!value) return { text: '', title: '' };
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return { text: value, title: value };
-  const day = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  const text =
-    date.getFullYear() === now.getFullYear()
-      ? `${day} ${time}`
-      : `${date.getFullYear()}-${day} ${time}`;
-  return { text, title: date.toLocaleString() };
+  const text = new Intl.DateTimeFormat(locale, {
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+  const title = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  }).format(date);
+  return { text, title };
+}
+
+/** A calendar day in the reader's language; it belongs to no time zone, so it never moves to another day. */
+function formatDay(value: string, locale?: string): string {
+  const day = value.slice(0, 10);
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 /** A field value as read-only text. */
@@ -52,11 +70,15 @@ function groupDecimal(text: string): string {
   return `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${fraction}`;
 }
 
-/** A field's value as read-only text by its type: grouped numbers and local times; everything else as `formatValue`. */
+/**
+ * A field's value as read-only text by its type: grouped numbers, and dates and times in `locale`; everything else as
+ * `formatValue`.
+ */
 export function formatFieldValue(
   t: Translate,
   type: string,
   value: unknown,
+  locale?: string,
 ): string {
   if (NUMERIC.has(type)) {
     if (typeof value === 'number' && Number.isFinite(value))
@@ -64,13 +86,15 @@ export function formatFieldValue(
     if (typeof value === 'string') return groupDecimal(value);
   }
   if (
-    (type === 'datetime' || type === 'timestamp') &&
+    // A local date and time carries no zone, so it reads as the same wall clock everywhere.
+    ['datetime', 'timestamp', 'localDatetime'].includes(type) &&
     typeof value === 'string'
   ) {
-    const text = formatTime(value).text;
+    const text = formatTime(value, locale).text;
     if (text) return text;
   }
-  if (type === 'date' && typeof value === 'string') return value.slice(0, 10);
+  if (type === 'date' && typeof value === 'string')
+    return formatDay(value, locale);
   return formatValue(t, value);
 }
 
@@ -127,6 +151,7 @@ export function formatShownValue(
     readonly options?: { readonly labels?: Readonly<Record<string, string>> };
   },
   value: unknown,
+  locale?: string,
 ): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') {
@@ -166,5 +191,5 @@ export function formatShownValue(
       return field.unit ? `${shown} ${field.unit}` : shown;
     }
   }
-  return formatFieldValue(t, field.interface, value);
+  return formatFieldValue(t, field.interface, value, locale);
 }

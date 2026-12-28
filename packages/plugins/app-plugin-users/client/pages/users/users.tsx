@@ -127,7 +127,7 @@ export default function UsersPage(): ReactElement {
           description={t('management.usersDescription')}
           actions={
             <>
-              {invitations.canInvite ? (
+              {invitations.canInvite && list.loaded ? (
                 <InviteUsersButton
                   invitations={invitations}
                   options={list.optionsRequest}

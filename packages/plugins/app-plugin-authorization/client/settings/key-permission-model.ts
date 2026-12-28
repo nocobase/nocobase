@@ -290,7 +290,9 @@ export function quickKeyGrants(
   if (mode === 'clear')
     return applyQuickSetMany(objects, grants, objects, 'none').grants;
   if (mode === 'everything')
-    return applyQuickSetMany(objects, grants, objects, 'all').grants;
+    return applyQuickSetMany(objects, grants, objects, 'all', {
+      excludeRisky: true,
+    }).grants;
   const cleared = applyQuickSetMany(objects, grants, objects, 'none').grants;
   return applyQuickSetMany(
     objects,
@@ -300,6 +302,7 @@ export function quickKeyGrants(
       return view && !view.risk && !view.managed;
     }),
     'view',
+    { excludeRisky: true },
   ).grants;
 }
 

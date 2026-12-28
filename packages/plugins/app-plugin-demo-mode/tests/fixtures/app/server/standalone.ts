@@ -13,19 +13,20 @@ import {
 } from '@nocobase/app-server/runtime';
 
 import { createApp } from './app.js';
-import appRuntime from './runtime.js';
+import appRuntime, { schedulerRuntime } from './runtime.js';
 
-async function createServer(scope: AppScope): Promise<Application> {
-  const runtime = await resolveAppRuntime(appRuntime, scope);
-  return startApplicationInScope(scope, createApp(runtime));
+function serverFor(
+  runtimeDefinition: typeof appRuntime,
+): (options?: StandaloneServerOptions) => Promise<StandaloneServer> {
+  return defineStandaloneServer({
+    rootDir: path.resolve(import.meta.dirname, '..'),
+    appRuntime: runtimeDefinition,
+    async createServer(scope: AppScope): Promise<Application> {
+      const runtime = await resolveAppRuntime(runtimeDefinition, scope);
+      return startApplicationInScope(scope, createApp(runtime));
+    },
+  }).create;
 }
 
-const standalone = defineStandaloneServer({
-  rootDir: path.resolve(import.meta.dirname, '..'),
-  appRuntime,
-  createServer,
-});
-
-export const createStandaloneServer: (
-  options?: StandaloneServerOptions,
-) => Promise<StandaloneServer> = standalone.create;
+export const createStandaloneServer = serverFor(appRuntime);
+export const createSchedulerServer = serverFor(schedulerRuntime);

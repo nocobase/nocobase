@@ -35,7 +35,7 @@ const agentsPersonalClearRunnerQuota: AppApiRouteContribution<AppPluginApplicati
         operationId: 'agentsPersonalClearRunnerQuota',
         ...cliRoute(false),
         description:
-          'Only a runner or registration token owned by the signed-in user.',
+          'Removes the selected quota mark and the usage last reported for it; without a window, every window of the target. The pause threshold stays. Only a runner owned by the signed-in user.',
         responses: {
           204: emptyResponse(),
           ...apiErrorResponses,

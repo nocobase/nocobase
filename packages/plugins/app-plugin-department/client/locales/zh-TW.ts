@@ -50,12 +50,9 @@ const zhTW: DepartmentClientResource = {
   },
   listFeedback: {
     clear: '清除篩選',
-    empty: '尚無資料',
-    failed: '清單載入失敗',
     forbidden: '無權存取',
     listChanged: '清單已變更，請重試。',
     loading: '載入中',
-    noResults: '沒有結果',
     refreshFailed: '重新整理失敗，仍顯示舊資料',
     retry: '重試',
     retrying: '正在重試…',
@@ -106,7 +103,6 @@ const zhTW: DepartmentClientResource = {
     departmentsReadOnly: '還沒有新增部門，請聯絡部門管理員新增。',
     jobTitlesHint: '先新增第一個職位，再為部門成員設定職位。',
     jobTitlesReadOnly: '還沒有新增職位，請聯絡部門管理員新增。',
-    addJobTitle: '新增職位',
   },
   tree: {
     title: '部門',
@@ -120,12 +116,12 @@ const zhTW: DepartmentClientResource = {
   search: {
     noMatchTitle: '沒有符合的部門或人員',
     noMatchHint: '目前成員範圍保持不變。',
-    clear: '清除搜尋',
     placeholder: '搜尋部門、姓名或帳號',
     departments: '部門',
     people: '人員',
     none: '沒有匹配項',
     showAll: '查看全部 {{count}} 條',
+    clear: '清除搜尋',
   },
   members: {
     listLabel: '成員',
@@ -136,8 +132,6 @@ const zhTW: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下級部門',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '顯示全部人員',
     leaderTag: '負責人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

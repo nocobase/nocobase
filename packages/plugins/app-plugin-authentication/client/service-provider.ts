@@ -1,8 +1,10 @@
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
   deviceAuthorizationClient,
+  twoFactorClient,
   usernameClient,
 } from 'better-auth/client/plugins';
+import { ShieldCheckIcon } from 'lucide-react';
 import type { ClientApplication } from '@nocobase/app-client';
 import { resolveAppUrl } from '@nocobase/app-client';
 import type {
@@ -13,12 +15,14 @@ import type {
 import { createAuthClient, type AuthConfig } from './auth-client.js';
 import {
   clientAuthenticatorPlugins,
+  createAuthenticatorPlaceholderRegistry,
   createClientAuthenticatorTypeRegistry,
   type ClientAuthenticatorEntry,
 } from './authenticators.js';
 import {
   authenticationClientSettingsToken,
   authenticationClientToken,
+  authenticatorPlaceholdersToken,
   clientAuthenticatorTypesToken,
 } from './tokens.js';
 
@@ -59,7 +63,17 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
       type: 'device-authorization',
       clientPlugin: () => deviceAuthorizationClient(),
     });
+    types.register({
+      type: 'two-factor',
+      icon: ShieldCheckIcon,
+      clientPlugin: () => twoFactorClient(),
+      accountSecurityPanel: () => import('./components/two-factor-panel.js'),
+    });
     container.instance(clientAuthenticatorTypesToken, types);
+    container.instance(
+      authenticatorPlaceholdersToken,
+      createAuthenticatorPlaceholderRegistry(),
+    );
     // Created when the first page asks for it, once every plugin has booted and registered its types.
     container.singleton(authenticationClientToken, () => {
       const { authenticators, plugins, ...config } =

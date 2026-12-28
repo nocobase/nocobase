@@ -183,3 +183,25 @@ it('summarizes the push setup without exposing keys or proxy credentials', () =>
   expect(Bound.type).toBe('web-push');
   expect(Bound.summarize()).toHaveLength(3);
 });
+
+it.each([
+  ['PUSH_SUBSCRIPTION_EXPIRED', 'recipient', 'expired', undefined],
+  ['PUSH_KEY_CHANGED', 'recipient', 'keyChanged', undefined],
+  ['PUSH_NOT_CONFIGURED', 'configuration', 'notConfigured', 'push.privateKey'],
+  ['PUSH_AUTH_REJECTED', 'authentication', 'authRejected', 'push.contact'],
+  ['PUSH_ABORTED', 'timeout', undefined, undefined],
+  // Logged before pushes had codes: a refused recipient has several causes, a network failure one.
+  [undefined, 'recipient', undefined, undefined],
+  [undefined, 'network', 'unreachable', undefined],
+] as const)(
+  'explains a failed push %s (%s) as %s, linked to the setting %s',
+  (code, category, name, field) => {
+    const guidance = WebPushChannel.describeError({ code, category });
+    expect(guidance?.summary).toEqual(
+      name && expect.objectContaining({ key: `errors.${name}.summary` }),
+    );
+    expect(guidance?.link?.path).toBe(
+      field && `/settings/notifications?tab=runtime&field=${field}`,
+    );
+  },
+);

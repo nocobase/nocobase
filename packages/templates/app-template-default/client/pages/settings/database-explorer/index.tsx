@@ -23,11 +23,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
-import { LoadingLine, Recovery, StatusLine } from './feedback.js';
+import { EmptyNotice, FailureNotice, LoadingLine } from './feedback.js';
 import { FieldsPanel, type StructureView } from './fields.js';
 import { PARAM, readTables, type TableListing } from './model.js';
 import {
   describeFailure,
+  isReading,
   useMediaQuery,
   useRead,
   useReportReading,
@@ -99,9 +100,7 @@ export default function DatabaseExplorerPage(): ReactElement {
         title={t('databaseExplorer.title')}
         description={brief ? undefined : t('databaseExplorer.description')}
         actions={
-          failure ? (
-            <Recovery failure={failure} onRetry={connections.reload} />
-          ) : explorer ? (
+          explorer ? (
             <RefreshButton
               label={t('databaseExplorer.refresh')}
               refreshing={readingParts.size > 0}
@@ -117,14 +116,17 @@ export default function DatabaseExplorerPage(): ReactElement {
           refreshCount={refreshCount}
           onReadingChange={reportReading}
         />
+      ) : connections.status === 'loading' ? (
+        <LoadingLine />
+      ) : failure ? (
+        <FailureNotice
+          failure={failure}
+          density='page'
+          retrying={isReading(connections)}
+          onRetry={connections.reload}
+        />
       ) : (
-        <section className='rounded-lg border bg-card'>
-          {connections.status === 'loading' ? (
-            <LoadingLine />
-          ) : (
-            <StatusLine notice={failure ?? 'noConnections'} />
-          )}
-        </section>
+        <EmptyNotice notice='noConnections' density='page' />
       )}
     </PageContainer>
   );
@@ -217,7 +219,7 @@ function Explorer({
   useReportReading(
     onReadingChange,
     'tables',
-    Boolean(summary) && tables.status === 'loading',
+    Boolean(summary) && isReading(tables),
   );
   const knownTables = useMemo(
     () =>

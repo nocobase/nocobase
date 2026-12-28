@@ -25,22 +25,25 @@ const pagesDeDE: MailPagesResource = {
         'Synchronisierte E-Mails der Mitglieder, ohne nicht gesendete Entwürfe.',
       actions: {
         view: 'Anzeigen',
-        process:
-          'Bearbeiten (Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen)',
+        process: 'Bearbeiten',
+        processDescription:
+          'Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen',
       },
     },
     settings: {
       title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
-        manage:
-          'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+        manage: 'Verwalten',
+        manageDescription:
+          'Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen',
       },
     },
     configuration: {
       title: 'Postfach-Konfiguration',
       actions: {
-        manage: 'Provider und Laufzeiteinstellungen ändern',
+        manage: 'Einstellungen ändern',
+        manageDescription: 'Provider und Laufzeiteinstellungen ändern',
       },
     },
   },
@@ -73,6 +76,12 @@ const pagesDeDE: MailPagesResource = {
     activity: {
       sends: 'Sendungen',
       syncs: 'Synchronisierungen',
+      emptySends: 'Noch keine Sendungen',
+      emptySendsHint:
+        'Hier erscheinen die aus dieser App gesendeten Nachrichten mit ihrem Ergebnis.',
+      emptySyncs: 'Noch keine Synchronisierungen',
+      emptySyncsHint:
+        'Hier erscheint jede Synchronisierung Ihrer Konten mit ihrem Ergebnis.',
     },
     logs: {
       started: 'Gestartet',
@@ -150,7 +159,7 @@ const pagesDeDE: MailPagesResource = {
       memberAccount: 'Mitglied · Konto',
       counterpart: 'Mit',
       selectAll: 'Alle auf dieser Seite auswählen',
-      empty: 'Keine passenden synchronisierten E-Mails.',
+      empty: 'Keine passenden synchronisierten E-Mails',
       readOnly: 'Nur lesend. Das Öffnen markiert sie nicht als gelesen.',
       applied: '{{succeeded}} aktualisiert, {{failed}} fehlgeschlagen.',
       actions: {
@@ -254,7 +263,6 @@ const pagesDeDE: MailPagesResource = {
         search: 'Anbieter suchen',
         allTypes: 'Alle Typen',
         allStatuses: 'Alle Status',
-        noMatches: 'Keine Anbieter entsprechen diesen Filtern.',
         actionsFor: 'Aktionen für {{name}}',
         edit: 'Bearbeiten',
         enable: 'Aktivieren',
@@ -277,6 +285,8 @@ const pagesDeDE: MailPagesResource = {
           '{{count}} Konto ist noch verbunden. Das Mitglied muss es zuerst entfernen.',
         inUseDescription_other:
           '{{count}} Konten sind noch verbunden. Die Mitglieder müssen sie zuerst entfernen.',
+        emptyHint:
+          'Mitglieder können ihre Postfächer verbinden, sobald ein Anbieter hinzugefügt wurde.',
       },
       provider: {
         title: 'Anbieterkonfiguration',
@@ -391,15 +401,16 @@ const pagesDeDE: MailPagesResource = {
         status: 'Status',
         showRuns: 'Synchronisierungsprotokolle',
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
-        noMatches: 'Keine Konten entsprechen diesen Filtern.',
-        empty: 'Noch hat kein Mitglied ein Konto verbunden.',
+        empty: 'Noch hat kein Mitglied ein Konto verbunden',
         note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Postfächer › E-Mail-Einstellungen selbst neu.',
+        emptyHint:
+          'Konten erscheinen hier, sobald Mitglieder ihre Postfächer verbinden.',
       },
       logs: {
         accountFilter: 'Konto: {{address}}',
         removeAccountFilter: 'Kontofilter entfernen',
         asOf: 'Stand {{time}}; bleibt beim Blättern gleich',
-        empty: 'Keine Einträge in diesem Zeitraum.',
+        empty: 'Keine Einträge in diesem Zeitraum',
         keep: 'Zurück',
         retrySyncTitle: 'Diese Synchronisierung wiederholen?',
         retrySyncDescription:
@@ -422,6 +433,8 @@ const pagesDeDE: MailPagesResource = {
           'Die Nachricht wird nicht gesendet. Das Mitglied findet sie weiterhin in seinem Sendeverlauf.',
         cancelSend: 'Senden abbrechen',
         cancelSendDone: 'Sendevorgang abgebrochen.',
+        emptyHint:
+          'Wählen Sie einen längeren Zeitraum, um ältere Einträge zu sehen.',
       },
       runtime: {
         groups: {

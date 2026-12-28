@@ -54,6 +54,40 @@ function stubViewport(initiallyPhone: boolean) {
 }
 
 describe('Job titles', () => {
+  it.each([
+    { frameless: false, width: 1440 },
+    { frameless: true, width: 1440 },
+    { frameless: false, width: 390 },
+    { frameless: true, width: 390 },
+  ])(
+    'offers one add action in the list toolbar at $width px (frameless: $frameless)',
+    async ({ frameless, width }) => {
+      stubViewport(width < 640);
+      try {
+        await renderDepartmentPage(JOB_TITLES, { frameless });
+        const add = await screen.findByRole('button', {
+          name: 'Add job title',
+        });
+        expect(add.closest('[data-slot="data-table-toolbar"]')).not.toBeNull();
+        expect(add.closest('header')).toBeNull();
+        await userEvent.click(add);
+        await screen.findByRole('dialog', {
+          name: 'Add job title',
+        });
+        await waitFor(() =>
+          expect(screen.getByRole('dialog')).toContainElement(
+            document.activeElement as HTMLElement,
+          ),
+        );
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(add).toHaveFocus());
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('searches, filters by status and counts departments on a wide screen, and clears a condition without matches', async () => {
     const directory = new DirectoryDouble(demoSeed());
     await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`, { directory });
@@ -80,7 +114,7 @@ describe('Job titles', () => {
       screen.getByRole('searchbox', { name: 'Search job titles' }),
       'Manager',
     );
-    expect(await screen.findByText('No results')).toBeTruthy();
+    expect(await screen.findByText('No matching results')).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: 'Clear filters' }),
     );
@@ -160,7 +194,7 @@ describe('Job titles', () => {
         await screen.findByRole('searchbox', { name: 'Search job titles' }),
         'Nonexistent ABC',
       );
-      expect(await screen.findByText('No results')).toBeTruthy();
+      expect(await screen.findByText('No matching results')).toBeTruthy();
 
       // Phone to wide: the search stays shown and clearing it brings the table back.
       setPhone(false);
@@ -188,7 +222,7 @@ describe('Job titles', () => {
       // Wide to phone: the status filter and the search stay shown and clear the same way.
       await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));
       await userEvent.type(searchBox(), 'Engineer');
-      expect(await screen.findByText('No results')).toBeTruthy();
+      expect(await screen.findByText('No matching results')).toBeTruthy();
       setPhone(true);
       expect(searchBox().value).toBe('Engineer');
       await userEvent.click(
@@ -527,7 +561,7 @@ describe('Job titles', () => {
       ).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       release();
-      await screen.findByRole('heading', { name: 'No job titles yet' });
+      await screen.findByText('No job titles yet');
       expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     });
 
@@ -548,9 +582,9 @@ describe('Job titles', () => {
           return undefined;
         },
       });
-      await screen.findByRole('heading', { name: 'No job titles yet' });
+      await screen.findByText('No job titles yet');
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add job title' }),
+        await screen.findByRole('button', { name: 'Add job title' }),
       );
       const name = await screen.findByRole('textbox', { name: /Job title/ });
       await userEvent.type(name, 'Treasurer');
@@ -562,24 +596,26 @@ describe('Job titles', () => {
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The failed reload is not hidden behind the empty box the page knew before.
-      await screen.findByText('Unable to load list');
+      await screen.findByText('Unable to load data');
+      // A refresh that fails keeps the button; only a list never read has none.
       expect(
-        screen.queryByRole('heading', { name: 'No job titles yet' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Add job title' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('No job titles yet')).toBeNull();
       failList = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await rowOf('Treasurer')).toBeTruthy();
-      expect(screen.queryByText('Unable to load list')).toBeNull();
+      expect(screen.queryByText('Unable to load data')).toBeNull();
     });
 
     it('offers the first job title in place of the search, the filter and the table', async () => {
       await renderDepartmentPage(JOB_TITLES, { directory: noJobTitles() });
-      await screen.findByRole('heading', { name: 'No job titles yet' });
+      await screen.findByText('No job titles yet');
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryByLabelText('Search job titles')).toBeNull();
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Add job title' }),
-      );
+      const add = screen.getByRole('button', { name: 'Add job title' });
+      expect(add.closest('header')).toBeNull();
+      await userEvent.click(add);
       const name = await screen.findByRole('textbox', { name: /Job title/ });
       await userEvent.type(name, 'Treasurer');
       await userEvent.click(
@@ -589,9 +625,7 @@ describe('Job titles', () => {
         ),
       );
       expect(await rowOf('Treasurer')).toBeTruthy();
-      expect(
-        screen.queryByRole('heading', { name: 'No job titles yet' }),
-      ).toBeNull();
+      expect(screen.queryByText('No job titles yet')).toBeNull();
     });
 
     it('shows the box without the action to a reader', async () => {
@@ -599,7 +633,7 @@ describe('Job titles', () => {
         directory: noJobTitles(),
         actions: ['read'],
       });
-      await screen.findByRole('heading', { name: 'No job titles yet' });
+      await screen.findByText('No job titles yet');
       expect(
         screen.getByText(
           'No job titles have been added yet. Ask someone who manages departments to add them.',
@@ -612,10 +646,8 @@ describe('Job titles', () => {
 
     it('keeps the table message when only the search finds nothing', async () => {
       await renderDepartmentPage(`${JOB_TITLES}?q=zzz`);
-      expect(await screen.findByText('No results')).toBeTruthy();
-      expect(
-        screen.queryByRole('heading', { name: 'No job titles yet' }),
-      ).toBeNull();
+      expect(await screen.findByText('No matching results')).toBeTruthy();
+      expect(screen.queryByText('No job titles yet')).toBeNull();
     });
   });
 

@@ -180,8 +180,8 @@ function DepartmentEditor({
         context.reload();
         back({
           department: created.id,
+          q: null,
           person: null,
-          personName: null,
           page: null,
         });
       }
@@ -213,6 +213,7 @@ function DepartmentEditor({
     : undefined;
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={detail ? t('department.info') : t('department.add')}
       footer={
         <OverlayFooter

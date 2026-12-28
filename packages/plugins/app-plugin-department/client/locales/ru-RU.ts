@@ -45,12 +45,9 @@ const ruRU: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Сбросить фильтры',
-    empty: 'Данных пока нет',
-    failed: 'Не удалось загрузить список',
     forbidden: 'Нет доступа',
     listChanged: 'Список изменился. Повторите попытку.',
     loading: 'Загрузка',
-    noResults: 'Ничего не найдено',
     refreshFailed: 'Не удалось обновить. Показаны прежние данные',
     retry: 'Повторить',
     retrying: 'Повторная попытка…',
@@ -102,7 +99,6 @@ const ruRU: DepartmentClientResource = {
       'Добавьте первую должность, а затем назначьте её сотрудникам в отделах.',
     jobTitlesReadOnly:
       'Должностей пока нет. Попросите добавить их того, кто управляет отделами.',
-    addJobTitle: 'Добавить должность',
   },
   tree: {
     title: 'Отделы',
@@ -116,12 +112,12 @@ const ruRU: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Подходящих отделов и сотрудников нет',
     noMatchHint: 'Список сотрудников остаётся прежним.',
-    clear: 'Очистить поиск',
     placeholder: 'Поиск отделов и сотрудников',
     departments: 'Отделы',
     people: 'Сотрудники',
     none: 'Ничего не найдено',
     showAll: 'Показать все: {{count}}',
+    clear: 'Очистить поиск',
   },
   members: {
     listLabel: 'Сотрудники',
@@ -132,8 +128,6 @@ const ruRU: DepartmentClientResource = {
       unassigned: 'Без отдела',
     },
     includeDescendants: 'Включая подотделы',
-    onlyPerson: 'Показан сотрудник: {{name}}',
-    clearPerson: 'Показать всех',
     leaderTag: 'Руководитель',
     disabledTag: 'Отключён',
     concurrentTag: 'По совместительству',

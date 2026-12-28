@@ -1,0 +1,120 @@
+{
+  "name": "@nocobase/app-plugin-config-example",
+  "displayName": "Configuration Example App Plugin",
+  "description": "End-to-end system configuration example using a neutral example section with zero-template defineServerPlugin and defineClientPlugin config declarations, field-aggregated defineAppConfig, sectionSettings, named provider variants, ClientAppConfig typing, and config store migrations.",
+  "nocobase": {
+    "title": {
+      "en-US": "Configuration example",
+      "zh-CN": "配置扩展示例"
+    },
+    "description": {
+      "en-US": "Demonstrates zero-template server and client plugin configuration, field-aggregated rules, live runtime settings, named provider variants, and store migrations.",
+      "zh-CN": "演示零模板前后端插件配置、字段聚合声明、运行时热更新、动态命名提供者与配置存储迁移。"
+    }
+  },
+  "version": "3.0.0-beta.1",
+  "type": "module",
+  "sideEffects": false,
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "exports": {
+    "./config": {
+      "types": "./server/config.ts",
+      "import": "./server/config.ts"
+    },
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./client": {
+      "types": "./client/index.ts",
+      "import": "./client/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./config": {
+        "types": "./dist/server/config.d.ts",
+        "import": "./dist/server/config.js"
+      },
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "import": "./dist/client/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "node ./scripts/clean-dist.mjs",
+    "build": "pnpm clean && tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-config": "workspace:^",
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
+    "@nocobase/authorization": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "lucide-react": "catalog:",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@nocobase/app-client": "workspace:*",
+    "@nocobase/app-plugin-authentication": "workspace:*",
+    "@nocobase/app-plugin-authorization": "workspace:*",
+    "@nocobase/app-plugin-config": "workspace:*",
+    "@nocobase/app-server": "workspace:*",
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/audit": "workspace:*",
+    "@nocobase/authorization": "workspace:*",
+    "@nocobase/db": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@nocobase/i18n": "workspace:*",
+    "@nocobase/service-provider": "workspace:*",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "jsdom": "catalog:",
+    "lucide-react": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocobase/nocobase.git",
+    "directory": "packages/examples/app-plugin-config-example"
+  }
+}

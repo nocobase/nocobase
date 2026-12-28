@@ -331,6 +331,54 @@ describe('workspace', () => {
     }
   });
 
+  it('points out the people chosen after the one a host keeps naming', async () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    try {
+      const { directory, workspace } = archive();
+      const [first, second] = directory
+        .members({ page: 1, pageSize: 2 })
+        .data.map((row) => row.user);
+      const highlight: DepartmentHighlight = { kind: 'person', id: first!.id };
+      let point!: (value: DepartmentHighlight) => void;
+      function Host({ pages }: { readonly pages: ReactElement }) {
+        const [named, setNamed] = useState(highlight);
+        point = setNamed;
+        return (
+          <DepartmentWorkspaceProvider
+            value={{ ...workspace, highlight: named }}
+          >
+            {pages}
+          </DepartmentWorkspaceProvider>
+        );
+      }
+      const address = (user: typeof first) =>
+        `${MEMBERS}?${new URLSearchParams({ q: user!.username, person: user!.id })}`;
+      const { history } = await renderDepartmentPage(address(first), {
+        wrap: (pages) => <Host pages={pages} />,
+      });
+      const pointedOut = () =>
+        animate.mock.contexts.map((row) =>
+          (row as HTMLElement).getAttribute('data-row-id'),
+        );
+      // The host and the address name the same person: their row is pointed out once.
+      await waitFor(() => expect(pointedOut()).toEqual([first!.id]));
+      await history.open(address(second));
+      await waitFor(() =>
+        expect(pointedOut()).toEqual([first!.id, second!.id]),
+      );
+      await history.open(address(first));
+      await waitFor(() =>
+        expect(pointedOut()).toEqual([first!.id, second!.id, first!.id]),
+      );
+      // Naming the selected person again points them out again.
+      act(() => point({ ...highlight }));
+      expect(pointedOut()).toHaveLength(4);
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it('words the message after something was added', async () => {
     const addedMessage = vi.fn(() => 'Filed');
     const { wrap } = archive({
@@ -375,6 +423,13 @@ describe('workspace', () => {
     expect(within(drawer).queryByRole('button', { name: 'Add' })).toBeNull();
     await history.open(JOB_TITLES);
     expect(labels(await rowActions('Department Manager'))).toEqual(['View']);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Add job title' })).toBeNull();
+    await history.open(`${JOB_TITLES}/new`);
+    const jobTitle = await screen.findByRole('dialog', {
+      name: 'Add job title',
+    });
+    expect(within(jobTitle).queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it.each(['primary', 'outline'] as const)(
@@ -393,6 +448,61 @@ describe('workspace', () => {
       ).toBe(false);
     },
   );
+
+  it.each(['primary', 'outline'] as const)(
+    'keeps Add members primary beside a button adding a department that is %s',
+    async (createButton) => {
+      const { wrap } = archive({ createButton, addMembersButton: 'primary' });
+      await renderDepartmentPage(MEMBERS, { wrap });
+      const [add] = await screen.findAllByRole('button', {
+        name: 'Add department',
+      });
+      const isPrimary = (button: HTMLElement) =>
+        button.classList.contains('bg-primary');
+      expect(isPrimary(add!)).toBe(createButton === 'primary');
+      expect(
+        isPrimary(screen.getByRole('button', { name: 'Add members' })),
+      ).toBe(true);
+    },
+  );
+
+  it('offers adding in the content where the host shows no module header', async () => {
+    const { directory, wrap } = archive({ createButton: 'outline' });
+    const options = { wrap, frameless: true };
+    const add = async (name: string) => {
+      // The only one on the page, in the style the host asked for.
+      const button = await screen.findByRole('button', { name });
+      expect(button.classList.contains('bg-primary')).toBe(false);
+      await userEvent.click(button);
+      expect(await screen.findByRole('dialog', { name })).toBeTruthy();
+    };
+    const list = await renderDepartmentPage(JOB_TITLES, options);
+    await screen.findByRole('table');
+    await add('Add job title');
+    list.rendered.unmount();
+
+    vi.spyOn(directory, 'jobTitlesList').mockReturnValue({
+      data: [],
+      meta: {
+        page: 1,
+        pageSize: 10,
+        total: 0,
+        counts: { all: 0, enabled: 0, disabled: 0 },
+      },
+    } as never);
+    const none = await renderDepartmentPage(JOB_TITLES, options);
+    await screen.findByText('No job titles yet');
+    await add('Add job title');
+    none.rendered.unmount();
+
+    vi.spyOn(directory, 'tree').mockReturnValue({
+      ...directory.tree(),
+      departments: [],
+    });
+    await renderDepartmentPage(MEMBERS, options);
+    await screen.findByText('No departments yet');
+    await add('Add department');
+  });
 
   it('lets a session keep the editor open and then save with its own message', async () => {
     const { directory, wrap, opened, submitted } = takenOver([

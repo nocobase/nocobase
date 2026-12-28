@@ -1,4 +1,4 @@
-import { useToaster } from '@nocobase/app-client';
+import { ListError, ListNoResults, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   SearchIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   memo,
@@ -19,6 +20,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type Ref,
   type SyntheticEvent,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -33,6 +35,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from '../../components/ui/input-group.js';
 import {
@@ -41,20 +44,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '../../components/ui/empty.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import type { SearchTextInputProps } from '../../hooks/use-search-text.js';
 import {
   useDepartmentApi,
   useLoad,
   type DepartmentTree,
+  type DirectorySearch,
   type TreeDepartment,
 } from '../../lib/api.js';
 import { pointOut } from '../../lib/point-out.js';
@@ -66,7 +63,13 @@ import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 export type TreeSelection =
   | { readonly kind: 'all' }
   | { readonly kind: 'department'; readonly id: string }
-  | { readonly kind: 'person'; readonly id: string; readonly name: string };
+  | { readonly kind: 'person'; readonly id: string };
+
+/** A person as the search results list them. */
+export type FoundPerson = Pick<
+  DirectorySearch['people']['items'][number],
+  'id' | 'name' | 'username' | 'primaryDepartmentPath'
+>;
 
 /** Opens a department's panel; `false` when it only explained why it cannot, such as Delete with sub-departments. */
 type DepartmentAction = (department: TreeDepartment) => boolean;
@@ -639,23 +642,14 @@ export function DepartmentTreeView({
   );
 }
 
-/** Waits 300 ms after typing stops, so each keystroke does not send a search. */
-function useDebounced(value: string, delay = 300): string {
-  // Starts empty, so even the first character waits for typing to pause.
-  const [settled, setSettled] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
-}
-
 export function DirectorySearchBox({
-  value,
-  onChange,
+  inputRef,
+  inputProps,
+  onClear,
 }: {
-  readonly value: string;
-  readonly onChange: (value: string) => void;
+  readonly inputRef?: Ref<HTMLInputElement>;
+  readonly inputProps: SearchTextInputProps;
+  readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   return (
@@ -664,59 +658,85 @@ export function DirectorySearchBox({
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
+        ref={inputRef}
+        {...inputProps}
         type='search'
-        // Where a member list panel returns focus when searching on a phone hid the entry that opened it.
-        data-directory-search=''
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
+        enterKeyHint='search'
         placeholder={t('search.placeholder')}
         aria-label={t('search.placeholder')}
+        // The button below clears on every browser, phones included; WebKit's own would be a second one.
+        className='[&::-webkit-search-cancel-button]:appearance-none'
       />
+      {inputProps.value ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('search.clear')}
+            onClick={onClear}
+          >
+            <XIcon />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
     </InputGroup>
   );
 }
 
+const RESULT_CLASS =
+  'flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted';
+const CHOSEN_CLASS = 'bg-primary/8 text-primary hover:bg-primary/10';
+
 /**
- * The search results that replace the tree while searching: departments and people, five of each until expanded.
- * Searching never changes the selection, so a search without matches says so once and offers to clear it.
+ * The search results that replace the tree while the box holds text: departments and people, five of each until
+ * expanded, with the selected one marked. Searching never changes the selection, so a search without matches says so
+ * once and offers to clear it.
  */
 export function DirectorySearchResults({
+  text,
   query,
+  revision,
+  selection,
+  selectedPerson,
   onSelect,
   onClear,
 }: {
+  /** What the box holds, ahead of `query` while typing. */
+  readonly text: string;
+  /** The applied search. */
   readonly query: string;
+  /** Another value reads the results again in place. */
+  readonly revision: string;
+  readonly selection: TreeSelection;
+  /** The selected person once read, listed first when the search has more matches than it shows and leaves them out. */
+  readonly selectedPerson?: FoundPerson;
   readonly onSelect: (selection: TreeSelection) => void;
   readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
-  const settled = useDebounced(query.trim());
   // Showing all of one section belongs to the query it was asked for; a new query starts collapsed.
   const [expandedFor, setExpandedFor] = useState<{
     readonly query: string;
     readonly section: 'departments' | 'people';
   } | null>(null);
-  const expanded = expandedFor?.query === settled ? expandedFor.section : null;
+  const expanded = expandedFor?.query === query ? expandedFor.section : null;
   const setExpanded = (section: 'departments' | 'people') =>
-    setExpandedFor({ query: settled, section });
+    setExpandedFor({ query, section });
   const limit = expanded ? 50 : 5;
-  const result = useLoad(
-    () => api.search(settled, limit),
-    `${settled}#${limit}`,
-    { enabled: settled.length > 0 },
-  );
+  const result = useLoad(() => api.search(query, limit), `${query}#${limit}`, {
+    enabled: query.length > 0,
+    revision,
+  });
   // Results show only for the words in the box: while typing, or while the new query loads, the old ones are gone.
-  const stale = settled !== query.trim();
+  const stale = query !== text.trim();
   const waiting = stale || result.loading;
-  if (result.error && !stale)
+  if (result.failure && !stale)
     return (
-      <div className='space-y-2 p-4 text-sm'>
-        <p className='text-destructive'>{t('common.loadFailed')}</p>
-        <Button variant='outline' size='sm' onClick={result.reload}>
-          {t('common.retry')}
-        </Button>
-      </div>
+      <ListError
+        density='inline'
+        onRetry={result.reload}
+        retrying={result.loading}
+      />
     );
   if (stale || !result.data)
     return (
@@ -728,24 +748,14 @@ export function DirectorySearchResults({
   if (!data) return <></>;
   if (data.departments.total === 0 && data.people.total === 0)
     return (
-      <Empty className={cn('gap-3 p-6', waiting && 'opacity-60')}>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <SearchIcon />
-          </EmptyMedia>
-          <EmptyTitle className='text-sm'>
-            {t('search.noMatchTitle')}
-          </EmptyTitle>
-          <EmptyDescription className='text-xs'>
-            {t('search.noMatchHint')}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button variant='outline' size='sm' onClick={onClear}>
-            {t('search.clear')}
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <div className={cn(waiting && 'opacity-60')}>
+        <ListNoResults
+          density='inline'
+          title={t('search.noMatchTitle')}
+          description={t('search.noMatchHint')}
+          onClear={onClear}
+        />
+      </div>
     );
   const section = (
     key: 'departments' | 'people',
@@ -778,6 +788,16 @@ export function DirectorySearchResults({
   );
   const take = <T,>(items: readonly T[], key: 'departments' | 'people') =>
     expanded === key ? items : items.slice(0, 5);
+  const matches: readonly FoundPerson[] = take(data.people.items, 'people');
+  // One of many people with the same name may be past the ones shown; the selected one always is.
+  const people =
+    selectedPerson &&
+    data.people.total > matches.length &&
+    !matches.some((item) => item.id === selectedPerson.id)
+      ? [selectedPerson, ...matches.slice(0, -1)]
+      : matches;
+  const chosen = (kind: TreeSelection['kind'], id: string) =>
+    selection.kind !== 'all' && selection.kind === kind && selection.id === id;
   return (
     <div className={cn('space-y-3', waiting && 'opacity-60')}>
       {section(
@@ -789,7 +809,11 @@ export function DirectorySearchResults({
             <Button
               variant='ghost'
               onClick={() => onSelect({ kind: 'department', id: item.id })}
-              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted'
+              aria-current={chosen('department', item.id) || undefined}
+              className={cn(
+                RESULT_CLASS,
+                chosen('department', item.id) && CHOSEN_CLASS,
+              )}
             >
               <span className='w-full leading-5 font-medium wrap-anywhere'>
                 {item.name}
@@ -805,15 +829,17 @@ export function DirectorySearchResults({
         'people',
         t('search.people'),
         data.people.total,
-        take(data.people.items, 'people').map((item) => (
+        people.map((item) => (
           // ui-component-exception: a search result that selects the person, inside the tree panel
           <li key={item.id}>
             <Button
               variant='ghost'
-              onClick={() =>
-                onSelect({ kind: 'person', id: item.id, name: item.name })
-              }
-              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted'
+              onClick={() => onSelect({ kind: 'person', id: item.id })}
+              aria-current={chosen('person', item.id) || undefined}
+              className={cn(
+                RESULT_CLASS,
+                chosen('person', item.id) && CHOSEN_CLASS,
+              )}
             >
               <span className='w-full leading-5 font-medium wrap-anywhere'>
                 {item.name}{' '}

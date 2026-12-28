@@ -31,6 +31,7 @@ const frFR: AuditLocaleResource = {
       username: 'Connexion par nom d’utilisateur',
       deviceAuthorization: 'Connexion en ligne de commande',
       bearer: 'Jeton Bearer',
+      twoFactor: 'Authentification à deux facteurs',
       social: 'Connexion via un réseau social',
       oidc: 'Authentification unique (OIDC)',
     },
@@ -59,6 +60,8 @@ const frFR: AuditLocaleResource = {
       label: 'Nom sur la page de connexion',
       labelHint:
         'Texte du bouton de connexion. Le nom de la méthode si le champ est vide.',
+      socialLabelHint:
+        'Texte du bouton de connexion. Le nom du fournisseur, par exemple GitHub, si le champ est vide.',
       discoveryUrl: 'URL de découverte',
       discoveryUrlHint:
         'Adresse de la configuration OpenID Connect du fournisseur. Les autres adresses sont alors trouvées automatiquement.',
@@ -73,6 +76,12 @@ const frFR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Empêche une autre personne d’utiliser le code de connexion. À désactiver seulement si le fournisseur ne le prend pas en charge.',
+      issuer: 'Nom dans l’application d’authentification',
+      issuerHint:
+        'Affiché à côté du code dans Google Authenticator, 1Password et d’autres applications. NocoBase si le champ est vide.',
+      trustDeviceDays: 'Faire confiance aux appareils (jours)',
+      trustDeviceDaysHint:
+        'De 0 à 365. Pendant cette durée, un appareil de confiance ne demande pas de code ; avec 0, il est demandé à chaque connexion.',
     },
     signUp: {
       create: 'Créer un utilisateur',
@@ -101,6 +110,7 @@ const frFR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} doit être une durée, par exemple 30s, 10m ou 1h.',
+      trustDeviceDays: '{{label}} doit être un nombre entier de 0 à 365.',
     },
     errors: {
       readOnly:
@@ -119,6 +129,8 @@ const frFR: AuditLocaleResource = {
         '{{name}} est utilisé : {{labels}}. Choisissez-y d’abord une autre méthode.',
       identityChange:
         'Cette modification peut empêcher {{total}} comptes liés de se connecter. Confirmez-la pour continuer.',
+      lastSignInMethod:
+        'C’est le dernier moyen de se connecter. Activez d’abord une autre méthode de connexion.',
       secretRequired:
         'L’adresse est celle d’un autre serveur : saisissez à nouveau le secret. Si le déploiement définit le secret, modifiez-y l’adresse.',
       testLimited: 'Trop de tests de connexion. Réessayez dans une minute.',

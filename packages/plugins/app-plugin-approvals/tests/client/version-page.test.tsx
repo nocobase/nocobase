@@ -651,6 +651,81 @@ describe('community version page', () => {
     ).toBeVisible();
   });
 
+  it('lists a plugin step with the people it names here, and finds it when they are missing', async () => {
+    const send = (key: string, type: string) => ({
+      key,
+      type: 'courier',
+      name: key,
+      config: { to: [{ type }] },
+    });
+    const found = detail(V1, { nodes: { sent: { users: [ALICE] } } });
+    const server: Server = {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...found,
+          files: {
+            ...found.files,
+            'flow.json': JSON.stringify({
+              start: { allUsers: true },
+              nodes: [
+                send('sent', 'env'),
+                send('nobody', 'env'),
+                send('back', 'applicant'),
+              ],
+            }),
+          },
+        },
+      },
+    };
+    function Page(): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            nodeTypes: [
+              {
+                type: 'courier',
+                icon: BadgeCheck,
+                name: 'Courier',
+                description: 'Send something',
+                defaultConfig: () => ({ to: [] }),
+                people: (config) => (config as { to: { type: string }[] }).to,
+                summary: (_, context) =>
+                  `To ${context?.people.map((p) => p.nickname).join() || '-'}`,
+                Settings: ({ people }) => (
+                  <p>Sent to {people?.map((p) => p.nickname).join()}</p>
+                ),
+              },
+            ],
+          }}
+        >
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+          </Routes>
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    await open('/settings/approvals/flows/trip/1/flow', server, <Page />);
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    fireEvent.click(within(diagram).getByText('To Alice'));
+    expect(await screen.findByText('Sent to Alice')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
+    const list = await screen.findByRole('region', { name: 'Flow' });
+    expect(
+      await within(list).findByRole('button', { name: /sent/ }),
+    ).toHaveTextContent('Alice');
+    fireEvent.click(within(list).getByRole('button', { name: /^Missing/ }));
+    expect(within(list).getByRole('button', { name: /nobody/ })).toBeVisible();
+    expect(within(list).queryByRole('button', { name: /back/ })).toBeNull();
+    expect(within(list).queryByRole('button', { name: /sent/ })).toBeNull();
+  });
+
   it('lists the form fields as the designer does, and the notifications, read-only', async () => {
     await open('/settings/approvals/flows/trip/1/fields', {
       flows: ['view'],

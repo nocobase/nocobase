@@ -32,8 +32,6 @@ export interface DataTableProps<TData> {
   readonly summary?: ReactNode;
   /** A request for this page is in flight: the rows stay, dimmed, and the controls wait. */
   readonly loading?: boolean;
-  /** Shown instead of the table when there is no row. */
-  readonly empty?: ReactNode;
   readonly getRowId: (row: TData) => string;
   /** Opens the row; the whole row is clickable, and its first cell's button reaches it from the keyboard. */
   readonly onRowClick?: (row: Row<TData>) => void;
@@ -58,7 +56,6 @@ export function DataTable<TData>({
   pageSizeOptions,
   summary,
   loading = false,
-  empty,
   getRowId,
   onRowClick,
   selectedRowId,
@@ -86,64 +83,57 @@ export function DataTable<TData>({
   const rows = table.getRowModel().rows;
   return (
     <div className={cn('min-w-0 space-y-3', className)}>
-      {rows.length || !empty ? (
-        <div
-          aria-busy={loading || undefined}
-          className={cn(
-            'overflow-hidden rounded-lg border transition-opacity',
-            loading && 'opacity-60',
-          )}
-        >
-          <Table>
-            <TableHeader className='bg-muted/40'>
-              {table.getHeaderGroups().map((group) => (
-                <TableRow key={group.id} className='hover:bg-transparent'>
-                  {group.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      className={columnClassName[header.column.id]}
-                    >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.id === selectedRowId ? 'selected' : undefined}
-                  className={onRowClick ? 'cursor-pointer' : undefined}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell
-                      key={cell.id}
-                      className={cn(
-                        'px-3 py-2.5 whitespace-normal',
-                        columnClassName[cell.column.id],
-                      )}
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : (
-        empty
-      )}
+      <div
+        aria-busy={loading || undefined}
+        className={cn(
+          'overflow-hidden rounded-lg border transition-opacity',
+          loading && 'opacity-60',
+        )}
+      >
+        <Table>
+          <TableHeader className='bg-muted/40'>
+            {table.getHeaderGroups().map((group) => (
+              <TableRow key={group.id} className='hover:bg-transparent'>
+                {group.headers.map((header) => (
+                  <TableHead
+                    key={header.id}
+                    className={columnClassName[header.column.id]}
+                  >
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow
+                key={row.id}
+                data-state={row.id === selectedRowId ? 'selected' : undefined}
+                className={onRowClick ? 'cursor-pointer' : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              >
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className={cn(
+                      'px-3 py-2.5 whitespace-normal',
+                      columnClassName[cell.column.id],
+                    )}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       {rowCount > 0 ? (
         <DataTablePagination
           table={table}

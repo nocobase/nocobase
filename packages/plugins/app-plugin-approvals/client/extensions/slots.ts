@@ -11,9 +11,22 @@ import { createContext, useContext } from 'react';
 import type { ComponentType, ReactElement } from 'react';
 import type { ApprovalFlowListItem } from '../../shared/management-views.js';
 
-/** @deprecated See `ApprovalClientSlots.centerNavItems`. */
+/** A tab over the list of an extension's source. */
+export interface CenterBoxTab {
+  /** Sent to the source's `TaskBoxProvider.page` as `status`, except `all`. */
+  readonly value: string;
+  /** In the source's `namespace`. */
+  readonly labelKey: string;
+  /** Draws the number in red. */
+  readonly alert?: boolean;
+  /** Which of the source's totals (`TaskBoxProvider.groups`) the tab carries; `rest` is what needs nobody first. */
+  readonly count?: 'count' | 'alert' | 'rest';
+}
+
+/** An entry an extension adds to the approval center's sidebar. */
 export interface CenterNavItemExtension {
-  readonly key: import('../paths.js').CenterBox;
+  /** A source's key is its `TaskBoxProvider.box`, whose `groups` give its approvals and numbers. */
+  readonly key: string;
   readonly path: string;
   readonly labelKey: string;
   /**
@@ -23,9 +36,14 @@ export interface CenterNavItemExtension {
   readonly namespace?: string;
   readonly order?: number;
   readonly icon?: import('lucide-react').LucideIcon;
+  /** The entry's number while its source reports no `groups`. */
   readonly badge?: (
     counts: Readonly<Record<string, number | undefined>>,
   ) => number | undefined;
+  /** `footer` puts a plain link, such as delegation rules, at the bottom; a source stands with the lists. */
+  readonly placement?: 'box' | 'footer';
+  /** The tabs over the source's list, "All" (`all`) first. */
+  readonly tabs?: readonly CenterBoxTab[];
 }
 
 export interface AdminSectionExtension {
@@ -210,17 +228,42 @@ export interface FlowDescriber {
 /** The kinds of value an extension can name (`center.event.<action>`, `center.taskStatus.<status>`, `center.auto.<reason>`). */
 export type ValueKind = 'event' | 'taskStatus' | 'auto';
 
-/** An unassigned-task queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
-export interface AdminQueue {
-  readonly box: import('../../shared/views.js').TaskBox;
+/** A queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
+export type AdminQueue = {
   readonly label: string;
   readonly badge: (count: number) => string;
-  readonly render: ComponentType<AdminQueueProps>;
+} & (
+  | {
+      readonly box: import('../../shared/views.js').TaskBox;
+      /** Shows the tasks of the box, which the page reads. */
+      readonly render: ComponentType<AdminQueueProps>;
+      readonly list?: undefined;
+    }
+  | {
+      /** The queue's name in the URL and of its count (`ApprovalExtensionRegistry.counts`). */
+      readonly box: string;
+      /** Reads and shows what the queue holds, for a queue of documents without tasks. */
+      readonly list: ComponentType<AdminQueueListProps>;
+      readonly render?: undefined;
+    }
+);
+export interface AdminQueueListProps {
+  /** The approval the page is filtered by, or an empty string. */
+  readonly approvalKey: string;
+  /** Whether the page shows this approval only, so its name need not be repeated. */
+  readonly fixed: boolean;
+  readonly mobile: boolean;
+  readonly open: (documentId: string) => void;
+  readonly formatWaited: (since: string) => string;
 }
 
-/** What a task card shows besides its title, from one extension. */
+/** What a task's row shows besides its title, from one extension. */
 export interface TaskSummary {
   badges: ReactNode[];
+  /** Whom the viewer handles the task for, beside its number. */
+  actingFor?: string;
+  /** Stands in the row's top right corner in place of the approval's status; `alert` draws it in red. */
+  status?: { label: string; alert?: boolean };
   closed?: boolean;
   open?: { op: string; taskId: string };
 }
@@ -239,15 +282,28 @@ export interface ApprovalClientNodeType {
   readonly name: string;
   readonly description: string;
   defaultConfig(): unknown;
-  summary(config: unknown): ReactNode;
+  /** `people` are those named for the step in this environment (`envUsers` on the server). */
+  summary(
+    config: unknown,
+    context?: { readonly people: readonly Person[] },
+  ): ReactNode;
   tags?(config: unknown): readonly string[];
+  /** Whom the step is for, so that the step list shows it and people missing here are found and replaced. */
+  people?(
+    config: unknown,
+  ): readonly import('../../shared/user-scope.js').UserScopeCondition[];
   readonly Settings: ComponentType<{
     config: unknown;
     readOnly: boolean;
     onChange?: (config: unknown) => void;
+    people?: readonly Person[];
   }>;
   activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
   step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+  /** Why the step sent the document back, on the page of whoever is to revise it; `step` without it. */
+  returnReason?(
+    node: import('../../shared/views.js').ApprovalNodeView,
+  ): string | undefined;
   /**
    * How the step reads in the activity, instead of `step` while it waits and of `activity` for its events. The parts
    * it names replace the plugin's own; `null` hides an event another row already covers.
@@ -261,8 +317,13 @@ export interface NodeTimelineEntry {
   readonly document: ApprovalDocument;
   /** What the step recorded; left out on the row of a step that is waiting now. */
   readonly event?: ApprovalEventView;
-  /** Whether `event` is the last one the step recorded in its round. */
+  /** Whether `event` is the last one of its visit of the step. */
   readonly last: boolean;
+  /**
+   * What the plugin's `view` answers for the visit the row is about, in any round: a step passed again, or a document
+   * returned and resubmitted, keeps what each visit showed.
+   */
+  readonly view?: unknown;
   /** The step as it is now, on its waiting row and on the last event of the current round. */
   readonly node?: import('../../shared/views.js').ApprovalNodeView | undefined;
 }
@@ -288,7 +349,7 @@ export interface ApprovalClientSlots {
     item: ApprovalTaskListItem,
     box: string,
   ) => TaskSummary | undefined)[];
-  /** The badges of the viewer's own documents to submit or revise, above their tasks. */
+  /** The badges of the viewer's own documents, in "Started by me". */
   readonly documentBadges: readonly ((
     document: ApprovalDocumentSummary,
   ) => ReactNode)[];
@@ -330,9 +391,8 @@ export interface ApprovalClientSlots {
     assets: import('../../shared/views.js').ApprovalPageAssets,
   ) => void)[];
   /**
-   * @deprecated The approval center's boxes are routes in its own sidebar (`route.sidebar` on `/approvals`): add a page
-   * under `@nocobase/app-plugin-approvals:approvals` and embed `ApprovalTaskBoxView` instead. Still read by the lists'
-   * links in a shell without that sidebar and by the document page's breadcrumb until extensions have moved.
+   * Entries of the approval center's sidebar. A source also needs its page: a route under
+   * `@nocobase/app-plugin-approvals:approvals` that renders `ApprovalTaskBoxView`.
    */
   readonly centerNavItems: readonly CenterNavItemExtension[];
   readonly adminSections: readonly AdminSectionExtension[];
@@ -342,6 +402,8 @@ export interface ApprovalClientSlots {
   readonly documentDetailActions: readonly ComponentType<DocumentDetailActionProps>[];
   /** Controls in the document page's header, before the more-actions menu, shown once the document is submitted. */
   readonly documentHeaderActions: readonly ComponentType<DocumentDetailActionProps>[];
+  /** Replaces the document page's Print button and what it prints; the last extension's applies. */
+  readonly documentPrint?: ComponentType<DocumentDetailActionProps>;
   /** A step's form; one step shows one, so the last extension's applies. */
   readonly stepRenderer?: ComponentType<StepRendererProps>;
   readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];

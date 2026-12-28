@@ -58,6 +58,11 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   PROVIDER_UNAVAILABLE: 'Provider unavailable',
 };
 
+/** Whether the notification service set the code itself, so no channel type is asked what it means. */
+export function isServiceErrorCode(code: string | undefined): boolean {
+  return code !== undefined && Object.hasOwn(CODE_MESSAGES, code);
+}
+
 /**
  * The error as the store keeps it and the delivery log shows it, new or stored by an earlier release: a code only when
  * it is a safe identifier ({@link GENERIC_ERROR_CODE} otherwise), a category only from the known list (`unknown`

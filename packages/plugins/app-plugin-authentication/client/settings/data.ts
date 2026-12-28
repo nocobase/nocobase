@@ -2,6 +2,7 @@ import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 
+import { forgetPasswordResetCapability } from '../password-reset-capability.js';
 import type {
   ActiveAuthenticatorView,
   SignInEntryView,
@@ -213,7 +214,10 @@ export function useUpdateAuthenticationSettings(): (
           method: 'PATCH',
           json: input,
         })
-        .then((response) => response.data),
+        .then((response) => {
+          forgetPasswordResetCapability(api);
+          return response.data;
+        }),
     [api],
   );
 }

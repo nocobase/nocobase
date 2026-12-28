@@ -38,11 +38,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: '加载中',
-    empty: '暂无数据',
-    noResults: '无结果',
     forbidden: '无权访问',
     unauthenticated: '会话已过期',
-    failed: '列表加载失败',
     refreshFailed: '刷新失败，仍显示旧数据',
     retry: '重试',
     retrying: '正在重试…',

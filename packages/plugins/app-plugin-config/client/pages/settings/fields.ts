@@ -10,6 +10,8 @@ export interface SettingsFormProps {
   readonly drafts: Readonly<Record<string, ConfigDraft>>;
   readonly onDraft: (path: string, change: ConfigDraft | undefined) => void;
   readonly canEdit: boolean;
+  /** The settings whose value the last save was refused for. */
+  readonly refused: ReadonlySet<string>;
 }
 
 export interface Field {
@@ -19,6 +21,8 @@ export interface Field {
   readonly value: unknown;
   readonly editable: boolean;
   readonly draft: ConfigDraft | undefined;
+  /** The last save was refused for this value. */
+  readonly refused: boolean;
   readonly set: (next: unknown) => void;
   /** Drops the stored value for the one config.yml or the defaults give; undefined when there is nothing to drop. */
   readonly reset: (() => void) | undefined;
@@ -70,6 +74,16 @@ export function fieldsOf(props: SettingsFormProps): (path: string) => Field {
       if (original === '' || original === false) props.onDraft(path, undefined);
       else props.onDraft(path, { op: 'set', value: '' });
     };
-    return { path, item, value, editable, draft, set, reset, clear };
+    return {
+      path,
+      item,
+      value,
+      editable,
+      draft,
+      refused: props.refused.has(path),
+      set,
+      reset,
+      clear,
+    };
   };
 }

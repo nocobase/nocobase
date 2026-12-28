@@ -43,8 +43,10 @@ export function AddMembers(): ReactElement {
   const { editors } = useDepartmentWorkspace();
   const back = useBackToList();
   const mobile = useIsMobile();
+  // oxlint-disable-next-line react/hook-use-state -- What the panel opened with, to tell whether the target changed.
+  const [initialDepartmentId] = useState(context.selectedDepartmentId);
   const [departmentId, setDepartmentId] = useState<string | null>(
-    context.selectedDepartmentId,
+    initialDepartmentId,
   );
   const [members, setMembers] = useState<readonly NewMember[]>([]);
   const [error, setError] = useState<DepartmentError>();
@@ -72,7 +74,10 @@ export function AddMembers(): ReactElement {
   const conflicts = members.filter((member) => alreadyIn[member.userId]);
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const guard = useDiscardGuard(members.length > 0, pending);
+  const guard = useDiscardGuard(
+    members.length > 0 || departmentId !== initialDepartmentId,
+    pending,
+  );
   const update = (userId: string, change: Partial<NewMember>) =>
     setMembers((current) =>
       current.map((member) =>
@@ -124,6 +129,7 @@ export function AddMembers(): ReactElement {
   };
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t('addMembers.title')}
       footer={
         <OverlayFooter
@@ -206,7 +212,11 @@ export function AddMembers(): ReactElement {
             className='divide-y rounded-lg border'
           >
             {!mobile ? (
-              <li className='grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] items-center gap-3 bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
+              // Marked as a table heading so that the application's table style applies to this grid too.
+              <li
+                data-slot='table-head'
+                className='grid h-12 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] items-center gap-3 rounded-t-lg bg-hover px-3 text-sm font-semibold text-foreground'
+              >
                 <span>{t('members.columns.name')}</span>
                 <span>{t('members.columns.jobTitle')}</span>
                 <span>{t('member.leader')}</span>

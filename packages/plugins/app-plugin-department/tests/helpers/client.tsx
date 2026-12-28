@@ -61,6 +61,7 @@ import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
 import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
 import JobTitlesPage from '../../client/pages/job-titles/index.js';
+import { JobTitlesView, MembersView } from '../../client/page-kit.js';
 import { HistoryProbe } from './history-probe.js';
 
 export const MEMBERS = '/settings/department/members';
@@ -197,6 +198,8 @@ export interface RenderOptions {
    * `departmentPageChildren('members')` as the route's children.
    */
   readonly embedded?: boolean;
+  /** Mount the pages' content alone, as a host with a header of its own does. */
+  readonly frameless?: boolean;
   /** Other plugins of the application. */
   readonly plugins?: readonly AppClientPluginRegistration[];
   /** Renders the pages inside a host's own elements, such as a workspace provider. */
@@ -244,6 +247,7 @@ const EMBEDDED_CHILDREN = departmentPageChildren('members').map((child) => {
 export interface TestHistory {
   readonly open: (path: string) => Promise<void>;
   readonly back: () => Promise<void>;
+  readonly forward: () => Promise<void>;
   /**
    * Waits until a refused Back is undone on a page reached with `open`. The navigation boundary returns to the page
    * after the refusal and drops any navigation until it has arrived; arriving turns the page's PUSH into a POP.
@@ -313,6 +317,7 @@ export async function renderDepartmentPage(
     membersPath = MEMBERS,
     memberListActions = [],
     embedded = false,
+    frameless = false,
     plugins = [],
     wrap = (pages) => pages,
   }: RenderOptions = {},
@@ -344,7 +349,10 @@ export async function renderDepartmentPage(
               {EMBEDDED_CHILDREN}
             </Route>
           ) : (
-            <Route path={membersPath} element={<MembersPage />}>
+            <Route
+              path={membersPath}
+              element={frameless ? <MembersView /> : <MembersPage />}
+            >
               <Route path='departments/new' element={<DepartmentForm />} />
               <Route
                 path='departments/:departmentId'
@@ -359,7 +367,10 @@ export async function renderDepartmentPage(
               <Route path='actions/:actionKey' element={<ActionPanel />} />
             </Route>
           )}
-          <Route path={JOB_TITLES} element={<JobTitlesPage />}>
+          <Route
+            path={JOB_TITLES}
+            element={frameless ? <JobTitlesView /> : <JobTitlesPage />}
+          >
             <Route path='new' element={<JobTitleForm />} />
             <Route path=':jobTitleId' element={<JobTitleForm />} />
           </Route>
@@ -395,6 +406,7 @@ export async function renderDepartmentPage(
   const history: TestHistory = {
     open: (to) => act(async () => void (await navigate!(to))),
     back: () => act(async () => void (await navigate!(-1))),
+    forward: () => act(async () => void (await navigate!(1))),
     restored: () => waitFor(() => expect(type).toBe('POP')),
     path: () => path,
   };

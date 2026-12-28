@@ -217,6 +217,12 @@ function: Notification delivery and inbox
     "requires": ["mail"]
   },
   {
+    "key": "notifications.test-channel-failed",
+    "title": "An administrator tests a channel that cannot deliver",
+    "expected": "The test dialog shows no success message: it shows the error code, the cause and how to fix it, and View delivery details opens the failed delivery in the delivery log.",
+    "permission": true
+  },
+  {
     "key": "notifications.email-route",
     "title": "An assignee opens a task from the assignment email",
     "expected": "The email's Open task link opens the assigned task under the app's public base path.",

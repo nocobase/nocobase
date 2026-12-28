@@ -83,8 +83,8 @@ function: Agent runtime administration
   },
   {
     "key": "agent-runtimes.clear-quota",
-    "title": "An operator clears a resolved quota wait",
-    "expected": "The runtime's quota display clears the selected waiting state.",
+    "title": "清除旧额度记录让暂停的工具恢复接活",
+    "expected": "工具因达到暂停接活阈值或额度用尽而停止接活时，运行环境的所有者或管理员点击「已达额度阈值」或额度用尽标记旁的「清除」并确认后，提示消失，排队的工作立即被领取，原阈值数值不变；两种提示同时存在时清除一次即全部解除。只能查看的人看得到提示，但没有「清除」按钮。",
     "permission": true,
     "requires": ["runner"]
   },
@@ -157,6 +157,16 @@ function: Agent runtime administration
     "title": "Two administrators set different tools' pause thresholds at once",
     "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",
     "permission": true
+  },
+  {
+    "key": "agent-runtimes.empty",
+    "title": "An administrator opens Runtimes before any runtime is connected",
+    "expected": "The page says that no runtimes are connected yet and what connecting one allows, without column headers, filters or a zero count, and Add runtime appears once, in the page header."
+  },
+  {
+    "key": "agent-runtimes.load-failed",
+    "title": "An administrator opens Runtimes while the list cannot be loaded",
+    "expected": "The page says that the runtimes could not be loaded and does not offer Add runtime or the empty-list text. Retry keeps the message on screen until the list loads, and then the runtimes and Add runtime appear."
   }
 ]
 ```

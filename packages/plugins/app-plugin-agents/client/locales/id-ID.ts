@@ -204,7 +204,9 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat Agent',
     loadMore: 'Muat lebih banyak',
     emptyTitle: 'Belum ada Agent',
-    noneInFilter: 'Tidak ada Agent di sini.',
+    noneEnabled: 'Tidak ada Agent yang aktif',
+    noneEnabledHint:
+      'Semua Agent dinonaktifkan. Ganti filter status untuk melihatnya.',
     columns: {
       agent: 'Agen',
       goodAt: 'Pandai dalam',
@@ -848,7 +850,10 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat penggunaan',
     groupBy: 'Kelompokkan menurut',
     groupByValue: 'Kelompokkan berdasarkan {{group}}',
-    empty: 'Tidak ada penggunaan pada periode ini.',
+    empty: 'Tidak ada penggunaan pada periode ini',
+    emptyHint:
+      'Pilih periode yang lebih panjang untuk melihat penggunaan sebelumnya.',
+    noMatch: 'Tidak ada penggunaan pada periode ini yang cocok dengan filter.',
     total: 'Jumlah',
     noGroup: 'Tidak ada',
     unknown: 'Tidak diketahui',
@@ -856,6 +861,7 @@ const idID: LocaleResource<typeof enUS> = {
     setPrices: 'Atur harga',
     chart: {
       title: 'Tren harian',
+      loadFailed: 'Tidak dapat memuat grafik',
       metric: 'Tunjukkan',
       cost: 'Biaya',
       tokens: 'Token',
@@ -1128,10 +1134,10 @@ const idID: LocaleResource<typeof enUS> = {
       resets: 'Mereset {{time}}',
       near: 'Mendekati batas',
       clear: 'Bersihkan',
-      clearMark: 'Hapus tanda',
-      confirmTitle: 'Hapus tanda kuota pada {{target}}?',
+      clearMark: 'Hapus catatan',
+      confirmTitle: 'Hapus catatan kuota lama untuk {{target}}?',
       confirm:
-        'Hapus hanya setelah memastikan kuota sudah pulih. {{target}} langsung menerima pekerjaan lagi; jika kuota masih habis, eksekusi berikutnya menandainya lagi.',
+        'Hapus hanya setelah memastikan kuota sudah pulih. {{target}} langsung menerima pekerjaan lagi, dan eksekusi berikutnya melaporkan pemakaian sebenarnya.',
       observed: 'Terakhir dilaporkan {{time}}',
       usedPercent: '{{percent}}% digunakan',
       noUsage: 'Belum ada data kuota',
@@ -2582,13 +2588,14 @@ const idID: LocaleResource<typeof enUS> = {
             title: 'Ubah Agent dan keterampilan',
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
-            related:
-              'Ubah agen dan skill (agen yang mereka miliki dan skill yang mereka buat)',
+            related: 'Kelola (milik sendiri)',
+            relatedDescription:
+              'Berlaku untuk agen yang dimiliki dan keterampilan yang dibuat sendiri. Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor.',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
               'Agen yang saya miliki, dan keterampilan yang saya ciptakan',
-            all: 'Agent perubahan dan keterampilan (semua)',
+            all: 'Kelola (semua)',
           },
         },
       },
@@ -2691,7 +2698,9 @@ const idID: LocaleResource<typeof enUS> = {
       askAdmin: 'Untuk menambahkan lingkungan eksekusi, hubungi administrator.',
       add: 'Tambahkan lingkungan eksekusi',
       shared: 'Dibagikan ke tim',
-      none: 'Anda belum menambahkan lingkungan eksekusi.',
+      none: 'Anda belum menambahkan lingkungan eksekusi',
+      noneHint:
+        'Tambahkan lingkungan eksekusi agar Agent bekerja di perangkat Anda sendiri.',
       loadFailed: 'Gagal memuat lingkungan eksekusi Anda',
       status: {
         online: 'Daring',
@@ -2714,7 +2723,9 @@ const idID: LocaleResource<typeof enUS> = {
       unknownAgent: 'Agen yang dihapus',
       unpriced:
         'Perkiraan biaya mencakup {{priced}} dari {{total}} eksekusi; sisanya memakai model tanpa harga.',
-      none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir.',
+      none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir',
+      noneHint:
+        'Penggunaan eksekusi Anda muncul di sini setelah Anda bekerja dengan Agent.',
       loadFailed: 'Gagal memuat penggunaan Anda',
     },
   },
@@ -2840,7 +2851,9 @@ const idID: LocaleResource<typeof enUS> = {
       viewActions: 'Lihat tindakan',
       hideActions: 'Sembunyikan tindakan',
       noMatch: 'Tidak ada modul yang cocok.',
-      empty: 'Belum ada modul yang menyediakan tindakan.',
+      empty: 'Belum ada modul yang menyediakan tindakan',
+      emptyHint:
+        'Modul muncul di sini setelah plugin yang terpasang menyediakan tindakan.',
       read: 'BACA',
       write: 'TULIS',
     },
@@ -2966,7 +2979,9 @@ const idID: LocaleResource<typeof enUS> = {
       viewCommands: 'Lihat perintah',
       hideCommands: 'Sembunyikan perintah',
       noMatch: 'Tidak ada modul atau perintah yang cocok.',
-      empty: 'Belum ada modul yang menyediakan perintah CLI.',
+      empty: 'Belum ada modul yang menyediakan perintah CLI',
+      emptyHint:
+        'Modul muncul di sini setelah plugin yang terpasang menyediakan perintah CLI.',
       read: 'BACA',
       write: 'TULIS',
     },

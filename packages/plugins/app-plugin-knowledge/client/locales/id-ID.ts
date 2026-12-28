@@ -174,41 +174,49 @@ const idID: LocaleResource<typeof enUS> = {
             title: 'Baca pengetahuan',
             description:
               'Baca pengetahuan sistem dan pengetahuan ruang yang terkait dengan orang tersebut',
-            related: 'Baca pengetahuan (ruang terkait)',
+            related: 'Baca (terkait)',
+            allDescription:
+              'Baca pengetahuan di semua ruang, termasuk pengetahuan sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
-            all: 'Baca pengetahuan (semua)',
+            all: 'Baca (semua)',
           },
           propose: {
             title: 'Usulkan pengetahuan',
             description:
               'Usulkan perubahan untuk diputuskan oleh orang yang boleh mengedit; ini izin tertinggi yang dapat diberikan kepada agen',
-            related: 'Usulkan pengetahuan (ruang terkait)',
+            related: 'Usulkan (terkait)',
+            allDescription:
+              'Usulkan perubahan di semua ruang untuk ditinjau oleh editor.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
-            all: 'Usulkan pengetahuan (semua)',
+            all: 'Usulkan (semua)',
           },
           edit: {
             title: 'Edit pengetahuan',
             description:
               'Edit, arsipkan, tandai terverifikasi, dan putuskan usulan; pengetahuan sistem memerlukan “semua”',
-            related: 'Edit pengetahuan (ruang terkait)',
+            related: 'Edit (terkait)',
+            allDescription:
+              'Edit, arsipkan, verifikasi, dan tinjau usulan di semua ruang, termasuk ruang sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
-            all: 'Edit pengetahuan (semua)',
+            all: 'Edit (semua)',
           },
           manage: {
             title: 'Kelola akses pengetahuan',
             description:
               'Ubah siapa yang boleh mengakses setiap folder dan artikel, dengan akses tetap ke semuanya; pengetahuan sistem memerlukan “semua”',
-            related: 'Kelola akses pengetahuan (ruang terkait)',
+            related: 'Kelola akses (terkait)',
+            allDescription:
+              'Kelola akses folder dan artikel di semua ruang, termasuk ruang sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
-            all: 'Kelola akses pengetahuan (semua)',
+            all: 'Kelola akses (semua)',
           },
         },
       },

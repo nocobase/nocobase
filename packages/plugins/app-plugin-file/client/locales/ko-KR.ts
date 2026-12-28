@@ -10,11 +10,8 @@ const koKR: LocaleResource<typeof enUS> = {
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
-    empty: '데이터가 없습니다',
-    noResults: '결과가 없습니다',
     forbidden: '접근 권한이 없습니다',
     unauthenticated: '세션이 만료되었습니다',
-    failed: '목록을 불러오지 못했습니다',
   },
   pendingFeedback: {
     longWait: '평소보다 오래 걸리고 있습니다. 조금 더 기다려 주세요.',
@@ -40,8 +37,6 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     justNow: '방금',
     back: '파일 스토리지로 돌아가기',
-    emptyDisks:
-      '설정된 디스크가 없습니다. `config.yml` 파일의 `drive.disks`에 디스크를 추가한 후 다시 배포하세요.',
     tabs: { disks: '스토리지', usages: '사용 기능' },
     hints: {
       title_one: '확인할 사항 {{count}}건',
@@ -205,8 +200,6 @@ const koKR: LocaleResource<typeof enUS> = {
     filesUnavailable: '집계하지 못했습니다',
     empty: {
       title: '파일을 저장하는 기능이 없습니다',
-      description:
-        '파일 테이블은 플러그인이나 애플리케이션 코드에서 만듭니다. 프로젝트, 지식 베이스, 에이전트처럼 첨부 파일을 사용하는 플러그인을 설치하면 별도 설정 없이 여기에 표시됩니다.',
       defaultDisk:
         '스토리지 설정은 이미 적용되어 있습니다. 앞으로 추가되는 파일 테이블은 기본적으로 “{{disk}}” 디스크에 파일을 저장합니다.',
     },
@@ -220,6 +213,12 @@ const koKR: LocaleResource<typeof enUS> = {
         '모든 파일을 한곳에서 보는 화면은 없습니다. 파일은 각 기능에 속하며 해당 기능의 권한에 따라 볼 수 있습니다.',
       readOnly:
         '사용 기능(파일 테이블, 디스크, 다운로드 방식)은 플러그인이나 애플리케이션 코드에서 선언합니다. 이 목록은 읽기 전용이며 여기서 파일 테이블을 만들 수 없습니다.',
+    },
+    loadFailed: '파일 스토리지를 불러오지 못했습니다',
+    noDisks: {
+      title: '설정된 디스크가 없습니다',
+      description:
+        '`config.yml` 파일의 `drive.disks`에 디스크를 추가한 후 다시 배포하세요.',
     },
   },
   'files.ooxmlLoadFailed':

@@ -13,10 +13,11 @@ import {
   DialogDescription,
 } from '../../components/ui/dialog.js';
 import { RunnerSetup } from '../runtimes/connect-steps.js';
+import { ListEmpty } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { PlusIcon } from 'lucide-react';
+import { ChartColumnIcon, MonitorIcon, PlusIcon } from 'lucide-react';
 import { useState, Fragment, type ReactElement, type ReactNode } from 'react';
 
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
@@ -26,7 +27,8 @@ import {
   type RunnerActivity,
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgLoadError } from '../../components/ag-states.js';
+import { AgListError } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -38,6 +40,14 @@ import {
   CardTitle,
 } from '../../components/ui/card.js';
 import { FieldGroup, FieldSeparator } from '../../components/ui/field.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 
 import { DefaultAgentPreference } from '../../profile/default-agent.js';
@@ -113,14 +123,15 @@ function MyRuntimes({
     queryFn: () => api.runners(),
     enabled: userId !== null,
   });
+  const failure = useFirstLoadFailure(runners);
   let content: ReactElement;
   if (!runners.data || userId === null)
     content =
-      runners.isError && userId !== null ? (
-        <AgLoadError
+      failure && userId !== null ? (
+        <AgListError
+          density='inline'
           title={t('me.runtimes.loadFailed')}
-          error={runners.error}
-          onRetry={() => void runners.refetch()}
+          failure={failure}
         />
       ) : (
         <LoadingSkeleton className='h-12' />
@@ -167,9 +178,12 @@ function MyRuntimes({
             })}
           </ul>
         ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('me.runtimes.none')}
-          </p>
+          <ListEmpty
+            density='inline'
+            icon={<MonitorIcon />}
+            title={t('me.runtimes.none')}
+            description={t('me.runtimes.noneHint')}
+          />
         )}
         {runners.isError ? (
           <RefreshFailed onRetry={() => void runners.refetch()} />
@@ -183,26 +197,31 @@ function MyRuntimes({
       title={t('me.runtimes.title')}
       description={t('me.runtimes.description')}
       action={
-        <>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setOpen(true)}
-            data-testid='me-runtimes-add'
-          >
-            <PlusIcon data-icon='inline-start' />
-            {t('me.runtimes.add')}
-          </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
-              <DialogTitle>{t('connect.title')}</DialogTitle>
-              <DialogDescription>{t('connect.description')}</DialogDescription>
-              {open ? (
-                <RunnerSetup personal close={() => setOpen(false)} />
-              ) : null}
-            </DialogContent>
-          </Dialog>
-        </>
+        // Offered once the list is known: not while it loads, nor after that load failed.
+        runners.data ? (
+          <>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setOpen(true)}
+              data-testid='me-runtimes-add'
+            >
+              <PlusIcon data-icon='inline-start' />
+              {t('me.runtimes.add')}
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
+                <DialogTitle>{t('connect.title')}</DialogTitle>
+                <DialogDescription>
+                  {t('connect.description')}
+                </DialogDescription>
+                {open ? (
+                  <RunnerSetup personal close={() => setOpen(false)} />
+                ) : null}
+              </DialogContent>
+            </Dialog>
+          </>
+        ) : null
       }
     >
       {content}
@@ -231,23 +250,27 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
     queryFn: () => api.usage(query),
     enabled: userId !== null,
   });
+  const failure = useFirstLoadFailure(usage);
   let content: ReactElement;
   if (!usage.data || userId === null)
     content =
-      usage.isError && userId !== null ? (
-        <AgLoadError
+      failure && userId !== null ? (
+        <AgListError
+          density='inline'
           title={t('me.usage.loadFailed')}
-          error={usage.error}
-          onRetry={() => void usage.refetch()}
+          failure={failure}
         />
       ) : (
         <LoadingSkeleton className='h-16' />
       );
   else if (usage.data.totals.runs === 0)
     content = (
-      <p className='text-sm text-muted-foreground' data-testid='me-usage-empty'>
-        {t('me.usage.none')}
-      </p>
+      <ListEmpty
+        density='inline'
+        icon={<ChartColumnIcon />}
+        title={t('me.usage.none')}
+        description={t('me.usage.noneHint')}
+      />
     );
   else {
     const { totals, rows } = usage.data;
@@ -273,48 +296,48 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
           ))}
         </dl>
         {rows.length ? (
-          <table
-            className='w-full table-fixed text-sm'
-            data-testid='me-usage-agents'
-          >
-            <thead className='text-xs text-muted-foreground'>
-              <tr className='border-b'>
-                <th className='py-1.5 pr-2 text-left font-medium'>
-                  {t('me.usage.agent')}
-                </th>
-                <th className='w-14 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.runs')}
-                </th>
-                <th className='w-16 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.tokens')}
-                </th>
-                <th className='py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
-                  {t('me.usage.cost')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className='divide-y tabular-nums'>
-              {rows.map((row) => (
-                <tr key={row.key} data-testid='me-usage-agent'>
-                  <td
-                    className='truncate py-1.5 pr-2'
-                    title={row.name ?? undefined}
-                  >
-                    {row.name ?? t('me.usage.unknownAgent')}
-                  </td>
-                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {number.format(row.runs)}
-                  </td>
-                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {formatTokens(tokensOf(row), locale)}
-                  </td>
-                  <td className='truncate py-1.5 pl-2 text-right whitespace-nowrap'>
-                    {formatCost(row.cost, locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className='overflow-hidden rounded-lg border'>
+            <Table data-testid='me-usage-agents'>
+              <TableHeader>
+                <TableRow>
+                  {/* The name takes the width the figures leave, and is cut short there. */}
+                  <TableHead className='w-full max-w-0 min-w-20'>
+                    {t('me.usage.agent')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.runs')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.tokens')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('me.usage.cost')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className='tabular-nums'>
+                {rows.map((row) => (
+                  <TableRow key={row.key} data-testid='me-usage-agent'>
+                    <TableCell
+                      className='w-full max-w-0 min-w-20 truncate'
+                      title={row.name ?? undefined}
+                    >
+                      {row.name ?? t('me.usage.unknownAgent')}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {number.format(row.runs)}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {formatTokens(tokensOf(row), locale)}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      {formatCost(row.cost, locale)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         ) : null}
         {totals.pricedRuns < totals.runs ? (
           <p

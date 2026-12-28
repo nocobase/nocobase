@@ -17,7 +17,8 @@ import {
 import type { ComponentType } from 'react';
 
 import type { ClientApplication } from './application.js';
-import type { AppClientReactProvider } from './config.js';
+import type { AppClientReactProvider, AppConfigFactory } from './config.js';
+import type { AppRuntimeContext } from './runtime/index.js';
 import {
   defineHeaderActions,
   type AppClientBadgeHook,
@@ -674,8 +675,33 @@ export type AppClientServiceProviders<TOptions = void> =
 
 export type AppClientLocales = LocalesContribution;
 
+export type AppClientPluginConfigFactory<TOptions = void> =
+  | AppConfigFactory<object>
+  | ((runtime: AppRuntimeContext, options: TOptions) => object);
+
+export interface AppClientPluginConfigOverride<TOptions = void> {
+  readonly factory: AppClientPluginConfigFactory<TOptions>;
+  /** Explicitly replaces another client plugin's declaration of the same configuration section. */
+  readonly replaces?: string;
+}
+
+export type AppClientPluginConfigEntry<TOptions = void> =
+  | AppClientPluginConfigFactory<TOptions>
+  | AppClientPluginConfigOverride<TOptions>;
+
+export type AppClientPluginConfig<TOptions = void> = Readonly<
+  Record<string, AppClientPluginConfigEntry<TOptions>>
+>;
+
+export interface AppClientRegisteredPluginConfigEntry {
+  readonly factory: AppConfigFactory<object>;
+  readonly replaces?: string;
+}
+
 export interface AppClientContribution<TOptions = void> {
   readonly packageName: string;
+  /** Default client configuration sections merged below `client/config/index.ts` and server `client.*` overrides. */
+  readonly config?: AppClientPluginConfig<TOptions>;
   readonly serviceProviders?: AppClientServiceProviders<TOptions>;
   readonly reactProviders?: AppClientReactProviders<TOptions>;
   readonly routes?: AppClientRoutes<TOptions>;
@@ -722,6 +748,9 @@ export interface AppClientPluginDefinition<
 
 export interface AppClientPluginRegistration {
   readonly packageName: string;
+  readonly config?: Readonly<
+    Record<string, AppClientRegisteredPluginConfigEntry>
+  >;
   readonly serviceProviders: readonly ClientServiceProviderConstructor[];
   readonly routes: readonly AppClientRouteContribution[];
   readonly reactProviders: readonly AppClientReactProviderDefinition[];
@@ -753,15 +782,36 @@ export function defineClientPlugin<TOptions = void>(
   definition: AppClientPluginDefinition<TOptions>,
 ): AppClientPluginFactory<TOptions> {
   const packageName = normalizePackageName(definition.packageName);
+  const validatedConfig = normalizeClientPluginConfig(
+    packageName,
+    definition.config,
+  );
 
   return (options?: TOptions): AppClientPluginRegistration => {
     const resolvedOptions = (options ?? {}) as TOptions;
     const overrides = definition.routeComponentOverrides
       ? definition.routeComponentOverrides(resolvedOptions)
       : [];
+    const boundConfig = validatedConfig
+      ? Object.freeze(
+          Object.fromEntries(
+            Object.entries(validatedConfig).map(([section, entry]) => [
+              section,
+              Object.freeze({
+                factory: (runtime: AppRuntimeContext): object =>
+                  entry.factory(runtime, resolvedOptions),
+                ...(entry.replaces === undefined
+                  ? {}
+                  : { replaces: entry.replaces }),
+              }),
+            ]),
+          ),
+        )
+      : undefined;
 
     return Object.freeze({
       packageName,
+      ...(boundConfig === undefined ? {} : { config: boundConfig }),
       serviceProviders: Object.freeze(
         resolveServiceProviders(definition.serviceProviders, resolvedOptions),
       ),
@@ -2649,6 +2699,156 @@ function findReactProviderCycle(
   }
 
   return reactProviders.map((reactProvider) => reactProvider.id);
+}
+
+const CLIENT_CONFIG_SECTION_PATTERN = /^[a-z][A-Za-z0-9]*$/u;
+
+function normalizeClientPluginConfig<TOptions>(
+  packageName: string,
+  config: AppClientPluginConfig<TOptions> | undefined,
+):
+  | Readonly<
+      Record<
+        string,
+        {
+          readonly factory: AppClientPluginConfigFactory<TOptions>;
+          readonly replaces?: string;
+        }
+      >
+    >
+  | undefined {
+  if (config === undefined) return undefined;
+  const entries = Object.entries(config);
+  if (entries.length === 0) {
+    throw new Error(
+      `Client plugin "${packageName}" config must declare at least one section.`,
+    );
+  }
+  const normalized: Record<
+    string,
+    {
+      readonly factory: AppClientPluginConfigFactory<TOptions>;
+      readonly replaces?: string;
+    }
+  > = {};
+  for (const [section, entry] of entries) {
+    if (!CLIENT_CONFIG_SECTION_PATTERN.test(section)) {
+      throw new Error(
+        `Client plugin "${packageName}" config section "${section}" must be a camelCase identifier.`,
+      );
+    }
+    if (typeof entry === 'function') {
+      normalized[section] = Object.freeze({ factory: entry });
+      continue;
+    }
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      typeof entry.factory !== 'function'
+    ) {
+      throw new TypeError(
+        `Client plugin "${packageName}" config section "${section}" must be a configuration factory function or { factory, replaces }.`,
+      );
+    }
+    const replaces =
+      entry.replaces === undefined
+        ? undefined
+        : normalizePackageName(entry.replaces);
+    if (replaces === packageName) {
+      throw new Error(
+        `Client plugin "${packageName}" config section "${section}" cannot replace itself.`,
+      );
+    }
+    normalized[section] = Object.freeze({
+      factory: entry.factory,
+      ...(replaces === undefined ? {} : { replaces }),
+    });
+  }
+  return Object.freeze(normalized);
+}
+
+export function resolveClientPluginConfigs(
+  plugins: readonly AppClientPluginRegistration[],
+): ReadonlyMap<string, AppConfigFactory<object>> {
+  const bySection = new Map<
+    string,
+    Array<{
+      readonly packageName: string;
+      readonly factory: AppConfigFactory<object>;
+      readonly replaces?: string;
+    }>
+  >();
+  for (const plugin of plugins) {
+    if (!plugin.config) continue;
+    for (const [section, entry] of Object.entries(plugin.config)) {
+      const list = bySection.get(section) ?? [];
+      list.push({
+        packageName: plugin.packageName,
+        factory: entry.factory,
+        replaces: entry.replaces,
+      });
+      bySection.set(section, list);
+    }
+  }
+
+  const resolved = new Map<string, AppConfigFactory<object>>();
+  for (const [section, candidates] of bySection) {
+    if (candidates.length === 1) {
+      resolved.set(section, candidates[0].factory);
+      continue;
+    }
+    const byPackage = new Map(
+      candidates.map((candidate) => [candidate.packageName, candidate]),
+    );
+    const replacedBy = new Map<string, string>();
+    for (const candidate of candidates) {
+      if (
+        candidate.replaces === undefined ||
+        !byPackage.has(candidate.replaces)
+      )
+        continue;
+      const existingReplacer = replacedBy.get(candidate.replaces);
+      if (existingReplacer !== undefined) {
+        throw new Error(
+          `Client plugin configuration section "${section}" has multiple plugins replacing "${candidate.replaces}": ${existingReplacer}, ${candidate.packageName}.`,
+        );
+      }
+      replacedBy.set(candidate.replaces, candidate.packageName);
+    }
+
+    const state = new Map<string, 'visiting' | 'visited'>();
+    for (const candidate of candidates) {
+      const trail: string[] = [];
+      let current: string | undefined = candidate.packageName;
+      while (current !== undefined) {
+        const currentState = state.get(current);
+        if (currentState === 'visited') break;
+        if (currentState === 'visiting') {
+          const cycleStart = trail.indexOf(current);
+          const cycle = [...trail.slice(cycleStart), current];
+          throw new Error(
+            `Client plugin configuration section "${section}" has circular replaces declarations: ${cycle.join(' -> ')}.`,
+          );
+        }
+        state.set(current, 'visiting');
+        trail.push(current);
+        const next: string | undefined = byPackage.get(current)?.replaces;
+        current = next !== undefined && byPackage.has(next) ? next : undefined;
+      }
+      for (const name of trail) state.set(name, 'visited');
+    }
+
+    const winners = candidates.filter(
+      (candidate) => !replacedBy.has(candidate.packageName),
+    );
+    if (winners.length !== 1) {
+      throw new Error(
+        `Client plugin configuration section "${section}" is declared by multiple plugins: ${winners.map((winner) => winner.packageName).join(', ')}. Use { factory, replaces } to replace another plugin's section.`,
+      );
+    }
+    resolved.set(section, winners[0].factory);
+  }
+  return resolved;
 }
 
 export {

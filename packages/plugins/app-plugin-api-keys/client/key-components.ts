@@ -3,6 +3,7 @@ export {
   ConfirmDialog,
   ErrorAlert,
   KeyExpiry,
+  KeyListError,
   KeyScopeSummary,
   LastUsed,
   RotatedKeyDialog,
@@ -11,6 +12,8 @@ export {
   MobileFilterField,
   MobileFilterSheet,
 } from './components/mobile-filter-sheet.js';
+export { KeyCard, KeyListPager } from './components/key-list.js';
+export { StatusBadge } from './components/status-badge.js';
 export { RefreshButton } from './components/refresh-button.js';
 export { useIsPhone } from './components/use-is-phone.js';
 export {

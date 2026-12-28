@@ -21,7 +21,12 @@ import {
   isAuthRequired,
   type AgentClientHandlers,
 } from './agent-process.js';
-import { configuresMode, continueSession, sessionChoices } from './client.js';
+import {
+  configuresMode,
+  continueSession,
+  promptUsage,
+  sessionChoices,
+} from './client.js';
 import { allowedDir } from './folders.js';
 import type { ResolvedAgent } from './agents.js';
 import {
@@ -307,7 +312,7 @@ export class BridgeSession {
           },
         );
         stopReason = response.stopReason;
-        usage = response.usage ? usageOf(response.usage) : null;
+        usage = promptUsage(response);
       }
     } catch (cause) {
       error = this.#explain(cause);
@@ -769,23 +774,6 @@ function toContentBlock(content: PromptContent): acp.ContentBlock {
   return content.type === 'text'
     ? { type: 'text', text: content.text }
     : { type: 'image', mimeType: content.mimeType, data: content.data };
-}
-
-function usageOf(usage: acp.Usage): TurnUsage {
-  return {
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    ...(usage.cachedReadTokens == null
-      ? {}
-      : { cachedReadTokens: usage.cachedReadTokens }),
-    ...(usage.cachedWriteTokens == null
-      ? {}
-      : { cachedWriteTokens: usage.cachedWriteTokens }),
-    ...(usage.thoughtTokens == null
-      ? {}
-      : { thoughtTokens: usage.thoughtTokens }),
-    totalTokens: usage.totalTokens,
-  };
 }
 
 /** `value` with every string longer than `MAX_EVENT_TEXT` cut, so one huge tool output cannot fill a report. */

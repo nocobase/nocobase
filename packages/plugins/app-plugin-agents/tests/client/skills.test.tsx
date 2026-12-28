@@ -203,13 +203,36 @@ describe('skill pages', () => {
     );
   });
 
-  it('keeps the create actions in the header while there is no skill', async () => {
-    api.routes['agents/skills'] = () => [];
+  it('keeps the create actions in the header while there is no skill, and withholds them while the list is unknown', async () => {
+    let fail = true;
+    api.routes['agents/skills'] = () => {
+      if (fail) throw new FakeApiError(503);
+      return [];
+    };
     renderPage(<SkillsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'skills.loadFailed',
+    );
+    expect(screen.queryByRole('button', { name: 'skills.new' })).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
     expect(await screen.findByText('skills.emptyTitle')).toBeInTheDocument();
+    expect(screen.queryByTestId('skills-search')).toBeNull();
     const create = screen.getAllByRole('button', { name: 'skills.new' });
     expect(create).toHaveLength(1);
-    expect(create[0]!.closest('[data-slot="empty"]')).toBeNull();
+    expect(create[0]!.closest('[data-slot="list-placeholder"]')).toBeNull();
+  });
+
+  it('offers to clear a search that matches no skill', async () => {
+    renderPage(<SkillsPage />);
+    await screen.findByTestId('skill-s1');
+    await userEvent.type(screen.getByTestId('skills-search'), 'nothing');
+    expect(await screen.findByText('skills.noMatch')).toBeVisible();
+    expect(screen.queryByText('skills.emptyTitle')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'list.clearFilters' }),
+    );
+    expect(await screen.findByTestId('skill-s1')).toBeInTheDocument();
   });
 
   it('lists skills with links, compatibility and version', async () => {

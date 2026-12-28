@@ -25,22 +25,25 @@ const pagesEsES: MailPagesResource = {
         'Correo sincronizado de los miembros, salvo los borradores sin enviar.',
       actions: {
         view: 'Ver',
-        process:
-          'Procesar (marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API)',
+        process: 'Procesar',
+        processDescription:
+          'Marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API',
       },
     },
     settings: {
       title: 'Buzones',
       actions: {
         read: 'Ver',
-        manage:
-          'Gestionar (reintentar y cancelar sincronizaciones y envíos de los miembros)',
+        manage: 'Gestionar',
+        manageDescription:
+          'Reintentar y cancelar sincronizaciones y envíos de los miembros',
       },
     },
     configuration: {
       title: 'Configuración de buzones',
       actions: {
-        manage: 'Cambiar proveedores y ajustes de ejecución',
+        manage: 'Cambiar ajustes',
+        manageDescription: 'Cambiar proveedores y ajustes de ejecución',
       },
     },
   },
@@ -73,6 +76,12 @@ const pagesEsES: MailPagesResource = {
     activity: {
       sends: 'Envíos',
       syncs: 'Sincronizaciones',
+      emptySends: 'Aún no hay envíos',
+      emptySendsHint:
+        'Aquí aparecen los mensajes que envía desde esta aplicación y su resultado.',
+      emptySyncs: 'Aún no hay sincronizaciones',
+      emptySyncsHint:
+        'Aquí aparece cada sincronización de sus cuentas y su resultado.',
     },
     logs: {
       started: 'Inicio',
@@ -153,7 +162,7 @@ const pagesEsES: MailPagesResource = {
       memberAccount: 'Miembro · cuenta',
       counterpart: 'Con',
       selectAll: 'Seleccionar todo en esta página',
-      empty: 'Ningún correo sincronizado coincide.',
+      empty: 'Ningún correo sincronizado coincide',
       readOnly: 'Solo lectura. Abrirlo no lo marca como leído.',
       applied: '{{succeeded}} actualizados, {{failed}} con error.',
       actions: {
@@ -265,7 +274,6 @@ const pagesEsES: MailPagesResource = {
         search: 'Buscar proveedores',
         allTypes: 'Todos los tipos',
         allStatuses: 'Todos los estados',
-        noMatches: 'Ningún proveedor coincide con estos filtros.',
         actionsFor: 'Acciones de {{name}}',
         edit: 'Editar',
         enable: 'Activar',
@@ -292,6 +300,8 @@ const pagesEsES: MailPagesResource = {
           'Todavía hay {{count}} cuentas conectadas. Sus miembros deben quitarlas primero.',
         inUseDescription_other:
           'Todavía hay {{count}} cuentas conectadas. Sus miembros deben quitarlas primero.',
+        emptyHint:
+          'Los miembros podrán conectar sus buzones cuando se añada un proveedor.',
       },
       provider: {
         title: 'Configuración del proveedor',
@@ -406,15 +416,16 @@ const pagesEsES: MailPagesResource = {
         status: 'Estado',
         showRuns: 'Registros de sincronización',
         showRunsOf: 'Registros de sincronización de {{address}}',
-        noMatches: 'Ninguna cuenta coincide con estos filtros.',
-        empty: 'Ningún miembro ha conectado una cuenta todavía.',
+        empty: 'Ningún miembro ha conectado una cuenta todavía',
         note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Buzones › Configuración de correo.',
+        emptyHint:
+          'Las cuentas aparecerán aquí cuando los miembros conecten sus buzones.',
       },
       logs: {
         accountFilter: 'Cuenta: {{address}}',
         removeAccountFilter: 'Quitar el filtro de cuenta',
         asOf: 'Hasta las {{time}}; no cambia al paginar',
-        empty: 'No hay registros en este periodo.',
+        empty: 'No hay registros en este periodo',
         keep: 'Volver',
         retrySyncTitle: '¿Reintentar esta sincronización?',
         retrySyncDescription:
@@ -437,6 +448,8 @@ const pagesEsES: MailPagesResource = {
           'El mensaje no se envía. El miembro aún puede verlo en su historial de envíos.',
         cancelSend: 'Cancelar envío',
         cancelSendDone: 'Envío cancelado.',
+        emptyHint:
+          'Elija un intervalo más largo para ver registros anteriores.',
       },
       runtime: {
         groups: {

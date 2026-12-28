@@ -1,7 +1,10 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { KeyRoundIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useMemo, useRef, type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
+import { DataTable } from '#components/data-table';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -14,13 +17,18 @@ import { Skeleton } from '#components/ui/skeleton';
 import {
   ApiKeysSettingsFrame,
   ErrorAlert,
+  KeyCard,
   KeyExpiry,
+  KeyListError,
+  KeyListPager,
   KeyScopeSummary,
   LastUsed,
   RefreshButton,
+  StatusBadge,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import {
+  type SystemKey,
   type SystemKeysOutletContext,
   useSystemKeys,
 } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
@@ -29,6 +37,56 @@ export type { SystemKeysOutletContext } from '@nocobase/app-plugin-api-keys/clie
 const PHONE_ICON =
   'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 
+/** The name opens the key; the whole cell does, so a short name is as easy to hit as a long one. */
+function SystemKeyName({
+  systemKey,
+}: {
+  readonly systemKey: SystemKey;
+}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  return (
+    <Link
+      to={encodeURIComponent(systemKey.identityId)}
+      data-slot='system-key-open'
+      className='group flex min-h-9 max-w-md min-w-40 flex-col justify-center rounded-md whitespace-normal outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    >
+      <span className='flex flex-wrap items-center gap-2'>
+        <span className='min-w-0 font-medium break-words group-hover:underline'>
+          {systemKey.name}
+        </span>
+        {systemKey.managedBy ? (
+          <Badge variant='secondary'>
+            {t('system.managedTag', { title: systemKey.managedBy.title })}
+          </Badge>
+        ) : null}
+      </span>
+      <span className='text-xs text-muted-foreground'>
+        {systemKey.owner
+          ? t('system.ownedBy', { name: systemKey.owner.name })
+          : t('system.noOwner')}
+        {' · '}
+        <code className='font-mono'>{systemKey.start ?? '—'}…</code>
+      </span>
+    </Link>
+  );
+}
+
+function SystemKeyStatus({
+  systemKey,
+}: {
+  readonly systemKey: SystemKey;
+}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  if (!systemKey.enabled)
+    return <StatusBadge>{t('common.disabled')}</StatusBadge>;
+  return (
+    <span className='inline-flex flex-wrap items-center gap-2'>
+      <StatusBadge tone='success'>{t('system.statusEnabled')}</StatusBadge>
+      <KeyExpiry expiresAt={systemKey.expiresAt} />
+    </span>
+  );
+}
+
 export default function SystemKeysPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
   const {
@@ -36,6 +94,9 @@ export default function SystemKeysPage(): ReactElement {
     search,
     setSearch,
     keys,
+    unread,
+    filtered,
+    clearFilters,
     page,
     setPage,
     error,
@@ -44,12 +105,44 @@ export default function SystemKeysPage(): ReactElement {
     pages,
     shown,
   } = useSystemKeys();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const columns = useMemo<ColumnDef<SystemKey>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: t('personal.columns.name'),
+        cell: ({ row }) => <SystemKeyName systemKey={row.original} />,
+      },
+      {
+        id: 'scope',
+        header: t('personal.columns.scope'),
+        cell: ({ row }) => (
+          <KeyScopeSummary
+            permissions={row.original.permissions}
+            showCustomBadge={false}
+          />
+        ),
+      },
+      {
+        id: 'status',
+        header: t('system.columns.status'),
+        cell: ({ row }) => <SystemKeyStatus systemKey={row.original} />,
+      },
+      {
+        accessorKey: 'lastUsedAt',
+        header: t('personal.columns.lastUsed'),
+        cell: ({ row }) => <LastUsed value={row.original.lastUsedAt} />,
+      },
+    ],
+    [t],
+  );
+  const empty = !unread && !error && shown.length === 0 && !filtered;
   return (
     <ApiKeysSettingsFrame
       tab='system'
       actions={
         <>
-          {mayManage ? (
+          {mayManage && keys ? (
             <Button
               className={PHONE_ICON}
               nativeButton={false}
@@ -69,148 +162,93 @@ export default function SystemKeysPage(): ReactElement {
       }
       after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
     >
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:w-72'>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            placeholder={t('system.search')}
-            aria-label={t('system.search')}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-          {search ? (
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton
-                size='icon-xs'
-                aria-label={t('system.clearSearch')}
-                onClick={() => {
-                  setSearch('');
-                  setPage(1);
-                }}
-              >
-                <XIcon aria-hidden />
-              </InputGroupButton>
+      {/* Only a first read that failed leaves nothing to search; a search that failed can still be changed. */}
+      {empty || (error && !keys) ? null : (
+        <div className='flex flex-wrap items-center gap-2'>
+          <InputGroup className='w-full sm:w-72'>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-      </div>
-      <section className='min-w-0 rounded-xl border'>
-        {error ? (
-          <div className='p-4'>
-            <ErrorAlert error={error} onRetry={reload} />
-          </div>
-        ) : !keys ? (
-          <div className='grid gap-2 p-4'>
-            <Skeleton className='h-12 w-full' />
-            <Skeleton className='h-12 w-full' />
-          </div>
-        ) : shown.length === 0 ? (
-          <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
-            {search.trim() ? t('members.empty') : t('system.empty')}
-          </p>
-        ) : (
-          <div role='table' className='min-w-0'>
-            <div
-              role='row'
-              className='hidden gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]'
-            >
-              <span role='columnheader'>{t('personal.columns.name')}</span>
-              <span role='columnheader'>{t('personal.columns.scope')}</span>
-              <span role='columnheader'>{t('system.columns.status')}</span>
-              <span role='columnheader'>{t('personal.columns.lastUsed')}</span>
-            </div>
-            {shown.map((key) => (
-              <div
-                key={key.identityId}
-                role='row'
-                data-slot='system-key-row'
-                className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)] md:items-center md:gap-3'
-              >
-                <div role='cell' className='min-w-0'>
-                  {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
-                  <Link
-                    to={encodeURIComponent(key.identityId)}
-                    data-slot='system-key-open'
-                    className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
-                  >
-                    <span className='flex flex-wrap items-center gap-2'>
-                      <span className='font-medium break-words group-hover:underline'>
-                        {key.name}
-                      </span>
-                      {key.managedBy ? (
-                        <Badge variant='secondary'>
-                          {t('system.managedTag', {
-                            title: key.managedBy.title,
-                          })}
-                        </Badge>
-                      ) : null}
-                    </span>
-                    <span className='text-xs text-muted-foreground'>
-                      {key.owner
-                        ? t('system.ownedBy', { name: key.owner.name })
-                        : t('system.noOwner')}
-                      {' · '}
-                      <code className='font-mono'>{key.start ?? '—'}…</code>
-                    </span>
-                  </Link>
-                </div>
-                <div
-                  role='cell'
-                  className='flex min-w-0 flex-wrap items-center gap-2'
+            <InputGroupInput
+              ref={searchRef}
+              value={search}
+              placeholder={t('system.search')}
+              aria-label={t('system.search')}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            {search ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  size='icon-xs'
+                  aria-label={t('system.clearSearch')}
+                  onClick={clearFilters}
                 >
-                  <KeyScopeSummary
-                    permissions={key.permissions}
-                    showCustomBadge={false}
-                  />
-                </div>
-                <div role='cell' className='flex flex-wrap items-center gap-2'>
-                  {key.enabled ? (
-                    <Badge className='bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'>
-                      {t('system.statusEnabled')}
-                    </Badge>
-                  ) : (
-                    <Badge variant='secondary'>{t('common.disabled')}</Badge>
-                  )}
-                  {key.enabled ? <KeyExpiry expiresAt={key.expiresAt} /> : null}
-                </div>
-                <div role='cell'>
-                  <LastUsed value={key.lastUsedAt} />
-                </div>
-              </div>
-            ))}
-            {pages > 1 ? (
-              <div className='flex items-center justify-end gap-2 border-t px-4 py-3 text-sm'>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  {t('members.previous')}
-                </Button>
-                <span className='text-muted-foreground'>
-                  {page} / {pages}
-                </span>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  disabled={page >= pages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t('members.next')}
-                </Button>
-              </div>
+                  <XIcon aria-hidden />
+                </InputGroupButton>
+              </InputGroupAddon>
             ) : null}
-          </div>
-        )}
-      </section>
+          </InputGroup>
+        </div>
+      )}
+      {error && !unread ? <ErrorAlert error={error} onRetry={reload} /> : null}
+      {error && unread ? (
+        <KeyListError error={error} onRetry={reload} retrying={loading} />
+      ) : !keys ? (
+        <div className='grid gap-2' aria-busy>
+          <Skeleton className='h-12 w-full' />
+          <Skeleton className='h-12 w-full' />
+        </div>
+      ) : shown.length === 0 && filtered ? (
+        <ListNoResults
+          onClear={() => {
+            clearFilters();
+            searchRef.current?.focus();
+          }}
+        />
+      ) : shown.length === 0 ? (
+        <ListEmpty
+          icon={<KeyRoundIcon />}
+          title={t('system.empty')}
+          description={t('system.emptyHint')}
+        />
+      ) : (
+        <>
+          <DataTable
+            columns={columns}
+            data={shown}
+            getRowId={(key) => key.identityId}
+            pagination={false}
+            renderCard={({ original: key }) => (
+              <KeyCard
+                title={<SystemKeyName systemKey={key} />}
+                fields={[
+                  {
+                    label: t('personal.columns.scope'),
+                    value: (
+                      <KeyScopeSummary
+                        permissions={key.permissions}
+                        showCustomBadge={false}
+                      />
+                    ),
+                  },
+                  {
+                    label: t('system.columns.status'),
+                    value: <SystemKeyStatus systemKey={key} />,
+                  },
+                  {
+                    label: t('personal.columns.lastUsed'),
+                    value: <LastUsed value={key.lastUsedAt} />,
+                  },
+                ]}
+              />
+            )}
+          />
+          <KeyListPager page={page} pages={pages} onChange={setPage} />
+        </>
+      )}
     </ApiKeysSettingsFrame>
   );
 }

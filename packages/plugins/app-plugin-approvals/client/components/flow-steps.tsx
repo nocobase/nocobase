@@ -1,6 +1,6 @@
 /**
- * The document's progress at a glance (ui.md 4.4): the submission, each node of the last run, then the end, in one
- * row that scrolls sideways on a narrow screen. Each step says who did what and when, or whom it waits for.
+ * The document's progress at a glance (ui.md 4.4): the submission, each node of the last run, then the end, one below
+ * the other. Each step says who did what and when, or whom it waits for.
  */
 import {
   useHistory,
@@ -12,7 +12,8 @@ import { cn } from 'cn';
 import { Check, CornerUpLeft, X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
-import { formatPeople, formatTime } from '#lib/format';
+import { Time } from './person-name.js';
+import { formatPeople } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
 import type {
@@ -21,14 +22,18 @@ import type {
   ApprovalTaskView,
 } from '../../shared/views.js';
 
-type Tone = 'done' | 'active' | 'todo' | 'failed' | 'returned' | 'skipped';
+/** `planned` is a step of a flow that has not been submitted: numbered like one to come, but read in full. */
+type Tone =
+  'done' | 'active' | 'todo' | 'planned' | 'failed' | 'returned' | 'skipped';
 
-interface Step {
+export interface Step {
   readonly key: string;
   readonly name: string;
+  /** After the name, such as the step's type. */
+  readonly kind?: string;
   readonly tone: Tone;
-  readonly caption: string;
-  readonly showOnMobile?: boolean;
+  readonly caption: ReactNode;
+  readonly time?: string | null;
 }
 
 const ACTED = new Set([
@@ -84,10 +89,8 @@ export function FlowSteps({
       key: '__start',
       name: t('center.steps.submit'),
       tone: 'done',
-      caption: join([
-        document.initiator?.nickname,
-        formatTime(run.startedAt).text,
-      ]),
+      caption: document.initiator?.nickname ?? '',
+      time: run.startedAt,
     },
   ];
   for (const node of run.nodes) {
@@ -106,7 +109,6 @@ export function FlowSteps({
         key: node.key,
         name: node.name || plugin?.name || node.type,
         tone: node.status,
-        showOnMobile: true,
         caption: node.unavailable
           ? t('center.unavailableNode', { type: node.type })
           : (plugin?.step?.(node) ??
@@ -168,17 +170,15 @@ export function FlowSteps({
       name: stepName(node),
       tone: endedTone(acted) ?? 'done',
       caption: acted
-        ? join([
-            t('center.flow.personStatus', {
-              name:
-                history?.signerName(acted) ??
-                acted.assignee?.nickname ??
-                t('center.flow.system'),
-              status: label('taskStatus', acted.status),
-            }),
-            formatTime(acted.actedAt).text,
-          ])
+        ? t('center.flow.personStatus', {
+            name:
+              history?.signerName(acted) ??
+              acted.assignee?.nickname ??
+              t('center.flow.system'),
+            status: label('taskStatus', acted.status),
+          })
         : '',
+      time: acted?.actedAt ?? null,
     });
   }
   const final = !OPEN_DOCUMENT_STATES.includes(document.status);
@@ -190,66 +190,74 @@ export function FlowSteps({
         ? 'done'
         : 'failed'
       : 'todo',
-    caption: final
-      ? join([
-          t(`center.status.${document.status}`),
-          formatTime(run.endedAt).text,
-        ])
-      : '',
+    caption: final ? t(`center.status.${document.status}`) : '',
+    time: final ? run.endedAt : null,
   });
+  return <StepRail steps={steps} label={t('center.steps.label')} />;
+}
+
+/** Steps one below the other, joined by a line. */
+export function StepRail({
+  steps,
+  label,
+}: {
+  steps: readonly Step[];
+  label: string;
+}): ReactElement {
   return (
-    <ol
-      className='flex items-center overflow-x-auto rounded-xl border bg-card px-4 py-3 md:px-5'
-      aria-label={t('center.steps.label')}
-      data-slot='approval-steps'
-    >
+    <ol className='flex flex-col' aria-label={label} data-slot='approval-steps'>
       {steps.map((step, index) => (
         <li
           key={step.key}
-          className={cn(
-            'flex items-center',
-            step.showOnMobile && 'min-w-max',
-            index > 0 && 'flex-1',
-          )}
+          className='flex gap-3'
           data-step={step.key}
           data-tone={step.tone}
         >
-          {index > 0 ? (
-            <span
-              aria-hidden
-              className={cn(
-                'mx-3 h-0.5 min-w-6 flex-1 rounded-full bg-border',
-                step.tone !== 'todo' &&
-                  step.tone !== 'skipped' &&
-                  'bg-(--status-success)',
-              )}
-            />
-          ) : null}
-          <div className='flex shrink-0 items-center gap-2'>
+          <div className='flex flex-col items-center'>
             <StepDot tone={step.tone} index={index} />
-            <div className='leading-tight'>
-              <div
+            {index < steps.length - 1 ? (
+              <span
+                aria-hidden
                 className={cn(
-                  'text-sm font-medium whitespace-nowrap',
+                  'my-1 min-h-4 w-px flex-1 bg-border',
+                  ['todo', 'active', 'planned'].includes(step.tone) &&
+                    'border-l border-dashed border-border bg-transparent',
+                )}
+              />
+            ) : null}
+          </div>
+          <div
+            className={cn(
+              'min-w-0 flex-1 pt-0.5 text-sm',
+              index < steps.length - 1 && 'pb-4',
+            )}
+          >
+            <div className='flex items-baseline gap-2'>
+              <span
+                className={cn(
+                  'min-w-0 flex-1 font-medium break-words',
                   (step.tone === 'todo' || step.tone === 'skipped') &&
                     'font-normal text-muted-foreground',
                 )}
               >
                 {step.name}
-              </div>
-              {step.caption ? (
-                <div
-                  className={cn(
-                    'text-xs text-muted-foreground',
-                    step.showOnMobile
-                      ? 'max-w-44 break-words md:max-w-none'
-                      : 'hidden whitespace-nowrap md:block',
-                  )}
-                >
-                  {step.caption}
-                </div>
+                {step.kind ? (
+                  <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                    {step.kind}
+                  </span>
+                ) : null}
+              </span>
+              {step.time ? (
+                <span className='shrink-0 text-xs text-muted-foreground'>
+                  <Time value={step.time} />
+                </span>
               ) : null}
             </div>
+            {step.caption ? (
+              <div className='mt-0.5 text-xs break-words text-muted-foreground'>
+                {step.caption}
+              </div>
+            ) : null}
           </div>
         </li>
       ))}
@@ -274,7 +282,7 @@ function StepDot({ tone, index }: { tone: Tone; index: number }): ReactElement {
           'border-(--status-warning) text-(--status-warning) ring-4 ring-(--status-warning-background)',
         (tone === 'failed' || tone === 'returned') &&
           'border-destructive bg-destructive text-white',
-        (tone === 'todo' || tone === 'skipped') &&
+        ['todo', 'planned', 'skipped'].includes(tone) &&
           'border-border text-muted-foreground',
       )}
     >

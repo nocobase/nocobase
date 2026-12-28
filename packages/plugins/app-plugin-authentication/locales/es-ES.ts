@@ -31,6 +31,7 @@ const esES: AuditLocaleResource = {
       username: 'Acceso con nombre de usuario',
       deviceAuthorization: 'Acceso desde la línea de comandos',
       bearer: 'Token Bearer',
+      twoFactor: 'Autenticación de dos factores',
       social: 'Acceso con redes sociales',
       oidc: 'Inicio de sesión único (OIDC)',
     },
@@ -58,6 +59,8 @@ const esES: AuditLocaleResource = {
       label: 'Nombre en la página de acceso',
       labelHint:
         'Texto del botón de acceso. El nombre del método si está vacío.',
+      socialLabelHint:
+        'Texto del botón de acceso. El nombre del proveedor, como GitHub, si está vacío.',
       discoveryUrl: 'URL de descubrimiento',
       discoveryUrlHint:
         'La dirección de la configuración OpenID Connect del proveedor. Las demás direcciones se obtienen automáticamente.',
@@ -72,6 +75,12 @@ const esES: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Impide que otra persona use el código de acceso. Desactívelo solo si el proveedor no lo admite.',
+      issuer: 'Nombre en la aplicación de autenticación',
+      issuerHint:
+        'Aparece junto al código en Google Authenticator, 1Password y otras aplicaciones. Si está vacío, NocoBase.',
+      trustDeviceDays: 'Confiar en los dispositivos (días)',
+      trustDeviceDaysHint:
+        'De 0 a 365. Durante este tiempo, un dispositivo de confianza no pide el código; con 0 se pide en cada inicio de sesión.',
     },
     signUp: {
       create: 'Crear un usuario',
@@ -100,6 +109,7 @@ const esES: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} debe ser una duración, por ejemplo 30s, 10m o 1h.',
+      trustDeviceDays: '{{label}} debe ser un número entero de 0 a 365.',
     },
     errors: {
       readOnly:
@@ -116,6 +126,8 @@ const esES: AuditLocaleResource = {
       inUse: '{{name}} está en uso: {{labels}}. Elija antes otro método allí.',
       identityChange:
         'Este cambio puede impedir el acceso a {{total}} cuentas vinculadas. Confírmelo para continuar.',
+      lastSignInMethod:
+        'Es la última forma de iniciar sesión. Active antes otro método de inicio de sesión.',
       secretRequired:
         'La dirección es de otro servidor, así que hay que volver a introducir el secreto. Si el despliegue define el secreto, cambie allí la dirección.',
       testLimited:

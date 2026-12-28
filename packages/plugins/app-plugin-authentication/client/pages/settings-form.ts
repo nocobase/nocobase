@@ -52,23 +52,35 @@ export type SettingKey = keyof SettingsValues;
 /** What somebody changed and has not saved; every other setting shows what the server has. */
 export type SettingsDraft = Partial<SettingsValues>;
 
-/** The settings each tab edits, in the order it shows them, which is also the order errors are visited in. */
-export type EditableTab = 'registration' | 'password' | 'session';
-export const TAB_SETTINGS: Readonly<
-  Record<EditableTab, readonly SettingKey[]>
+/** The parts of the password settings, each shown on a tab of its own; they are changed and saved together. */
+export const PASSWORD_SECTIONS = ['rules', 'registration', 'recovery'] as const;
+export type PasswordSection = (typeof PASSWORD_SECTIONS)[number];
+const PASSWORD_SETTINGS: Readonly<
+  Record<PasswordSection, readonly SettingKey[]>
 > = {
+  rules: ['minPasswordLength', 'maxPasswordLength'],
   registration: [
     'selfSignUp',
     'autoSignIn',
     'requireEmailVerification',
     'invitationMailer',
   ],
-  password: [
-    'minPasswordLength',
-    'maxPasswordLength',
-    'passwordResetEnabled',
-    'passwordResetMailer',
-  ],
+  recovery: ['passwordResetEnabled', 'passwordResetMailer'],
+};
+
+/** Where a password setting is shown. */
+export function sectionOf(key: SettingKey): PasswordSection | undefined {
+  return PASSWORD_SECTIONS.find((section) =>
+    PASSWORD_SETTINGS[section].includes(key),
+  );
+}
+
+/** The settings each form edits, in the order it shows them, which is also the order errors are visited in. */
+export type EditableTab = 'password' | 'session';
+export const TAB_SETTINGS: Readonly<
+  Record<EditableTab, readonly SettingKey[]>
+> = {
+  password: PASSWORD_SECTIONS.flatMap((section) => PASSWORD_SETTINGS[section]),
   session: [
     'sessionExpiresIn',
     'sessionUpdateAge',
