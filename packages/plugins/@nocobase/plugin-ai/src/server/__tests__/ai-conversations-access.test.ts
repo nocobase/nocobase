@@ -10,7 +10,7 @@
 import { createMockServer, type ExtendedAgent, type MockServer } from '@nocobase/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-describe('aiConversations:get', () => {
+describe('aiConversations access', () => {
   let app: MockServer;
   let owner: ExtendedAgent;
   let other: ExtendedAgent;
@@ -20,6 +20,9 @@ describe('aiConversations:get', () => {
   beforeAll(async () => {
     app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
     await app.pm.enable('ai');
+    if (!app.pm.get('action-export')) {
+      await app.pm.enable('action-export');
+    }
     const users = app.db.getRepository('users');
     const ownerUser = await users.create({ values: { nickname: 'Conversation owner' } });
     const otherUser = await users.create({ values: { nickname: 'Other user' } });
@@ -95,5 +98,26 @@ describe('aiConversations:get', () => {
     const unassigned = await other.resource('aiConversations').get({ filter });
     expect(unassigned.status).toBe(200);
     expect(unassigned.body.data).toBeNull();
+  });
+
+  it('does not allow logged-in users to export conversations through the generic export action', async () => {
+    const columns = [
+      { dataIndex: ['sessionId'], defaultTitle: 'sessionId' },
+      { dataIndex: ['title'], defaultTitle: 'title' },
+      { dataIndex: ['options'], defaultTitle: 'options' },
+    ];
+
+    const exportedByOther = await other.resource('aiConversations').export({
+      filter: { userId: ownerId },
+      title: 'export',
+      values: { columns },
+    });
+    expect(exportedByOther.status).toBe(403);
+
+    const exportedByOwner = await owner.resource('aiConversations').export({
+      title: 'export',
+      values: { columns },
+    });
+    expect(exportedByOwner.status).toBe(403);
   });
 });
