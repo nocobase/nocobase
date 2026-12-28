@@ -131,8 +131,6 @@ const zhCN: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下级部门',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '显示全部人员',
     leaderTag: '负责人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

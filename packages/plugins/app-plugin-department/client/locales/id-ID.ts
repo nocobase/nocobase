@@ -137,8 +137,6 @@ const idID: DepartmentClientResource = {
       unassigned: 'Belum ditempatkan',
     },
     includeDescendants: 'Sertakan subdepartemen',
-    onlyPerson: 'Menampilkan {{name}}',
-    clearPerson: 'Tampilkan semua orang',
     leaderTag: 'Kepala',
     disabledTag: 'Dinonaktifkan',
     concurrentTag: 'Rangkap',

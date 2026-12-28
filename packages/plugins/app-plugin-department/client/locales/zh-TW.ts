@@ -131,8 +131,6 @@ const zhTW: DepartmentClientResource = {
       unassigned: '未分配',
     },
     includeDescendants: '含下級部門',
-    onlyPerson: '只看 {{name}}',
-    clearPerson: '顯示全部人員',
     leaderTag: '負責人',
     disabledTag: '已停用',
     concurrentTag: '兼任',

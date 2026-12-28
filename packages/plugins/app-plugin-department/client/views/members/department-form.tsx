@@ -180,8 +180,8 @@ function DepartmentEditor({
         context.reload();
         back({
           department: created.id,
+          q: null,
           person: null,
-          personName: null,
           page: null,
         });
       }

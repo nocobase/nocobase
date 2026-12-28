@@ -137,8 +137,6 @@ const deDE: DepartmentClientResource = {
       unassigned: 'Nicht zugeordnet',
     },
     includeDescendants: 'Unterabteilungen einbeziehen',
-    onlyPerson: '{{name}} wird angezeigt',
-    clearPerson: 'Alle anzeigen',
     leaderTag: 'Leitung',
     disabledTag: 'Deaktiviert',
     concurrentTag: 'Zusätzlich',

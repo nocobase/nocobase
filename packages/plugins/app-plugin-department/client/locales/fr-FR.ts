@@ -138,8 +138,6 @@ const frFR: DepartmentClientResource = {
       unassigned: 'Non affectés',
     },
     includeDescendants: 'Inclure les sous-services',
-    onlyPerson: 'Affichage de {{name}}',
-    clearPerson: 'Afficher tout le monde',
     leaderTag: 'Responsable',
     disabledTag: 'Désactivé',
     concurrentTag: 'Secondaire',

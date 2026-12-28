@@ -137,8 +137,6 @@ const ptBR: DepartmentClientResource = {
       unassigned: 'Sem departamento',
     },
     includeDescendants: 'Incluir subdepartamentos',
-    onlyPerson: 'Mostrando {{name}}',
-    clearPerson: 'Mostrar todos',
     leaderTag: 'Responsável',
     disabledTag: 'Desativado',
     concurrentTag: 'Adicional',

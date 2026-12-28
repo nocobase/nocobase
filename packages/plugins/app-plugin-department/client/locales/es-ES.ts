@@ -136,8 +136,6 @@ const esES: DepartmentClientResource = {
       unassigned: 'Sin asignar',
     },
     includeDescendants: 'Incluir subdepartamentos',
-    onlyPerson: 'Mostrando a {{name}}',
-    clearPerson: 'Mostrar a todos',
     leaderTag: 'Responsable',
     disabledTag: 'Deshabilitado',
     concurrentTag: 'Adicional',

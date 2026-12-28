@@ -127,8 +127,6 @@ const ruRU: DepartmentClientResource = {
       unassigned: 'Без отдела',
     },
     includeDescendants: 'Включая подотделы',
-    onlyPerson: 'Показан сотрудник: {{name}}',
-    clearPerson: 'Показать всех',
     leaderTag: 'Руководитель',
     disabledTag: 'Отключён',
     concurrentTag: 'По совместительству',

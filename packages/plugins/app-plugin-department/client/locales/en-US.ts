@@ -134,8 +134,6 @@ const pages = {
       unassigned: 'Unassigned',
     },
     includeDescendants: 'Include sub-departments',
-    onlyPerson: 'Showing {{name}}',
-    clearPerson: 'Show everyone',
     leaderTag: 'Head',
     disabledTag: 'Disabled',
     concurrentTag: 'Additional',

@@ -136,8 +136,6 @@ const viVN: DepartmentClientResource = {
       unassigned: 'Chưa phân bổ',
     },
     includeDescendants: 'Bao gồm phòng ban con',
-    onlyPerson: 'Đang hiển thị {{name}}',
-    clearPerson: 'Hiển thị tất cả',
     leaderTag: 'Trưởng',
     disabledTag: 'Đã vô hiệu',
     concurrentTag: 'Kiêm nhiệm',

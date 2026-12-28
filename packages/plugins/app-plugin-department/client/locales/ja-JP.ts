@@ -135,8 +135,6 @@ const jaJP: DepartmentClientResource = {
       unassigned: '未所属',
     },
     includeDescendants: '下位部署を含める',
-    onlyPerson: '「{{name}}」のみ表示中',
-    clearPerson: '全員を表示',
     leaderTag: '責任者',
     disabledTag: '無効',
     concurrentTag: '兼任',
