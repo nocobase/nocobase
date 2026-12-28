@@ -72,7 +72,7 @@ function: Departments and members
   {
     "key": "department-members.phone-search",
     "title": "A department manager searches the directory on a phone",
-    "expected": "The results show in a box above the members, choosing a person marks them there and lists only their card below, and emptying the search box brings back the members of the department the bar names. A search without matches shows one message with Clear search while the bar and the members below keep the current department or Unassigned filter; clearing brings back the same members and filter."
+    "expected": "The results show in a box above the members, choosing a person marks them there and lists only their card below, which is tinted for a moment while all of it is in sight above any message at the bottom of the screen, however many results there are, and emptying the search box brings back the members of the department the bar names. A search without matches shows one message with Clear search while the bar and the members below keep the current department or Unassigned filter; clearing brings back the same members and filter."
   },
   {
     "key": "department-members.read-only",
