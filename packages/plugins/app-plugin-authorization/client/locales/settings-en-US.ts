@@ -565,7 +565,7 @@ const settings = {
     hiddenSummary:
       'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
     hiddenPagesOnly:
-      'API keys cannot hold page access, so page permissions are hidden. Sensitive and high-risk operations are never selected for you: turn on each one the key needs.',
+      'Page permissions are hidden because API keys cannot open pages. Select all includes sensitive and high-risk operations. Quick templates skip both.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',

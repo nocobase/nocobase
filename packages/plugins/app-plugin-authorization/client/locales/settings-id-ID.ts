@@ -583,7 +583,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Kunci API tidak dapat memiliki akses halaman atau tindakan khusus pengguna di {{count}} area, jadi izin tersebut disembunyikan.',
     hiddenPagesOnly:
-      'Kunci API tidak dapat memiliki akses halaman, jadi izin halaman disembunyikan. Tindakan sensitif dan berisiko tinggi tidak pernah dipilih secara otomatis. Aktifkan satu per satu sesuai kebutuhan kunci.',
+      'Kunci API tidak dapat membuka halaman sehingga izin halaman disembunyikan. Pilih semua mencakup operasi sensitif dan berisiko tinggi. Templat cepat melewati keduanya.',
     hiddenShow: 'Tampilkan yang tersembunyi',
     hiddenHide: 'Sembunyikan',
     hiddenPages: 'Semua akses halaman',

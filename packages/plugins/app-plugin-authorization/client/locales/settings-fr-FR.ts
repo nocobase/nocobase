@@ -597,7 +597,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'L’accès aux pages et les actions réservées aux personnes (domaines : {{count}}) ne peuvent pas être accordés aux clés API : ces autorisations sont masquées.',
     hiddenPagesOnly:
-      'Les clés API ne peuvent pas accéder aux pages : les autorisations correspondantes sont masquées. Les actions sensibles et à haut risque ne sont jamais sélectionnées automatiquement : activez une par une celles dont la clé a besoin.',
+      'Les clés API ne peuvent pas ouvrir de pages. Les droits correspondants sont masqués. « Tout sélectionner » inclut les opérations sensibles et à haut risque. Les modèles rapides les excluent.',
     hiddenShow: 'Afficher les éléments masqués',
     hiddenHide: 'Masquer',
     hiddenPages: 'Accès à toutes les pages',

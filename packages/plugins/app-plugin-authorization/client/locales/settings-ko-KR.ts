@@ -574,7 +574,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 키에는 페이지 접근 권한과 {{count}}개 영역의 사용자 전용 기능을 부여할 수 없어 해당 권한을 숨겼습니다.',
     hiddenPagesOnly:
-      'API 키에는 페이지 접근 권한을 부여할 수 없어 해당 권한을 숨겼습니다. 주의 기능과 고위험 기능은 자동으로 선택되지 않으니 키에 필요한 기능을 하나씩 켜 주세요.',
+      'API 키로 페이지를 열 수 없어 페이지 권한은 숨겨집니다. 전체 선택에는 민감한 작업과 고위험 작업이 포함됩니다. 빠른 템플릿은 둘 다 제외합니다.',
     hiddenShow: '숨긴 항목 보기',
     hiddenHide: '숨기기',
     hiddenPages: '모든 페이지 접근',

@@ -176,6 +176,8 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               'Lire les connaissances du système et celles des espaces liés à la personne',
             related: 'Lire (liés)',
+            allDescription:
+              'Lire les connaissances de tous les espaces, y compris celles du système.',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
@@ -186,6 +188,8 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               'Proposer une modification sur laquelle statue une personne autorisée à modifier ; c’est le maximum accordable aux agents',
             related: 'Proposer (liés)',
+            allDescription:
+              'Proposer des modifications à faire examiner dans tous les espaces.',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
@@ -196,6 +200,8 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               'Modifier, archiver, marquer comme vérifié et statuer sur les propositions ; les connaissances du système exigent « toutes »',
             related: 'Modifier (liés)',
+            allDescription:
+              'Modifier, archiver, vérifier et examiner les propositions dans tous les espaces, y compris celui du système.',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',
@@ -206,6 +212,8 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               'Choisir qui peut accéder à chaque dossier et article, en conservant toujours l’accès à l’ensemble ; les connaissances du système exigent « toutes »',
             related: 'Gérer l’accès (liés)',
+            allDescription:
+              'Gérer les accès aux dossiers et articles de tous les espaces, y compris celui du système.',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
               'L’application décide quels espaces se rapportent à qui',

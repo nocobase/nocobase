@@ -178,6 +178,8 @@ const jaJP: LocaleResource<typeof enUS> = {
             description:
               'システムのナレッジと、本人に関連するスペースのナレッジを閲覧できます',
             related: '閲覧（関連スペース）',
+            allDescription:
+              'システムナレッジを含むすべてのスペースのナレッジを読みます。',
             relatedLabel: '自分に関連するスペース',
             relatedHint:
               '誰にどのスペースが関連するかは、アプリケーションが決めます',
@@ -188,6 +190,8 @@ const jaJP: LocaleResource<typeof enUS> = {
             description:
               '編集できる人にレビューを求める変更案を提案できます。エージェントに与えられるのはこの権限までです。',
             related: '提案（関連スペース）',
+            allDescription:
+              'すべてのスペースで変更を提案し、編集者に審査を依頼します。',
             relatedLabel: '自分に関連するスペース',
             relatedHint:
               '誰にどのスペースが関連するかは、アプリケーションが決めます',
@@ -198,6 +202,8 @@ const jaJP: LocaleResource<typeof enUS> = {
             description:
               '編集、アーカイブ、確認済みの設定、提案の承認と却下ができます。システムのナレッジには「すべて」が必要です',
             related: '編集（関連スペース）',
+            allDescription:
+              'システムナレッジを含むすべてのスペースで編集、アーカイブ、確認済みの設定、提案の審査を行います。',
             relatedLabel: '自分に関連するスペース',
             relatedHint:
               '誰にどのスペースが関連するかは、アプリケーションが決めます',
@@ -208,6 +214,8 @@ const jaJP: LocaleResource<typeof enUS> = {
             description:
               'フォルダーと記事ごとに、アクセスできる人を変更できます。自分は常にすべてにアクセスできます。システムのナレッジには「すべて」が必要です',
             related: 'アクセス管理（関連スペース）',
+            allDescription:
+              'システムナレッジを含むすべてのスペースでフォルダーと記事のアクセス権を管理します。',
             relatedLabel: '自分に関連するスペース',
             relatedHint:
               '誰にどのスペースが関連するかは、アプリケーションが決めます',

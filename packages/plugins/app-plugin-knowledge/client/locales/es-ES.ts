@@ -178,6 +178,8 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Leer el conocimiento del sistema y el de los espacios vinculados al usuario',
             related: 'Leer (vinculados)',
+            allDescription:
+              'Leer el conocimiento de todos los espacios, incluido el del sistema.',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -188,6 +190,8 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Proponer cambios que decide alguien con permiso de edición; es lo máximo que se puede conceder a los agentes',
             related: 'Proponer (vinculados)',
+            allDescription:
+              'Proponer cambios en todos los espacios para que los revise un editor.',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -198,6 +202,8 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Editar, archivar, marcar como verificado y decidir propuestas; para el conocimiento del sistema se necesita «todo»',
             related: 'Editar (vinculados)',
+            allDescription:
+              'Editar, archivar, verificar y revisar propuestas en todos los espacios, incluido el del sistema.',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -208,6 +214,8 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Cambiar quién puede acceder a cada carpeta y artículo, conservando siempre el acceso a todo; para el conocimiento del sistema se necesita «todo»',
             related: 'Gestionar acceso (vinculados)',
+            allDescription:
+              'Administrar el acceso a carpetas y artículos en todos los espacios, incluido el del sistema.',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',

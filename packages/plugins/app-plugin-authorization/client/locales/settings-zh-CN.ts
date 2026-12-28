@@ -533,7 +533,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
     hiddenPagesOnly:
-      'API 密钥不支持页面访问，相关权限已隐藏。敏感和高危操作不会自动勾选，请按需逐项开启。',
+      'API 密钥不能打开页面，页面权限已隐藏。全选包含敏感和高危操作，快捷模板会跳过这两类操作。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',

@@ -537,7 +537,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 金鑰不能擁有頁面存取權限，也不能擁有 {{count}} 個類別中僅限使用者本人執行的操作，因此已隱藏這些權限。',
     hiddenPagesOnly:
-      'API 金鑰不能擁有頁面存取權限，因此已隱藏頁面權限。敏感和高風險操作不會自動勾選，請依需要逐項開啟。',
+      'API 金鑰無法開啟頁面，頁面權限已隱藏。全選包含敏感和高風險操作，快捷範本會略過這兩類操作。',
     hiddenShow: '顯示已隱藏的項目',
     hiddenHide: '隱藏',
     hiddenPages: '所有頁面存取權限',

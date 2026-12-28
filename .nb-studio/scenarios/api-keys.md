@@ -206,7 +206,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.high-risk-grant",
     "title": "An administrator gives a system key high-risk permissions for an automation",
-    "expected": "Selecting all includes sensitive and high-risk operations. One dialog lists the newly added high-risk operations with module names across modules, and a single high-risk grant also requires confirmation. Quick templates exclude sensitive and high-risk operations. Only a key with the saved grant can perform the operation.",
+    "expected": "The system key form explains how Select all differs from quick templates. Selecting all includes sensitive and high-risk operations. One dialog lists the newly added high-risk operations with module names across modules, and a single high-risk grant also requires confirmation. Quick templates exclude sensitive and high-risk operations. Only a key with the saved grant can perform the operation.",
     "permission": true
   },
   {

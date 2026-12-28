@@ -176,6 +176,8 @@ const deDE: LocaleResource<typeof enUS> = {
             description:
               'Systemwissen und Wissen aus den mit der Person verknüpften Räumen lesen',
             related: 'Lesen (verknüpft)',
+            allDescription:
+              'Wissen in allen Bereichen einschließlich Systemwissen lesen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -186,6 +188,8 @@ const deDE: LocaleResource<typeof enUS> = {
             description:
               'Änderungen vorschlagen, über die jemand mit Bearbeitungsrecht entscheidet; mehr kann Agents nicht gewährt werden',
             related: 'Vorschlagen (verknüpft)',
+            allDescription:
+              'In allen Bereichen Änderungen zur Prüfung vorschlagen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -196,6 +200,8 @@ const deDE: LocaleResource<typeof enUS> = {
             description:
               'Bearbeiten, archivieren, als geprüft markieren und über Vorschläge entscheiden; für Systemwissen ist „alle“ erforderlich',
             related: 'Bearbeiten (verknüpft)',
+            allDescription:
+              'In allen Bereichen einschließlich Systemwissen bearbeiten, archivieren, verifizieren und Vorschläge prüfen.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -206,6 +212,8 @@ const deDE: LocaleResource<typeof enUS> = {
             description:
               'Festlegen, wer auf jeden Ordner und Artikel zugreifen darf, und selbst immer Zugriff auf alles behalten; für Systemwissen ist „alle“ erforderlich',
             related: 'Zugriff verwalten (verknüpft)',
+            allDescription:
+              'Zugriff auf Ordner und Artikel in allen Bereichen einschließlich Systemwissen verwalten.',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',

@@ -46,7 +46,10 @@ export function registerBusinesses(authz: AppAuthorization): void {
               name,
               {
                 title: actionText(key, level),
-                description: actionText(key, 'description'),
+                description: actionText(
+                  key,
+                  level === 'all' ? 'allDescription' : 'description',
+                ),
                 ...(RISKS[action] ? { risk: RISKS[action] } : {}),
                 ...(name === 'read.related' ? { agentDefault: true } : {}),
               },

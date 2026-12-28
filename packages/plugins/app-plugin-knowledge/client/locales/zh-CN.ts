@@ -154,6 +154,7 @@ const zhCN: KnowledgeClientResource = {
             title: '阅读知识',
             description: '阅读系统知识，以及与自己相关的空间的知识',
             related: '阅读（相关空间）',
+            allDescription: '阅读所有空间的知识，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
             all: '阅读（全部）',
@@ -163,6 +164,7 @@ const zhCN: KnowledgeClientResource = {
             description:
               '提出修改，由有编辑权限的人决定；Agent 最多只能被授予这一项',
             related: '提议（相关空间）',
+            allDescription: '在所有空间提出修改，由有编辑权限的人审核。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
             all: '提议（全部）',
@@ -172,6 +174,8 @@ const zhCN: KnowledgeClientResource = {
             description:
               '编辑、归档、标记已核对，并决定提议；系统知识需要“全部”',
             related: '编辑（相关空间）',
+            allDescription:
+              '在所有空间编辑、归档、标记已核对并处理提议，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
             all: '编辑（全部）',
@@ -181,6 +185,8 @@ const zhCN: KnowledgeClientResource = {
             description:
               '修改每个文件夹和文章的访问权限，并始终可以访问全部内容；系统知识需要“全部”',
             related: '管理权限（相关空间）',
+            allDescription:
+              '管理所有空间的文件夹和文章的访问权限，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
             all: '管理权限（全部）',

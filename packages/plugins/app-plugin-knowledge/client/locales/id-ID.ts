@@ -175,6 +175,8 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Baca pengetahuan sistem dan pengetahuan ruang yang terkait dengan orang tersebut',
             related: 'Baca (terkait)',
+            allDescription:
+              'Baca pengetahuan di semua ruang, termasuk pengetahuan sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
@@ -185,6 +187,8 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Usulkan perubahan untuk diputuskan oleh orang yang boleh mengedit; ini izin tertinggi yang dapat diberikan kepada agen',
             related: 'Usulkan (terkait)',
+            allDescription:
+              'Usulkan perubahan di semua ruang untuk ditinjau oleh editor.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
@@ -195,6 +199,8 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Edit, arsipkan, tandai terverifikasi, dan putuskan usulan; pengetahuan sistem memerlukan “semua”',
             related: 'Edit (terkait)',
+            allDescription:
+              'Edit, arsipkan, verifikasi, dan tinjau usulan di semua ruang, termasuk ruang sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',
@@ -205,6 +211,8 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Ubah siapa yang boleh mengakses setiap folder dan artikel, dengan akses tetap ke semuanya; pengetahuan sistem memerlukan “semua”',
             related: 'Kelola akses (terkait)',
+            allDescription:
+              'Kelola akses folder dan artikel di semua ruang, termasuk ruang sistem.',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
               'Aplikasi memutuskan ruang mana yang berhubungan dengan siapa',

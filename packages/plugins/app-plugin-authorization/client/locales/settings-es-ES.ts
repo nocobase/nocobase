@@ -592,7 +592,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Las claves de API no admiten acceso a páginas ni acciones reservadas a personas (áreas: {{count}}), así que esos permisos están ocultos.',
     hiddenPagesOnly:
-      'Las claves de API no admiten acceso a páginas, así que los permisos de página están ocultos. Las acciones sensibles y de alto riesgo nunca se seleccionan automáticamente: activa una a una las que necesite la clave.',
+      'Las claves de API no pueden abrir páginas y sus permisos de página están ocultos. «Seleccionar todo» incluye operaciones sensibles y de alto riesgo. Las plantillas rápidas omiten ambas.',
     hiddenShow: 'Mostrar ocultos',
     hiddenHide: 'Ocultar',
     hiddenPages: 'Todo el acceso a páginas',

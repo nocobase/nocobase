@@ -579,7 +579,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Khóa API không thể có quyền truy cập trang hay các thao tác chỉ dành cho người dùng trong {{count}} nhóm, nên các quyền này được ẩn.',
     hiddenPagesOnly:
-      'Khóa API không thể có quyền truy cập trang, nên các quyền này được ẩn. Thao tác nhạy cảm và rủi ro cao không bao giờ được tự động chọn. Hãy bật từng thao tác mà khóa cần.',
+      'Khóa API không thể mở trang nên quyền truy cập trang bị ẩn. Chọn tất cả bao gồm thao tác nhạy cảm và rủi ro cao. Mẫu nhanh bỏ qua cả hai.',
     hiddenShow: 'Hiện mục đã ẩn',
     hiddenHide: 'Ẩn',
     hiddenPages: 'Toàn bộ quyền truy cập trang',

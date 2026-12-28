@@ -174,6 +174,8 @@ const enUS = {
             description:
               'Read the system knowledge and that of the spaces related to them',
             related: 'Read (related)',
+            allDescription:
+              'Read knowledge in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
             all: 'Read (all)',
@@ -183,6 +185,8 @@ const enUS = {
             description:
               'Propose a change for someone who may edit to decide; what agents may be given',
             related: 'Propose (related)',
+            allDescription:
+              'Propose changes in any space for an editor to review.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
             all: 'Propose (all)',
@@ -192,6 +196,8 @@ const enUS = {
             description:
               'Edit, archive and mark verified, and decide proposals; system knowledge needs all',
             related: 'Edit (related)',
+            allDescription:
+              'Edit, archive, verify, and review proposals in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
             all: 'Edit (all)',
@@ -201,6 +207,8 @@ const enUS = {
             description:
               'Change who may access each folder and article, and keep access to all of it; system knowledge needs all',
             related: 'Manage access (related)',
+            allDescription:
+              'Manage access to folders and articles in all spaces, including system knowledge.',
             relatedLabel: 'Spaces related to me',
             relatedHint: 'The application decides which spaces relate to whom',
             all: 'Manage access (all)',

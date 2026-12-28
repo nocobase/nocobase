@@ -175,6 +175,8 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Ler o conhecimento do sistema e o dos espaços relacionados à pessoa',
             related: 'Ler (relacionados)',
+            allDescription:
+              'Ler o conhecimento de todos os espaços, inclusive o do sistema.',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
@@ -185,6 +187,8 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Propor uma alteração para alguém com permissão de edição decidir; é o máximo que pode ser concedido a agentes',
             related: 'Propor (relacionados)',
+            allDescription:
+              'Propor alterações em todos os espaços para revisão por um editor.',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
@@ -195,6 +199,8 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Editar, arquivar, marcar como verificado e decidir propostas; o conhecimento do sistema exige “todos”',
             related: 'Editar (relacionados)',
+            allDescription:
+              'Editar, arquivar, verificar e analisar propostas em todos os espaços, inclusive o do sistema.',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',
@@ -205,6 +211,8 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Alterar quem pode acessar cada pasta e artigo, mantendo sempre o acesso a tudo; o conhecimento do sistema exige “todos”',
             related: 'Gerenciar acesso (relacionados)',
+            allDescription:
+              'Gerenciar o acesso a pastas e artigos de todos os espaços, inclusive o do sistema.',
             relatedLabel: 'Espaços relacionados a mim',
             relatedHint:
               'A aplicação decide quais espaços dizem respeito a quem',

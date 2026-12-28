@@ -597,7 +597,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API-Schlüssel können weder Seitenzugriff noch Personen vorbehaltene Aktionen erhalten (Bereiche: {{count}}). Diese Berechtigungen sind ausgeblendet.',
     hiddenPagesOnly:
-      'API-Schlüssel können keinen Seitenzugriff erhalten. Die Seitenberechtigungen sind ausgeblendet. Sensible und risikoreiche Aktionen werden nie automatisch ausgewählt. Aktivieren Sie einzeln, was der Schlüssel benötigt.',
+      'API-Schlüssel können keine Seiten öffnen. Seitenrechte sind daher ausgeblendet. „Alle auswählen“ umfasst sensible und risikoreiche Aktionen. Schnellvorlagen lassen beide aus.',
     hiddenShow: 'Ausgeblendete anzeigen',
     hiddenHide: 'Ausblenden',
     hiddenPages: 'Gesamter Seitenzugriff',
