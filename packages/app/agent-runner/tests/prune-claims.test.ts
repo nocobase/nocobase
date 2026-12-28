@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as runTemp from '../src/core/run-temp.ts';
 import { workspaceRecordPath } from '../src/core/checkout.ts';
 import { spoolPaths } from '../src/core/events.ts';
 import { RunnerDaemon, type DaemonOptions } from '../src/core/loop.ts';
@@ -152,6 +153,28 @@ describe('claiming and pruning the shared store', () => {
       }),
     );
   };
+
+  it('still updates disk state, expires workspaces and prunes when temporary GC fails', async () => {
+    const prune = vi.fn(async () => true);
+    const runner = await daemon(prune, async () => ({
+      freeBytes: 10 * 1024 ** 3,
+      totalBytes: 100 * 1024 ** 3,
+    }));
+    runner['diskPaused'] = true;
+    abandoned();
+    vi.spyOn(runTemp, 'gcRunTemps').mockRejectedValueOnce(new Error('EPERM'));
+    const log = vi.spyOn(runner['options'], 'log');
+    await runner.collectGarbage();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('temporary directory cleanup failed'),
+    );
+    expect(runner['diskPaused']).toBe(false);
+    expect(existsSync(path.join(`${home}-work`, 'app', 'abandoned-task'))).toBe(
+      false,
+    );
+    expect(prune).toHaveBeenCalledOnce();
+    expect(runner['pruneDue']).toBe(false);
+  });
 
   it('日志清理失败只记录错误，仍回收过期工作目录', async () => {
     const runner = await daemon(async () => true);
