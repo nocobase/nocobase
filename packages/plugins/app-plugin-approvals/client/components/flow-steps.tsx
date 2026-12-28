@@ -33,6 +33,8 @@ export interface Step {
   /** After the name, such as the step's type. */
   readonly kind?: string;
   readonly tone: Tone;
+  /** The visit, for a round that went back and passes the same step again. */
+  readonly id?: string | undefined;
   readonly caption: ReactNode;
   readonly time?: string | null;
   /** The steps inside this one, without numbers of their own. */
@@ -183,7 +185,15 @@ export function FlowSteps({
   for (const { item, children } of groupNodes(run.nodes))
     steps.push({
       ...stepOf(item),
-      ...(children.length ? { children: children.map(stepOf) } : {}),
+      id: item.id,
+      ...(children.length
+        ? {
+            children: children.map((child) => ({
+              ...stepOf(child),
+              id: child.id,
+            })),
+          }
+        : {}),
     });
   const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   steps.push({
@@ -212,8 +222,7 @@ export function StepRail({
     <ol className='flex flex-col' aria-label={label} data-slot='approval-steps'>
       {steps.map((step, index) => (
         <li
-          // A round that went back passes the same step again.
-          key={`${step.key}-${index}`}
+          key={step.id ?? step.key}
           className='flex gap-3'
           data-step={step.key}
           data-tone={step.tone}
@@ -240,9 +249,9 @@ export function StepRail({
             <StepText step={step} />
             {step.children?.length ? (
               <ul className='mt-2.5 grid gap-2.5' data-slot='approval-substeps'>
-                {step.children.map((child, childIndex) => (
+                {step.children.map((child) => (
                   <li
-                    key={`${child.key}-${childIndex}`}
+                    key={child.id ?? child.key}
                     className='flex gap-2'
                     data-step={child.key}
                     data-tone={child.tone}

@@ -12,6 +12,15 @@ const without = <T>(
 ): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 
+/** What the page last showed, to tell when input no longer fits it. */
+interface Shown {
+  readonly round: string;
+  readonly revision: number | undefined;
+  readonly severalSteps: boolean;
+  /** The values each task's form started from. */
+  readonly initials: Record<string, FormValues>;
+}
+
 /**
  * What the viewer typed on a document, for each of their tasks. A new round, status or revision, or a changed value,
  * drops it. While the tasks belong to several steps, others act beside the viewer and each step shows its own
@@ -41,11 +50,11 @@ export function useTaskForms(
   const [errors, setErrors] = useState<Record<string, string>>({});
   const round = JSON.stringify([document.status, document.run?.id]);
   const revision = document.run?.revision;
-  const [shown, setShown] = useState({
+  const [shown, setShown] = useState<Shown>({
     round,
     revision,
     severalSteps,
-    initials: { [formKey]: initial } as Record<string, FormValues>,
+    initials: { [formKey]: initial },
   });
   const lenient = severalSteps || shown.severalSteps;
   const keeps =
