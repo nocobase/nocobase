@@ -33,6 +33,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   passkeyAuthenticator,
+  passkeyVariant,
   type PasskeyEntry,
 } from '../server/authenticator.js';
 import passkeys from '../server/plugin.js';
@@ -106,6 +107,43 @@ describe('the settings of the passkey authenticator', () => {
       /rpID|rpName|origin/u,
     );
   });
+
+  it.each([
+    ['the domain itself', 'app.example.com', []],
+    ['a parent domain', 'example.com', []],
+    [
+      'another domain',
+      'example.org',
+      [['rpID', 'does not cover app.example.com, where people sign in.']],
+    ],
+    [
+      'a domain that only ends alike',
+      'ample.com',
+      [['rpID', 'does not cover app.example.com, where people sign in.']],
+    ],
+    // Only its own problem is reported.
+    ['an invalid domain', 'https://example.org', [['rpID', /a domain/u]]],
+  ])(
+    'checks %s against the address in the configuration',
+    async (_, rpID, expected) => {
+      const problems: unknown[] = [];
+      const context = {
+        error: (path: string, message: string) =>
+          problems.push([path, message]),
+      };
+      for (const validate of passkeyVariant.validators)
+        await validate(
+          { type: 'passkey', rpID, origin: ORIGIN },
+          context as never,
+        );
+      expect(problems).toEqual(
+        expected.map(([path, message]) => [
+          path,
+          message instanceof RegExp ? expect.stringMatching(message) : message,
+        ]),
+      );
+    },
+  );
 });
 
 type ConfigStore = NonNullable<Parameters<AppConfig['attachStore']>[0]>;

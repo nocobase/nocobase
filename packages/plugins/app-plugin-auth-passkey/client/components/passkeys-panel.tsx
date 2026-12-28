@@ -306,6 +306,7 @@ function NameDialog({
     >
       <DialogContent className='sm:max-w-md'>
         <form
+          noValidate
           className='grid min-w-0 gap-4'
           onSubmit={(event) => void submit(event)}
         >

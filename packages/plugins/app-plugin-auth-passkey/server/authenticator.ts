@@ -83,6 +83,16 @@ function problemOf(field: (typeof FIELDS)[number], value: unknown) {
     : null;
 }
 
+/** Why passkeys of a domain cannot be used where people sign in: an address outside it. `null` when they can. */
+function coverageProblem(
+  rpID: string | undefined,
+  hostname: string | undefined,
+): string | null {
+  return rpID && hostname && hostname !== rpID && !hostname.endsWith(`.${rpID}`)
+    ? `does not cover ${hostname}, where people sign in.`
+    : null;
+}
+
 export const passkeyVariant: NormalizedConfigVariant =
   defineAuthenticatorVariant({
     type: PASSKEY_TYPE,
@@ -111,6 +121,12 @@ export const passkeyVariant: NormalizedConfigVariant =
         const problem = problemOf(field, entry[field]);
         if (problem) context.error(field, problem);
       }
+      // Each has its own problem above when it is not valid by itself.
+      const rpID = settingOf(entry.rpID);
+      const origin = settingOf(entry.origin);
+      if (!rpID || !origin || !isDomain(rpID) || !isOrigin(origin)) return;
+      const problem = coverageProblem(rpID, new URL(origin).hostname);
+      if (problem) context.error('rpID', problem);
     },
   });
 
@@ -153,10 +169,8 @@ function relyingParty(
   const hostname =
     address && URL.canParse(address) ? new URL(address).hostname : undefined;
   const rpID = settingOf(entry.rpID) ?? hostname;
-  if (rpID && hostname && hostname !== rpID && !hostname.endsWith(`.${rpID}`))
-    throw new Error(
-      `rpID ${rpID} does not cover ${hostname}, where people sign in.`,
-    );
+  const uncovered = coverageProblem(rpID, hostname);
+  if (uncovered) throw new Error(`rpID ${uncovered}`);
   const appName = settingOf(app.name);
   return {
     rpName:

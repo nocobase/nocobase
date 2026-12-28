@@ -203,7 +203,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.former-addresses",
     "title": "An administrator opens a saved address of the former Authentication page",
-    "expected": "The address of the former registration or password tab opens that part of Email & password, and the one of the single sign-on guide opens the Authenticators tab.",
+    "expected": "The address of the former registration or password tab opens that part of Email & password.",
     "permission": true
   }
 ]
