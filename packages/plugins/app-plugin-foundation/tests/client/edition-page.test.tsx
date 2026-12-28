@@ -41,6 +41,12 @@ describe('EditionPage', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
+    // An outline button keeps its visible border instead of the transparent one every button starts from.
+    for (const name of ['Compare editions and prices', 'Contact us']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveClass('border-border');
+      expect(link).not.toHaveClass('border-transparent');
+    }
   });
 
   it('carries the partner code only on the Customer Portal link and localizes website links', async () => {

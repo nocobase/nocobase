@@ -194,7 +194,7 @@ function OutboundLink({
 }): ReactElement {
   return (
     <a
-      className={buttonVariants({ variant })}
+      className={cn(buttonVariants({ variant }))}
       href={href}
       rel='noopener noreferrer'
       target='_blank'
