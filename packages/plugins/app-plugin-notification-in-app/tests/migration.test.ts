@@ -352,19 +352,36 @@ describe('in-app notification database migration', () => {
   });
 });
 
+async function inboxIndex(connection: DatabaseConnection) {
+  const items = await connection.collections.get('notificationInAppItems');
+  return items?.indexes?.find(
+    (index) => index.name?.toLowerCase() === 'notification_in_app_inbox_idx',
+  );
+}
+
 describeMigration(INBOX_INDEX, {
   sources,
-  up: async ({ expectCollection }) => {
-    await expectCollection('notificationInAppItems').toHaveIndex([
-      'userId',
-      'createdAt',
-      'id',
+  up: async ({ connection, dialect }) => {
+    // Oracle indexes TIMESTAMP WITH TIME ZONE through its UTC expression.
+    expect((await inboxIndex(connection))?.db?.keys).toMatchObject([
+      { field: 'userId' },
+      dialect === 'oracle'
+        ? {
+            expression: expect.stringMatching(
+              /SYS_EXTRACT_UTC\("created_at"\)/i,
+            ),
+          }
+        : { field: 'createdAt' },
+      { field: 'id' },
     ]);
   },
-  down: async ({ expectCollection }) => {
-    const items = expectCollection('notificationInAppItems');
-    await items.not.toHaveIndex(['userId', 'createdAt', 'id']);
-    await items.toHaveIndex(['userId', 'readAt', 'createdAt']);
+  down: async ({ connection, expectCollection }) => {
+    expect(await inboxIndex(connection)).toBeUndefined();
+    await expectCollection('notificationInAppItems').toHaveIndex([
+      'userId',
+      'readAt',
+      'createdAt',
+    ]);
   },
 });
 
