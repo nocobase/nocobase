@@ -22,20 +22,24 @@ const pagesZhCN: MailPagesResource = {
       description: '成员已同步的邮件，不含未发送的草稿。',
       actions: {
         view: '查看',
-        process: '处理（标记已读或未读、星标、归档，以及通过 API 移动或删除）',
+        process: '处理',
+        processDescription:
+          '标记已读或未读、星标、归档，以及通过 API 移动或删除',
       },
     },
     settings: {
       title: '邮箱',
       actions: {
         read: '查看',
-        manage: '管理（重试和取消成员的同步与发送）',
+        manage: '管理',
+        manageDescription: '重试和取消成员的同步与发送',
       },
     },
     configuration: {
       title: '邮箱配置',
       actions: {
-        manage: '修改服务商和运行配置',
+        manage: '修改配置',
+        manageDescription: '修改服务商和运行配置',
       },
     },
   },
@@ -68,6 +72,10 @@ const pagesZhCN: MailPagesResource = {
     activity: {
       sends: '发送',
       syncs: '同步',
+      emptySends: '暂无发送记录',
+      emptySendsHint: '从本应用发送的邮件及其结果会显示在这里。',
+      emptySyncs: '暂无同步记录',
+      emptySyncsHint: '账号每次同步的结果会显示在这里。',
     },
     logs: {
       started: '开始时间',
@@ -143,7 +151,7 @@ const pagesZhCN: MailPagesResource = {
       memberAccount: '成员 · 账号',
       counterpart: '往来方',
       selectAll: '全选本页',
-      empty: '没有匹配的已同步邮件。',
+      empty: '没有匹配的已同步邮件',
       readOnly: '只读。打开不会标记为已读。',
       applied: '{{succeeded}} 封已更新，{{failed}} 封失败。',
       actions: {
@@ -238,7 +246,6 @@ const pagesZhCN: MailPagesResource = {
         search: '搜索服务商',
         allTypes: '全部类型',
         allStatuses: '全部状态',
-        noMatches: '没有符合筛选条件的服务商。',
         actionsFor: '{{name}} 的操作',
         edit: '编辑',
         enable: '启用',
@@ -259,6 +266,7 @@ const pagesZhCN: MailPagesResource = {
         inUseDescription_one: '还有 {{count}} 个账号连接，需要成员先移除账号。',
         inUseDescription_other:
           '还有 {{count}} 个账号连接，需要成员先移除账号。',
+        emptyHint: '添加服务商后，成员就可以连接自己的邮箱。',
       },
       provider: {
         title: '服务商配置',
@@ -364,15 +372,15 @@ const pagesZhCN: MailPagesResource = {
         status: '状态',
         showRuns: '同步日志',
         showRunsOf: '{{address}} 的同步日志',
-        noMatches: '没有符合筛选条件的账号。',
-        empty: '还没有成员连接账号。',
+        empty: '还没有成员连接账号',
         note: '管理员无法授权或移除成员的账号。成员需在 邮箱 › 邮箱设置 中自行重新连接。',
+        emptyHint: '成员连接邮箱后，账号会显示在这里。',
       },
       logs: {
         accountFilter: '账号：{{address}}',
         removeAccountFilter: '移除账号筛选',
         asOf: '截至 {{time}}，翻页不变',
-        empty: '这段时间没有记录。',
+        empty: '这段时间没有记录',
         keep: '返回',
         retrySyncTitle: '重试这次同步？',
         retrySyncDescription: '将为该成员的账号重新开始一次同步。',
@@ -392,6 +400,7 @@ const pagesZhCN: MailPagesResource = {
         cancelSendDescription: '邮件不会再发送。成员仍可在发送记录中看到它。',
         cancelSend: '取消发送',
         cancelSendDone: '已取消发送。',
+        emptyHint: '选择更长的时间范围，可以查看更早的记录。',
       },
       runtime: {
         groups: {

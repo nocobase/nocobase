@@ -75,6 +75,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '删除后，此规则提供的基础访问范围将失效；已有角色授权和其他规则保留。此操作无法撤销。',
     back: '返回默认访问',
     open: '查看或编辑',
+    emptyTitle: '暂无默认访问',
+    emptyHint: '新建后，拥有操作权限的人都能访问所选范围内的数据。',
   },
   sharingRules: {
     title: '共享规则',
@@ -106,6 +108,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '此规则在编辑期间已被修改或删除，请重新加载后再保存。当前草稿未保存。',
     duplicate: '此标识已被使用，请更换标识。',
+    emptyTitle: '暂无共享规则',
+    emptyHint: '新建后，可以把角色范围之外的数据共享给指定的人。',
   },
   restrictionRules: {
     title: '限制规则',
@@ -137,6 +141,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '此规则在编辑期间已被修改或删除，请重新加载后再保存。当前草稿未保存。',
     duplicate: '此标识已被使用，请更换标识。',
+    emptyTitle: '暂无限制规则',
+    emptyHint: '新建后，可以限制指定的人最多能访问哪些数据。',
   },
   permissionCheck: {
     key: {
@@ -446,7 +452,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '删除用户会永久移除其账号，对方将无法再登录，且不可撤销。请只授予可信的管理员。',
   },
   reviewAndSave: '检查并保存',
-  unsavedRisky: '有未保存的修改 · 含高危权限',
+  unsavedRisky: '有未保存的修改（含高危权限）',
   review: {
     extensionRisky: '高危 {{count}} 项',
     title: '检查修改',
@@ -527,7 +533,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
     hiddenPagesOnly:
-      'API 密钥不支持页面访问，相关权限已隐藏。敏感和高危操作不会自动勾选，请按需逐项开启。',
+      'API 密钥不能打开页面，页面权限已隐藏。全选包含敏感和高危操作，快捷模板会跳过这两类操作。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',
@@ -554,7 +560,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}的全部操作',
     selectGroup: '{{group}}中的全部操作',
     selectAll: '全部操作',
-    quickAllHint: '开启除敏感和高危以外的全部操作',
+    quickAllHint: '全选或取消全选所有可配置操作',
     sameAsViewShort: '同查看',
     objectsHint:
       '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围，并随之变化。',
@@ -573,6 +579,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: '关闭',
     confirmDisableTitle: '同时关闭这些操作？',
     confirmRisky: '「{{action}}」属于高危操作。',
+    confirmRiskyMany: '此操作将同时开启 {{count}} 项高危操作：{{actions}}。',
     confirmRiskyTitle: '开启高危操作？',
     confirmRiskyAction: '开启',
     dismiss: '知道了',
@@ -610,6 +617,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: '成员在系统设置里能看到：{{pages}}。',
     settingsNoneVisible:
       '这个角色在系统设置里看不到任何页面。打开「进入页面」即可开放。',
+    settingsPagesOpen: '已开放 {{visible}} / {{total}} 页',
     publicPage: '所有人可见',
     searchPages: '搜索页面',
     onlyChecked: '只看已勾选',

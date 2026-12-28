@@ -33,6 +33,7 @@ const ptBR: ConfigClientResource = {
       'Salvo. A alteração entra em vigor depois que o aplicativo reiniciar.',
     pendingRestart:
       'Algumas alterações salvas entram em vigor após reiniciar o aplicativo.',
+    valueRefused: 'Este valor não foi aceito.',
     invalid: 'Verifique estes valores: {{settings}}',
     conflict:
       'Outra pessoa alterou a configuração antes. Suas alterações foram mantidas; salve novamente para aplicá-las.',

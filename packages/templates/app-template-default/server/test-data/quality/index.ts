@@ -2,7 +2,7 @@ import { hashPassword } from 'better-auth/crypto';
 import type { Application } from '@nocobase/app-server/application';
 import serverPlugins from '../../plugins.js';
 import { dates, type Fixtures } from '../fixtures.js';
-import { department, assign } from '../departments.js';
+import { department, assign, jobTitle } from '../departments.js';
 import { inbox } from '../inbox.js';
 import { optionalModules } from './modules.js';
 
@@ -11,6 +11,15 @@ export async function quality(
   password: string,
   app: Application,
 ) {
+  Object.assign(data.missing, {
+    '/settings/default-access/:key/edit':
+      'Create a default access rule and use its key instead of the role key.',
+    keyId: 'Create an API key for the signed-in test user.',
+    identityId: 'Configure an API key identity and use its ID.',
+    conversationId: 'Start a conversation with an available agent.',
+    agentId: 'Register a runnable agent to open its settings.',
+    skillId: 'Install a versioned skill first.',
+  });
   const mail = serverPlugins.plugins.some(
     (plugin) => plugin.packageName === '@nocobase/app-plugin-mail',
   );
@@ -30,7 +39,7 @@ export async function quality(
     },
     { id, departmentId },
   );
-  assign(data, id, departmentId);
+  assign(data, id, departmentId, jobTitle(data, 1));
   data.protected.push({
     entity: 'user',
     id,

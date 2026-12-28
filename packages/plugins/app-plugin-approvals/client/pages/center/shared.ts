@@ -19,6 +19,18 @@ export interface DocumentLinkState {
   readonly taskId?: string;
 }
 
+/** The history state of a document opened from its list, so the entry before it is that list. */
+export const OPENED_FROM_LIST = { approvalOpenedFromList: true } as const;
+
+export function openedFromList(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'approvalOpenedFromList' in state &&
+    state.approvalOpenedFromList === true
+  );
+}
+
 export const TASKS_QUERY_KEY = ['approvalFlows', 'tasks', 'list'] as const;
 export const MINE_QUERY_KEY = ['approvalFlows', 'documents', 'mine'] as const;
 export const DOCUMENT_QUERY_KEY = ['approvalFlows', 'document'] as const;

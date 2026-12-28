@@ -307,7 +307,7 @@ const ownEnUS = {
   templates: {
     list: 'Templates',
     loading: 'Loading templates…',
-    empty: 'No templates yet.',
+    empty: 'No templates yet',
     emptyHint: 'Create one to reuse it in the composer.',
     new: 'New template',
     edit: 'Edit template',
@@ -328,7 +328,7 @@ const ownEnUS = {
   labels: {
     list: 'Labels',
     loading: 'Loading labels…',
-    empty: 'No labels yet.',
+    empty: 'No labels yet',
     emptyHint: 'Create one to organize messages visually.',
     new: 'New label',
     edit: 'Edit label',
@@ -489,7 +489,7 @@ const ownEnUS = {
       title: 'Account signatures',
       list: 'Signatures',
       loading: 'Loading signatures…',
-      empty: 'No signatures yet.',
+      empty: 'No signatures yet',
       emptyHint: 'Create one for a connected mail account.',
       new: 'New signature',
       edit: 'Edit signature',

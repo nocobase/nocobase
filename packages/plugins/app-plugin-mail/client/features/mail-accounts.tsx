@@ -2,7 +2,11 @@ import {
   mailProviderLabel,
   mailProviderName,
 } from '../lib/mail-provider-label.js';
-import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListError,
+  useRealtimeRefresh,
+} from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
 import {
@@ -45,6 +49,7 @@ import {
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { MAIL_ACCESS } from '../../shared/access.js';
+import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
 import { useMailPageHref } from '../hooks/use-mail-accounts-href.js';
 import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
@@ -103,6 +108,9 @@ export function MailAccountsView({
   const [accounts, setAccounts] = useState<readonly MailAccountView[]>([]);
   const accountPage = useMailTablePage(accounts);
   const [loading, setLoading] = useState(true);
+  // Until the first read succeeds nothing is known about the accounts: no count, no empty state and no way to connect one.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const [connectingProviderName, setConnectingProviderName] =
     useState<string>();
   const [syncing, setSyncing] = useState<string>();
@@ -124,6 +132,9 @@ export function MailAccountsView({
     receivedAfter: mailSyncDateMonthsAgo(1),
   }));
   const [showConnector, setShowConnector] = useState(false);
+  const [submittingCredentials, setSubmittingCredentials] = useState(false);
+  const [connectorDirty, setConnectorDirty] = useState(false);
+  const connectorDiscard = useMailDiscardConfirm(connectorDirty);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
   const [showSignatures, setShowSignatures] = useState(false);
@@ -178,9 +189,11 @@ export function MailAccountsView({
             matchesProvider(account.provider, providerKeys),
           ),
         );
+        setLoaded(true);
+        setLoadError(undefined);
       })
       .catch((cause: unknown) => {
-        setError(
+        setLoadError(
           mailErrorMessage(
             cause,
             t('errors.requestFailed', {
@@ -349,6 +362,7 @@ export function MailAccountsView({
     setAuthorizationNotice(undefined);
     setConnectingProviderName(provider.name);
     setConnectError(undefined);
+    setSubmittingCredentials(true);
     void mail
       .connectAccount({
         type: provider.type,
@@ -374,7 +388,8 @@ export function MailAccountsView({
           ),
         );
         setConnectingProviderName(undefined);
-      });
+      })
+      .finally(() => setSubmittingCredentials(false));
   };
 
   // Synchronizing always confirms the scope first; the dialog starts the run or saves a changed scope.
@@ -452,6 +467,14 @@ export function MailAccountsView({
     );
   };
 
+  // An account being connected keeps its form until the server answers, and typed credentials are not lost unasked.
+  const closeConnector = (): void => {
+    if (submittingCredentials) return;
+    connectorDiscard.confirm(() => {
+      setShowConnector(false);
+      setConnectError(undefined);
+    });
+  };
   const openConnector = (): void => {
     setConnectError(undefined);
     setShowConnector(true);
@@ -464,14 +487,14 @@ export function MailAccountsView({
     syncRefresh.retry();
     removalRefresh.retry();
   };
-  const connectButton = (
+  const connectButton = loaded ? (
     <Button onClick={openConnector} type='button'>
       <Link2 aria-hidden='true' />
       {t('dev.associateAccount', {
         defaultValue: 'Connect account',
       })}
     </Button>
-  );
+  ) : null;
   const refreshButton = (
     <RefreshButton
       label={t('actions.refresh', { defaultValue: 'Refresh' })}
@@ -606,6 +629,8 @@ export function MailAccountsView({
         }
       />
       <MailFormError message={error} />
+      {/* Accounts already read stay; a failed first read is told in their place below. */}
+      <MailFormError message={loaded ? loadError : undefined} />
 
       <Card className='overflow-hidden'>
         <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-3'>
@@ -613,9 +638,11 @@ export function MailAccountsView({
             {t('dev.connectedAccountsTitle', {
               defaultValue: 'Connected accounts',
             })}
-            <span className='text-xs font-normal tabular-nums text-muted-foreground'>
-              {accounts.length}
-            </span>
+            {loaded ? (
+              <span className='text-xs font-normal tabular-nums text-muted-foreground'>
+                {accounts.length}
+              </span>
+            ) : null}
           </h2>
           {embedded ? (
             <div className='flex flex-wrap items-center gap-2'>
@@ -626,7 +653,14 @@ export function MailAccountsView({
         </div>
 
         {accounts.length === 0 ? (
-          loading ? (
+          !loaded && loadError ? (
+            <ListError
+              density='inline'
+              description={loadError}
+              onRetry={refresh}
+              retrying={loading}
+            />
+          ) : loading || !loaded ? (
             <SkeletonRows className='rounded-none border-0' />
           ) : (
             <EmptyState
@@ -770,6 +804,8 @@ export function MailAccountsView({
                 },
               },
             ]}
+            // Only rendered with accounts to show.
+            empty={<></>}
             loading={loading}
             rowKey={(account) => account.id}
             rows={accountPage.rows}
@@ -786,8 +822,7 @@ export function MailAccountsView({
       <Sheet
         open={showConnector}
         onOpenChange={(open) => {
-          setShowConnector(open);
-          if (!open) setConnectError(undefined);
+          if (!open) closeConnector();
         }}
       >
         <SheetContent
@@ -927,6 +962,7 @@ export function MailAccountsView({
                   }),
                 }}
                 onConnect={connect}
+                onDirtyChange={setConnectorDirty}
                 onConnectCredentials={connectWithCredentials}
                 onConnected={() => {
                   setShowConnector(false);
@@ -938,19 +974,13 @@ export function MailAccountsView({
             )}
           </div>
           <SheetFooter className='flex-row flex-wrap justify-end border-t'>
-            <Button
-              onClick={() => {
-                setShowConnector(false);
-                setConnectError(undefined);
-              }}
-              type='button'
-              variant='outline'
-            >
+            <Button onClick={closeConnector} type='button' variant='outline'>
               {t('settings.syncFolders.cancel', { defaultValue: 'Cancel' })}
             </Button>
             {/* The connect button of the chosen account type lands here. */}
             <div className='contents' ref={setConnectFooter} />
           </SheetFooter>
+          {connectorDiscard.dialog}
         </SheetContent>
       </Sheet>
 
@@ -1030,7 +1060,18 @@ export function MailAccountsView({
 
           <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden'>
             <MailFormError message={error} />
-            {accounts.length === 0 ? (
+            {!loaded ? (
+              loadError ? (
+                <ListError
+                  density='inline'
+                  description={loadError}
+                  onRetry={refresh}
+                  retrying={loading}
+                />
+              ) : (
+                <SkeletonRows rows={3} />
+              )
+            ) : accounts.length === 0 ? (
               <EmptyState
                 description={t('dev.connectedAccountsEmptyDescription', {
                   defaultValue:

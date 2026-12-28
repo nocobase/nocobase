@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   jobExecutorServiceToken,
   managedJobExecutorServiceToken,
@@ -9,7 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoConfigurationRuntimeToken } from '../../server/configuration/runtime-token.js';
 import { DEMO_DATA_RESET_JOB } from '../../server/providers/demo-data.js';
 import { demoDataToken } from '../../server/tokens.js';
-import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
+import {
+  createSchedulerServer,
+  createStandaloneServer,
+} from '../fixtures/app/server/standalone.js';
 
 let app: TestApp;
 afterEach(async () => app?.close());
@@ -48,6 +52,42 @@ it('schedules the default reset for a dataset registered after the plugin is rea
   await expect
     .poll(async () => (await rule())?.options)
     .toEqual({ cron: '0 3 * * *', tz: 'UTC' });
+});
+
+it('keeps the daily reset when Scheduler prunes a removed plugin on the second start', async () => {
+  app = await createTestApp({
+    createServer: createSchedulerServer,
+    config: { demoMode: { enabled: true } },
+  });
+  const jobs = app.application.container.resolve(jobExecutorServiceToken);
+  const removed = jobs.getScheduleExecutor('removed-plugin');
+  await removed.addJob({
+    name: 'obsolete',
+    meta: { visibility: 'system', title: 'Obsolete' },
+    options: { cron: '0 0 * * *' },
+    payload: {},
+    execute: async () => {},
+  });
+  await removed.setup();
+  await app.server.close();
+
+  // A rule added back later would mask a mistaken removal during startup.
+  using remove = vi.spyOn(Object.getPrototypeOf(removed), 'removeJob');
+  const restarted = await createSchedulerServer({
+    viteDevUrl: false,
+    configPath: app.config.path,
+    env: { APP_STORAGE_DIR: path.join(app.config.directory, 'storage') },
+  });
+  try {
+    expect(remove).toHaveBeenCalledWith('obsolete');
+    expect(remove).not.toHaveBeenCalledWith(DEMO_DATA_RESET_JOB);
+    const executor = restarted.application.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('@nocobase/app-plugin-demo-mode');
+    await expect(executor.getJob(DEMO_DATA_RESET_JOB)).resolves.toBeDefined();
+  } finally {
+    await restarted.close();
+  }
 });
 
 it('uses the environment schedule independently of the last generated language', async () => {

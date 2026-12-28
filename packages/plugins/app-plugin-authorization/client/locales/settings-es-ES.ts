@@ -88,6 +88,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Se retira el acceso base que aporta esta regla. Los permisos de los roles y las demás reglas se mantienen. Esta acción no se puede deshacer.',
     back: 'Volver a los alcances predeterminados',
     open: 'Ver o editar',
+    emptyTitle: 'Aún no hay accesos predeterminados',
+    emptyHint:
+      'Añada uno para que quienes tengan permiso de operación accedan a los registros que elija.',
   },
   sharingRules: {
     title: 'Reglas de uso compartido',
@@ -120,6 +123,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
+    emptyTitle: 'Aún no hay reglas de uso compartido',
+    emptyHint:
+      'Añada una para dar a ciertas personas registros que sus roles no cubren.',
   },
   restrictionRules: {
     title: 'Reglas de restricción',
@@ -152,6 +158,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
+    emptyTitle: 'Aún no hay reglas de restricción',
+    emptyHint:
+      'Añada una para limitar los registros a los que pueden acceder ciertas personas.',
   },
   permissionCheck: {
     key: {
@@ -496,7 +505,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Eliminar usuarios borra sus cuentas para siempre: ya no podrán iniciar sesión y no se puede deshacer. Concédelo solo a administradores de confianza.',
   },
   reviewAndSave: 'Revisar y guardar',
-  unsavedRisky: 'Cambios sin guardar · incluye permisos de alto riesgo',
+  unsavedRisky: 'Cambios sin guardar (incluye permisos de alto riesgo)',
   review: {
     extensionRisky: 'Alto riesgo: {{count}}',
     title: 'Revisar los cambios',
@@ -583,7 +592,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Las claves de API no admiten acceso a páginas ni acciones reservadas a personas (áreas: {{count}}), así que esos permisos están ocultos.',
     hiddenPagesOnly:
-      'Las claves de API no admiten acceso a páginas, así que los permisos de página están ocultos. Las acciones sensibles y de alto riesgo nunca se seleccionan automáticamente: activa una a una las que necesite la clave.',
+      'Las claves de API no pueden abrir páginas y sus permisos de página están ocultos. «Seleccionar todo» incluye operaciones sensibles y de alto riesgo. Las plantillas rápidas omiten ambas.',
     hiddenShow: 'Mostrar ocultos',
     hiddenHide: 'Ocultar',
     hiddenPages: 'Todo el acceso a páginas',
@@ -610,8 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Todas las acciones de {{object}}',
     selectGroup: 'Todas las acciones en {{group}}',
     selectAll: 'Todas las acciones',
-    quickAllHint:
-      'Activa todas las acciones, salvo las sensibles y las de alto riesgo',
+    quickAllHint: 'Activa o desactiva todas las acciones configurables',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
       'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver» y cambian con él.',
@@ -634,6 +642,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Desactivar',
     confirmDisableTitle: '¿Desactivar también estas acciones?',
     confirmRisky: '«{{action}}» es una acción de alto riesgo.',
+    confirmRiskyMany:
+      'Esto activa {{count}} acciones de alto riesgo: {{actions}}.',
     confirmRiskyTitle: '¿Activar una acción de alto riesgo?',
     confirmRiskyAction: 'Activar',
     dismiss: 'Cerrar',
@@ -684,6 +694,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Páginas que ve este rol en Configuración del sistema: {{pages}}.',
     settingsNoneVisible:
       'Este rol no ve ninguna página en Configuración del sistema. Activa «Abrir página» para mostrar una.',
+    settingsPagesOpen: '{{visible}} / {{total}} páginas abiertas',
     publicPage: 'Todos',
     searchPages: 'Buscar páginas',
     onlyChecked: 'Solo marcadas',

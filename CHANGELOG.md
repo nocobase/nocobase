@@ -2,6 +2,60 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
+
+### 🎉 New Features
+
+- **[Approvals]** The approval center shows each list beside the selected approval, with approvals grouped in the sidebar, keyboard navigation and printing. ([#12568](https://github.com/nocobase/nocobase/pull/12568))
+- **[Authentication]**
+  - Manage every way to sign in on one two-pane Authentication settings page, turn password sign-in off without a restart, and never turn off the last way to sign in by mistake. ([#12579](https://github.com/nocobase/nocobase/pull/12579))
+  - Turn on two-factor authentication with one switch in the Authentication settings, and let people set it up with an authenticator app and backup codes on Account and security. ([#12587](https://github.com/nocobase/nocobase/pull/12587))
+- **[Interface]** On phones, drag side drawers and bottom panels toward their edge to close them, and go back from an inbox message to the inbox list. ([#12589](https://github.com/nocobase/nocobase/pull/12589))
+- **[Configuration]** Support zero-template server and client plugin configuration, field-aggregated server rules, typed client configuration reads, and a high-level settings route facade. ([#12612](https://github.com/nocobase/nocobase/pull/12612))
+- **[Departments]** Reuse department pages in custom workspaces, save related directory changes together, and use improved member and job-title controls on desktop and mobile. ([#12618](https://github.com/nocobase/nocobase/pull/12618))
+
+### 🚀 Improvements
+
+- **[Approvals]**
+  - Approval plugins can update requests, route them by step results, and place drafts in the applicant’s Waiting for me list. ([#12533](https://github.com/nocobase/nocobase/pull/12533))
+  - Waiting for me now separates approvals to submit from those to revise, and Activity shows the progress of steps added by plugins. ([#12538](https://github.com/nocobase/nocobase/pull/12538))
+  - Plugins can customize how approval definitions are edited, reviewed, activated and deleted by registering hooks instead of subclassing the management service. ([#12567](https://github.com/nocobase/nocobase/pull/12567))
+  - Approval steps added by plugins can name people per environment, explain why they ended a request in each reader's language and keep every earlier visit in Activity. ([#12570](https://github.com/nocobase/nocobase/pull/12570))
+  - List approvals someone was asked to fill in and submit under Drafts in Started by me, marked To submit and counted in red, instead of under Returned. ([#12617](https://github.com/nocobase/nocobase/pull/12617))
+- **[Interface]**
+  - Show the same required asterisk after the label in every form, and mark the required fields when adding a coding tool price rule. ([#12549](https://github.com/nocobase/nocobase/pull/12549))
+  - Show page titles in System settings and Personal settings at a smaller, consistent size on phones. ([#12553](https://github.com/nocobase/nocobase/pull/12553))
+  - Show the API key, AI usage, plugin and approval management lists on the page background instead of a white panel, matching the other lists. ([#12576](https://github.com/nocobase/nocobase/pull/12576))
+  - Users and Runtimes now say clearly whether there is no data yet, nothing matches the filters or the list failed to load, with Clear filters or Retry right under the message. ([#12577](https://github.com/nocobase/nocobase/pull/12577))
+  - Ask before closing the password, display name and invite users dialogs with unsaved input, show failed saves above the form, and show approval times in the interface language. ([#12592](https://github.com/nocobase/nocobase/pull/12592))
+- **[App templates]** Bring the inbox and More icons closer together in the header on phones, with the unread count always fully visible. ([#12551](https://github.com/nocobase/nocobase/pull/12551))
+- **[Demo mode]**
+  - Hide Sign out in the account menu for visitors that Demo Mode signed in automatically. ([#12552](https://github.com/nocobase/nocobase/pull/12552))
+  - Demo sites can enable passphrase-protected data resets and automatically sign visitors in on guest pages. ([#12573](https://github.com/nocobase/nocobase/pull/12573))
+- **[Departments]** Sort department members and job titles across all pages, and find row actions, including why a used job title cannot be deleted, in one menu. ([#12578](https://github.com/nocobase/nocobase/pull/12578))
+- **[Client]** Download less JavaScript before the first page by loading Mail, inbox and Approvals code when it is first used, and show Agent usage figures before the charts load. ([#12593](https://github.com/nocobase/nocobase/pull/12593))
+- **[Notifications]** Show why a notification delivery failed and how to fix it, in the delivery log, the delivery details and the result of a test send. ([#12595](https://github.com/nocobase/nocobase/pull/12595))
+- **[Permissions]** Simplify the role and API key permission editor with neutral risk tooltips, true select-all checkboxes, and shorter action labels. ([#12624](https://github.com/nocobase/nocobase/pull/12624))
+
+### 🐛 Bug Fixes
+
+- **[Departments]** Ask before browser Back discards unsaved changes in department, member and job title forms, and close the form after Discard on a phone. ([#12482](https://github.com/nocobase/nocobase/pull/12482))
+- **[Approvals]**
+  - Managers can bypass failing hooks when terminating approvals, duplicate decisions reuse the first result, unused flows no longer leave drafts and attachments behind, and validation identifies unknown options. ([#12531](https://github.com/nocobase/nocobase/pull/12531))
+  - On a phone, going back from an approval returns to the same place in the list, one more Back leaves the list, and the entries of the More menu no longer wrap. ([#12585](https://github.com/nocobase/nocobase/pull/12585))
+- **[Interface]**
+  - Line up the settings search and the Mail folders with the sidebar menu, and the phone settings list's back arrow and title with its entries, and show a hand on Mail's searchable lists until they open. ([#12554](https://github.com/nocobase/nocobase/pull/12554))
+  - Mail settings no longer shows zero accounts, templates or labels when they fail to load, and every settings list now tells no records, no matches and a failed load apart, with Clear filters or Retry where they help. ([#12582](https://github.com/nocobase/nocobase/pull/12582))
+- **[App host]** Applications can start when reclaimable file cache provides enough memory in a Linux container. ([#12561](https://github.com/nocobase/nocobase/pull/12561))
+- **[Agents]** Clear old quota records on a runtime to resume a tool paused at its quota threshold, without changing the threshold. ([#12586](https://github.com/nocobase/nocobase/pull/12586))
+- **[App templates]** Show the error for an empty password on the sign-in page below the input instead of inside it. ([#12590](https://github.com/nocobase/nocobase/pull/12590))
+- **[Demo mode]** Daily demo data resets now continue to run at the scheduled time after an application restart. ([#12591](https://github.com/nocobase/nocobase/pull/12591))
+- **[Notifications]** Fix the missing link to the setting that fixes a failed notification delivery, and show a channel test that will be retried as a warning instead of an error. ([#12597](https://github.com/nocobase/nocobase/pull/12597))
+- **[Deployment]** New applications use Node.js 24.24.0 in Docker by default, and new Solution images include this version or later. ([#12606](https://github.com/nocobase/nocobase/pull/12606))
+- **[Knowledge base]** Knowledge indexing updates, rebuilds and retries now return HTTP 400 and identify `expectedRevision` when its format is invalid. ([#12622](https://github.com/nocobase/nocobase/pull/12622))
+- **[Server]** Fixed security vulnerabilities affecting HTTP requests, LDAP sign-in, mail processing and agent sessions. ([#12625](https://github.com/nocobase/nocobase/pull/12625))
+- **[API keys]** Keep the search box, filters and New system key button on the API keys pages when a search fails, and ask before leaving unsaved changes to the Authentication settings. ([#12626](https://github.com/nocobase/nocobase/pull/12626))
+
 ## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
 
 ### 🎉 New Features

@@ -194,6 +194,8 @@ export default function UiReferenceQueuePage(): ReactElement {
       loadingIdentity={requestPath}
       onRetry={request.reload}
       emptyMessage={t('uiReference.tasksEmpty')}
+      // One side of a split page rather than its main list.
+      placeholder={{ density: 'inline' }}
       search={
         <InputGroup className='min-w-0 flex-1'>
           <InputGroupAddon>

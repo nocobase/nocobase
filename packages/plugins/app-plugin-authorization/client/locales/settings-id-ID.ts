@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Akses bawaan dari aturan ini akan dihapus. Izin dari peran dan aturan lain tetap berlaku. Tindakan ini tidak dapat dibatalkan.',
     back: 'Kembali ke cakupan bawaan',
     open: 'Lihat / edit',
+    emptyTitle: 'Belum ada akses default',
+    emptyHint:
+      'Tambahkan agar semua orang dengan izin operasi dapat mengakses data yang Anda pilih.',
   },
   sharingRules: {
     title: 'Aturan berbagi',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
+    emptyTitle: 'Belum ada aturan berbagi',
+    emptyHint:
+      'Tambahkan untuk memberi orang tertentu data yang tidak dicakup perannya.',
   },
   restrictionRules: {
     title: 'Aturan pembatasan',
@@ -149,6 +155,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
+    emptyTitle: 'Belum ada aturan pembatasan',
+    emptyHint:
+      'Tambahkan untuk membatasi data yang dapat diakses orang tertentu.',
   },
   permissionCheck: {
     key: {
@@ -490,7 +499,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   reviewAndSave: 'Tinjau dan simpan',
   unsavedRisky:
-    'Ada perubahan yang belum disimpan · termasuk izin berisiko tinggi',
+    'Ada perubahan yang belum disimpan (termasuk izin berisiko tinggi)',
   review: {
     extensionRisky: 'Risiko tinggi: {{count}}',
     title: 'Tinjau perubahan',
@@ -574,7 +583,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Kunci API tidak dapat memiliki akses halaman atau tindakan khusus pengguna di {{count}} area, jadi izin tersebut disembunyikan.',
     hiddenPagesOnly:
-      'Kunci API tidak dapat memiliki akses halaman, jadi izin halaman disembunyikan. Tindakan sensitif dan berisiko tinggi tidak pernah dipilih secara otomatis. Aktifkan satu per satu sesuai kebutuhan kunci.',
+      'Kunci API tidak dapat membuka halaman sehingga izin halaman disembunyikan. Pilih semua mencakup operasi sensitif dan berisiko tinggi. Templat cepat melewati keduanya.',
     hiddenShow: 'Tampilkan yang tersembunyi',
     hiddenHide: 'Sembunyikan',
     hiddenPages: 'Semua akses halaman',
@@ -601,8 +610,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Semua tindakan pada {{object}}',
     selectGroup: 'Semua tindakan di {{group}}',
     selectAll: 'Semua tindakan',
-    quickAllHint:
-      'Mengaktifkan semua tindakan, kecuali yang sensitif dan berisiko tinggi',
+    quickAllHint: 'Aktifkan atau nonaktifkan semua tindakan yang dapat diatur',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
       'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat” dan ikut berubah bersamanya.',
@@ -623,6 +631,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Nonaktifkan',
     confirmDisableTitle: 'Nonaktifkan yang ini juga?',
     confirmRisky: '“{{action}}” adalah tindakan berisiko tinggi.',
+    confirmRiskyMany:
+      'Ini mengaktifkan {{count}} tindakan berisiko tinggi: {{actions}}.',
     confirmRiskyTitle: 'Aktifkan tindakan berisiko tinggi?',
     confirmRiskyAction: 'Aktifkan',
     dismiss: 'Tutup',
@@ -663,6 +673,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Halaman Pengaturan sistem yang terlihat oleh peran ini: {{pages}}.',
     settingsNoneVisible:
       'Peran ini tidak melihat halaman Pengaturan sistem apa pun. Aktifkan “Buka halaman” untuk menampilkannya.',
+    settingsPagesOpen: '{{visible}} / {{total}} halaman terbuka',
     publicPage: 'Semua orang',
     searchPages: 'Cari halaman',
     onlyChecked: 'Hanya yang dicentang',

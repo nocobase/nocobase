@@ -7,7 +7,7 @@ function: Runtime configuration and local CLI commands
   {
     "key": "configuration-api.discover-groups",
     "title": "An administrator discovers available configuration options in a new application",
-    "expected": "`nocobase config manifest --json` lists the declared rules and variants, including provider and disk options. `nocobase config list --json` identifies which current values the store can change."
+    "expected": "`nocobase config manifest --json` lists the declared rules and variants, including provider and disk options. It shows subscribe as the live mode for i18n, concurrency, and LDAP when enabled. `nocobase config list --json` identifies which current values the store can change."
   },
   {
     "key": "configuration-api.default-disk",
@@ -113,6 +113,12 @@ function: Runtime configuration and local CLI commands
     "key": "configuration-api.channel-credentials",
     "title": "An administrator reads and exports the configuration of notification channels with custom names",
     "expected": "For channels with custom names such as ops.cn, `nocobase config get notification --json` masks webhook URLs, signing secrets, mail passwords and API keys. `nocobase config store export` seals those values or lists them as omitted when keys are unavailable."
+  },
+  {
+    "key": "configuration-api.example-provider-origin",
+    "permission": true,
+    "title": "A reader checks the service address of a named HTTP provider in the configuration example",
+    "expected": "With the configuration example enabled, both a read-only user and a manager see only the scheme, host and port in GET /api/example/settings. The username, password and query token stay private, and saving basic settings leaves the configured provider URL intact."
   },
   {
     "key": "configuration-api.permissions",

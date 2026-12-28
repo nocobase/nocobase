@@ -34,6 +34,7 @@ const koKR: ConfigClientResource = {
       '저장했습니다. 변경 사항은 애플리케이션을 다시 시작하면 적용됩니다.',
     pendingRestart:
       '저장한 변경 사항 중 일부는 애플리케이션을 다시 시작하면 적용됩니다.',
+    valueRefused: '이 값은 허용되지 않습니다.',
     invalid: '다음 값을 확인해 주세요: {{settings}}',
     conflict:
       '다른 사용자가 먼저 설정을 변경했습니다. 변경한 내용은 그대로 남아 있습니다. 다시 저장하면 적용됩니다.',

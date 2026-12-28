@@ -172,11 +172,87 @@ export async function editor(
   return { data: { ...item, extensions } };
 }
 type Filter = Input<'ListMembers'> & Partial<Input<'ListPeople'>>;
+type PeopleQuery = ReturnType<typeof activePeople>;
+type PeoplePage = { people: Person[]; total: number };
+const personColumns = ['id', 'name', 'username', 'disabledAt', 'departmentId'];
+/** One page of the matching people by name across all of them, as the viewer's language orders names. */
+async function peopleByName(
+  query: PeopleQuery,
+  { page, pageSize }: Filter,
+  descending: boolean,
+  locale?: string,
+): Promise<PeoplePage> {
+  // Databases collate names differently, so only the IDs and names are read and ordered here.
+  const names = await query
+    .select(['id', 'name'])
+    .execute<Pick<Person, 'id' | 'name'>>();
+  const { compare } = new Intl.Collator(locale);
+  const direction = descending ? -1 : 1;
+  const ids = names
+    .sort(
+      (a, b) => direction * compare(a.name, b.name) || (a.id < b.id ? -1 : 1),
+    )
+    .slice((page - 1) * pageSize, page * pageSize)
+    .map((p) => p.id);
+  const rows = ids.length
+    ? await query.where('id', 'in', ids).select(personColumns).execute<Person>()
+    : [];
+  const byId = new Map(rows.map((p) => [p.id, p]));
+  return {
+    people: ids.flatMap((id) => byId.get(id) ?? []),
+    total: names.length,
+  };
+}
+/** One page of the matching people by primary department path and then name, unassigned people first. */
+async function peopleByDepartment(
+  query: PeopleQuery,
+  tree: Map<string, NodeRow>,
+  { page, pageSize }: Filter,
+): Promise<PeoplePage> {
+  // Locate the page by ordered primary-department buckets before loading any personal details.
+  const buckets = await query
+    .select((eb) => ['departmentId', eb.fn.countAll().as('n')])
+    .groupBy('departmentId')
+    .execute<{ departmentId: string | null; n: number }>();
+  const sorted = buckets
+    .map((b) => ({
+      ...b,
+      path: b.departmentId ? path(tree, b.departmentId) : '',
+    }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  const total = sorted.reduce((n, b) => n + Number(b.n), 0);
+  let skip = (page - 1) * pageSize;
+  const people: Person[] = [];
+  for (const b of sorted) {
+    if (skip >= Number(b.n)) {
+      skip -= Number(b.n);
+      continue;
+    }
+    const part = query.where(
+      'departmentId',
+      b.departmentId ? '=' : 'is',
+      b.departmentId,
+    );
+    people.push(
+      ...(await part
+        .select(personColumns)
+        .orderBy('name')
+        .orderBy('id')
+        .offset(skip)
+        .limit(pageSize - people.length)
+        .execute<Person>()),
+    );
+    skip = 0;
+    if (people.length === pageSize) break;
+  }
+  return { people, total };
+}
 async function page(
   db: Db,
   tree: Map<string, NodeRow>,
   q: Filter,
   candidates: boolean,
+  locale?: string,
 ) {
   const { page, pageSize, departmentId } = q;
   const filter = !candidates || q.scope === 'department';
@@ -237,42 +313,9 @@ async function page(
       else sub = sub.where('departmentId', '=', departmentId!);
       return eb.exists(sub);
     });
-  // Locate the page by ordered primary-department buckets before loading any personal details.
-  const buckets = await query
-    .select((eb) => ['departmentId', eb.fn.countAll().as('n')])
-    .groupBy('departmentId')
-    .execute<{ departmentId: string | null; n: number }>();
-  const sorted = buckets
-    .map((b) => ({
-      ...b,
-      path: b.departmentId ? path(tree, b.departmentId) : '',
-    }))
-    .sort((a, b) => a.path.localeCompare(b.path));
-  const total = sorted.reduce((n, b) => n + Number(b.n), 0);
-  let skip = (page - 1) * pageSize;
-  const people: Person[] = [];
-  for (const b of sorted) {
-    if (skip >= Number(b.n)) {
-      skip -= Number(b.n);
-      continue;
-    }
-    const part = query.where(
-      'departmentId',
-      b.departmentId ? '=' : 'is',
-      b.departmentId,
-    );
-    people.push(
-      ...(await part
-        .select(['id', 'name', 'username', 'disabledAt', 'departmentId'])
-        .orderBy('name')
-        .orderBy('id')
-        .offset(skip)
-        .limit(pageSize - people.length)
-        .execute<Person>()),
-    );
-    skip = 0;
-    if (people.length === pageSize) break;
-  }
+  const { people, total } = q.orderBy
+    ? await peopleByName(query, q, q.orderBy === 'name desc', locale)
+    : await peopleByDepartment(query, tree, q);
   const members = await memberViews(
     db,
     tree,
@@ -304,8 +347,9 @@ export async function list(
   db: Db,
   q: Filter,
   candidates: boolean,
+  locale?: string,
 ): Promise<unknown> {
-  return page(db, await readTree(db), q, candidates);
+  return page(db, await readTree(db), q, candidates, locale);
 }
 export async function search(
   db: Db,
@@ -336,58 +380,64 @@ export async function search(
 export async function jobTitles(
   db: Db,
   q: Input<'ListJobTitles'>,
+  locale?: string,
 ): Promise<unknown> {
   const all = await db.repository<JobTitle>('departmentJobTitles').findMany();
   const enabled = all.filter((r) => r.enabled).length;
+  // Counted for every job title before the page is cut, so a count can order all of them.
+  const usage = db.query
+    .selectFrom('departmentAssignments')
+    .where('jobTitleId', 'is not', null)
+    .groupBy('jobTitleId');
+  const used = new Set(
+    (await usage.select('jobTitleId').execute<{ jobTitleId: string }>()).map(
+      (r) => r.jobTitleId,
+    ),
+  );
+  const holders = new Map(
+    (
+      await usage
+        .where('endedAt', 'is', null)
+        .select((eb) => [
+          'jobTitleId',
+          eb.fn.count('userId').distinct().as('people'),
+          eb.fn.count('departmentId').distinct().as('departments'),
+        ])
+        .execute<{ jobTitleId: string; people: number; departments: number }>()
+    ).map((r) => [r.jobTitleId, r]),
+  );
   const rows = all
     .filter(
       (p) =>
         (!q.status || p.enabled === (q.status === 'enabled')) &&
         (!q.search || p.name.toLowerCase().includes(q.search.toLowerCase())),
     )
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const { page, pageSize } = q;
-  const items = rows.slice((page - 1) * pageSize, page * pageSize);
-  const stats = new Map(
-    items.map(({ id }) => [
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ id, name, enabled }) => ({
       id,
-      {
-        users: new Set<string>(),
-        departments: new Set<string>(),
-        everUsed: false,
-      },
-    ]),
-  );
-  if (items.length) {
-    const usage = db.query
-      .selectFrom('departmentAssignments')
-      .where('jobTitleId', 'in', [...stats.keys()]);
-    for (const r of await usage
-      .select('jobTitleId')
-      .groupBy('jobTitleId')
-      .execute<{ jobTitleId: string }>())
-      stats.get(r.jobTitleId)!.everUsed = true;
-    for (const r of await usage
-      .select(['jobTitleId', 'userId', 'departmentId'])
-      .where('endedAt', 'is', null)
-      .execute<Assignment>()) {
-      const s = stats.get(r.jobTitleId!)!;
-      s.users.add(r.userId);
-      s.departments.add(r.departmentId);
-    }
+      name,
+      enabled,
+      activeCount: Number(holders.get(id)?.people ?? 0),
+      departmentCount: Number(holders.get(id)?.departments ?? 0),
+      everUsed: used.has(id),
+    }));
+  if (q.orderBy) {
+    const [field, descending] = q.orderBy.split(' ') as [
+      'name' | 'activeCount' | 'departmentCount',
+      'desc'?,
+    ];
+    const { compare } = new Intl.Collator(locale);
+    const direction = descending ? -1 : 1;
+    // Equal counts are by name, ascending in both directions.
+    rows.sort((a, b) =>
+      field === 'name'
+        ? direction * compare(a.name, b.name)
+        : direction * (a[field] - b[field]) || compare(a.name, b.name),
+    );
   }
+  const { page, pageSize } = q;
   return {
-    data: items.map(({ id, name, enabled }) => {
-      const s = stats.get(id)!;
-      return {
-        id,
-        name,
-        enabled,
-        activeCount: s.users.size,
-        departmentCount: s.departments.size,
-        everUsed: s.everUsed,
-      };
-    }),
+    data: rows.slice((page - 1) * pageSize, page * pageSize),
     meta: {
       total: rows.length,
       page,

@@ -93,6 +93,7 @@ export interface ManagementOptions extends Pick<
     readonly defaultLocale?: string;
   };
   /** The roles (permission sets) a flow may name; none when the application has no authorization. */
+  readonly roleMembers?: () => Promise<ReadonlyMap<string, readonly string[]>>;
   readonly roles?: () => Promise<ApprovalDesignerOptions['roles']>;
   /** Runs a draft's path for the designer's simulation (ui.md 5.14). */
   readonly engine?: () => ApprovalEngine;
@@ -194,7 +195,7 @@ export interface ManagementContext {
   readonly applyEnvPatch: ApprovalManagement['applyEnvPatch'];
   readonly writtenFiles: ApprovalManagement['writtenFiles'];
   readonly review: ApprovalManagement['review'];
-  readonly activated: NonNullable<ApprovalManagement['activated']>;
+  readonly activated: ApprovalManagement['activated'];
   readonly settings: ApprovalManagement['settings'];
   readonly version: ApprovalManagement['version'];
 }

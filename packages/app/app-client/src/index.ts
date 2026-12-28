@@ -106,6 +106,10 @@ export {
   type AppClientRenderConfig,
 } from './config.js';
 export type {
+  AppProductEdition,
+  ClientAppConfig,
+  ClientConfigPath,
+  ClientConfigValue,
   PublicAppConfig,
   PublicConfigPath,
   PublicConfigValue,
@@ -185,11 +189,16 @@ export type {
   AppClientContributions,
   AppClientContributionSource,
   AppClientLocales,
+  AppClientPluginConfig,
+  AppClientPluginConfigEntry,
+  AppClientPluginConfigFactory,
+  AppClientPluginConfigOverride,
   AppClientPluginContributions,
   AppClientPluginDefinition,
   AppClientPluginFactory,
   AppClientPluginRegistration,
   AppClientPlugins,
+  AppClientRegisteredPluginConfigEntry,
   AppClientReactProviderDefinition,
   AppClientReactProviderLayer,
   AppClientReactProviders,
@@ -231,6 +240,12 @@ export type {
 } from './plugins.js';
 
 export { useOverlayBackDismiss } from './overlay-back-stack.js';
+export {
+  OverlayActionsContext,
+  useSwipeDismiss,
+  type SwipeDismissOptions,
+  type SwipeDismissSide,
+} from './swipe-dismiss.js';
 export { NavigationGuardProvider } from './navigation-guard-provider.js';
 export {
   isOverlayEntryChange,
@@ -261,6 +276,22 @@ export {
   type ListState,
   type ListSnapshot,
 } from './list-state.js';
+export {
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  type ListEmptyProps,
+  type ListErrorProps,
+  type ListNoResultsProps,
+  type ListPlaceholderContent,
+  type ListPlaceholderDensity,
+  type ListPlaceholderOptions,
+} from './list-placeholder.js';
+export {
+  useFirstLoadFailure,
+  type FirstLoadFailure,
+  type FirstLoadQuery,
+} from './first-load-failure.js';
 
 export {
   SubmissionController,

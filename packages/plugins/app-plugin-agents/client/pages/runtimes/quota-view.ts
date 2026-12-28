@@ -9,11 +9,48 @@ import {
   type RunnerQuotaUsage,
   type UnavailableModel,
 } from '../../../shared/runners.js';
+import type { QuotaMarkTarget } from '../../../shared/quota.js';
 
 export type QuotaSource = Pick<
   Runner,
   'unavailableModels' | 'quotaUsage' | 'quotaLimits'
 >;
+
+/**
+ * The samples at or over the tool's pause threshold, which hold new work back (`quotaBlocks` in `shared/runners.ts`);
+ * `target` narrows them to a provider or model, or to the whole tool when empty.
+ */
+export function thresholdUsage(
+  runner: QuotaSource,
+  tool: AgentTool,
+  now: number,
+  target?: string,
+): RunnerQuotaUsage[] {
+  const limit = runner.quotaLimits?.[tool];
+  if (limit === undefined) return [];
+  return (runner.quotaUsage ?? []).filter(
+    (sample) =>
+      sample.tool === tool &&
+      (target === undefined || sample.target === target) &&
+      sample.usedPercent !== undefined &&
+      sample.usedPercent >= limit &&
+      quotaCurrent(sample, now),
+  );
+}
+
+/** What lifts the pause `samples` and `marks` cause: every window of each target among them, the threshold kept. */
+export function pauseTargets(
+  tool: AgentTool,
+  samples: readonly RunnerQuotaUsage[],
+  marks: readonly UnavailableModel[],
+): QuotaMarkTarget[] {
+  const targets = new Map<string, QuotaMarkTarget>();
+  const add = (scope: QuotaMarkTarget['scope'], target: string) =>
+    targets.set(`${scope}:${target}`, { tool, scope, target });
+  for (const sample of samples) add(sample.scope, sample.target);
+  for (const mark of marks) add(mark.scope ?? 'model', mark.model);
+  return [...targets.values()];
+}
 
 export interface QuotaView {
   /** Current quota marks: the tool, provider or model takes no work until they reset or are cleared. */

@@ -48,6 +48,11 @@ const rowOf = async (name: string) =>
 const dialog = () => screen.findByRole('dialog');
 /** The current scope named at the start of the list's toolbar. */
 const scope = () => document.querySelector<HTMLElement>('[data-member-scope]')!;
+const searchBox = () =>
+  screen.getByRole<HTMLInputElement>('searchbox', {
+    name: 'Search departments, names or usernames',
+  });
+const result = (name: RegExp) => screen.findByRole('button', { name });
 /** The drawer once its data loaded: it replaces its loading state with a new panel, so look it up by its content. */
 const drawerWith = (text: string) =>
   waitFor(() => {
@@ -164,21 +169,274 @@ describe('Departments & members', () => {
     ).toMatchObject({ pageSize: '10' });
   });
 
-  it('finds people by name and shows only the chosen person', async () => {
-    await renderDepartmentPage(MEMBERS);
-    await rowOf('Avery Collins');
-    await userEvent.type(
-      screen.getByLabelText('Search departments, names or usernames'),
-      'riley',
+  it('sorts everyone by name across pages and keeps the sort while paging, filtering and opening a person', async () => {
+    const { calls, history } = await renderDepartmentPage(
+      `${MEMBERS}?pageSize=10&page=2`,
+    );
+    const lastQuery = () =>
+      calls.filter((call) => call.path === 'departments/members').at(-1)?.query;
+    const names = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('link')[0]!.textContent);
+    await screen.findByText('Page 2 of 6');
+    expect(lastQuery()).not.toHaveProperty('orderBy');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Asc' }));
+    // Another order starts again from the first page.
+    await screen.findByText('Page 1 of 6');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ orderBy: 'name' }));
+    await waitFor(() => expect(names()).toEqual([...names()].sort()));
+    const lastOfFirst = names().at(-1)!;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Go to next page' }),
+    );
+    await screen.findByText('Page 2 of 6');
+    await waitFor(() => expect(names()[0]! > lastOfFirst).toBe(true));
+
+    await userEvent.click(
+      screen.getAllByRole('button', { name: /^More actions for/ }).at(-1)!,
     );
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: /^Riley Parker riley\.parker/,
+      await screen.findByRole('menuitem', { name: 'Edit' }),
+    );
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      Object.fromEntries(new URLSearchParams(history.path().split('?')[1])),
+    ).toEqual({ pageSize: '10', page: '2', orderBy: 'name' });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Assigned/ }));
+    await waitFor(() =>
+      expect(lastQuery()).toMatchObject({
+        assignment: 'assigned',
+        orderBy: 'name',
+        page: '1',
       }),
     );
-    await waitFor(() => expect(scope().textContent).toBe('Riley Parker'));
-    expect(screen.getByRole('button', { name: 'Show everyone' })).toBeTruthy();
+
+    // Clearing the sort brings back the list's own order, and with it the menu loses the choice to clear.
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Default order' }),
+    );
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('orderBy'));
+    expect(history.path()).not.toContain('orderBy');
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await screen.findByRole('menuitem', { name: 'Asc' });
+    expect(screen.queryByRole('menuitem', { name: 'Default order' })).toBe(
+      null,
+    );
+  });
+
+  it('shows a department and its job title on one line each, and a dash for a person without a department', async () => {
+    await renderDepartmentPage(MEMBERS);
+    const lines = within(await rowOf('Riley Parker')).getAllByRole('listitem');
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map((line) => line.children.length)).toEqual(
+      lines.map(() => 2),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Unassigned/ }));
+    const unassigned = await rowOf('Yael Boyd');
+    expect(within(unassigned).getByText('No department')).toBeTruthy();
+    expect(within(unassigned).getByText('—')).toBeTruthy();
+  });
+
+  it('finds people by name, marks the chosen one among the results and returns to the department once cleared', async () => {
+    const { calls, history } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-legal`,
+    );
+    await rowOf('Riley Parker');
+    const query = () =>
+      Object.fromEntries(new URLSearchParams(history.path().split('?')[1]));
+    await userEvent.type(searchBox(), 'avery');
+    await userEvent.click(await result(/^Avery Collins avery\.collins/));
+    await rowOf('Avery Collins');
     expect(within(await table()).getAllByRole('row')).toHaveLength(2);
+    expect(searchBox().value).toBe('avery');
+    expect((await result(/^Avery Collins/)).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    // The list names nobody above itself and has nothing of its own to clear.
+    expect(scope()).toBeNull();
+    const [person] = calls.filter((call) => call.query?.userId);
+    expect(query()).toEqual({
+      department: 'd-ops-legal',
+      q: 'avery',
+      person: person!.query!.userId,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await rowOf('Riley Parker');
+    expect(document.activeElement).toBe(searchBox());
+    expect(scope().textContent).toBe('Legal Affairs');
+    expect(query()).toEqual({ department: 'd-ops-legal' });
+
+    // Back returns to the person, then to the search without a choice; Forward goes the same way again.
+    for (const [step, text, name] of [
+      [-1, 'avery', 'Avery Collins'],
+      [-1, 'avery', 'Riley Parker'],
+      [1, 'avery', 'Avery Collins'],
+      [1, '', 'Riley Parker'],
+    ] as const) {
+      await (step < 0 ? history.back() : history.forward());
+      await rowOf(name);
+      expect(searchBox().value).toBe(text);
+    }
+    // What the box shows after going back and forth is what the URL says, so nothing applies on its own.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(query()).toEqual({ department: 'd-ops-legal' });
+  });
+
+  it('opens on the person a link names among people of the same name, and points out their row', async () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    try {
+      const seed = demoSeed();
+      const twins = Array.from({ length: 8 }, (_, index) => ({
+        ...seed.people[0]!,
+        id: `twin-${index}`,
+        name: 'Jordan Twin',
+        username: `jordan.twin${index}`,
+      }));
+      const directory = new DirectoryDouble({
+        ...seed,
+        people: [...seed.people, ...twins],
+      });
+      // The tree answers last, after the person's row has been read.
+      let answerTree!: () => void;
+      const treeAsked = new Promise<void>((resolve) => {
+        answerTree = resolve;
+      });
+      const { calls } = await renderDepartmentPage(
+        `${MEMBERS}?department=d-ops-legal&q=Jordan+Twin&person=twin-7`,
+        {
+          directory,
+          answer: (call) =>
+            call.path === 'departments/tree'
+              ? treeAsked.then(() => answerDirectory(directory, call))
+              : undefined,
+        },
+      );
+      await waitFor(() =>
+        expect(calls.some((call) => call.query?.userId === 'twin-7')).toBe(
+          true,
+        ),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        answerTree();
+      });
+      expect(await screen.findByDisplayValue('Jordan Twin')).toBe(searchBox());
+      // Past the five results shown, the selected one is still among them.
+      await waitFor(async () =>
+        expect(
+          (await result(/jordan\.twin7/)).getAttribute('aria-current'),
+        ).toBe('true'),
+      );
+      expect(
+        screen
+          .getAllByRole('button', { name: /^Jordan Twin/ })
+          .filter((button) => button.hasAttribute('aria-current')),
+      ).toHaveLength(1);
+      const row = within(await table())
+        .getByText('jordan.twin7')
+        .closest('tr');
+      expect(animate.mock.contexts).toEqual([row]);
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it.each(['arrive', 'fail'])(
+    'points out a located person once the search results, which move the list on a phone, %s',
+    async (outcome) => {
+      const animate = vi.fn();
+      Element.prototype.animate = animate;
+      try {
+        const directory = new DirectoryDouble(demoSeed());
+        const [person] = directory.members({ page: 1, pageSize: 1 }).data;
+        const { name, id, username } = person!.user;
+        let answerSearch!: () => void;
+        const searchAsked = new Promise<void>((resolve) => {
+          answerSearch = resolve;
+        });
+        await renderDepartmentPage(
+          `${MEMBERS}?${new URLSearchParams({ q: name, person: id })}`,
+          {
+            directory,
+            answer: (call) =>
+              call.path === 'departments/search'
+                ? searchAsked.then(() =>
+                    outcome === 'fail'
+                      ? refusal(500, 'INTERNAL')
+                      : answerDirectory(directory, call),
+                  )
+                : undefined,
+          },
+        );
+        const row = (await within(await table()).findByText(username)).closest(
+          'tr',
+        );
+        expect(animate).not.toHaveBeenCalled();
+        answerSearch();
+        await waitFor(() => expect(animate.mock.contexts).toEqual([row]));
+      } finally {
+        delete (Element.prototype as { animate?: unknown }).animate;
+      }
+    },
+  );
+
+  it('ignores an address that names nobody beside the search', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-legal&q=avery&person=`,
+    );
+    await rowOf('Riley Parker');
+    expect((await result(/^Avery Collins/)).hasAttribute('aria-current')).toBe(
+      false,
+    );
+    expect(scope().textContent).toBe('Legal Affairs');
+    expect(calls.some((call) => call.query?.userId !== undefined)).toBe(false);
+  });
+
+  it('reads the search results again with the list on Refresh', async () => {
+    const { directory } = await renderDepartmentPage(
+      `${MEMBERS}?q=legal&department=d-ops-legal`,
+    );
+    const chosen = await result(/^Legal Affairs/);
+    directory.updateDepartment('d-ops-legal', { name: 'Legal Counsel' });
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    // The words and the choice stay, and the results are replaced where they are.
+    await waitFor(() => expect(chosen.textContent).toContain('Legal Counsel'));
+    expect(chosen.getAttribute('aria-current')).toBe('true');
+    expect(searchBox().value).toBe('legal');
+  });
+
+  it('leaves the text of an IME composition alone until it ends', async () => {
+    const { calls } = await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    const searches = () =>
+      calls
+        .filter((call) => call.path === 'departments/search')
+        .map((call) => call.query?.q);
+    const box = searchBox();
+    // Composing starts before the letters typed just before it have applied.
+    fireEvent.input(box, { target: { value: 'ri' } });
+    fireEvent.compositionStart(box);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches()).toEqual([]);
+    fireEvent.input(box, { target: { value: 'ri ley' }, isComposing: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches()).toEqual([]);
+    expect(box.value).toBe('ri ley');
+    fireEvent.input(box, { target: { value: 'riley' }, isComposing: true });
+    fireEvent.compositionEnd(box);
+    await result(/^Riley Parker/);
+    expect(searches()).toEqual(['riley']);
+    expect(searchBox()).toBe(box);
   });
 
   it('keeps the selected department while a search finds nothing, and clearing it returns to the tree', async () => {
@@ -201,7 +459,9 @@ describe('Departments & members', () => {
     expect(screen.queryByText('No matches')).toBeNull();
     expect(scope().textContent).toBe('Legal Affairs');
     expect(within(await table()).getByText('Riley Parker')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear filters' }),
+    );
     expect(
       (
         screen.getByLabelText(
@@ -224,10 +484,16 @@ describe('Departments & members', () => {
     await rowOf('Avery Collins');
     expect(screen.queryByRole('button', { name: 'Add department' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
-    expect(screen.queryByLabelText(/More actions for/)).toBeNull();
+    // The department tree offers no actions, and a person's menu only opens the drawer.
     expect(
-      screen.getByRole('button', { name: 'View Avery Collins' }),
-    ).toBeTruthy();
+      screen.queryByLabelText('More actions for Human Resources'),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More actions for Avery Collins' }),
+    );
+    expect(
+      (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+    ).toEqual(['View']);
     reader.rendered.unmount();
 
     await renderDepartmentPage(MEMBERS, { actions: [] });
@@ -274,6 +540,65 @@ describe('Departments & members', () => {
         selected: true,
       }),
     ).toBeTruthy();
+  });
+
+  it('stays open until a running save settles, whichever way it is closed', async () => {
+    let finish!: () => void;
+    await renderDepartmentPage(`${MEMBERS}/departments/new`, {
+      answer: (call) =>
+        call.method === 'POST' && call.path === 'departments'
+          ? new Promise((_resolve, reject) => {
+              finish = () => reject(new Error('offline'));
+            })
+          : undefined,
+    });
+    const drawer = await drawerWith('Save');
+    const name = within(drawer).getByLabelText('Name*');
+    await userEvent.type(name, 'Robotics');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    finish();
+    // The failed save finds its input, and the panel can be left again.
+    await waitFor(() =>
+      expect(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      ).toBeEnabled(),
+    );
+    expect(name).toHaveValue('Robotics');
+  });
+
+  it('keeps Delete department open while it runs', async () => {
+    let finish!: () => void;
+    await renderDepartmentPage(
+      `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+      {
+        answer: (call) =>
+          call.path.endsWith('/remove')
+            ? new Promise((_resolve, reject) => {
+                finish = () => reject(new Error('offline'));
+              })
+            : undefined,
+      },
+    );
+    const drawer = await drawerWith('Devon McDonald');
+    await leaveAll(drawer);
+    const remove = within(drawer).getByRole('button', { name: 'Delete' });
+    await userEvent.click(remove);
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(finish).toBeDefined());
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    finish();
+    await waitFor(() => expect(remove).toBeEnabled());
+    expect(drawer).toBeInTheDocument();
   });
 
   it('shows the reporting loop a new head would create', async () => {
@@ -447,6 +772,33 @@ describe('Departments & members', () => {
     ).toEqual({
       members: [{ userId: 'u-59', jobTitleId: null, isLeader: true }],
     });
+  });
+
+  it('asks before closing Add members once only the department changed, and not before', async () => {
+    await renderDepartmentPage(`${MEMBERS}/add?department=d-ops-it`);
+    const drawer = await drawerWith('Operations/IT');
+    await chooseDepartment(
+      within(drawer).getByLabelText('Department*'),
+      'Finance',
+    );
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(within(drawer).getByLabelText('Department*')).toHaveTextContent(
+      'Finance',
+    );
+    // The department it opened with again: nothing is left to lose.
+    await chooseDepartment(within(drawer).getByLabelText('Department*'), 'IT');
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('blocks people already in the target department whatever scope the picker browses', async () => {
@@ -726,9 +1078,9 @@ describe('Departments & members', () => {
         removeEventListener: () => {},
       }));
       await renderDepartmentPage(MEMBERS);
-      const cards = await screen.findByRole('list', { name: 'Members' });
+      const cards = await screen.findByRole('region', { name: 'Members' });
       expect(
-        within(cards).getAllByText('Executive Office').length,
+        (await within(cards).findAllByText('Executive Office')).length,
       ).toBeGreaterThan(0);
       expect(screen.queryByRole('table')).toBeNull();
       await userEvent.click(
@@ -749,7 +1101,7 @@ describe('Departments & members', () => {
       );
       expect(screen.getAllByText('People: 1')).toHaveLength(1);
       expect(
-        within(screen.getByRole('list', { name: 'Members' })).getByText(
+        within(screen.getByRole('region', { name: 'Members' })).getByText(
           'Additional',
         ),
       ).toBeTruthy();
@@ -766,7 +1118,7 @@ describe('Departments & members', () => {
         screen.getByRole('button', { name: 'Switch department' });
       await waitFor(() =>
         expect(
-          within(screen.getByRole('list', { name: 'Members' })).getByText(
+          within(screen.getByRole('region', { name: 'Members' })).getByText(
             'Yael Boyd',
           ),
         ).toBeTruthy(),
@@ -779,11 +1131,15 @@ describe('Departments & members', () => {
       expect(
         await screen.findByText('No matching departments or people'),
       ).toBeTruthy();
-      // The filter buttons are hidden while searching; the bar still names the scope the message keeps.
-      expect(screen.queryByRole('button', { name: /^Unassigned/ })).toBeNull();
+      // The list the message says is unchanged stays below it.
+      expect(
+        within(screen.getByRole('region', { name: 'Members' })).getByText(
+          'Yael Boyd',
+        ),
+      ).toBeTruthy();
       expect(bar().textContent).toBe('Unassigned');
       await userEvent.click(
-        screen.getByRole('button', { name: 'Clear search' }),
+        screen.getByRole('button', { name: 'Clear filters' }),
       );
       expect(bar().textContent).toBe('Unassigned');
       expect(
@@ -792,7 +1148,7 @@ describe('Departments & members', () => {
           .getAttribute('aria-pressed'),
       ).toBe('true');
       expect(
-        within(screen.getByRole('list', { name: 'Members' })).getByText(
+        within(screen.getByRole('region', { name: 'Members' })).getByText(
           'Yael Boyd',
         ),
       ).toBeTruthy();
@@ -805,7 +1161,7 @@ describe('Departments & members', () => {
         removeEventListener: () => {},
       }));
       await renderDepartmentPage(MEMBERS);
-      await screen.findByRole('list', { name: 'Members' });
+      await screen.findByRole('region', { name: 'Members' });
       for (const [action, title] of [
         ['Edit', 'Department details'],
         ['Delete', 'Delete "Human Resources"'],
@@ -833,7 +1189,7 @@ describe('Departments & members', () => {
         removeEventListener: () => {},
       }));
       await renderDepartmentPage(MEMBERS);
-      await screen.findByRole('list', { name: 'Members' });
+      await screen.findByRole('region', { name: 'Members' });
       await userEvent.click(
         screen.getByRole('button', { name: 'Switch department' }),
       );
@@ -1222,7 +1578,10 @@ describe('Departments & members', () => {
         if (!list) return;
         // The list sits behind the open panel, hidden from the accessibility tree.
         await (toPhone
-          ? screen.findByRole('list', { name: 'Members', hidden: true })
+          ? screen.findByRole('article', {
+              name: 'Avery Collins',
+              hidden: true,
+            })
           : screen.findByRole('table', { hidden: true }));
       };
     };
@@ -1268,97 +1627,6 @@ describe('Departments & members', () => {
             screen.getByRole('button', { name: 'Import' }),
           ),
         );
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-    it('returns focus to the search box, keeping the query, when a phone search hid the entry the panel opened from', async () => {
-      const resize = stubWindowWidth();
-      try {
-        await renderDepartmentPage(MEMBERS, {
-          memberListActions: [
-            {
-              key: 'import',
-              order: 1,
-              render: ({ open }) => (
-                <button type='button' onClick={open}>
-                  Import
-                </button>
-              ),
-              Title: () => 'Import people',
-              Panel: ({ close }) => (
-                <button type='button' onClick={close}>
-                  Cancel
-                </button>
-              ),
-            },
-          ],
-        });
-        await rowOf('Avery Collins');
-        await userEvent.type(
-          screen.getByRole('searchbox', {
-            name: 'Search departments, names or usernames',
-          }),
-          'Human',
-        );
-        const closes: Record<string, (drawer: HTMLElement) => void> = {
-          mouse: (drawer) =>
-            fireEvent(
-              within(drawer).getByRole('button', { name: 'Close' }),
-              new PointerEvent('click', {
-                bubbles: true,
-                cancelable: true,
-                detail: 1,
-                pointerType: 'mouse',
-              }),
-            ),
-          cancel: (drawer) =>
-            fireEvent.click(
-              within(drawer).getByRole('button', { name: 'Cancel' }),
-            ),
-          escape: () =>
-            fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
-        };
-        for (const [way, close] of Object.entries(closes)) {
-          // The desktop keeps the entry beside the search results; the phone shows the results in place of the toolbar.
-          await resize(false, false);
-          await userEvent.click(
-            await screen.findByRole('button', { name: 'Import' }),
-          );
-          const drawer = await screen.findByRole('dialog', {
-            name: 'Import people',
-          });
-          await resize(true, false);
-          await waitFor(() =>
-            expect(
-              screen.queryByRole('button', { name: 'Import', hidden: true }),
-            ).toBeNull(),
-          );
-          close(drawer);
-          await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-          const search = screen.getByRole('searchbox', {
-            name: 'Search departments, names or usernames',
-          });
-          await waitFor(() =>
-            expect({ way, focus: document.activeElement }).toEqual({
-              way,
-              focus: search,
-            }),
-          );
-          expect((search as HTMLInputElement).value).toBe('Human');
-          document
-            .querySelector('[data-slot="route-overlay-pointer-hold"]')
-            ?.remove();
-        }
-
-        // Back on the desktop the entry is shown again, and closing returns to it.
-        await resize(false, false);
-        const entry = await screen.findByRole('button', { name: 'Import' });
-        await userEvent.click(entry);
-        await screen.findByRole('dialog', { name: 'Import people' });
-        await userEvent.keyboard('{Escape}');
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        await waitFor(() => expect(document.activeElement).toBe(entry));
       } finally {
         vi.unstubAllGlobals();
       }
@@ -1525,8 +1793,7 @@ describe('Departments & members', () => {
         departments: [],
         assignments: [],
       });
-    const emptyHeading = () =>
-      screen.findByRole('heading', { name: 'No departments yet' });
+    const emptyHeading = () => screen.findByText('No departments yet');
     /** The department form once it shows its fields. */
     const formDrawer = () =>
       waitFor(() => {
@@ -1592,7 +1859,7 @@ describe('Departments & members', () => {
       });
       await emptyHeading();
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       const drawer = await formDrawer();
       await userEvent.type(
@@ -1604,16 +1871,17 @@ describe('Departments & members', () => {
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The failed reload is not hidden behind the empty box the page knew before.
-      await screen.findByText('Failed to load');
+      await screen.findByText('Unable to load data');
+      expect(screen.queryByText('No departments yet')).toBeNull();
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Add department' }),
+      ).toBeTruthy();
       failTree = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
         await screen.findByRole('treeitem', { name: 'Head Office' }),
       ).toBeTruthy();
-      expect(screen.queryByText('Failed to load')).toBeNull();
+      expect(screen.queryByText('Unable to load data')).toBeNull();
     });
 
     it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
@@ -1638,7 +1906,7 @@ describe('Departments & members', () => {
 
       // Cancelling leaves the box as it was.
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       let drawer = await formDrawer();
       await userEvent.click(
@@ -1649,7 +1917,7 @@ describe('Departments & members', () => {
 
       // A save that fails keeps the drawer open over the box.
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       drawer = await formDrawer();
       const name = within(drawer).getByLabelText(/Name/);
@@ -1666,12 +1934,7 @@ describe('Departments & members', () => {
       );
       expect(screen.getByRole('dialog')).toBe(drawer);
       // The page under the open drawer is hidden from assistive technology, so look past that.
-      expect(
-        screen.getByRole('heading', {
-          name: 'No departments yet',
-          hidden: true,
-        }),
-      ).toBeTruthy();
+      expect(screen.getByText('No departments yet')).toBeTruthy();
 
       // The first department is a top-level one; once saved the page is the usual tree and list.
       await userEvent.clear(name);
@@ -1688,9 +1951,7 @@ describe('Departments & members', () => {
       expect(
         await screen.findByRole('treeitem', { name: 'Head Office' }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+      expect(screen.queryByText('No departments yet')).toBeNull();
 
       // Deleting that only department brings the box back.
       await userEvent.click(
@@ -1701,6 +1962,17 @@ describe('Departments & members', () => {
       );
       const remove = await drawerWith(
         'There are no members in this department',
+      );
+      // Nothing is marked wrong until Delete is pressed without a department for the records.
+      expect(within(remove).queryByRole('alert')).toBeNull();
+      await userEvent.click(
+        within(remove).getByRole('button', { name: 'Delete' }),
+      );
+      expect((await within(remove).findByRole('alert')).textContent).toBe(
+        'Choose a department',
+      );
+      expect(document.activeElement?.getAttribute('aria-labelledby')).toBe(
+        'remove-records-to',
       );
       // The only department has no other to take its records, so they are archived.
       await userEvent.click(
@@ -1745,7 +2017,7 @@ describe('Departments & members', () => {
         screen.queryByRole('button', { name: 'Switch department' }),
       ).toBeNull();
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add department' }),
+        await screen.findByRole('button', { name: 'Add department' }),
       );
       expect(await formDrawer()).toBeTruthy();
     });
@@ -1758,25 +2030,33 @@ describe('Departments & members', () => {
         await screen.findByRole('treeitem', { name: 'Executive Office' }),
       ).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: /^Assigned/ }));
-      expect(await screen.findByText('No members here yet')).toBeTruthy();
+      expect(await screen.findByText('No matching results')).toBeTruthy();
+      // The filter stays to be changed, and Clear filters goes back to everyone.
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear filters' }),
+      );
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
-      ).toBeNull();
+        within(await screen.findByRole('table')).getAllByRole('row').length,
+      ).toBeGreaterThan(1);
+      expect(screen.queryByText('No departments yet')).toBeNull();
       unstaffed.rendered.unmount();
 
       await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
         answer: (call) =>
-          call.path === 'departments/tree'
+          call.path === 'departments/tree' ||
+          call.path === 'departments/members'
             ? new Response(null, { status: 500 })
             : undefined,
       });
       expect(
-        (await screen.findAllByText('Failed to load')).length,
+        (await screen.findAllByText('Unable to load data')).length,
       ).toBeGreaterThan(0);
       expect(
-        screen.queryByRole('heading', { name: 'No departments yet' }),
+        screen.queryByRole('button', { name: 'Add department' }),
       ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+      expect(screen.queryByText('No departments yet')).toBeNull();
     });
   });
 });

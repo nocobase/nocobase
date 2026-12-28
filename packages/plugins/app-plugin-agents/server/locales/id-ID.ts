@@ -30,13 +30,14 @@ const idID: LocaleResource<typeof enUS> = {
             title: 'Ubah Agent dan keterampilan',
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
-            related:
-              'Ubah agen dan skill (agen yang mereka miliki dan skill yang mereka buat)',
+            related: 'Kelola (milik sendiri)',
+            relatedDescription:
+              'Berlaku untuk agen yang dimiliki dan keterampilan yang dibuat sendiri. Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor.',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
               'Agen yang saya miliki, dan keterampilan yang saya ciptakan',
-            all: 'Agent perubahan dan keterampilan (semua)',
+            all: 'Kelola (semua)',
           },
         },
       },

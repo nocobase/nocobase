@@ -1,6 +1,7 @@
 /** The pieces the API keys pages share: a key's scope, expiry and last use, confirmations and errors. */
-import { ApiClientError } from '@nocobase/app-client';
+import { ApiClientError, ListError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { LockKeyhole, LogIn } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -25,6 +26,7 @@ import {
 } from '../lib/format.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 import { KeySecret } from './key-secret.js';
+import { StatusBadge } from './status-badge.js';
 
 /** The days left under which an expiry is called out. */
 const EXPIRES_SOON_DAYS = 7;
@@ -46,9 +48,9 @@ export function KeyScopeSummary({
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   if (!permissions)
     return (
-      <Badge className='bg-amber-500/15 text-amber-800 dark:text-amber-300'>
+      <StatusBadge tone='warning'>
         {sameAsMeLabel ?? t('common.sameAsMe')}
-      </Badge>
+      </StatusBadge>
     );
   const counts = permissionCounts(permissions);
   return (
@@ -129,6 +131,37 @@ export function ErrorAlert({
       </AlertDescription>
     </Alert>
   );
+}
+
+/** A list of keys that could not be read, in place of the list. An answer the retry cannot change offers none. */
+export function KeyListError({
+  error,
+  onRetry,
+  retrying,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly retrying: boolean;
+}): ReactElement {
+  const { t } = useTranslation(API_KEYS_NAMESPACE);
+  const status = error instanceof ApiClientError ? error.status : undefined;
+  if (status === 401)
+    return (
+      <ListError
+        icon={<LogIn />}
+        title={t('common.signedOut')}
+        description={t('common.signedOutHint')}
+      />
+    );
+  if (status === 403)
+    return (
+      <ListError
+        icon={<LockKeyhole />}
+        title={t('common.forbidden')}
+        description={t('common.forbiddenHint')}
+      />
+    );
+  return <ListError onRetry={onRetry} retrying={retrying} />;
 }
 
 /** Asks before an action; the action button waits while `onConfirm` runs. */

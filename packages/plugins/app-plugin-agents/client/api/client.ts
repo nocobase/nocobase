@@ -219,6 +219,14 @@ export class AgentsApi {
   }
 
   /** People to pick from (who may use an agent); empty without a directory of people. */
+  public userPage(query: {
+    q?: string;
+    id?: string;
+    pageToken?: string;
+  }): Promise<ListAnswer<UserRef>> {
+    return this.page('users', { ...query, pageSize: 25 });
+  }
+
   public users(): Promise<UserRef[]> {
     return this.list('users');
   }

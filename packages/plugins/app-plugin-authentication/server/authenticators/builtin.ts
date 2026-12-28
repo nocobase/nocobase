@@ -6,6 +6,12 @@ import type { SignInMethodText } from '../../shared/settings.js';
 import { serverText } from '../request-text.js';
 import { testOidcConnection } from './oidc-test.js';
 import {
+  DEFAULT_TWO_FACTOR_ISSUER,
+  isTrustDeviceDays,
+  TRUST_DEVICE_DAYS,
+  twoFactorPlugin,
+} from './two-factor.js';
+import {
   defineAuthenticatorVariant,
   type AuthenticatorVariantDefinition,
 } from './conflicts.js';
@@ -29,10 +35,16 @@ interface DeviceEntry extends AuthenticatorEntry {
   readonly clientIds?: readonly string[];
 }
 
+interface TwoFactorEntry extends AuthenticatorEntry {
+  readonly issuer?: string;
+  readonly trustDeviceDays?: number;
+}
+
 type SignUpPolicy = 'create' | 'existing';
 
 interface SocialEntry extends AuthenticatorEntry {
   readonly provider: string;
+  readonly label?: string;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly tenantId?: string;
@@ -119,6 +131,8 @@ function durationProblem(value: unknown): SignInMethodText | null {
     ? null
     : serverText('authenticators.problems.duration');
 }
+
+const TRUST_DEVICE_DAYS_MESSAGE = `must be a whole number of days from ${TRUST_DEVICE_DAYS.min} to ${TRUST_DEVICE_DAYS.max}.`;
 
 const CREDENTIAL_FIELDS: readonly AuthenticatorSettingField[] = [
   field('clientId', { required: true }),
@@ -254,6 +268,32 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
       },
     }),
     variant({ type: 'bearer' }),
+    variant({
+      type: 'two-factor',
+      fields: {
+        issuer: {
+          type: 'string',
+          default: DEFAULT_TWO_FACTOR_ISSUER,
+          writable: true,
+          description: 'The name authenticator apps show next to the code.',
+        },
+        trustDeviceDays: {
+          type: 'number',
+          default: TRUST_DEVICE_DAYS.default,
+          writable: true,
+          description:
+            'For how many days a trusted device is not asked for a code; 0 asks at every sign-in.',
+        },
+      },
+      validate(entry, context) {
+        // A value of another type is reported by the field itself.
+        if (
+          typeof entry.trustDeviceDays === 'number' &&
+          !isTrustDeviceDays(entry.trustDeviceDays)
+        )
+          context.error('trustDeviceDays', TRUST_DEVICE_DAYS_MESSAGE);
+      },
+    }),
     variant<SocialEntry>({
       ...socialRules,
       fields: {
@@ -263,6 +303,7 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
           writable: true,
           enum: SOCIAL_PROVIDERS,
         },
+        label: { type: 'string', writable: true },
         clientId: { type: 'string', required: true, writable: true },
         clientSecret: {
           type: 'string',
@@ -314,7 +355,7 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
     }),
   ];
 
-/** Registers `username`, `device-authorization`, `bearer`, `social` and `oidc`. */
+/** Registers `username`, `device-authorization`, `bearer`, `two-factor`, `social` and `oidc`. */
 export function registerBuiltinAuthenticators(
   registry: AuthenticatorTypeRegistry,
 ): void {
@@ -364,6 +405,34 @@ export function registerBuiltinAuthenticators(
     label: serverText('authenticators.types.bearer'),
     build: () => ({ plugins: [bearer()] }),
   });
+  // Without `publicSignIn`: it adds a step to password sign-in and lets nobody in by itself, so it has no entry on the
+  // sign-in page and never counts as the last way to sign in.
+  registry.register<TwoFactorEntry>({
+    type: 'two-factor',
+    label: serverText('authenticators.types.twoFactor'),
+    fields: [
+      field('issuer', { hint: true, placeholder: DEFAULT_TWO_FACTOR_ISSUER }),
+      field('trustDeviceDays', {
+        type: 'number',
+        hint: true,
+        validate: (value) =>
+          isTrustDeviceDays(value)
+            ? null
+            : serverText('authenticators.problems.trustDeviceDays'),
+      }),
+    ],
+    build(entry) {
+      checkTypes(entry, { issuer: 'string' });
+      const { trustDeviceDays } = entry;
+      if (
+        trustDeviceDays !== undefined &&
+        trustDeviceDays !== null &&
+        !isTrustDeviceDays(trustDeviceDays)
+      )
+        throw new Error(`trustDeviceDays ${TRUST_DEVICE_DAYS_MESSAGE}`);
+      return { plugins: [twoFactorPlugin(entry)] };
+    },
+  });
   registry.register<SocialEntry>({
     ...socialRules,
     label: serverText('authenticators.types.social'),
@@ -375,6 +444,9 @@ export function registerBuiltinAuthenticators(
           label: SOCIAL_PROVIDER_NAMES[value],
         })),
       }),
+      field('label', {
+        description: serverText('authenticators.fields.socialLabelHint'),
+      }),
       ...CREDENTIAL_FIELDS,
       field('tenantId', { hint: true }),
       SIGN_UP_SETTING,
@@ -385,7 +457,7 @@ export function registerBuiltinAuthenticators(
       provider ? callbackHint(provider, context) : [],
     build(entry) {
       requireText(entry, 'provider', 'clientId', 'clientSecret');
-      checkTypes(entry, { tenantId: 'string' });
+      checkTypes(entry, { label: 'string', tenantId: 'string' });
       checkSignUp(entry.signUp);
       if (!SOCIAL_PROVIDERS.some((provider) => provider === entry.provider))
         throw new Error(
@@ -404,6 +476,7 @@ export function registerBuiltinAuthenticators(
         publicSignIn: {
           provider: entry.provider,
           label:
+            entry.label?.trim() ||
             SOCIAL_PROVIDER_NAMES[
               entry.provider as keyof typeof SOCIAL_PROVIDER_NAMES
             ],
@@ -422,12 +495,12 @@ export function registerBuiltinAuthenticators(
         placeholder: 'https://sso.example.com/.well-known/openid-configuration',
       }),
       ...CREDENTIAL_FIELDS,
-      field('authorizationUrl', { hint: true }),
-      field('tokenUrl'),
-      field('userInfoUrl'),
-      field('scopes', { type: 'array', hint: true }),
-      field('pkce', { type: 'boolean', hint: true }),
       SIGN_UP_SETTING,
+      field('authorizationUrl', { hint: true, advanced: true }),
+      field('tokenUrl', { advanced: true }),
+      field('userInfoUrl', { advanced: true }),
+      field('scopes', { type: 'array', hint: true, advanced: true }),
+      field('pkce', { type: 'boolean', hint: true, advanced: true }),
     ],
     identityFields: ['discoveryUrl', 'authorizationUrl', 'clientId'],
     callbackHints: (_entry, context) => callbackHint(context.name, context),

@@ -154,25 +154,9 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
     }
   }
 
-  public override async ready(): Promise<void> {
+  public override async start(): Promise<void> {
+    // Scheduler prunes unregistered rules in ready(), possibly before our own ready().
     const container = this.app.container;
-    const existingModel = await container
-      .resolve(databaseManagerToken)
-      .query()
-      .selectFrom('demoModeModel')
-      .select('modelService')
-      .where('id', '=', 'default')
-      .executeTakeFirst();
-    if (
-      container.resolve(demoModeServiceToken).enabled ||
-      existingModel?.modelService
-    )
-      this.agents = await resolveDemoAgents(container);
-    const configuration = this.app.container.resolve(
-      demoConfigurationRuntimeToken,
-    );
-    await configuration.initialize();
-    await this.service?.initialize();
     if (
       !container.resolve(demoModeServiceToken).enabled ||
       !container.has(jobExecutorServiceToken)
@@ -197,7 +181,29 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
         await this.resetIfDue(runAt);
       },
     });
-    await this.resetJobs.setup();
+  }
+
+  public override async ready(): Promise<void> {
+    const container = this.app.container;
+    const existingModel = await container
+      .resolve(databaseManagerToken)
+      .query()
+      .selectFrom('demoModeModel')
+      .select('modelService')
+      .where('id', '=', 'default')
+      .executeTakeFirst();
+    if (
+      container.resolve(demoModeServiceToken).enabled ||
+      existingModel?.modelService
+    )
+      this.agents = await resolveDemoAgents(container);
+    const configuration = this.app.container.resolve(
+      demoConfigurationRuntimeToken,
+    );
+    await configuration.initialize();
+    await this.service?.initialize();
+    // Start consuming only after the configuration and dataset are initialized.
+    await this.resetJobs?.setup();
   }
 
   public override async shutdown(): Promise<void> {

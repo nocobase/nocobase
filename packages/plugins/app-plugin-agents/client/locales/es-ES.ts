@@ -207,7 +207,9 @@ const esES: LocaleResource<typeof enUS> = {
     loadFailed: 'No se pudieron cargar los agentes',
     loadMore: 'Cargar más',
     emptyTitle: 'Aún no hay agentes',
-    noneInFilter: 'Ningún Agent aquí.',
+    noneEnabled: 'No hay agentes activados',
+    noneEnabledHint:
+      'Todos los agentes están desactivados. Cambia el filtro de estado para verlos.',
     columns: {
       agent: 'Agente',
       goodAt: 'Bueno en',
@@ -884,7 +886,9 @@ const esES: LocaleResource<typeof enUS> = {
     loadFailed: 'No se pudo cargar el uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Grupo por {{group}}',
-    empty: 'No hay uso en este periodo.',
+    empty: 'No hay uso en este periodo',
+    emptyHint: 'Elige un periodo más largo para ver el uso anterior.',
+    noMatch: 'Ningún uso de este periodo coincide con los filtros.',
     total: 'Total',
     noGroup: 'Ninguno',
     unknown: 'Desconocido',
@@ -892,6 +896,7 @@ const esES: LocaleResource<typeof enUS> = {
     setPrices: 'Configurar precios',
     chart: {
       title: 'Tendencia diaria',
+      loadFailed: 'No se pudo cargar el gráfico',
       metric: 'Mostrar',
       cost: 'Costo',
       tokens: 'Fichas',
@@ -1177,10 +1182,10 @@ const esES: LocaleResource<typeof enUS> = {
       resets: 'Restablece {{time}}',
       near: 'Cerca del límite',
       clear: 'Borrar',
-      clearMark: 'Borrar marca',
-      confirmTitle: '¿Borrar la marca de cuota de {{target}}?',
+      clearMark: 'Borrar registros',
+      confirmTitle: '¿Borrar los registros de cuota antiguos de {{target}}?',
       confirm:
-        'Bórrela solo después de confirmar que la cuota se ha restablecido. {{target}} vuelve a recibir trabajo de inmediato; si la cuota sigue agotada, la siguiente ejecución la marca de nuevo.',
+        'Bórrelos solo después de confirmar que la cuota se ha restablecido. {{target}} vuelve a recibir trabajo de inmediato y la siguiente ejecución informa de nuevo del uso real.',
       observed: 'Último reportado {{time}}',
       usedPercent: '{{percent}}% usado',
       noUsage: 'Aún no hay datos de cuota',
@@ -2678,12 +2683,13 @@ const esES: LocaleResource<typeof enUS> = {
             title: 'Cambiar agentes y habilidades',
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
-            related:
-              'Gestionar los agentes que posee el usuario y las habilidades que ha creado',
+            related: 'Gestionar (propios)',
+            relatedDescription:
+              'Se aplica a los agentes que posee el usuario y a las habilidades que ha creado. Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',
-            all: 'Cambiar agentes y habilidades (todos)',
+            all: 'Gestionar (todos)',
           },
         },
       },
@@ -2793,7 +2799,9 @@ const esES: LocaleResource<typeof enUS> = {
         'Para añadir un entorno de ejecución, consulta con un administrador.',
       add: 'Añadir un entorno de ejecución',
       shared: 'Compartido con el equipo',
-      none: 'No has añadido ningún entorno de ejecución.',
+      none: 'No has añadido ningún entorno de ejecución',
+      noneHint:
+        'Añade un entorno de ejecución para que los agentes trabajen en tu propio dispositivo.',
       loadFailed: 'No se pudieron cargar tus entornos de ejecución',
       status: {
         online: 'En línea',
@@ -2816,7 +2824,9 @@ const esES: LocaleResource<typeof enUS> = {
       unknownAgent: 'Agente eliminado',
       unpriced:
         'El costo estimado cubre {{priced}} de {{total}} ejecuciones; las demás usaron modelos sin precio.',
-      none: 'No tienes ejecuciones en los últimos 30 días.',
+      none: 'No tienes ejecuciones en los últimos 30 días',
+      noneHint:
+        'El uso de tus ejecuciones aparecerá aquí cuando trabajes con un agente.',
       loadFailed: 'No se pudo cargar tu consumo',
     },
   },
@@ -2948,7 +2958,9 @@ const esES: LocaleResource<typeof enUS> = {
       viewActions: 'Ver acciones',
       hideActions: 'Ocultar acciones',
       noMatch: 'Ningún módulo coincide.',
-      empty: 'Ningún módulo ofrece acciones todavía.',
+      empty: 'Ningún módulo ofrece acciones todavía',
+      emptyHint:
+        'Los módulos aparecen aquí cuando un plugin instalado ofrece acciones.',
       read: 'LECTURA',
       write: 'ESCRITURA',
     },
@@ -3079,7 +3091,9 @@ const esES: LocaleResource<typeof enUS> = {
       viewCommands: 'Ver comandos',
       hideCommands: 'Ocultar comandos',
       noMatch: 'Ningún módulo ni comando coincide.',
-      empty: 'Ningún módulo ofrece comandos CLI todavía.',
+      empty: 'Ningún módulo ofrece comandos CLI todavía',
+      emptyHint:
+        'Los módulos aparecen aquí cuando un plugin instalado ofrece comandos CLI.',
       read: 'LECTURA',
       write: 'ESCRITURA',
     },

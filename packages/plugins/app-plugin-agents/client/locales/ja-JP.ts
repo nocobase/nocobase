@@ -211,7 +211,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: 'エージェントを読み込めませんでした',
     loadMore: 'さらに読み込む',
     emptyTitle: 'エージェントはまだありません',
-    noneInFilter: '該当するエージェントはありません',
+    noneEnabled: '有効なエージェントはありません',
+    noneEnabledHint:
+      'すべてのエージェントが無効です。状態フィルターを切り替えると表示できます。',
     columns: {
       agent: 'エージェント',
       goodAt: '得意なこと',
@@ -867,6 +869,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     groupBy: '集計単位',
     groupByValue: '集計単位：{{group}}',
     empty: 'この期間の使用量はありません',
+    emptyHint: '期間を長くすると、以前の使用量を表示できます。',
+    noMatch: 'この期間にフィルターと一致する使用量はありません。',
     total: '合計',
     noGroup: 'なし',
     unknown: '不明',
@@ -874,6 +878,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     setPrices: '価格を設定',
     chart: {
       title: '日別の推移',
+      loadFailed: 'グラフを読み込めませんでした',
       metric: '表示項目',
       cost: 'コスト',
       tokens: 'トークン',
@@ -1145,10 +1150,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       resets: '{{time}} にリセット',
       near: '上限間近',
       clear: '解除',
-      clearMark: '利用枠切れの表示を解除',
-      confirmTitle: '「{{target}}」の利用枠切れの表示を解除しますか？',
+      clearMark: '記録を解除',
+      confirmTitle: '「{{target}}」の古い利用枠の記録を解除しますか？',
       confirm:
-        '利用枠が回復したことを確認してから解除してください。解除すると、「{{target}}」はすぐに作業を受け取れるようになります。利用枠がまだ回復していない場合は、次の実行で再び利用枠切れになります。',
+        '利用枠が回復したことを確認してから解除してください。解除すると、「{{target}}」はすぐに作業を受け取れるようになり、次の実行で実際の使用量が改めて報告されます。',
       observed: '最終報告：{{time}}',
       usedPercent: '{{percent}}% 使用済み',
       noUsage: '利用枠のデータはまだありません',
@@ -2610,11 +2615,12 @@ const jaJP: LocaleResource<typeof enUS> = {
             title: 'エージェントとスキルを管理',
             description:
               'エージェントの設定・スキル・変数の変更、アーカイブ・復元・削除と、スキルの編集ができます。編集するユーザーが持っていない権限をエージェントに付与することはできません。',
-            related:
-              'エージェントとスキルを管理（所有するエージェントと作成したスキル）',
+            related: '管理（所有と作成分）',
+            relatedDescription:
+              '所有するエージェントと作成したスキルが対象です。エージェントの設定、スキル、変数の変更、アーカイブ、復元、削除と、スキルの編集ができます。編集するユーザーが持っていない権限をエージェントに付与することはできません。',
             relatedLabel: '自分が所有するエージェントと作成したスキル',
             relatedHint: '自分が所有者のエージェントと、自分が作成したスキル',
-            all: 'エージェントとスキルを管理（すべて）',
+            all: '管理（すべて）',
           },
         },
       },
@@ -2716,7 +2722,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       askAdmin: '実行環境の追加については、管理者に依頼してください。',
       add: '実行環境を追加',
       shared: 'チームと共有',
-      none: '実行環境はまだ追加していません。',
+      none: '実行環境はまだ追加していません',
+      noneHint:
+        '実行環境を追加すると、エージェントが自分のデバイスで作業できます。',
       loadFailed: '実行環境を読み込めませんでした',
       status: {
         online: 'オンライン',
@@ -2739,7 +2747,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       unknownAgent: '削除されたエージェント',
       unpriced:
         '推定コストの対象は、{{total}}件の実行のうち{{priced}}件です。残りの実行では、価格が未設定のモデルを使っています。',
-      none: '過去30日間の実行はありません。',
+      none: '過去30日間の実行はありません',
+      noneHint: 'エージェントを使うと、実行の使用量がここに表示されます。',
       loadFailed: '使用量を読み込めませんでした',
     },
   },
@@ -2866,7 +2875,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       viewActions: '操作を表示',
       hideActions: '操作を隠す',
       noMatch: '条件に一致するモジュールはありません。',
-      empty: '操作を提供しているモジュールはまだありません。',
+      empty: '操作を提供しているモジュールはまだありません',
+      emptyHint:
+        'インストール済みのプラグインが操作を提供すると、モジュールがここに表示されます。',
       read: '読み取り',
       write: '書き込み',
     },
@@ -2992,7 +3003,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       viewCommands: 'コマンドを表示',
       hideCommands: 'コマンドを隠す',
       noMatch: '一致するモジュールまたはコマンドはありません。',
-      empty: 'CLI コマンドを提供しているモジュールはまだありません。',
+      empty: 'CLI コマンドを提供しているモジュールはまだありません',
+      emptyHint:
+        'インストール済みのプラグインが CLI コマンドを提供すると、モジュールがここに表示されます。',
       read: '読み取り',
       write: '書き込み',
     },

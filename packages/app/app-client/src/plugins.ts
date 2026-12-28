@@ -1,4 +1,8 @@
 export { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
+import {
+  normalizePluginConfigSections,
+  resolvePluginConfigSections,
+} from '@nocobase/config/plugin-sections';
 import type { LocalesContribution } from '@nocobase/i18n';
 import type { ServiceProviderLifecycle } from '@nocobase/service-provider';
 import {
@@ -17,7 +21,8 @@ import {
 import type { ComponentType } from 'react';
 
 import type { ClientApplication } from './application.js';
-import type { AppClientReactProvider } from './config.js';
+import type { AppClientReactProvider, AppConfigFactory } from './config.js';
+import type { AppRuntimeContext } from './runtime/index.js';
 import {
   defineHeaderActions,
   type AppClientBadgeHook,
@@ -674,8 +679,33 @@ export type AppClientServiceProviders<TOptions = void> =
 
 export type AppClientLocales = LocalesContribution;
 
+export type AppClientPluginConfigFactory<TOptions = void> =
+  | AppConfigFactory<object>
+  | ((runtime: AppRuntimeContext, options: TOptions) => object);
+
+export interface AppClientPluginConfigOverride<TOptions = void> {
+  readonly factory: AppClientPluginConfigFactory<TOptions>;
+  /** Explicitly replaces another client plugin's declaration of the same configuration section. */
+  readonly replaces?: string;
+}
+
+export type AppClientPluginConfigEntry<TOptions = void> =
+  | AppClientPluginConfigFactory<TOptions>
+  | AppClientPluginConfigOverride<TOptions>;
+
+export type AppClientPluginConfig<TOptions = void> = Readonly<
+  Record<string, AppClientPluginConfigEntry<TOptions>>
+>;
+
+export interface AppClientRegisteredPluginConfigEntry {
+  readonly factory: AppConfigFactory<object>;
+  readonly replaces?: string;
+}
+
 export interface AppClientContribution<TOptions = void> {
   readonly packageName: string;
+  /** Default client configuration sections merged below `client/config/index.ts` and server `client.*` overrides. */
+  readonly config?: AppClientPluginConfig<TOptions>;
   readonly serviceProviders?: AppClientServiceProviders<TOptions>;
   readonly reactProviders?: AppClientReactProviders<TOptions>;
   readonly routes?: AppClientRoutes<TOptions>;
@@ -722,6 +752,9 @@ export interface AppClientPluginDefinition<
 
 export interface AppClientPluginRegistration {
   readonly packageName: string;
+  readonly config?: Readonly<
+    Record<string, AppClientRegisteredPluginConfigEntry>
+  >;
   readonly serviceProviders: readonly ClientServiceProviderConstructor[];
   readonly routes: readonly AppClientRouteContribution[];
   readonly reactProviders: readonly AppClientReactProviderDefinition[];
@@ -753,15 +786,40 @@ export function defineClientPlugin<TOptions = void>(
   definition: AppClientPluginDefinition<TOptions>,
 ): AppClientPluginFactory<TOptions> {
   const packageName = normalizePackageName(definition.packageName);
+  const validatedConfig = normalizePluginConfigSections<
+    AppClientPluginConfigFactory<TOptions>
+  >(definition.config, {
+    side: 'Client',
+    packageName,
+    factoryDescription: 'a configuration factory function',
+    normalizePackageName,
+  });
 
   return (options?: TOptions): AppClientPluginRegistration => {
     const resolvedOptions = (options ?? {}) as TOptions;
     const overrides = definition.routeComponentOverrides
       ? definition.routeComponentOverrides(resolvedOptions)
       : [];
+    const boundConfig = validatedConfig
+      ? Object.freeze(
+          Object.fromEntries(
+            Object.entries(validatedConfig).map(([section, entry]) => [
+              section,
+              Object.freeze({
+                factory: (runtime: AppRuntimeContext): object =>
+                  entry.factory(runtime, resolvedOptions),
+                ...(entry.replaces === undefined
+                  ? {}
+                  : { replaces: entry.replaces }),
+              }),
+            ]),
+          ),
+        )
+      : undefined;
 
     return Object.freeze({
       packageName,
+      ...(boundConfig === undefined ? {} : { config: boundConfig }),
       serviceProviders: Object.freeze(
         resolveServiceProviders(definition.serviceProviders, resolvedOptions),
       ),
@@ -1237,20 +1295,59 @@ interface RouteNode {
   hidden?: boolean;
 }
 
+/** The routes while they are put together: what is at the root, and what other routes can join. */
+interface RouteTree {
+  readonly roots: RouteNode[];
+  /** Every node, wherever it is. */
+  readonly all: RouteNode[];
+  /** What a route can name as its parent: settings categories by their key, groups and layouts by their route ID. */
+  readonly groups: Map<string, RouteNode>;
+  /** The routes that name a parent, which may be declared after them. */
+  readonly pending: {
+    readonly node: RouteNode;
+    readonly parent: string;
+    readonly category?: string;
+  }[];
+}
+
+function settingsCategoryKey(
+  surface: AppClientSettingsRouteSurface,
+  id: string,
+): string {
+  return `${SETTINGS_SURFACES[surface].categoryPrefix}${id}`;
+}
+
 function assembleRoutes(
   inputs: readonly RouteInput[],
   excludedRouteIds: ReadonlySet<string> | undefined,
 ): RouteNode[] {
-  const roots: RouteNode[] = [];
-  const groups = new Map<string, RouteNode>();
-  const pending: { node: RouteNode; parent: string; category?: string }[] = [];
-  const all: RouteNode[] = [];
-  const categoryKey = (
-    surface: AppClientSettingsRouteSurface,
-    id: string,
-  ): string => `${SETTINGS_SURFACES[surface].categoryPrefix}${id}`;
-  // Every settings surface something contributes to starts with its built-in categories, titled in app-client's
-  // namespace, which ships their default wording.
+  const tree: RouteTree = {
+    roots: [],
+    all: [],
+    groups: new Map(),
+    pending: [],
+  };
+  addBuiltInCategories(tree, inputs);
+  for (const input of inputs)
+    for (const definition of input.definitions)
+      addRoute(tree, input, definition);
+  assertCategoriesNotExcluded(tree, excludedRouteIds);
+  applyCategoryOverrides(tree, inputs);
+  joinParents(tree);
+  removeHiddenCategories(tree);
+  assertNoRouteCycle(tree);
+  sortRoutes(tree.roots);
+  return tree.roots;
+}
+
+/**
+ * Every settings surface something contributes to starts with its built-in categories, titled in app-client's
+ * namespace, which ships their default wording.
+ */
+function addBuiltInCategories(
+  tree: RouteTree,
+  inputs: readonly RouteInput[],
+): void {
   for (const surface of ['systemSettings', 'personalSettings'] as const) {
     if (!inputs.some((input) => input.surface === surface)) continue;
     for (const [id, order, icon, submenu] of BUILT_IN_SETTINGS_CATEGORIES[
@@ -1275,210 +1372,286 @@ function assembleRoutes(
         ...(submenu ? { submenu: true, defaultOpen: false } : {}),
         builtIn: true,
       };
-      groups.set(categoryKey(surface, id), node);
-      roots.push(node);
-      all.push(node);
+      tree.groups.set(settingsCategoryKey(surface, id), node);
+      tree.roots.push(node);
+      tree.all.push(node);
     }
   }
-  for (const input of inputs) {
-    const settings = isSettingsSurface(input.surface)
-      ? input.surface
-      : undefined;
-    const copy = (
-      definition: AppClientRouteDefinition,
-      nested: boolean,
-    ): RouteNode => {
-      const routeName = definition.name;
-      if (nested && definition.parent !== undefined)
-        throw new Error(
-          `app route "${routeName}" cannot declare parent inside children.`,
-        );
-      const isGroup = !definition.componentLoader;
-      const declaresCategory =
-        'category' in definition && definition.category !== undefined;
-      const declaresKind =
-        'kind' in definition && definition.kind !== undefined;
-      const declaresSubmenu =
-        'submenu' in definition && definition.submenu !== undefined;
-      const declaresDefaultOpen =
-        'defaultOpen' in definition && definition.defaultOpen !== undefined;
-      if (
-        !settings &&
-        (declaresCategory ||
-          declaresKind ||
-          declaresSubmenu ||
-          declaresDefaultOpen)
-      )
-        throw new Error(
-          `app route "${routeName}" from "${input.packageName}" cannot declare category, kind, submenu or defaultOpen; they belong to settings routes.`,
-        );
-      if (declaresCategory && definition.category !== true)
-        throw new Error(
-          `Settings route "${routeName}" from "${input.packageName}" must declare category: true or leave it out.`,
-        );
-      if (
-        declaresKind &&
-        definition.kind !== 'module' &&
-        definition.kind !== 'submenu'
-      )
-        throw new Error(
-          `Settings route "${routeName}" from "${input.packageName}" must declare kind: 'module' or 'submenu', or leave it out.`,
-        );
-      if (declaresKind && !isGroup)
-        throw new Error(
-          `Settings page "${routeName}" from "${input.packageName}" cannot declare kind; kind belongs to settings groups.`,
-        );
-      const isCategory = declaresCategory;
-      const isSubmenu = declaresKind && definition.kind === 'submenu';
-      if (declaresSubmenu && (!isGroup || !isCategory))
-        throw new Error(
-          `Settings route "${routeName}" from "${input.packageName}" can declare submenu only on a category: true group.`,
-        );
-      const categorySubmenu =
-        isCategory && 'submenu' in definition && definition.submenu === true;
-      if (declaresDefaultOpen && !isSubmenu && !categorySubmenu)
-        throw new Error(
-          `Settings route "${routeName}" from "${input.packageName}" can declare defaultOpen only on a submenu group or a category with submenu: true.`,
-        );
-      if (settings && isSubmenu && (nested || definition.parent !== undefined))
-        throw new Error(
-          `${capitalize(SETTINGS_SURFACES[settings].label)} submenu "${routeName}" from "${input.packageName}" must be a group declared at the root, without parent.`,
-        );
-      if (settings && isCategory) {
-        if (!isGroup || nested || definition.parent !== undefined)
-          throw new Error(
-            `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from "${input.packageName}" must be a group declared at the root, without parent.`,
-          );
-        if (declaresKind)
-          throw new Error(
-            `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from "${input.packageName}" cannot also declare kind; use submenu: true on the category to render it as a submenu.`,
-          );
-        // A category only groups the menu: it adds no URL segment and no breadcrumb level, so moving a page to another
-        // category, or the application hiding one, never changes the page's address.
-        if (
-          definition.path !== undefined ||
-          definition.breadcrumb !== undefined
-        )
-          throw new Error(
-            `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from "${input.packageName}" cannot declare path or breadcrumb; its pages keep their own paths.`,
-          );
-      } else if (settings && isGroup && !declaresKind)
-        throw new Error(
-          `${capitalize(SETTINGS_SURFACES[settings].label)} group "${definition.name}" from "${input.packageName}" must declare category: true at the root to add a category, or kind: 'module' or 'submenu'.`,
-        );
-      const node: RouteNode = {
-        definition:
-          settings && isSubmenu && isGroup && definition.navigation
-            ? Object.freeze({
-                ...definition,
-                navigation: Object.freeze({
-                  ...definition.navigation,
-                  icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
-                }),
-              })
-            : definition,
-        packageName: input.packageName,
-        source: input.source,
-        surface: input.surface,
-        contributionLayout: input.layout,
-        ...(isSubmenu || categorySubmenu
-          ? {
-              submenu: true,
-              defaultOpen:
-                'defaultOpen' in definition && definition.defaultOpen === true,
-            }
-          : {}),
-        ...(definition.children
-          ? { children: definition.children.map((child) => copy(child, true)) }
-          : {}),
-      };
-      all.push(node);
-      const isLayout = !isGroup && definition.children !== undefined;
-      if (isGroup || isLayout) {
-        const id =
-          isGroup && settings && isCategory
-            ? categoryKey(
-                settings,
-                normalizeContributionName(
-                  definition.name,
-                  input.packageName,
-                  'route',
-                ),
-              )
-            : routeIdFor(definition.name, input.packageName);
-        const previous = groups.get(id);
-        if (previous)
-          throw new Error(
-            isGroup && settings && isCategory
-              ? previous.builtIn
-                ? `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is built in; join it with parent instead.`
-                : `${capitalize(SETTINGS_SURFACES[settings].label)} category "${definition.name}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`
-              : `Client route group "${id}" from plugin "${input.packageName}" is already registered by "${previous.packageName}".`,
-          );
-        if (isGroup && settings && isCategory) {
-          node.category = definition.name.trim();
-          // Named after its surface like the built-in ones, so one package may declare a category of the same id in
-          // both settings surfaces.
-          node.definition = Object.freeze({
-            ...definition,
-            name: `${settings}.${node.category}`,
-            // Every category has an icon, so a menu drawing categories as entries never shows a bare label.
-            ...(definition.navigation
-              ? {
-                  navigation: Object.freeze({
-                    ...definition.navigation,
-                    icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
-                  }),
-                }
-              : {}),
-          });
+}
+
+/** Adds a declared route at the root, or leaves it to join the parent it names once every route is known. */
+function addRoute(
+  tree: RouteTree,
+  input: RouteInput,
+  definition: AppClientRouteDefinition,
+): void {
+  const settings = isSettingsSurface(input.surface) ? input.surface : undefined;
+  const node = createRouteNode(tree, input, definition, false);
+  if (definition.parent !== undefined) {
+    const parent = definition.parent.trim();
+    const category = settings && !parent.includes(':') ? parent : undefined;
+    tree.pending.push({
+      node,
+      parent: parent.includes(':')
+        ? parent
+        : settings
+          ? settingsCategoryKey(settings, parent)
+          : routeIdFor(parent, input.packageName),
+      category,
+    });
+    return;
+  }
+  if (
+    settings &&
+    !node.category &&
+    !node.submenu &&
+    !definition.componentLoader
+  )
+    throw new Error(
+      `${capitalize(SETTINGS_SURFACES[settings].label)} module "${definition.name}" from "${input.packageName}" must name its category with parent.`,
+    );
+  tree.roots.push(node);
+}
+
+/** What a route declares about its place in a settings menu, once its shape is checked. */
+interface SettingsRouteKind {
+  readonly isCategory: boolean;
+  /** A `kind: 'submenu'` group. */
+  readonly isSubmenu: boolean;
+  /** Renders as a collapsible submenu: a submenu group, or a category that asks for it. */
+  readonly submenu: boolean;
+  readonly defaultOpen: boolean;
+}
+
+function settingsRouteKind(
+  definition: AppClientRouteDefinition,
+  input: RouteInput,
+  nested: boolean,
+): SettingsRouteKind {
+  const isGroup = !definition.componentLoader;
+  const declared = {
+    category: 'category' in definition ? definition.category : undefined,
+    kind: 'kind' in definition ? definition.kind : undefined,
+    submenu: 'submenu' in definition ? definition.submenu : undefined,
+    defaultOpen:
+      'defaultOpen' in definition ? definition.defaultOpen : undefined,
+  };
+  const isCategory = declared.category !== undefined;
+  const isSubmenu = declared.kind === 'submenu';
+  const submenu = isSubmenu || (isCategory && declared.submenu === true);
+  const settings = isSettingsSurface(input.surface) ? input.surface : undefined;
+  const route = `"${definition.name}" from "${input.packageName}"`;
+  if (!settings && Object.values(declared).some((value) => value !== undefined))
+    throw new Error(
+      `app route ${route} cannot declare category, kind, submenu or defaultOpen; they belong to settings routes.`,
+    );
+  if (isCategory && declared.category !== true)
+    throw new Error(
+      `Settings route ${route} must declare category: true or leave it out.`,
+    );
+  assertSettingsKind(declared.kind, isGroup, route);
+  if (declared.submenu !== undefined && (!isGroup || !isCategory))
+    throw new Error(
+      `Settings route ${route} can declare submenu only on a category: true group.`,
+    );
+  if (declared.defaultOpen !== undefined && !submenu)
+    throw new Error(
+      `Settings route ${route} can declare defaultOpen only on a submenu group or a category with submenu: true.`,
+    );
+  if (settings)
+    assertSettingsPlace(definition, {
+      label: capitalize(SETTINGS_SURFACES[settings].label),
+      route,
+      atRoot: !nested && definition.parent === undefined,
+      isGroup,
+      isCategory,
+      isSubmenu,
+      declaresKind: declared.kind !== undefined,
+    });
+  return {
+    isCategory,
+    isSubmenu,
+    submenu,
+    defaultOpen: declared.defaultOpen === true,
+  };
+}
+
+function assertSettingsKind(
+  kind: unknown,
+  isGroup: boolean,
+  route: string,
+): void {
+  if (kind === undefined) return;
+  if (kind !== 'module' && kind !== 'submenu')
+    throw new Error(
+      `Settings route ${route} must declare kind: 'module' or 'submenu', or leave it out.`,
+    );
+  if (!isGroup)
+    throw new Error(
+      `Settings page ${route} cannot declare kind; kind belongs to settings groups.`,
+    );
+}
+
+/** Where a settings group may stand: categories and submenus at the root, everything else inside a category. */
+function assertSettingsPlace(
+  definition: AppClientRouteDefinition,
+  {
+    label,
+    route,
+    atRoot,
+    isGroup,
+    isCategory,
+    isSubmenu,
+    declaresKind,
+  }: {
+    readonly label: string;
+    readonly route: string;
+    readonly atRoot: boolean;
+    readonly isGroup: boolean;
+    readonly isCategory: boolean;
+    readonly isSubmenu: boolean;
+    readonly declaresKind: boolean;
+  },
+): void {
+  if (isSubmenu && !atRoot)
+    throw new Error(
+      `${label} submenu ${route} must be a group declared at the root, without parent.`,
+    );
+  if (!isCategory) {
+    if (isGroup && !declaresKind)
+      throw new Error(
+        `${label} group ${route} must declare category: true at the root to add a category, or kind: 'module' or 'submenu'.`,
+      );
+    return;
+  }
+  if (!isGroup || !atRoot)
+    throw new Error(
+      `${label} category ${route} must be a group declared at the root, without parent.`,
+    );
+  if (declaresKind)
+    throw new Error(
+      `${label} category ${route} cannot also declare kind; use submenu: true on the category to render it as a submenu.`,
+    );
+  // A category only groups the menu: it adds no URL segment and no breadcrumb level, so moving a page to another
+  // category, or the application hiding one, never changes the page's address.
+  if (definition.path !== undefined || definition.breadcrumb !== undefined)
+    throw new Error(
+      `${label} category ${route} cannot declare path or breadcrumb; its pages keep their own paths.`,
+    );
+}
+
+/** The definition with an icon in its navigation: menus draw these as entries, which never show a bare label. */
+function withCategoryIcon(
+  definition: AppClientRouteDefinition,
+): AppClientRouteDefinition {
+  if (!definition.navigation) return definition;
+  return Object.freeze({
+    ...definition,
+    navigation: Object.freeze({
+      ...definition.navigation,
+      icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
+    }),
+  });
+}
+
+/** Checks a declared route and its children, and registers those that other routes can join. */
+function createRouteNode(
+  tree: RouteTree,
+  input: RouteInput,
+  definition: AppClientRouteDefinition,
+  nested: boolean,
+): RouteNode {
+  if (nested && definition.parent !== undefined)
+    throw new Error(
+      `app route "${definition.name}" cannot declare parent inside children.`,
+    );
+  const kind = settingsRouteKind(definition, input, nested);
+  const node: RouteNode = {
+    definition: kind.isSubmenu ? withCategoryIcon(definition) : definition,
+    packageName: input.packageName,
+    source: input.source,
+    surface: input.surface,
+    contributionLayout: input.layout,
+    ...(kind.submenu ? { submenu: true, defaultOpen: kind.defaultOpen } : {}),
+    ...(definition.children
+      ? {
+          children: definition.children.map((child) =>
+            createRouteNode(tree, input, child, true),
+          ),
         }
-        groups.set(id, node);
-      }
-      return node;
-    };
-    for (const definition of input.definitions) {
-      const node = copy(definition, false);
-      if (definition.parent === undefined) {
-        if (
-          settings &&
-          !node.category &&
-          !node.submenu &&
-          !definition.componentLoader
-        )
-          throw new Error(
-            `${capitalize(SETTINGS_SURFACES[settings].label)} module "${definition.name}" from "${input.packageName}" must name its category with parent.`,
-          );
-        roots.push(node);
-      } else {
-        const parent = definition.parent.trim();
-        pending.push({
-          node,
-          parent: parent.includes(':')
-            ? parent
-            : settings
-              ? categoryKey(settings, parent)
-              : routeIdFor(parent, input.packageName),
-          category: !parent.includes(':') && settings ? parent : undefined,
-        });
-      }
-    }
+      : {}),
+  };
+  tree.all.push(node);
+  if (kind.isCategory && isSettingsSurface(input.surface))
+    registerCategory(tree, node, input.surface);
+  else if (!definition.componentLoader || definition.children !== undefined)
+    registerGroup(tree, node);
+  return node;
+}
+
+function registerCategory(
+  tree: RouteTree,
+  node: RouteNode,
+  surface: AppClientSettingsRouteSurface,
+): void {
+  const { definition, packageName } = node;
+  const id = settingsCategoryKey(
+    surface,
+    normalizeContributionName(definition.name, packageName, 'route'),
+  );
+  const previous = tree.groups.get(id);
+  if (previous) {
+    const category = `${capitalize(SETTINGS_SURFACES[surface].label)} category "${definition.name}" from plugin "${packageName}"`;
+    throw new Error(
+      previous.builtIn
+        ? `${category} is built in; join it with parent instead.`
+        : `${category} is already registered by "${previous.packageName}".`,
+    );
   }
-  if (excludedRouteIds?.size) {
-    for (const { category, definition, packageName } of roots) {
-      if (category === undefined) continue;
-      const id = routeIdFor(definition.name, packageName);
-      if (excludedRouteIds.has(id))
-        throw new Error(
-          `excludedRouteIds cannot exclude shared settings category "${id}". Exclude its pages or modules by ID, or arrange the settings menu in client/config/settings-menu.ts.`,
-        );
-    }
+  node.category = definition.name.trim();
+  // Named after its surface like the built-in ones, so one package may declare a category of the same id in both
+  // settings surfaces.
+  node.definition = Object.freeze({
+    ...withCategoryIcon(definition),
+    name: `${surface}.${node.category}`,
+  });
+  tree.groups.set(id, node);
+}
+
+function registerGroup(tree: RouteTree, node: RouteNode): void {
+  const id = routeIdFor(node.definition.name, node.packageName);
+  const previous = tree.groups.get(id);
+  if (previous)
+    throw new Error(
+      `Client route group "${id}" from plugin "${node.packageName}" is already registered by "${previous.packageName}".`,
+    );
+  tree.groups.set(id, node);
+}
+
+function assertCategoriesNotExcluded(
+  { roots }: RouteTree,
+  excludedRouteIds: ReadonlySet<string> | undefined,
+): void {
+  if (!excludedRouteIds?.size) return;
+  for (const { category, definition, packageName } of roots) {
+    if (category === undefined) continue;
+    const id = routeIdFor(definition.name, packageName);
+    if (excludedRouteIds.has(id))
+      throw new Error(
+        `excludedRouteIds cannot exclude shared settings category "${id}". Exclude its pages or modules by ID, or arrange the settings menu in client/config/settings-menu.ts.`,
+      );
   }
-  // The application's overrides: a category keeps its id and stays registered, only how it shows changes.
+}
+
+/** The application's overrides: a category keeps its id and stays registered, only how it shows changes. */
+function applyCategoryOverrides(
+  { groups }: RouteTree,
+  inputs: readonly RouteInput[],
+): void {
   for (const input of inputs) {
     if (!input.categories || !isSettingsSurface(input.surface)) continue;
     for (const [id, override] of Object.entries(input.categories)) {
-      const node = groups.get(categoryKey(input.surface, id));
+      const node = groups.get(settingsCategoryKey(input.surface, id));
       if (!node) {
         if (isDevelopment())
           console.warn(
@@ -1498,35 +1671,39 @@ function assembleRoutes(
       if (override.hidden) node.hidden = true;
     }
   }
-  const fallback = (
-    surface: AppClientSettingsRouteSurface,
-    route: string,
-    packageName: string,
-    reason: string,
-  ): RouteNode => {
-    if (isDevelopment())
-      console.warn(
-        `${capitalize(SETTINGS_SURFACES[surface].label)} route "${route}" from "${packageName}" ${reason}; showing it under "${FALLBACK_SETTINGS_CATEGORY[surface]}".`,
-      );
-    return groups.get(
-      categoryKey(surface, FALLBACK_SETTINGS_CATEGORY[surface]),
-    )!;
-  };
-  for (const { node, parent, category } of pending) {
-    let target = groups.get(parent);
+}
+
+/** The category a settings route shows under when the one it names is unknown or hidden. */
+function fallbackCategory(
+  { groups }: RouteTree,
+  { definition, packageName }: RouteNode,
+  surface: AppClientSettingsRouteSurface,
+  reason: string,
+): RouteNode {
+  const category = FALLBACK_SETTINGS_CATEGORY[surface];
+  if (isDevelopment())
+    console.warn(
+      `${capitalize(SETTINGS_SURFACES[surface].label)} route "${definition.name}" from "${packageName}" ${reason}; showing it under "${category}".`,
+    );
+  return groups.get(settingsCategoryKey(surface, category))!;
+}
+
+function joinParents(tree: RouteTree): void {
+  for (const { node, parent, category } of tree.pending) {
+    let target = tree.groups.get(parent);
     if (category !== undefined && isSettingsSurface(node.surface)) {
       if (!target)
-        target = fallback(
+        target = fallbackCategory(
+          tree,
+          node,
           node.surface,
-          node.definition.name,
-          node.packageName,
           `references unknown category "${category}"`,
         );
       else if (target.hidden)
-        target = fallback(
+        target = fallbackCategory(
+          tree,
+          node,
           node.surface,
-          node.definition.name,
-          node.packageName,
           `is in category "${category}", which the application hides`,
         );
     }
@@ -1542,17 +1719,26 @@ function assembleRoutes(
       throw new Error(`app group "${parent}" must declare children.`);
     target.children.push(node);
   }
-  // A hidden category leaves the menu; what it declared inline moves to the fallback with the rest.
+}
+
+/** A hidden category leaves the menu; what it declared inline moves to the fallback with the rest. */
+function removeHiddenCategories({ roots, groups }: RouteTree): void {
   for (const node of [...roots]) {
     if (!node.hidden || !isSettingsSurface(node.surface)) continue;
     roots.splice(roots.indexOf(node), 1);
     if (node.children?.length)
       groups
         .get(
-          categoryKey(node.surface, FALLBACK_SETTINGS_CATEGORY[node.surface]),
+          settingsCategoryKey(
+            node.surface,
+            FALLBACK_SETTINGS_CATEGORY[node.surface],
+          ),
         )!
         .children!.push(...node.children);
   }
+}
+
+function assertNoRouteCycle({ all }: RouteTree): void {
   const visiting = new Set<RouteNode>();
   const visited = new Set<RouteNode>();
   const visit = (node: RouteNode): void => {
@@ -1567,12 +1753,11 @@ function assembleRoutes(
     visited.add(node);
   };
   for (const node of all) visit(node);
-  const sort = (nodes: RouteNode[]): void => {
-    nodes.sort((a, b) => compareNavigationOrder(a.definition, b.definition));
-    for (const node of nodes) if (node.children) sort(node.children);
-  };
-  sort(roots);
-  return roots;
+}
+
+function sortRoutes(nodes: RouteNode[]): void {
+  nodes.sort((a, b) => compareNavigationOrder(a.definition, b.definition));
+  for (const node of nodes) if (node.children) sortRoutes(node.children);
 }
 
 /**
@@ -2649,6 +2834,12 @@ function findReactProviderCycle(
   }
 
   return reactProviders.map((reactProvider) => reactProvider.id);
+}
+
+export function resolveClientPluginConfigs(
+  plugins: readonly AppClientPluginRegistration[],
+): ReadonlyMap<string, AppConfigFactory<object>> {
+  return resolvePluginConfigSections(plugins, 'Client');
 }
 
 export {

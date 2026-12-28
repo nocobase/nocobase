@@ -21,8 +21,16 @@ describe('the businesses on the authorization plugin', () => {
         surface: 'app',
         usedOn: ['settings.skills'],
         actions: {
-          'edit.related': { description: expect.anything() },
-          'edit.all': { description: expect.anything() },
+          'edit.related': {
+            description: expect.objectContaining({
+              key: 'access.businesses.agents.actions.edit.relatedDescription',
+            }),
+          },
+          'edit.all': {
+            description: expect.objectContaining({
+              key: 'access.businesses.agents.actions.edit.description',
+            }),
+          },
         },
       });
       expect(authz.resources.get('agents.cli')).toMatchObject({

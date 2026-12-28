@@ -6,6 +6,7 @@
 // What the shell never runs is replaced with a stub: Python, JavaScript, SQLite, curl and html-to-markdown answer
 // "not available in this shell", and the packages behind them, the network layer and the optional xz and zstd
 // decompressors fail to load, which `just-bash` reports as the feature missing.
+import { createHash } from 'node:crypto';
 import {
   copyFile,
   mkdir,
@@ -22,6 +23,35 @@ import * as esbuild from 'esbuild';
 
 const packageDirectory = path.resolve(import.meta.dirname, '..');
 const vendorSource = path.join(packageDirectory, 'server', 'vendor');
+
+// just-bash 3.6.5 embeds re2js 2.10.0 and Papa Parse 5.6.0 before pnpm can resolve
+// them. Only rewrite the exact reviewed chunks. Revisit these adapters on upgrade.
+const replacements = [
+  {
+    name: 're2js',
+    chunk: 'chunk-TTCJPLXI.js',
+    digest: 'b3610deb384d5e3125c478b9814d704375afe3999dd37abe11c037e7b5afc64b',
+    replace(source) {
+      // Keep the shell imports and UserRegex wrapper (including its resource limits).
+      // W and R are the only two bindings it consumes from the embedded engine.
+      return [
+        source.slice(0, source.indexOf('var g=class q')),
+        'import { RE2JS as W, RE2JSSyntaxException as R } from "re2js";',
+        source.slice(
+          source.indexOf('var qt=1e6'),
+          source.indexOf('/*! Bundled license'),
+        ),
+      ].join('\n');
+    },
+  },
+  {
+    name: 'papaparse',
+    chunk: 'chunk-VE343CEP.js',
+    digest: '5fca883d54ff35ad97a8947cfce82cf46d1e8e08de0f1b342e764c490fc5a6bf',
+    // This chunk exports a lazy CommonJS loader.
+    replace: () => 'export const a = () => require("papaparse");',
+  },
+];
 
 /** `just-bash`'s lazily loaded commands that need what the bundle leaves out. */
 const UNAVAILABLE_COMMANDS = [
@@ -98,11 +128,29 @@ const stubs = {
         loader: 'js',
       };
     });
+    const pending = new Set(replacements);
+    build.onEnd(() => {
+      for (const item of pending)
+        throw new Error(
+          `Missing just-bash chunk for ${item.name}. Review the upstream bundle.`,
+        );
+    });
     // The xz and zstd decompressors are excluded, not missing: say so instead of how to install them.
     build.onLoad(
       { filter: /[\\/]just-bash[\\/]dist[\\/]bundle[\\/].*\.js$/ },
       async (args) => {
         const source = await readFile(args.path, 'utf8');
+        const item = replacements.find(
+          ({ chunk }) => chunk === path.basename(args.path),
+        );
+        if (item) {
+          if (createHash('sha256').update(source).digest('hex') !== item.digest)
+            throw new Error(
+              `Unexpected just-bash chunk for ${item.name}: ${args.path}`,
+            );
+          pending.delete(item);
+          return { contents: item.replace(source), loader: 'js' };
+        }
         return {
           contents: source.replace(
             /"(xz|zstd) compression requires [^"]*"/gu,
@@ -238,6 +286,7 @@ async function includedPackages(metafile) {
     const skip = new Set([
       ...(await externalsOf(path.dirname(entry))),
       ...EXCLUDED_PACKAGES,
+      ...replacements.map(({ name }) => name),
     ]);
     const queue = item.dependencies
       .filter((name) => !skip.has(name))

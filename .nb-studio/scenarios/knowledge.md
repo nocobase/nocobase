@@ -95,6 +95,12 @@ function: Knowledge spaces and documents
     "permission": true
   },
   {
+    "key": "knowledge.permission-scopes",
+    "title": "An administrator compares knowledge permission scopes",
+    "expected": "The tooltips for Read, Propose, Edit, and Manage access distinguish all spaces from related spaces.",
+    "permission": true
+  },
+  {
     "key": "knowledge.permissions",
     "title": "An administrator changes who can access a knowledge document",
     "expected": "The specified readers can open the document according to its saved access settings.",
@@ -111,6 +117,11 @@ function: Knowledge spaces and documents
     "title": "An administrator changes how documents are split for indexing",
     "expected": "Knowledge settings show the saved chunking options after refresh.",
     "permission": true
+  },
+  {
+    "key": "knowledge.invalid-index-revision",
+    "title": "An administrator submits a malformed revision when saving indexing settings, rebuilding, or retrying",
+    "expected": "Each API request returns HTTP 400 and identifies expectedRevision as the invalid field."
   },
   {
     "key": "knowledge.indexing-settings",

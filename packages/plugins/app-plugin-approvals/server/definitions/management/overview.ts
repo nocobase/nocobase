@@ -37,7 +37,9 @@ import {
   ROLE_MEMBERS_SHOWN,
   VERSION_SUMMARY_FIELDS,
 } from './shared.js';
-import { settingsRow, inFlight, versionViews } from './rows.js';
+import { chunked } from '../../batches.js';
+import type { SettingsRow } from '../service.js';
+import { versionDetails, inFlight, versionViews } from './rows.js';
 import { needsReview } from './settings.js';
 
 export async function list(
@@ -50,9 +52,11 @@ export async function list(
     .repository<FlowRow>(COLLECTIONS.flows)
     .findMany({ sort: (s) => s.field('key').asc() });
   const q = query.q?.trim().toLowerCase();
+  if (!flows.length) return [];
   const items: ApprovalFlowListItem[] = [];
-  for (const flow of flows) {
-    const { overview, version } = await readOverview(ctx, db, flow, locale);
+  const candidates = await readOverviews(ctx, db, flows, locale);
+  const pending = [];
+  for (const { overview, version } of candidates) {
     const files = version.files;
     const env = version.env;
     const approval = parse<ApprovalInfo>(files['approval.json']);
@@ -61,7 +65,7 @@ export async function list(
     if (
       q &&
       !overview.name.toLowerCase().includes(q) &&
-      !flow.key.toLowerCase().includes(q)
+      !overview.key.toLowerCase().includes(q)
     )
       continue;
     const start = parse<Flow>(files['flow.json'])?.start;
@@ -80,8 +84,33 @@ export async function list(
         .map((entry) => entry.type)
         .filter((type) => type !== 'role' && type !== 'users'),
     );
-    const refs = await userRefs(db, users);
+
     const description = textOf(files, approval?.description, locale);
+    pending.push({
+      overview,
+      approval,
+      category,
+      description,
+      start,
+      conditionTypes,
+      roles,
+      users,
+    });
+  }
+  const refs = await userRefs(
+    db,
+    pending.flatMap((item) => item.users),
+  );
+  for (const {
+    overview,
+    approval,
+    category,
+    description,
+    start,
+    conditionTypes,
+    roles,
+    users,
+  } of pending) {
     items.push({
       ...overview,
       icon: approval?.icon ?? 'file-check',
@@ -167,22 +196,32 @@ async function rolesWithMembers(
 ): Promise<ApprovalDesignerOptions['roles']> {
   const roles = (await ctx.options.roles?.()) ?? [];
   const db = ctx.db();
-  return Promise.all(
+  const members = await ctx.options.roleMembers?.();
+  const groups = await Promise.all(
     roles.map(async (role) => {
-      const ids = [...(await ctx.options.people.usersInRole(role.key))].sort(
-        (a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0),
-      );
-      const shown = ids.slice(0, ROLE_MEMBERS_SHOWN);
-      const refs = await userRefs(db, shown);
+      const ids = [
+        ...(members
+          ? (members.get(role.key) ?? [])
+          : await ctx.options.people.usersInRole(role.key)),
+      ].sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
       return {
-        ...role,
-        members: {
-          total: ids.length,
-          people: shown.map((id) => refs.get(id) ?? { id, nickname: id }),
-        },
+        role,
+        total: ids.length,
+        shown: ids.slice(0, ROLE_MEMBERS_SHOWN),
       };
     }),
   );
+  const refs = await userRefs(
+    db,
+    groups.flatMap((group) => group.shown),
+  );
+  return groups.map(({ role, total, shown }) => ({
+    ...role,
+    members: {
+      total,
+      people: shown.map((id) => refs.get(id) ?? { id, nickname: id }),
+    },
+  }));
 }
 
 export async function roles(
@@ -206,64 +245,112 @@ export async function overview(
   locale?: string,
 ): Promise<ApprovalFlowOverview> {
   const db = ctx.db();
-  return (await readOverview(ctx, db, await ctx.flowRow(db, key), locale))
-    .overview;
+  const [result] = await readOverviews(
+    ctx,
+    db,
+    [await ctx.flowRow(db, key)],
+    locale,
+    key,
+  );
+  return result.overview;
 }
 
-async function readOverview(
+async function readOverviews(
   ctx: ManagementContext,
   db: DatabaseConnection,
-  flow: FlowRow,
+  flows: readonly FlowRow[],
   locale?: string,
-): Promise<{
-  overview: ApprovalFlowOverview;
-  version: VersionRow;
-}> {
-  const key = flow.key;
-  const settings = await settingsRow(db, key);
-  const versions = await db
+  key?: string,
+) {
+  const filter = key === undefined ? {} : { filter: { key } };
+  const settingsByKey = new Map(
+    (
+      await db.repository<SettingsRow>(COLLECTIONS.settings).findMany(filter)
+    ).map((row) => [row.key, row]),
+  );
+  const summaries = await db
     .repository<StoredVersion>(COLLECTIONS.versions)
     .findMany({
-      filter: { key },
+      ...filter,
       select: (s) => s.fields(...VERSION_SUMMARY_FIELDS),
       sort: (s) => s.field('no').desc(),
     });
+  const byKey = new Map<string, StoredVersion[]>();
+  for (const row of summaries) {
+    const group = byKey.get(row.key) ?? [];
+    group.push(row);
+    byKey.set(row.key, group);
+  }
   const counts = await inFlight(db, key);
-  const views = await versionViews(ctx, db, flow, versions, counts);
-  const current = views.find((view) => view.current);
-  const version =
-    current && (await ctx.options.definitions.version(current.id, db));
-  if (!current || !version)
-    throw new ApprovalFlowsError(
-      'APPROVAL_BUSY',
-      'The current approval version changed. Refresh the approval.',
-      { key },
-    );
-  const missingPeopleVersion = versions.find(
-    (v) =>
-      v.needsPeople &&
-      !v.firstUsedAt &&
-      ((String(v.id) === current.id && !(settings?.enabled ?? false)) ||
-        (v.state === 'pendingActivation' &&
-          (v.source === 'import' || v.source === 'package'))),
-  )?.no;
-  const files = version.files;
-  const approval = parse<ApprovalInfo>(files['approval.json']);
-  return {
-    version,
-    overview: {
-      key,
-      name: textOf(files, approval?.name, locale) || key,
-      enabled: settings?.enabled ?? false,
-      settingsRevision: settings?.revision ?? 0,
-      currentVersion: needsReview(current, settings)
-        ? { ...current, state: 'pendingActivation' }
-        : current,
-      otherVersions: views.filter((view) => !view.current),
-      missingPeople: Boolean(missingPeopleVersion),
-      ...(missingPeopleVersion ? { missingPeopleVersion } : {}),
-      uiBroken: version.uiBroken ?? null,
-      inFlight: [...counts.values()].reduce((sum, count) => sum + count, 0),
-    },
-  };
+  const details = await versionDetails(ctx, db, summaries);
+  // Read package files only for current versions, never for the full history.
+  const currentRows = new Map<
+    string,
+    Pick<VersionRow, 'files' | 'env' | 'uiBroken'>
+  >();
+  for (const ids of chunked(
+    flows.flatMap((flow) =>
+      flow.currentVersionId == null ? [] : [flow.currentVersionId],
+    ),
+  )) {
+    const rows = await db
+      .repository<{
+        id: string | number;
+        files: string;
+        env: VersionRow['env'];
+      }>(COLLECTIONS.versions)
+      .findMany({
+        select: (s) => s.fields('id', 'files', 'env'),
+        filter: (f) => f.number('id').in(ids),
+      });
+    for (const row of rows)
+      currentRows.set(String(row.id), {
+        files: JSON.parse(row.files) as VersionRow['files'],
+        env: row.env,
+        uiBroken: details.metaById?.get(String(row.id))?.uiBroken,
+      });
+  }
+  const results = [];
+  for (const flow of flows) {
+    const key = flow.key;
+    const settings = settingsByKey.get(key);
+    const versions = byKey.get(key) ?? [];
+    const views = await versionViews(ctx, db, flow, versions, counts, details);
+    const current = views.find((view) => view.current);
+    const version = current && currentRows.get(current.id);
+    if (!current || !version)
+      throw new ApprovalFlowsError(
+        'APPROVAL_BUSY',
+        'The current approval version changed. Refresh the approval.',
+        { key },
+      );
+    const missingPeopleVersion = versions.find(
+      (v) =>
+        v.needsPeople &&
+        !v.firstUsedAt &&
+        ((String(v.id) === current.id && !(settings?.enabled ?? false)) ||
+          (v.state === 'pendingActivation' &&
+            (v.source === 'import' || v.source === 'package'))),
+    )?.no;
+    const files = version.files;
+    const approval = parse<ApprovalInfo>(files['approval.json']);
+    results.push({
+      version,
+      overview: {
+        key,
+        name: textOf(files, approval?.name, locale) || key,
+        enabled: settings?.enabled ?? false,
+        settingsRevision: settings?.revision ?? 0,
+        currentVersion: needsReview(current, settings)
+          ? { ...current, state: 'pendingActivation' }
+          : current,
+        otherVersions: views.filter((view) => !view.current),
+        missingPeople: Boolean(missingPeopleVersion),
+        ...(missingPeopleVersion ? { missingPeopleVersion } : {}),
+        uiBroken: version.uiBroken ?? null,
+        inFlight: views.reduce((sum, view) => sum + view.inFlight, 0),
+      } satisfies ApprovalFlowOverview,
+    });
+  }
+  return results;
 }

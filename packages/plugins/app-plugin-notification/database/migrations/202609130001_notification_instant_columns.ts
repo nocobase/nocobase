@@ -39,6 +39,28 @@ async function pinPostgresSessionToUtc(
     );
 }
 
+// SQL Server blocks ALTER COLUMN while either timestamp is an index key.
+async function alterDeliveryInstants(
+  builder: MigrationContext['builder'],
+  connection: MigrationContext['connection'],
+  type: 'datetime' | 'datetimeTz',
+): Promise<void> {
+  const index = 'notification_deliveries_ready_idx';
+  if (connection.dialect === 'mssql')
+    await builder.dropIndex('notificationDeliveries', index);
+  for (const name of DELIVERY_INSTANTS) {
+    await builder.alterField('notificationDeliveries', name, {
+      type,
+      nullable: name === 'nextRunAt' || name === 'leaseExpiresAt',
+    });
+  }
+  if (connection.dialect === 'mssql') {
+    await builder.alterCollection('notificationDeliveries', (table) => {
+      table.index(['status', 'nextRunAt', 'createdAt'], { name: index });
+    });
+  }
+}
+
 const migration: MigrationDefinition = defineMigration({
   name: '202609130001_notification_instant_columns',
 
@@ -50,12 +72,7 @@ const migration: MigrationDefinition = defineMigration({
         nullable: false,
       });
     }
-    for (const name of DELIVERY_INSTANTS) {
-      await builder.alterField('notificationDeliveries', name, {
-        type: 'datetimeTz',
-        nullable: name === 'nextRunAt' || name === 'leaseExpiresAt',
-      });
-    }
+    await alterDeliveryInstants(builder, connection, 'datetimeTz');
     for (const name of ATTEMPT_INSTANTS) {
       await builder.alterField('notificationDeliveryAttempts', name, {
         type: 'datetimeTz',
@@ -80,12 +97,7 @@ const migration: MigrationDefinition = defineMigration({
         nullable: name === 'finishedAt',
       });
     }
-    for (const name of DELIVERY_INSTANTS) {
-      await builder.alterField('notificationDeliveries', name, {
-        type: 'datetime',
-        nullable: name === 'nextRunAt' || name === 'leaseExpiresAt',
-      });
-    }
+    await alterDeliveryInstants(builder, connection, 'datetime');
     for (const name of DISPATCH_INSTANTS) {
       await builder.alterField('notificationDispatches', name, {
         type: 'datetime',

@@ -1958,3 +1958,17 @@ jobs:
             如果报错是 Pro develop 和发版分支冲突，先按报错把 develop 手动合进发版分支并推上去，再重跑。
             如果报错是发版期间另有 Pro 版本发布，不要重跑：按报错删掉候选分支，再用 V3 Release Pro 单独发 Pro。
         run: bash "$RUNNER_TEMP/oss-tools/feishu-notify.sh"
+
+  # The website lists Pro's changes in the card of this open-source release, whose tag the candidate commit records. Best effort, like the open-source entry in github-release.
+  pro-website-changelog:
+    name: Publish the Pro changelog to the website
+    needs: [pro-candidate, pro-release]
+    if: "!cancelled() && !inputs.dry_run && needs.pro-release.result == 'success'"
+    uses: ./.github/workflows/v3-pro-website-changelog.yml
+    with:
+      tag: ${{ needs.pro-candidate.outputs.name }}
+    secrets:
+      NOCOBASE_APP_PRIVATE_KEY: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+      RELEASE_RESULT_FEISHU_WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+    permissions:
+      contents: read

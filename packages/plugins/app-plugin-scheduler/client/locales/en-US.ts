@@ -8,7 +8,7 @@ const enUS = {
     title: 'Schedules',
     description:
       'Watch and control the business and system maintenance tasks registered with @nocobase/jobs.',
-    loadFailed: 'Could not load the schedules.',
+    loadFailed: 'Could not load the schedules',
     loading: 'Loading…',
     retry: 'Retry',
     reset: 'Reset',
@@ -69,7 +69,7 @@ const enUS = {
       last: 'Last run',
       actions: 'Actions',
     },
-    noMatch: 'No task matches these filters.',
+    noMatch: 'No task matches these filters',
     neverRan: 'Never ran',
     readOnly: {
       active: 'Read-only · Enabled',
@@ -130,7 +130,7 @@ const enUS = {
   },
   detail: {
     back: 'Back to tasks',
-    notFound: 'This task could not be loaded.',
+    notFound: 'This task could not be loaded',
     readOnly: 'Read-only',
     running: 'Running now',
     inactive:
@@ -159,7 +159,6 @@ const enUS = {
       'None planned: the task is paused or no longer registered by code.',
     runs: 'Runs of this task',
     runsHint: 'Open a run to see its timeline and its redacted summary.',
-    noRuns: 'No runs match these filters.',
   },
   runs: {
     task: 'Task',
@@ -187,9 +186,14 @@ const enUS = {
     },
     details: 'Details',
     detailsOf: 'Details of the run of {{title}} at {{time}}',
-    noRuns: 'No runs match these filters.',
+    noRuns: 'No runs match these filters',
     kept_one: 'History is kept for {{count}} day',
     kept_other: 'History is kept for {{count}} days',
+    loadFailed: 'Could not load the runs',
+    empty: 'No runs yet',
+    emptyHint: 'Each run appears here with its result.',
+    emptyInRange: 'No runs in this time range',
+    emptyInRangeHint: 'Choose a longer time range to see earlier runs.',
   },
   trigger: {
     scheduled: 'Scheduled',

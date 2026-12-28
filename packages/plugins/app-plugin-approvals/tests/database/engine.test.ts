@@ -406,16 +406,23 @@ describe('engine', () => {
     expect(await h.views.counts({ id: USERS.gm })).toMatchObject({
       toRevise: 0,
     });
-    const query = { mine: true, status: ['returned'], page: 1, pageSize: 10 };
-    expect((await h.views.documents(applicant, query)).data).toHaveLength(0);
-    expect(
+    // It waits among the drafts, never beside the returned documents.
+    const listed = async (status: string) =>
       (
         await h.views.documents(applicant, {
-          ...query,
-          includePluginDrafts: true,
+          mine: true,
+          status: [status],
+          page: 1,
+          pageSize: 10,
         })
-      ).data,
-    ).toMatchObject([{ id: documentId, status: 'draft' }]);
+      ).data;
+    expect(await listed('returned')).toEqual([]);
+    expect(await listed('draft')).toMatchObject([
+      { id: documentId, status: 'draft', pluginDraft: true },
+    ]);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0, toSubmit: 1 },
+    ]);
     // Other data in the extension column does not make a draft a plugin's.
     const documents = h.testDatabase.connection.repository(
       COLLECTIONS.documents,
@@ -428,15 +435,12 @@ describe('engine', () => {
       values: { ext: { trustedPeople: ['owner'] }, pluginSource: null },
     });
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
-    expect((await h.views.taskGroups(applicant)).pending).toHaveLength(0);
-    expect(
-      (
-        await h.views.documents(applicant, {
-          ...query,
-          includePluginDrafts: true,
-        })
-      ).data,
-    ).toHaveLength(0);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 0, alert: 0, drafts: 1, toSubmit: 0 },
+    ]);
+    const [own] = await listed('draft');
+    expect(own).toMatchObject({ id: documentId, status: 'draft' });
+    expect(own).not.toHaveProperty('pluginDraft');
     await documents.updateMany({
       filter: { id: documentId },
       values: { ext, pluginSource },
@@ -446,8 +450,20 @@ describe('engine', () => {
     ).rejects.toMatchObject({ code: 'NOT_PARTICIPANT' });
     await kernel.deleteDraft({ documentId, source: 'example' });
     expect(deleted).toEqual(['deleted']);
-    await h.submit((await draft()).documentId);
+    const submitted = (await draft()).documentId;
+    await h.submit(submitted);
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
+    // Once submitted, it is revised under Returned like any other request.
+    await h.engine.withdraw({
+      documentId: submitted,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    expect(await listed('draft')).toEqual([]);
+    expect(await listed('returned')).toMatchObject([{ id: submitted }]);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0, toSubmit: 0 },
+    ]);
   });
   it('removes inaccessible plugin drafts from both badge and task groups when a flow is deleted', async () => {
     await h.install(flowPackage({ nodes: [approve('fin')] }));
@@ -460,9 +476,11 @@ describe('engine', () => {
       values: { title: 'Draft', total: 1, supplier: 'Acme' },
       requestId: requestId(),
     });
-    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(1);
+    expect((await h.views.taskGroups(viewer)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0 },
+    ]);
     await management().remove('purchase');
-    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(0);
+    expect((await h.views.taskGroups(viewer)).mine).toEqual([]);
     expect((await h.views.counts(viewer)).toRevise).toBe(0);
   });
   it('commits a plugin link with its document and skips the callback on replay', async () => {
@@ -1037,6 +1055,117 @@ describe('engine', () => {
       expect.objectContaining({ file: 'flow.json', level: 'error' }),
     );
   });
+  it('keeps why a plugin step ended for each reader and what every visit of it showed', async () => {
+    extensions.nodeTypes.set('vendor', {
+      type: 'vendor',
+      schema: { type: 'object' },
+      outcomes: ['ok'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+      async view(run, viewer) {
+        return {
+          visit: String(run.id),
+          ...(viewer.id === USERS.lin && run.ext?.cause
+            ? { why: run.ext.cause['why'] }
+            : {}),
+        };
+      },
+      async describe(run, { userId, locale }) {
+        return userId === USERS.lin
+          ? `${locale}: ${String(run.ext?.cause?.['why'])}`
+          : undefined;
+      },
+    });
+    await h.install(
+      flowPackage({
+        nodes: [
+          { type: 'vendor', key: 'verify', name: 'Verify', config: {} },
+          approve('fin'),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    const settle = async () => {
+      const row = (await h.nodeRuns(id)).at(-1)!;
+      await h.engine.kernel.resumeNode({
+        nodeRunId: String(row.id),
+        requestId: requestId(),
+        result: {
+          kind: 'return',
+          comment: 'Only for hooks',
+          cause: { why: 'No contract' },
+        },
+      });
+      return String(row.id);
+    };
+    const first = await settle();
+    const notice = notices.at(-1)!;
+    expect(notice.action).toMatchObject({ type: 'return', comment: null });
+    await expect(
+      notice.describe!({ userId: USERS.lin, locale: 'zh-CN' }),
+    ).resolves.toBe('zh-CN: No contract');
+    await expect(
+      notice.describe!({ userId: USERS.gm, locale: 'zh-CN' }),
+    ).resolves.toBeUndefined();
+    await h.engine.resubmit({
+      documentId: id,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    const second = await settle();
+    const recorded = async (viewer: { id: string; canView?: boolean }) =>
+      (await h.views.events(id, viewer, { pageSize: 50 })).data.filter(
+        (event) => event.action === 'extension',
+      );
+    const mine = await recorded({ id: USERS.lin });
+    expect(mine.map((event) => event.pluginView)).toEqual([
+      { visit: first, why: 'No contract' },
+      { visit: first, why: 'No contract' },
+      { visit: second, why: 'No contract' },
+      { visit: second, why: 'No contract' },
+    ]);
+    extensions.counts.add(async (_, viewer) =>
+      viewer.canManage ? { vendorIssues: 2 } : {},
+    );
+    await expect(
+      h.views.counts({ id: USERS.gm, canManage: true }),
+    ).resolves.toMatchObject({ vendorIssues: 2 });
+    await expect(h.views.counts({ id: USERS.lin })).resolves.not.toHaveProperty(
+      'vendorIssues',
+    );
+    const others = await recorded({ id: USERS.gm, canView: true });
+    expect(JSON.stringify(others)).not.toMatch(/No contract|Only for hooks/);
+    // An event only shows a step of its own document, and only a plugin step's own events carry its view.
+    const other = await h.draft();
+    await h.submit(other);
+    const visit = String((await h.nodeRuns(other)).at(-1)!.id);
+    const events = h.testDatabase.connection.repository<{
+      id: string;
+      action: string;
+      data: string;
+    }>(COLLECTIONS.events);
+    const [entered, ended] = (
+      await h.views.events(id, { id: USERS.lin }, { pageSize: 50 })
+    ).data.filter((event) => event.action === 'extension');
+    await events.updateOne({
+      filter: { id: entered.id },
+      values: { data: JSON.stringify({ nodeRunId: visit }) },
+    });
+    await events.updateOne({
+      filter: { id: ended.id },
+      values: { action: 'cancel' },
+    });
+    const views = (
+      await h.views.events(id, { id: USERS.lin }, { pageSize: 50 })
+    ).data;
+    for (const changed of [entered, ended])
+      expect(views.find((event) => event.id === changed.id)).not.toHaveProperty(
+        'pluginView',
+      );
+  });
   it('stops at a missing plugin after an earlier reviewer approves', async () => {
     const leave = vi.fn(async () => {});
     extensions.nodeTypes.set('external', {
@@ -1080,7 +1209,11 @@ describe('engine', () => {
       source: 'example',
       requestId: requestId(),
       reason: 'Restart after installation',
+      describe: async ({ locale }) => 'Restarted in ' + locale,
     });
+    await expect(
+      notices.at(-1)!.describe!({ userId: USERS.lin, locale: 'de-DE' }),
+    ).resolves.toBe('Restarted in de-DE');
     expect(leave).not.toHaveBeenCalled();
   });
   it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(

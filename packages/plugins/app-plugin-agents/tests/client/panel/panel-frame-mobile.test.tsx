@@ -256,39 +256,37 @@ describe('ConversationPanelFrame on mobile', () => {
 });
 
 describe('ChatPanel layered navigation on mobile', () => {
-  it('closes in one Back press when opened directly, and lets history return to the conversation', async () => {
+  it('closes in one Back press when opened directly, and steps back from history to the conversation first', async () => {
     renderMobileChatPanel();
+    const routeState = async (expected: string): Promise<void> => {
+      await waitFor(() =>
+        expect(screen.getByTestId('route-state')).toHaveTextContent(expected),
+      );
+    };
 
     fireEvent.click(screen.getByText('Open chat'));
     const panel = await screen.findByTestId('chat-panel');
-    await waitFor(() =>
-      expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:1:open:chat',
-      ),
-    );
+    await routeState('/detail:1:open:chat');
     expect(screen.queryByTestId('chat-panel-conversation-drawer')).toBeNull();
 
-    // Open history and return directly to the active conversation via the back arrow.
+    // The history list is a layer of its own, which its back arrow takes away again.
     fireEvent.click(within(panel).getByTestId('chat-history-button'));
     const historyBack = await within(panel).findByTestId('chat-history-back');
     expect(historyBack).toHaveAttribute('aria-label', 'Back to conversation');
+    await routeState('/detail:2:open:history');
     fireEvent.click(historyBack);
-    await waitFor(() =>
-      expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:1:open:chat',
-      ),
-    );
+    await routeState('/detail:1:open:chat');
 
-    // Direct opening uses a single overlay layer, so one Back closes the panel.
+    // Back from the list does the same as the arrow, and only the next one closes the panel.
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    await routeState('/detail:2:open:history');
     fireEvent.click(screen.getByText('Back'));
-    await waitFor(() =>
-      expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:0:closed:chat',
-      ),
-    );
+    await routeState('/detail:1:open:chat');
+    fireEvent.click(screen.getByText('Back'));
+    await routeState('/detail:0:closed:chat');
   });
 
-  it('opens a historical conversation in a nested right-side drawer so Back steps conversation -> history -> closed', async () => {
+  it('opens a historical conversation in a nested right-side drawer so Back steps to history, to the conversation and out', async () => {
     renderMobileChatPanel();
 
     fireEvent.click(screen.getByText('Open chat'));
@@ -319,22 +317,29 @@ describe('ChatPanel layered navigation on mobile', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:2:open:chat',
+        '/detail:3:open:chat',
       ),
     );
 
-    // First Back dismisses the nested conversation back to history; second Back closes the panel.
+    // Back uncovers the history list, then the conversation, and then closes the panel.
     fireEvent.click(screen.getByText('Back'));
     await waitFor(() =>
       expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:1:open:history',
+        '/detail:2:open:history',
       ),
     );
 
     fireEvent.click(screen.getByText('Back'));
     await waitFor(() =>
       expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:0:closed:history',
+        '/detail:1:open:chat',
+      ),
+    );
+
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('route-state')).toHaveTextContent(
+        '/detail:0:closed:chat',
       ),
     );
   });
@@ -357,7 +362,7 @@ describe('ChatPanel layered navigation on mobile', () => {
     const nested = await screen.findByTestId('chat-panel-conversation-drawer');
     await waitFor(() =>
       expect(screen.getByTestId('route-state')).toHaveTextContent(
-        '/detail:2:open:chat',
+        '/detail:3:open:chat',
       ),
     );
 

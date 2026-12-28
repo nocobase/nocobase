@@ -20,7 +20,7 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
 import { recipientSummary, settlementLabel } from '../lib/flow-describe.js';
-import type { FlowDescriber } from '../extensions/slots.js';
+import { useApprovalSlots, type FlowDescriber } from '../extensions/slots.js';
 import { useFlowDescribers } from '../hooks/use-flow-describers.js';
 import { TypeChip } from '../components/flow-diagram/node-visuals.js';
 import type { FlowRoleMembers } from '../components/flow-diagram/flow-diagram.js';
@@ -136,6 +136,7 @@ export function FlowListView({
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const flowDescribers = useFlowDescribers(fieldTitle);
+  const { nodeTypes } = useApprovalSlots();
   const mobile = useIsMobile();
   const members = useCallback(
     (key: string) => roleMembers?.(key),
@@ -145,8 +146,8 @@ export function FlowListView({
   const [filter, setFilter] = useState<'all' | 'missing'>('all');
 
   const steps = useMemo(
-    () => (flow ? peopleSteps(t, flow, env, text) : []),
-    [flow, t, env, text],
+    () => (flow ? peopleSteps(t, flow, env, text, nodeTypes) : []),
+    [flow, t, env, text, nodeTypes],
   );
   const states = useMemo(
     () => new Map(steps.map((step) => [step.key, peopleState(step, members)])),
@@ -254,9 +255,11 @@ export function FlowListView({
           ) : (
             <div className='divide-y'>
               {!mobile ? (
+                // Marked as a table heading so that the application's table style applies to this grid too.
                 <div
+                  data-slot='table-head'
                   style={listColumns(Boolean(events))}
-                  className='grid items-center gap-2 bg-muted/40 px-3.5 py-2 text-xs font-medium text-muted-foreground'
+                  className='grid h-12 items-center gap-2 bg-hover px-3 text-sm font-semibold text-foreground'
                 >
                   <span className='min-w-0 flex-1'>
                     {t('admin.layout.steps')}
@@ -286,7 +289,7 @@ export function FlowListView({
                 return (
                   <Fragment key={step.key}>
                     {showBranchHeader ? (
-                      <div className='flex items-center gap-1.5 bg-chart-3/5 px-3.5 py-1.5 text-xs font-medium text-chart-3'>
+                      <div className='flex items-center gap-1.5 bg-chart-3/5 px-3 py-1.5 text-xs font-medium text-chart-3'>
                         <GitBranch aria-hidden className='size-3.5 shrink-0' />
                         <span className='truncate'>{step.branch}</span>
                       </div>
@@ -298,7 +301,7 @@ export function FlowListView({
                       aria-current={isSelected ? 'true' : undefined}
                       onClick={() => onSelect(step.key)}
                       className={cn(
-                        'relative grid w-full items-center gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none',
+                        'relative grid w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-hover focus-visible:bg-muted/60 focus-visible:outline-none',
                         mobile && 'grid-cols-1 gap-1.5',
                         isSelected &&
                           'bg-accent text-accent-foreground hover:bg-accent',

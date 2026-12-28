@@ -7,6 +7,71 @@ const frFR: LocaleResource<typeof enUS> = {
     plugins: 'Plugins',
     pluginsDescription:
       'Les plugins utilisés par cette application, leurs versions et comment activer les autres.',
+    edition: 'Édition et assistance',
+    editionDescription:
+      'Consultez l’édition utilisée et les fonctionnalités avancées des éditions commerciales, ou contactez-nous pour obtenir davantage d’assistance.',
+  },
+  editionSupport: {
+    title: 'Édition et assistance',
+    description:
+      'Consultez l’édition utilisée et les fonctionnalités avancées des éditions commerciales, ou contactez-nous pour obtenir davantage d’assistance.',
+    current: {
+      title: 'Édition Community',
+      description:
+        'Gratuite, open source et prête pour la production. Le code et les données restent sur vos propres serveurs, y compris sur des réseaux isolés.',
+    },
+    upgrade: {
+      title: 'Passer à une édition commerciale',
+      description:
+        'Licence perpétuelle à paiement unique, sans frais par utilisateur ni par application. Mettez à niveau cette application sur place en conservant votre code et vos données.',
+      portal: 'Mettre à niveau sur Customer Portal',
+      pricing: 'Comparer les éditions et les tarifs',
+    },
+    professional: {
+      title: 'Édition Professionnelle',
+      description:
+        'Pour les équipes qui ont besoin d’approbations visuelles, de connexion d’entreprise et d’une assistance officielle.',
+      includes: 'Tout ce qui est dans Community, plus',
+      features: {
+        approvals:
+          'Approbations Pro : concepteur visuel, vote, transfert et délégation',
+        lifecycle:
+          'Branches conditionnelles du cycle de vie et sous-flux parent-enfant',
+        sso: 'LDAP / Active Directory, ainsi que l’intégration avec Feishu, DingTalk et WeCom',
+        databases: 'Autres bases de données : Dameng, KingbaseES et OceanBase',
+        studio:
+          'Workflows multi-rôles Studio, approbations de déploiement et connexion d’entreprise',
+        support:
+          'Un service de déploiement et une assistance privée par tickets (première réponse sous 12 heures)',
+      },
+    },
+    enterprise: {
+      title: 'Édition Entreprise',
+      description:
+        'Pour la collaboration multi-équipes, les systèmes critiques et les déploiements multi-clients.',
+      includes: 'Tout ce qui est dans Professionnelle, plus',
+      features: {
+        orgChart:
+          'Liens hiérarchiques et organigrammes, avec import Excel et journaux de modifications',
+        audit:
+          'Journaux d’audit avec comparaisons avant/après, exportation et durée de conservation',
+        architecture:
+          'Multi-portail, espace de travail multi-applications et architecture multi-locataire',
+        cluster:
+          'Cluster haute disponibilité (vérifications de disponibilité, Redis et RabbitMQ)',
+        studio:
+          'Plans qualité Studio, régression automatique de version et publications inter-environnements',
+        priority:
+          '3 jours de déploiement, formation et mise en œuvre, avec assistance prioritaire (réponse sous 4 heures)',
+      },
+    },
+    contact: {
+      title: 'Vous hésitez sur l’édition à choisir ?',
+      description:
+        'Indiquez-nous le système que vous construisez, le nombre d’utilisateurs et votre date de mise en ligne prévue. Pour les questions sur l’édition Community, posez-les sur le forum.',
+      sales: 'Nous contacter',
+      forum: 'Forum communautaire',
+    },
   },
   access: {
     section: 'Système',
@@ -27,7 +92,11 @@ const frFR: LocaleResource<typeof enUS> = {
       '{{count}} plugins demandent votre attention et apparaissent en premier.',
     search: 'Rechercher par nom ou paquet',
     refresh: 'Actualiser',
-    empty: 'Aucun plugin ne correspond.',
+    empty: 'Aucun plugin ne correspond',
+    loadFailed: 'Impossible de charger les plugins',
+    noPlugins: 'Aucun plugin',
+    noPluginsHint:
+      'Les plugins enregistrés dans cette application apparaissent ici.',
   },
   filters: {
     label: 'Afficher',
@@ -172,11 +241,8 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayer',
     retrying: 'Nouvelle tentative…',
     signIn: 'Se connecter',
-    empty: 'Aucun plugin',
-    noResults: 'Aucun plugin ne correspond',
     forbidden: 'Vous n’avez pas l’autorisation de consulter les plugins',
     unauthenticated: 'Votre session a expiré ; reconnectez-vous',
-    failed: 'Impossible de charger les plugins',
   },
   pendingFeedback: {
     longWait:

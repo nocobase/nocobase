@@ -32,13 +32,11 @@ export function ActionPanel(): ReactElement | null {
     <RouteDrawer
       title={Title ? <Title /> : t('actions.panel')}
       className='sm:max-w-3xl'
-      // The list renders its entries again when the window crosses the phone width; return to the one shown now. On a
-      // phone the search results replace the toolbar while a query is typed, so return to the search box keeping it.
+      // The list renders its entries again when the window crosses the phone width; return to the one shown now.
       returnFocus={() =>
         document
           .querySelector(`[data-member-action="${CSS.escape(action.key)}"]`)
-          ?.querySelector<HTMLElement>('button, a[href], [tabindex]') ??
-        document.querySelector<HTMLElement>('[data-directory-search]')
+          ?.querySelector<HTMLElement>('button, a[href], [tabindex]') ?? null
       }
     >
       <PanelBody Panel={Panel} />

@@ -5,8 +5,10 @@ import { Check, Copy, DatabaseZap, ExternalLink } from 'lucide-react';
 import {
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
+  type FormEvent,
   type ReactElement,
 } from 'react';
 import { useHref } from 'react-router';
@@ -31,6 +33,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '../components/ui/empty.js';
+import { Input } from '../components/ui/input.js';
+import { Label } from '../components/ui/label.js';
 import { Progress } from '../components/ui/progress.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import type { DemoDataControls } from '../demo-data.js';
@@ -55,11 +59,99 @@ function StateBadge({
   return <Badge variant='outline'>{t('data.state.none')}</Badge>;
 }
 
-/** Read-only status and progress of the demo dataset. */
+function ResetData({ demo }: { demo: DemoDataControls }): ReactElement {
+  const t = useT();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState<unknown>();
+  if (!open)
+    return (
+      <Button
+        className='self-start'
+        variant='outline'
+        disabled={demo.pending}
+        onClick={() => setOpen(true)}
+      >
+        {t('data.reset')}
+      </Button>
+    );
+  const close = () => {
+    setOpen(false);
+    setPassphrase('');
+    setMissing(false);
+    setError(undefined);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (demo.pending) return;
+    if (!passphrase) {
+      setMissing(true);
+      input.current?.focus();
+      return;
+    }
+    setPassphrase('');
+    setError(undefined);
+    void demo.resetWithPassphrase(passphrase).then(close).catch(setError);
+  };
+  return (
+    <form
+      noValidate
+      className='flex flex-col gap-3 rounded-lg border p-4'
+      onSubmit={submit}
+    >
+      <p className='text-sm'>{t('data.warning')}</p>
+      <div className='flex max-w-sm flex-col gap-2'>
+        <Label htmlFor={id} required>
+          {t('data.passphrase')}
+        </Label>
+        <Input
+          ref={input}
+          id={id}
+          type='password'
+          name='password'
+          autoComplete='off'
+          required
+          disabled={demo.pending}
+          value={passphrase}
+          aria-invalid={missing || undefined}
+          aria-describedby={missing ? `${id}-error` : undefined}
+          onChange={(event) => {
+            setPassphrase(event.target.value);
+            setMissing(false);
+          }}
+        />
+        {missing ? (
+          <p id={`${id}-error`} className='text-sm text-destructive'>
+            {t('data.passphraseRequired')}
+          </p>
+        ) : null}
+      </div>
+      <ErrorAlert error={error} />
+      <div className='flex flex-wrap gap-2'>
+        <Button type='submit' variant='destructive' disabled={demo.pending}>
+          {t('data.confirm')}
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          disabled={demo.pending}
+          onClick={close}
+        >
+          {t('data.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Status and progress of the demo dataset. */
 export function DataCard({
   demo,
 }: {
-  readonly demo: Pick<DemoDataControls, 'status' | 'error'>;
+  readonly demo: DemoDataControls;
 }): ReactElement {
   const t = useT();
   const { locale } = useLocale();
@@ -108,7 +200,7 @@ export function DataCard({
         <CardTitle className='flex flex-wrap items-center gap-2'>
           {t('data.title')}
           <StateBadge status={status} />
-          {status.canManage === false && (
+          {!status.canResetWithPassphrase && status.canManage === false && (
             <Badge variant='outline'>{t('data.viewOnly')}</Badge>
           )}
         </CardTitle>
@@ -132,6 +224,9 @@ export function DataCard({
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-4'>
+        {status.canResetWithPassphrase && !importing && (
+          <ResetData demo={demo} />
+        )}
         {status.importing ? (
           <div className='flex items-center gap-3 text-sm'>
             <span className='shrink-0'>

@@ -7,6 +7,71 @@ const ptBR: LocaleResource<typeof enUS> = {
     plugins: 'Plugins',
     pluginsDescription:
       'Os plugins que este aplicativo usa, suas versões e como ativar os demais.',
+    edition: 'Edição e suporte',
+    editionDescription:
+      'Veja a edição em uso e os recursos avançados das edições comerciais, ou fale conosco para obter mais suporte.',
+  },
+  editionSupport: {
+    title: 'Edição e suporte',
+    description:
+      'Veja a edição em uso e os recursos avançados das edições comerciais, ou fale conosco para obter mais suporte.',
+    current: {
+      title: 'Edição Community',
+      description:
+        'Gratuita, de código aberto e pronta para produção. O código e os dados permanecem em seus próprios servidores, inclusive em redes isoladas.',
+    },
+    upgrade: {
+      title: 'Fazer upgrade para uma edição comercial',
+      description:
+        'Licença perpétua de pagamento único, sem cobrança por usuário ou por aplicativo. Faça upgrade deste aplicativo diretamente mantendo o código e os dados existentes.',
+      portal: 'Fazer upgrade no Customer Portal',
+      pricing: 'Comparar edições e preços',
+    },
+    professional: {
+      title: 'Edição Profissional',
+      description:
+        'Para equipes que precisam de aprovações visuais, login corporativo e suporte oficial.',
+      includes: 'Tudo da Community, mais',
+      features: {
+        approvals:
+          'Aprovações Pro: designer visual, votação, transferências e delegação',
+        lifecycle:
+          'Ramificações condicionais do ciclo de vida e subfluxos pai-filho',
+        sso: 'LDAP / Active Directory, além de integração com Feishu, DingTalk e WeCom',
+        databases: 'Mais bancos de dados: Dameng, KingbaseES e OceanBase',
+        studio:
+          'Fluxos com múltiplos papéis no Studio, aprovações de implantação e login corporativo',
+        support:
+          'Um serviço de implantação e suporte privado por tickets (primeira resposta em 12 horas)',
+      },
+    },
+    enterprise: {
+      title: 'Edição Enterprise',
+      description:
+        'Para colaboração entre equipes, sistemas críticos e entregas para múltiplos clientes.',
+      includes: 'Tudo da Profissional, mais',
+      features: {
+        orgChart:
+          'Linhas de reporte e organogramas, com importação via Excel e registros de alterações',
+        audit:
+          'Logs de auditoria com comparação antes e depois, exportação e política de retenção',
+        architecture:
+          'Multiportal, espaço de trabalho multiaplicativo e multilocação',
+        cluster:
+          'Cluster de alta disponibilidade (verificações de prontidão, Redis e RabbitMQ)',
+        studio:
+          'Planos de qualidade no Studio, regressão automática de versões e publicações entre ambientes',
+        priority:
+          '3 dias de implantação, treinamento e implementação, com suporte prioritário (resposta em 4 horas)',
+      },
+    },
+    contact: {
+      title: 'Não tem certeza de qual edição escolher?',
+      description:
+        'Conte o que você está construindo, quantas pessoas vão usar e quando pretende ir ao ar. Para dúvidas sobre a edição Community, pergunte no fórum.',
+      sales: 'Fale conosco',
+      forum: 'Fórum da comunidade',
+    },
   },
   access: {
     section: 'Sistema',
@@ -26,7 +91,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       '{{count}} plugins precisam de atenção e aparecem primeiro.',
     search: 'Pesquisar por nome ou pacote',
     refresh: 'Atualizar',
-    empty: 'Nenhum plugin corresponde.',
+    empty: 'Nenhum plugin corresponde',
+    loadFailed: 'Não foi possível carregar os plugins',
+    noPlugins: 'Nenhum plugin',
+    noPluginsHint: 'Os plugins registrados neste aplicativo aparecem aqui.',
   },
   filters: {
     label: 'Mostrar',
@@ -170,11 +238,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',
     signIn: 'Entrar',
-    empty: 'Nenhum plugin',
-    noResults: 'Nenhum plugin corresponde',
     forbidden: 'Você não tem permissão para visualizar plugins',
     unauthenticated: 'Sua sessão expirou; entre novamente',
-    failed: 'Não foi possível carregar os plugins',
   },
   pendingFeedback: {
     longWait:

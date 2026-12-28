@@ -34,6 +34,7 @@ const frFR: ConfigClientResource = {
       'Enregistré. La modification prendra effet au redémarrage de l’application.',
     pendingRestart:
       'Certaines modifications enregistrées prendront effet au redémarrage de l’application.',
+    valueRefused: 'Cette valeur n’a pas été acceptée.',
     invalid: 'Vérifiez ces valeurs : {{settings}}',
     conflict:
       'Une autre personne a modifié la configuration avant vous. Vos modifications sont conservées ; enregistrez à nouveau pour les appliquer.',

@@ -10,7 +10,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { StampIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useLocation, useNavigate } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real combination of several sources, which the block takes from the plugin.
 import { combineInboxSources } from '../../../packages/plugins/app-plugin-notification-in-app/client/inbox-page/extensions';
@@ -433,6 +434,77 @@ describe('the inbox page', () => {
         title: 'Deleted.',
       }),
     );
+  });
+
+  describe('on a phone', () => {
+    /** Steps through the history the page leaves, below which lies the page it was opened from. */
+    function History(): ReactElement {
+      const navigate = useNavigate();
+      const { pathname, search } = useLocation();
+      return (
+        <>
+          <output>{pathname + search}</output>
+          <button onClick={() => void navigate('/inbox?unread=1')}>open</button>
+          <button onClick={() => void navigate(-1)}>back</button>
+          <button onClick={() => void navigate(1)}>forward</button>
+        </>
+      );
+    }
+    const at = (address: string): Promise<void> =>
+      waitFor(() =>
+        expect(
+          screen.getByText(address, { selector: 'output' }),
+        ).toBeInTheDocument(),
+      );
+    const press = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+    async function openInbox(): Promise<void> {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      plugin.items = [item('a'), item('b')];
+      render(
+        <Frame path='/elsewhere'>
+          <History />
+          <InboxPage />
+        </Frame>,
+      );
+      press('open');
+      await at('/inbox?unread=1');
+      await screen.findByRole('heading', { name: /Earlier/u });
+    }
+    /** The row of an item in the list, which stays rendered under the detail. */
+    const choose = (id: string): void => {
+      const row = document.querySelector(`[data-inbox-item="${id}"]`);
+      fireEvent.click(row!.querySelector('button')!);
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('returns from a detail to the filtered list, then to the page before', async () => {
+      await openInbox();
+      choose('a');
+      await at('/inbox?unread=1&item=a');
+      // Another message chosen over the open one takes its place.
+      choose('b');
+      await at('/inbox?unread=1&item=b');
+      press('back');
+      await at('/inbox?unread=1');
+      press('back');
+      await at('/elsewhere');
+    });
+
+    it('goes back with its own arrow without leaving a second list behind', async () => {
+      await openInbox();
+      choose('a');
+      await at('/inbox?unread=1&item=a');
+      press('Back to the list');
+      await at('/inbox?unread=1');
+      press('back');
+      await at('/elsewhere');
+    });
   });
 
   it('marks everything read at once in All', async () => {

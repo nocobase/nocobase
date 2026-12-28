@@ -96,7 +96,18 @@ export interface SuperiorEdges {
   ): Promise<Record<string, string[]>>;
   all(connection: DatabaseConnection): Promise<Record<string, string[]>>;
 }
+export interface DepartmentRemoval {
+  /** One destination per current member, keyed by user ID. */
+  members: ReadonlyMap<string, { departmentId: string } | 'leave'>;
+  records: RemovedDepartment['records'];
+}
 export interface DirectoryDraft {
+  removals?: ReadonlyMap<string, RemovedDepartment>;
+  carriedAssignments?: {
+    userId: string;
+    departmentId: string;
+    jobTitleId: string;
+  }[];
   assignments: Map<string, readonly AssignmentInput[]>;
   departments: Map<string, DepartmentSummary>;
   jobTitles: Map<string, { name: string; enabled: boolean }>;
@@ -147,6 +158,11 @@ export interface MutateOptions {
   operation?: string;
 }
 export interface DepartmentExtensions {
+  removeDepartment(
+    draft: DirectoryDraft,
+    id: string,
+    removal: DepartmentRemoval,
+  ): void;
   superiorEdges: Registration<SuperiorEdges>;
   memberEditor: Registration<MemberEditor>;
   onUserRemoved: {

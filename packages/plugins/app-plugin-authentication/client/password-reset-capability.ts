@@ -3,6 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
+  /** Whether password sign-in is on now; absent when the server does not tell. */
+  readonly passwordSignInAvailable?: boolean;
+  /** For how many days a device can be trusted to skip the two-factor code; absent when the server does not tell. */
+  readonly trustDeviceDays?: number;
 }
 
 export interface PasswordResetCapabilityQuery {
@@ -45,7 +49,11 @@ async function requestCapability(
   if (state.request && !refresh) return state.request;
   const request = api
     .request<{
-      readonly data?: { readonly passwordResetAvailable?: unknown };
+      readonly data?: {
+        readonly passwordResetAvailable?: unknown;
+        readonly passwordSignInAvailable?: unknown;
+        readonly trustDeviceDays?: unknown;
+      };
     }>({ path: 'authentication/capabilities' })
     .then((response) => {
       if (typeof response?.data?.passwordResetAvailable !== 'boolean') {
@@ -53,8 +61,17 @@ async function requestCapability(
           'The server returned an invalid authentication capability.',
         );
       }
+      const {
+        passwordResetAvailable,
+        passwordSignInAvailable,
+        trustDeviceDays,
+      } = response.data;
       const value = {
-        passwordResetAvailable: response.data.passwordResetAvailable,
+        passwordResetAvailable,
+        ...(typeof passwordSignInAvailable === 'boolean'
+          ? { passwordSignInAvailable }
+          : {}),
+        ...(typeof trustDeviceDays === 'number' ? { trustDeviceDays } : {}),
       };
       // Only the latest read is cached: an earlier one answering last does not replace it.
       if (state.request === request)
@@ -66,6 +83,11 @@ async function requestCapability(
     });
   state.request = request;
   return request;
+}
+
+/** Forgets what was read, such as after changing the settings it follows, so the next page to ask reads it again. */
+export function forgetPasswordResetCapability(api: ApiClient): void {
+  hostState.delete(api);
 }
 
 /** Reads and briefly caches the server's password-reset policy. */

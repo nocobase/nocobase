@@ -31,6 +31,14 @@ Below 768px the template's `Dialog`, `AlertDialog`, `Sheet` and `Drawer` registe
 - Auto-restored panels, push notifications and asynchronous errors must not add history. Explicitly opt out if they can appear while another interaction still has activation. Desktop, standalone previews without the provider and openings without activation add no entry. Keep popovers, menus, selects, comboboxes and tooltips outside this stack.
 - For a logical view within a full-screen panel, call `useOverlayBackDismiss({ open: showingConversation, onDismiss: showList })` from `@nocobase/app-client` once per extra layer. Keep horizontal scrolling and text selection available in the conversation.
 
+### Dragging a panel closed by touch
+
+On a touch screen the template's `Sheet`, `RouteDrawer` and `Drawer` follow a finger out through the edge they slid in from: right for `side='right'`, left for `'left'`, down for `'bottom'`. Past half the panel, or on a quick flick, the drag closes it; otherwise it slides back. Do not write this per page, and do not add it to a centered `Dialog`, an `AlertDialog` or a full page.
+
+- The drag asks to close through the panel's own path (`onOpenChange`, or a route overlay's `close()` with `beforeClose` and the discard question). A panel that is still open afterwards slides back, so keep the submission lock and the discard question there and nowhere else. Closing a `Sheet` by its `open` state from several places without going through one handler leaves the drag unguarded.
+- It leaves alone a mouse or trackpad, content that scrolls sideways, sliders, elements with `draggable` or `touch-action: none`, a list scrolled away from its top in a bottom panel, and text being selected. Mark any other control that uses the drag itself with `data-swipe-ignore`.
+- For a dialog you dock to an edge on phones, attach it yourself. On `RouteDialog`, pass `swipeSide={docked ? 'bottom' : undefined}`. On a `Dialog`, give `DialogContent` the ref of `useSwipeDismiss({ side: docked ? 'bottom' : undefined, onDismiss: close })` from `@nocobase/app-client`.
+
 ## 2. Overlays as child routes
 
 1. Declare the child routes in `client/routes.ts`, each with its `presentation`.

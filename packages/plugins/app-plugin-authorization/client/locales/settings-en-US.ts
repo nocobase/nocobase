@@ -82,6 +82,9 @@ const settings = {
       'This removes the baseline access supplied by this rule. Existing role grants and other rules remain. This cannot be undone.',
     back: 'Back to default scopes',
     open: 'View / edit',
+    emptyTitle: 'No default access yet',
+    emptyHint:
+      'Add one to let everyone allowed an operation reach the records you choose.',
   },
   sharingRules: {
     title: 'Sharing rules',
@@ -113,6 +116,9 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No sharing rules yet',
+    emptyHint:
+      'Add one to give particular people records their roles do not cover.',
   },
   restrictionRules: {
     title: 'Restriction rules',
@@ -144,6 +150,8 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No restriction rules yet',
+    emptyHint: 'Add one to limit the records particular people can reach.',
   },
   permissionCheck: {
     key: {
@@ -474,7 +482,7 @@ const settings = {
       'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
-  unsavedRisky: 'Unsaved changes · includes high-risk permissions',
+  unsavedRisky: 'Unsaved changes (includes high-risk permissions)',
   review: {
     extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
@@ -557,7 +565,7 @@ const settings = {
     hiddenSummary:
       'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
     hiddenPagesOnly:
-      'API keys cannot hold page access, so page permissions are hidden. Sensitive and high-risk operations are never selected for you: turn on each one the key needs.',
+      'Page permissions are hidden because API keys cannot open pages. Select all includes sensitive and high-risk operations. Quick templates skip both.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -584,8 +592,7 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint:
-      'Turns on every operation except sensitive and high-risk ones',
+    quickAllHint: 'Turns on or off all configurable operations',
     sameAsViewShort: 'Same as view',
     objectsHint:
       'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
@@ -606,6 +613,8 @@ const settings = {
     confirm: 'Turn off',
     confirmDisableTitle: 'Turn these off too?',
     confirmRisky: '“{{action}}” is a high-risk operation.',
+    confirmRiskyMany:
+      'This turns on {{count}} high-risk operations: {{actions}}.',
     confirmRiskyTitle: 'Turn on a high-risk operation?',
     confirmRiskyAction: 'Turn on',
     dismiss: 'Dismiss',
@@ -645,6 +654,7 @@ const settings = {
     settingsVisible: 'This role sees in System settings: {{pages}}.',
     settingsNoneVisible:
       'This role sees no System settings pages. Turn on Enter page to show one.',
+    settingsPagesOpen: '{{visible}} / {{total}} pages open',
     publicPage: 'Everyone',
     searchPages: 'Search pages',
     onlyChecked: 'Only checked',

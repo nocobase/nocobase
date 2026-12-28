@@ -1,16 +1,23 @@
-import { copyText, useToaster } from '@nocobase/app-client';
+import {
+  copyText,
+  ListEmpty,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
   CircleAlertIcon,
+  ClockIcon,
   CopyIcon,
   EllipsisVerticalIcon,
+  RadioTowerIcon,
   SearchIcon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import { DataTable } from '../components/data-table/index.js';
 import {
@@ -60,9 +67,11 @@ import {
   type Translate,
 } from '../text.js';
 import type {
+  NotificationChannelTestResult,
   NotificationChannelTypeInfo,
   NotificationChannelView,
 } from './api.js';
+import { DeliveryErrorAlert } from './delivery-error-alert.js';
 import { ChannelFormDialog } from './channel-form-dialog.js';
 import {
   CHANNEL_GUIDES,
@@ -84,7 +93,6 @@ import {
 import { OptionSelect } from './setting-fields.js';
 import {
   ChannelTypeIcon,
-  EmptyState,
   LoadState,
   ToneBadge,
   type SettingsLinkTarget,
@@ -220,8 +228,8 @@ export function ChannelsTab({
   onIssueLink,
 }: {
   readonly loaded: Loaded<ChannelsData>;
-  /** Opens the delivery log at a test send, after the test dialog. */
-  readonly onShowTest: (channel: string, id: string) => void;
+  /** Shows a test in the delivery log, with its delivery open when `delivery` names it. */
+  readonly onShowTest: (channel: string, id: string, delivery?: string) => void;
   /** Loads the channels again, such as for the counts after a test send. */
   readonly reload: () => void;
   /** Opens the delivery log filtered to one channel's failures. */
@@ -252,6 +260,7 @@ export function ChannelsTab({
   const [restoring, setRestoring] = useState<NotificationChannelView | null>(
     null,
   );
+  const searchRef = useRef<HTMLInputElement>(null);
   if (loaded.state !== 'ready')
     return <LoadState loaded={loaded} onRetry={reload} />;
   const { data: channels, meta } = loaded.data;
@@ -302,6 +311,7 @@ export function ChannelsTab({
         <SearchIcon aria-hidden='true' />
       </InputGroupAddon>
       <InputGroupInput
+        ref={searchRef}
         aria-label={t('channels.search')}
         placeholder={t('channels.search')}
         value={query}
@@ -338,7 +348,7 @@ export function ChannelsTab({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      {isPhone ? (
+      {channels.length === 0 ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           {searchInput('min-w-0 flex-1')}
           <MobileFilterSheet
@@ -396,47 +406,49 @@ export function ChannelsTab({
             }}
             options={healthOptions}
           />
-          {filtered ? (
+          {/* Without a match the message below the filters clears them. */}
+          {filtered && matches.length > 0 ? (
             <Button variant='ghost' onClick={clear}>
               {t('deliveries.clearFilters')}
             </Button>
           ) : null}
         </div>
       )}
-      <DataTable
-        columns={CHANNEL_COLUMNS}
-        meta={tableMeta}
-        data={rows}
-        rowCount={matches.length}
-        pagination={{ pageIndex, pageSize: page.pageSize }}
-        onPaginationChange={(next) =>
-          setPage(
-            next.pageSize === page.pageSize
-              ? next
-              : { pageIndex: 0, pageSize: next.pageSize },
-          )
-        }
-        pageSizeOptions={PAGE_SIZES}
-        columnClassName={{ actions: 'w-px text-right' }}
-        summary={t('channels.total', { count: matches.length })}
-        getRowId={(row) => row.name}
-        empty={
-          filtered ? (
-            <EmptyState
-              title={t('channels.noMatches')}
-              action={
-                <Button variant='outline' size='sm' onClick={clear}>
-                  {t('deliveries.clearFilters')}
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState title={t('channels.emptyTitle')}>
-              {t('channels.emptyHint')}
-            </EmptyState>
-          )
-        }
-      />
+      {channels.length === 0 ? (
+        <ListEmpty
+          icon={<RadioTowerIcon />}
+          title={t('channels.emptyTitle')}
+          description={t('channels.emptyHint')}
+        />
+      ) : matches.length === 0 ? (
+        <ListNoResults
+          title={t('channels.noMatches')}
+          onClear={() => {
+            clear();
+            // The button that cleared the filters leaves with them.
+            requestAnimationFrame(() => searchRef.current?.focus());
+          }}
+        />
+      ) : (
+        <DataTable
+          columns={CHANNEL_COLUMNS}
+          meta={tableMeta}
+          data={rows}
+          rowCount={matches.length}
+          pagination={{ pageIndex, pageSize: page.pageSize }}
+          onPaginationChange={(next) =>
+            setPage(
+              next.pageSize === page.pageSize
+                ? next
+                : { pageIndex: 0, pageSize: next.pageSize },
+            )
+          }
+          pageSizeOptions={PAGE_SIZES}
+          columnClassName={{ actions: 'w-px text-right' }}
+          summary={t('channels.total', { count: matches.length })}
+          getRowId={(row) => row.name}
+        />
+      )}
       {adding || openChannel ? (
         <ChannelFormDialog
           key={adding ? 'new' : openChannel?.name}
@@ -973,6 +985,64 @@ function useTestTarget(channel: NotificationChannelView | null): string {
   }
 }
 
+/** How a test went: sent, failed with its cause and fix, or not known yet. */
+function TestResult({
+  result,
+  onNavigate,
+}: {
+  readonly result: NotificationChannelTestResult;
+  /** Before a link in the result leaves the dialog. */
+  readonly onNavigate: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const { delivery } = result;
+  // A server that predates `delivery` answers with the send's status alone.
+  const status =
+    delivery?.status ??
+    (result.status === 'completed' ? 'accepted' : result.status);
+  if (status === 'accepted')
+    return (
+      <Alert className='border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)'>
+        <CheckCircle2Icon />
+        <AlertDescription className='text-(--status-success)'>
+          {t('channels.testSent', { id: result.notificationId })}
+        </AlertDescription>
+      </Alert>
+    );
+  if (delivery?.lastError)
+    return (
+      <div className='space-y-3'>
+        <DeliveryErrorAlert
+          error={delivery.lastError}
+          failed={status === 'failed'}
+          onNavigate={onNavigate}
+        />
+        {status === 'retrying' || status === 'unknown' ? (
+          <p className='text-sm text-muted-foreground'>
+            {t(
+              status === 'retrying'
+                ? 'channels.testRetrying'
+                : 'deliveries.unknownHint',
+            )}
+          </p>
+        ) : null}
+      </div>
+    );
+  if (status === 'failed' || status === 'partial')
+    return (
+      <Alert variant='destructive'>
+        <TriangleAlertIcon />
+        <AlertDescription>{t('channels.testFailed')}</AlertDescription>
+      </Alert>
+    );
+  return (
+    <Alert role='status'>
+      <ClockIcon />
+      <AlertDescription>{t('channels.testPending')}</AlertDescription>
+    </Alert>
+  );
+}
+
 function TestDialog({
   channel,
   onClose,
@@ -980,7 +1050,8 @@ function TestDialog({
   onShowTest,
 }: {
   readonly channel: NotificationChannelView | null;
-  readonly onShowTest: (channel: string, id: string) => void;
+  /** Shows a test in the delivery log, with its delivery open when `delivery` names it. */
+  readonly onShowTest: (channel: string, id: string, delivery?: string) => void;
   /** After the server accepted the test, so the counts can be loaded again. */
   readonly onSent: () => void;
   readonly onClose: () => void;
@@ -991,11 +1062,7 @@ function TestDialog({
   const [state, setState] = useState<
     | { readonly state: 'idle' }
     | { readonly state: 'sending' }
-    | {
-        readonly state: 'sent';
-        readonly notificationId: string;
-        readonly status: string;
-      }
+    | { readonly state: 'sent'; readonly result: NotificationChannelTestResult }
     | { readonly state: 'failed'; readonly message: string }
   >({ state: 'idle' });
   const sending = state.state === 'sending';
@@ -1009,11 +1076,7 @@ function TestDialog({
     setState({ state: 'sending' });
     api.testChannel(channel.name).then(
       (result) => {
-        setState({
-          state: 'sent',
-          notificationId: result.notificationId,
-          status: result.status,
-        });
+        setState({ state: 'sent', result });
         onSent();
       },
       (cause: unknown) => {
@@ -1041,12 +1104,7 @@ function TestDialog({
           <DialogDescription>{target}</DialogDescription>
         </DialogHeader>
         {state.state === 'sent' ? (
-          <Alert className='border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)'>
-            <CheckCircle2Icon />
-            <AlertDescription className='text-(--status-success)'>
-              {t('channels.testSent', { id: state.notificationId })}
-            </AlertDescription>
-          </Alert>
+          <TestResult result={state.result} onNavigate={close} />
         ) : state.state === 'failed' ? (
           <Alert variant='destructive'>
             <TriangleAlertIcon />
@@ -1058,11 +1116,19 @@ function TestDialog({
             <Button
               variant='link'
               onClick={() => {
-                onShowTest(channel.name, state.notificationId);
+                onShowTest(
+                  channel.name,
+                  state.result.notificationId,
+                  state.result.delivery?.id,
+                );
                 close();
               }}
             >
-              {t('channels.showDeliveries')}
+              {t(
+                state.result.delivery
+                  ? 'channels.showDelivery'
+                  : 'channels.showDeliveries',
+              )}
             </Button>
           )}
           <Button variant='outline' disabled={sending} onClick={close}>

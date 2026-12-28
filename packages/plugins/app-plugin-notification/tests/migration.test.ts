@@ -286,6 +286,9 @@ describe('notification database migration', () => {
       await expectCollection(collection).not.toExist();
     }
     await expect(history(migrator)).resolves.toEqual([]);
+    await expect(migrator.latest()).resolves.toMatchObject({
+      executed: MIGRATION_NAMES,
+    });
   });
 
   test('reverses the incremental migrations and leaves the base schema intact', async ({

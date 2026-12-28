@@ -15,6 +15,7 @@ import {
   KeyExpiry,
   LastUsed,
   RotatedKeyDialog,
+  StatusBadge,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import {
@@ -61,11 +62,11 @@ export default function SystemKeyDetailPage(): ReactElement {
             <span className='inline-flex flex-wrap items-center gap-2'>
               {key.name}
               {key.enabled ? (
-                <Badge className='bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'>
+                <StatusBadge tone='success'>
                   {t('system.statusEnabled')}
-                </Badge>
+                </StatusBadge>
               ) : (
-                <Badge variant='secondary'>{t('common.disabled')}</Badge>
+                <StatusBadge>{t('common.disabled')}</StatusBadge>
               )}
               {managed ? (
                 <Badge variant='secondary'>

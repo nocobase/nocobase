@@ -55,7 +55,7 @@ import type {
 const indexingCount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const indexingRevision = z
   .string()
-  .regex(/^(0|[1-9][0-9]{0,18})$/)
+  .regex(/^(0|[1-9][0-9]{0,18})$/, { abort: true })
   .refine((value) => BigInt(value) <= 9223372036854775807n);
 const indexingUuid = z.uuid().regex(/^[0-9a-f-]+$/);
 const indexingTime = z.iso.datetime();

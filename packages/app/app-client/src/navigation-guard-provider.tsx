@@ -119,8 +119,14 @@ export function NavigationGuardProvider({
   // During a POP confirmation the browser is already on another entry. A guard's
   // own prompt must never push the editor URL over that destination.
   const decidingPop = useRef(false);
+  // An overlay's own entry is accepted without asking, one microtask after it commits. An overlay opening in between
+  // waits for it: nothing is being decided that could turn the opening down.
+  const movingOverlay = useRef(false);
   useLayoutEffect(() => {
     decidingPop.current = incoming !== accepted.context;
+    movingOverlay.current =
+      decidingPop.current &&
+      isOverlayEntryChange(accepted.context.location, incoming.location);
   }, [incoming, accepted]);
   const overlays = useMemo(
     () =>
@@ -130,6 +136,7 @@ export function NavigationGuardProvider({
         navigation.basename,
         pendingRef,
         decidingPop,
+        movingOverlay,
       ),
     [navigator, navigation.basename],
   );
@@ -282,6 +289,7 @@ export function NavigationGuardProvider({
         setHistoryEntry(historyEntries, incoming.location.key, index);
         restoringRef.current = false;
         decidingPop.current = false;
+        movingOverlay.current = false;
         if (overlay) {
           overlays.accept(incoming.location);
         } else {

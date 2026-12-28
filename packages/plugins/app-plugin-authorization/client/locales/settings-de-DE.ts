@@ -89,6 +89,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Der Zugriff, den diese Regel standardmäßig gewährt, entfällt. Rollenberechtigungen und andere Regeln bleiben bestehen. Dies kann nicht rückgängig gemacht werden.',
     back: 'Zurück zu den Standardbereichen',
     open: 'Anzeigen / bearbeiten',
+    emptyTitle: 'Noch kein Standardzugriff',
+    emptyHint:
+      'Fügen Sie einen hinzu, damit alle mit Operationsberechtigung die gewählten Datensätze erreichen.',
   },
   sharingRules: {
     title: 'Freigaberegeln',
@@ -122,6 +125,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihre Änderungen wurden nicht gespeichert.',
     duplicate:
       'Dieser Schlüssel wird bereits verwendet. Wählen Sie einen anderen.',
+    emptyTitle: 'Noch keine Freigaberegeln',
+    emptyHint:
+      'Fügen Sie eine hinzu, um bestimmten Personen Datensätze außerhalb ihrer Rollen zu geben.',
   },
   restrictionRules: {
     title: 'Einschränkungsregeln',
@@ -156,6 +162,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihre Änderungen wurden nicht gespeichert.',
     duplicate:
       'Dieser Schlüssel wird bereits verwendet. Wählen Sie einen anderen.',
+    emptyTitle: 'Noch keine Einschränkungsregeln',
+    emptyHint:
+      'Fügen Sie eine hinzu, um die für bestimmte Personen erreichbaren Datensätze zu begrenzen.',
   },
   permissionCheck: {
     key: {
@@ -505,7 +514,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   reviewAndSave: 'Prüfen und speichern',
   unsavedRisky:
-    'Ungespeicherte Änderungen · enthält Berechtigungen mit hohem Risiko',
+    'Ungespeicherte Änderungen (enthält Berechtigungen mit hohem Risiko)',
   review: {
     extensionRisky: 'Hohes Risiko: {{count}}',
     title: 'Änderungen prüfen',
@@ -588,7 +597,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API-Schlüssel können weder Seitenzugriff noch Personen vorbehaltene Aktionen erhalten (Bereiche: {{count}}). Diese Berechtigungen sind ausgeblendet.',
     hiddenPagesOnly:
-      'API-Schlüssel können keinen Seitenzugriff erhalten. Die Seitenberechtigungen sind ausgeblendet. Sensible und risikoreiche Aktionen werden nie automatisch ausgewählt. Aktivieren Sie einzeln, was der Schlüssel benötigt.',
+      'API-Schlüssel können keine Seiten öffnen. Seitenrechte sind daher ausgeblendet. „Alle auswählen“ umfasst sensible und risikoreiche Aktionen. Schnellvorlagen lassen beide aus.',
     hiddenShow: 'Ausgeblendete anzeigen',
     hiddenHide: 'Ausblenden',
     hiddenPages: 'Gesamter Seitenzugriff',
@@ -615,7 +624,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Alle Aktionen für {{object}}',
     selectGroup: 'Alle Aktionen in {{group}}',
     selectAll: 'Alle Aktionen',
-    quickAllHint: 'Aktiviert alle Aktionen außer sensiblen und risikoreichen',
+    quickAllHint: 'Aktiviert oder deaktiviert alle konfigurierbaren Aktionen',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
       'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“ und ändern sich mit ihm.',
@@ -636,6 +645,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Deaktivieren',
     confirmDisableTitle: 'Diese Aktionen auch deaktivieren?',
     confirmRisky: '„{{action}}“ ist eine Aktion mit hohem Risiko.',
+    confirmRiskyMany:
+      'Dadurch werden {{count}} Aktionen mit hohem Risiko aktiviert: {{actions}}.',
     confirmRiskyTitle: 'Aktion mit hohem Risiko aktivieren?',
     confirmRiskyAction: 'Aktivieren',
     dismiss: 'Ausblenden',
@@ -675,6 +686,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'Diese Rolle sieht in den Systemeinstellungen: {{pages}}.',
     settingsNoneVisible:
       'Diese Rolle sieht keine Seiten in den Systemeinstellungen. Aktivieren Sie „Seite öffnen“, um eine anzuzeigen.',
+    settingsPagesOpen: '{{visible}} / {{total}} Seiten offen',
     publicPage: 'Für alle',
     searchPages: 'Seiten suchen',
     onlyChecked: 'Nur ausgewählte',

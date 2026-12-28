@@ -1,13 +1,15 @@
+import { ListError, type ListPlaceholderDensity } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { TriangleAlertIcon, XIcon } from 'lucide-react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { isNotificationTarget } from '../../shared/target.js';
-import { useNotificationText } from '../text.js';
+import { useNotificationText, type RequestFailure } from '../text.js';
 import {
   familyIcon,
   useChannelTypeDisplay,
@@ -16,16 +18,24 @@ import {
 import type { NotificationChannelIssue } from './api.js';
 import type { Loaded } from './hooks.js';
 
+/** Whether trying the failed request again can help; a denied or missing one stays so. */
+function retryable(failure: RequestFailure): boolean {
+  return failure === 'failed' || failure === 'network';
+}
+
 /** A load in progress or failed, with a retry where trying again can help. */
 export function LoadState({
   loaded,
   onRetry,
   scope = 'settings',
+  density,
 }: {
   readonly loaded: Exclude<Loaded<unknown>, { state: 'ready' }>;
   readonly onRetry: () => void;
   /** Whose messages explain a failure: System settings' (the default) or the person's own notification settings. */
   readonly scope?: 'settings' | 'preferences';
+  /** `page` (the default) in place of a page's or tab's content, `inline` inside a drawer or card. */
+  readonly density?: ListPlaceholderDensity;
 }): ReactElement {
   const { t } = useNotificationText();
   if (loaded.state === 'loading')
@@ -39,45 +49,41 @@ export function LoadState({
       </div>
     );
   return (
-    <div
-      role='alert'
-      className='flex flex-col items-center gap-3 rounded-lg border px-6 py-10 text-center text-sm'
-    >
-      <TriangleAlertIcon aria-hidden className='size-5 text-destructive' />
-      <p>{t(`${scope}.errors.${loaded.error}`)}</p>
-      {loaded.error === 'failed' || loaded.error === 'network' ? (
-        <Button variant='outline' size='sm' onClick={onRetry}>
-          {t('settings.retryLoad')}
-        </Button>
-      ) : null}
-    </div>
+    <ListError
+      density={density}
+      description={t(`${scope}.errors.${loaded.error}`)}
+      onRetry={retryable(loaded.error) ? onRetry : undefined}
+      retrying={loaded.retrying}
+    />
   );
 }
 
-/** A muted note when there is nothing to list, with an optional action. */
-export function EmptyState({
-  title,
-  children,
-  action,
-  className,
+/** Above rows that stay after loading them again failed. */
+export function RefreshFailure({
+  loaded,
+  onRetry,
 }: {
-  readonly title?: ReactNode;
-  readonly children?: ReactNode;
-  readonly action?: ReactNode;
-  readonly className?: string;
+  readonly loaded: Extract<Loaded<unknown>, { state: 'error' }>;
+  readonly onRetry: () => void;
 }): ReactElement {
+  const { t } = useNotificationText();
   return (
-    <div
-      role='status'
-      className={cn(
-        'flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center text-sm text-muted-foreground',
-        className,
-      )}
-    >
-      {title ? <p className='font-medium text-foreground'>{title}</p> : null}
-      {children ? <p className='max-w-xl'>{children}</p> : null}
-      {action ? <div className='mt-2'>{action}</div> : null}
-    </div>
+    <Alert variant='destructive'>
+      <TriangleAlertIcon />
+      <AlertDescription className='flex flex-wrap items-center gap-2'>
+        <span>{t(`settings.errors.${loaded.error}`)}</span>
+        {retryable(loaded.error) ? (
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={loaded.retrying}
+            onClick={onRetry}
+          >
+            {t('settings.retryLoad')}
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
   );
 }
 

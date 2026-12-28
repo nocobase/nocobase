@@ -12,12 +12,16 @@ import {
   within,
 } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
+import type {
+  NotificationChannelView,
+  NotificationKindListItem,
+} from '../../client/settings/api.js';
 import { DeliveriesTab } from '../../client/settings/deliveries-tab.js';
 import { NotificationSettingsPage } from '../../client/settings/notification-settings-page.js';
 import { TemplateGuide } from '../../client/settings/template-guide.js';
@@ -249,6 +253,7 @@ function renderDeliveries(
   actions: readonly string[],
   calls: Call[],
   entry: Record<string, unknown> = failed,
+  attempts: readonly object[] = [],
 ) {
   return render(
     <DeliveriesTab
@@ -281,7 +286,7 @@ function renderDeliveries(
       if (path === 'notifications/deliveries')
         return { data: [entry], meta: { statusCounts: { failed: 1 } } };
       if (path === 'notifications/deliveries/d1')
-        return { data: { ...entry, attempts: [], retryAudits: [] } };
+        return { data: { ...entry, attempts, retryAudits: [] } };
       if (path === 'notifications/deliveries/d1/retry' && method === 'POST')
         return { data: { ...failed.delivery, status: 'pending' } };
       return new Response(null, { status: 404 });
@@ -330,6 +335,84 @@ describe('delivery retry', () => {
       ).toBe(true),
     );
     expect(within(drawer).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('delivery failure', () => {
+  it('shows the cause in the list, the drawer and the attempts, with how to fix it and where', async () => {
+    const lastError = {
+      message: 'Delivery failed',
+      code: 'EAUTH',
+      category: 'authentication',
+      summary: 'The mail server refused the password',
+      action: 'Check the password of the sender.',
+      link: { text: 'Notification channels', path: '/settings/notifications' },
+    };
+    const entry = { ...failed, delivery: { ...failed.delivery, lastError } };
+    await renderDeliveries(['read'], [], entry, [
+      {
+        id: 'a1',
+        sequence: 1,
+        providerType: 'smtp',
+        status: 'failed',
+        error: lastError,
+        startedAt: '2026-11-20T08:00:00.000Z',
+        completedAt: '2026-11-20T08:00:01.000Z',
+      },
+    ]);
+    const drawer = await screen.findByRole('dialog');
+    const alert = await within(drawer).findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'EAUTHThe mail server refused the passwordHow to fixCheck the password of the sender.Notification channels',
+    );
+    expect(
+      within(alert).getByRole('link', { name: 'Notification channels' }),
+    ).toHaveAttribute('href', '/settings/notifications');
+    // The alert and the attempt in the drawer, and the row of the list behind it.
+    expect(
+      within(drawer).getAllByText(/The mail server refused the password/u),
+    ).toHaveLength(2);
+    expect(
+      within(screen.getByRole('table', { hidden: true })).getByText(
+        /The mail server refused the password/u,
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('delivery failure without steps', () => {
+  it('links the page that fixes it, without a How to fix section, and never another site', async () => {
+    const show = async (path: string) => {
+      const lastError = {
+        message: 'Delivery failed',
+        code: 'EAUTH',
+        summary: 'The mail server refused the password',
+        link: { text: 'Authentication', path },
+      };
+      const { unmount } = await renderDeliveries(['read'], [], {
+        ...failed,
+        delivery: { ...failed.delivery, lastError },
+      });
+      const alert = await within(await screen.findByRole('dialog')).findByRole(
+        'alert',
+      );
+      const found = {
+        text: alert.textContent,
+        links: within(alert)
+          .queryAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      };
+      unmount();
+      return found;
+    };
+    expect(await show('/settings/authentication')).toEqual({
+      text: 'EAUTHThe mail server refused the passwordAuthentication',
+      links: ['/settings/authentication'],
+    });
+    expect(await show('https://evil.test/')).toEqual({
+      text: 'EAUTHThe mail server refused the password',
+      links: [],
+    });
   });
 });
 
@@ -393,10 +476,19 @@ describe('delivery source', () => {
 });
 
 describe('delivery log pages', () => {
-  function Log({ onChanged }: { onChanged: () => void }): ReactElement {
-    const [filter, setFilter] = useState<Record<string, string | undefined>>({
-      pageSize: '10',
-    });
+  function Log({
+    onChanged,
+    initial = { pageSize: '10' },
+    channels = [],
+    kinds = [],
+  }: {
+    onChanged: () => void;
+    initial?: Record<string, string | undefined>;
+    channels?: readonly NotificationChannelView[];
+    kinds?: readonly NotificationKindListItem[];
+  }): ReactElement {
+    const [filter, setFilter] =
+      useState<Record<string, string | undefined>>(initial);
     const [selected, setSelected] = useState<string | null>(null);
     return (
       <DeliveriesTab
@@ -405,8 +497,8 @@ describe('delivery log pages', () => {
         selectedId={selected}
         onSelect={setSelected}
         onChanged={onChanged}
-        channels={[]}
-        kinds={[]}
+        channels={channels}
+        kinds={kinds}
       />
     );
   }
@@ -414,6 +506,184 @@ describe('delivery log pages', () => {
   const row = (id: string, status = 'accepted') => ({
     ...failed,
     delivery: { ...failed.delivery, id, status },
+  });
+
+  it('tells an empty time range, unmatched filters and an empty log apart, keeping the filters', async () => {
+    const { unmount } = await render(
+      <Log onChanged={() => {}} initial={{ q: 'missing' }} />,
+      ({ path }) =>
+        path === 'notifications/deliveries'
+          ? { data: [], meta: { statusCounts: {}, total: 0 } }
+          : permissions(['read']),
+      [],
+    );
+    expect(await screen.findByText(enUS.deliveries.noResults)).toBeVisible();
+    expect(screen.queryByText(/in total|^Page /u)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    // The default time range still applies, so this is not an empty log.
+    expect(await screen.findByText(enUS.deliveries.emptyInRange)).toBeVisible();
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    unmount();
+    await render(
+      <Log onChanged={() => {}} initial={{ range: 'all' }} />,
+      ({ path }) =>
+        path === 'notifications/deliveries'
+          ? { data: [], meta: { statusCounts: {}, total: 0 } }
+          : permissions(['read']),
+      [],
+    );
+    expect(await screen.findByText(enUS.deliveries.emptyTitle)).toBeVisible();
+    expect(screen.getByRole('toolbar')).toBeVisible();
+  });
+
+  describe.each([
+    ['desktop', false],
+    ['phone', true],
+  ])('its %s toolbar', (_width, phone) => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: phone && query === '(max-width: 767px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        onchange: null,
+        dispatchEvent: () => false,
+      }));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const options = {
+      channels: [
+        { name: 'mail', type: 'smtp', channelType: 'email', config: {} },
+      ] as unknown as readonly NotificationChannelView[],
+      kinds: [
+        { id: 'approval.requested', name: 'Approval requested' },
+      ] as unknown as readonly NotificationKindListItem[],
+    };
+
+    async function open(initial: Record<string, string | undefined>) {
+      const calls: Call[] = [];
+      await render(
+        <Log onChanged={() => {}} initial={initial} {...options} />,
+        ({ path }) =>
+          path === 'notifications/deliveries'
+            ? { data: [row('d1')], meta: { statusCounts: {}, total: 40 } }
+            : permissions(['read']),
+        calls,
+      );
+      await screen.findByText('40 in total');
+      return () =>
+        calls.findLast(({ path }) => path === 'notifications/deliveries')
+          ?.query;
+    }
+
+    async function choose(label: string, option: string | RegExp) {
+      const trigger = await screen.findByRole('combobox', { name: label });
+      fireEvent.click(trigger);
+      const item = await screen.findByRole('option', { name: option });
+      // The list accepts a press only from an option the pointer or keyboard is on.
+      fireEvent.pointerMove(item);
+      fireEvent.pointerDown(item, { pointerType: 'mouse' });
+      fireEvent.mouseMove(item);
+      fireEvent.click(item);
+    }
+
+    it('filters by channel, kind and time from the first page', async () => {
+      const query = await open({ page: '2' });
+      expect(query()).toMatchObject({ page: '2' });
+      if (phone)
+        fireEvent.click(
+          screen.getByRole('button', { name: enUS.deliveries.filters }),
+        );
+      await choose(enUS.deliveries.channel, /\(mail\)$/u);
+      await waitFor(() =>
+        expect(query()).toMatchObject({ channel: 'mail', page: '1' }),
+      );
+      await choose(enUS.deliveries.kind, 'Approval requested');
+      await waitFor(() =>
+        expect(query()).toMatchObject({
+          channel: 'mail',
+          kind: 'approval.requested',
+        }),
+      );
+      expect(query()).toHaveProperty('from');
+      await choose(enUS.deliveries.time, enUS.deliveries.ranges.all);
+      await waitFor(() => expect(query()).not.toHaveProperty('from'));
+      await choose(enUS.deliveries.channel, enUS.deliveries.allChannels);
+      await waitFor(() => expect(query()).not.toHaveProperty('channel'));
+    });
+
+    it('filters by outcome and clears every filter at once', async () => {
+      const query = await open({ channel: 'mail', range: '24h', q: 'alice' });
+      expect(screen.getByRole('textbox')).toHaveValue('alice');
+      if (phone) {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: `${enUS.deliveries.filters} (2)`,
+          }),
+        );
+        await choose(enUS.deliveries.outcome, enUS.deliveries.outcomes.failed);
+      } else
+        fireEvent.click(
+          screen.getByRole('tab', { name: enUS.deliveries.outcomes.failed }),
+        );
+      await waitFor(() =>
+        expect(query()).toMatchObject({ status: 'failed', channel: 'mail' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      await waitFor(() => expect(query()).not.toHaveProperty('status'));
+      expect(query()).not.toHaveProperty('channel');
+      expect(query()).not.toHaveProperty('q');
+      expect(screen.getByPlaceholderText(enUS.deliveries.search)).toHaveValue(
+        '',
+      );
+    });
+
+    it('searches on leaving the field and clears the search alone', async () => {
+      const query = await open({ channel: 'mail' });
+      const search = screen.getByRole('textbox');
+      fireEvent.change(search, { target: { value: ' order-5 ' } });
+      expect(query()).not.toHaveProperty('q');
+      fireEvent.blur(search);
+      await waitFor(() => expect(query()).toMatchObject({ q: 'order-5' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      await waitFor(() => expect(query()).not.toHaveProperty('q'));
+      expect(query()).toMatchObject({ channel: 'mail' });
+      expect(search).toHaveValue('');
+    });
+  });
+
+  it('shows only the failure of a first read, and never the rows of other filters', async () => {
+    let failing = true;
+    await render(
+      <Log onChanged={() => {}} />,
+      ({ path }) =>
+        path !== 'notifications/deliveries'
+          ? permissions(['read'])
+          : failing
+            ? new Response(null, { status: 503 })
+            : { data: [row('d1')], meta: { statusCounts: {}, total: 1 } },
+      [],
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      enUS.settings.errors.failed,
+    );
+    expect(screen.queryByText(/in total/u)).toBeNull();
+    expect(screen.queryByText(enUS.deliveries.emptyInRange)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('1 in total')).toBeVisible();
+    failing = true;
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'other' } });
+    fireEvent.submit(search);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('pages by number from the server and retries a failed delivery on the current page', async () => {
@@ -963,6 +1233,84 @@ describe('notification settings page', () => {
     );
   });
 
+  it.each([
+    {
+      name: 'failed',
+      status: 'failed',
+      lastError: {
+        message: 'Delivery failed',
+        code: '19021',
+        category: 'provider',
+        summary: 'The signature check failed',
+        action: 'Copy the signing secret again.',
+      },
+      shown: [
+        '19021',
+        'The signature check failed',
+        'Copy the signing secret again.',
+      ],
+    },
+    {
+      name: 'failed without guidance',
+      status: 'failed',
+      lastError: { message: 'x', code: 'E1', category: 'recipient' },
+      shown: ['E1', 'Recipient was rejected'],
+    },
+    {
+      name: 'retrying',
+      status: 'retrying',
+      lastError: { message: 'x', category: 'rate_limit' },
+      shown: [enUS.channels.testRetrying],
+    },
+    { name: 'pending', status: 'pending', shown: [enUS.channels.testPending] },
+    { name: 'accepted', status: 'accepted', shown: ['n1'] },
+  ])(
+    'tells how a test went when it is $name, and opens its delivery',
+    async ({ status, lastError, shown }) => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage'], [channel({})], calls, {
+        answer: ({ path }) =>
+          path === 'notifications/channels/mail/test'
+            ? {
+                data: {
+                  notificationId: 'n1',
+                  status: status === 'accepted' ? 'completed' : status,
+                  delivery: { id: 'd1', status, lastError },
+                },
+              }
+            : undefined,
+      });
+      fireEvent.click(
+        within(await openMenu('mail')).getByRole('menuitem', { name: 'Test' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Send test' }),
+      );
+      const show = await within(dialog).findByRole('button', {
+        name: 'View delivery details',
+      });
+      for (const text of shown) expect(dialog).toHaveTextContent(text);
+      // Red only once it failed for certain, as in the delivery's details.
+      if (lastError)
+        expect(
+          within(dialog)
+            .getByRole('alert')
+            .classList.contains('border-destructive/30'),
+        ).toBe(status === 'failed');
+      const sent = enUS.channels.testSent.split('{{')[0]!;
+      if (status === 'accepted') expect(dialog).toHaveTextContent(sent);
+      else expect(dialog).not.toHaveTextContent(sent);
+      fireEvent.click(show);
+      await waitFor(() =>
+        expect(calls).toContainEqual({
+          method: 'GET',
+          path: 'notifications/deliveries/d1',
+        }),
+      );
+    },
+  );
+
   it('links an issue to the runtime setting that fixes it and focuses that setting', async () => {
     // jsdom lays nothing out, so it has no scrolling.
     Element.prototype.scrollIntoView = vi.fn();
@@ -1091,6 +1439,57 @@ describe('notification settings page', () => {
     fireEvent.click(refresh);
     await waitFor(() => expect(pending).toHaveLength(2));
     expect(refresh).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('hides the filters without a channel, and offers to clear them when none matches', async () => {
+    const { unmount } = await renderSettings(['read'], [], []);
+    expect(await screen.findByText(enUS.channels.emptyTitle)).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText(/in total/u)).toBeNull();
+    unmount();
+    await renderSettings(['read'], [channel({})], []);
+    await rowOf('mail');
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText(enUS.channels.noMatches)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await rowOf('mail');
+    await waitFor(() => expect(search).toHaveFocus());
+  });
+
+  it('keeps the reason of a failed first read during a retry, without a create button', async () => {
+    const pending: ((response: Response) => void)[] = [];
+    let reads = 0;
+    await renderSettings(['read', 'manage', 'configure'], [channel({})], [], {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      answer: ({ method, path }) => {
+        if (method !== 'GET' || path !== 'notifications/channels')
+          return undefined;
+        reads += 1;
+        if (reads === 1) return new Response(null, { status: 503 });
+        return reads === 2
+          ? new Promise<Response>((resolve) => pending.push(resolve))
+          : undefined;
+      },
+    });
+    expect(await screen.findByText(enUS.settings.errors.failed)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add channel' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(screen.getByText(enUS.settings.errors.failed)).toBeVisible();
+    pending[0]!(new Response(null, { status: 503 }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await rowOf('mail');
+    expect(screen.getByRole('button', { name: 'Add channel' })).toBeVisible();
   });
 
   it('keeps Refresh busy until the delivery log opened after another tab arrives', async () => {

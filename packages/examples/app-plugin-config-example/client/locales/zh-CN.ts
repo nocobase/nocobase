@@ -1,0 +1,92 @@
+import type { ConfigExampleResource } from './en-US.js';
+
+const zhCN: ConfigExampleResource = {
+  navigation: {
+    title: '配置示例',
+    description: '零模板前后端配置扩展示例',
+  },
+  access: {
+    resourceTitle: '示例配置',
+    resourceDescription: '管理示例分页大小、服务端密钥和命名提供者。',
+    actions: {
+      read: '查看示例配置',
+      manage: '管理示例配置',
+    },
+  },
+  page: {
+    title: '配置示例',
+    subtitle:
+      '演示零模板插件配置、在线热更新、密文存储、命名提供者与客户端格式化钩子。',
+    loading: '正在加载配置…',
+    loadError: '无法加载配置。',
+    refresh: '刷新',
+    storeBadge: '配置存储：{{name}}',
+    storeDisabledNotice:
+      '运行时配置存储已关闭（{{name}}）。请改为编辑 config.yml 或环境变量。',
+    tabs: {
+      basic: '基础设置',
+      providers: '命名提供者',
+    },
+  },
+  server: {
+    title: '服务端配置',
+    revision: '版本 {{rev}}',
+    timeoutLabel: '请求超时时间（毫秒）',
+    restartRequired: '修改需重启',
+    enabledLabel: '启用示例功能',
+    publicLive: '公开且热更新',
+    pageSizeLabel: '每页条数（1 到 100）',
+    apiSecretLabel: '接口密钥',
+    serverSecret: '服务端密文',
+    apiSecretRedacted: '已配置（[redacted]），输入新密钥以轮换',
+    apiSecretPlaceholder: '输入接口密钥',
+    reset: '重置',
+    defaultProviderLabel: '默认提供者',
+    defaultProviderNone: '无（内置内存模式）',
+    save: '保存设置',
+    saving: '保存中…',
+    sourceBadge: '来源：{{source}}',
+  },
+  client: {
+    title: '客户端配置',
+    customFormatter: '已启用自定义格式',
+    defaultFormatter: '默认格式',
+    publicSection: '服务端公开配置',
+    clientSection: '客户端配置项',
+    queryLabel: '预览查询',
+    previewButton: '预览',
+    running: '执行中…',
+    minLengthError: '请至少输入 {{count}} 个字符。',
+    resultSummary: '提供者：{{provider}}，匹配 {{total}} 条，展示 {{shown}} 条',
+  },
+  providers: {
+    title: '命名提供者',
+    activeCount: '可用：{{count}}',
+    empty: '暂未配置提供者。',
+    secretBadge: '已设密钥',
+    delete: '删除',
+    nameLabel: '提供者名称',
+    typeLabel: '提供者类型',
+    prefixLabel: '键前缀',
+    endpointLabel: '接口地址',
+    apiKeyLabel: 'API 密钥（可选）',
+    enabledLabel: '启用',
+    saveProvider: '保存提供者',
+  },
+  toasts: {
+    saved: '设置已保存',
+    savedDescription: '已立即生效（{{mode}}）。',
+    secretCleared: '已清空接口密钥',
+    invalidPageSize: '每页条数必须是 1 到 100 之间的整数。',
+    missingProviderName: '请先输入提供者名称。',
+    providerSaved: '已保存提供者“{{name}}”',
+    providerDeleted: '已删除提供者“{{name}}”',
+    saveFailed: '保存设置失败。',
+    clearFailed: '清空密钥失败。',
+    providerSaveFailed: '保存提供者“{{name}}”失败。',
+    providerDeleteFailed: '删除提供者“{{name}}”失败。',
+    previewFailed: '执行预览失败。',
+  },
+};
+
+export default zhCN;

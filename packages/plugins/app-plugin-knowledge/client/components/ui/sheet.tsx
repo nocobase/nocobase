@@ -1,4 +1,8 @@
-import { useOverlayBackDismiss } from '@nocobase/app-client';
+import {
+  OverlayActionsContext,
+  useOverlayBackDismiss,
+  useSwipeDismiss,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
 import type { ReactElement } from 'react';
@@ -14,7 +18,11 @@ function Sheet({
   ...props
 }: SheetPrimitive.Root.Props & { backDismiss?: boolean }): ReactElement {
   const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
-  return <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />;
+  return (
+    <OverlayActionsContext value={dismiss.actionsRef}>
+      <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />
+    </OverlayActionsContext>
+  );
 }
 
 function SheetTrigger({
@@ -52,16 +60,19 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }): ReactElement {
   const { t } = useTranslation(ACCESS_NAMESPACE);
+  const swipeRef = useSwipeDismiss({ side, ref });
   return (
     <SheetPortal>
       <SheetOverlay forceRender />
       <SheetPrimitive.Popup
+        ref={swipeRef}
         data-slot='sheet-content'
         data-side={side}
         className={cn(

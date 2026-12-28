@@ -11,7 +11,7 @@ import {
 
 /**
  * The head of a signature, template or label list: its title, how many there are, a search field narrowing the list by
- * what was typed, and the button that starts a new one.
+ * what was typed, and the button that starts a new one. A list with nothing in it leaves the search field out.
  */
 export function MailManagementListHeader({
   title,
@@ -25,7 +25,8 @@ export function MailManagementListHeader({
   clearSearchLabel,
 }: {
   readonly title: string;
-  readonly count: number;
+  /** Left out until the list has been read. */
+  readonly count?: number;
   readonly newLabel: string;
   readonly onNew: () => void;
   readonly newDisabled?: boolean;
@@ -34,14 +35,39 @@ export function MailManagementListHeader({
   readonly searchLabel: string;
   readonly clearSearchLabel: string;
 }): ReactElement {
-  return (
-    <div className='flex shrink-0 flex-col gap-3 p-3'>
-      <h2 className='flex min-w-0 items-baseline gap-2 px-1 text-sm font-semibold'>
-        <span className='truncate'>{title}</span>
+  const heading = (
+    <h2 className='flex min-w-0 flex-1 items-baseline gap-2 px-1 text-sm font-semibold'>
+      <span className='truncate'>{title}</span>
+      {count === undefined ? null : (
         <span className='text-xs font-normal tabular-nums text-muted-foreground'>
           {count}
         </span>
-      </h2>
+      )}
+    </h2>
+  );
+  const newButton = (
+    <Button
+      aria-label={newLabel}
+      disabled={newDisabled}
+      onClick={onNew}
+      size='icon-sm'
+      title={newLabel}
+      type='button'
+      variant='outline'
+    >
+      <Plus aria-hidden='true' />
+    </Button>
+  );
+  if (count === 0)
+    return (
+      <div className='flex shrink-0 items-center gap-2 p-3'>
+        {heading}
+        {newButton}
+      </div>
+    );
+  return (
+    <div className='flex shrink-0 flex-col gap-3 p-3'>
+      {heading}
       <div className='flex items-center gap-2'>
         <InputGroup className='min-w-0 flex-1'>
           <InputGroupAddon>
@@ -65,17 +91,7 @@ export function MailManagementListHeader({
             </InputGroupAddon>
           ) : null}
         </InputGroup>
-        <Button
-          aria-label={newLabel}
-          disabled={newDisabled}
-          onClick={onNew}
-          size='icon-sm'
-          title={newLabel}
-          type='button'
-          variant='outline'
-        >
-          <Plus aria-hidden='true' />
-        </Button>
+        {newButton}
       </div>
     </div>
   );

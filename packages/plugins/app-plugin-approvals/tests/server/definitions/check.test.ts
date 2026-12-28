@@ -1,5 +1,6 @@
 // flow-json.md section 6: check.schema, check.semantic, check.example; env.md section 9: env.flowjson.
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { withStoredPeople } from '../../../server/definitions/env.js';
 import { hasErrors } from '../../../shared/definition/problems.js';
@@ -617,6 +618,64 @@ describe('check.semantic', () => {
     expect(hasErrors(problems)).toBe(false);
   });
 
+  it('9: checks a users field that picks people, and refuses legacy or misplaced selections', () => {
+    const extensions = exampleChecks();
+    const { runtime } = extensions[0];
+    runtime.userRelationScopes.add('formUsers');
+    runtime.assignees.set('formUsers', {
+      key: 'formUsers',
+      params: z.object({ field: z.string() }),
+      resolve: () => {
+        throw new Error('unused');
+      },
+    });
+    runtime.assignees.set('off', {
+      key: 'off',
+      params: z.undefined(),
+      resolve: () => {
+        throw new Error('unused');
+      },
+      unavailable: () => ({ code: 'FEATURE_UNAVAILABLE', message: 'Off.' }),
+    });
+    const model = baseFiles()['model.json'] as { fields: object[] };
+    const problems = check(
+      {
+        'model.json': {
+          fields: [
+            ...model.fields,
+            { name: 'reviewer', type: 'belongsTo', target: 'users' },
+          ],
+        },
+        'flow.json': changedFlow((f) => {
+          f.settings.onEmpty = 'fail';
+          f.start.initiators = [{ type: 'off' }, { type: 'env', params: {} }];
+          f.nodes[0].assignee = [
+            { type: 'formUsers', params: { field: 'reviewer' } },
+            { type: 'applicant' },
+            { type: 'off' },
+          ];
+          f.nodes[2].assignee = { type: 'formUsers', params: {} };
+        }),
+      },
+      { ...proCheckContext, extensions },
+    );
+    expect(
+      problems.map(({ level, code, check: number, path }) =>
+        [level, code, number, path].filter(Boolean).join(' '),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "error SCHEMA /start/initiators/0/type",
+        "warning OPTIONAL_ASSIGNEE_FIELD 31 /nodes/0/assignee/0/params/field",
+        "warning UNRESTRICTED_USER_FIELD 32 /nodes/0/assignee/0/params/field",
+        "error SCHEMA /nodes/0/assignee/1",
+        "error FEATURE_UNAVAILABLE /nodes/0/assignee/2",
+        "error SCHEMA /nodes/2/assignee/params/field",
+        "warning ENV_UNUSED 24 /nodes/fin/users",
+      ]
+    `);
+  });
+
   it('10: the first assignee node cannot return to an earlier one', () => {
     const problem = one({
       'flow.json': changedFlow((f) => {
@@ -933,6 +992,71 @@ describe('check.semantic', () => {
       { level: 'warning', code: 'ENV_UNUSED', path: '/nodes/mgr/users' },
       { level: 'warning', code: 'ENV_UNUSED', path: '/nodes/gone' },
     ]);
+  });
+
+  it('23, 24: user scopes are reported when nothing uses them or a selection lacks them', () => {
+    const scoped = {
+      'flow.json': changedFlow((f) => {
+        f.start.initiators = [{ type: 'envScope' }];
+        f.nodes[0].assignee = { type: 'envScope' };
+      }),
+    };
+    const list = (problems: ReturnType<typeof check>) =>
+      problems.map(({ code, check: number, path, params }) =>
+        [code, number, path, params?.node, params?.field]
+          .filter(Boolean)
+          .join(' '),
+      );
+    const role = [{ type: 'role', params: { scope: 'app', roles: ['gm'] } }];
+    const env = baseFiles()['env.json'] as object;
+    expect(list(check(scoped))).toMatchInlineSnapshot(`
+      [
+        "ENV_UNUSED 24 /start/users start users",
+        "ENV_MISSING 23 start scope",
+        "ENV_MISSING 23 mgr scope",
+      ]
+    `);
+    expect(
+      list(
+        check({
+          ...scoped,
+          'env.json': {
+            ...env,
+            scopes: { start: role, mgr: role, fin: role, gone: role, it: [] },
+          },
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "ENV_UNUSED 24 /scopes/fin fin scope",
+        "ENV_UNUSED 24 /scopes/gone gone scope",
+        "ENV_UNUSED 24 /start/users start users",
+      ]
+    `);
+  });
+
+  it('checks the stored values instead of the file, without asking for what they lack', () => {
+    const storedEnv = {
+      nodes: { fin: { users: [] }, g1: { users: ['1'] }, gone: { users: [] } },
+    };
+    expect(
+      check({}, { ...proCheckContext, storedEnv }).map(
+        ({ level, code, path }) => ({ level, code, path }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "code": "ENV_UNUSED",
+          "level": "warning",
+          "path": "/nodes/g1/users",
+        },
+        {
+          "code": "ENV_UNUSED",
+          "level": "warning",
+          "path": "/nodes/gone",
+        },
+      ]
+    `);
   });
 });
 

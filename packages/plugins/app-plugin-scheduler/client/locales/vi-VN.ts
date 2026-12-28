@@ -8,7 +8,7 @@ const viVN: SchedulerResource = {
     title: 'Lịch chạy',
     description:
       'Theo dõi và điều khiển các tác vụ nghiệp vụ và tác vụ bảo trì hệ thống đã đăng ký với @nocobase/jobs.',
-    loadFailed: 'Không tải được lịch chạy.',
+    loadFailed: 'Không tải được lịch chạy',
     loading: 'Đang tải…',
     retry: 'Thử lại',
     reset: 'Đặt lại',
@@ -70,7 +70,7 @@ const viVN: SchedulerResource = {
       last: 'Lần chạy trước',
       actions: 'Thao tác',
     },
-    noMatch: 'Không có tác vụ nào khớp bộ lọc.',
+    noMatch: 'Không có tác vụ nào khớp bộ lọc',
     neverRan: 'Chưa từng chạy',
     readOnly: {
       active: 'Chỉ đọc · Đã bật',
@@ -132,7 +132,7 @@ const viVN: SchedulerResource = {
   },
   detail: {
     back: 'Quay lại danh sách tác vụ',
-    notFound: 'Không tải được tác vụ này.',
+    notFound: 'Không tải được tác vụ này',
     readOnly: 'Chỉ đọc',
     running: 'Đang chạy',
     inactive:
@@ -159,7 +159,6 @@ const viVN: SchedulerResource = {
     runs: 'Các lần chạy của tác vụ này',
     runsHint:
       'Mở một lần chạy để xem dòng thời gian và bản tóm tắt đã ẩn dữ liệu nhạy cảm.',
-    noRuns: 'Không có lần chạy nào khớp bộ lọc.',
   },
   runs: {
     task: 'Tác vụ',
@@ -187,9 +186,15 @@ const viVN: SchedulerResource = {
     },
     details: 'Chi tiết',
     detailsOf: 'Chi tiết lần chạy {{title}} lúc {{time}}',
-    noRuns: 'Không có lần chạy nào khớp bộ lọc.',
+    noRuns: 'Không có lần chạy nào khớp bộ lọc',
     kept_one: 'Lịch sử được giữ {{count}} ngày',
     kept_other: 'Lịch sử được giữ {{count}} ngày',
+    loadFailed: 'Không thể tải các lần chạy',
+    empty: 'Chưa có lần chạy nào',
+    emptyHint: 'Mỗi lần chạy sẽ hiển thị tại đây cùng kết quả.',
+    emptyInRange: 'Không có lần chạy nào trong khoảng thời gian này',
+    emptyInRangeHint:
+      'Chọn khoảng thời gian dài hơn để xem các lần chạy trước đó.',
   },
   trigger: {
     scheduled: 'Theo lịch',

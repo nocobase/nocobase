@@ -57,6 +57,11 @@ export interface UsersList<TUser extends ManagedUser = ManagedUser> {
   readonly options: UsersOptions | undefined;
   /** The list's read of `GET /users/options`; pass it to the forms as `<Outlet context={{ reload, options }} />`. */
   readonly optionsRequest: UserOptionsRequest;
+  /**
+   * Whether the list has been read, so the page's own ways to add a user belong in its header: false during the first
+   * load, after that load failed and when the viewer may not read the list.
+   */
+  readonly loaded: boolean;
   /** Whether the New user button belongs on the page: the viewer may create users and assign roles, and the list loaded. */
   readonly canCreate: boolean;
   /** The checked in-application page the viewer came from (`?returnTo=`), for a Back link. */
@@ -92,6 +97,8 @@ export interface UsersListTable extends TableUrlState {
   readonly total: number | undefined;
   readonly rowCount: number;
   readonly listState: ListState;
+  /** Why the current query could not be read, when `listState` is a failure. */
+  readonly loadError: unknown;
   readonly loading: boolean;
   /** Changes whenever the request does, so the table shows a new query's loading state. */
   readonly loadingIdentity: string;
@@ -294,6 +301,8 @@ export function useUsersList<
   });
   const clearFilters = () => {
     setQuery('');
+    // The button that cleared the filters leaves with them.
+    requestAnimationFrame(() => searchRef.current?.focus());
     setParams(
       (old) => {
         const next = new URLSearchParams(old);
@@ -340,6 +349,11 @@ export function useUsersList<
     roleNames,
     options: options.data?.data,
     optionsRequest,
+    loaded:
+      request.data !== undefined &&
+      listState !== 'failed' &&
+      listState !== 'forbidden' &&
+      listState !== 'unauthenticated',
     canCreate:
       canCreate &&
       canAssign &&
@@ -365,6 +379,7 @@ export function useUsersList<
           : undefined,
       rowCount: request.data?.meta.total ?? 0,
       listState,
+      loadError: tableState.error ?? request.error,
       loading: active && request.loading,
       loadingIdentity: requestPath,
       filtered,

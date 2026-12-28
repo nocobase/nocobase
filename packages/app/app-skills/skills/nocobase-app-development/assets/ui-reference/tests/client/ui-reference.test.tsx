@@ -253,6 +253,7 @@ it('lists projects with field-name headers, "—" for empty values, right-aligne
 it('shows the list states through ListFeedback: empty, no results with Clear filters, and a failed read with Retry', async () => {
   const user = userEvent.setup();
   let fail = true;
+  let deleted = false;
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
@@ -262,12 +263,12 @@ it('shows the list states through ListFeedback: empty, no results with Clear fil
           { error: { status: 'INTERNAL', reason: 'DOWN', message: 'Down' } },
           { status: 500 },
         );
-      const data = query?.q ? [] : [];
-      return { data, meta: { total: 0 } };
+      const data = query?.q || deleted ? [] : projects.slice(0, 2);
+      return { data, meta: { total: data.length } };
     }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    systemEnUS.listFeedback.failed,
+    'Unable to load data',
   );
   expect(
     screen.queryByRole('button', { name: copy.create }),
@@ -276,20 +277,21 @@ it('shows the list states through ListFeedback: empty, no results with Clear fil
   await user.click(
     screen.getByRole('button', { name: systemEnUS.listFeedback.retry }),
   );
-  // An empty dataset: the business line, and Create only in the header.
-  expect(await screen.findByText(copy.empty)).toBeVisible();
-  expect(screen.getAllByRole('button', { name: copy.create })).toHaveLength(1);
+  expect(await screen.findByRole('table')).toBeVisible();
   await user.type(
     screen.getByRole('searchbox', { name: copy.searchPlaceholder }),
     'zzz{Enter}',
   );
-  expect(
-    await screen.findByText(systemEnUS.listFeedback.noResults),
-  ).toBeVisible();
+  expect(await screen.findByText('No matching results')).toBeVisible();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  deleted = true;
   await user.click(
     screen.getAllByRole('button', { name: systemEnUS.listFeedback.clear })[0]!,
   );
+  // An empty dataset: the business line, nothing to search, and Create only in the header.
   expect(await screen.findByText(copy.empty)).toBeVisible();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: copy.create })).toHaveLength(1);
 });
 
 it('keeps the table on a phone, with search and the Filters sheet on one row, header sort and row actions by tap', async () => {

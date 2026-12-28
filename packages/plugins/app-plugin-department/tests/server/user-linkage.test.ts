@@ -1,3 +1,8 @@
+import {
+  checkDirectory,
+  departmentOperations as ops,
+  readDirectory,
+} from '../../server/directory-operations/index.js';
 import { randomUUID } from 'node:crypto';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -116,6 +121,15 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     (await call('/members?departmentId=' + a + '&includeDescendants=true'))
       .data[0].assignments,
   ).toHaveLength(1);
+  // Members match by name or username, inside the filters around it, and an empty text matches everyone.
+  const found = async (query: string) =>
+    (await call('/members?' + query)).data.map(
+      (row: { user: { id: string } }) => row.user.id,
+    );
+  expect(await found('search=embe')).toEqual([id]);
+  expect(await found('search=embe&assignment=unassigned')).toEqual([]);
+  expect(await found(`search=owner&departmentId=${b}`)).toEqual([]);
+  expect(await found('search=')).toEqual(await found(''));
   expect((await call('/users/' + id)).data.assignments[0].departmentId).toBe(c);
   await call('/' + a, 'PATCH', { parentId: c }, 400);
   await call('', 'POST', { name: 'Bad/Path', parentId: null }, 400);
@@ -185,7 +199,7 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     members: { expected, default: { departmentId: b }, groups: [] },
     records: { mode: 'transfer', departmentId: b },
   };
-  await call(
+  const stale = await call(
     '/' + c + '/remove',
     'POST',
     {
@@ -197,6 +211,7 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     },
     409,
   );
+  expect(JSON.stringify(stale)).toContain('MEMBERS_CHANGED');
   await call('/' + c + '/remove', 'POST', transfer, 204);
   expect(await getPrimary()).toBe(b);
   const removal = changes.at(-1)!;
@@ -451,4 +466,370 @@ test('keeps each assignment start day through a directory draft', async ({
     .where('userId', '=', other.user.id)
     .executeTakeFirstOrThrow<{ startedAt: Date | string }>();
   expect(startDay(newcomer.startedAt)).toBe(startDay(new Date()));
+});
+
+test('commits child and parent removals with new assignments, record recipients and reusable title names', async ({
+  testApp,
+}) => {
+  const container = testApp.application.container;
+  const ext = container.resolve(departmentExtensionsToken);
+  const {
+    user: { id: userId },
+  } = await account(testApp, 'Directory member');
+  const [parent, child, first, second, a, b, c, replacement] = Array.from(
+    { length: 8 },
+    () => randomUUID(),
+  ) as string[];
+  const read = () => readDirectory(container, testApp.connection);
+  const archive = { mode: 'archive' } as const;
+  await ext.mutate(userId, async (d) => {
+    ops.createDepartment(d, parent, { name: 'Parent', parentId: null });
+    ops.createDepartment(d, child, { name: 'Child', parentId: parent });
+    for (const [id, name] of [
+      [a, 'Alpha'],
+      [b, 'Beta'],
+      [c, 'Gamma'],
+    ] as const)
+      ops.createJobTitle(d, id, { name });
+    ops.addMembers(d, child, {
+      members: [{ userId, jobTitleId: a, isLeader: false }],
+    });
+  });
+  const before = await read();
+  await ext.mutate(userId, async (d) => {
+    for (const id of [first, second]) {
+      ops.createDepartment(d, id, { name: id, parentId: null });
+      ops.addMembers(d, id, {
+        members: [{ userId, jobTitleId: null, isLeader: false }],
+      });
+    }
+    const remove = {
+      members: new Map([[userId, 'leave' as const]]),
+      records: { mode: 'transfer' as const, departmentId: first },
+    };
+    expect(() => ext.removeDepartment(d, parent, remove)).toThrow(
+      'department has children',
+    );
+    expect(() =>
+      ext.removeDepartment(d, child, { members: new Map(), records: archive }),
+    ).toThrow('member disposition required');
+    ext.removeDepartment(d, child, remove);
+    ext.removeDepartment(d, parent, { members: new Map(), records: archive });
+    ops.updateJobTitle(d, a, { name: 'Beta' });
+    ops.updateJobTitle(d, b, { name: 'Alpha' });
+    await ops.deleteJobTitle(d, c, () => false);
+    ops.createJobTitle(d, replacement, { name: 'Gamma' });
+    expect(checkDirectory(before, d)).toEqual([]);
+  });
+  const after = await read();
+  expect(after.departments.has(child)).toBe(false);
+  expect(after.departments.has(parent)).toBe(false);
+  expect(
+    after.assignments.get(userId)?.find((r) => r.isPrimary)?.departmentId,
+  ).toBe(first);
+  expect(
+    [a, b, c, replacement].map((id) => after.jobTitles.get(id)?.name),
+  ).toEqual(['Beta', 'Alpha', undefined, 'Gamma']);
+  await expect(
+    ext.mutate(userId, async (d) => {
+      ops.removeDepartment(d, first, {
+        members: new Map([[userId, 'leave']]),
+        records: { mode: 'transfer', departmentId: second },
+      });
+      ops.removeDepartment(d, second, {
+        members: new Map([[userId, 'leave']]),
+        records: archive,
+      });
+      ops.updateJobTitle(d, a, { name: 'Alpha' });
+      expect(checkDirectory(after, d).map((p) => p.reason)).toEqual([
+        'REFERENCED_RESOURCE_NOT_FOUND',
+        'JOB_TITLE_NAME_TAKEN',
+      ]);
+    }),
+  ).rejects.toThrow('referenced resource not found');
+  expect((await read()).departments.has(first)).toBe(true);
+});
+
+test('saves distinct names, parents and dispositions across batches in one transaction', async ({
+  testApp,
+}) => {
+  const db = testApp.connection,
+    container = testApp.application.container;
+  const ext = container.resolve(departmentExtensionsToken);
+  const actor = (await account(testApp, 'Directory editor')).user.id;
+  const ids = Array.from({ length: 201 }, () => randomUUID());
+  const parent = randomUUID();
+  await ext.mutate(actor, async (d) => {
+    for (const id of [parent, ...ids])
+      ops.createDepartment(d, id, { name: id, parentId: null });
+  });
+  const save = () =>
+    ext.mutate(actor, async (d) => {
+      for (const [i, id] of ids.entries()) {
+        if (i < 101)
+          ops.updateDepartment(d, id, {
+            name: "Team ' " + i,
+            parentId: i % 2 ? parent : null,
+          });
+        else
+          ext.removeDepartment(d, id, {
+            members: new Map(),
+            records:
+              i % 2
+                ? { mode: 'archive' }
+                : { mode: 'transfer', departmentId: parent },
+          });
+      }
+    });
+  const release = ext.changeListeners.add(async () => {
+    throw new Error('reject directory write');
+  });
+  try {
+    await expect(save()).rejects.toThrow('reject directory write');
+    const before = await readDirectory(container, db);
+    for (const id of ids) expect(before.departments.get(id)?.name).toBe(id);
+  } finally {
+    release();
+  }
+  await save();
+  const rows = await db
+    .repository('departments')
+    .findMany({ filter: (f) => f.string('id').in(ids) });
+  const saved = new Map(rows.map((row) => [row.id, row]));
+  for (const [i, id] of ids.entries()) {
+    if (i < 101)
+      expect(saved.get(id)).toMatchObject({
+        name: "Team ' " + i,
+        parentId: i % 2 ? parent : null,
+        deletedAt: null,
+      });
+    else
+      expect(saved.get(id)).toMatchObject({
+        deletedById: actor,
+        recordsDisposition: i % 2 ? 'archive' : 'transfer',
+        recordsTransferredToId: i % 2 ? null : parent,
+      });
+  }
+  expect(
+    new Set(
+      ids
+        .slice(0, 101)
+        .filter((_, i) => i % 2)
+        .map((id) => saved.get(id)?.sort),
+    ).size,
+  ).toBe(50);
+});
+
+test('updates mixed titles across batches without replacing assignments or resetting their starts', async ({
+  testApp,
+}) => {
+  const db = testApp.connection;
+  const ext = testApp.application.container.resolve(departmentExtensionsToken);
+  const user = (await account(testApp, 'Multiple positions')).user.id;
+  const title = randomUUID();
+  const ids = Array.from({ length: 337 }, () => randomUUID());
+  await ext.mutate(user, async (d) => {
+    ops.createJobTitle(d, title, { name: 'Batch editor' });
+    for (const id of ids)
+      ops.createDepartment(d, id, { name: id, parentId: null });
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 0,
+        isLeader: false,
+        jobTitleId: i % 2 ? null : title,
+        startedAt: '2025-01-01',
+      })),
+    );
+  });
+  const read = () =>
+    db
+      .repository('departmentAssignments')
+      .findMany({ filter: { userId: user } });
+  const before = new Map((await read()).map((r) => [r.departmentId, r.id]));
+  await ext.mutate(user, async (d) => {
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 336,
+        isLeader: false,
+        jobTitleId: i % 2 ? title : null,
+        ...(i === 1 && { startedAt: '2025-01-03' }),
+      })),
+    );
+  });
+  const rows = await read();
+  expect(rows).toHaveLength(ids.length);
+  const saved = new Map(rows.map((r) => [r.departmentId, r]));
+  for (const [i, id] of ids.entries()) {
+    const row = saved.get(id)!;
+    expect(row).toMatchObject({
+      id: before.get(id),
+      jobTitleId: i % 2 ? title : null,
+      isPrimary: i === 336,
+      endedAt: null,
+    });
+    expect(startDay(row.startedAt as string)).toBe(
+      i === 1 ? '2025-01-03' : '2025-01-01',
+    );
+  }
+  expect(
+    await db.repository('user').findOne({ filter: { id: user } }),
+  ).toMatchObject({ departmentId: ids[336] });
+});
+
+test('sorts every member and job title before paging, and keeps the default order without orderBy', async ({
+  testApp,
+}) => {
+  const admin = await account(testApp, 'Sorting owner', ['read', 'manage']);
+  const db = testApp.connection;
+  const now = new Date();
+  const stamps = { createdAt: now, updatedAt: now };
+  const letters = [...'ABCDEFGHIJ'];
+  const create = async (name: string, parentId: string | null) => {
+    const response = await admin.fetch(
+      '/departments',
+      json('POST', { name, parentId }),
+    );
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { id: string } }).data.id;
+  };
+  const one = await create('Sorted', null);
+  const two = await create('Sorted below', one);
+  // Twelve people and twelve job titles, so ten rows a page leaves two for the second. Ten of the titles nobody holds, two of them named in Chinese.
+  const people = ['张三', '陈一', ...letters];
+  const unheld = ['张师傅', '陈师傅', ...letters.slice(0, 8)];
+  await db.query
+    .insertInto('user')
+    .values(
+      people.map((name, index) => ({
+        id: `sort-${index}`,
+        name,
+        username: `sort-${index}`,
+        email: `sort-${index}@example.test`,
+        emailVerified: false,
+        kind: 'person',
+        departmentId: index < 3 ? one : two,
+        ...stamps,
+      })),
+    )
+    .execute();
+  await db.query
+    .insertInto('departmentJobTitles')
+    .values(
+      ['Y three holders', 'X two departments', ...unheld].map(
+        (name, index) => ({
+          id: `title-${index}`,
+          name: `Sorted ${name}`,
+          enabled: true,
+          ...stamps,
+        }),
+      ),
+    )
+    .execute();
+  const assignment = (
+    person: number,
+    departmentId: string,
+    jobTitleId: string | null,
+    isPrimary = true,
+  ) => ({
+    id: `sort-${person}-${isPrimary}`,
+    userId: `sort-${person}`,
+    departmentId,
+    isPrimary,
+    isLeader: false,
+    jobTitleId,
+    startedAt: now,
+    endedAt: null,
+    ...stamps,
+  });
+  await db.query
+    .insertInto('departmentAssignments')
+    .values([
+      // Three people in one department hold the first title; one person in both holds the second.
+      ...[0, 1, 2].map((person) => assignment(person, one, 'title-0')),
+      assignment(3, two, 'title-1'),
+      assignment(3, one, 'title-1', false),
+      ...[4, 5, 6, 7, 8, 9, 10, 11].map((person) =>
+        assignment(person, two, null),
+      ),
+    ])
+    .execute();
+
+  /** The names of both pages of ten, read by a Chinese reader. */
+  const names = async (path: 'members' | 'job-titles', orderBy?: string) => {
+    const pages: string[][] = [];
+    for (const page of [1, 2]) {
+      const query = new URLSearchParams({ page: String(page), pageSize: '10' });
+      if (path === 'members') {
+        query.set('departmentId', one);
+        query.set('includeDescendants', 'true');
+      } else query.set('search', 'Sorted ');
+      if (orderBy) query.set('orderBy', orderBy);
+      const response = await admin.fetch(`/departments/${path}?${query}`, {
+        headers: { 'accept-language': 'zh-CN' },
+      });
+      expect(response.status).toBe(200);
+      const { data, meta } = (await response.json()) as {
+        data: { name?: string; user?: { name: string } }[];
+        meta: { total: number };
+      };
+      pages.push(
+        data.map((row) => (row.user?.name ?? row.name)!.replace('Sorted ', '')),
+      );
+      expect(meta.total).toBe(12);
+    }
+    return pages.flat();
+  };
+
+  // Chinese names follow the reader's pinyin order.
+  const byName = [...people].sort(new Intl.Collator('zh-CN').compare);
+  expect(byName.indexOf('陈一')).toBeLessThan(byName.indexOf('张三'));
+  expect(await names('members', 'name')).toEqual(byName);
+  expect(await names('members', 'name desc')).toEqual([...byName].reverse());
+  // Without the parameter, by primary department path and then name.
+  const byDepartment = await names('members');
+  expect(byDepartment.slice(0, 3).sort()).toEqual(['A', '张三', '陈一'].sort());
+  expect(byDepartment.slice(3)).toEqual(letters.slice(1));
+
+  const { compare } = new Intl.Collator('zh-CN');
+  const held = ['Y three holders', 'X two departments'];
+  const byTitle = [...held, ...unheld].sort(compare);
+  expect((await names('job-titles')).sort()).toEqual([...byTitle].sort());
+  expect(await names('job-titles', 'name')).toEqual(byTitle);
+  expect(await names('job-titles', 'name desc')).toEqual(
+    [...byTitle].reverse(),
+  );
+  // Titles with equal counts are by name in the reader's language, ascending in both directions.
+  const tied = [...unheld].sort(compare);
+  expect(tied.indexOf('陈师傅')).toBeLessThan(tied.indexOf('张师傅'));
+  expect(await names('job-titles', 'activeCount')).toEqual([
+    ...tied,
+    'X two departments',
+    'Y three holders',
+  ]);
+  expect(await names('job-titles', 'activeCount desc')).toEqual([
+    'Y three holders',
+    'X two departments',
+    ...tied,
+  ]);
+  expect(await names('job-titles', 'departmentCount')).toEqual([
+    ...tied,
+    'Y three holders',
+    'X two departments',
+  ]);
+  expect(await names('job-titles', 'departmentCount desc')).toEqual([
+    'X two departments',
+    'Y three holders',
+    ...tied,
+  ]);
+
+  for (const path of [
+    'members?orderBy=username',
+    'members?orderBy=activeCount',
+    'job-titles?orderBy=enabled',
+  ])
+    expect((await admin.fetch(`/departments/${path}`)).status).toBe(400);
 });

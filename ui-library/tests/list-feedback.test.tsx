@@ -3,6 +3,7 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
+import { APP_CLIENT_NAMESPACE, appClientLocales } from '@nocobase/app-client';
 import { expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { readmeTranslations } from './readme-translations.js';
@@ -36,6 +37,7 @@ for (const locale of ['en-US', 'zh-CN'] as const) {
         namespace: '@nocobase/feedback-docs',
         resources: translations,
       },
+      namespaces: { [APP_CLIENT_NAMESPACE]: appClientLocales },
     });
     const view = render(
       <TestI18nProvider runtime={runtime}>
@@ -45,11 +47,8 @@ for (const locale of ['en-US', 'zh-CN'] as const) {
       </TestI18nProvider>,
     );
     for (const state of [
-      'empty',
-      'no-results',
       'forbidden',
       'unauthenticated',
-      'failed',
       'refresh-failed',
     ] as const) {
       view.rerender(
@@ -59,15 +58,8 @@ for (const locale of ['en-US', 'zh-CN'] as const) {
           </MemoryRouter>
         </TestI18nProvider>,
       );
-      const role =
-        state === 'empty' || state === 'no-results' ? 'status' : 'alert';
-      const status = screen.getByRole(role);
-      const messageKey =
-        state === 'no-results'
-          ? 'noResults'
-          : state === 'refresh-failed'
-            ? 'refreshFailed'
-            : state;
+      const status = screen.getByRole('alert');
+      const messageKey = state === 'refresh-failed' ? 'refreshFailed' : state;
       expect(status.textContent).toBe(
         translations[`listFeedback.${messageKey}`],
       );

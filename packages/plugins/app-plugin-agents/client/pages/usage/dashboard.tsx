@@ -16,12 +16,17 @@ import { actionAccess } from '@nocobase/authorization/core';
  * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
  * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
-import { useHasRoute } from '@nocobase/app-client';
+import {
+  ListNoResults,
+  useHasRoute,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   keepPreviousData,
   useQuery,
+  useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
@@ -32,7 +37,6 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type { AgentName } from '../../../shared/agents.js';
 import {
@@ -47,12 +51,24 @@ import {
   type UsageRow,
 } from '../../../shared/reports.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  AgListError,
+  AgListSkeleton,
+  AgLoadError,
+} from '../../components/ag-states.js';
 import {
   MobileFilterField,
   MobileFilterSheet,
 } from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
+import {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+} from '../../components/ui/combobox.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -68,14 +84,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.js';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart.js';
+import type { ChartConfig } from '../../components/ui/chart.js';
 import {
   Select,
   SelectContent,
@@ -120,6 +129,7 @@ import {
   usageCsv,
   type ChartMetric,
 } from './model.js';
+import { ChartArea } from './chart-area.js';
 import { DateRangePicker } from './date-range-picker.js';
 import { LegacyChatUse, OtherModelUse } from './other-use.js';
 import { PricesPanel } from './prices/index.js';
@@ -145,6 +155,9 @@ interface Option {
 
 /** The URL parameters of the filters `Reset filters` clears. */
 const FILTERS = ['type', 'agent', 'person', 'group'] as const;
+const NO_FILTERS: Readonly<Record<string, null>> = Object.fromEntries(
+  FILTERS.map((name) => [name, null]),
+);
 
 function useParams(): [
   UsageQuery & { readonly from: string; readonly to: string },
@@ -176,6 +189,97 @@ function useParams(): [
     setParams(next, { replace: true });
   };
   return [value, update];
+}
+
+function PersonFilter({
+  value,
+  onChange,
+  className,
+}: {
+  readonly value: string | undefined;
+  readonly onChange: (value: string | null) => void;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const selected = useQuery({
+    queryKey: [...agentsKeys.users, 'selection', value],
+    enabled: !!value,
+    queryFn: () => api.userPage({ id: value! }),
+  });
+  const people = useInfiniteQuery({
+    queryKey: [...agentsKeys.users, 'search', q],
+    enabled: open,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.userPage({ q, ...(pageParam ? { pageToken: pageParam } : {}) }),
+    getNextPageParam: (last) =>
+      typeof last.meta?.nextPageToken === 'string'
+        ? last.meta.nextPageToken
+        : undefined,
+  });
+  const all = t('usage.filters.allPeople');
+  const label = t('usage.filters.person');
+  const items = [
+    { id: ALL, name: all },
+    ...(people.data?.pages.flatMap((page) => page.data) ?? []),
+  ];
+  return (
+    <Combobox<string>
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQ('');
+      }}
+      value={value ?? ALL}
+      onValueChange={(next) => onChange(next === ALL ? null : next)}
+      filter={null}
+      onInputValueChange={setQ}
+    >
+      <ComboboxTrigger
+        aria-label={label}
+        render={
+          <Button
+            variant='outline'
+            className={
+              className ??
+              'w-full justify-between font-normal sm:w-fit sm:max-w-64 sm:min-w-44'
+            }
+          />
+        }
+      >
+        <span className='truncate'>
+          {value ? (selected.data?.data[0]?.name ?? value) : all}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent>
+        <ComboboxInput
+          aria-label={label}
+          placeholder={label}
+          showTrigger={false}
+        />
+        <ComboboxList>
+          {items.map((item) => (
+            <ComboboxItem key={item.id} value={item.id}>
+              {item.name}
+            </ComboboxItem>
+          ))}
+        </ComboboxList>
+        {people.hasNextPage && (
+          <Button
+            className='w-full'
+            variant='ghost'
+            disabled={people.isFetchingNextPage}
+            onClick={() => void people.fetchNextPage()}
+          >
+            {t('agents.loadMore')}
+          </Button>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
 }
 
 function OptionSelect({
@@ -263,6 +367,7 @@ function Toolbar({
   groupTitle,
   groupLabel,
   fetching,
+  unmatched,
   exportReport,
 }: {
   readonly params: ReturnType<typeof useParams>[0];
@@ -270,6 +375,8 @@ function Toolbar({
   readonly groupTitle: string;
   readonly groupLabel: (group: UsageGroupBy) => string;
   readonly fetching: boolean;
+  /** No use matches the filters: the message below offers to clear them. */
+  readonly unmatched: boolean;
   readonly exportReport: ((format: 'csv' | 'json') => void) | null;
 }): ReactElement {
   const { t } = useTranslation();
@@ -283,10 +390,6 @@ function Toolbar({
   const agents = useQuery({
     queryKey: agentsKeys.agentNames,
     queryFn: () => api.agentNames(),
-  });
-  const people = useQuery({
-    queryKey: agentsKeys.users,
-    queryFn: () => api.users(),
   });
   const groupBy = params.groupBy ?? 'agent';
   const groupings = USAGE_GROUP_BYS.map((group) => ({
@@ -315,8 +418,7 @@ function Toolbar({
     (params.groupId ? 1 : 0);
   const filtered = filterCount > 0;
   const hasGroups = (groups.data?.length ?? 0) > 0 || Boolean(params.groupId);
-  const resetFilters = () =>
-    update(Object.fromEntries(FILTERS.map((name) => [name, null])));
+  const resetFilters = () => update(NO_FILTERS);
   if (isPhone) {
     return (
       <div className='flex items-center gap-2'>
@@ -360,10 +462,7 @@ function Toolbar({
             />
           </MobileFilterField>
           <MobileFilterField label={t('usage.filters.person')}>
-            <OptionSelect
-              label={t('usage.filters.person')}
-              allLabel={t('usage.filters.allPeople')}
-              options={people.data ?? []}
+            <PersonFilter
               value={params.userId}
               className='w-full'
               onChange={(value) => update({ person: value })}
@@ -451,10 +550,7 @@ function Toolbar({
         value={params.agentId}
         onChange={(value) => update({ agent: value })}
       />
-      <OptionSelect
-        label={t('usage.filters.person')}
-        allLabel={t('usage.filters.allPeople')}
-        options={people.data ?? []}
+      <PersonFilter
         value={params.userId}
         onChange={(value) => update({ person: value })}
       />
@@ -467,7 +563,8 @@ function Toolbar({
           onChange={(value) => update({ group: value })}
         />
       ) : null}
-      {filtered ? (
+      {/* Without a match the message below the filters clears them. */}
+      {filtered && !unmatched ? (
         <Button
           variant='ghost'
           className='justify-start sm:justify-center'
@@ -607,7 +704,6 @@ function TrendChart({
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(`${day}T00:00:00Z`));
-  const stacked = chart.series.length > 1;
   return (
     <Card size='sm' className='min-w-0'>
       <CardHeader>
@@ -629,55 +725,16 @@ function TrendChart({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={config} className='aspect-auto h-48 w-full'>
-          <BarChart accessibilityLayer data={[...chart.points]}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey='day'
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={16}
-              tickFormatter={dayLabel}
+        <ChartArea className='h-48'>
+          {(charts) => (
+            <charts.TrendBars
+              chart={chart}
+              config={config}
+              format={format}
+              dayLabel={dayLabel}
             />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width='auto'
-              tickFormatter={format}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(label) =>
-                    typeof label === 'string' ? dayLabel(label) : label
-                  }
-                  formatter={(value, name) => (
-                    <span className='flex w-full justify-between gap-3'>
-                      <span className='text-muted-foreground'>
-                        {config[String(name)]?.label}
-                      </span>
-                      <span className='font-mono tabular-nums'>
-                        {format(Number(value))}
-                      </span>
-                    </span>
-                  )}
-                />
-              }
-            />
-            {stacked ? <ChartLegend content={<ChartLegendContent />} /> : null}
-            {chart.series.map((series, index) => (
-              <Bar
-                key={series.id}
-                dataKey={series.id}
-                stackId='day'
-                fill={`var(--color-${series.id})`}
-                radius={index === chart.series.length - 1 ? [3, 3, 0, 0] : 0}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
+          )}
+        </ChartArea>
       </CardContent>
     </Card>
   );
@@ -758,7 +815,7 @@ function UsageTable({
     </>
   );
   return (
-    <div className='overflow-x-auto rounded-lg border bg-card'>
+    <div className='overflow-x-auto rounded-lg border'>
       <Table>
         <TableHeader>
           <TableRow>
@@ -771,36 +828,21 @@ function UsageTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {report.rows.length === 0 ? (
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length + 1}
-                className='h-20 text-center text-muted-foreground'
-              >
-                {t('usage.empty')}
+          {report.rows.map((row) => (
+            <TableRow key={row.key || 'none'}>
+              <TableCell className='max-w-72 font-medium'>
+                {label(row)}
               </TableCell>
+              {cells(row)}
             </TableRow>
-          ) : (
-            report.rows.map((row) => (
-              <TableRow key={row.key || 'none'}>
-                <TableCell className='max-w-72 font-medium'>
-                  {label(row)}
-                </TableCell>
-                {cells(row)}
-              </TableRow>
-            ))
-          )}
+          ))}
         </TableBody>
-        {report.rows.length > 0 ? (
-          <TableFooter>
-            <TableRow>
-              <TableCell className='font-semibold'>
-                {t('usage.total')}
-              </TableCell>
-              {cells(report.totals)}
-            </TableRow>
-          </TableFooter>
-        ) : null}
+        <TableFooter>
+          <TableRow>
+            <TableCell className='font-semibold'>{t('usage.total')}</TableCell>
+            {cells(report.totals)}
+          </TableRow>
+        </TableFooter>
       </Table>
     </div>
   );
@@ -1075,55 +1117,72 @@ function UsageView({
         }
       : null;
 
+  const failure = useFirstLoadFailure(usage, JSON.stringify(params));
+  const filtered = Boolean(
+    params.agentType || params.agentId || params.userId || params.groupId,
+  );
   let content: ReactElement;
-  if (usage.isError && !current)
-    content = (
-      <AgLoadError
-        title={t('usage.loadFailed')}
-        error={usage.error}
-        onRetry={() => void usage.refetch()}
-      />
-    );
-  else if (!usage.data) content = <AgListSkeleton rows={4} />;
+  if (failure)
+    content = <AgListError title={t('usage.loadFailed')} failure={failure} />;
+  else if (!usage.data)
+    content = <AgListSkeleton rows={4} className='bg-transparent' />;
   else {
     const report = usage.data;
     content = (
       <>
-        <KeyFigures report={report} otherUse={otherCurrent} />
-        {report.rows.length > 0 ? (
-          <TrendChart report={report} groupBy={report.groupBy} />
+        {report.rows.length > 0 || otherCurrent?.rows.length ? (
+          <KeyFigures report={report} otherUse={otherCurrent} />
         ) : null}
-        <div className='flex flex-col gap-2'>
-          <UsageTable
-            report={report}
-            groupBy={report.groupBy}
-            groupLabel={groupLabel(report.groupBy)}
-            agents={agentsById}
-          />
-          {report.totals.pricedRuns < report.totals.runs ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('usage.pricedNote', {
-                priced: report.totals.pricedRuns,
-                total: report.totals.runs,
-                models: report.unpricedModels
-                  .map((model) => model || t('usage.unknown'))
-                  .join(', '),
-              })}
-              {onSetPrices ? (
-                <>
-                  {' '}
-                  <Button
-                    variant='link'
-                    className='h-auto p-0 text-xs'
-                    onClick={onSetPrices}
-                  >
-                    {t('usage.setPrices')}
-                  </Button>
-                </>
+        {report.rows.length === 0 ? (
+          // The range always applies, so no row never means nothing was ever used: the toolbar stays.
+          filtered ? (
+            <ListNoResults
+              description={t('usage.noMatch')}
+              onClear={() => update(NO_FILTERS)}
+            />
+          ) : (
+            <ListNoResults
+              icon={<ChartColumnIcon />}
+              title={t('usage.empty')}
+              description={t('usage.emptyHint')}
+            />
+          )
+        ) : (
+          <>
+            <TrendChart report={report} groupBy={report.groupBy} />
+            <div className='flex flex-col gap-2'>
+              <UsageTable
+                report={report}
+                groupBy={report.groupBy}
+                groupLabel={groupLabel(report.groupBy)}
+                agents={agentsById}
+              />
+              {report.totals.pricedRuns < report.totals.runs ? (
+                <p className='text-xs text-muted-foreground'>
+                  {t('usage.pricedNote', {
+                    priced: report.totals.pricedRuns,
+                    total: report.totals.runs,
+                    models: report.unpricedModels
+                      .map((model) => model || t('usage.unknown'))
+                      .join(', '),
+                  })}
+                  {onSetPrices ? (
+                    <>
+                      {' '}
+                      <Button
+                        variant='link'
+                        className='h-auto p-0 text-xs'
+                        onClick={onSetPrices}
+                      >
+                        {t('usage.setPrices')}
+                      </Button>
+                    </>
+                  ) : null}
+                </p>
               ) : null}
-            </p>
-          ) : null}
-        </div>
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -1136,6 +1195,7 @@ function UsageView({
         groupTitle={groupTitle}
         groupLabel={groupLabel}
         fetching={usage.isFetching && Boolean(usage.data)}
+        unmatched={!failure && usage.data?.rows.length === 0}
         exportReport={exportReport}
       />
       {usage.isError && current ? (

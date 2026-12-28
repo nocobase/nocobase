@@ -24,10 +24,12 @@ export function registerApiKeySettings(authz: AppAuthorization): void {
     actions: {
       read: {
         title: text('permissions.read'),
+        description: text('permissions.readDescription'),
         defaultFor: ['settings.apiKeys'],
       },
       manage: {
         title: text('permissions.manage'),
+        description: text('permissions.manageDescription'),
         risk: 'high',
         requires: ['read'],
       },
@@ -39,6 +41,12 @@ export function registerApiKeySettings(authz: AppAuthorization): void {
     usedOn: [{ page: 'settings.apiKeys', linkPage: false }],
     legacyAliases: [{ type: 'settings', id: PERSONAL_API_KEYS_SETTINGS }],
     title: text('permissions.personalApiKeys'),
-    actions: { create: { title: text('permissions.create'), risk: 'high' } },
+    actions: {
+      create: {
+        title: text('permissions.create'),
+        description: text('permissions.createDescription'),
+        risk: 'high',
+      },
+    },
   });
 }

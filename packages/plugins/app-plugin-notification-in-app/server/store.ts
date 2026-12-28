@@ -208,7 +208,8 @@ export class DatabaseInAppStore implements InAppStore {
       .selectFrom<ItemRow>('notificationInAppItems')
       .selectAll()
       .where('userId', '=', input.userId)
-      .orderBy('createdAt', 'desc')
+      // Qualify the instant so ORDER BY cannot resolve to the formatted output alias.
+      .orderBy('notificationInAppItems.createdAt', 'desc')
       .orderBy('id', 'desc')
       .limit(input.limit ?? 25);
     if (input.unreadOnly) query = query.where('readAt', 'is', null);

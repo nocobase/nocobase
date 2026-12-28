@@ -316,7 +316,7 @@ const deDE: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Vorlagen',
     loading: 'Vorlagen werden geladen…',
-    empty: 'Noch keine Vorlagen.',
+    empty: 'Noch keine Vorlagen',
     emptyHint: 'Erstellen Sie eine, um sie im Composer wiederzuverwenden.',
     new: 'Neue Vorlage',
     edit: 'Vorlage bearbeiten',
@@ -337,7 +337,7 @@ const deDE: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiketten',
     loading: 'Etiketten werden geladen…',
-    empty: 'Noch keine Etiketten.',
+    empty: 'Noch keine Etiketten',
     emptyHint: 'Erstellen Sie eines, um Nachrichten visuell zu organisieren.',
     new: 'Neues Etikett',
     edit: 'Beschriftung bearbeiten',
@@ -501,7 +501,7 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Kontounterschriften',
       list: 'Unterschriften',
       loading: 'Signaturen werden geladen…',
-      empty: 'Noch keine Unterschriften.',
+      empty: 'Noch keine Unterschriften',
       emptyHint: 'Erstellen Sie eines für ein verbundenes E-Mail-Konto.',
       new: 'Neue Signatur',
       edit: 'Signatur bearbeiten',

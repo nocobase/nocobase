@@ -98,7 +98,9 @@ export function ImageField({
       ? t('clientPanel.brand.image.invalid')
       : broken
         ? t('clientPanel.brand.image.failed')
-        : undefined;
+        : field.refused
+          ? t('settings.valueRefused')
+          : undefined;
   const messageId = `${id}-message`;
 
   const choose = async (file: File | undefined) => {
@@ -178,7 +180,7 @@ export function ImageField({
               value={value}
               placeholder={placeholder}
               disabled={!field.editable}
-              aria-invalid={invalid || broken || undefined}
+              aria-invalid={invalid || broken || field.refused || undefined}
               aria-describedby={message ? messageId : undefined}
               onChange={(event) => {
                 setUploadError(undefined);

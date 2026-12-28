@@ -8,7 +8,7 @@ const ptBR: SchedulerResource = {
     title: 'Agendamentos',
     description:
       'Acompanhe e controle as tarefas de negócio e de manutenção do sistema registradas no @nocobase/jobs.',
-    loadFailed: 'Não foi possível carregar os agendamentos.',
+    loadFailed: 'Não foi possível carregar os agendamentos',
     loading: 'Carregando…',
     retry: 'Tentar novamente',
     reset: 'Redefinir',
@@ -71,7 +71,7 @@ const ptBR: SchedulerResource = {
       last: 'Última execução',
       actions: 'Ações',
     },
-    noMatch: 'Nenhuma tarefa corresponde a estes filtros.',
+    noMatch: 'Nenhuma tarefa corresponde a estes filtros',
     neverRan: 'Nunca executada',
     readOnly: {
       active: 'Somente leitura · Ativa',
@@ -133,7 +133,7 @@ const ptBR: SchedulerResource = {
   },
   detail: {
     back: 'Voltar às tarefas',
-    notFound: 'Não foi possível carregar esta tarefa.',
+    notFound: 'Não foi possível carregar esta tarefa',
     readOnly: 'Somente leitura',
     running: 'Em execução',
     inactive:
@@ -161,7 +161,6 @@ const ptBR: SchedulerResource = {
     runs: 'Execuções desta tarefa',
     runsHint:
       'Abra uma execução para ver a linha do tempo e o resumo ocultado.',
-    noRuns: 'Nenhuma execução corresponde a estes filtros.',
   },
   runs: {
     task: 'Tarefa',
@@ -189,10 +188,15 @@ const ptBR: SchedulerResource = {
     },
     details: 'Detalhes',
     detailsOf: 'Detalhes da execução de {{title}} às {{time}}',
-    noRuns: 'Nenhuma execução corresponde a estes filtros.',
+    noRuns: 'Nenhuma execução corresponde a estes filtros',
     kept_one: 'O histórico é mantido por {{count}} dia',
     kept_other: 'O histórico é mantido por {{count}} dias',
     kept_many: 'O histórico é mantido por {{count}} dias',
+    loadFailed: 'Não foi possível carregar as execuções',
+    empty: 'Ainda não há execuções',
+    emptyHint: 'Cada execução aparece aqui com o resultado.',
+    emptyInRange: 'Nenhuma execução neste período',
+    emptyInRangeHint: 'Escolha um período maior para ver execuções anteriores.',
   },
   trigger: {
     scheduled: 'Agendada',

@@ -31,6 +31,7 @@ const enUS = {
       username: 'Username sign-in',
       deviceAuthorization: 'Command line sign-in',
       bearer: 'Bearer token',
+      twoFactor: 'Two-factor authentication',
       social: 'Social sign-in',
       oidc: 'Single sign-on (OIDC)',
     },
@@ -57,6 +58,8 @@ const enUS = {
       label: 'Name on the sign-in page',
       labelHint:
         "What the sign-in button says. The authenticator's name when empty.",
+      socialLabelHint:
+        "What the sign-in button says. The provider's name, such as GitHub, when empty.",
       discoveryUrl: 'Discovery URL',
       discoveryUrlHint:
         "The provider's OpenID Connect configuration address. The other addresses are then found by themselves.",
@@ -71,6 +74,12 @@ const enUS = {
       pkce: 'PKCE',
       pkceHint:
         'Protects the sign-in code from being used by someone else. Turn it off only for a provider that does not support it.',
+      issuer: 'Name in the authenticator app',
+      issuerHint:
+        'What people see beside their code in Google Authenticator, 1Password and other apps. NocoBase when empty.',
+      trustDeviceDays: 'Trust devices for (days)',
+      trustDeviceDaysHint:
+        'From 0 to 365. A trusted device does not ask for a code during this time; 0 asks at every sign-in.',
     },
     signUp: {
       create: 'Create a user',
@@ -99,6 +108,7 @@ const enUS = {
     },
     problems: {
       duration: '{{label}} must be a length of time, such as 30s, 10m or 1h.',
+      trustDeviceDays: '{{label}} must be a whole number from 0 to 365.',
     },
     errors: {
       readOnly: 'This application cannot change its configuration at runtime.',
@@ -116,6 +126,8 @@ const enUS = {
         '{{name}} is in use: {{labels}}. Choose another authenticator there first.',
       identityChange:
         'This change can keep {{total}} linked accounts from signing in. Confirm it to continue.',
+      lastSignInMethod:
+        'This is the last way to sign in. Turn on another sign-in method first.',
       secretRequired:
         'The address is on another server, so the secret has to be entered again. If the deployment sets the secret, change the address there.',
       testLimited: 'Too many connection tests. Try again in a minute.',

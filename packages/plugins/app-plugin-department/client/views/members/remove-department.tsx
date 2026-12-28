@@ -15,6 +15,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '../../components/ui/toggle-group.js';
+import { useEditorSession } from '../../hooks/use-department-workspace.js';
 import {
   useDepartmentApi,
   useLoad,
@@ -25,8 +26,9 @@ import {
   type RemoveDepartmentInput,
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter } from './shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 const LEAVE = '$leave';
@@ -94,6 +96,12 @@ function RemovePanel({
   const context = useMembersContext();
   const back = useBackToList();
   const { confirm, element } = useConfirm();
+  const session = useEditorSession({
+    kind: 'department',
+    id: detail.id,
+    mode: 'remove',
+    data: detail,
+  });
   // The first page loads with the panel; Load more appends the next pages as the viewer asks for them.
   const first = useLoad(
     () =>
@@ -154,6 +162,9 @@ function RemovePanel({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [records, setRecords] = useState<'transfer' | 'archive'>('transfer');
   const [recordsTo, setRecordsTo] = useState<string | null>(detail.parentId);
+  // Set by a Delete without a department for the records, so the field is not marked before the viewer tried.
+  const [recordsAsked, setRecordsAsked] = useState(false);
+  const recordsField = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<DepartmentError>();
   const [pending, setPending] = useState(false);
   const total = detail.memberCount;
@@ -175,10 +186,15 @@ function RemovePanel({
   const recordsMissing = records === 'transfer' && !recordsTo;
   const submit = async () => {
     setError(undefined);
-    if (remaining > 0 || recordsMissing || !first.data) return;
+    if (remaining > 0 || !first.data) return;
+    if (recordsMissing) {
+      setRecordsAsked(true);
+      recordsField.current?.querySelector('button')?.focus();
+      return;
+    }
     const agreed = await confirm({
       title: t('remove.confirmTitle', { name: detail.name }),
-      description: t('remove.confirm'),
+      description: session?.removal?.confirmation ?? t('remove.confirm'),
       confirmLabel: t('common.delete'),
       destructive: true,
     });
@@ -206,8 +222,14 @@ function RemovePanel({
     };
     setPending(true);
     try {
-      await api.removeDepartment(detail.id, input);
-      toaster.show({ type: 'success', title: t('toast.departmentDeleted') });
+      const result = await submitEditor(session, input, () =>
+        api.removeDepartment(detail.id, input),
+      );
+      if (result.status === 'open') return;
+      toaster.show({
+        type: 'success',
+        title: result.message ?? t('toast.departmentDeleted'),
+      });
       context.reload();
       back({ department: null, page: null });
     } catch (failure) {
@@ -228,22 +250,22 @@ function RemovePanel({
     leaving.every((item) => checked.has(item.assignment.id));
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t('remove.title', { name: detail.name })}
-      description={t('remove.description')}
+      description={session?.removal?.description ?? t('remove.description')}
       className='sm:max-w-3xl'
       footer={
         <OverlayFooter
           destructive
           submitLabel={t('common.delete')}
           pending={pending}
-          disabled={
-            remaining > 0 || recordsMissing || !!first.error || !first.data
-          }
+          disabled={remaining > 0 || !!first.error || !first.data}
           onSubmit={() => void submit()}
         />
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-6'>
         <section className='space-y-3'>
           <div className='flex flex-wrap items-baseline justify-between gap-2'>
@@ -433,7 +455,7 @@ function RemovePanel({
             </ToggleGroupItem>
           </ToggleGroup>
           {records === 'transfer' ? (
-            <div className='space-y-2'>
+            <div ref={recordsField} className='space-y-2'>
               <Label id='remove-records-to' required>
                 {t('remove.transferTo')}
               </Label>
@@ -442,7 +464,7 @@ function RemovePanel({
                 value={recordsTo}
                 blocked={blocked}
                 error={
-                  recordsMissing
+                  recordsAsked && recordsMissing
                     ? t('validation.departmentRequired')
                     : undefined
                 }

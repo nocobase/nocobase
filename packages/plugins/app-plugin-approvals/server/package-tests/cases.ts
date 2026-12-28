@@ -247,7 +247,6 @@ const NOT_NODES: ReadonlySet<string> = new Set([
   'previous',
 ]);
 
-/** The test cases and fixtures of a package's files, with what is wrong with them. */
 /** The task actions the installed extensions register, which a case may take as well. */
 export function taskActionNames(
   extensions: readonly Pick<
@@ -260,6 +259,261 @@ export function taskActionNames(
   );
 }
 
+/** Collects the problems of one test case file, in the order they are found. */
+class CaseProblems {
+  public constructor(
+    private readonly file: string,
+    private readonly people: TestPeople,
+    private readonly problems: TestProblem[],
+  ) {}
+
+  public add(code: TestProblem['code'], message: string, path?: string): void {
+    this.problems.push({
+      level: 'error',
+      code,
+      file: this.file,
+      message,
+      ...(path ? { path } : {}),
+    });
+  }
+
+  public shape(message: string, path?: string): void {
+    this.add('TEST_SHAPE', message, path);
+  }
+
+  /** Reports an alias that names none of the actors; a value that is no string is not an alias. */
+  public actor(alias: unknown, path: string): void {
+    if (typeof alias === 'string' && !(alias in this.people.actors))
+      this.add(
+        'TEST_UNKNOWN_ACTOR',
+        `"${alias}" is not one of the actors in ${PEOPLE_FILE}.`,
+        path,
+      );
+  }
+}
+
+function readDocuments(
+  files: ReadonlyMap<string, string>,
+  problems: TestProblem[],
+): Record<string, JsonObject> {
+  const raw = parse(files, DOCUMENTS_FILE, problems);
+  if (raw === undefined) return {};
+  if (!isObject(raw)) {
+    problems.push({
+      level: 'error',
+      code: 'TEST_SHAPE',
+      file: DOCUMENTS_FILE,
+      message: 'documents.json holds named form values: { "<name>": { … } }.',
+    });
+    return {};
+  }
+  const documents: Record<string, JsonObject> = {};
+  for (const [name, values] of Object.entries(raw))
+    if (isObject(values)) documents[name] = values;
+  return documents;
+}
+
+function readFixture<T>(
+  files: ReadonlyMap<string, string>,
+  file: string,
+  schema: import('zod').ZodType<T>,
+  fallback: T,
+  problems: TestProblem[],
+): T {
+  const raw = parse(files, file, problems);
+  if (raw === undefined) return fallback;
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  for (const issue of parsed.error.issues)
+    problems.push({
+      level: 'error',
+      code: 'TEST_SHAPE',
+      file,
+      message: issue.message,
+      path: '/' + issue.path.map(String).join('/'),
+    });
+  return fallback;
+}
+
+/** The case a file holds; undefined, with the reason reported, when it holds none. */
+function readCase(
+  file: string,
+  raw: unknown,
+  problems: CaseProblems,
+): TestCase | undefined {
+  if (
+    !isObject(raw) ||
+    typeof raw['title'] !== 'string' ||
+    !Array.isArray(raw['steps'])
+  ) {
+    problems.shape('A test case needs a "title" and a "steps" array.');
+    return undefined;
+  }
+  const steps = raw['steps'].filter(isObject);
+  if (steps.length !== raw['steps'].length)
+    problems.shape('Every step is an object.', '/steps');
+  return {
+    id: file.slice('tests/'.length, -'.test.json'.length),
+    file,
+    title: raw['title'],
+    runs: raw['runs'] === 'browser' ? 'browser' : 'server',
+    tags: Array.isArray(raw['tags'])
+      ? raw['tags'].filter((tag): tag is string => typeof tag === 'string')
+      : [],
+    ...(typeof raw['skip'] === 'string' ? { skip: raw['skip'] } : {}),
+    ...(typeof raw['applicant'] === 'string'
+      ? { applicant: raw['applicant'] }
+      : {}),
+    ...(typeof raw['clock'] === 'string' ? { clock: raw['clock'] } : {}),
+    steps,
+  };
+}
+
+function checkCopies(
+  step: JsonObject,
+  at: string,
+  problems: CaseProblems,
+): void {
+  problems.actor(step['actor'], `${at}/actor`);
+  if (
+    typeof step['actor'] !== 'string' ||
+    !Number.isInteger(step['count']) ||
+    Number(step['count']) < 0 ||
+    ('read' in step && typeof step['read'] !== 'boolean')
+  )
+    problems.shape(
+      'A copies assertion needs an actor, a nonnegative count and optionally a boolean read flag.',
+      at,
+    );
+}
+
+const NOTICE_FIELDS: readonly string[] = [
+  'type',
+  'to',
+  'channel',
+  'title',
+  'body',
+];
+
+function checkNotices(
+  step: JsonObject,
+  at: string,
+  problems: CaseProblems,
+): void {
+  if ('exact' in step && typeof step['exact'] !== 'boolean')
+    problems.shape('The exact flag must be a boolean.', at);
+  if (!Array.isArray(step['items'])) {
+    problems.shape('A notices assertion needs an items array.', at);
+    return;
+  }
+  for (const [index, item] of step['items'].entries()) {
+    const path = `${at}/items/${index}`;
+    if (
+      !isObject(item) ||
+      typeof item['type'] !== 'string' ||
+      Object.entries(item).some(
+        ([key, value]) =>
+          !NOTICE_FIELDS.includes(key) || typeof value !== 'string',
+      )
+    )
+      problems.shape(
+        'A notice needs a type and optionally a recipient (to), channel, title and body.',
+        path,
+      );
+    else problems.actor(item['to'], `${path}/to`);
+  }
+}
+
+/** What a person sees of the finished document, rather than of a node: `as` with lists of fields. */
+function checkDetailVisibility(
+  step: JsonObject,
+  at: string,
+  problems: CaseProblems,
+): void {
+  const lists = ['fields', 'hidden', 'readonly', 'editable']
+    .filter((key) => key in step)
+    .map((key) => step[key]);
+  const areFields = lists.every(
+    (list) =>
+      Array.isArray(list) && list.every((field) => typeof field === 'string'),
+  );
+  if ('node' in step || !lists.length || !areFields)
+    problems.shape(
+      'For detail visibility, use as and lists of fields, hidden, readonly or editable fields without a node.',
+      at,
+    );
+}
+
+function checkAssertion(
+  step: JsonObject,
+  at: string,
+  problems: CaseProblems,
+): void {
+  if (step['expect'] === 'copies') checkCopies(step, at, problems);
+  if (step['expect'] === 'notices') checkNotices(step, at, problems);
+  if (step['expect'] === 'visible' && 'as' in step)
+    checkDetailVisibility(step, at, problems);
+}
+
+/** Checks what a step names: nodes of the flow, people and named form values. */
+function checkReferences(
+  step: JsonObject,
+  at: string,
+  nodeKeys: ReadonlySet<string> | undefined,
+  documents: Readonly<Record<string, JsonObject>>,
+  problems: CaseProblems,
+): void {
+  if (nodeKeys)
+    for (const { node, path } of namedNodes(step))
+      if (!nodeKeys.has(node) && !NOT_NODES.has(node))
+        problems.add(
+          'TEST_UNKNOWN_NODE',
+          `"${node}" is not a node of flow.json.`,
+          `${at}${path}`,
+        );
+  for (const field of ['userId', 'userIds']) {
+    const value = step[field];
+    if (Array.isArray(value))
+      value.forEach((alias, index) =>
+        problems.actor(alias, `${at}/${field}/${index}`),
+      );
+    else problems.actor(value, `${at}/${field}`);
+  }
+  const valuesFrom = step['valuesFrom'];
+  if (typeof valuesFrom === 'string' && !(valuesFrom in documents))
+    problems.add(
+      'TEST_UNKNOWN_DOCUMENT',
+      `"${valuesFrom}" is not in ${DOCUMENTS_FILE}.`,
+      `${at}/valuesFrom`,
+    );
+}
+
+/** Checks that a step does one known thing: an action, an assertion, or a browser or clock step. */
+function checkStepKind(
+  step: JsonObject,
+  at: string,
+  extensionActions: ReadonlySet<string>,
+  problems: CaseProblems,
+): void {
+  const { action, expect } = step;
+  if (typeof action === 'string') {
+    if (!ACTIONS.has(action) && !extensionActions.has(action))
+      problems.shape(`"${action}" is not an action.`, `${at}/action`);
+  } else if (typeof expect === 'string') {
+    if (
+      !SERVER_EXPECTS.has(expect) &&
+      !(expect in LATER_EXPECTS) &&
+      expect !== 'page'
+    )
+      problems.shape(`"${expect}" is not an assertion.`, `${at}/expect`);
+  } else if (!('clock' in step || 'open' in step || 'fill' in step))
+    problems.shape(
+      'A step has an "action", an "expect", a "clock", an "open" or a "fill".',
+      at,
+    );
+}
+
+/** The test cases and fixtures of a package's files, with what is wrong with them. */
 export function readTestSuite(
   files: ReadonlyMap<string, string>,
   extensionActions: ReadonlySet<string> = new Set(),
@@ -267,45 +521,21 @@ export function readTestSuite(
   const nodeKeys = flowNodeKeys(files);
   const problems: TestProblem[] = [];
   const people = readPeople(files, problems);
-  const rawDocuments = parse(files, DOCUMENTS_FILE, problems);
-  const documents: Record<string, JsonObject> = {};
-  if (rawDocuments !== undefined) {
-    if (!isObject(rawDocuments))
-      problems.push({
-        level: 'error',
-        code: 'TEST_SHAPE',
-        file: DOCUMENTS_FILE,
-        message: 'documents.json holds named form values: { "<name>": { … } }.',
-      });
-    else
-      for (const [name, values] of Object.entries(rawDocuments))
-        if (isObject(values)) documents[name] = values;
-  }
-
-  const fixture = <T>(
-    file: string,
-    schema: import('zod').ZodType<T>,
-    fallback: T,
-  ): T => {
-    const raw = parse(files, file, problems);
-    if (raw === undefined) return fallback;
-    const parsed = schema.safeParse(raw);
-    if (parsed.success) return parsed.data;
-    for (const issue of parsed.error.issues)
-      problems.push({
-        level: 'error',
-        code: 'TEST_SHAPE',
-        file,
-        message: issue.message,
-        path: '/' + issue.path.map(String).join('/'),
-      });
-    return fallback;
-  };
-  const records = fixture(RECORDS_FILE, recordsFixture, {
-    collections: {},
-    connections: {},
-  });
-  const functions = fixture(FUNCTIONS_FILE, functionsFixture, {});
+  const documents = readDocuments(files, problems);
+  const records = readFixture(
+    files,
+    RECORDS_FILE,
+    recordsFixture,
+    { collections: {}, connections: {} },
+    problems,
+  );
+  const functions = readFixture(
+    files,
+    FUNCTIONS_FILE,
+    functionsFixture,
+    {},
+    problems,
+  );
 
   const cases: TestCase[] = [];
   const codeFiles: string[] = [];
@@ -327,176 +557,17 @@ export function readTestSuite(
     }
     const raw = parse(files, file, problems);
     if (raw === undefined) continue;
-    const shape = (message: string, path?: string) =>
-      problems.push({
-        level: 'error',
-        code: 'TEST_SHAPE',
-        file,
-        message,
-        ...(path ? { path } : {}),
-      });
-    if (
-      !isObject(raw) ||
-      typeof raw['title'] !== 'string' ||
-      !Array.isArray(raw['steps'])
-    ) {
-      shape('A test case needs a "title" and a "steps" array.');
-      continue;
-    }
-    const steps = raw['steps'].filter(isObject);
-    if (steps.length !== raw['steps'].length)
-      shape('Every step is an object.', '/steps');
-    const id = file.slice('tests/'.length, -'.test.json'.length);
-    const testCase: TestCase = {
-      id,
-      file,
-      title: raw['title'],
-      runs: raw['runs'] === 'browser' ? 'browser' : 'server',
-      tags: Array.isArray(raw['tags'])
-        ? raw['tags'].filter((tag): tag is string => typeof tag === 'string')
-        : [],
-      ...(typeof raw['skip'] === 'string' ? { skip: raw['skip'] } : {}),
-      ...(typeof raw['applicant'] === 'string'
-        ? { applicant: raw['applicant'] }
-        : {}),
-      ...(typeof raw['clock'] === 'string' ? { clock: raw['clock'] } : {}),
-      steps,
-    };
+    const found = new CaseProblems(file, people, problems);
+    const testCase = readCase(file, raw, found);
+    if (!testCase) continue;
     cases.push(testCase);
-
-    const actor = (alias: unknown, path: string) => {
-      if (typeof alias === 'string' && !(alias in people.actors))
-        problems.push({
-          level: 'error',
-          code: 'TEST_UNKNOWN_ACTOR',
-          file,
-          message: `"${alias}" is not one of the actors in ${PEOPLE_FILE}.`,
-          path,
-        });
-    };
-    actor(testCase.applicant, '/applicant');
-    for (const [index, step] of steps.entries()) {
+    found.actor(testCase.applicant, '/applicant');
+    for (const [index, step] of testCase.steps.entries()) {
       const at = `/steps/${index}`;
-      actor(step['as'], `${at}/as`);
-      if (step['expect'] === 'copies') {
-        actor(step['actor'], `${at}/actor`);
-        if (
-          typeof step['actor'] !== 'string' ||
-          !Number.isInteger(step['count']) ||
-          Number(step['count']) < 0 ||
-          ('read' in step && typeof step['read'] !== 'boolean')
-        )
-          shape(
-            'A copies assertion needs an actor, a nonnegative count and optionally a boolean read flag.',
-            at,
-          );
-      }
-      if (step['expect'] === 'notices') {
-        const items = step['items'];
-        if ('exact' in step && typeof step['exact'] !== 'boolean')
-          shape('The exact flag must be a boolean.', at);
-        if (!Array.isArray(items))
-          shape('A notices assertion needs an items array.', at);
-        else
-          for (const [i, item] of items.entries()) {
-            if (
-              !isObject(item) ||
-              typeof item['type'] !== 'string' ||
-              Object.keys(item).some(
-                (key) =>
-                  !['type', 'to', 'channel', 'title', 'body'].includes(key) ||
-                  typeof item[key] !== 'string',
-              )
-            )
-              shape(
-                'A notice needs a type and optionally a recipient (to), channel, title and body.',
-                `${at}/items/${i}`,
-              );
-            else actor(item['to'], `${at}/items/${i}/to`);
-          }
-      }
-      if (step['expect'] === 'visible' && 'as' in step) {
-        const lists = ['fields', 'hidden', 'readonly', 'editable'].filter(
-          (key) => key in step,
-        );
-        if (
-          'node' in step ||
-          !lists.length ||
-          lists.some(
-            (key) =>
-              !Array.isArray(step[key]) ||
-              !step[key].every((field) => typeof field === 'string'),
-          )
-        )
-          shape(
-            'For detail visibility, use as and lists of fields, hidden, readonly or editable fields without a node.',
-            at,
-          );
-      }
-      if (nodeKeys)
-        for (const { node, path } of namedNodes(step))
-          if (!nodeKeys.has(node) && !NOT_NODES.has(node))
-            problems.push({
-              level: 'error',
-              code: 'TEST_UNKNOWN_NODE',
-              file,
-              message: `"${node}" is not a node of flow.json.`,
-              path: `${at}${path}`,
-            });
-      for (const field of ['userId', 'userIds'])
-        for (const [index, alias] of (Array.isArray(step[field])
-          ? step[field]
-          : [step[field]]
-        ).entries())
-          actor(
-            alias,
-            Array.isArray(step[field])
-              ? `${at}/${field}/${index}`
-              : `${at}/${field}`,
-          );
-      if (
-        typeof step['valuesFrom'] === 'string' &&
-        !(step['valuesFrom'] in documents)
-      )
-        problems.push({
-          level: 'error',
-          code: 'TEST_UNKNOWN_DOCUMENT',
-          file,
-          message: `"${step['valuesFrom']}" is not in ${DOCUMENTS_FILE}.`,
-          path: `${at}/valuesFrom`,
-        });
-      const kind =
-        typeof step['action'] === 'string'
-          ? 'action'
-          : typeof step['expect'] === 'string'
-            ? 'expect'
-            : 'clock' in step || 'open' in step || 'fill' in step
-              ? 'other'
-              : undefined;
-      if (!kind)
-        shape(
-          'A step has an "action", an "expect", a "clock", an "open" or a "fill".',
-          at,
-        );
-      else if (
-        kind === 'action' &&
-        !ACTIONS.has(step['action'] as string) &&
-        !extensionActions.has(step['action'] as string)
-      )
-        shape(
-          `"${step['action'] as string}" is not an action.`,
-          `${at}/action`,
-        );
-      else if (
-        kind === 'expect' &&
-        !SERVER_EXPECTS.has(step['expect'] as string) &&
-        !((step['expect'] as string) in LATER_EXPECTS) &&
-        step['expect'] !== 'page'
-      )
-        shape(
-          `"${step['expect'] as string}" is not an assertion.`,
-          `${at}/expect`,
-        );
+      found.actor(step['as'], `${at}/as`);
+      checkAssertion(step, at, found);
+      checkReferences(step, at, nodeKeys, documents, found);
+      checkStepKind(step, at, extensionActions, found);
     }
   }
   return { people, documents, records, functions, cases, codeFiles, problems };

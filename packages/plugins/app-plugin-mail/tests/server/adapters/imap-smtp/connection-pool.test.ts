@@ -16,7 +16,7 @@ import type {
 const endpoint = { host: 'imap.example.com', port: 993, secure: true };
 const credential = { username: 'test@example.com', password: 'test-password' };
 
-it('observes a disconnected false SEARCH result from ImapFlow on oversized lines', async () => {
+it('observes ImapFlow disconnecting on oversized SEARCH lines', async () => {
   const server = createServer((socket) => {
     socket.on('error', () => socket.destroy());
     socket.write('* PREAUTH [CAPABILITY IMAP4rev1] ready\r\n');
@@ -64,7 +64,11 @@ it('observes a disconnected false SEARCH result from ImapFlow on oversized lines
   try {
     await client.connect();
     await client.mailboxOpen('INBOX', { readOnly: true });
-    expect(await client.search({ all: true }, { uid: true })).toBe(false);
+    // Older ImapFlow releases resolve false, newer ones reject on disconnect.
+    await client.search({ all: true }, { uid: true }).then(
+      (result) => expect(result).toBe(false),
+      (error: unknown) => expect(error).toMatchObject({ code: 'NoConnection' }),
+    );
     expect(errors).toContain('LineTooLarge');
     expect(client.usable).toBe(false);
   } finally {

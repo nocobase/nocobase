@@ -8,6 +8,13 @@ Use `createAppTest()` from `@nocobase/app-testing/server` to test what the App b
 - The gate: a person holds exactly their actions; a run holds only the waking person's actions its agent is configured with; an API key's scope narrows a person.
 - Routes a run may call: `findUndeclaredApiRoutes(app)` lists none, each route lists `runToken` in its `security`, and the command manifest for a run shows the command only when the gate allows its `action`.
 - Contributed actions and scopes appear in `GET /api/agents/actions` and `GET /api/agents/vocabulary`, and the App's own agents (`ensureSystem`) in `GET /api/agents`.
+- Tool permissions, with ordinary users rather than an unrestricted administrator:
+  - A user without permission who names the Scope directly when creating a conversation (`POST /api/agents/conversations` with `config.scope`) has every tool call refused. When the Scope limits who may select it, that request already answers 403, so also call the tool itself as that user.
+  - A user creates a conversation while permitted; after the permission is revoked, calling the tool again in that same conversation is refused.
+  - For a user who may see only part of the data, the tool returns the same rows and fields as the page's API.
+  - A user without permission can neither create a conversation with a Scope that limits its selection nor switch to it (`PATCH /api/agents/conversations/:conversationId/config` with `config.scope`); both answer 403.
+
+To call a tool in a test without a model, use `onlineAgent.configurator.toolDefinition(name, resolver)` and run its `execute(input, { context })` with an `OnlineAgentToolContext` for the test user. Build `authorization` anew with `authz.for(identity)` after each permission change, as a new request does. Cover the revocation case through a real conversation as well, with a mocked model service that calls the tool.
 
 ## Health checks on a running App
 

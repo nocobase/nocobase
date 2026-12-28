@@ -19,6 +19,7 @@ import { Navigate, useLocation } from 'react-router';
 import { isAppPath } from './app-path.js';
 import { holdInAppSignIn, releaseInAppSignIn } from './in-app-gate.js';
 import { authenticationClientToken } from './tokens.js';
+import { TwoFactorChallengeProvider } from './two-factor-challenge.js';
 import type { AuthClient } from './auth-client.js';
 
 export interface AuthenticationContextValue {
@@ -212,7 +213,7 @@ export function AuthenticationProvider({
   );
   return (
     <AuthenticationContext.Provider value={value}>
-      {children}
+      <TwoFactorChallengeProvider>{children}</TwoFactorChallengeProvider>
     </AuthenticationContext.Provider>
   );
 }

@@ -48,9 +48,10 @@ export function roleCondition(roles: readonly string[]): UserScopeCondition {
 }
 
 export interface ApprovalEnvList {
-  readonly owner: 'start' | 'approve' | 'handle';
+  /** `start`, `approve`, `handle` or, for its `users`, a plugin node type. */
+  readonly owner: string;
   readonly name: string;
-  /** Match paths relative to flow.settings for start, or to the handling node. */
+  /** Match paths relative to flow.settings for start, or to the node. */
   readonly requiredWhen: Readonly<Record<string, unknown>>;
 }
 export interface UsesScope {

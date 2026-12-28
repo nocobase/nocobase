@@ -37,11 +37,8 @@ const components = {
   },
   listFeedback: {
     loading: 'Loading',
-    empty: 'No data yet',
-    noResults: 'No results',
     forbidden: 'Access denied',
     unauthenticated: 'Session expired',
-    failed: 'Unable to load list',
     refreshFailed: 'Refresh failed; showing previous data',
     retry: 'Retry',
     retrying: 'Retrying…',

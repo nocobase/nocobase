@@ -145,7 +145,13 @@ export function businessText(
  */
 export function actionText(
   key: BusinessKey,
-  part: 'title' | 'description' | ActionLevel | 'relatedLabel' | 'relatedHint',
+  part:
+    | 'title'
+    | 'description'
+    | 'allDescription'
+    | ActionLevel
+    | 'relatedLabel'
+    | 'relatedHint',
 ): { readonly key: string; readonly ns: string } {
   const [business = '', action = ''] = key.split('/');
   return accessText(

@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/config",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "description": "Composable configuration providers and parsers for NocoBase.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -18,6 +18,10 @@
     "./yaml-editor": {
       "types": "./src/yaml-editor.ts",
       "import": "./src/yaml-editor.ts"
+    },
+    "./plugin-sections": {
+      "types": "./src/plugin-sections.ts",
+      "import": "./src/plugin-sections.ts"
     },
     "./providers/*": {
       "types": "./src/providers/*.ts",
@@ -40,6 +44,10 @@
       "./yaml-editor": {
         "types": "./dist/yaml-editor.d.ts",
         "import": "./dist/yaml-editor.js"
+      },
+      "./plugin-sections": {
+        "types": "./dist/plugin-sections.d.ts",
+        "import": "./dist/plugin-sections.js"
       },
       "./providers/*": {
         "types": "./dist/providers/*.d.ts",

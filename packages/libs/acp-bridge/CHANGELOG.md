@@ -1,5 +1,11 @@
 # @nocobase/acp-bridge
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+
 ## 3.0.0-beta.2
 
 ### Patch Changes

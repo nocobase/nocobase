@@ -5,12 +5,14 @@ export {
   type InboxListFilters,
 } from './keys.js';
 export {
-  useInboxActions,
-  useInboxItems,
   useInboxRefresh,
   useInboxReadiness,
-  useInboxUnreadByCategory,
   useInboxUnreadCount,
+} from './use-inbox-unread.js';
+export {
+  useInboxActions,
+  useInboxItems,
+  useInboxUnreadByCategory,
   type InboxActions,
   type InboxPages,
 } from './use-inbox.js';

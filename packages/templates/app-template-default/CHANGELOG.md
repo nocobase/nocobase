@@ -1,5 +1,110 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.16
+
+### Minor Changes
+
+- e1c7a62: Show a list with no records, no matching records or a failed first load as one centered message on the page instead of an empty table with a zero count. Clear filters and Retry sit under the message, and a failed load no longer offers actions that need the list. System settings › Users and › Runtimes use it.
+
+  `@nocobase/app-client` exports `ListEmpty`, `ListNoResults` and `ListError`, with `page` and `inline` densities and default text in every built-in language. `DataTable` and `ListFeedback` render them and take `placeholder` for a page's own icon, title, description and density.
+
+  An application generated from the template now scans the installed `@nocobase/app-client` for Tailwind classes, which it silently skipped before. An existing application merges the new `tailwind.config.mjs` to get these messages styled; see the upgrade Skill's list feedback checklist.
+
+- ceeebd2: Every settings list now tells an empty list, a search or filter without matches and a failed first load apart, with one centered message on the page instead of an empty table, a zero count or a bordered box. Search and filters give way to the message only when there are no records at all. Clear filters and Retry sit under the message. Create buttons wait until the list has loaded; data rules, job titles, the first department and the first role now offer theirs in the page header.
+
+  Mail settings no longer reports zero accounts, templates, labels or signatures, or offers to connect a first mailbox, when they could not be loaded.
+
+  An application that ejected one of these pages keeps its own copy. The plugin list's `empty` content now replaces the whole list instead of a row inside its frame.
+
+### Patch Changes
+
+- 820f016: Simplify server and client plugin configuration with zero-template declarations, field-aggregated server rules, typed client configuration reads, and a high-level settings route facade.
+
+  - Add `envNumber()` in `@nocobase/config` to parse finite floating-point and integer environment variables.
+  - Add `config` (with `replaces`) on `defineServerPlugin()` and `defineClientPlugin()` so plugins register configuration sections without `templates/` or `nocobase.appConfig`, while keeping existing host templates and `server/config/` overrides backward compatible.
+  - Support dual-mode host overrides on server sections: a lightweight `defineAppConfig(() => ({ ... }))` merges defaults while keeping plugin rules, and a full `defineAppConfig({ ... })` with rules replaces the plugin factory completely.
+  - Allow co-locating `default`, `writable`, `readonly`, `apply`, `public`, `secret`, and `env` inside `defineAppConfig({ fields })`, merge top-level and field-level `apply` policies into one map, and change the default `liveMode` from `'subscribe'` to `'read-on-use'`.
+  - Preserve startup subscription checks for i18n, concurrency, and LDAP. Isolate nested array defaults across factory calls and honor explicit field sensitivity in environment mappings.
+  - Add `sectionSettings()` in `@nocobase/app-server/config` as a read/write facade for scalar settings routes.
+  - Add `ClientAppConfig` module augmentation and typed `config.get()` overloads in `@nocobase/app-client`, and silence development warnings on `config.public.get(path, defaultValue)` when a default value is supplied.
+  - Update plugin policy checks, `app-skills`, and add `@nocobase/app-plugin-config-example` demonstrating the neutral `example` configuration contract end to end.
+
+- 65b6632: Hide Sign out in the account menu for visitors Demo Mode signed in automatically; people who signed in themselves keep it. Plugins can hide account menu entries for some viewers with `HideUserMenuItems`.
+- 6ee5d95: Show the error of a required input inside an input group, such as the password on the sign-in page, below the input instead of inside it.
+- 95224fb: The sign-in page leaves out the password form, and the links that belong to it, while password sign-in is turned off.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- 5b6ea2a: Bring the inbox and More icons closer together in the phone header. The bare icon buttons stand side by side and are slightly narrower, and an unread count stays fully visible and clear of the next icon, also while More is open. Wider screens are unchanged.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- caff70c: New applications use Node.js 24.24.0 for Docker builds and the runtime image. To update an existing application, set `NODE_VERSION` to `24.24.0` in its Dockerfile and rebuild the image.
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- 22af7af: Line up the settings search with the sidebar menu, the back arrow and title of the settings list on a phone with its entries, and the Mail folders with the shortcuts at the bottom of the Mail sidebar. Searchable Mail lists show a hand until they open and a text cursor while they are searched.
+- 0ede83a: Correct the `sidebarMenus` example: a sidebar that draws its own content, such as the approval center's, can be turned off there but not rearranged.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- 0b6afc3: The Default template lists two-factor authentication, turned off, among its authenticators, and its sign-in page shows the second step. The upgrade guide says what an existing application changes.
+- Updated dependencies [e9fb740]
+- Updated dependencies [53ea727]
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [3aa7d9f]
+- Updated dependencies [8c686de]
+- Updated dependencies [e9fb740]
+- Updated dependencies [96fcf5b]
+- Updated dependencies [8c686de]
+- Updated dependencies [8c686de]
+- Updated dependencies [8c686de]
+- Updated dependencies [8c686de]
+- Updated dependencies [8c686de]
+- Updated dependencies [e9fb740]
+- Updated dependencies [d373ccf]
+- Updated dependencies [1d01ef7]
+- Updated dependencies [e9fb740]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [8c686de]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [958bd4c]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fc4c63a]
+- Updated dependencies [e22982f]
+- Updated dependencies [e9fb740]
+- Updated dependencies [bb5954b]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-agents@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/config@3.0.0-beta.2
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/jobs@3.0.0-beta.5
+  - @nocobase/app-plugin-department@3.0.0-beta.4
+  - @nocobase/app-plugin-notification@3.0.0-beta.6
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.6
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.5
+  - @nocobase/app-plugin-authz-default-access@3.0.0-beta.4
+  - @nocobase/app-plugin-authz-restriction-rules@3.0.0-beta.4
+  - @nocobase/app-plugin-authz-sharing-rules@3.0.0-beta.4
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+  - @nocobase/app-plugin-database-explorer@3.0.0-beta.3
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/app-plugin-foundation@3.0.0-beta.5
+  - @nocobase/app-plugin-i18n@3.0.0-beta.3
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.6
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-template-print@3.0.0-beta.3
+  - @nocobase/lifecycle@3.0.0-beta.3
+
 ## 3.0.0-beta.15
 
 ### Patch Changes

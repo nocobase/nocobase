@@ -7,6 +7,63 @@ const koKR: LocaleResource<typeof enUS> = {
     plugins: '플러그인',
     pluginsDescription:
       '애플리케이션에서 사용하는 플러그인과 버전, 나머지 플러그인을 활성화하는 방법을 확인합니다.',
+    edition: '에디션 및 지원',
+    editionDescription:
+      '사용 중인 에디션과 상용 에디션의 고급 기능을 확인하고, 추가 지원이 필요하면 문의하세요.',
+  },
+  editionSupport: {
+    title: '에디션 및 지원',
+    description:
+      '사용 중인 에디션과 상용 에디션의 고급 기능을 확인하고, 추가 지원이 필요하면 문의하세요.',
+    current: {
+      title: '커뮤니티 에디션',
+      description:
+        '무료 오픈소스이며 운영 환경에서 바로 사용할 수 있습니다. 코드와 데이터는 자체 서버에 보관되며 폐쇄망 환경도 지원합니다.',
+    },
+    upgrade: {
+      title: '상용 에디션으로 업그레이드',
+      description:
+        '일회성 영구 라이선스로 사용자 수와 앱 수 제한이 없습니다. 기존 코드와 데이터를 유지한 채 현재 애플리케이션을 바로 업그레이드할 수 있습니다.',
+      portal: 'Customer Portal에서 업그레이드',
+      pricing: '에디션 및 가격 비교',
+    },
+    professional: {
+      title: '프로페셔널',
+      description:
+        '시각적 승인, 기업 계정 연동, 공식 기술 지원이 필요한 팀에 적합합니다.',
+      includes: '커뮤니티의 모든 기능에 추가',
+      features: {
+        approvals: '승인 Pro: 시각적 디자이너, 투표, 전달 및 위임 인계',
+        lifecycle: '라이프사이클 조건 분기 및 상위, 하위 플로우 연계',
+        sso: 'LDAP / Active Directory 및 Feishu, DingTalk, WeCom 연동',
+        databases: '추가 데이터베이스: Dameng, KingbaseES, OceanBase',
+        studio: 'Studio 다중 역할 워크플로, 배포 승인 및 기업 로그인',
+        support: '1회 배포 지원 및 전용 티켓 지원(12시간 이내 첫 응답)',
+      },
+    },
+    enterprise: {
+      title: '엔터프라이즈',
+      description:
+        '다중 팀 협업, 핵심 업무 시스템, 다중 고객 납품에 적합합니다.',
+      includes: '프로페셔널의 모든 기능에 추가',
+      features: {
+        orgChart: '보고 체계 및 조직도(Excel 가져오기 및 변경 이력 지원)',
+        audit:
+          '데이터베이스 수준 감사 로그, 변경 전후 비교, 내보내기 및 보관 주기 관리',
+        architecture: '멀티 포털, 멀티 앱 워크스페이스 및 멀티 테넌시',
+        cluster: '고가용성 클러스터링(준비 상태 점검, Redis 및 RabbitMQ)',
+        studio: 'Studio 품질 계획, 자동 릴리스 회귀 검증 및 환경 간 배포',
+        priority:
+          '3일간 배포, 교육 및 구축 지원과 우선 기술 지원(4시간 이내 첫 응답)',
+      },
+    },
+    contact: {
+      title: '어떤 에디션이 적합한지 고민되시나요?',
+      description:
+        '구축하려는 시스템, 예상 사용자 수, 오픈 일정을 알려주세요. 커뮤니티 에디션 사용 문의는 포럼에 남길 수 있습니다.',
+      sales: '문의하기',
+      forum: '커뮤니티 포럼',
+    },
   },
   access: {
     section: '시스템',
@@ -24,6 +81,9 @@ const koKR: LocaleResource<typeof enUS> = {
     search: '이름 또는 패키지 이름으로 검색',
     refresh: '새로 고침',
     empty: '조건에 맞는 플러그인이 없습니다',
+    loadFailed: '플러그인을 불러오지 못했습니다',
+    noPlugins: '플러그인이 없습니다',
+    noPluginsHint: '이 앱에 등록된 플러그인이 여기에 표시됩니다.',
   },
   filters: {
     label: '표시',
@@ -154,11 +214,8 @@ const koKR: LocaleResource<typeof enUS> = {
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
-    empty: '플러그인이 없습니다',
-    noResults: '조건에 맞는 플러그인이 없습니다',
     forbidden: '플러그인을 볼 권한이 없습니다',
     unauthenticated: '세션이 만료되었습니다. 다시 로그인해 주세요.',
-    failed: '플러그인을 불러오지 못했습니다',
   },
   pendingFeedback: {
     longWait: '평소보다 오래 걸리고 있습니다. 조금 더 기다려 주세요.',

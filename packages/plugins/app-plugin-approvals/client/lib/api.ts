@@ -4,7 +4,8 @@
  */
 import type { ApiClient } from '@nocobase/app-client';
 
-import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/definition/field-model.js';
+import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/time-zone-header.js';
+import { fetchTaskCounts, type TaskCounts } from './task-counts.js';
 
 import type {
   ApprovalAttachmentRef,
@@ -14,17 +15,19 @@ import type {
   ApprovalPathStepView,
   ApprovalStartForm,
   ApprovalTaskGroups,
-  ApprovalTaskListItem,
   ApprovalTaskView,
   ApprovalUserRef,
   DocumentPage,
   DocumentSort,
   DocumentActionName,
   TaskOperation,
-  TaskBox,
+  TaskPage,
+  TaskResult,
 } from '../../shared/views.js';
 
 export type { DocumentActionName, TaskOperation } from '../../shared/views.js';
+export type { TaskCounts } from './task-counts.js';
+
 export interface ActionResult {
   readonly document: ApprovalDocument;
   readonly task: ApprovalTaskView;
@@ -32,14 +35,6 @@ export interface ActionResult {
     readonly taskId: string;
     readonly documentId: string;
   } | null;
-}
-
-export interface TaskCounts {
-  readonly pending: number;
-  /** The viewer's own documents waiting for their changes; absent on servers without it. */
-  readonly toRevise?: number;
-  readonly ccUnread: number;
-  readonly [box: string]: number | undefined;
 }
 
 export interface CursorList<T> {
@@ -50,7 +45,6 @@ export interface CursorList<T> {
 export interface DocumentsQuery {
   locale?: string;
   mine?: boolean;
-  includePluginDrafts?: boolean;
   page?: number;
   pageSize?: number;
   approvalKey?: string;
@@ -103,13 +97,16 @@ export interface ApprovalApi {
   ): Promise<ApprovalDocument>;
   tasks(query: {
     locale?: string;
-    box: TaskBox;
+    box: string;
     pageToken?: string;
     approvalKey?: string;
     q?: string;
     read?: boolean;
+    result?: TaskResult;
+    status?: string;
+    page?: number;
     pageSize?: number;
-  }): Promise<CursorList<ApprovalTaskListItem>>;
+  }): Promise<TaskPage>;
   counts(): Promise<TaskCounts>;
   taskGroups(locale?: string): Promise<ApprovalTaskGroups>;
   documents(query: DocumentsQuery): Promise<DocumentPage>;
@@ -253,24 +250,12 @@ export function approvalApi(client: ApiClient): ApprovalApi {
           json: body,
         }),
       ),
-    tasks: (query: {
-      box: TaskBox;
-      pageToken?: string;
-      approvalKey?: string;
-      q?: string;
-      read?: boolean;
-      pageSize?: number;
-    }) =>
-      client.request<CursorList<ApprovalTaskListItem>>({
+    tasks: (query: Parameters<ApprovalApi['tasks']>[0]) =>
+      client.request<TaskPage>({
         path: 'approvalFlows/tasks',
         query: { pageSize: 20, ...query },
       }),
-    counts: () =>
-      data(
-        client.request<{ data: TaskCounts }>({
-          path: 'approvalFlows/tasks/counts',
-        }),
-      ),
+    counts: () => fetchTaskCounts(client),
     taskGroups: (locale?: string) =>
       data(
         client.request<{ data: ApprovalTaskGroups }>({

@@ -483,7 +483,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       defaultValue: 'Template',
                     }),
                     emptyLabel: t('templates.empty', {
-                      defaultValue: 'No templates yet.',
+                      defaultValue: 'No templates yet',
                     }),
                     options: templates.map((template) => ({
                       id: template.id,

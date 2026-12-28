@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { useIsMobile } from '../hooks/use-mobile.js';
+import { useDepartmentWorkspace } from '../hooks/use-department-workspace.js';
 import { useDepartmentApi, useLoad, type JobTitle } from '../lib/api.js';
 import { describeError } from '../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
@@ -39,6 +40,7 @@ export function JobTitleSelect({
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
+  const { editors } = useDepartmentWorkspace();
   const toaster = useToaster();
   const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
@@ -98,6 +100,9 @@ export function JobTitleSelect({
     setCreating(true);
     try {
       choose(await api.createJobTitle(name));
+      // The field shows the new job title, so only a workspace with something of its own to say reports it.
+      const added = editors?.addedMessage?.('jobTitle');
+      if (added) toaster.show({ type: 'success', title: added });
     } catch (failure) {
       const described = describeError(failure);
       const existing =

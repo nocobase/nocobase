@@ -129,6 +129,11 @@ function api(roles: PermissionSet[]) {
             },
             { status: 400 },
           );
+        if (method === 'POST' && json?.key === 'refused')
+          return Response.json(
+            { error: { code: 400, message: 'Refused.' } },
+            { status: 400 },
+          );
         if (method === 'POST' && json?.key) {
           const role = {
             key: json.key,
@@ -292,22 +297,26 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   ).toBeVisible();
   expect(screen.getByText(words.unsaved)).toBeVisible();
 
-  // System settings: changing roles needs reading them and is explained as an escalation.
+  // System settings: changing roles needs reading them and explains escalation in its high-risk tooltip.
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
   const permissionSets = screen.getByRole('region', { name: words.roles });
   expect(permissionSets).toBeVisible();
-  await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
-  const confirm = await screen.findByRole('alertdialog');
-  expect(within(confirm).getByText(words.escalation.roles)).toBeVisible();
-  await user.click(
-    within(confirm).getByRole('button', {
-      name: words.permissionEditor.confirmRiskyAction,
-    }),
-  );
-  expect(screen.getByText(words.escalation.roles)).toBeVisible();
+  const changeRoles = screen.getByRole('checkbox', { name: 'Change roles' });
+  await user.click(changeRoles);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(screen.getByRole('checkbox', { name: 'Read roles' })).toBeChecked();
+  await user.click(
+    within(
+      changeRoles.closest('[data-slot=permission-action]') as HTMLElement,
+    ).getByRole('button', { name: editor.highRisk }),
+  );
+  expect(
+    await screen.findByText(words.escalation.roles, {
+      selector: '[data-slot="tooltip-content"] *',
+    }),
+  ).toBeVisible();
   await user.click(
     screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
   );
@@ -387,16 +396,20 @@ it('announces a slow retry after the role list fails to load, from the retry but
       }),
     },
   );
-  await screen.findByText(enUS.listFeedback.failed);
+  await screen.findByText('Unable to load data');
+  expect(document.querySelector('[data-density=page]')).not.toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: enUS.settings.newRole }),
+  ).toBeNull();
   vi.useFakeTimers();
   try {
     await act(async () => {
-      screen.getByRole('button', { name: enUS.listFeedback.retry }).click();
+      screen.getByRole('button', { name: 'Retry' }).click();
     });
     await act(() => vi.advanceTimersByTimeAsync(300));
-    expect(
-      screen.getByRole('button', { name: enUS.listFeedback.retrying }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled();
     await act(async () => {
       finish();
       await vi.advanceTimersByTimeAsync(0);
@@ -405,7 +418,7 @@ it('announces a slow retry after the role list fails to load, from the retry but
     vi.useRealTimers();
   }
   expect(await screen.findByTitle('NocoBase team')).toBeVisible();
-  expect(screen.queryByText(enUS.listFeedback.failed)).not.toBeInTheDocument();
+  expect(screen.queryByText('Unable to load data')).not.toBeInTheDocument();
 });
 
 // An application that ejected the role form before the dialog returned routes the New role address to its copy.
@@ -534,6 +547,18 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
     create.getByRole('button', { name: words.createRoleAction }),
   );
   expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
+  // Any other failure is told above the fields, which keep what was typed.
+  await user.clear(key);
+  await user.type(key, 'refused');
+  await user.click(
+    create.getByRole('button', { name: words.createRoleAction }),
+  );
+  const failure = await create.findByText(words.invalidRequest);
+  expect(
+    failure.compareDocumentPosition(create.getByLabelText(/Role name/)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(key).toHaveValue('refused');
   // Leaving the dialog with something typed asks first, whichever way it is closed.
   await user.keyboard('{Escape}');
   await user.click(
@@ -542,7 +567,7 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
     }),
   );
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(key).toHaveValue('administrator');
+  expect(key).toHaveValue('refused');
   await user.clear(key);
   await user.type(key, 'staff');
   await user.click(
@@ -574,7 +599,10 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   await user.click(
     await screen.findByRole('menuitem', { name: words.deleteRole }),
   );
-  const confirm = within(await screen.findByRole('dialog'));
+  const confirm = within(await screen.findByRole('alertdialog'));
+  // A click beside it does not answer the question.
+  await user.click(document.querySelector('[data-slot=alert-dialog-overlay]')!);
+  expect(screen.getByRole('alertdialog')).toBeVisible();
   expect(
     confirm.getByText(words.deleteRoleHint.replace('{{name}}', 'Sales')),
   ).toBeVisible();

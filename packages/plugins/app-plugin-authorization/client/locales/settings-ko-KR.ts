@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '이 규칙으로 추가된 접근 범위가 사라집니다. 역할에서 부여한 권한과 다른 규칙은 그대로 유지됩니다. 이 작업은 되돌릴 수 없습니다.',
     back: '기본 범위 목록으로',
     open: '보기 / 편집',
+    emptyTitle: '기본 접근 범위가 아직 없습니다',
+    emptyHint:
+      '추가하면 작업 권한이 있는 모든 사용자가 선택한 레코드에 접근할 수 있습니다.',
   },
   sharingRules: {
     title: '공유 규칙',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '편집하는 동안 이 규칙이 변경되었거나 삭제되었습니다. 규칙을 다시 불러온 후 저장해 주세요. 편집 중인 내용은 저장되지 않았습니다.',
     duplicate: '이미 사용 중인 식별자입니다. 다른 식별자를 사용해 주세요.',
+    emptyTitle: '공유 규칙이 아직 없습니다',
+    emptyHint:
+      '추가하면 역할 범위 밖의 레코드를 특정 사용자에게 공유할 수 있습니다.',
   },
   restrictionRules: {
     title: '제한 규칙',
@@ -148,6 +154,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '편집하는 동안 이 규칙이 변경되었거나 삭제되었습니다. 규칙을 다시 불러온 후 저장해 주세요. 편집 중인 내용은 저장되지 않았습니다.',
     duplicate: '이미 사용 중인 식별자입니다. 다른 식별자를 사용해 주세요.',
+    emptyTitle: '제한 규칙이 아직 없습니다',
+    emptyHint:
+      '추가하면 특정 사용자가 접근할 수 있는 레코드를 제한할 수 있습니다.',
   },
   permissionCheck: {
     key: {
@@ -482,7 +491,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '사용자를 삭제하면 계정이 영구적으로 삭제되어 더 이상 로그인할 수 없으며 되돌릴 수 없습니다. 신뢰할 수 있는 관리자에게만 부여하세요.',
   },
   reviewAndSave: '검토 후 저장',
-  unsavedRisky: '저장하지 않은 변경 사항 · 고위험 권한 포함',
+  unsavedRisky: '저장하지 않은 변경 사항 (고위험 권한 포함)',
   review: {
     extensionRisky: '고위험: {{count}}',
     title: '변경 사항 검토',
@@ -565,7 +574,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 키에는 페이지 접근 권한과 {{count}}개 영역의 사용자 전용 기능을 부여할 수 없어 해당 권한을 숨겼습니다.',
     hiddenPagesOnly:
-      'API 키에는 페이지 접근 권한을 부여할 수 없어 해당 권한을 숨겼습니다. 주의 기능과 고위험 기능은 자동으로 선택되지 않으니 키에 필요한 기능을 하나씩 켜 주세요.',
+      'API 키로 페이지를 열 수 없어 페이지 권한은 숨겨집니다. 전체 선택에는 민감한 작업과 고위험 작업이 포함됩니다. 빠른 템플릿은 둘 다 제외합니다.',
     hiddenShow: '숨긴 항목 보기',
     hiddenHide: '숨기기',
     hiddenPages: '모든 페이지 접근',
@@ -592,7 +601,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}의 모든 기능',
     selectGroup: '{{group}}의 모든 기능',
     selectAll: '모든 기능',
-    quickAllHint: '주의 기능과 고위험 기능을 제외한 모든 기능을 켭니다',
+    quickAllHint: '설정 가능한 모든 기능을 켜거나 끕니다',
     sameAsViewShort: '보기와 동일',
     objectsHint:
       '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따르며 보기 범위가 바뀌면 함께 바뀝니다.',
@@ -613,6 +622,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: '끄기',
     confirmDisableTitle: '관련 기능도 함께 끄시겠습니까?',
     confirmRisky: '“{{action}}” 기능은 위험도가 높습니다.',
+    confirmRiskyMany: '고위험 기능 {{count}}개를 함께 켭니다: {{actions}}.',
     confirmRiskyTitle: '고위험 기능을 켜시겠습니까?',
     confirmRiskyAction: '켜기',
     dismiss: '닫기',
@@ -652,6 +662,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: '이 역할에 표시되는 시스템 설정: {{pages}}.',
     settingsNoneVisible:
       '이 역할에는 시스템 설정 페이지가 표시되지 않습니다. 표시하려면 “페이지 열기”를 켜세요.',
+    settingsPagesOpen: '{{visible}} / {{total}}개 페이지 열림',
     publicPage: '모든 사용자',
     searchPages: '페이지 검색',
     onlyChecked: '선택한 항목만',

@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Phạm vi truy cập mặc định do quy tắc này cung cấp sẽ bị gỡ bỏ. Các quyền do vai trò cấp và quy tắc khác vẫn giữ nguyên. Không thể hoàn tác thao tác này.',
     back: 'Quay lại danh sách phạm vi mặc định',
     open: 'Xem / chỉnh sửa',
+    emptyTitle: 'Chưa có phạm vi truy cập mặc định',
+    emptyHint:
+      'Thêm một mục để mọi người có quyền thao tác truy cập được các bản ghi bạn chọn.',
   },
   sharingRules: {
     title: 'Quy tắc chia sẻ',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Quy tắc này đã thay đổi hoặc bị xóa trong khi bạn chỉnh sửa. Hãy tải lại trước khi lưu. Bản nháp của bạn chưa được lưu.',
     duplicate: 'Mã này đã được sử dụng. Hãy dùng mã khác.',
+    emptyTitle: 'Chưa có quy tắc chia sẻ',
+    emptyHint:
+      'Thêm một quy tắc để chia sẻ cho những người cụ thể các bản ghi ngoài phạm vi vai trò của họ.',
   },
   restrictionRules: {
     title: 'Quy tắc hạn chế',
@@ -150,6 +156,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Quy tắc này đã thay đổi hoặc bị xóa trong khi bạn chỉnh sửa. Hãy tải lại trước khi lưu. Bản nháp của bạn chưa được lưu.',
     duplicate: 'Mã này đã được sử dụng. Hãy dùng mã khác.',
+    emptyTitle: 'Chưa có quy tắc hạn chế',
+    emptyHint:
+      'Thêm một quy tắc để giới hạn các bản ghi mà những người cụ thể có thể truy cập.',
   },
   permissionCheck: {
     key: {
@@ -487,7 +496,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Xóa người dùng sẽ xóa vĩnh viễn tài khoản của họ: họ không thể đăng nhập nữa và không thể hoàn tác. Chỉ cấp quyền này cho quản trị viên đáng tin cậy.',
   },
   reviewAndSave: 'Xem lại và lưu',
-  unsavedRisky: 'Có thay đổi chưa lưu · gồm quyền rủi ro cao',
+  unsavedRisky: 'Có thay đổi chưa lưu (gồm quyền rủi ro cao)',
   review: {
     extensionRisky: 'Rủi ro cao: {{count}}',
     title: 'Xem lại thay đổi',
@@ -570,7 +579,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Khóa API không thể có quyền truy cập trang hay các thao tác chỉ dành cho người dùng trong {{count}} nhóm, nên các quyền này được ẩn.',
     hiddenPagesOnly:
-      'Khóa API không thể có quyền truy cập trang, nên các quyền này được ẩn. Thao tác nhạy cảm và rủi ro cao không bao giờ được tự động chọn. Hãy bật từng thao tác mà khóa cần.',
+      'Khóa API không thể mở trang nên quyền truy cập trang bị ẩn. Chọn tất cả bao gồm thao tác nhạy cảm và rủi ro cao. Mẫu nhanh bỏ qua cả hai.',
     hiddenShow: 'Hiện mục đã ẩn',
     hiddenHide: 'Ẩn',
     hiddenPages: 'Toàn bộ quyền truy cập trang',
@@ -597,7 +606,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Mọi thao tác trên {{object}}',
     selectGroup: 'Mọi thao tác trong {{group}}',
     selectAll: 'Tất cả thao tác',
-    quickAllHint: 'Bật mọi thao tác, trừ thao tác nhạy cảm và rủi ro cao',
+    quickAllHint: 'Bật hoặc tắt mọi thao tác có thể cấu hình',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
       'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem và thay đổi theo phạm vi đó.',
@@ -618,6 +627,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'Tắt',
     confirmDisableTitle: 'Tắt cả các thao tác này?',
     confirmRisky: '“{{action}}” là thao tác rủi ro cao.',
+    confirmRiskyMany:
+      'Thao tác này sẽ bật {{count}} quyền rủi ro cao: {{actions}}.',
     confirmRiskyTitle: 'Bật thao tác rủi ro cao?',
     confirmRiskyAction: 'Bật',
     dismiss: 'Đóng thông báo',
@@ -657,6 +668,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'Trong Cài đặt hệ thống, vai trò này thấy: {{pages}}.',
     settingsNoneVisible:
       'Vai trò này không thấy trang nào trong Cài đặt hệ thống. Bật “Mở trang” để hiện một trang.',
+    settingsPagesOpen: 'Đã mở {{visible}} / {{total}} trang',
     publicPage: 'Mọi người',
     searchPages: 'Tìm trang',
     onlyChecked: 'Chỉ mục đã chọn',

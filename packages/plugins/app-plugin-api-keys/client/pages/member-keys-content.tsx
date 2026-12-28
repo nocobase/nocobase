@@ -6,6 +6,8 @@ import type { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 import { useApiKeysAdminApi, type MemberKey } from '../lib/admin-api.js';
 
+export type { MemberKey } from '../lib/admin-api.js';
+
 const IDLE_DAYS = 90;
 
 type Filter = 'all' | 'sameAsMember' | 'idle';
@@ -23,6 +25,11 @@ interface MemberKeysState {
         total: number;
       }
     | undefined;
+  /** Nothing is known about the current search and filter: they have not been read, or reading them failed. */
+  unread: boolean;
+  /** The search or filter applies to the shown answer or to the one being read. */
+  filtered: boolean;
+  clearFilters: () => void;
   error: unknown;
   loading: boolean;
   reload: () => void;
@@ -44,15 +51,19 @@ export function useMemberKeys(
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(1);
   const [found, setFound] = useState<{ data: MemberKey[]; total: number }>();
+  const [readQuery, setReadQuery] = useState('');
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [revoking, setRevoking] = useState<MemberKey>();
   const reload = useCallback(() => {
-    setError(undefined);
+    // The last failure stays on the page until this read settles.
     setLoading(true);
     setRevision((value) => value + 1);
   }, []);
+  // Empty while neither a search nor a filter applies.
+  const query =
+    search.trim() || filter !== 'all' ? `${filter}:${search.trim()}` : '';
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
@@ -67,7 +78,9 @@ export function useMemberKeys(
         .then(
           (answer) => {
             if (!active) return;
+            setError(undefined);
             setFound(answer);
+            setReadQuery(query);
             setLoading(false);
           },
           (failure: unknown) => {
@@ -81,9 +94,14 @@ export function useMemberKeys(
       active = false;
       clearTimeout(timer);
     };
-  }, [admin, search, filter, page, revision]);
+  }, [admin, search, filter, page, revision, query]);
   const pageSize = 20;
   const pages = found ? Math.max(1, Math.ceil(found.total / pageSize)) : 1;
+  const clearFilters = () => {
+    setSearch('');
+    setFilter('all');
+    setPage(1);
+  };
   const revokeKey = async () => {
     if (!revoking) return;
     try {
@@ -104,6 +122,9 @@ export function useMemberKeys(
     page,
     setPage,
     found,
+    unread: !found || (Boolean(error) && readQuery !== query),
+    filtered: query !== '' || readQuery !== '',
+    clearFilters,
     error,
     loading,
     reload,

@@ -446,7 +446,6 @@ const adminZhCN: typeof admin = {
     noMatchesHint: '「{{tab}}」里没有匹配的审批。试试「全部」，或换个关键词。',
     noMatchesHintAll: '没有匹配的审批，换个关键词或筛选条件试试。',
     showAll: '查看全部',
-    clearFilters: '清除筛选',
     search: '搜索编号、标题、申请人',
     version: '版本',
     allVersions: '全部版本',
@@ -478,6 +477,8 @@ const adminZhCN: typeof admin = {
     shown: '已显示 {{shown}} / {{total}} 个',
     denied: '没有查看审批的权限',
     deniedHint: '查看全部审批需要「查看全部审批」权限。',
+    emptyHint: '切换到「{{tab}}」可以查看其他状态的审批。',
+    emptyAllHint: '有人发起审批后，会显示在这里。',
   },
   notice: {
     event: '通知事件',

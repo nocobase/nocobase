@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-server/config';
 import type { ConfigChange, ConfigStoreSnapshot } from '@nocobase/config';
 import type { BetterAuthOptions } from 'better-auth';
-import { bearer, genericOAuth, username } from 'better-auth/plugins';
+import { bearer, genericOAuth, twoFactor, username } from 'better-auth/plugins';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -139,6 +139,23 @@ describe('compiled authenticators', () => {
     expect(validateClient('my-cli')).toBe(true);
     expect(validateClient('nocobase-cli')).toBe(false);
   });
+
+  it.each([
+    [undefined, 'GitHub'],
+    ['  ', 'GitHub'],
+    [' Staff sign-in ', 'Staff sign-in'],
+  ])(
+    'calls a social provider labeled %j %s on the sign-in page',
+    (label, shown) => {
+      const { snapshot, merged } = compile({
+        staff: { ...github, ...(label === undefined ? {} : { label }) },
+      });
+      expect(snapshot.publicSignIn).toMatchObject([
+        { name: 'staff', provider: 'github', label: shown },
+      ]);
+      expect(merged.socialProviders?.github).not.toHaveProperty('label');
+    },
+  );
 
   it('turns on only what is declared and not disabled', () => {
     expect(compile({}).merged).toEqual({});
@@ -322,6 +339,19 @@ describe('compiled authenticators', () => {
       status: 'active',
       pluginIds: [],
     });
+  });
+
+  it('adds nothing beside a twoFactor() of the application code, which then decides about trusted devices', () => {
+    const authenticators = {
+      'two-factor': { type: 'two-factor', trustDeviceDays: 0 },
+    };
+    const own = twoFactor();
+    expect(
+      compile(authenticators, { plugins: [own] }).snapshot.plugins,
+    ).toEqual([]);
+    expect(
+      compile(authenticators).snapshot.plugins.map(({ id }) => id),
+    ).toEqual(['two-factor']);
   });
 
   it('leaves an application without authenticators exactly as it was', () => {
