@@ -212,7 +212,11 @@ export function AddMembers(): ReactElement {
             className='divide-y rounded-lg border'
           >
             {!mobile ? (
-              <li className='grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] items-center gap-3 bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
+              // Marked as a table heading so that the application's table style applies to this grid too.
+              <li
+                data-slot='table-head'
+                className='grid h-12 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] items-center gap-3 rounded-t-lg bg-hover px-3 text-sm font-semibold text-foreground'
+              >
                 <span>{t('members.columns.name')}</span>
                 <span>{t('members.columns.jobTitle')}</span>
                 <span>{t('member.leader')}</span>

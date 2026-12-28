@@ -570,6 +570,32 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     );
   });
 
+  it('keeps the search when Retry follows a failed one, and lists what it matches', async () => {
+    const user = userEvent.setup();
+    mocks.systemKeys = [
+      systemKey,
+      { ...systemKey, identityId: 'other', name: 'Billing' },
+    ];
+    await renderUi(<SystemKeysPage />, ['/settings/api-keys']);
+    expect(await screen.findByText('Billing')).toBeVisible();
+    const search = screen.getByRole('textbox', { name: 'Search keys' });
+    mocks.listsDown = true;
+    await user.type(search, 'ERP');
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    mocks.listsDown = false;
+    const sent = mocks.systemKeyQueries.length;
+    await user.click(retry);
+    expect(await screen.findByText('ERP sync')).toBeVisible();
+    expect(mocks.systemKeyQueries.slice(sent)).toEqual([
+      expect.objectContaining({ search: 'ERP' }),
+    ]);
+    expect(search).toHaveValue('ERP');
+    expect(screen.queryByText('Billing')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps the search and filter when reading member keys fails, and Clear filters lists them again', async () => {
     const user = userEvent.setup();
     mocks.memberKeys = [memberKey];

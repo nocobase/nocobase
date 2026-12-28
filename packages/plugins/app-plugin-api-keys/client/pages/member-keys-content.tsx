@@ -6,6 +6,8 @@ import type { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 import { useApiKeysAdminApi, type MemberKey } from '../lib/admin-api.js';
 
+export type { MemberKey } from '../lib/admin-api.js';
+
 const IDLE_DAYS = 90;
 
 type Filter = 'all' | 'sameAsMember' | 'idle';
