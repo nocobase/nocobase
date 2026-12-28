@@ -1,6 +1,8 @@
+import { approvalDraft } from '../approvals.js';
+import { pageData } from './pages.js';
 import { dates, type Fixtures } from '../fixtures.js';
 
-import { department, assign } from '../departments.js';
+import { department, assign, jobTitle } from '../departments.js';
 import { inbox } from '../inbox.js';
 export function performanceData(data: Fixtures) {
   let seed = 1367;
@@ -23,8 +25,10 @@ export function performanceData(data: Fixtures) {
       },
       { id, departmentId },
     );
-    assign(data, id, departmentId);
+    assign(data, id, departmentId, n <= 30 ? jobTitle(data, n) : undefined);
     if (n === 1) Object.assign(data.values, { userId: id, departmentId });
   }
+  pageData(data);
+  approvalDraft(data, 'perf');
   for (let n = 1; n <= 50000; n++) inbox(data, data.admin, n);
 }
