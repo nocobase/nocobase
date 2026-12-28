@@ -152,6 +152,7 @@ describe('Agent management › Usage', () => {
     expect(await screen.findByText('usage.chart.title')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'A1' })).toBeVisible();
     expect(usageCalls()).toHaveLength(1);
+    expect(callsTo('GET', 'agents/users')).toHaveLength(0);
     expect(callsTo('GET', 'settings/agents/usage/groups')).toHaveLength(1);
     expect(usageCalls()[0]?.query).toMatchObject({
       groupBy: 'agent',
