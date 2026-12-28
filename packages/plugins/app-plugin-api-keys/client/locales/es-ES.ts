@@ -12,10 +12,15 @@ const resource: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'Claves de API',
     personalApiKeys: 'Claves de API personales',
-    read: 'Ver las claves del sistema, las de los miembros y las reglas de claves',
-    manage:
+    read: 'Ver claves',
+    readDescription:
+      'Ver las claves del sistema, las de los miembros y las reglas de claves',
+    manage: 'Gestionar claves',
+    manageDescription:
       'Gestionar las claves del sistema, revocar las de los miembros y editar las reglas',
-    create: 'Crear claves de API personales',
+    create: 'Crear claves personales',
+    createDescription:
+      'Permitir a los miembros crear sus propias claves de API personales',
   },
   templates: {
     readOnly: 'Solo lectura',

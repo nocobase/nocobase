@@ -1022,7 +1022,7 @@ describe('role permission workspace', () => {
       menus: [],
       grants: { [open.id]: {} },
     });
-    // Enable all for a page leaves the risky actions off.
+    // Enable all for a page includes all configurable actions, including risky ones.
     const enabled = applyQuickSet(
       [...ws.objects, ...ws.settings.flatMap((item) => item.objects)],
       {},
@@ -1032,9 +1032,63 @@ describe('role permission workspace', () => {
     expect(Object.keys(enabled)).toContain(sets.actions[0]!.id);
     expect(
       sets.actions
+        .filter((action) => !action.managed)
+        .every((action) => Boolean(enabled[action.id])),
+    ).toBe(true);
+    // Opting into excludeRisky still leaves risky actions off (used by API key quick templates).
+    const safeEnabled = applyQuickSet(
+      [...ws.objects, ...ws.settings.flatMap((item) => item.objects)],
+      {},
+      settingsPageObject(roles),
+      'all',
+      { excludeRisky: true },
+    ).grants;
+    expect(
+      sets.actions
         .filter((action) => action.risk)
-        .some((action) => enabled[action.id]),
+        .some((action) => safeEnabled[action.id]),
     ).toBe(false);
+  });
+
+  it('groups multi-page settings submenus while keeping parentPath intact', () => {
+    const ws = menuWorkspace((catalog) => ({
+      ...catalog,
+      settingsMenu: permissionSettingsMenu(
+        resolveSettingsMenu(
+          catalog.settings.map((category) => ({
+            route: category.route,
+            children: category.modules.map(({ route }) => ({
+              route,
+              children: [],
+            })),
+          })),
+          [
+            item('settingsUsers'),
+            submenu({
+              id: 'platform',
+              title: 'Platform',
+              children: [item('fixtureProviders'), item('fixtureGuide')],
+            }),
+          ],
+        ),
+      ),
+    }));
+    const users = ws.settings.find(
+      (page) => page.label === enUS.settings.users,
+    );
+    const providers = ws.settings.find(
+      (page) => page.label === 'Fixture providers',
+    );
+    const guide = ws.settings.find((page) => page.label === 'Fixture guide');
+    expect(users?.group).toBeUndefined();
+    expect(providers).toMatchObject({
+      group: 'Platform',
+      parentPath: ['Platform'],
+    });
+    expect(guide).toMatchObject({
+      group: 'Platform',
+      parentPath: ['Platform'],
+    });
   });
 
   it('marks resources shown with a page only for reference, so they need not open it', async () => {

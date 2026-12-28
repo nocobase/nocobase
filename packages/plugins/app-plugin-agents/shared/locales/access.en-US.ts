@@ -29,6 +29,7 @@ export interface AccessLocale {
             readonly title: string;
             readonly description: string;
             readonly related: string;
+            readonly relatedDescription: string;
             readonly relatedLabel: string;
             readonly relatedHint: string;
             readonly all: string;
@@ -71,11 +72,12 @@ const accessEnUS: AccessLocale = {
             title: 'Manage agents and skills',
             description:
               "Change an agent's settings, skills and variables, archive, restore and delete it, and edit skills. An agent is given no capability beyond the editor's own",
-            related:
-              'Manage agents and skills (agents they own and skills they created)',
+            related: 'Manage (own)',
+            relatedDescription:
+              "Applies to agents they own and skills they created. Change an agent's settings, skills and variables, archive, restore and delete it, and edit skills. An agent is given no capability beyond the editor's own.",
             relatedLabel: 'Agents I own and skills I created',
             relatedHint: 'Agents I am the owner of, and skills I created',
-            all: 'Manage agents and skills (all)',
+            all: 'Manage (all)',
           },
         },
       },

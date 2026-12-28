@@ -1068,6 +1068,59 @@ describe('the role permission editor', () => {
     );
   }
 
+  it.each([false, true])(
+    'limits business selection to search results (grouped: %s)',
+    async (grouped) => {
+      const user = userEvent.setup();
+      const objects = grouped
+        ? [
+            { ...orders, group: 'Sales' },
+            { ...users, group: 'Sales' },
+            { ...releases, group: 'Tools' },
+          ]
+        : [orders, users];
+      render(<Editor initial={{ menus: [], grants: {} }} objects={objects} />);
+      const search = screen.getByPlaceholderText('Search this tab');
+      await user.type(search, 'Users');
+      const toggle = screen.getByRole('checkbox', {
+        name: grouped ? 'All operations in Sales' : 'All operations',
+      });
+      await user.click(toggle);
+      expect(toggle).toBeChecked();
+      await user.clear(search);
+      expect(
+        screen.getByRole('checkbox', { name: 'View users' }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole('checkbox', { name: 'Delete' }),
+      ).not.toBeChecked();
+    },
+  );
+
+  it('identifies each object in a high-risk credential batch', async () => {
+    const user = userEvent.setup();
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={[
+          orders,
+          {
+            ...users,
+            actions: [{ id: 'users/delete', label: 'Delete', risk: 'high' }],
+          },
+        ]}
+        credential
+        defaultTab='objects'
+        value={{ menus: [], grants: {} }}
+        onChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'All operations' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Orders: Delete');
+    expect(dialog).toHaveTextContent('Users: Delete');
+  });
+
   it('turns off what needs View at once, says so and offers Undo', async () => {
     const user = userEvent.setup();
     render(
@@ -1130,7 +1183,9 @@ describe('the role permission editor', () => {
     );
     const keys = screen.getByRole('region', { name: 'API keys' });
     expect(within(keys).queryByRole('note')).not.toBeInTheDocument();
-    expect(within(keys).getByText('No page needed')).toBeVisible();
+    expect(
+      keys.querySelector('[data-slot=permission-settings-page-optional]'),
+    ).toBeNull();
     await user.click(
       within(logs).getByRole('button', { name: 'Open the page' }),
     );
@@ -1282,7 +1337,6 @@ describe('the role permission editor', () => {
     await user.click(entry);
     expect(entry).not.toBeChecked();
     await user.click(box('Manage flows'));
-    await user.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(box('View flows')).toBeChecked();
     expect(entry).not.toBeChecked();
     expect(note()).toHaveTextContent('this role cannot open the page');
@@ -1347,8 +1401,8 @@ describe('the role permission editor', () => {
       ].map((label) => label.textContent),
     ).toEqual([
       // A name two objects share says whose it is.
-      'System keys · View',
-      'Personal keys · View',
+      'System keys: View',
+      'Personal keys: View',
       'Create',
       'Revoke',
       'Delete',
@@ -1371,7 +1425,7 @@ describe('the role permission editor', () => {
     expect(screen.getByRole('region', { name: 'Schedules' })).toBeVisible();
   });
 
-  it('reads a group with only risky actions left off as full, and clears it on the second click', async () => {
+  it('selects all configurable actions in a group or table, including risky ones, and clears them on the second click', async () => {
     const user = userEvent.setup();
     const page = (id: string, label: string): PermissionObject => ({
       id: `page:${id}`,
@@ -1416,14 +1470,31 @@ describe('the role permission editor', () => {
       name: 'All operations in Accounts & permissions',
     });
     await user.click(group);
-    // Enable all leaves the risky rules to their own confirmation, and the group then reads as full.
+    // True select-all turns on every configurable action in the group, including sensitive and high-risk ones.
     expect(group).toBeChecked();
     expect(group).not.toHaveAttribute('aria-checked', 'mixed');
+    for (const name of ['View rules', 'Edit rules'])
+      expect(screen.getByRole('checkbox', { name })).toBeChecked();
+    // The compact toolbar summary pill reports opened pages and lists them in its tooltip.
+    const summary = document.querySelector<HTMLButtonElement>(
+      '[data-slot=permission-settings-summary]',
+    )!;
+    expect(summary).toHaveTextContent('2 / 3 pages open');
+    await user.click(summary);
+    await user.unhover(summary);
     expect(
-      screen.getByRole('checkbox', { name: 'Edit rules' }),
-    ).not.toBeChecked();
-    // A risky one turned on by hand is taken back with the rest.
-    await user.click(screen.getByRole('checkbox', { name: 'View rules' }));
+      await screen.findByText(
+        'This role sees in System settings: Restriction rules and People.',
+        { selector: '[data-slot="tooltip-content"]' },
+      ),
+    ).toBeVisible();
+    await user.click(summary);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
+    // Second click clears the whole group, risky actions included.
     await user.click(group);
     expect(group).not.toBeChecked();
     for (const name of ['View rules', 'Edit rules'])
@@ -1433,9 +1504,17 @@ describe('the role permission editor', () => {
         name: 'All operations on Restriction rules',
       }),
     ).not.toBeChecked();
+    // The table header select-all toggles every shown settings page at once.
+    const selectAll = screen.getByRole('checkbox', { name: 'All operations' });
+    await user.click(selectAll);
+    expect(selectAll).toBeChecked();
+    expect(summary).toHaveTextContent('3 / 3 pages open');
+    await user.click(selectAll);
+    expect(selectAll).not.toBeChecked();
+    expect(summary).toHaveTextContent('0 / 3 pages open');
   });
 
-  it('explains the risk of the high-risk user action turned on, not of another one', async () => {
+  it('shows high-risk warnings in a neutral tooltip in role mode and consolidates batch confirmation in credential mode', async () => {
     const user = userEvent.setup();
     const assignWarning = 'Assigning roles gives users everything.';
     const deleteWarning = 'Deleting users cannot be undone.';
@@ -1475,18 +1554,79 @@ describe('the role permission editor', () => {
         },
       ],
     };
-    render(
+    const roleView = render(
       <Editor initial={{ menus: [], grants: {} }} settings={[usersPage]} />,
     );
-    await user.click(screen.getByRole('checkbox', { name: 'View users' }));
-    expect(screen.queryByText(assignWarning)).toBeNull();
-    await user.click(screen.getByRole('checkbox', { name: 'Delete users' }));
+    // Role mode toggles high-risk directly with no interrupting dialog and no inline red warning wall.
+    const deleteBox = screen.getByRole('checkbox', { name: 'Delete users' });
+    await user.click(deleteBox);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(deleteBox).toBeChecked();
+    expect(deleteBox).not.toHaveClass('data-checked:bg-destructive');
+    expect(
+      screen.queryByText(deleteWarning, { selector: ':not(.sr-only)' }),
+    ).toBeNull();
+    // Clicking the neutral high-risk shield icon shows only that action's warning in a tooltip.
+    const deleteAction = deleteBox.closest('[data-slot=permission-action]')!;
+    const shield = within(deleteAction as HTMLElement).getByRole('button', {
+      name: 'High risk',
+    });
+    await user.click(shield);
+    await user.unhover(shield);
+    expect(
+      await screen.findByText(deleteWarning, {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(assignWarning, {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeNull();
+    await user.click(shield);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
+    roleView.unmount();
+
+    // Credential mode keeps a single consolidated confirmation dialog when selecting all turns on several high-risk actions.
+    function CredentialEditor() {
+      const [value, setValue] = useState<PermissionValue>({
+        menus: [],
+        grants: {},
+      });
+      return (
+        <PermissionEditor
+          menus={[]}
+          objects={[]}
+          settings={[usersPage]}
+          value={value}
+          onChange={setValue}
+          credential
+          builtInTabs={['settings']}
+          defaultTab='settings'
+        />
+      );
+    }
+    render(<CredentialEditor />);
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Users' }),
+    );
     const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(
+      'This turns on 2 high-risk operations: Assign roles and Delete users.',
+    );
+    expect(confirm).toHaveTextContent(assignWarning);
     expect(confirm).toHaveTextContent(deleteWarning);
-    expect(confirm).not.toHaveTextContent(assignWarning);
     await user.click(within(confirm).getByRole('button', { name: 'Turn on' }));
-    expect(screen.getByText(deleteWarning)).toHaveClass('text-destructive');
-    expect(screen.queryByText(assignWarning)).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: 'Assign roles' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Delete users' }),
+    ).toBeChecked();
   });
 
   it('groups business objects only when more than one group is named, with the rest under Other', () => {
@@ -1623,22 +1763,50 @@ describe('the role permission editor', () => {
 
   it('says once what a whole module needs first, and turns it on in one click', async () => {
     const user = userEvent.setup();
-    render(<Editor objects={[users]} initial={{ menus: [], grants: {} }} />);
+    const adminRoles: PermissionObject = {
+      id: 'resource:roles',
+      label: 'Roles',
+      actions: [{ id: 'roles/manage', label: 'Manage roles', risk: 'high' }],
+    };
+    const invites: PermissionObject = {
+      id: 'resource:invites',
+      label: 'Invites',
+      actions: [
+        {
+          id: 'invites/send',
+          label: 'Send invites',
+          requires: ['roles/manage'],
+        },
+        {
+          id: 'invites/resend',
+          label: 'Resend invites',
+          requires: ['roles/manage'],
+        },
+      ],
+    };
+    render(
+      <Editor
+        objects={[adminRoles, invites]}
+        initial={{ menus: [], grants: {} }}
+      />,
+    );
     await user.click(
-      screen.getByRole('checkbox', { name: 'All operations on Users' }),
+      screen.getByRole('checkbox', { name: 'All operations on Invites' }),
     );
     const toast = screen.getByRole('status');
     expect(toast).toHaveTextContent(
-      'Create users and Edit users stay off. Turn on View users first: it is never turned on automatically.',
+      'Send invites and Resend invites stay off. Turn on Manage roles first: it is never turned on automatically.',
     );
     // Kept off reads as a warning, unlike what was turned on for you.
     expect(toast).toHaveAttribute('data-tone', 'warning');
     await user.click(
-      within(toast).getByRole('button', { name: 'Turn on “View users”' }),
+      within(toast).getByRole('button', { name: 'Turn on “Manage roles”' }),
     );
-    expect(screen.getByRole('checkbox', { name: 'View users' })).toBeChecked();
     expect(
-      screen.getByRole('checkbox', { name: 'Create users' }),
+      screen.getByRole('checkbox', { name: 'Manage roles' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Send invites' }),
     ).not.toBeChecked();
   });
 
@@ -1797,7 +1965,7 @@ describe('the role permission editor', () => {
     );
     expect(screen.getByText('Opens empty')).toBeVisible();
     await user.click(
-      screen.getByRole('button', { name: 'Turn on “Orders · View”' }),
+      screen.getByRole('button', { name: 'Turn on “Orders: View”' }),
     );
     expect(screen.getByText('Opens empty')).toBeVisible();
     await user.click(
@@ -1985,7 +2153,8 @@ describe('the role permission editor', () => {
     ).toBeVisible();
   });
 
-  it('wraps operations by their own width and keeps each tag on one line', () => {
+  it('wraps operations by their own width and shows sensitive risk in a tooltip instead of a pill', async () => {
+    const user = userEvent.setup();
     const mail: PermissionObject = {
       id: 'mail',
       label: 'Team mail',
@@ -1995,6 +2164,7 @@ describe('the role permission editor', () => {
           id: 'mail/process',
           label: 'Process (mark read, star, archive)',
           risk: 'sensitive',
+          description: 'Changes shared mailbox state.',
         },
       ],
     };
@@ -2013,13 +2183,23 @@ describe('the role permission editor', () => {
     expect(list).toHaveClass('flex', 'flex-wrap');
     expect(list).not.toHaveClass('grid');
     expect(list?.querySelectorAll(':scope > li')).toHaveLength(2);
-    expect(screen.getByText('Sensitive')).toHaveClass(
-      'shrink-0',
-      'whitespace-nowrap',
-    );
+    expect(document.querySelector('[data-slot="permission-risk"]')).toBeNull();
+    const processLabel = screen.getByText('Process (mark read, star, archive)');
+    expect(processLabel).toHaveClass('decoration-dotted');
+    await user.hover(processLabel);
+    expect(
+      await screen.findByText('Sensitive', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Changes shared mailbox state.', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
   });
 
-  it('lists settings pages flat, each under its submenu or module, and finds them by it', async () => {
+  it('lists settings pages flat when ungrouped, with table select-all, and finds them by parent path', async () => {
     const user = userEvent.setup();
     const page = (
       id: string,
@@ -2048,14 +2228,20 @@ describe('the role permission editor', () => {
         ]}
       />,
     );
-    // No category bars: one table, its head filled, in the order given.
+    // No category bars: one table, its head filled with a select-all checkbox, in the order given.
     expect(
       screen.queryByRole('checkbox', { name: /^All operations in / }),
     ).toBeNull();
     const head = document.querySelector(
-      '[data-slot="permission-settings-table"] > [aria-hidden]',
+      '[data-slot="permission-settings-head"]',
     );
+    expect(head).not.toBeNull();
     expect(head).not.toHaveClass('bg-transparent');
+    expect(
+      within(head as HTMLElement).getByRole('checkbox', {
+        name: 'All operations',
+      }),
+    ).toBeVisible();
     const rows = [
       ...document.querySelectorAll('[data-slot="permission-settings-page"]'),
     ];
@@ -2065,9 +2251,6 @@ describe('the role permission editor', () => {
       'Providers',
       'MCP',
     ]);
-    // The line above it repeats the frame's while the head is hidden.
-    expect(rows[0]).toHaveClass('border-t-0');
-    expect(rows[1]).not.toHaveClass('border-t-0');
     const parents = (row: Element) =>
       row.querySelector('[data-slot="permission-settings-parent"]')
         ?.textContent;

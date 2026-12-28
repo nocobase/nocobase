@@ -502,7 +502,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'ユーザーを削除するとアカウントは完全に失われ、サインインできなくなります。この操作は元に戻せません。信頼できる管理者にだけ付与してください。',
   },
   reviewAndSave: '確認して保存',
-  unsavedRisky: '未保存の変更があります · 高リスクの権限を含む',
+  unsavedRisky: '未保存の変更があります（高リスクの権限を含む）',
   review: {
     extensionRisky: '高リスク：{{count}}件',
     title: '変更内容の確認',
@@ -585,7 +585,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API キーには、ページアクセスと、{{count}}カテゴリにあるユーザー本人限定の操作を付与できないため、これらの権限は表示していません。',
     hiddenPagesOnly:
-      'API キーにはページアクセスを付与できないため、ページの権限は表示していません。要注意や高リスクの操作は自動では選択されません。キーに必要なものを1つずつオンにしてください。',
+      'API キーではページを開けないため、ページ権限は非表示です。全選択には機密操作と高リスク操作も含まれます。クイックテンプレートでは両方とも除外されます。',
     hiddenShow: '非表示の権限を見る',
     hiddenHide: '隠す',
     hiddenPages: 'すべてのページアクセス',
@@ -612,7 +612,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}のすべての操作',
     selectGroup: '{{group}}のすべての操作',
     selectAll: 'すべての操作',
-    quickAllHint: '要注意や高リスクの操作を除き、すべての操作をオンにします',
+    quickAllHint: '設定可能なすべての操作をオンまたはオフにします',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
       'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲で、「表示」を変更すると一緒に変わります。',
@@ -633,6 +633,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirm: 'オフにする',
     confirmDisableTitle: '関連する操作もオフにしますか？',
     confirmRisky: '「{{action}}」は高リスクの操作です。',
+    confirmRiskyMany:
+      'これにより {{count}} 件の高リスクの操作がオンになります：{{actions}}。',
     confirmRiskyTitle: '高リスクの操作をオンにしますか？',
     confirmRiskyAction: 'オンにする',
     dismiss: '閉じる',
@@ -672,6 +674,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     settingsVisible: 'システム設定で表示されるページ：{{pages}}。',
     settingsNoneVisible:
       'このロールには、システム設定のページが表示されません。表示するには「ページを開く」をオンにしてください。',
+    settingsPagesOpen: '公開中 {{visible}} / {{total}} ページ',
     publicPage: '全員',
     searchPages: 'ページを検索',
     onlyChecked: 'チェック済みのみ',

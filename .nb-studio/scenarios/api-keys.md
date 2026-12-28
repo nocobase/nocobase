@@ -110,7 +110,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.permission-tags-wrap",
     "title": "An owner reads a personal key's permissions on a phone",
-    "expected": "In Create and in the key's details at 390 px, Business operations and System settings list each module above its operations, which wrap by their own width; Sensitive, High risk and Lapsed tags stay on one line beside their operation names, and the lapsed name stays struck through."
+    "expected": "On a phone, Business operations and System settings in key creation and details show each module above its wrapping actions. A neutral shield marks high-risk actions, sensitive actions have dotted underlines, and lapsed actions remain crossed out."
   },
   {
     "key": "api-keys.same-as-me-boundary",
@@ -206,7 +206,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.high-risk-grant",
     "title": "An administrator gives a system key high-risk permissions for an automation",
-    "expected": "The whole-table and whole-row checkboxes, Read only and the templates plugins offer select no sensitive or high-risk operation. Selecting a high-risk one, such as Create under Roles or Configure under Authentication, asks for confirmation first. The saved key then performs it through the API, while a key without it is refused.",
+    "expected": "The system key form explains how Select all differs from quick templates. Selecting all includes sensitive and high-risk operations. One dialog lists the newly added high-risk operations with module names across modules, and a single high-risk grant also requires confirmation. Quick templates exclude sensitive and high-risk operations. Only a key with the saved grant can perform the operation.",
     "permission": true
   },
   {

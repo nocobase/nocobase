@@ -297,22 +297,26 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   ).toBeVisible();
   expect(screen.getByText(words.unsaved)).toBeVisible();
 
-  // System settings: changing roles needs reading them and is explained as an escalation.
+  // System settings: changing roles needs reading them and explains escalation in its high-risk tooltip.
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
   const permissionSets = screen.getByRole('region', { name: words.roles });
   expect(permissionSets).toBeVisible();
-  await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
-  const confirm = await screen.findByRole('alertdialog');
-  expect(within(confirm).getByText(words.escalation.roles)).toBeVisible();
-  await user.click(
-    within(confirm).getByRole('button', {
-      name: words.permissionEditor.confirmRiskyAction,
-    }),
-  );
-  expect(screen.getByText(words.escalation.roles)).toBeVisible();
+  const changeRoles = screen.getByRole('checkbox', { name: 'Change roles' });
+  await user.click(changeRoles);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(screen.getByRole('checkbox', { name: 'Read roles' })).toBeChecked();
+  await user.click(
+    within(
+      changeRoles.closest('[data-slot=permission-action]') as HTMLElement,
+    ).getByRole('button', { name: editor.highRisk }),
+  );
+  expect(
+    await screen.findByText(words.escalation.roles, {
+      selector: '[data-slot="tooltip-content"] *',
+    }),
+  ).toBeVisible();
   await user.click(
     screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
   );

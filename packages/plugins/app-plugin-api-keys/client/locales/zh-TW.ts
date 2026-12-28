@@ -12,9 +12,12 @@ const zhTW: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API 金鑰',
     personalApiKeys: '個人 API 金鑰',
-    read: '檢視系統金鑰、成員金鑰和金鑰規則',
-    manage: '管理系統金鑰、撤銷成員金鑰並編輯規則',
-    create: '建立個人 API 金鑰',
+    read: '檢視金鑰',
+    readDescription: '檢視系統金鑰、成員金鑰和金鑰規則',
+    manage: '管理金鑰',
+    manageDescription: '管理系統金鑰、撤銷成員金鑰並編輯規則',
+    create: '建立個人金鑰',
+    createDescription: '允許成員建立自己的個人 API 金鑰',
   },
   templates: {
     readOnly: '唯讀',

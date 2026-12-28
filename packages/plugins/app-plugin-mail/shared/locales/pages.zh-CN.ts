@@ -22,20 +22,24 @@ const pagesZhCN: MailPagesResource = {
       description: '成员已同步的邮件，不含未发送的草稿。',
       actions: {
         view: '查看',
-        process: '处理（标记已读或未读、星标、归档，以及通过 API 移动或删除）',
+        process: '处理',
+        processDescription:
+          '标记已读或未读、星标、归档，以及通过 API 移动或删除',
       },
     },
     settings: {
       title: '邮箱',
       actions: {
         read: '查看',
-        manage: '管理（重试和取消成员的同步与发送）',
+        manage: '管理',
+        manageDescription: '重试和取消成员的同步与发送',
       },
     },
     configuration: {
       title: '邮箱配置',
       actions: {
-        manage: '修改服务商和运行配置',
+        manage: '修改配置',
+        manageDescription: '修改服务商和运行配置',
       },
     },
   },

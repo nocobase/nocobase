@@ -25,22 +25,25 @@ const pagesEsES: MailPagesResource = {
         'Correo sincronizado de los miembros, salvo los borradores sin enviar.',
       actions: {
         view: 'Ver',
-        process:
-          'Procesar (marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API)',
+        process: 'Procesar',
+        processDescription:
+          'Marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API',
       },
     },
     settings: {
       title: 'Buzones',
       actions: {
         read: 'Ver',
-        manage:
-          'Gestionar (reintentar y cancelar sincronizaciones y envíos de los miembros)',
+        manage: 'Gestionar',
+        manageDescription:
+          'Reintentar y cancelar sincronizaciones y envíos de los miembros',
       },
     },
     configuration: {
       title: 'Configuración de buzones',
       actions: {
-        manage: 'Cambiar proveedores y ajustes de ejecución',
+        manage: 'Cambiar ajustes',
+        manageDescription: 'Cambiar proveedores y ajustes de ejecución',
       },
     },
   },

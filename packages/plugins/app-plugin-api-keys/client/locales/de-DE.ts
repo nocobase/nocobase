@@ -12,10 +12,15 @@ const deDE: LocaleResource<typeof enUS> = {
   permissions: {
     apiKeys: 'API-Schlüssel',
     personalApiKeys: 'Persönliche API-Schlüssel',
-    read: 'Systemschlüssel, Mitgliederschlüssel und Schlüsselregeln anzeigen',
-    manage:
+    read: 'Schlüssel anzeigen',
+    readDescription:
+      'Systemschlüssel, Mitgliederschlüssel und Schlüsselregeln anzeigen',
+    manage: 'Schlüssel verwalten',
+    manageDescription:
       'Systemschlüssel verwalten, Mitgliederschlüssel widerrufen und Regeln bearbeiten',
-    create: 'Persönliche API-Schlüssel erstellen',
+    create: 'Persönliche Schlüssel erstellen',
+    createDescription:
+      'Mitgliedern erlauben, eigene persönliche API-Schlüssel zu erstellen',
   },
   templates: {
     readOnly: 'Nur lesen',

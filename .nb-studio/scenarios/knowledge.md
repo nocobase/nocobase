@@ -95,6 +95,12 @@ function: Knowledge spaces and documents
     "permission": true
   },
   {
+    "key": "knowledge.permission-scopes",
+    "title": "An administrator compares knowledge permission scopes",
+    "expected": "The tooltips for Read, Propose, Edit, and Manage access distinguish all spaces from related spaces.",
+    "permission": true
+  },
+  {
     "key": "knowledge.permissions",
     "title": "An administrator changes who can access a knowledge document",
     "expected": "The specified readers can open the document according to its saved access settings.",
