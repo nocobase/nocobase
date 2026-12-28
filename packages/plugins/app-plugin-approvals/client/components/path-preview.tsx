@@ -59,7 +59,12 @@ export function PathPreview({
       </p>
     );
   const groups = groupPath(steps);
-  const skipped = groups.filter(({ item }) => item.auto).length;
+  // A container is counted by the steps inside it, with those its conditions leave out.
+  const left = steps.reduce((sum, step) => sum + (step.skippedChildren ?? 0), 0);
+  const counted = groups.flatMap(({ item, children }) =>
+    children.length || item.skippedChildren ? children : [item],
+  );
+  const skipped = left + counted.filter((step) => step.auto).length;
   const stepOf = (step: ApprovalPathStepView): Step => ({
     key: step.nodeKey,
     name: step.name,
@@ -111,7 +116,7 @@ export function PathPreview({
       />
       {filling ? null : (
         <p className='text-xs text-muted-foreground'>
-          {t('center.path.total', { count: groups.length, skipped })}
+          {t('center.path.total', { count: counted.length + left, skipped })}
         </p>
       )}
     </div>

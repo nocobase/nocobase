@@ -98,6 +98,7 @@ const centerZhCN: typeof center = {
     next: '下一页',
     page: '第 {{page}} / {{pages}} 页',
     read: '已读',
+    step: '节点',
     applicant: '申请人',
     number: '编号',
     submitted: '提交时间',

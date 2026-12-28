@@ -108,12 +108,15 @@ export class PathPreview {
             }).keys
           : undefined;
         const preview = await previewPlugin(node, keys);
+        const skippedChildren =
+          (node.container?.branches.length ?? 0) - (keys?.length ?? 0);
         steps.push({
           nodeKey: node.key,
           name: text(model, node.name),
           type: node.pluginType,
           assignees: [],
           ...(preview?.description ? { description: preview.description } : {}),
+          ...(skippedChildren ? { skippedChildren } : {}),
         });
         if (!preview) break;
         if (node.container && keys) {

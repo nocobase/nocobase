@@ -103,6 +103,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     next: 'Próxima',
     page: 'Página {{page}} de {{pages}}',
     read: 'Lida',
+    step: 'Etapa',
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada em',

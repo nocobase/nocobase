@@ -103,7 +103,11 @@ export function FlowSteps({
       return {
         key: node.key,
         name: node.name || plugin?.name || node.type,
-        tone: node.status,
+        tone: node.ended
+          ? node.ended === 'returned'
+            ? 'returned'
+            : 'failed'
+          : node.status,
         caption: node.unavailable
           ? t('center.unavailableNode', { type: node.type })
           : (plugin?.step?.(node) ??

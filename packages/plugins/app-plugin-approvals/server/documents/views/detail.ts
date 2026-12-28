@@ -55,6 +55,18 @@ import {
   pageNode,
 } from './presentation.js';
 
+/**
+ * How a container ended without success: the results that end the round, and the `rejected` outcome an approve node
+ * also records, for a container that lets the round go on.
+ */
+const CONTAINER_ENDS: ReadonlyMap<string | null, ApprovalNodeView['ended']> =
+  new Map([
+    ['reject', 'rejected'],
+    ['rejected', 'rejected'],
+    ['return', 'returned'],
+    ['cancel', 'cancelled'],
+  ]);
+
 // ---------------------------------------------------------------------------------------------------------------
 // Documents (section 4).
 
@@ -166,8 +178,12 @@ export async function documentDetail(
   if (run && model) {
     nodes = await Promise.all(
       nodeRuns.map(async (nodeRun): Promise<ApprovalNodeView> => {
-        const custom =
-          model.places.get(nodeRun.nodeKey)?.node.type === 'plugin';
+        const visited = model.places.get(nodeRun.nodeKey)?.node;
+        const custom = visited?.type === 'plugin';
+        const ended =
+          custom && visited.container && nodeRun.status === 'completed'
+            ? CONTAINER_ENDS.get(nodeRun.outcome)
+            : undefined;
         const plugin = nodeRun.ext?.missingAtEntry
           ? undefined
           : ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
@@ -199,6 +215,7 @@ export async function documentDetail(
                 ? 'done'
                 : // Cancelled: the run ended while this step was in progress; it was not skipped.
                   'stopped',
+          ...(ended ? { ended } : {}),
           tasks: tasks.map((task) =>
             taskView(ctx, model, task, refs, viewer.locale),
           ),
