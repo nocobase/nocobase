@@ -22,6 +22,12 @@ class DatetimeNoTzTypeMariaDB extends DatetimeNoTzTypeMySQL {
     if (!(value instanceof Date)) {
       return options.bindParam(value);
     }
+    if (options.timezone.includes('/')) {
+      // For named zones, Sequelize fixes each session's offset at connect time.
+      // The connection is selected after binding, so apply its offset in SQL.
+      const utc = options.bindParam(moment.utc(value).format('YYYY-MM-DD HH:mm:ss'));
+      return `ADDTIME(${utc}, @@session.time_zone)`;
+    }
     const offset = MariadbDialect.sessionOffset(options.timezone);
     return options.bindParam(moment(value).utcOffset(offset).format('YYYY-MM-DD HH:mm:ss'));
   };
