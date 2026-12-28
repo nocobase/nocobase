@@ -7,7 +7,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
-    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list."
+    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list.",
+    "permission": true
   },
   {
     "key": "approvals.center-sidebar",
@@ -18,7 +19,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode."
+    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode.",
+    "permission": true
   },
   {
     "key": "approvals.clear-filters",
@@ -33,7 +35,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only requests the applicant has never submitted: the drafts they saved, and those a plugin created for them, marked To submit. In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only requests the applicant has never submitted: the drafts they saved, and those a plugin created for them, marked To submit. In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again.",
+    "permission": true
   },
   {
     "key": "approvals.row-text",
@@ -94,7 +97,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
-    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts."
+    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts.",
+    "permission": true
   },
   {
     "key": "approvals.hook-history",

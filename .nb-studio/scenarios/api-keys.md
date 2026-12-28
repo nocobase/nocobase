@@ -77,12 +77,14 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change.",
+    "permission": true
   },
   {
     "key": "api-keys.system-key-select-all",
     "title": "An administrator gives a system key every business operation at once",
-    "expected": "On New system key and in an existing key's Permissions, Business operations offers no action limited to related records, such as managing only one's own agents, while the matching action on all records stays. After selecting everything from the table header, or only the Agents and skills row, the key is created or saved without an error and its details show the selected actions. New personal key still offers the related-records actions."
+    "expected": "On New system key and in an existing key's Permissions, Business operations offers no action limited to related records, such as managing only one's own agents, while the matching action on all records stays. After selecting everything from the table header, or only the Agents and skills row, the key is created or saved without an error and its details show the selected actions. New personal key still offers the related-records actions.",
+    "permission": true
   },
   {
     "key": "api-keys.system-key-narrower-action",
@@ -218,12 +220,14 @@ function: Personal and system API keys
   {
     "key": "api-keys.list-empty",
     "title": "A person opens a list of API keys that has none",
-    "expected": "System keys, Review member keys and Personal API keys each say there are none yet, without a search box, filters or a zero count. A new key is offered once, in the page header, only to someone who may create one."
+    "expected": "System keys, Review member keys and Personal API keys each say there are none yet, without a search box, filters or a zero count. A new key is offered once, in the page header, only to someone who may create one.",
+    "permission": true
   },
   {
     "key": "api-keys.list-load-failed",
     "title": "A person opens a list of API keys while it cannot be loaded",
-    "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear. When the list is refused because the sign-in expired or the person lacks the permission, the message says that instead and offers no Retry."
+    "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear. When the list is refused because the sign-in expired or the person lacks the permission, the message says that instead and offers no Retry.",
+    "permission": true
   },
   {
     "key": "api-keys.search-failed",
