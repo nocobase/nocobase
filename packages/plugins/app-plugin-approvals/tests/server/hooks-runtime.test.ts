@@ -283,7 +283,9 @@ test('hook context carries plugin saves through resume and synchronous submissio
     compile: () => null,
     async enter({ nodeRun }) {
       nodeRunId = String(nodeRun.id);
-      return waiting ? { kind: 'wait' } : result;
+      return waiting
+        ? { kind: 'wait' }
+        : { ...result, save: { ...result.save, amount: 5 } };
     },
   });
   const audit = { key: 'verify', type: 'audit', name: 'Verify', config: {} };
@@ -310,10 +312,24 @@ test('hook context carries plugin saves through resume and synchronous submissio
     expect.objectContaining({ id: f.applicant.id }),
     {
       reason: { from: null, to: 'leave' },
-      amount: { from: null, to: 2 },
+      amount: { from: null, to: 5 },
       ...changes,
     },
   ]);
+  const draft = await f.start({ reason: 'leave', amount: 5 }, false);
+  await f.engine.submit({
+    documentId: draft.documentId,
+    actor: f.applicant,
+    requestId: randomUUID(),
+    values: { amount: 2 },
+  });
+  expect
+    .soft((await trail()).at(-1))
+    .toEqual([
+      'afterEnd',
+      expect.objectContaining({ id: f.applicant.id }),
+      changes,
+    ]);
   waiting = true;
   for (const next of [
     node('lead'),

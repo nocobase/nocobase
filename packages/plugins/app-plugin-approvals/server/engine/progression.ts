@@ -1,4 +1,4 @@
-import { fieldChanges } from '../documents/changes.js';
+import { fieldChanges, mergeFieldChanges } from '../documents/changes.js';
 import { checkPersonFields } from '../documents/relations.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import {
@@ -103,7 +103,7 @@ export class Progression {
       );
       await checkPersonFields(op.db, op.model, edited, snapshots);
       changes = fieldChanges(previous, edited);
-      op.changes = { ...op.changes, ...changes };
+      op.changes = mergeFieldChanges(op.changes, changes);
       await this.ctx.data.storeEdits(op, document, edited, snapshots);
       context.values = edited;
     }

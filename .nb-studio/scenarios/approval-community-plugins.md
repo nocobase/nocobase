@@ -12,7 +12,7 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-hook-submit",
     "title": "An applicant submits a request that a plugin completes immediately",
-    "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin."
+    "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin. For a field changed twice, it shows the original and final values and omits the field if the plugin restored its original value."
   },
   {
     "key": "approvals.plugin-hook-terminate",
