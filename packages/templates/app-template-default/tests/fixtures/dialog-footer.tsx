@@ -5,6 +5,7 @@ import { DataTableFilterSheet } from '../../client/components/data-table/filters
 import { FilePreviewDialog } from '../../client/extensions/nocobase-file-component-ui/components/file-preview-dialog';
 import {
   BrowserRouter,
+  useNavigate,
   Routes,
   Route,
   createMemoryRouter,
@@ -55,37 +56,54 @@ import '../../client/styles.css';
 
 // Exercise installed primitives, portals, links and route footers with the real
 // application stylesheet. No backend or authentication is needed for this fixture.
-const params = new URLSearchParams(location.search);
-const kind = params.get('kind') ?? 'dialog';
-const chinese = params.has('chinese');
-const long = params.has('long');
-const pending = params.has('pending');
-const horizontal = params.has('horizontal');
-// The footer keeps a hint on one side and groups its actions in a layout element on the other.
-const grouped = params.has('grouped');
-document.documentElement.dataset.theme = params.get('preset') ?? 'default';
-document.documentElement.classList.toggle('dark', params.has('dark'));
 const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/app-template-default', resources: enUS },
 });
-const cancel = chinese ? '取消并返回实例列表' : 'Cancel';
-const submit = chinese
-  ? '确认创建这个具有较长中文名称的应用实例并继续配置'
-  : long
-    ? 'Create this application instance and continue configuring its workspace'
-    : 'Create instance';
-const title = chinese ? '创建应用实例' : 'Create application instance';
-const description = chinese
-  ? '输入实例名称，然后创建实例。'
-  : 'Enter a name to create an application instance.';
+
+function scenario() {
+  const params = new URLSearchParams(location.search);
+  const kind = params.get('kind') ?? 'dialog';
+  const chinese = params.has('chinese');
+  const long = params.has('long');
+  const pending = params.has('pending');
+  const horizontal = params.has('horizontal');
+  // The footer keeps a hint on one side and groups its actions in a layout element on the other.
+  const grouped = params.has('grouped');
+  const cancel = chinese ? '取消并返回实例列表' : 'Cancel';
+  const submit = chinese
+    ? '确认创建这个具有较长中文名称的应用实例并继续配置'
+    : long
+      ? 'Create this application instance and continue configuring its workspace'
+      : 'Create instance';
+  const title = chinese ? '创建应用实例' : 'Create application instance';
+  const description = chinese
+    ? '输入实例名称，然后创建实例。'
+    : 'Enter a name to create an application instance.';
+
+  return {
+    params,
+    kind,
+    chinese,
+    long,
+    pending,
+    horizontal,
+    grouped,
+    cancel,
+    submit,
+    title,
+    description,
+  };
+}
 
 function Editor() {
+  const { kind, chinese, grouped, long } = scenario();
+  const navigate = useNavigate();
   return (
     <form
       id='instance-form'
       onSubmit={(event) => {
         event.preventDefault();
-        void router.navigate('/instances?created=1');
+        void navigate('/instances?created=1');
       }}
     >
       <label htmlFor='instance-name'>
@@ -105,6 +123,7 @@ function Editor() {
 }
 
 function Actions() {
+  const { kind, pending, cancel, submit } = scenario();
   return (
     <>
       {kind === 'dialog-close' ? (
@@ -141,6 +160,7 @@ function Actions() {
 }
 
 function Group({ children }: { children: ReactNode }) {
+  const { grouped, chinese } = scenario();
   if (!grouped) return children;
   return (
     <>
@@ -174,6 +194,8 @@ function Group({ children }: { children: ReactNode }) {
 }
 
 export default function Overlay() {
+  const { kind, pending, title, description, horizontal, cancel, submit } =
+    scenario();
   const [open, setOpen] = useState(true);
   if (kind === 'route' || kind === 'drawer') {
     const Component = kind === 'drawer' ? RouteDrawer : RouteDialog;
@@ -360,41 +382,58 @@ function MobileDetails() {
   );
 }
 
-const router = createMemoryRouter(
-  [
-    {
-      path: '/instances',
-      element: (
-        <main className='p-6'>
-          <h1>Application instances</h1>
-          <p data-testid='location'>Instance list</p>
-          <Outlet />
-        </main>
-      ),
-      children: [{ path: 'new', element: <Overlay /> }],
-    },
-  ],
-  { initialEntries: ['/instances/new?filter=recent'] },
-);
-router.subscribe((state) => {
-  const output = document.querySelector('[data-testid=location]');
-  if (output)
-    output.textContent = state.location.pathname + state.location.search;
+function mount() {
+  const { params, kind } = scenario();
+  document.documentElement.dataset.theme = params.get('preset') ?? 'default';
+  document.documentElement.classList.toggle('dark', params.has('dark'));
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/instances',
+        element: (
+          <main className='p-6'>
+            <h1>Application instances</h1>
+            <p data-testid='location'>Instance list</p>
+            <Outlet />
+          </main>
+        ),
+        children: [{ path: 'new', element: <Overlay /> }],
+      },
+    ],
+    { initialEntries: ['/instances/new?filter=recent'] },
+  );
+  router.subscribe((state) => {
+    const output = document.querySelector('[data-testid=location]');
+    if (output)
+      output.textContent = state.location.pathname + state.location.search;
+  });
+  const root = createRoot(document.getElementById('root')!);
+  root.render(
+    <TestI18nProvider runtime={runtime}>
+      {kind === 'mobile' ? (
+        <BrowserRouter>
+          <NavigationGuardProvider>
+            <Routes>
+              <Route path={location.pathname} element={<MobileOverlays />}>
+                <Route path='details' element={<MobileDetails />} />
+              </Route>
+            </Routes>
+          </NavigationGuardProvider>
+        </BrowserRouter>
+      ) : (
+        <RouterProvider router={router} />
+      )}
+    </TestI18nProvider>,
+  );
+
+  return () => {
+    root.unmount();
+    router.dispose();
+  };
+}
+
+let unmount = mount();
+window.addEventListener('remount', () => {
+  unmount();
+  unmount = mount();
 });
-createRoot(document.getElementById('root')!).render(
-  <TestI18nProvider runtime={runtime}>
-    {kind === 'mobile' ? (
-      <BrowserRouter>
-        <NavigationGuardProvider>
-          <Routes>
-            <Route path={location.pathname} element={<MobileOverlays />}>
-              <Route path='details' element={<MobileDetails />} />
-            </Route>
-          </Routes>
-        </NavigationGuardProvider>
-      </BrowserRouter>
-    ) : (
-      <RouterProvider router={router} />
-    )}
-  </TestI18nProvider>,
-);
