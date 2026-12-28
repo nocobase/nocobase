@@ -3992,7 +3992,17 @@ test('container visits own their work, task permissions, returns and cancellatio
         },
       },
     },
-    outcomes: ['finished'],
+    outcomes: ['finished', 'empty'],
+    publishResults: true,
+    resultFields: () => ({ size: 'number' }),
+    async preview(_, { matchedKeys }) {
+      const size = matchedKeys!.length;
+      return {
+        outcome: size ? 'finished' : 'empty',
+        values: { size },
+        description: matchedKeys!.join(',') || 'none',
+      };
+    },
     compile: () => null,
     leave,
     async enter({ container }) {
@@ -4047,7 +4057,7 @@ test('container visits own their work, task permissions, returns and cancellatio
           type: 'group',
           config: {
             branches: [
-              { node: work('lead') },
+              { node: work('lead'), when: 'values.days > 0' },
               { node: work('other'), when: 'values.days > 1' },
             ],
           },
@@ -4058,7 +4068,7 @@ test('container visits own their work, task permissions, returns and cancellatio
           branches: [
             {
               key: 'seen',
-              when: 'steps.other.outcome == "approved"',
+              when: 'steps.other.outcome == "approved" or (steps.group.outcome == "empty" and steps.group.values.size == 0)',
               nodes: [work('after')],
             },
             { key: 'fallback', else: true, nodes: [] },
@@ -4128,6 +4138,20 @@ test('container visits own their work, task permissions, returns and cancellatio
     ['other', 'group'],
     ['after', undefined],
   ]);
+  for (const [values, matched, last] of [
+    [{ days: 0 }, 'none', 'after'],
+    [{ days: 1 }, 'lead', 'lead'],
+    [{}, 'lead,other', 'after'],
+  ] as const) {
+    const steps = await data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/previewPath',
+        request({ values }),
+      ),
+    );
+    expect(steps[1].description).toBe(matched);
+    expect(steps.at(-1).nodeKey).toBe(last);
+  }
   const ahead = await view((await start()).id);
   expect(
     ahead.run.nodes.map((n: any) => [n.key, n.status, n.containerKey]),

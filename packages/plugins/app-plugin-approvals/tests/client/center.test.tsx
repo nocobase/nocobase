@@ -81,6 +81,16 @@ function History(): ReactElement {
       <button type='button' onClick={() => void navigate('/approvals/pending')}>
         Go to tasks
       </button>
+      <button
+        type='button'
+        onClick={() =>
+          void navigate('/approvals/8', {
+            state: { from: '/approvals/pending', taskId: '602' },
+          })
+        }
+      >
+        Open legal task
+      </button>
     </>
   );
 }
@@ -3370,6 +3380,18 @@ describe('plugin steps and drafts', () => {
             },
       );
     const asked = (call: ApiCall) => call.query?.taskId as string | undefined;
+
+    it('opens the linked task when navigating directly between documents', async () => {
+      await pages({ nodeTypes: [gate] }, (call) => {
+        if (call.path.endsWith('/documents/7')) return { data: document() };
+        if (call.path.endsWith('/documents/8'))
+          return { data: { ...seenBy(asked(call)), id: '8' } };
+        return { data: [], meta: {} };
+      });
+      await screen.findByLabelText(/Amount/);
+      fireEvent.click(screen.getByRole('button', { name: 'Open legal task' }));
+      expect(await screen.findByLabelText(/Clause/)).toHaveValue('Standard');
+    });
 
     it('switches the fields with the task, keeps what was typed at each, and sends one task its own values', async () => {
       const views: (string | undefined)[] = [];

@@ -5,6 +5,16 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.container-preview",
+    "title": "An applicant checks the expected route for a group with conditional steps",
+    "expected": "The route includes matching steps and steps whose conditions cannot be evaluated. Later steps reflect the resulting group outcome and count, including when no steps match."
+  },
+  {
+    "key": "approvals.container-linked-task",
+    "title": "A participant follows a task link from one document to another",
+    "expected": "The new document opens on the linked task with that task's editable fields."
+  },
+  {
     "key": "approvals.container-task",
     "title": "A participant selects one of their pending tasks on a document",
     "expected": "The document shows the selected step's form and editable fields, and the tabs name the steps. What the person typed at each task is still there after switching back, and a switch that fails keeps the current task and its input. Selecting someone else's task does not grant access to their fields.",
@@ -29,7 +39,7 @@ function: Community approval plugin steps
   {
     "key": "approvals.container-diagram",
     "title": "A designer inspects a step that holds other steps",
-    "expected": "The diagram shows the held steps side by side under the step's name, each under its label, joined again by a bar with the step's wording; on a phone they are stacked in one box. The node list groups them under a heading that selects the step. Selecting a held step shows its read-only settings and, when it has one, its condition."
+    "expected": "The diagram shows the held steps side by side under the step's name, each under its label, joined again by a bar with the step's wording; on a phone they are stacked in one box. The node list groups them under a selectable heading that flags errors in the group itself. Selecting a held step shows its read-only settings and, when it has one, its condition."
   },
   {
     "key": "approvals.container-progress",

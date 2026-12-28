@@ -136,6 +136,14 @@ export function FlowListView({
   actions,
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
+  const errorMark = (key: string) =>
+    problems?.get(key)?.some((problem) => problem.level === 'error') ? (
+      <span
+        title={t('admin.designerView.errors')}
+        aria-label={t('admin.designerView.errors')}
+        className='size-1.5 shrink-0 rounded-full bg-destructive'
+      />
+    ) : null;
   const flowDescribers = useFlowDescribers(fieldTitle);
   const { nodeTypes } = useApprovalSlots();
   const mobile = useIsMobile();
@@ -291,11 +299,6 @@ export function FlowListView({
                     ?.container?.branchLabel(container.config, container.index);
                 const state = states.get(step.key) ?? 'set';
                 const isSelected = selected === step.key;
-                const nodeErrors =
-                  problems
-                    ?.get(step.key)
-                    ?.filter((problem) => problem.level === 'error').length ??
-                  0;
                 const custom = customPage?.(step.key) ?? false;
                 return (
                   <Fragment key={step.key}>
@@ -323,6 +326,7 @@ export function FlowListView({
                       >
                         <TypeChip type={container.type} size='sm' />
                         <span className='truncate'>{container.name}</span>
+                        {errorMark(container.key)}
                       </button>
                     ) : null}
                     <button
@@ -364,13 +368,7 @@ export function FlowListView({
                             >
                               {step.name}
                             </span>
-                            {nodeErrors > 0 ? (
-                              <span
-                                title={t('admin.designerView.errors')}
-                                aria-label={t('admin.designerView.errors')}
-                                className='size-1.5 shrink-0 rounded-full bg-destructive'
-                              />
-                            ) : null}
+                            {errorMark(step.key)}
                             {custom ? (
                               <span
                                 title={t('admin.layout.custom')}

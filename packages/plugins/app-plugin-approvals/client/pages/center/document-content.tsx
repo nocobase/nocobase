@@ -214,7 +214,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
         ]),
     { label: t('center.detail.title') },
   ]);
-  return <DocumentDetail id={id} source={source} back={back} />;
+  return <DocumentDetail key={id} id={id} source={source} back={back} />;
 }
 
 export interface DocumentDetailProps {
