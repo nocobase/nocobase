@@ -1391,6 +1391,41 @@ describe('configured shell', () => {
     expect(footer.querySelector('[data-edition]')).toBeNull();
   });
 
+  it('links the CE footer badge to Edition and support when the viewer may open it', async () => {
+    const editionRoute: AppClientRegisteredRoute = {
+      id: 'test:edition',
+      name: 'edition',
+      packageName: 'test',
+      source: 'application',
+      surface: 'systemSettings',
+      auth: 'required',
+      authz: 'skip',
+      path: '/settings/edition',
+      navigation: { title: 'edition.title' },
+      componentLoader: async () => ({ default: () => null }),
+    };
+    await setup(
+      <AppLayout routes={[...settingsFixture(), editionRoute]} />,
+      '/projects',
+    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    if (expectedEdition === 'ce') {
+      const badge = within(footer).getByRole('link', {
+        name: expectedEditionLabel,
+      });
+      expect(badge).toHaveAttribute('href', '/settings/edition');
+      expect(badge).toHaveAttribute('data-edition', 'ce');
+      expect(badge).toHaveAttribute('title', 'Edition and support');
+      return;
+    }
+    expect(
+      within(footer).queryByRole('link', { name: expectedEditionLabel }),
+    ).toBeNull();
+    expect(within(footer).getByText(expectedEditionLabel)).toBeVisible();
+  });
+
   it('brands the sidebar with the configured logo and title, and draws its own watermark', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       app: {
