@@ -76,6 +76,91 @@ describe('action', () => {
     await app.destroy();
   });
 
+  describe('compound actions', () => {
+    describe.each(['firstOrCreate', 'updateOrCreate'])('%s', (action) => {
+      it('rejects business-only values on a file collection before creating a record', async () => {
+        const storage = await StorageRepo.create({ values: { name: 'reports', type: 's3', rules: {} } });
+        db.getCollection('files').options.storage = storage.name;
+
+        const response = await agent
+          .post(`/files:${action}?filterKeys[]=title`)
+          .set('X-Locale', 'en-US')
+          .send({ title: 'Report' });
+        expect(response.status).toBe(400);
+        expect(response.text).toContain('File collections do not support this action.');
+        expect(await db.getRepository('files').count()).toBe(0);
+      });
+
+      it('preserves an existing file after switching to direct upload storage', async () => {
+        const upload = await agent.resource('files').upload({ file: path.resolve(__dirname, './files/text.txt') });
+        expect(upload.status).toBe(200);
+        const { id, title, storageId, filename } = upload.body.data;
+        const storage = await createDirectUploadStorage(app);
+        db.getCollection('files').options.storage = storage.name;
+
+        const response = await agent
+          .post(`/files:${action}?filterKeys[]=id`)
+          .set('X-Locale', 'zh-CN')
+          .send({ id, title: 'Renamed' });
+        expect(response.status).toBe(400);
+        expect(response.text).toContain('文件表不支持此操作。');
+        const repo = db.getRepository('files');
+        expect(await repo.count()).toBe(1);
+        expect((await repo.findById(id)).get()).toMatchObject({ title, storageId, filename });
+      });
+
+      it('rejects multipart requests before storing another file', async () => {
+        const file = path.resolve(__dirname, './files/text.txt');
+        const attachments = agent.resource('attachments');
+        const upload = await attachments.upload({ file });
+        expect(upload.status).toBe(200);
+        const dest = getStorageDestPath(defaultStorage);
+        const before = await fs.readdir(dest);
+
+        const response = await agent
+          .post(`/attachments:${action}?filterKeys[]=title`)
+          .attach(FILE_FIELD_NAME, await fs.readFile(file), path.basename(file));
+        expect(response.status).toBe(400);
+        expect((await fs.readdir(dest)).sort()).toEqual(before.sort());
+        expect(await AttachmentRepo.count()).toBe(1);
+      });
+
+      it('rejects actions targeting a file collection through an association', async () => {
+        const user = await db.getRepository('users').findOne();
+        const files = agent.resource('users.files', user.id);
+        const draft = await files.create({ values: { title: 'Draft' } });
+        expect(draft.status).toBe(200);
+
+        const response = await files[action]({
+          filterKeys: ['filename'],
+          values: { title: 'Report', filename: 'report.txt' },
+        });
+        expect(response.status).toBe(400);
+        const repo = db.getRepository('files');
+        expect(await repo.count()).toBe(1);
+        expect((await repo.findById(draft.body.data.id)).title).toBe('Draft');
+      });
+    });
+
+    it('keeps both actions available on a regular collection with an attachment field', async () => {
+      db.collection({
+        name: 'reports',
+        fields: [
+          { name: 'title', type: 'string' },
+          { name: 'document', type: 'belongsTo', target: 'attachments' },
+        ],
+      });
+      await db.sync();
+      const reports = agent.resource('reports');
+      const created = await reports.firstOrCreate({ filterKeys: ['title'], values: { title: 'Draft' } });
+      expect(created.status).toBe(200);
+      const { id } = created.body.data;
+      const updated = await reports.updateOrCreate({ filterKeys: ['id'], values: { id, title: 'Final' } });
+      expect(updated.status).toBe(200);
+      expect((await db.getRepository('reports').findById(id)).title).toBe('Final');
+    });
+  });
+
   describe('create / upload', () => {
     describe('business fields on file collections', () => {
       it.each(['local', 's3', 'ali-oss', 'tx-cos'])(

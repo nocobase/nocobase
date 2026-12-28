@@ -254,7 +254,15 @@ export async function createMiddleware(ctx: Context, next: Next) {
   const { attachmentField } = ctx.action.params;
   const collection = ctx.db.getCollection(resourceName);
 
-  if (collection?.options?.template !== 'file' || !['upload', 'create', 'update'].includes(actionName)) {
+  if (collection?.options?.template !== 'file') {
+    return next();
+  }
+
+  if (actionName === 'firstOrCreate' || actionName === 'updateOrCreate') {
+    return ctx.throw(400, ctx.t('File collections do not support this action.', { ns: NAMESPACE }));
+  }
+
+  if (!['upload', 'create', 'update'].includes(actionName)) {
     return next();
   }
 
