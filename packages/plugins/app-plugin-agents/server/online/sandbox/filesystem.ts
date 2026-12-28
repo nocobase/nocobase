@@ -93,7 +93,10 @@ export function createSandboxFilesystem(
       locked = true;
     },
     async dispose() {
-      await inner.rm('/', { recursive: true, force: true });
+      // InMemoryFs protects its root. Release every mount and scratch file below it.
+      for (const name of await inner.readdir('/')) {
+        await inner.rm('/' + name, { recursive: true, force: true });
+      }
     },
   };
 }
