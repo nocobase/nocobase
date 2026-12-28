@@ -112,7 +112,8 @@ export default function MemberKeysPage(): ReactElement {
       }
     >
       <p className='text-sm text-muted-foreground'>{t('members.hint')}</p>
-      {empty || (error && unread) ? null : isPhone ? (
+      {/* Only a first read that failed leaves nothing to filter; a search or filter that failed can still be changed. */}
+      {empty || (error && !found) ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           {searchInput('min-w-0 flex-1')}
           <MobileFilterSheet
@@ -171,7 +172,7 @@ export default function MemberKeysPage(): ReactElement {
           </Tabs>
           {/* Without a match the message below the filters clears them. */}
           {(filter !== 'all' || search.trim() !== '') &&
-          found?.data.length !== 0 ? (
+          (found?.data.length !== 0 || (error && unread)) ? (
             <Button type='button' variant='ghost' onClick={clearFilters}>
               {t('members.reset')}
               <XIcon data-icon='inline-end' aria-hidden='true' />

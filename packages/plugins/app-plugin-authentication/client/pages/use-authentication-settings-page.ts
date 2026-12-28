@@ -1,5 +1,5 @@
 import type { Path } from 'react-router';
-import { useSearchParams } from 'react-router';
+import { matchPath, useResolvedPath, useSearchParams } from 'react-router';
 
 import { useAuthenticationSettings } from '../settings/data.js';
 import { PASSWORD_SECTIONS, type PasswordSection } from './settings-form.js';
@@ -60,6 +60,7 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
   const settings = useAuthenticationSettings();
   const [params, setParams] = useSearchParams();
   const place = placeOf(params);
+  const { pathname: page } = useResolvedPath('.');
   const go = (next: Partial<PagePlace>, replace = true): void =>
     setParams(
       (current) => {
@@ -104,7 +105,9 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
     select: (tab) => go({ tab }),
     show: (item, section) => go({ item, section }, section !== undefined),
     open,
-    staysOnItem: ({ search = '' }) => {
+    staysOnItem: ({ pathname = page, search = '' }) => {
+      // Any other page leaves the item, whatever its query; the guides below this page only cover it.
+      if (!matchPath({ path: page, end: false }, pathname)) return false;
       const next = placeOf(search);
       return (
         next.tab === place.tab &&

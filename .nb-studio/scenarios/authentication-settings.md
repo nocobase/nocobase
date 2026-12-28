@@ -31,7 +31,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.settings-unsaved",
     "title": "An administrator leaves or saves the Authentication settings with changes someone else saved first",
-    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds. Turning an authenticator on or off with the switch at its top or from its menu applies at once and keeps what is typed in its form.",
+    "expected": "Leaving with unsaved changes through the settings menu, the back arrow of a phone or the browser's Back asks first, and Keep editing keeps them, while moving between the parts of Email & password asks nothing; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds. Turning an authenticator on or off with the switch at its top or from its menu applies at once and keeps what is typed in its form.",
     "permission": true
   },
   {

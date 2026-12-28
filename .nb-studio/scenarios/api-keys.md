@@ -226,6 +226,11 @@ function: Personal and system API keys
     "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear. When the list is refused because the sign-in expired or the person lacks the permission, the message says that instead and offers no Retry."
   },
   {
+    "key": "api-keys.search-failed",
+    "title": "An administrator recovers from a search or filter of API keys that failed",
+    "expected": "When System keys or Review member keys was already read and a search or filter then fails, the search box, the filters and the New system key button stay with what was entered, and the list area says the keys could not be loaded and offers Retry. Clearing the search or filter lists the keys again without reloading the page."
+  },
+  {
     "key": "api-keys.member-keys-no-match",
     "title": "An administrator filters member keys down to nothing",
     "expected": "The search box and the filter stay in place, and Clear filters under the message resets both and lists the keys again."
