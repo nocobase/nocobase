@@ -103,6 +103,7 @@ export class Progression {
       );
       await checkPersonFields(op.db, op.model, edited, snapshots);
       changes = fieldChanges(previous, edited);
+      op.changes = { ...op.changes, ...changes };
       await this.ctx.data.storeEdits(op, document, edited, snapshots);
       context.values = edited;
     }

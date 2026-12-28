@@ -5,6 +5,21 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.plugin-hook-resume",
+    "title": "A workflow author checks the record written by a hook after a plugin resumes an approval",
+    "expected": "The record identifies the system as the actor and lists the fields the plugin changed. Without a save, the record shows no changes."
+  },
+  {
+    "key": "approvals.plugin-hook-submit",
+    "title": "An applicant submits a request that a plugin completes immediately",
+    "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin."
+  },
+  {
+    "key": "approvals.plugin-hook-terminate",
+    "title": "A workflow author checks who stopped an approval",
+    "expected": "Records written by the step exit and approval completion hooks identify the system when a plugin stopped the approval and the administrator when a person stopped it."
+  },
+  {
     "key": "approvals.plugin-settings",
     "title": "A designer inspects a plugin step",
     "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."
