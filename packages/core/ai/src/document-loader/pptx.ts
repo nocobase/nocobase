@@ -8,11 +8,13 @@
  */
 
 import { Document } from '@langchain/core/documents';
+import { posix } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import * as zlib from 'node:zlib';
 
 const MAX_PART_BYTES = 8 * 1024 * 1024;
 const MAX_XML_BYTES = 64 * 1024 * 1024;
+const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
 // Adapted from the v3 document extractor. Keep the v2 plain-text format, including speaker notes.
 function readPart(
@@ -21,6 +23,7 @@ function readPart(
   parser: import('saxes').SaxesParser<{ xmlns: true }>,
 ): string {
   const lines: string[] = [];
+  const alternatives: { lineCount: number; paragraph: string }[] = [];
   let depth = 0;
   let skipDepth = 0;
   let inText = false;
@@ -37,16 +40,30 @@ function readPart(
     if (depth === 1 && tag.local !== root) throw new Error('Invalid PPTX part.');
     if (root === 'Relationships') {
       const { Type, Target, TargetMode } = tag.attributes;
-      if (tag.local === 'Relationship' && Type?.value.endsWith('/notesSlide') && TargetMode?.value !== 'External') {
-        const match = /^(?:\.\.\/|\/ppt\/)notesSlides\/(notesSlide\d+\.xml)$/.exec(Target?.value ?? '');
-        if (match) notePath = 'ppt/notesSlides/' + match[1];
+      if (
+        tag.local === 'Relationship' &&
+        Type?.value.endsWith('/notesSlide') &&
+        TargetMode?.value !== 'External' &&
+        Target?.value
+      ) {
+        // Resolve against the slide's directory. ZIP entry names have no leading slash.
+        notePath = posix.resolve('/ppt/slides', Target.value).slice(1);
       }
       return;
     }
     if (skipDepth) return;
-    // The compatibility fallback repeats content already present in mc:Choice.
-    if (tag.local === 'Fallback' && tag.uri === 'http://schemas.openxmlformats.org/markup-compatibility/2006') {
-      skipDepth = depth;
+    if (tag.uri === MC_NAMESPACE) {
+      // Prefer the first branch with readable text, including runs inside an unfinished paragraph.
+      if (tag.local === 'AlternateContent') {
+        alternatives.push({ lineCount: lines.length, paragraph });
+      } else if (tag.local === 'Choice' || tag.local === 'Fallback') {
+        const start = alternatives.at(-1);
+        if (start && (lines.length > start.lineCount || paragraph.slice(start.paragraph.length).trim())) {
+          skipDepth = depth;
+        } else if (start) {
+          paragraph = start.paragraph;
+        }
+      }
       return;
     }
     inText = tag.local === 't';
@@ -61,6 +78,7 @@ function readPart(
       return;
     }
     inText = false;
+    if (tag.uri === MC_NAMESPACE && tag.local === 'AlternateContent') alternatives.pop();
     if (tag.local === 'p') {
       if (paragraph.trim()) lines.push(paragraph);
       paragraph = '';

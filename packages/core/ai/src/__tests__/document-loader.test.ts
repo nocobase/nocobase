@@ -70,8 +70,12 @@ describe('Document loader worker', () => {
   const slide = (content: string) =>
     `<p:sld xmlns:p="urn:p" xmlns:a="urn:a"><p:cSld><p:spTree>${content}</p:spTree></p:cSld></p:sld>`;
   const paragraph = (text: string) => `<a:p><a:r><a:t>${text}</a:t></a:r></a:p>`;
-  const notesLink = (index: number) =>
-    `<Relationships><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${index}.xml"/></Relationships>`;
+  const notesLink = (target = '../notesSlides/notesSlide1.xml', mode = 'Internal') =>
+    `<Relationships><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="${target}" TargetMode="${mode}"/></Relationships>`;
+  const alternatives = (choices: string[], fallback: string) =>
+    `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+      ${choices.map((content) => `<mc:Choice Requires="a">${content}</mc:Choice>`).join('')}
+      <mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
   const notes = (content: string) => `<p:notes xmlns:p="urn:p" xmlns:a="urn:a">${content}</p:notes>`;
   const slideNumber = (value: number) => `<a:p><a:fld type="slidenum"><a:t>${value}</a:t></a:fld></a:p>`;
 
@@ -80,7 +84,7 @@ describe('Document loader worker', () => {
       'ppt/slides/slide10.xml': slide(paragraph('End')),
       'ppt/slides/slide2.xml': slide(`<a:tbl><a:tr><a:tc>${paragraph('A &amp; B')}</a:tc></a:tr></a:tbl>`),
       'ppt/notesSlides/notesSlide1.xml': notes(paragraph('Follow up')),
-      'ppt/slides/_rels/slide2.xml.rels': notesLink(1),
+      'ppt/slides/_rels/slide2.xml.rels': notesLink(),
       'ppt/slides/slide1.xml': slide(paragraph('Start')),
     });
     const documents = await loadByWorker('.pptx', { filePath });
@@ -98,20 +102,63 @@ describe('Document loader worker', () => {
     expect(doc.pageContent).toBe('数据\n1\n1');
   });
 
-  it('keeps speaker notes and the cached slide number on an otherwise empty slide', async () => {
+  it('reads just one alternative per shape without deduplicating text across shapes', async () => {
+    const first = alternatives([paragraph('120'), paragraph('80')], paragraph('Fallback'));
+    const second = alternatives([paragraph('120'), paragraph('120')], paragraph('Fallback'));
+    const filePath = await createPptx({ 'ppt/slides/slide1.xml': slide(first + second) });
+    const [doc] = await loadByWorker('.pptx', { filePath });
+    expect(doc.pageContent).toBe('120\n120');
+  });
+
+  it('uses the first readable choice and falls back when no choice has text', async () => {
+    const first = alternatives(['<p:pic/>', paragraph('Choice')], paragraph('Duplicate'));
+    const second = alternatives(['<p:pic/>', paragraph(' ')], paragraph('Fallback'));
+    const filePath = await createPptx({ 'ppt/slides/slide1.xml': slide(first + second) });
+    const [doc] = await loadByWorker('.pptx', { filePath });
+    expect(doc.pageContent).toBe('Choice\nFallback');
+  });
+
+  it('selects nested alternatives within a paragraph independently', async () => {
+    const run = (text: string) => `<a:r><a:t>${text}</a:t></a:r>`;
+    const inner = alternatives([run('A'), run('B')], run('C'));
+    const outer = alternatives([inner, run('D')], run('E'));
+    const filePath = await createPptx({
+      'ppt/slides/slide1.xml': slide(`<a:p>${run('Before')}${outer}${run('After')}</a:p>`),
+    });
+    const [doc] = await loadByWorker('.pptx', { filePath });
+    expect(doc.pageContent).toBe('BeforeAAfter');
+  });
+
+  it.each([
+    '../notesSlides/notesSlide1.xml',
+    '/ppt/notesSlides/notesSlide1.xml',
+    '../../ppt/notesSlides/notesSlide1.xml',
+    '../notesSlides/./notesSlide1.xml',
+    './../notesSlides/notesSlide1.xml',
+  ])('keeps speaker notes and the cached number on an empty slide with target %s', async (target) => {
     const filePath = await createPptx({
       'ppt/slides/slide1.xml': slide(''),
-      'ppt/slides/_rels/slide1.xml.rels': notesLink(1),
+      'ppt/slides/_rels/slide1.xml.rels': notesLink(target),
       'ppt/notesSlides/notesSlide1.xml': notes(paragraph('Reminder') + slideNumber(1)),
     });
     const [doc] = await loadByWorker('.pptx', { filePath });
     expect(doc.pageContent).toBe('Reminder\n1');
   });
 
+  it('ignores an external notes relationship even when a matching part exists', async () => {
+    const filePath = await createPptx({
+      'ppt/slides/slide1.xml': slide(paragraph('Summary')),
+      'ppt/slides/_rels/slide1.xml.rels': notesLink('../notesSlides/notesSlide1.xml', 'External'),
+      'ppt/notesSlides/notesSlide1.xml': notes(paragraph('Unrelated')),
+    });
+    const [doc] = await loadByWorker('.pptx', { filePath });
+    expect(doc.pageContent).toBe('Summary');
+  });
+
   it('keeps a slide number even when it is the only text', async () => {
     const filePath = await createPptx({
       'ppt/slides/slide1.xml': slide(''),
-      'ppt/slides/_rels/slide1.xml.rels': notesLink(1),
+      'ppt/slides/_rels/slide1.xml.rels': notesLink(),
       'ppt/notesSlides/notesSlide1.xml': notes(slideNumber(7)),
     });
     const [doc] = await loadByWorker('.pptx', { filePath });
