@@ -1,5 +1,11 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 0ceb3cc: Keep collecting expired workspaces when a directory cannot be removed and retry cleanup of read-only files owned by the runner.
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

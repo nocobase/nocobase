@@ -1,5 +1,15 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.30
+
+### Patch Changes
+
+- 0760761: An environment variable of a `defineAppConfig()` field without `type` is now read as the type of its boolean, number or array default, and as an integer when the field sets `integer: true`; it used to arrive as text. `sectionSettings()` refuses an unusable field path when it is created instead of on the first save, and hides fields with secret-looking names when the configuration it reads cannot say what is sensitive.
+- 4b3b8b2: Reduce time spent checking secret fields and listing sign-in methods without retaining redaction decisions across requests.
+- 15e0891: Add System settings › Edition and support to `@nocobase/app-plugin-foundation` for Community applications (`ce`): the edition in use, what Professional and Enterprise add, and links to upgrade in Customer Portal, compare prices, contact NocoBase or ask in the forum. `@nocobase/app-server` now publishes `edition` and `templateVersion` in `public.app` from the application's `package.json` so existing Community applications get the page automatically when upgrading while commercial editions never register it. A partner who provides the application sets `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`) to their referral code, and the Customer Portal link carries it without a change to the template or the image.
+- Updated dependencies [0760761]
+  - @nocobase/config@3.0.0-beta.3
+
 ## 5.0.0-beta.29
 
 ### Minor Changes

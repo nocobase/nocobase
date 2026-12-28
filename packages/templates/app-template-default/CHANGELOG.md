@@ -1,5 +1,52 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.17
+
+### Patch Changes
+
+- 6829b25: Support quality and performance fixtures on isolated PostgreSQL databases and populate performance page parameters.
+- 4b3b8b2: Load people on demand in the agent usage filter and search the active directory in pages.
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- 15e0891: Add System settings › Edition and support to `@nocobase/app-plugin-foundation` for Community applications (`ce`): the edition in use, what Professional and Enterprise add, and links to upgrade in Customer Portal, compare prices, contact NocoBase or ask in the forum. `@nocobase/app-server` now publishes `edition` and `templateVersion` in `public.app` from the application's `package.json` so existing Community applications get the page automatically when upgrading while commercial editions never register it. A partner who provides the application sets `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`) to their referral code, and the Customer Portal link carries it without a change to the template or the image.
+- Updated dependencies [8622a56]
+- Updated dependencies [0760761]
+- Updated dependencies [26a0ccc]
+- Updated dependencies [bf36d6f]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [cc64f90]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [832550a]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-plugin-agents@3.0.0-beta.8
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-department@3.0.0-beta.5
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.7
+  - @nocobase/app-plugin-notification@3.0.0-beta.7
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.6
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.7
+  - @nocobase/config@3.0.0-beta.3
+  - @nocobase/app-plugin-foundation@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/app-plugin-template-print@3.0.0-beta.3
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-authz-default-access@3.0.0-beta.4
+  - @nocobase/app-plugin-authz-restriction-rules@3.0.0-beta.4
+  - @nocobase/app-plugin-authz-sharing-rules@3.0.0-beta.4
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.3
+  - @nocobase/app-plugin-database-explorer@3.0.0-beta.3
+  - @nocobase/app-plugin-i18n@3.0.0-beta.3
+  - @nocobase/app-plugin-message-broker@3.0.0-beta.3
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.4
+
 ## 3.0.0-beta.16
 
 ### Minor Changes
