@@ -27,14 +27,19 @@
     "gray-matter": "^4.0.3",
     "langchain": "1.2.39",
     "mammoth": "^1.10.0",
-    "officeparser": "^6.0.4",
     "pdf-parse": "^1.1.1",
+    "saxes": "^6.0.0",
     "word-extractor": "^1.0.4",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "=3.4.0"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nocobase/nocobase.git",
     "directory": "packages/ai"
+  },
+  "devDependencies": {
+    "@types/yauzl": "3.4.0",
+    "fflate": "^0.8.2"
   }
 }
