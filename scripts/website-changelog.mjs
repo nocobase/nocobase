@@ -7,8 +7,12 @@
 // The sections come from the root CHANGELOG.md, CHANGELOG.zh-CN.md and CHANGELOG.ja-JP.md, read out of the tagged commit
 // with `git show` exactly as release-notes.mjs reads the English one, so an entry for any past release can be rendered
 // at any later time. A language without a section has no file (the site falls back to English), and a release with no
-// English section, or one whose section only says it has no user-facing changes, has no files at all. The ` by @login`
-// credits older sections still carry after each pull request link are dropped.
+// English section, or one whose section only says it has no user-facing changes, has no files at all. The pull request
+// links, which only the root changelogs keep, are dropped, and so are the ` by @login` credits older sections carry after
+// them.
+//
+// Pro's changes are not here: scripts/pro-website-changelog.mjs writes them to files of their own, which the website
+// merges into this entry when it is built, so publishing either side again never touches the other's files.
 //
 // `publishedAt` is when the entry was first written. Rewriting an entry keeps the `publishedAt` of its English file, so
 // resending a release whose changelog did not change leaves every file byte for byte the same and there is nothing to
@@ -37,7 +41,13 @@ import {
   writeEntries,
 } from './website-entry.mjs';
 
-import { CHANGELOG_FILES, EMPTY, parseTag, releaseUrl } from './changelog.mjs';
+import {
+  CHANGELOG_FILES,
+  EMPTY,
+  parseTag,
+  releaseUrl,
+  stripPullRequestLinks,
+} from './changelog.mjs';
 import { findReleaseSection } from './release-notes.mjs';
 
 /** The locale of each changelog language, which names its entry file and keys the entry's `notes`. */
@@ -55,7 +65,7 @@ const FIELDS = [
   'url',
 ];
 
-const REPO = 'nocobase/nocobase';
+export const REPO = 'nocobase/nocobase';
 
 /**
  * The parts of an aggregate tag the entry is named and titled by.
@@ -94,7 +104,7 @@ export function stripAuthorCredits(markdown) {
 }
 
 /**
- * The notes of each language that has a section for the tag. A section that only says the release has no user-facing
+ * The notes of each language that has a section for the tag, without pull request links or authors. A section that only says the release has no user-facing
  * changes counts as none.
  * @param {Partial<Record<keyof typeof CHANGELOG_FILES, string | undefined>>} changelogs the files' contents by language
  * @param {string} tag
@@ -105,7 +115,9 @@ export function collectNotes(changelogs, tag) {
   for (const language of Object.keys(CHANGELOG_FILES)) {
     const section = findReleaseSection(changelogs[language], tag);
     if (!section || section === EMPTY[language].trim()) continue;
-    notes[NOTE_LOCALES[language]] = stripAuthorCredits(section);
+    notes[NOTE_LOCALES[language]] = stripPullRequestLinks(
+      stripAuthorCredits(section),
+    );
   }
   return notes;
 }
@@ -244,7 +256,8 @@ function main(argv) {
   writeEntries(outDir, names, files, 'its language has no section.');
 }
 
-const isMain = process.argv[1]?.endsWith('website-changelog.mjs');
+// The whole name: pro-website-changelog.mjs, which imports this file, ends the same way.
+const isMain = path.basename(process.argv[1] ?? '') === 'website-changelog.mjs';
 if (isMain) {
   try {
     main(process.argv.slice(2));
