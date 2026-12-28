@@ -1,4 +1,5 @@
 import databaseExplorer from '../../pages/settings/database-explorer/ja-JP.js';
+import edition from '../../pages/settings/edition/ja-JP.js';
 import settings from './settings-ja-JP.js';
 import type { SystemResource } from './en-US.js';
 import deviceApprovalJaJP from '#extensions/nocobase-device-approval/locales/ja-JP';
@@ -6,6 +7,7 @@ import deviceApprovalJaJP from '#extensions/nocobase-device-approval/locales/ja-
 /** The Japanese copy of what the template ships; see `./en-US.ts`. */
 const systemJaJP: SystemResource = {
   databaseExplorer,
+  edition,
   pendingFeedback: {
     working: '処理中…',
     longWait: '通常より時間がかかっています。このままお待ちください。',

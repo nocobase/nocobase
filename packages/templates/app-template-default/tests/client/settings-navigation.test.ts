@@ -13,6 +13,7 @@ import manifest from '../../package.json' with { type: 'json' };
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
+import { appEdition } from '../../client/lib/edition.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildDefaultSettingsMenu,
@@ -307,15 +308,24 @@ it('places database browsing in Data and files and hides its card when access is
       ['permissionManagement', '/settings/roles'],
     ],
   ];
+  // Only Community applications have Edition and support.
+  const system =
+    appEdition === 'ce'
+      ? [['systemSettings.system', [['edition', '/settings/edition']]]]
+      : [];
   expect(catalog(routes)).toEqual([
     account,
     [
       'systemSettings.data',
       [['databaseExplorer', '/settings/database-explorer']],
     ],
+    ...system,
   ]);
-  // The empty Data and files category is hidden; Accounts and permissions stays.
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([account]);
+  // The empty Data and files category is hidden; the others stay.
+  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
+    account,
+    ...system,
+  ]);
 });
 
 describe('Settings menu primitives', () => {
@@ -601,6 +611,7 @@ describe('The default System settings menu', () => {
       'databaseExplorer',
       'appearance',
       'plugins',
+      ...(appEdition === 'ce' ? ['edition'] : []),
     ];
     expect(outline(nodes)).not.toContain('|');
     expect(defaultEntries(outline(nodes), expected)).toEqual(expected);
@@ -754,6 +765,7 @@ describe('The default System settings menu', () => {
       'systemSettings.releaseManagement',
       'plugins',
       'clusterCheck',
+      ...(appEdition === 'ce' ? ['edition'] : []),
       'otherPage',
     ];
     expect(top).not.toContain('|');

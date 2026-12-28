@@ -1,4 +1,5 @@
 import databaseExplorer from '../../pages/settings/database-explorer/en-US.js';
+import edition from '../../pages/settings/edition/en-US.js';
 import settings from './settings-en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 import deviceApprovalEnUS from '#extensions/nocobase-device-approval/locales/en-US';
@@ -9,6 +10,7 @@ import deviceApprovalEnUS from '#extensions/nocobase-device-approval/locales/en-
  */
 const systemEnUS = {
   databaseExplorer,
+  edition,
   pendingFeedback: {
     working: 'Working…',
     longWait: 'This is taking longer than usual. You can keep waiting.',

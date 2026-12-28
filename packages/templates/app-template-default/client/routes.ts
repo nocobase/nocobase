@@ -1,7 +1,9 @@
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
+import editionRoutes from './pages/settings/edition/routes.js';
 import { Home } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
+import { appEdition } from '#lib/edition';
 import {
   defineAppRoutes,
   type AppClientRouteContribution,
@@ -59,13 +61,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute
 // their modules to the same shell as Database Explorer, `@nocobase/app-plugin-scheduler` adds Workflows and automation ›
-// Schedules, and `@nocobase/app-plugin-notification` adds Messages › Notifications.
+// Schedules, and `@nocobase/app-plugin-notification` adds Messages › Notifications. Edition and support is the way from
+// Community to a commercial edition, so applications of the other editions do not have it.
 export function createApplicationRoutes(): readonly AppClientRouteContribution[] {
   return [
     appRoutes,
     settingsShellRoutes,
     personalSettingsRoutes,
     databaseExplorerRoutes,
+    ...(appEdition === 'ce' ? [editionRoutes] : []),
   ];
 }
 
