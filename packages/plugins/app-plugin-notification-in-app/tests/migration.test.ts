@@ -18,8 +18,6 @@ import { describe, expect } from 'vitest';
 
 import { DatabaseInAppStore } from '../server/store.js';
 
-import instantMigration from '../database/migrations/202609180001_notification_in_app_instant_columns.js';
-
 const MIGRATIONS_DIRECTORY = resolve(process.cwd(), 'database/migrations');
 const MIGRATION_NAME = '202608190002_create_notification_in_app_items' as const;
 const TARGET_MIGRATION_NAME = '202609200002_notification_in_app_target';
@@ -94,12 +92,7 @@ describe('in-app notification database migration', () => {
         before: { id: page[0].id, createdAt: page[0].createdAt },
       }),
     ).resolves.toMatchObject([{ id: 'legacy' }]);
-    // Only the instant migration is reverted, while the target migration after
-    // it stays applied, so its `down` runs by hand; inside a transaction, as the
-    // runner would run it, because PostgreSQL pins the session time zone there.
-    await connection.transaction(async (transaction) => {
-      await instantMigration.down?.(migrationContext(transaction));
-    });
+    await migrator.rollback();
     await expect(
       connection.collections.get('notificationInAppItems'),
     ).resolves.toMatchObject({
@@ -349,6 +342,7 @@ describe('in-app notification database migration', () => {
     });
     await expectCollection('notificationInAppItems').not.toExist();
     await expect(history(migrator)).resolves.toEqual([]);
+    await expect(migrator.latest()).resolves.toMatchObject({ executed: names });
   });
 });
 
@@ -357,6 +351,46 @@ async function inboxIndex(connection: DatabaseConnection) {
   return items?.indexes?.find(
     (index) => index.name?.toLowerCase() === 'notification_in_app_inbox_idx',
   );
+}
+
+describeMigration(INSTANT_MIGRATION_NAME, {
+  sources,
+  before: async ({ connection }) => {
+    await connection.repository('notificationInAppItems').createOne({
+      values: {
+        id: 'legacy',
+        notificationId: 'notice',
+        deliveryId: 'delivery',
+        userId: 'owner',
+        body: 'Message',
+        createdAt: '2026-09-12T12:00:00.123',
+        updatedAt: '2026-09-12T12:00:00.123',
+        readAt: '2026-09-12T13:00:00.456',
+      },
+    });
+  },
+  up: async ({ connection }) => checkIndexedTimes(connection, 'Z'),
+  down: async ({ connection }) => checkIndexedTimes(connection, ''),
+});
+
+async function checkIndexedTimes(
+  connection: DatabaseConnection,
+  suffix: '' | 'Z',
+) {
+  const table = 'notificationInAppItems';
+  expect((await connection.collections.get(table))?.indexes).toContainEqual(
+    expect.objectContaining({
+      name: 'notification_in_app_user_idx',
+      fields: ['userId', 'readAt', 'createdAt'],
+      db: expect.objectContaining({ unique: false }),
+    }),
+  );
+  await expect(
+    connection.repository(table).findOne({ filter: { id: 'legacy' } }),
+  ).resolves.toMatchObject({
+    createdAt: '2026-09-12T12:00:00.123' + suffix,
+    readAt: '2026-09-12T13:00:00.456' + suffix,
+  });
 }
 
 describeMigration(INBOX_INDEX, {
@@ -480,12 +514,4 @@ async function history(migrator: Migrator) {
       checksum,
     }),
   );
-}
-
-function migrationContext(connection: DatabaseConnection) {
-  return {
-    builder: connection.builder,
-    query: connection.query,
-    connection,
-  };
 }

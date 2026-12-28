@@ -30,37 +30,41 @@ async function pinPostgresSessionToUtc(
     );
 }
 
+// SQL Server blocks ALTER COLUMN while either timestamp is an index key.
+async function alterInboxInstants(
+  builder: MigrationContext['builder'],
+  connection: MigrationContext['connection'],
+  type: 'datetime' | 'datetimeTz',
+): Promise<void> {
+  const index = 'notification_in_app_user_idx';
+  if (connection.dialect === 'mssql')
+    await builder.dropIndex('notificationInAppItems', index);
+  const fields =
+    type === 'datetimeTz'
+      ? ['createdAt', 'updatedAt', 'readAt']
+      : ['readAt', 'updatedAt', 'createdAt'];
+  for (const name of fields) {
+    await builder.alterField('notificationInAppItems', name, {
+      type,
+      nullable: name === 'readAt',
+    });
+  }
+  if (connection.dialect === 'mssql') {
+    await builder.alterCollection('notificationInAppItems', (table) => {
+      table.index(['userId', 'readAt', 'createdAt'], { name: index });
+    });
+  }
+}
+
 const migration: MigrationDefinition = defineMigration({
   name: '202609180001_notification_in_app_instant_columns',
   async up({ builder, connection }): Promise<void> {
     await pinPostgresSessionToUtc(connection);
-    await builder.alterField('notificationInAppItems', 'createdAt', {
-      type: 'datetimeTz',
-      nullable: false,
-    });
-    await builder.alterField('notificationInAppItems', 'updatedAt', {
-      type: 'datetimeTz',
-      nullable: false,
-    });
-    await builder.alterField('notificationInAppItems', 'readAt', {
-      type: 'datetimeTz',
-      nullable: true,
-    });
+    await alterInboxInstants(builder, connection, 'datetimeTz');
   },
   async down({ builder, connection }): Promise<void> {
     await pinPostgresSessionToUtc(connection);
-    await builder.alterField('notificationInAppItems', 'readAt', {
-      type: 'datetime',
-      nullable: true,
-    });
-    await builder.alterField('notificationInAppItems', 'updatedAt', {
-      type: 'datetime',
-      nullable: false,
-    });
-    await builder.alterField('notificationInAppItems', 'createdAt', {
-      type: 'datetime',
-      nullable: false,
-    });
+    await alterInboxInstants(builder, connection, 'datetime');
   },
 });
 
