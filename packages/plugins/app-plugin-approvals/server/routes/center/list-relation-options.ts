@@ -53,7 +53,7 @@ const approvalFlowsListRelationOptions: AppApiRouteContribution<AppPluginApplica
       apiValidator('query', RelationOptionsQuery),
       async (c) => {
         const { key } = c.req.valid('param');
-        const { field, documentId, targetKey, bindings, all, q } =
+        const { field, documentId, taskId, targetKey, bindings, all, q } =
           c.req.valid('query');
         const data = await views().relationOptions(
           key,
@@ -66,6 +66,7 @@ const approvalFlowsListRelationOptions: AppApiRouteContribution<AppPluginApplica
             : undefined,
           all,
           q,
+          taskId,
         );
         return c.json({ data, meta: {} });
       },

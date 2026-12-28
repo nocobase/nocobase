@@ -3,6 +3,7 @@
  * with the fixtures in `tests/fixtures/`. This module reads them from a package's files and finds what is wrong with
  * them; `runner.ts` runs them.
  */
+import { containerBranches } from '../../shared/definition/node-paths.js';
 import {
   FUNCTIONS_FILE,
   RECORDS_FILE,
@@ -212,6 +213,7 @@ function flowNodeKeys(
     for (const node of nodes) {
       if (!isObject(node)) continue;
       if (typeof node['key'] === 'string') keys.add(node['key']);
+      for (const child of containerBranches(node)) walk([child.node]);
       if (Array.isArray(node['branches']))
         for (const branch of node['branches'])
           if (isObject(branch)) walk(branch['nodes']);

@@ -612,3 +612,55 @@ test('test.check: a transfer step is an action only once an extension registers 
   ]);
   expect(transferProblems(new Set(['transfer']))).toEqual([]);
 });
+
+test('package tests drive a container through its child tasks', async () => {
+  const runtime = new ApprovalExtensionRegistry();
+  runtime.nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['finished'],
+    compile: () => null,
+    async enter({ container }) {
+      await container!.enterChildren(await container!.matched());
+      return { kind: 'wait' };
+    },
+    container: {
+      async onChildSettle() {
+        return { kind: 'complete', outcome: 'finished' };
+      },
+    },
+  });
+  const flow = JSON.parse(expensePackage().files.get('flow.json')!);
+  flow.nodes[0] = {
+    type: 'group',
+    key: 'group',
+    config: { branches: [{ node: flow.nodes[0] }] },
+  };
+  const pkg = expensePackage({
+    'flow.json': flow,
+    'tests/group.test.json': {
+      title: 'Group',
+      steps: [
+        { action: 'submit', valuesFrom: 'small' },
+        { expect: 'pendingExactly', tasks: { mgr: ['mike'] } },
+        { action: 'approve', as: 'mike' },
+        { expect: 'pendingExactly', tasks: { fin: ['fiona', 'frank'] } },
+      ],
+    },
+  });
+  const missing = await checkApprovalPackageFully(pkg, {});
+  expect(missing).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: 'FEATURE_UNAVAILABLE',
+        path: '/nodes/0/type',
+      }),
+    ]),
+  );
+  const report = await runPackageTests(pkg, {
+    only: 'group',
+    extensions: [{ runtime }],
+  });
+  expect(report.problems).toEqual([]);
+  expect(report.cases).toMatchObject([{ status: 'passed' }]);
+});

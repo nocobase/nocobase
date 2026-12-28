@@ -5,6 +5,23 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.container-task",
+    "title": "A participant selects one of their pending tasks on a document",
+    "expected": "The document shows the selected step's form and editable fields. Selecting someone else's task does not grant access to their fields.",
+    "permission": true
+  },
+  {
+    "key": "approvals.container-return",
+    "title": "A reviewer returns a request to a completed group of steps",
+    "expected": "The group appears as one return target. A new visit opens only the steps that match the revised request."
+  },
+  {
+    "key": "approvals.container-interrupt",
+    "title": "An applicant withdraws a request while several reviews are open",
+    "expected": "The request returns to the applicant and no reviewer can act on a task from the interrupted visit.",
+    "permission": true
+  },
+  {
     "key": "approvals.plugin-settings",
     "title": "A designer inspects a plugin step",
     "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."

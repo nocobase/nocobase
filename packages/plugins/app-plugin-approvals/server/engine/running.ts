@@ -283,36 +283,37 @@ export class RunningLifecycle {
       (withdrawn || status === 'terminated') &&
       this.ctx.options.extensions?.nodeTypes.size
     ) {
-      const active = await db
+      const rows = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-        .findOne({ filter: { runId, status: 'active' } });
-      if (active && !active.ext?.missingAtEntry) {
-        const plugin = this.ctx.options.extensions.nodeTypes.get(
-          active.nodeType,
-        );
-        if (!this.ctx.options.simulateNodes && plugin?.leave) {
-          const model =
-            this.ctx.prepared.getStore()?.data.model ??
-            (await this.ctx.options.definitions.model(
-              String(context.record.versionId),
-              db,
-            ));
-          const node = model.places.get(active.nodeKey)?.node;
-          if (node?.type === 'plugin')
-            await plugin.leave(
-              {
-                nodeRun: active,
-                values: JSON.parse(context.record.data) as JsonObject,
+        .findMany({ filter: { runId, status: 'active' } });
+      for (const active of rows)
+        if (!active.ext?.missingAtEntry) {
+          const plugin = this.ctx.options.extensions.nodeTypes.get(
+            active.nodeType,
+          );
+          if (!this.ctx.options.simulateNodes && plugin?.leave) {
+            const model =
+              this.ctx.prepared.getStore()?.data.model ??
+              (await this.ctx.options.definitions.model(
+                String(context.record.versionId),
                 db,
-                compiled: node.compiled,
-                documentId: String(context.record.id),
-                initiatorId: context.record.applicantId,
-                afterCommit: (callback) => context.tx.afterCommit(callback),
-              },
-              'cancelled',
-            );
+              ));
+            const node = model.places.get(active.nodeKey)?.node;
+            if (node?.type === 'plugin')
+              await plugin.leave(
+                {
+                  nodeRun: active,
+                  values: JSON.parse(context.record.data) as JsonObject,
+                  db,
+                  compiled: node.compiled,
+                  documentId: String(context.record.id),
+                  initiatorId: context.record.applicantId,
+                  afterCommit: (callback) => context.tx.afterCommit(callback),
+                },
+                'cancelled',
+              );
+          }
         }
-      }
     }
     await db.repository<RunRow>(COLLECTIONS.runs).updateMany({
       filter: { id: runId },

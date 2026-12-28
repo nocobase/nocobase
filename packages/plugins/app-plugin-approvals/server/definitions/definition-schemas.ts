@@ -20,6 +20,7 @@ function markExtensionPoints(flow: JsonSchema, env: JsonSchema): void {
     settings,
     props(settings).onEmpty,
     props(defs.person).type,
+    props(defs.node).type,
     defs.approve,
     defs.handle,
     defs.cc,
