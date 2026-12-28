@@ -1,5 +1,56 @@
 # @nocobase/app-plugin-department
 
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- 8c686de: Allow extensions to validate and save multiple department removals, member transfers and job title changes together.
+- d373ccf: Department members and job titles use the standard table: members sort by name, job titles by name, current holders or departments, and row actions are in a menu that says why a used job title cannot be deleted. The member and job title list APIs accept an optional `orderBy`.
+- ceeebd2: Every settings list now tells an empty list, a search or filter without matches and a failed first load apart, with one centered message on the page instead of an empty table, a zero count or a bordered box. Search and filters give way to the message only when there are no records at all. Clear filters and Retry sit under the message. Create buttons wait until the list has loaded; data rules, job titles, the first department and the first role now offer theirs in the page header.
+
+  Mail settings no longer reports zero accounts, templates, labels or signatures, or offers to connect a first mailbox, when they could not be loaded.
+
+  An application that ejected one of these pages keeps its own copy. The plugin list's `empty` content now replaces the whole list instead of a row inside its frame.
+
+### Patch Changes
+
+- 8c686de: A page that embeds the department pages can choose how Add members looks separately from Add department and Add job title, with `addMembersButton`.
+- e9fb740: Add members asks before discarding a changed department, also before anyone is chosen, and Delete department stays open while it runs.
+- 96fcf5b: Browser Back and Forward now ask before discarding unsaved changes in the job title, department, add members and member dialogs and drawers, as Cancel and the close button already do. While a save is running they stay on the form. On a phone, choosing Discard after Cancel or the close button now closes the form.
+- 8c686de: Reduce the time it takes to save large department directory updates.
+- 8c686de: Deleting a top-level department no longer shows an error before a department is chosen for its records. Names in the Members and Job titles lists are easier to tap on a phone. A page that embeds the department pages can word what deleting a department does.
+- 8c686de: The Members and Job titles lists can return to their default order from the sort menus. A page that embeds them can have them read their source again in place, point out one row, and word the message after something was added. The parts of the list pages, the unsaved input question and `createDepartmentApi` are exported for pages of other plugins. The job title dialog keeps its values when the list behind it is read again, and the department tree takes less of a narrow page.
+- 8c686de: Other plugins can now show the department pages over their own data or read-only, take over saving in the editors, add tabs to the Departments module, and keep drawers and dialogs to one region of the page. The member list API accepts `search` to filter by name or username.
+- e9fb740: The department, member and job title forms stay open while they are being saved, also when closed with the close button.
+- 8c686de: Keep Add job title at the right of the list toolbar and in the empty state instead of the page header.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.6
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

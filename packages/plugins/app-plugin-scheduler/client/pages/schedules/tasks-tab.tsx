@@ -418,7 +418,7 @@ function TaskTable({
     <div className='overflow-hidden rounded-xl border'>
       <Table>
         <TableHeader>
-          <TableRow className='bg-muted/40 hover:bg-muted/40'>
+          <TableRow>
             <TableHead>{t('tasks.columns.task')}</TableHead>
             <TableHead>{t('tasks.columns.rule')}</TableHead>
             <TableHead>{t('tasks.columns.next')}</TableHead>

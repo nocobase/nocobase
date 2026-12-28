@@ -1,3 +1,4 @@
+import { chunked } from '../batches.js';
 import { cleanOrphanAttachments } from '../documents/attachments.js';
 import {
   userScopeServiceToken,
@@ -51,6 +52,7 @@ import { ApprovalDocuments } from '../documents/service.js';
 import { ApprovalViews } from '../documents/views.js';
 import { ApprovalEngine, type ApprovalNotifier } from '../engine/engine.js';
 import {
+  activeUserIds,
   createPeopleDirectory,
   type ApprovalPeopleDirectory,
 } from '../engine/people.js';
@@ -265,6 +267,32 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         ...(extensions?.uiCode?.service
           ? { uiCode: extensions.uiCode.service }
           : {}),
+        roleMembers: async () => {
+          const groups = new Map<string, string[]>();
+          if (!container.has(authorizationToken)) return groups;
+          const assignments = (
+            await container
+              .resolve(authorizationToken)
+              .permissionSets.listAssignments()
+          ).filter((a) => a.subject.type === 'user');
+          const active = new Set<string>();
+          for (const ids of chunked([
+            ...new Set(assignments.map((a) => a.subject.id)),
+          ])) {
+            for (const id of await activeUserIds(
+              ids,
+              container.resolve(databaseManagerToken).connection(),
+            ))
+              active.add(id);
+          }
+          for (const { permissionSet, subject } of assignments) {
+            if (!active.has(subject.id)) continue;
+            const members = groups.get(permissionSet) ?? [];
+            members.push(subject.id);
+            groups.set(permissionSet, members);
+          }
+          return groups;
+        },
         roles: async () =>
           container.has(authorizationToken)
             ? (

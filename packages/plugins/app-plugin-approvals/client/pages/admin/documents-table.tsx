@@ -1052,7 +1052,7 @@ function DocumentList({
     >
       <Table>
         <TableHeader>
-          <TableRow className='bg-muted/40'>
+          <TableRow>
             <TableHead className='pl-4'>
               {t('admin.documents.columns.document')}
             </TableHead>

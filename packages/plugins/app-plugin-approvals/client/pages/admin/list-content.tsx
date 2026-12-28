@@ -985,7 +985,7 @@ export default function ApprovalAdminListPage(): ReactElement {
       <div className='overflow-hidden rounded-xl ring-1 ring-foreground/10'>
         <Table>
           <TableHeader>
-            <TableRow className='bg-muted/40'>
+            <TableRow>
               <TableHead className='pl-4'>{t('admin.list.approval')}</TableHead>
               <TableHead>{t('admin.list.version')}</TableHead>
               <TableHead className='text-right'>

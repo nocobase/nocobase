@@ -1,5 +1,21 @@
 # @nocobase/app-plugin-skills-example
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [fc6a48b]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-server@5.0.0-beta.29
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

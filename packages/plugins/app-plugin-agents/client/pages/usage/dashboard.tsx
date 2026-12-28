@@ -22,6 +22,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   keepPreviousData,
   useQuery,
+  useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
@@ -57,6 +58,14 @@ import {
   MobileFilterSheet,
 } from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
+import {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+} from '../../components/ui/combobox.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -179,6 +188,97 @@ function useParams(): [
   return [value, update];
 }
 
+function PersonFilter({
+  value,
+  onChange,
+  className,
+}: {
+  readonly value: string | undefined;
+  readonly onChange: (value: string | null) => void;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const selected = useQuery({
+    queryKey: [...agentsKeys.users, 'selection', value],
+    enabled: !!value,
+    queryFn: () => api.userPage({ id: value! }),
+  });
+  const people = useInfiniteQuery({
+    queryKey: [...agentsKeys.users, 'search', q],
+    enabled: open,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.userPage({ q, ...(pageParam ? { pageToken: pageParam } : {}) }),
+    getNextPageParam: (last) =>
+      typeof last.meta?.nextPageToken === 'string'
+        ? last.meta.nextPageToken
+        : undefined,
+  });
+  const all = t('usage.filters.allPeople');
+  const label = t('usage.filters.person');
+  const items = [
+    { id: ALL, name: all },
+    ...(people.data?.pages.flatMap((page) => page.data) ?? []),
+  ];
+  return (
+    <Combobox<string>
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQ('');
+      }}
+      value={value ?? ALL}
+      onValueChange={(next) => onChange(next === ALL ? null : next)}
+      filter={null}
+      onInputValueChange={setQ}
+    >
+      <ComboboxTrigger
+        aria-label={label}
+        render={
+          <Button
+            variant='outline'
+            className={
+              className ??
+              'w-full justify-between font-normal sm:w-fit sm:max-w-64 sm:min-w-44'
+            }
+          />
+        }
+      >
+        <span className='truncate'>
+          {value ? (selected.data?.data[0]?.name ?? value) : all}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent>
+        <ComboboxInput
+          aria-label={label}
+          placeholder={label}
+          showTrigger={false}
+        />
+        <ComboboxList>
+          {items.map((item) => (
+            <ComboboxItem key={item.id} value={item.id}>
+              {item.name}
+            </ComboboxItem>
+          ))}
+        </ComboboxList>
+        {people.hasNextPage && (
+          <Button
+            className='w-full'
+            variant='ghost'
+            disabled={people.isFetchingNextPage}
+            onClick={() => void people.fetchNextPage()}
+          >
+            {t('agents.loadMore')}
+          </Button>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
 function OptionSelect({
   label,
   allLabel,
@@ -288,10 +388,6 @@ function Toolbar({
     queryKey: agentsKeys.agentNames,
     queryFn: () => api.agentNames(),
   });
-  const people = useQuery({
-    queryKey: agentsKeys.users,
-    queryFn: () => api.users(),
-  });
   const groupBy = params.groupBy ?? 'agent';
   const groupings = USAGE_GROUP_BYS.map((group) => ({
     value: group,
@@ -363,10 +459,7 @@ function Toolbar({
             />
           </MobileFilterField>
           <MobileFilterField label={t('usage.filters.person')}>
-            <OptionSelect
-              label={t('usage.filters.person')}
-              allLabel={t('usage.filters.allPeople')}
-              options={people.data ?? []}
+            <PersonFilter
               value={params.userId}
               className='w-full'
               onChange={(value) => update({ person: value })}
@@ -454,10 +547,7 @@ function Toolbar({
         value={params.agentId}
         onChange={(value) => update({ agent: value })}
       />
-      <OptionSelect
-        label={t('usage.filters.person')}
-        allLabel={t('usage.filters.allPeople')}
-        options={people.data ?? []}
+      <PersonFilter
         value={params.userId}
         onChange={(value) => update({ person: value })}
       />

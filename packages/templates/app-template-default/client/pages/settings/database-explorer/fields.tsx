@@ -713,7 +713,10 @@ function FieldTable({
     >
       {/* On a narrow page the headings stick below the back bar (h-11); in the panel, to its top. */}
       {/* ui-component-exception: the sticky header draws its bottom border as an inset shadow in the border token, since a sticky row loses its border */}
-      <thead className='sticky top-11 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)] lg:top-0'>
+      <thead
+        data-slot='table-header'
+        className='sticky top-11 z-10 bg-hover shadow-[inset_0_-1px_0_var(--border)] lg:top-0'
+      >
         <tr>
           <th
             data-slot='table-head'
@@ -741,7 +744,7 @@ function FieldTable({
         {rows.map((row) => (
           <tr
             key={row.name}
-            className='border-b last:border-b-0 hover:bg-muted/40'
+            className='border-b last:border-b-0 hover:bg-hover'
           >
             <td className={CELL}>
               <FieldName row={row} {...cell} />

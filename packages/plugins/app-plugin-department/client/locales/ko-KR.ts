@@ -112,6 +112,7 @@ const koKR: DepartmentClientResource = {
     people: '구성원',
     none: '검색 결과가 없습니다',
     showAll: '{{count}}건 모두 보기',
+    clear: '검색어 지우기',
   },
   members: {
     listLabel: '구성원',
@@ -122,8 +123,6 @@ const koKR: DepartmentClientResource = {
       unassigned: '부서 없음',
     },
     includeDescendants: '하위 부서 포함',
-    onlyPerson: '“{{name}}” 구성원만 표시 중',
-    clearPerson: '전체 보기',
     leaderTag: '부서장',
     disabledTag: '비활성',
     concurrentTag: '겸직',
