@@ -17,13 +17,13 @@ import {
 import { ApprovalFlowsError } from '../errors.js';
 import { approvalExtensionsToken } from '../tokens.js';
 
-import type { ApprovalFlowsEnv } from './http.js';
+import { requireAction, type ApprovalFlowsEnv } from './http.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 const JSON_LIMIT = 256 * 1024;
 
 /**
- * The business action each operation needs, except that publishing decisions also require a person. The others — starting,
+ * The business action each operation needs. The others — starting,
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
@@ -40,8 +40,8 @@ export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
     approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
     approvalFlowsListRoles: 'approvalFlows.flows/view',
     approvalFlowsListVersions: 'approvalFlows.flows/view',
-    approvalFlowsEnableVersion: 'approvalFlows.flows/manage',
-    approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
+    approvalFlowsEnableVersion: 'approvalFlows.flows/publish',
+    approvalFlowsPatchSettings: 'approvalFlows.flows/publish',
     approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
     approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
     approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
@@ -66,6 +66,14 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   approvalFlowsListFlows: {
     command: 'approvals list',
     columns: ['key', 'name', 'category'],
+  },
+  approvalFlowsEnableVersion: {
+    command: 'approvals versions enable',
+    confirm: 'Use this approval version?',
+  },
+  approvalFlowsPatchSettings: {
+    command: 'approvals settings update',
+    confirm: 'Update approval settings?',
   },
   approvalFlowsGetFlow: { command: 'approvals get' },
   approvalFlowsDeleteFlow: {
@@ -126,16 +134,12 @@ export function communityRouteMetadata(operationId: string): {
       },
     };
   const action = OPERATION_ACTIONS[operationId];
-  const personOnly =
-    operationId === 'approvalFlowsEnableVersion' ||
-    operationId === 'approvalFlowsPatchSettings';
-  if (!action || personOnly)
+  if (!action)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
       'x-cli': {
         hidden: true,
         identities: ['person'],
-        ...(action ? { action, requiresAll: IMPLIED_KEYS[action] } : {}),
       },
     };
   const requiresAll = IMPLIED_KEYS[action];
@@ -178,46 +182,42 @@ async function credentialActions(
   return given;
 }
 
-/** Applies sign-in, the approval agent gate, and authorization to each endpoint. */
-export function approvalRouteMiddleware(
-  app: AppPluginApplication,
-  { personOnly = false }: { personOnly?: boolean } = {},
-): {
+/** Applies sign-in and authorization to each endpoint. */
+export function approvalRouteMiddleware(app: AppPluginApplication): {
   operation: (operationId: string) => {
     operationId: string;
     security: Record<string, string[]>[];
     'x-cli': CliRouteOptions | false;
   };
+  personalAuth: MiddlewareHandler<ApprovalFlowsEnv>;
   auth: MiddlewareHandler<ApprovalFlowsEnv>;
   authz: MiddlewareHandler<ApprovalFlowsEnv>;
 } {
   const { container } = app;
   const authentication = container.resolve(authenticationToken);
-  const authenticate = (personOnly
-    ? authentication.required()
-    : authentication.required({
-        scopedKeys: true,
-      })) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
+  const authenticate = authentication.required({
+    scopedKeys: true,
+  }) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
   const extensions = container.has(approvalExtensionsToken)
     ? container.resolve(approvalExtensionsToken)
     : undefined;
-  const gate: MiddlewareHandler<ApprovalFlowsEnv> =
-    extensions?.requestGate ?? (async (_c, next) => next());
+  const personalAuth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) => {
+    if (extensions) c.set('approvalExtensions', extensions);
+    return (
+      authentication.required() as unknown as MiddlewareHandler<ApprovalFlowsEnv>
+    )(c, next);
+  };
   const auth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) =>
     authenticate(c, async () => {
-      await gate(c, async () => {
-        if (extensions) c.set('approvalExtensions', extensions);
-        const allowed = await extensions?.requestScope?.(c.get('auth'));
-        const credential = c.get('auth')?.credential;
-        if (allowed) c.set('approvalRunActions', allowed);
-        else if (credential)
-          c.set('approvalRunActions', await credentialActions(c, credential));
-        // Whoever bounds the request, an extension included, the history says an agent made it.
-        if (credential) c.set('viaAgent', true);
-        await next();
-      });
+      if (extensions) c.set('approvalExtensions', extensions);
+      const credential = c.get('auth')?.credential;
+      if (credential) {
+        c.set('approvalRunActions', await credentialActions(c, credential));
+        if (credential.scheme === 'runToken') c.set('viaAgent', true);
+      }
+      await next();
     });
-  const authz: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
+  const authorize: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
     authorizationToken,
   )
     ? (container
@@ -226,7 +226,17 @@ export function approvalRouteMiddleware(
     : async (_c, next) => next();
   return {
     auth,
-    authz,
+    personalAuth,
+    authz: (c, next) =>
+      authorize(c, async () => {
+        // A route may also allow a participant in person. An issued credential
+        // must hold the declared management action on both sides of its scope.
+        if (c.get('approvalRunActions')) {
+          const { action, requiresAll } = declaredRouteActionsOf(c);
+          if (action) await requireAction(c, action, ...(requiresAll ?? []));
+        }
+        await next();
+      }),
     operation: (operationId) => ({
       operationId,
       ...(extensions?.routeMetadata?.(operationId) ??

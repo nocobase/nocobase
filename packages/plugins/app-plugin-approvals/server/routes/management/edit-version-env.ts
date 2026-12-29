@@ -46,7 +46,7 @@ const approvalFlowsEditVersionEnv: AppApiRouteContribution<AppPluginApplication>
         ...operation('approvalFlowsEditVersionEnv'),
         summary: 'Change the people of a selected approval version',
         description:
-          'Update the selected version’s local personnel using its revision. Requires flows/configure and, for the active version, flows/manage.',
+          'Update the selected version’s local personnel using its revision. Requires flows/configure and, for the active version, flows/publish.',
         responses: {
           200: dataResponse(VersionEditorSchema),
           ...apiErrorResponses,

@@ -29,24 +29,15 @@ export const ACCESS_NAMESPACE: typeof PACKAGE_NAME = PACKAGE_NAME;
  */
 export const RESOURCE_TYPE = 'approvalFlows';
 
-/**
- * | Business                  | Action      | Allows                                                                    |
- * | ------------------------- | ----------- | ------------------------------------------------------------------------- |
- * | `approvalFlows.flows`     | `view`      | read approvals, versions, drafts, settings                                |
- * |                           | `manage`    | create and design approvals, write their code, run tests, enable a        |
- * |                           |             | version, switch submissions, import                                       |
- * |                           | `configure` | change the people of this environment                                     |
- * | `approvalFlows.documents` | `view`      | read every document, read-only                                            |
- * |                           | `manage`    | administrator actions: terminate, and the `admin` role of custom actions  |
- *
- * `approvalFlows.flows/manage` alone decides who may change an approval: creating it, designing it, writing its code
- * (with Approvals Pro), testing, enabling and importing. `approvalFlows.documents/manage` is the one document
- * administrator permission: an extension plugin adds further administrator actions on top of it rather than
- * registering it again. Extension plugins contribute their own actions through
- * `approvalAccessRegistryToken` and the client's `impliedKeys` slot.
- */
 export const BUSINESS_ACTIONS = {
-  'approvalFlows.flows': ['view', 'manage', 'configure', 'delete'],
+  'approvalFlows.flows': [
+    'view',
+    'manage',
+    'code',
+    'publish',
+    'configure',
+    'delete',
+  ],
   'approvalFlows.documents': ['view', 'manage'],
 } as const;
 
@@ -108,14 +99,20 @@ export const BUSINESS_KEYS: readonly {
 export const ACTION_RISKS: Readonly<
   Partial<Record<string, 'sensitive' | 'high'>>
 > = {
-  'approvalFlows.flows/manage': 'high',
+  'approvalFlows.flows/manage': 'sensitive',
+  'approvalFlows.flows/code': 'high',
+  'approvalFlows.flows/publish': 'high',
   'approvalFlows.flows/configure': 'sensitive',
   'approvalFlows.flows/delete': 'high',
   'approvalFlows.documents/manage': 'sensitive',
 };
 
 /** The actions whose title needs a line of explanation in the role editor (`…actions.<action>.description`). */
-export const DESCRIBED_KEYS: readonly string[] = ['approvalFlows.flows/manage'];
+export const DESCRIBED_KEYS: readonly string[] = [
+  'approvalFlows.flows/manage',
+  'approvalFlows.flows/code',
+  'approvalFlows.flows/publish',
+];
 
 /** Each key with the keys it requires as well. */
 export type ImpliedKeys = Readonly<Partial<Record<string, readonly string[]>>>;
@@ -125,6 +122,11 @@ export type ImpliedKeys = Readonly<Partial<Record<string, readonly string[]>>>;
  * requirements of the actions it contributes through `impliedKeysOf` and the client's `impliedKeys` slot.
  */
 export const IMPLIED_KEYS: ImpliedKeys = {
+  'approvalFlows.flows/code': [
+    'approvalFlows.flows/view',
+    'approvalFlows.flows/manage',
+  ],
+  'approvalFlows.flows/publish': ['approvalFlows.flows/view'],
   'approvalFlows.flows/manage': ['approvalFlows.flows/view'],
   'approvalFlows.flows/configure': ['approvalFlows.flows/view'],
   'approvalFlows.flows/delete': ['approvalFlows.flows/view'],

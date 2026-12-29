@@ -815,7 +815,7 @@ export default defineHook<Values, 'beforeStart'>({
             },
             {
               resource: '/approvalFlows/:key/versions/:versionNo/enable',
-              action: 'approvalFlows.flows/manage',
+              action: 'approvalFlows.flows/publish',
             },
             {
               resource: '/approvalFlows/:key/versions/:versionNo/env',
@@ -823,7 +823,7 @@ export default defineHook<Values, 'beforeStart'>({
             },
             {
               resource: '/approvalFlows/:key/settings',
-              action: 'approvalFlows.flows/manage',
+              action: 'approvalFlows.flows/publish',
               reason: 'GET needs approvalFlows.flows/view.',
             },
           ],

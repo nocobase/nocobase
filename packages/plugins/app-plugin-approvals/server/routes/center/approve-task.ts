@@ -23,7 +23,11 @@ import {
 const approvalFlowsApproveTask: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const documents = () => container.resolve(approvalDocumentsToken);
 
     const router = approvalRouter();

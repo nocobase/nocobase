@@ -18,7 +18,17 @@ const accessIdID: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Kelola alur persetujuan',
             description:
-              'Membuat dan merancang alur persetujuan, menulis kodenya, menjalankan pengujian, mengimpor versi, dan memilih versi yang digunakan. Pemegang izin, atau agen yang bertindak atas namanya, dapat menulis hook yang berjalan di dalam transaksi persetujuan dengan hak basis data tingkat sistem dan dapat membaca serta menulis tabel apa pun kecuali tabel milik persetujuan itu sendiri. Ini setara dengan administrator sistem: berikan izin ini hanya kepada administrator sistem.',
+              'Buat dan rancang alur, jalankan pengujian, dan impor versi kandidat tanpa kode.',
+          },
+          code: {
+            title: 'Edit kode persetujuan',
+            description:
+              'Tulis atau impor halaman khusus dan hook dengan akses basis data tingkat sistem.',
+          },
+          publish: {
+            title: 'Terbitkan alur persetujuan',
+            description:
+              'Ganti versi, aktifkan atau nonaktifkan alur, dan izinkan pengeditan langsung versi aktif.',
           },
           configure: {
             title: 'Atur peserta persetujuan',
