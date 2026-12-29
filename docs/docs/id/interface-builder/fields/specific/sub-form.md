@@ -14,11 +14,11 @@ Sub-Form cocok untuk skenario membuat data relasi terlebih dahulu kemudian menga
 
 ### Sub-Form Field Relasi To-Many
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Sub-Form Field Relasi To-One
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Mendukung Konfigurasi Bersarang Field Relasi Multi-Level.
 
@@ -28,12 +28,6 @@ Sub-Form cocok untuk skenario membuat data relasi terlebih dahulu kemudian menga
 
 ### Komponen Field
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+Di pengaturan Sub-Form, pilih [Komponen Field](../association-field) untuk beralih ke Dropdown Select, Data Picker, atau komponen Field relasi lainnya.
 
-[Komponen Field](/interface-builder/fields/association-field): switch ke komponen Field relasi lainnya, seperti dropdown select, data picker, dll.;
-
-### Aturan Linkage
-
-[Aturan Linkage](/interface-builder/linkage-rule): mengkonfigurasi aturan linkage Field Sub-Form;
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

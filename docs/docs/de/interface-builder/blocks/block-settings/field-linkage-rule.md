@@ -6,7 +6,6 @@ Regeln zur Feldverknüpfung ermöglichen es, den Zustand von Feldern in Formular
 
 - [Formular-Block](/interface-builder/blocks/data-blocks/form)
 - [Detail-Block](/interface-builder/blocks/data-blocks/details)
-- [Unterformular](/interface-builder/fields/specific/sub-form)
 
 ## Anwendungsanleitung
 

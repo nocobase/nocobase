@@ -6,7 +6,6 @@ As regras de interligação de campos permitem ajustar dinamicamente o estado do
 
 - [Bloco de Formulário](/interface-builder/blocks/data-blocks/form)
 - [Bloco de Detalhes](/interface-builder/blocks/data-blocks/details)
-- [Subformulário](/interface-builder/fields/specific/sub-form)
 
 ## Instruções de Uso
 

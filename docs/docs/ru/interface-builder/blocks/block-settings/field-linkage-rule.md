@@ -6,7 +6,6 @@
 
 - [Блок формы](/interface-builder/blocks/data-blocks/form)
 - [Блок деталей](/interface-builder/blocks/data-blocks/details)
-- [Подформа](/interface-builder/fields/specific/sub-form)
 
 ## Инструкция по использованию
 

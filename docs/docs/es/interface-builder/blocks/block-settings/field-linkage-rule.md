@@ -6,7 +6,6 @@ Las reglas de vinculación de campos permiten ajustar dinámicamente el estado d
 
 - [Bloque de Formulario](/interface-builder/blocks/data-blocks/form)
 - [Bloque de Detalles](/interface-builder/blocks/data-blocks/details)
-- [Subformulario](/interface-builder/fields/specific/sub-form)
 
 ## Instrucciones de Uso
 

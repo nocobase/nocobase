@@ -14,11 +14,11 @@ Sub-Form phù hợp với trường hợp tạo dữ liệu quan hệ trước r
 
 ### Sub-Form Field quan hệ đến nhiều
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Sub-Form Field quan hệ đến một
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Hỗ trợ cấu hình lồng nhau của Field quan hệ nhiều cấp.
 
@@ -28,12 +28,6 @@ Sub-Form phù hợp với trường hợp tạo dữ liệu quan hệ trước r
 
 ### Component Field
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+Trong phần cài đặt Sub-Form, chọn [Component Field](../association-field) để chuyển sang Select dropdown, Data Picker hoặc component Field quan hệ khác.
 
-[Component Field](/interface-builder/fields/association-field): chuyển sang component Field quan hệ khác, như Select dropdown, Data Picker, v.v.;
-
-### Quy tắc liên kết
-
-[Quy tắc liên kết](/interface-builder/linkage-rule): cấu hình Quy tắc liên kết Field của Sub-Form;
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

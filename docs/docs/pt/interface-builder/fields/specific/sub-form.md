@@ -8,11 +8,11 @@ Subformulários são ideais para cenários onde você cria novos dados relaciona
 
 ### Subformulário para campos de associação "para muitos"
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Subformulário para campos de associação "para um"
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Suporta configuração aninhada para campos de associação de múltiplos níveis.
 
@@ -22,12 +22,6 @@ Subformulários são ideais para cenários onde você cria novos dados relaciona
 
 ### Componente de Campo
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+Nas configurações do subformulário, selecione [Componente de Campo](../association-field) para mudar para um dropdown, um seletor de dados ou outro componente de campo de associação.
 
-[Componente de Campo](/interface-builder/fields/association-field): Mude para outros componentes de campo de associação, como Dropdown, Seletor de Dados, etc.
-
-### Regras de Vinculação
-
-[Regras de Vinculação](/interface-builder/linkage-rule): Configure as regras de vinculação para campos de subformulário.
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

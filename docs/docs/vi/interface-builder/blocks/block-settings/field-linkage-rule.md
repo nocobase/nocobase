@@ -12,7 +12,6 @@ Quy tắc liên kết Field cho phép điều chỉnh động trạng thái Fiel
 
 - [Block Form](/interface-builder/blocks/data-blocks/form)
 - [Block Chi tiết](/interface-builder/blocks/data-blocks/details)
-- [Sub-Form](/interface-builder/fields/specific/sub-form)
 
 ## Hướng dẫn sử dụng
 

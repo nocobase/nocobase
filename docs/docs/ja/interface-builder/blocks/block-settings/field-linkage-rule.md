@@ -6,7 +6,6 @@
 
 - [フォームブロック](/interface-builder/blocks/data-blocks/form)
 - [詳細ブロック](/interface-builder/blocks/data-blocks/details)
-- [サブフォーム](/interface-builder/fields/specific/sub-form)
 
 ## 使用方法
 

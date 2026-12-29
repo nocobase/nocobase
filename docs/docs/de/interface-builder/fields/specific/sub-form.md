@@ -8,11 +8,11 @@ Unterformulare eignen sich für Szenarien, in denen Sie zuerst neue Beziehungsda
 
 ### Unterformular für Eins-zu-Viele-Beziehungsfelder
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Unterformular für Eins-zu-Eins-Beziehungsfelder
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Es werden verschachtelte Konfigurationen für mehrstufige Beziehungsfelder unterstützt.
 
@@ -22,12 +22,6 @@ Unterformulare eignen sich für Szenarien, in denen Sie zuerst neue Beziehungsda
 
 ### Feldkomponente
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+Wählen Sie in den Einstellungen des Unterformulars [Feldkomponente](../association-field), um zu einer Dropdown-Auswahl, einem Datenselektor oder einer anderen Komponente für das Beziehungsfeld zu wechseln.
 
-[Feldkomponente](/interface-builder/fields/association-field): Wechseln Sie zu anderen Beziehungsfeldkomponenten, wie zum Beispiel Dropdown-Auswahl, Datenselektor usw.
-
-### Verknüpfungsregeln
-
-[Verknüpfungsregeln](/interface-builder/linkage-rule): Konfigurieren Sie Verknüpfungsregeln für Unterformularfelder.
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

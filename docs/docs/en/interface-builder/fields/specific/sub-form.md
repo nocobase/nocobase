@@ -9,13 +9,13 @@ Sub-forms are suitable for scenarios where you create new associated data before
 ### Sub-form for to-many association fields
 
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 
 ### Sub-form for to-one association fields
 
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 
 ### Supports nested configuration for multi-level association fields.
@@ -28,15 +28,6 @@ Sub-forms are suitable for scenarios where you create new associated data before
 
 ### Field Component
 
+In the sub-form settings, choose [Field Component](../association-field) to switch to a dropdown, a record picker, or another association field component.
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
-
-
-[Field Component](/interface-builder/fields/association-field): Switch to other association field components, such as Dropdown, Data Selector, etc.
-
-### Linkage Rules
-
-[Linkage Rules](/interface-builder/linkage-rule): Configure linkage rules for sub-form fields.
-
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

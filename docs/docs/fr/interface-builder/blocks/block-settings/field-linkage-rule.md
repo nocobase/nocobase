@@ -6,7 +6,6 @@ Les règles de liaison de champs vous permettent d'ajuster dynamiquement l'état
 
 - [Bloc de formulaire](/interface-builder/blocks/data-blocks/form)
 - [Bloc de détails](/interface-builder/blocks/data-blocks/details)
-- [Sous-formulaire](/interface-builder/fields/specific/sub-form)
 
 ## Instructions d'utilisation
 

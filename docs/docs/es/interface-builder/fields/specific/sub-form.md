@@ -8,11 +8,11 @@ Los subformularios son ideales para escenarios en los que necesita crear datos r
 
 ### Subformulario para campos de relación de uno a muchos
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Subformulario para campos de relación de uno a uno
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Admite la configuración anidada para campos de relación de varios niveles.
 
@@ -22,12 +22,6 @@ Los subformularios son ideales para escenarios en los que necesita crear datos r
 
 ### Componente de campo
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+En los ajustes del subformulario, seleccione [Componente de campo](../association-field) para cambiar a un desplegable, un selector de datos u otro componente de campo de relación.
 
-[Componente de campo](/interface-builder/fields/association-field): Cambie a otros componentes de campo de relación, como desplegables, selectores de datos, etc.
-
-### Reglas de vinculación
-
-[Reglas de vinculación](/interface-builder/linkage-rule): Configure las reglas de vinculación para los campos del subformulario.
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)
