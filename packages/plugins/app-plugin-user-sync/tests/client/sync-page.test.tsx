@@ -238,7 +238,7 @@ const act = async (user: string, option: RegExp) => {
 describe('Current sync', () => {
   it('sends the choices, keeps them on the way back and writes the preview that was shown', async () => {
     let view = run({ reviewCount: 3 });
-    const { sent } = await open(SYNC, {
+    const { calls, sent } = await open(SYNC, {
       run: () => view,
       users: duplicates,
       answer: ({ path }) => {
@@ -283,6 +283,13 @@ describe('Current sync', () => {
     await click('Confirm and write');
     await screen.findByRole('heading', { name: 'Sync finished' });
     expect(sent('runs/r1/confirm')).toEqual([{ planVersion: 'p1' }]);
+
+    // The history lists the sync that was just done first.
+    expect(calls.some(({ path }) => path === 'userSync/runs')).toBe(false);
+    await click('Done');
+    await waitFor(() =>
+      expect(calls.some(({ path }) => path === 'userSync/runs')).toBe(true),
+    );
   });
 
   it('shows which users need another choice, and goes on once they have one', async () => {
@@ -358,7 +365,7 @@ describe('Current sync', () => {
     await waitFor(() => expect(sent('runs/r1/cancel')).toHaveLength(1));
   });
 
-  it.each<[string, Partial<RunView> | Response, RegExp]>([
+  it.each<[string, Partial<RunView> | Response, RegExp, boolean?]>([
     [
       'the source could not be read',
       {
@@ -366,11 +373,13 @@ describe('Current sync', () => {
         error: { code: 'ACCESS_DENIED', message: 'The key was refused.' },
       },
       /^The key was refused\. Nothing was changed\.$/u,
+      true,
     ],
     [
       'reading stopped with the server',
       { phase: 'reading', overdue: true },
       /^Reading stopped/u,
+      true,
     ],
     [
       'the source changed',
@@ -397,8 +406,8 @@ describe('Current sync', () => {
       },
       /^Users written: 7\./u,
     ],
-  ])('ends when %s', async (_, answer, message) => {
-    await open(SYNC, {
+  ])('ends when %s', async (_, answer, message, removed = false) => {
+    const { sent } = await open(SYNC, {
       run: () => run(answer instanceof Response ? {} : answer),
       answer: ({ method, path }) =>
         answer instanceof Response &&
@@ -409,9 +418,15 @@ describe('Current sync', () => {
     });
     await screen.findByText(message);
     expect(screen.queryByRole('button', { name: /^Confirm/u })).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Back to User sync' }),
-    ).toBeInTheDocument();
+    // What could not be read is removed at once, while the page still says why.
+    const cancelled = removed ? 1 : 0;
+    await waitFor(() => expect(sent('runs/r1/cancel')).toHaveLength(cancelled));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    // Leaving has nothing to cancel any more, and does not say so.
+    await click('Back to User sync');
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(screen.queryByText(/^Sync cancelled/u)).toBeNull();
+    expect(sent('runs/r1/cancel')).toHaveLength(cancelled);
   });
 
   it('says why it could not start', async () => {

@@ -39,7 +39,12 @@ import { PreviewContent } from './preview-step.js';
 import { ReviewContent } from './review-step.js';
 import { StepIndicator } from './step-indicator.js';
 import { useDoneText, usePreviewText, useReviewText } from './step-text.js';
-import { recordPath, useSync, type SyncProcess } from './use-sync.js';
+import {
+  recordPath,
+  recordsPath,
+  useSync,
+  type SyncProcess,
+} from './use-sync.js';
 
 const READ = 0;
 const REVIEW = 1;
@@ -143,7 +148,6 @@ function useLeaveGuard({
   cancellable,
   touched,
   cancel,
-  run,
 }: SyncProcess): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const toaster = useToaster();
@@ -154,8 +158,7 @@ function useLeaveGuard({
     if (!cancellable || destination?.pathname === pathname) return true;
     const leave = () => {
       cancel();
-      if (run?.phase !== 'readFailed')
-        toaster.show({ type: 'success', title: t('sync.cancelled') });
+      toaster.show({ type: 'success', title: t('sync.cancelled') });
       return true;
     };
     if (!touched) return leave();
@@ -284,7 +287,7 @@ function useStep(sync: SyncProcess): StepContent {
           </Button>
           <Button
             nativeButton={false}
-            render={<Link to={pathname.replace(/\/[^/]+\/sync\/?$/u, '')} />}
+            render={<Link to={recordsPath(pathname)} />}
           >
             {t('actions.done')}
           </Button>

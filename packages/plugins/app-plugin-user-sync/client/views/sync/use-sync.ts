@@ -151,6 +151,7 @@ export function useSync(): SyncProcess {
   }, []);
 
   const readStopped = run?.phase === 'reading' && run.overdue;
+  const readEnded = readStopped || run?.phase === 'readFailed';
   const polling =
     runId !== undefined &&
     !invalid &&
@@ -183,6 +184,12 @@ export function useSync(): SyncProcess {
       if (!active()) return;
       setDisconnected(false);
       setRun(next);
+      // The reason stays on the page; nothing is left to go on with.
+      if (
+        next.phase === 'readFailed' ||
+        (next.phase === 'reading' && next.overdue)
+      )
+        cancelRun(id);
       if (next.invalidReason) setInvalid({ kind: 'sourceChanged' });
       else if (
         next.status === 'draft' &&
@@ -379,6 +386,7 @@ export function useSync(): SyncProcess {
     cancellable:
       !invalid &&
       !startFailure &&
+      !readEnded &&
       pending !== 'confirm' &&
       (!run || run.status === 'draft'),
     touched,
@@ -390,7 +398,12 @@ export function useSync(): SyncProcess {
   };
 }
 
+/** The history, from the address of the page of a sync. */
+export function recordsPath(pathname: string): string {
+  return pathname.replace(/\/sources\/.*$/u, '/records');
+}
+
 /** The record of a sync, from the address of its page. */
 export function recordPath(pathname: string, runId: string): string {
-  return pathname.replace(/\/sources\/.*$/u, `/records/${runId}`);
+  return `${recordsPath(pathname)}/${runId}`;
 }

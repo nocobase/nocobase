@@ -1185,6 +1185,27 @@ describe('a source that changes during a sync', () => {
     );
   });
 
+  it('saves another setting again when a confirmation was registered first', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    // Another process registers the confirmation after this one has read the configuration.
+    const registered = `userSync.sources.${source.id}.confirmedRunId`;
+    store.beforeWrite = async () => {
+      const { revision } = await store.read();
+      await store.write([{ op: 'set', path: registered, value: id }], {
+        expectedRevision: revision,
+      });
+    };
+    expect((await update(source.id, { name: 'Renamed' })).status).toBe(200);
+    expect((await store.read()).entries).toMatchObject({
+      [`userSync.sources.${source.id}.name`]: 'Renamed',
+      [registered]: id,
+    });
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect((await finished(id)).result).toBe('success');
+  });
+
   it.each<Checkpoint>([
     'confirm:configRead',
     'confirm:draftRead',
@@ -1310,6 +1331,29 @@ describe('a source that changes during a sync', () => {
     expect(
       (await linksOf(source.id)).map(({ externalId }) => externalId),
     ).toEqual(['g-1']);
+  });
+
+  it('asks again about who was always ignored in another directory', async () => {
+    const source = await addSource();
+    await addUser('Ada');
+    has([person('ada', { name: 'Somebody else' })]);
+    await sync(source, always('ignoreAlways'));
+    const ignored = async () =>
+      (await send('GET', `/sources/${source.id}/ignoredItems`)).body.meta.total;
+    expect(await ignored()).toBe(1);
+    // The same external ID may be another person there.
+    await update(source.id, { authenticator: 'spare' });
+    expect(await ignored()).toBe(0);
+    expect((await read(await start(source))).reviewCount).toBe(1);
+    expect(
+      await select('userSyncDecisions', { action: 'ignoreAlways' }),
+    ).toHaveLength(1);
+    // Back in the first one, the choice counts again.
+    await update(source.id, { authenticator: 'corp' });
+    expect(await ignored()).toBe(1);
+    expect((await sync(source)).items).toMatchObject({
+      ada: { result: 'ignore', notes: [{ code: 'IGNORED_ALWAYS' }] },
+    });
   });
 
   it('cannot be synced once its external ID changed after writing, until that is undone', async () => {

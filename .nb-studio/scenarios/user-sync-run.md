@@ -7,7 +7,7 @@ function: Syncing users
   {
     "key": "user-sync-run.first-sync",
     "title": "An administrator syncs a source for the first time and nobody matches an existing account",
-    "expected": "The page reads the source, skips the review and lists every user who will be created. Nothing is written until it is confirmed; afterwards the page shows how many were created, and the new accounts are in Users.",
+    "expected": "The page reads the source, skips the review and lists every user who will be created. Nothing is written until it is confirmed; afterwards the page shows how many were created, the new accounts are in Users, and Done leads to the history with this sync on top.",
     "permission": true
   },
   {
@@ -33,7 +33,7 @@ function: Syncing users
   {
     "key": "user-sync-run.read-failed",
     "title": "The source cannot be read, for example because of a wrong key",
-    "expected": "The page shows the reason of the source plugin and leads to the settings of the source or to Authentication. Nothing was changed."
+    "expected": "The page shows the reason of the source plugin and leads to the settings of the source or to Authentication. Nothing was changed, the sync is not in the history, and going back shows no message about canceling."
   },
   {
     "key": "user-sync-run.changed-after-preview",
