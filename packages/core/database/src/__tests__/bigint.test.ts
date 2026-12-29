@@ -130,4 +130,33 @@ describe.skipIf(process.env['DB_DIALECT'] === 'sqlite')('collection', () => {
 
     expect(items[0]['id']).toBe(123456);
   });
+
+  it.runIf(process.env.DB_DIALECT === 'mariadb')(
+    'returns the stored auto-increment IDs and preserves decimal scale',
+    async () => {
+      const { model } = db.collection({
+        name: 'payments',
+        autoGenId: false,
+        timestamps: false,
+        fields: [
+          { name: 'paymentId', field: 'payment_id', type: 'bigInt', primaryKey: true, autoIncrement: true },
+          { name: 'amount', type: 'decimal', precision: 24, scale: 4 },
+        ],
+      });
+      await db.sync();
+
+      const values = [{ amount: '12.3400' }, { amount: '9007199254740993.0123' }];
+      const payments = await model.bulkCreate(values);
+      expect(payments.map((payment) => payment.get('paymentId'))).toEqual([1, 2]);
+      const stored = await model.findAll({ order: [['paymentId', 'ASC']] });
+      expect(stored.map((payment) => payment.get('amount'))).toEqual(values.map(({ amount }) => amount));
+
+      await model.create({ paymentId: '9007199254741001' });
+      const large = await model.bulkCreate(values);
+      const latest = await model.findAll({ order: [['paymentId', 'DESC']], limit: 2 });
+      const ids = latest.reverse().map((payment) => payment.get('paymentId'));
+      expect(ids).toEqual(['9007199254741002', '9007199254741003']);
+      expect(large.map((payment) => payment.get('paymentId'))).toEqual(ids);
+    },
+  );
 });

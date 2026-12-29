@@ -9,7 +9,7 @@
 
 import dotenv from 'dotenv';
 import http from 'http';
-import mariadb from 'mariadb';
+import * as mariadb from 'mariadb';
 import mysql from 'mysql2/promise';
 import path from 'path';
 import pg from 'pg';
