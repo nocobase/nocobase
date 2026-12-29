@@ -52,6 +52,7 @@ const resource: DemoModeResource = {
       reset: 'デモデータをリセット',
       warning: '現在のデモデータをすべて初期データに置き換えます。',
       passphrase: 'リセット用パスフレーズ',
+      passphraseRequired: 'リセット用パスフレーズを入力してください。',
       confirm: 'リセットを確定',
       cancel: 'キャンセル',
       invalid: 'パスフレーズが違います。',

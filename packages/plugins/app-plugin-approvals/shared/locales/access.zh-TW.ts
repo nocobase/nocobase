@@ -17,7 +17,15 @@ const accessZhTW: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: '管理簽核流程',
             description:
-              '建立與設計簽核流程、撰寫程式碼、執行測試、匯入版本，以及選擇要使用的版本。擁有此權限的人或代其操作的 Agent 可以撰寫 Hook；Hook 會在簽核交易中以系統層級的資料庫權限執行，除簽核本身的資料表外，可讀寫任何資料表。此權限等同系統管理員，請只授予系統管理員。',
+              '建立和設計簽核流程、執行測試、匯入不含程式碼的候選版本。',
+          },
+          code: {
+            title: '編輯簽核程式碼',
+            description: '撰寫或匯入自訂頁面和具有系統層級資料庫權限的掛鉤。',
+          },
+          publish: {
+            title: '發佈簽核流程',
+            description: '切換版本、啟停簽核流程，並允許直接修改生效版本。',
           },
           configure: {
             title: '設定簽核參與人員',

@@ -40,6 +40,7 @@ import {
   type DocumentDetailActionProps,
 } from '../../client/index.js';
 import ApprovalCenterSidebar from '../../client/components/center-sidebar.js';
+import { PathPreview } from '../../client/components/path-preview.js';
 import { ActionDialog } from '../../client/components/action-dialog.js';
 import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
@@ -80,6 +81,16 @@ function History(): ReactElement {
       </button>
       <button type='button' onClick={() => void navigate('/approvals/pending')}>
         Go to tasks
+      </button>
+      <button
+        type='button'
+        onClick={() =>
+          void navigate('/approvals/8', {
+            state: { from: '/approvals/pending', taskId: '602' },
+          })
+        }
+      >
+        Open legal task
       </button>
     </>
   );
@@ -285,6 +296,36 @@ const GROUPS = {
 };
 
 describe('the todo center', () => {
+  it("names the step of a container's task, so two tasks of one document differ", async () => {
+    const item = (id: string, nodeName: string, containerKey?: string) => ({
+      task: task({ id, nodeName }),
+      ...(containerKey ? { containerKey } : {}),
+      document: summary(),
+      ui: null,
+    });
+    await open('/approvals/pending', (call) => {
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [
+            item('601', 'Finance', 'review'),
+            item('602', 'Legal', 'review'),
+            item('603', 'Manager'),
+          ],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      return { data: {}, meta: {} };
+    });
+    await screen.findAllByText('Trip to Berlin');
+    const row = (id: string) =>
+      globalThis.document.querySelector(
+        `[data-row="${id}"] [data-slot="approval-row-summary"]`,
+      )!;
+    expect(row('601')).toHaveTextContent(/^Step: Finance/);
+    expect(row('602')).toHaveTextContent(/^Step: Legal/);
+    expect(row('603')).not.toHaveTextContent('Manager');
+  });
+
   it('filters a box by approval from its toolbar and searches it by title or number (ui.todo.list)', async () => {
     const calls: ApiCall[] = [];
     await open('/approvals/pending', (call) => {
@@ -2135,6 +2176,70 @@ describe('starting an approval', () => {
     );
   });
 
+  it("nests a container's children in the expected path and counts the container as one step", async () => {
+    const step = (nodeKey: string, name: string, containerKey?: string) => ({
+      nodeKey,
+      name,
+      type: 'approve',
+      assignees: [],
+      ...(containerKey ? { containerKey } : {}),
+    });
+    await open('/approvals/new/trip', (call) => {
+      if (call.path.endsWith('/startForm')) return { data: form };
+      if (call.path.endsWith('/previewPath'))
+        return {
+          data: [
+            step('review', 'Joint review'),
+            step('finance', 'Finance', 'review'),
+            step('legal', 'Legal', 'review'),
+            step('gm', 'General manager'),
+          ],
+        };
+      return { data: [], meta: {} };
+    });
+    const finance = (await screen.findByText('Finance')).closest('li')!;
+    expect(finance.parentElement).toHaveAttribute(
+      'data-slot',
+      'approval-substeps',
+    );
+    const path = finance.parentElement!.closest('ol')!;
+    expect(
+      [...path.children].map((item) => item.getAttribute('data-step')),
+    ).toEqual(['__start', 'review', 'gm'].slice(-path.children.length));
+  });
+
+  it.each([
+    ['1 step, 0 skipped', [['gm']]],
+    ['2 steps, 1 skipped', [['gm'], ['cfo', { auto: 'applicant' }]]],
+    // The container stands for the steps inside it, those left out included.
+    [
+      '4 steps, 1 skipped',
+      [
+        ['review', { skippedChildren: 1 }],
+        ['finance', { containerKey: 'review' }],
+        ['legal', { containerKey: 'review' }],
+        ['gm'],
+      ],
+    ],
+    ['3 steps, 2 skipped', [['review', { skippedChildren: 2 }], ['gm']]],
+  ] as const)('counts %s under the path', async (total, steps) => {
+    renderWithApp(
+      <PathPreview
+        loading={false}
+        failed={false}
+        steps={steps.map(([nodeKey, rest]) => ({
+          nodeKey,
+          name: nodeKey,
+          type: 'approve',
+          assignees: [],
+          ...rest,
+        }))}
+      />,
+      { namespace: PACKAGE_NAME, plugins: [approvalFlows()] },
+    );
+    expect(await screen.findByText(total)).toBeVisible();
+  });
+
   it('retains valid selections on refresh and unlocks draft and submit before the new path preview returns', async () => {
     let revision = 0;
     const calls: ApiCall[] = [];
@@ -3279,6 +3384,386 @@ describe('plugin steps and drafts', () => {
     answer: (call: ApiCall) => unknown,
     onQueryClient?: (client: QueryClient) => void,
   ) => open('/approvals/7', answer, onQueryClient, undefined, slots);
+
+  describe('a container step', () => {
+    const finance = task({
+      id: '601',
+      nodeKey: 'finance',
+      nodeName: 'Finance',
+    });
+    const legal = task({ id: '602', nodeKey: 'legal', nodeName: 'Legal' });
+    const gate = { ...linked, type: 'gate', name: 'Gate' };
+    const field = (name: string, title: string, permission: string) => ({
+      name,
+      title,
+      interface: 'string',
+      permission,
+    });
+    const node = (key: string, name: string, rest: object = {}) => ({
+      key,
+      name,
+      type: 'approve',
+      status: 'active',
+      tasks: [],
+      ...rest,
+    });
+    const inside = (key: string, name: string, rest: object = {}) =>
+      node(key, name, { id: `${key}-1`, containerId: '40', ...rest });
+    const running = (
+      nodes: unknown[],
+      overrides: Partial<ReturnType<typeof document>> = {},
+    ) => {
+      const base = document({ myTasks: [finance, legal], ...overrides });
+      return { ...base, run: { ...base.run!, nodes } } as typeof base;
+    };
+    const both = [
+      node('review', 'Joint review', { id: '40', type: 'gate' }),
+      inside('finance', 'Finance', { tasks: [finance] }),
+      inside('legal', 'Legal', { tasks: [legal] }),
+      node('gm', 'General manager', { status: 'todo' }),
+    ];
+    /** What the server answers for each task: a step's own fields, both read-only and editable. */
+    const seenBy = (taskId: string | undefined) =>
+      running(
+        both,
+        taskId === '602'
+          ? {
+              fields: [
+                field('reason', 'Reason', 'read'),
+                field('clause', 'Clause', 'edit'),
+              ] as never,
+              values: { reason: 'Customer visit', clause: 'Standard' },
+            }
+          : {
+              fields: [
+                field('reason', 'Reason', 'read'),
+                field('budget', 'Budget', 'edit'),
+              ] as never,
+              values: { reason: 'Customer visit', budget: 'Travel' },
+            },
+      );
+    const asked = (call: ApiCall) => call.query?.taskId as string | undefined;
+
+    it('opens the linked task when navigating directly between documents', async () => {
+      await pages({ nodeTypes: [gate] }, (call) => {
+        if (call.path.endsWith('/documents/7')) return { data: document() };
+        if (call.path.endsWith('/documents/8'))
+          return { data: { ...seenBy(asked(call)), id: '8' } };
+        return { data: [], meta: {} };
+      });
+      await screen.findByLabelText(/Amount/);
+      fireEvent.click(screen.getByRole('button', { name: 'Open legal task' }));
+      expect(await screen.findByLabelText(/Clause/)).toHaveValue('Standard');
+    });
+
+    it('switches the fields with the task, keeps what was typed at each, and sends one task its own values', async () => {
+      const views: (string | undefined)[] = [];
+      const decisions: ApiCall[] = [];
+      let failing = false;
+      await pages({ nodeTypes: [gate] }, (call) => {
+        if (call.path.endsWith('/tasks/601/approve')) {
+          decisions.push(call);
+          return {
+            data: {
+              document: running(both.slice(0, 1).concat(both.slice(2)), {
+                myTasks: [legal],
+                fields: [
+                  field('reason', 'Reason', 'read'),
+                  field('clause', 'Clause', 'edit'),
+                ] as never,
+                values: {
+                  reason: 'Customer visit',
+                  clause: 'Standard',
+                  budget: 'Hotel',
+                },
+              }),
+              next: null,
+            },
+          };
+        }
+        if (call.path.endsWith('/documents/7')) {
+          views.push(asked(call));
+          if (failing) return error(500, 'INTERNAL');
+          return { data: seenBy(asked(call)) };
+        }
+        return { data: [], meta: {} };
+      });
+      const type = (label: string, value: string) =>
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      expect(await screen.findByLabelText('Budget')).toHaveValue('Travel');
+      // Asked once without a task to learn there are several steps, then as the first.
+      expect(views).toEqual([undefined, '601']);
+      expect(screen.queryByText(/Approving moves it/)).toBeNull();
+      type('Budget', 'Hotel');
+      type('Approval comment', 'Within budget');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Legal' }));
+      expect(await screen.findByLabelText('Clause')).toHaveValue('Standard');
+      expect(screen.queryByLabelText('Budget')).toBeNull();
+      expect(screen.getByLabelText('Approval comment')).toHaveValue('');
+      type('Clause', 'Special');
+      type('Approval comment', 'Needs a clause');
+
+      failing = true;
+      fireEvent.click(screen.getByRole('tab', { name: 'Finance' }));
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(screen.getByLabelText('Clause')).toHaveValue('Special');
+      expect(screen.getByRole('tab', { name: 'Legal' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      failing = false;
+      fireEvent.click(screen.getByRole('tab', { name: 'Finance' }));
+      expect(await screen.findByLabelText('Budget')).toHaveValue('Hotel');
+      expect(screen.getByLabelText('Approval comment')).toHaveValue(
+        'Within budget',
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(views.slice(2)).toEqual(['602', '601', '601']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Confirm: Approve',
+        }),
+      );
+      // The other step's task goes on with what was typed there.
+      expect(await screen.findByLabelText('Clause')).toHaveValue('Special');
+      expect(screen.getByLabelText('Approval comment')).toHaveValue(
+        'Needs a clause',
+      );
+      expect(decisions[0].json).toMatchObject({
+        values: { budget: 'Hotel' },
+        comment: 'Within budget',
+      });
+      // One step is left, so the server chooses the view again.
+      expect(views).toHaveLength(5);
+    });
+
+    it('drops the input of a task when the value under it changed', async () => {
+      let clause = 'Standard';
+      await pages({ nodeTypes: [gate] }, (call) => {
+        if (!call.path.endsWith('/documents/7')) return { data: [], meta: {} };
+        const seen = seenBy(asked(call));
+        return {
+          data: {
+            ...seen,
+            values: {
+              ...seen.values,
+              ...('clause' in seen.values ? { clause } : {}),
+            },
+          },
+        };
+      });
+      await screen.findByLabelText('Budget');
+      fireEvent.click(screen.getByRole('tab', { name: 'Legal' }));
+      fireEvent.change(await screen.findByLabelText('Clause'), {
+        target: { value: 'Special' },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Finance' }));
+      await screen.findByLabelText('Budget');
+      clause = 'Rewritten';
+      fireEvent.click(screen.getByRole('tab', { name: 'Legal' }));
+      expect(await screen.findByLabelText('Clause')).toHaveValue('Rewritten');
+    });
+
+    it('asks for no task of its own while the seats belong to one step', async () => {
+      const views: (string | undefined)[] = [];
+      await pages({}, (call) => {
+        if (!call.path.endsWith('/documents/7')) return { data: [], meta: {} };
+        views.push(asked(call));
+        return {
+          data: document({ myTasks: [task(), task({ id: '502' })] }),
+        };
+      });
+      const tabs = await screen.findAllByRole('tab', { name: 'My task' });
+      fireEvent.click(tabs[1]);
+      await waitFor(() =>
+        expect(tabs[1]).toHaveAttribute('aria-selected', 'true'),
+      );
+      expect(views).toEqual([undefined]);
+    });
+
+    /** What the engine records for the container itself: always that it was entered, later how it ended. */
+    const event = (id: string, at: string) => ({
+      id,
+      runId: '90',
+      runSeq: 1,
+      action: 'extension',
+      nodeKey: 'review',
+      nodeName: 'Joint review',
+      data: { nodeType: 'gate', nodeRunId: '40' },
+      at,
+    });
+    const rowOf = (key: string) =>
+      globalThis.document.querySelector<HTMLElement>(`[data-node="${key}"]`)!;
+    const activity = async (
+      nodes: unknown[],
+      events: unknown[] = [],
+      overrides: Parameters<typeof running>[1] = {},
+      slot: typeof gate = gate,
+    ) => {
+      await pages({ nodeTypes: [slot] }, (call) => {
+        if (call.path.endsWith('/events')) return { data: events, meta: {} };
+        if (call.path.endsWith('/documents/7'))
+          return { data: running(nodes, { myTasks: [], ...overrides }) };
+        return { data: [], meta: {} };
+      });
+      const progress = await screen.findByRole('tab', { name: 'Progress' });
+      const steps = globalThis.document.querySelector(
+        '[data-slot="approval-steps"]',
+      )!;
+      const nested = [
+        ...steps.querySelectorAll('[data-slot="approval-substeps"] li'),
+      ].map((item) => item.getAttribute('data-step'));
+      const list = progress.parentElement!;
+      fireEvent.click(within(list).getByRole('tab', { name: 'Activity' }));
+      await waitFor(() => expect(rowOf('review')).not.toBeNull());
+      return nested;
+    };
+
+    it('nests the children under a container under way and one still to come', async () => {
+      const nested = await activity(
+        [
+          node('review', 'Joint review', { id: '40', type: 'gate' }),
+          inside('finance', 'Finance', {
+            status: 'done',
+            tasks: [
+              {
+                ...finance,
+                status: 'approved',
+                comment: 'Fine',
+                actedAt: '2026-12-01T00:00:00Z',
+              },
+            ],
+          }),
+          inside('legal', 'Legal', { tasks: [legal] }),
+          node('final', 'Final gate', { type: 'gate', status: 'todo' }),
+          node('board', 'Board', { status: 'todo', containerKey: 'final' }),
+        ],
+        [event('0', '2026-11-30T00:00:00Z')],
+      );
+      expect(nested).toEqual(['finance', 'legal', 'board']);
+      const review = rowOf('review');
+      expect(within(review).getByText('Fine')).toBeVisible();
+      // Its line says it was entered; the event does not repeat it inside.
+      expect(within(review).getAllByText('Joint review')).toHaveLength(1);
+      expect(review).toContainElement(rowOf('legal'));
+      expect(screen.getAllByText('Fine')).toHaveLength(1);
+      expect(rowOf('final')).toContainElement(rowOf('board'));
+    });
+
+    it('reads a finished container from its last event, with the child it cut short', async () => {
+      await activity(
+        [
+          node('review', 'Joint review', {
+            id: '40',
+            type: 'gate',
+            status: 'done',
+          }),
+          inside('finance', 'Finance', {
+            status: 'done',
+            tasks: [
+              {
+                ...finance,
+                status: 'approved',
+                comment: 'Fine',
+                actedAt: '2026-12-01T00:00:00Z',
+              },
+            ],
+          }),
+          inside('legal', 'Legal', {
+            status: 'stopped',
+            tasks: [{ ...legal, status: 'cancelled' }],
+          }),
+          node('gm', 'General manager'),
+        ],
+        [
+          event('0', '2026-11-30T00:00:00Z'),
+          event('1', '2026-12-01T00:00:01Z'),
+        ],
+        {},
+        {
+          ...gate,
+          timelineRow: ({ event: shown }) => ({
+            sub: <i>Settled {shown?.id}</i>,
+          }),
+        } as typeof gate,
+      );
+      const review = rowOf('review');
+      await waitFor(() =>
+        expect(within(rowOf('review')).getByText('Settled 1')).toBeVisible(),
+      );
+      expect(screen.getAllByText(/^Settled/)).toHaveLength(1);
+      expect(within(review).getByText('Fine')).toBeVisible();
+      expect(rowOf('legal')).toHaveTextContent(/Legal.*Not finished.*Bob/);
+      expect(rowOf('gm')).not.toBeNull();
+      expect(review).not.toContainElement(rowOf('gm'));
+    });
+
+    it.each([
+      [undefined, 'done'],
+      ['rejected', 'failed'],
+      ['cancelled', 'failed'],
+      ['returned', 'returned'],
+      ['skipped', 'skipped'],
+    ])(
+      'marks a container that ended %s as %s in the progress',
+      async (ended, tone) => {
+        await activity([
+          node('review', 'Joint review', {
+            id: '40',
+            type: 'gate',
+            status: 'done',
+            ...(ended ? { ended } : {}),
+          }),
+          inside('finance', 'Finance', { status: 'done' }),
+        ]);
+        fireEvent.click(screen.getByRole('tab', { name: 'Progress' }));
+        expect(
+          globalThis.document.querySelector('[data-step="review"]'),
+        ).toHaveAttribute('data-tone', tone);
+      },
+    );
+
+    it('names who returned the document from inside a container, whose other child is not finished', async () => {
+      await activity(
+        [
+          node('review', 'Joint review', {
+            id: '40',
+            type: 'gate',
+            status: 'stopped',
+          }),
+          inside('finance', 'Finance', {
+            status: 'stopped',
+            tasks: [
+              {
+                ...finance,
+                status: 'returned',
+                comment: 'Attach the quote',
+                actedAt: '2026-12-01T00:00:00Z',
+              },
+            ],
+          }),
+          inside('legal', 'Legal', {
+            status: 'stopped',
+            tasks: [{ ...legal, status: 'cancelled' }],
+          }),
+        ],
+        [],
+        { status: 'returned' },
+      );
+      expect(
+        screen.getByText(/Bob returned it: Attach the quote/),
+      ).toBeVisible();
+      const review = rowOf('review');
+      expect(review).toHaveTextContent(/Joint review.*Not finished/);
+      expect(within(review).getByText('Attach the quote')).toBeVisible();
+      expect(rowOf('legal')).toHaveTextContent('Not finished');
+      expect(rowOf('finance')).not.toHaveTextContent('Not finished');
+    });
+  });
 
   it('lets a plugin write the rows of its step and hide an event another row covers', async () => {
     const base = document();

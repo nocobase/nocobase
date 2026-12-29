@@ -1,3 +1,4 @@
+import { containerBranches } from '../../shared/definition/node-paths.js';
 import type { ApprovalNodeTypes } from '../node-types.js';
 import type { UsesScope } from '../../shared/user-scope.js';
 import {
@@ -98,9 +99,23 @@ function compileNode(
     default: {
       const custom =
         node as import('../../shared/definition/types.js').PluginNode;
+      const children = containerBranches(node);
+      const stepKeys = new Set<string>();
+      const branches = children.map(
+        ({ node: child, when }): CompiledBranch => ({
+          key: child.key,
+          name: child.name ?? child.key,
+          else: false,
+          when: compileCondition(when, stepKeys),
+          nodes: [compileNode(child, env, usesScope, types)],
+        }),
+      );
       return {
         ...base,
         type: 'plugin',
+        ...(children.length || types?.get(custom.type)?.container
+          ? { container: { branches, stepKeys: [...stepKeys] } }
+          : {}),
         pluginType: custom.type,
         compiled: types
           ?.get(custom.type)
@@ -158,6 +173,23 @@ function compileHandle(
   };
 }
 
+function compileCondition(
+  source: string | undefined,
+  stepKeys: Set<string>,
+): CompiledBranch['when'] {
+  let when: CompiledBranch['when'];
+  if (source !== undefined) {
+    try {
+      when = parseExpression(source);
+      for (const reference of referencedFields(when))
+        if (reference.scope === 'steps') stepKeys.add(reference.step);
+    } catch (error) {
+      if (!(error instanceof ExpressionSyntaxError)) throw error;
+      when = error; // Editable versions can be previewed before passing the publish check.
+    }
+  }
+  return when;
+}
 function compileBranch(
   node: BranchNode,
   base: Base,
@@ -167,17 +199,7 @@ function compileBranch(
 ): CompiledNode {
   const stepKeys = new Set<string>();
   const branches = (node.branches ?? []).map((branch): CompiledBranch => {
-    let when: CompiledBranch['when'];
-    if (branch.when !== undefined) {
-      try {
-        when = parseExpression(branch.when);
-        for (const reference of referencedFields(when))
-          if (reference.scope === 'steps') stepKeys.add(reference.step);
-      } catch (error) {
-        if (!(error instanceof ExpressionSyntaxError)) throw error;
-        when = error; // Editable versions can be previewed before passing the publish check.
-      }
-    }
+    const when = compileCondition(branch.when, stepKeys);
     return {
       key: branch.key,
       name: branch.name ?? `br.${node.key}.${branch.key}`,
@@ -205,14 +227,24 @@ function index(
   nodes: readonly CompiledNode[],
   places: Map<string, NodePlace>,
   parent?: NodePlace['parent'],
+  container = false,
 ): void {
   nodes.forEach((node, position) => {
     places.set(node.key, {
       node,
       index: position,
+      ...(container ? { container: true } : {}),
       siblings: nodes,
       ...(parent ? { parent } : {}),
     });
+    if (node.type === 'plugin')
+      for (const branch of node.container?.branches ?? [])
+        index(
+          branch.nodes,
+          places,
+          { node: node.key, branch: branch.key },
+          true,
+        );
     if (node.type === 'branch')
       for (const branch of node.branches)
         index(branch.nodes, places, { node: node.key, branch: branch.key });

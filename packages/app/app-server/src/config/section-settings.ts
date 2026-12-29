@@ -1,4 +1,5 @@
 import { ConfigStoreError } from '@nocobase/config';
+import { isSecretPath } from '@nocobase/config/providers/env';
 import { configItemActions } from './app-config.js';
 import type {
   AppConfigAccessor,
@@ -51,6 +52,7 @@ export interface SectionSettingsOps<TField extends string = string> {
  *
  * Handles redaction, read-only fallback when `config.store.type` is `none`, field whitelisting,
  * `[redacted]` skipping, `null`/baseline `unset` conversion, optimistic concurrency, and `toApiError` mapping.
+ * A field path with an empty or prototype segment throws here, when the facade is created.
  */
 export function sectionSettings<TField extends string>(
   config: AppConfigAccessor,
@@ -58,6 +60,7 @@ export function sectionSettings<TField extends string>(
   options: SectionSettingsOptions<TField>,
 ): SectionSettingsOps<TField> {
   const fields = [...new Set(options.fields)];
+  for (const field of fields) assertFieldPath(field);
   const defaultCanUpdate = options.canUpdate ?? true;
 
   return {
@@ -91,10 +94,11 @@ export function sectionSettings<TField extends string>(
         if (item?.editable) anyEditable = true;
         if (item !== undefined) {
           values[field] = item.value;
-        } else if (!config.isSensitive?.(fullPath)) {
-          values[field] = config.get(fullPath);
         } else {
-          values[field] = undefined;
+          // An accessor that cannot judge a path leaves the decision to its name, so a secret never reads as plain text.
+          const sensitive =
+            config.isSensitive?.(fullPath) ?? isSecretPath(fullPath);
+          values[field] = sensitive ? undefined : config.get(fullPath);
         }
       }
 
@@ -135,6 +139,18 @@ export function sectionSettings<TField extends string>(
   };
 }
 
+function assertFieldPath(path: string): void {
+  const valid = path
+    .split('.')
+    .every((segment) => segment !== '' && !FORBIDDEN_SEGMENTS.has(segment));
+  if (!valid) {
+    throw new ConfigStoreError(
+      'CONFIG_PATH_INVALID',
+      `Invalid settings field path "${path}".`,
+    );
+  }
+}
+
 function setNestedPatch(
   target: Record<string, unknown>,
   path: string,
@@ -144,12 +160,6 @@ function setNestedPatch(
   let current = target;
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
-    if (!segment || FORBIDDEN_SEGMENTS.has(segment)) {
-      throw new ConfigStoreError(
-        'CONFIG_PATH_INVALID',
-        `Invalid settings field path "${path}".`,
-      );
-    }
     if (i === segments.length - 1) {
       current[segment] = value;
       return;

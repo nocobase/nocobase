@@ -1,5 +1,25 @@
 # @nocobase/app-plugin-agents
 
+## 3.0.0-beta.8
+
+### Patch Changes
+
+- 8622a56: Explain in the Agents Skill when and how to preset new conversations with a Scope, who can select one, and that every tool must check the current user's permission itself. The registration methods and types carry the same guidance.
+- 4b3b8b2: Load people on demand in the agent usage filter and search the active directory in pages.
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
 ## 3.0.0-beta.7
 
 ### Minor Changes

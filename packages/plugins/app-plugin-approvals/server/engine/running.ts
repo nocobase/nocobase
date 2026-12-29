@@ -40,6 +40,10 @@ const RUN_STATUS: Partial<Record<DocumentState, RunStatus>> = {
   terminated: 'terminated',
 };
 
+/** A container that is being closed matches and enters nothing more. */
+const closing = (): never =>
+  fail('INVALID_ARGUMENT', 'The container is closing.');
+
 export class RunningLifecycle {
   public constructor(private readonly ctx: EngineContext) {}
   // ---------------------------------------------------------------------------------------------------------------
@@ -271,6 +275,7 @@ export class RunningLifecycle {
     });
   }
 
+  /** Withdrawing or terminating closes every active step in the order they were entered. */
   public async leaveRunning(
     context: StateHookContext<ApprovalLifecycleTypes>,
   ): Promise<void> {
@@ -283,36 +288,57 @@ export class RunningLifecycle {
       (withdrawn || status === 'terminated') &&
       this.ctx.options.extensions?.nodeTypes.size
     ) {
-      const active = await db
+      const rows = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-        .findOne({ filter: { runId, status: 'active' } });
-      if (active && !active.ext?.missingAtEntry) {
-        const plugin = this.ctx.options.extensions.nodeTypes.get(
-          active.nodeType,
-        );
-        if (!this.ctx.options.simulateNodes && plugin?.leave) {
-          const model =
-            this.ctx.prepared.getStore()?.data.model ??
-            (await this.ctx.options.definitions.model(
-              String(context.record.versionId),
-              db,
-            ));
-          const node = model.places.get(active.nodeKey)?.node;
-          if (node?.type === 'plugin')
-            await plugin.leave(
-              {
-                nodeRun: active,
-                values: JSON.parse(context.record.data) as JsonObject,
+        .findMany({
+          filter: { runId, status: 'active' },
+          sort: (s) => s.field('id').asc(),
+        });
+      // As on a return, a container leaves after its child steps closed.
+      const children = rows.filter((row) => row.ext?.containerRunId);
+      if (children.length)
+        await db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
+          filter: (f) => f.number('id').in(children.map((row) => row.id)),
+          values: { status: 'cancelled', endedAt: context.now },
+        });
+      for (const active of rows)
+        if (!active.ext?.missingAtEntry) {
+          const plugin = this.ctx.options.extensions.nodeTypes.get(
+            active.nodeType,
+          );
+          if (!this.ctx.options.simulateNodes && plugin?.leave) {
+            const model =
+              this.ctx.prepared.getStore()?.data.model ??
+              (await this.ctx.options.definitions.model(
+                String(context.record.versionId),
                 db,
-                compiled: node.compiled,
-                documentId: String(context.record.id),
-                initiatorId: context.record.applicantId,
-                afterCommit: (callback) => context.tx.afterCommit(callback),
-              },
-              'cancelled',
-            );
+              ));
+            const node = model.places.get(active.nodeKey)?.node;
+            if (node?.type === 'plugin')
+              await plugin.leave(
+                {
+                  nodeRun: active,
+                  values: JSON.parse(context.record.data) as JsonObject,
+                  db,
+                  compiled: node.compiled,
+                  documentId: String(context.record.id),
+                  initiatorId: context.record.applicantId,
+                  afterCommit: (callback) => context.tx.afterCommit(callback),
+                  ...(plugin.container && node.container
+                    ? {
+                        container: {
+                          children: () =>
+                            this.ctx.progression.children(db, active),
+                          matched: closing,
+                          enterChildren: closing,
+                        },
+                      }
+                    : {}),
+                },
+                'cancelled',
+              );
+          }
         }
-      }
     }
     await db.repository<RunRow>(COLLECTIONS.runs).updateMany({
       filter: { id: runId },

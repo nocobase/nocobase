@@ -161,6 +161,7 @@ export const clientMocks = {
       RequiredMark: actual.RequiredMark,
       ListEmpty: actual.ListEmpty,
       ListError: actual.ListError,
+      useFirstLoadFailure: actual.useFirstLoadFailure,
       ListNoResults: actual.ListNoResults,
       createRealtimeRefresh: actual.createRealtimeRefresh,
       refreshRealtimeQueries: actual.refreshRealtimeQueries,
@@ -197,7 +198,7 @@ export const clientMocks = {
   },
   i18n: () => ({
     useTranslation: () => ({ t: interpolate, i18n: { language: 'en-US' } }),
-    useLocale: () => ({ locale: 'en-US' }),
+    useLocale: () => ({ locale: 'en-US', locales: [] }),
     withNamespace: (_namespace: string, component: unknown) => component,
   }),
   authorization: () => ({

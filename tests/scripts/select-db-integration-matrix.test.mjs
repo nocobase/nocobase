@@ -447,6 +447,29 @@ test('PR selection excludes target-branch changes already present in the base', 
   ]);
 });
 
+const notificationMigrations = ['notification', 'notification-in-app'].map(
+  (plugin) => ({
+    dialect: 'mssql',
+    filter: `@nocobase/app-plugin-${plugin}`,
+    tests:
+      plugin === 'notification'
+        ? 'tests/migration-dialects.test.ts'
+        : 'tests/migration.test.ts',
+  }),
+);
+
+test('notification timestamp migrations select their SQL Server suites', () => {
+  for (const suite of notificationMigrations) {
+    const plugin = suite.filter.split('/')[1];
+    assert.deepEqual(
+      selectPackageSuites([
+        `packages/plugins/${plugin}/database/migrations/change.ts`,
+      ]),
+      [suite],
+    );
+  }
+});
+
 const approvalMigrations = ['postgres', 'mysql', 'oracle', 'mssql'].map(
   (dialect) => ({
     dialect,
@@ -501,6 +524,7 @@ test('missing or unavailable comparison commits conservatively select every data
     const plan = planDbIntegration({ ...repo, baseSha, headSha });
     assert.deepEqual(plan.databases, databases);
     assert.deepEqual(plan.suites, [
+      ...notificationMigrations,
       ...approvalMigrations,
       ...passkeyMigrations,
       ...serverBackups,

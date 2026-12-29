@@ -1,5 +1,6 @@
 // The checks of hook event files (hooks.md section 11.2): it compiles with lib/*.ts, type-checks against the collection and
 // flow.json, and names only nodes and moments that exist.
+import { NODE_HOOK_PHASES } from '../../shared/definition.js';
 import { describe, expect, it } from 'vitest';
 
 import { hookDataAccess, hookManifest } from '../../server/code/hooks.js';
@@ -121,6 +122,101 @@ describe('hook event files', () => {
         line: 1,
       }),
     ]);
+  });
+
+  it('rejects each plugin hook once before compiling or checking conditions', async () => {
+    const files = NODE_HOOK_PHASES.map(
+      (phase) => `hooks/node.seal.${phase}.ts`,
+    );
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('verification', {
+      type: 'verification',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const context = { ...checkContext, extensions };
+    const flow = changedFlow((f) => {
+      f.nodes[1].branches[0].nodes.unshift({
+        key: 'seal',
+        type: 'verification',
+        name: 'Seal',
+        config: {},
+      });
+    });
+    expect(await check({ 'flow.json': flow }, context)).toEqual([]);
+    const problems = await check(
+      {
+        'flow.json': flow,
+        ...Object.fromEntries(
+          files.map((file, i) => [
+            file,
+            hook(
+              `node.seal.${NODE_HOOK_PHASES[i]}`,
+              "when:{action:['approve']},run(){missingFunction()}",
+            ),
+          ]),
+        ),
+      },
+      context,
+    );
+    expect(problems.map((p) => p.file).sort()).toEqual(files.sort());
+    for (const issue of problems)
+      expect(issue).toMatchObject({
+        code: 'HOOKS_SHAPE',
+        level: 'error',
+        message: expect.stringMatching(
+          /seal.*verification.*does not support node hooks.*afterEnter.*approve.*handle.*afterEnd/,
+        ),
+      });
+  });
+
+  it('accepts the hooks of the steps a container holds, but not those of the container', async () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('group', {
+      type: 'group',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+      container: {
+        async onChildSettle() {
+          return { kind: 'wait' };
+        },
+      },
+    });
+    const flow = changedFlow((f) => {
+      f.nodes[0] = {
+        key: 'group',
+        type: 'group',
+        name: 'Group',
+        config: { branches: [{ node: f.nodes[0] }] },
+      };
+    });
+    const child = flow.nodes[0].config.branches[0].node.key;
+    const hooks = (key: string) =>
+      Object.fromEntries(
+        NODE_HOOK_PHASES.map((phase) => [
+          `hooks/node.${key}.${phase}.ts`,
+          hook(`node.${key}.${phase}`, 'run() {}'),
+        ]),
+      );
+    const run = (key: string) =>
+      check(
+        { 'flow.json': flow, ...hooks(key) },
+        { ...checkContext, extensions },
+      );
+    expect(await run(child)).toEqual([]);
+    expect((await run('group')).map((p) => [p.file, p.code]).sort()).toEqual(
+      Object.keys(hooks('group'))
+        .sort()
+        .map((file) => [file, 'HOOKS_SHAPE']),
+    );
   });
 
   it('reports an unknown node at its hook file', async () => {

@@ -31,6 +31,7 @@ import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
 import { useLeaveGuard } from '#components/leave-guard';
 import { PathPreview } from '#components/path-preview';
+import { groupPath } from '#lib/container-steps';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
@@ -702,7 +703,7 @@ function StartFormBody({
   };
 
   // Filling in the form is the first step.
-  const stepCount = (preview.steps?.length ?? 0) + 1;
+  const stepCount = groupPath(preview.steps ?? []).length + 1;
   const pathCard = (
     <Card>
       {/* On a phone the button that unfolds the card already says this. */}

@@ -65,7 +65,8 @@ class StubAuthProvider extends ServiceProvider {
       middleware: (): MiddlewareHandler => async (context, next) => {
         context.set('authz', {
           identity: { principal: { id: 'admin-1' } },
-          can: async () => true,
+          can: async ({ action }: { action: string }) =>
+            action === 'read' || context.req.header('x-test-role') !== 'reader',
           require: async () => undefined,
         });
         await next();
@@ -281,6 +282,11 @@ describe('app-plugin-config-example zero-template server configuration', () => {
         ]),
       ).toEqual([['primary', 'local']]);
 
+      const credentials = Array.from({ length: 3 }, () =>
+        randomBytes(12).toString('hex'),
+      );
+      const origin = 'https://api.example.com:8443';
+      const endpoint = `https://${credentials[0]}:${credentials[1]}@api.example.com:8443/items?token=${credentials[2]}`;
       const httpRes = await fixture.request('/example/providers/remote', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
@@ -288,7 +294,7 @@ describe('app-plugin-config-example zero-template server configuration', () => {
           revision: createdLocal.data.revision,
           type: 'http',
           enabled: true,
-          endpoint: 'https://api.example.com/items',
+          endpoint,
           apiKey: 'remote-secret-token',
         }),
       });
@@ -298,15 +304,44 @@ describe('app-plugin-config-example zero-template server configuration', () => {
       };
       expect(service.snapshot().activeProviders).toEqual(['primary', 'remote']);
 
+      const readRes = await fixture.request('/example/settings');
+      expect(readRes.status).toBe(200);
+      const settings = (await readRes.json()) as {
+        data: {
+          revision: string;
+          providers: { name: string; endpoint?: string }[];
+        };
+      };
+      const readerRes = await fixture.request('/example/settings', {
+        headers: { 'x-test-role': 'reader' },
+      });
+      expect(readerRes.status).toBe(200);
+      const reader = (await readerRes.json()) as {
+        data: { canManage: boolean };
+      };
+      expect(reader.data.canManage).toBe(false);
+      for (const response of [createdHttp, settings, reader]) {
+        expect(
+          credentials.some((value) => JSON.stringify(response).includes(value)),
+        ).toBe(false);
+      }
+      expect(
+        settings.data.providers.find(({ name }) => name === 'remote')?.endpoint,
+      ).toBe(origin);
+      expect(settings.data.revision).toBe(createdHttp.data.revision);
+
       const refRes = await fixture.request('/example/settings', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          revision: createdHttp.data.revision,
+          revision: settings.data.revision,
           defaultProvider: 'primary',
         }),
       });
       expect(refRes.status).toBe(200);
+      expect(config.get('example.providers.remote.endpoint') === endpoint).toBe(
+        true,
+      );
       const withRef = (await refRes.json()) as { data: { revision: string } };
 
       const previewRes = await fixture.request('/example/preview', {

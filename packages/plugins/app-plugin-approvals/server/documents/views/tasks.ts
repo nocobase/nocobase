@@ -287,11 +287,14 @@ async function taskItems(
     const batch = managing ? undefined : batchView(ctx, model, task, run);
     const recipient = recipients.get(String(task.id));
     const transferredTo = recipient && refs.get(recipient);
+    const place = model.places.get(task.nodeKey);
+    const containerKey = place?.container ? place.parent?.node : undefined;
     items.push({
       ...(transferredTo ? { transferredTo } : {}),
       ...(copy ? { copy } : {}),
       ...(batch ? { batch } : {}),
       task: taskView(ctx, model, task, refs, locale),
+      ...(containerKey ? { containerKey } : {}),
       document: summaryOf(
         ctx,
         run,

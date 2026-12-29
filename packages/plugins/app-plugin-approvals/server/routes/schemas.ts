@@ -68,7 +68,12 @@ export const KeyParams: z.ZodType<{ key: string }> = z.object({
     .meta({ description: 'The approval key.' }),
 });
 
+const selectedTask = z.string().max(64).optional().meta({
+  description:
+    'Select one of your pending tasks for field access and step presentation.',
+});
 export const RelationOptionsQuery: z.ZodType<{
+  taskId?: string | undefined;
   field: string;
   documentId?: string | undefined;
   q?: string | undefined;
@@ -76,6 +81,7 @@ export const RelationOptionsQuery: z.ZodType<{
   bindings?: string | undefined;
   all?: boolean | undefined;
 }> = z.object({
+  taskId: selectedTask,
   field: z
     .string()
     .max(1024)
@@ -269,6 +275,10 @@ const cursorFields = {
   pageToken: z.string().max(200).optional(),
 };
 
+export const DocumentQuery: z.ZodType<{
+  locale?: string | undefined;
+  taskId?: string | undefined;
+}> = z.object({ locale: displayLocale, taskId: selectedTask });
 export const DisplayLocaleQuery: z.ZodType<{ locale?: string | undefined }> =
   z.object({ locale: displayLocale });
 
@@ -609,6 +619,11 @@ const completionFields = {
 };
 export const PathStepSchema: z.ZodType<ApprovalPathStepView> = z
   .object({
+    containerKey: z.string().optional(),
+    skippedChildren: z.number().int().optional().meta({
+      description:
+        'For a step that holds other steps: how many of them are left out because their conditions are not met.',
+    }),
     nodeKey: z.string(),
     name: z.string(),
     type: z.string(),
@@ -1129,6 +1144,9 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     .meta({ ref: 'ApprovalFlowsTask' });
 
   const nodeViewSchema = z.object({
+    id: z.string().optional(),
+    containerId: z.string().optional(),
+    containerKey: z.string().optional(),
     pluginView: z.unknown().optional(),
     unavailable: z.boolean().optional(),
     description: z.string().optional(),
@@ -1137,6 +1155,13 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     name: z.string(),
     type: z.string(),
     status: z.enum(['done', 'active', 'todo', 'skipped', 'stopped']),
+    ended: z
+      .enum(['rejected', 'returned', 'cancelled', 'skipped'])
+      .optional()
+      .meta({
+        description:
+          'How a finished step that holds other steps ended, when it did not succeed or was skipped.',
+      }),
     tasks: z.array(TaskViewSchema),
     assignees: z.array(UserRefSchema).optional(),
   });
@@ -1255,6 +1280,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
         'The person this task was transferred to.',
       ),
       task: TaskViewSchema,
+      containerKey: z.string().optional().meta({
+        description:
+          'The key of the step that holds the task’s step, when another step does.',
+      }),
       copy: CopySchema.optional(),
       batch: z
         .object({

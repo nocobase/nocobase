@@ -1,3 +1,4 @@
+import { approvalDraft } from '../approvals.js';
 import type { Application } from '@nocobase/app-server/application';
 import type * as Knowledge from '@nocobase/app-plugin-knowledge/server';
 import serverPlugins from '../../plugins.js';
@@ -212,38 +213,5 @@ export async function optionalModules(
   } else data.missing.accountId = 'Register Mail and its mailConfig section.';
   data.missing.smtp =
     'Live delivery needs a configured provider and an authorized mailbox.';
-  if (
-    serverPlugins.plugins.some(
-      (plugin) => plugin.packageName === '@nocobase/app-plugin-approvals',
-    )
-  ) {
-    const id = 1425,
-      key = 'quality-request-1425',
-      applicantId = data.admin;
-    data.values.documentId = id;
-    data.protected.push({
-      entity: 'approval_flow_documents',
-      id,
-      markers: [key],
-      read: ['admin'],
-      write: ['admin'],
-      readBack: '/api/approvalFlows/documents/' + id,
-      boundary: 'personal',
-    });
-    data.add('approval_flows', { id, key, ...dates }, { id, key });
-    data.add(
-      'approval_flow_documents',
-      {
-        id,
-        approval_key: key,
-        applicant_id: applicantId,
-        status: 'draft',
-        lifecycle: 'approvalFlows:document:v1',
-        title: 'Fixture request',
-        data: '{}',
-        ...dates,
-      },
-      { id, key, applicantId },
-    );
-  } else data.missing.documentId = 'Register Approvals to seed the draft.';
+  approvalDraft(data, 'quality');
 }

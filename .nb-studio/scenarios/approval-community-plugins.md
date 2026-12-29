@@ -5,6 +5,78 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.container-preview",
+    "title": "An applicant checks the expected route for a group with conditional steps",
+    "expected": "The route includes matching steps and steps whose conditions cannot be evaluated. Later steps reflect the resulting group outcome and count, including when no steps match."
+  },
+  {
+    "key": "approvals.container-linked-task",
+    "title": "A participant follows a task link from one document to another",
+    "expected": "The new document opens on the linked task with that task's editable fields."
+  },
+  {
+    "key": "approvals.plugin-hook-resume",
+    "title": "A workflow author checks the record written by a hook after a plugin resumes an approval",
+    "expected": "The record identifies the system as the actor and lists the fields the plugin changed. Without a save, the record shows no changes."
+  },
+  {
+    "key": "approvals.plugin-hook-submit",
+    "title": "An applicant submits a request that a plugin completes immediately",
+    "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin. For a field changed twice, it shows the original and final values and omits the field if the plugin restored its original value."
+  },
+  {
+    "key": "approvals.plugin-hook-terminate",
+    "title": "A workflow author checks who stopped an approval",
+    "expected": "Records written by the step exit and approval completion hooks identify the system when a plugin stopped the approval and the administrator when a person stopped it."
+  },
+  {
+    "key": "approvals.container-task",
+    "title": "A participant selects one of their pending tasks on a document",
+    "expected": "The document shows the selected step's form and editable fields, and the tabs name the steps. What the person typed at each task is still there after switching back, and a switch that fails keeps the current task and its input. Selecting someone else's task does not grant access to their fields.",
+    "permission": true
+  },
+  {
+    "key": "approvals.container-return",
+    "title": "A reviewer returns a request to a completed group of steps",
+    "expected": "The group appears as one return target. A new visit opens only the steps that match the revised request."
+  },
+  {
+    "key": "approvals.container-interrupt",
+    "title": "An applicant withdraws a request while several reviews are open",
+    "expected": "The request returns to the applicant and no reviewer can act on a task from the interrupted visit. The activity shows the group as not finished, with what each reviewer had done under it.",
+    "permission": true
+  },
+  {
+    "key": "approvals.container-task-next",
+    "title": "A participant decides one of their pending tasks at several steps",
+    "expected": "Only the fields changed at that task are submitted. The page goes on with the remaining task, whose unsent input and comment are still there, and leaving the page asks first."
+  },
+  {
+    "key": "approvals.container-diagram",
+    "title": "A designer inspects a step that holds other steps",
+    "expected": "The diagram shows the held steps side by side under the step's name, each under its label, joined again by a bar with the step's wording; on a phone they are stacked in one box. The node list groups them under a selectable heading that flags errors in the group itself. Selecting a held step shows its read-only settings and, when it has one, its condition."
+  },
+  {
+    "key": "approvals.container-progress",
+    "title": "An applicant follows a request through a step that holds other steps",
+    "expected": "The expected path before submitting, the progress and the activity show the held steps under that step without numbers of their own, whether they are to come, under way or done. A held step ended before its people decided says Not finished. When the group itself is rejected, returned or skipped, its mark in the progress says so instead of showing a check."
+  },
+  {
+    "key": "approvals.container-task-list",
+    "title": "A participant tells their pending tasks on one document apart in the list",
+    "expected": "Waiting for me shows one row per task, and each row of a group's step names that step. Rows of ordinary steps look as before."
+  },
+  {
+    "key": "approvals.container-path-count",
+    "title": "A designer reads how many steps a simulated request goes through",
+    "expected": "The total under the path counts the steps inside a group instead of the group, and those whose conditions are not met are counted as skipped."
+  },
+  {
+    "key": "approvals.plugin-hook-check",
+    "title": "An author checks an approval that assigns a hook to a plugin step",
+    "expected": "Activation is blocked. Each unsupported hook file has one error naming the step and suggesting afterEnter on the next approval or handling step or afterEnd on the entire approval."
+  },
+  {
     "key": "approvals.plugin-settings",
     "title": "A designer inspects a plugin step",
     "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."

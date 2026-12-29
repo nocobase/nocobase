@@ -351,6 +351,45 @@ describe('Departments & members', () => {
     }
   });
 
+  it.each(['arrive', 'fail'])(
+    'points out a located person once the search results, which move the list on a phone, %s',
+    async (outcome) => {
+      const animate = vi.fn();
+      Element.prototype.animate = animate;
+      try {
+        const directory = new DirectoryDouble(demoSeed());
+        const [person] = directory.members({ page: 1, pageSize: 1 }).data;
+        const { name, id, username } = person!.user;
+        let answerSearch!: () => void;
+        const searchAsked = new Promise<void>((resolve) => {
+          answerSearch = resolve;
+        });
+        await renderDepartmentPage(
+          `${MEMBERS}?${new URLSearchParams({ q: name, person: id })}`,
+          {
+            directory,
+            answer: (call) =>
+              call.path === 'departments/search'
+                ? searchAsked.then(() =>
+                    outcome === 'fail'
+                      ? refusal(500, 'INTERNAL')
+                      : answerDirectory(directory, call),
+                  )
+                : undefined,
+          },
+        );
+        const row = (await within(await table()).findByText(username)).closest(
+          'tr',
+        );
+        expect(animate).not.toHaveBeenCalled();
+        answerSearch();
+        await waitFor(() => expect(animate.mock.contexts).toEqual([row]));
+      } finally {
+        delete (Element.prototype as { animate?: unknown }).animate;
+      }
+    },
+  );
+
   it('ignores an address that names nobody beside the search', async () => {
     const { calls } = await renderDepartmentPage(
       `${MEMBERS}?department=d-ops-legal&q=avery&person=`,

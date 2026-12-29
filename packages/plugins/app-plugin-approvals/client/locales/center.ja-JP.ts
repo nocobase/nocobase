@@ -103,6 +103,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     next: '次へ',
     page: '{{page}}／{{pages}}ページ',
     read: '既読',
+    step: 'ステップ',
     applicant: '申請者',
     number: '番号',
     submitted: '提出日時',
@@ -495,7 +496,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     ENV_MISSING:
       '担当者が設定されていないステップがあります。設定してから、このバージョンを使用してください。',
     CODE_NOT_ALLOWED:
-      '画面のコードを編集するには「承認フローを管理」権限が必要です。',
+      '画面のコードを編集するには「承認コードの編集」権限が必要です。',
     VERSION_NOT_PENDING:
       'このバージョンはすでに処理されています。再読み込みして最新の状態を確認してください。',
     APPROVAL_DISABLED: 'この承認フローは無効です。',

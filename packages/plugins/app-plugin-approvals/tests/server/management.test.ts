@@ -143,7 +143,7 @@ async function setUp(app: AppPluginApplication, testApp: any) {
   await role(admin, 'staff');
   await role(admin, 'finance');
   await role(admin, 'configurers', [flows(['view', 'configure'])]);
-  await role(admin, 'publishers', [flows(['view', 'manage'])]);
+  await role(admin, 'publishers', [flows(['view', 'publish'])]);
   const staff = await person(admin, testApp, 'mgmtstaff', 'staff');
   const finance = await person(admin, testApp, 'mgmtfinance', 'finance');
   const configurer = await person(
@@ -973,7 +973,7 @@ test('an agent works with approvals by the actions it was given and its person h
 
   // The credential the agents plugin issues: `actions()` answers what the agent was given that its person holds.
   const holdings = new Map([
-    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/manage']],
+    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/publish']],
     [deleter.id, ['approvalFlows.flows/view', 'approvalFlows.flows/delete']],
     [staff.id, []],
   ]);
@@ -1078,27 +1078,23 @@ test('an agent works with approvals by the actions it was given and its person h
         await failure(
           await agent(publisher.id, [view, manage], path, method, {}, type),
           403,
-          'CREDENTIAL_NOT_ACCEPTED',
+          'PERMISSION_DENIED',
         );
-      const removeCheck = app.container
-        .resolve(authenticationToken)
-        .addScopedCredentialCheck(() => true);
-      try {
-        await failure(
-          await publisher.session.fetch(path, request({}, { method })),
-          403,
-          'SCOPED_KEY_FORBIDDEN',
-        );
-      } finally {
-        removeCheck();
-      }
+      const accepted = await agent(
+        publisher.id,
+        [view, 'approvalFlows.flows/publish'],
+        path,
+        method,
+        {},
+      );
+      expect(accepted.status).toBe(400);
     }
   } finally {
     release();
   }
 });
 
-test('the remote manifest omits publishing commands even with every approval action', async ({
+test('the remote manifest offers confirmed publishing commands with publish permission', async ({
   app,
   testApp,
 }) => {
@@ -1120,9 +1116,15 @@ test('the remote manifest omits publishing commands even with every approval act
       const ids = manifest.commands
         .map(({ id }) => id)
         .filter((id) => id.startsWith('approvals:'));
-      expect(ids).toHaveLength(13);
-      expect(ids).not.toContain('approvals:versions:enable');
-      expect(ids).not.toContain('approvals:settings:update');
+      for (const id of [
+        'approvals:versions:enable',
+        'approvals:settings:update',
+      ]) {
+        expect(ids).toContain(id);
+        expect(
+          manifest.commands.find((command) => command.id === id)?.confirm,
+        ).toBeTruthy();
+      }
     }
   } finally {
     releaseCaller();

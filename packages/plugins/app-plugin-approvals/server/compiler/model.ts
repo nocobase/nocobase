@@ -106,6 +106,7 @@ export interface CompiledPluginNode extends CompiledNodeBase {
   readonly notifications?: never;
   readonly pluginType: string;
   readonly compiled: unknown;
+  readonly container?: Pick<CompiledBranchNode, 'branches' | 'stepKeys'>;
 }
 export type CompiledNode =
   | CompiledPluginNode
@@ -116,6 +117,7 @@ export type CompiledNode =
 
 /** Where a node sits: the list it is in, its index there, and the branch that list belongs to. */
 export interface NodePlace {
+  readonly container?: true;
   readonly node: CompiledNode;
   /** The key of the branch node and branch holding the list; absent at the top level. */
   readonly parent?: { readonly node: string; readonly branch: string };

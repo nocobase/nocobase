@@ -55,6 +55,19 @@ import {
   pageNode,
 } from './presentation.js';
 
+/**
+ * How a container ended without success: the results that end the round, the `rejected` outcome an approve node also
+ * records, for a container that lets the round go on, and `skipped`, for one none of whose steps took part.
+ */
+const CONTAINER_ENDS: ReadonlyMap<string | null, ApprovalNodeView['ended']> =
+  new Map([
+    ['reject', 'rejected'],
+    ['rejected', 'rejected'],
+    ['return', 'returned'],
+    ['cancel', 'cancelled'],
+    ['skipped', 'skipped'],
+  ]);
+
 // ---------------------------------------------------------------------------------------------------------------
 // Documents (section 4).
 
@@ -63,6 +76,7 @@ export async function documentDetail(
   ctx: ViewContext,
   documentId: string,
   viewer: Viewer,
+  taskId?: string,
 ): Promise<ApprovalDocument> {
   const db = ctx.db();
   // Read revision before the materialized values so the response never pairs older values with a newer revision.
@@ -123,6 +137,10 @@ export async function documentDetail(
           (task.status === 'pending' || task.status === 'waiting'),
       )
     : [];
+  const selected = myOpen.find(
+    (task) => task.status === 'pending' && String(task.id) === taskId,
+  );
+  const selection = selected ? [selected] : myOpen;
   const personalSession =
     run?.status === 'running' &&
     !!ctx.options.extensions?.seatResolver &&
@@ -161,8 +179,12 @@ export async function documentDetail(
   if (run && model) {
     nodes = await Promise.all(
       nodeRuns.map(async (nodeRun): Promise<ApprovalNodeView> => {
-        const custom =
-          model.places.get(nodeRun.nodeKey)?.node.type === 'plugin';
+        const visited = model.places.get(nodeRun.nodeKey)?.node;
+        const custom = visited?.type === 'plugin';
+        const ended =
+          custom && visited.container && nodeRun.status === 'completed'
+            ? CONTAINER_ENDS.get(nodeRun.outcome)
+            : undefined;
         const plugin = nodeRun.ext?.missingAtEntry
           ? undefined
           : ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
@@ -174,6 +196,10 @@ export async function documentDetail(
             model.places.get(nodeRun.nodeKey)?.node,
             tasks,
           ),
+          id: String(nodeRun.id),
+          ...(nodeRun.ext?.containerRunId
+            ? { containerId: nodeRun.ext.containerRunId }
+            : {}),
           key: nodeRun.nodeKey,
           name: nodeName(model, nodeRun.nodeKey, viewer.locale),
           type: nodeRun.nodeType,
@@ -190,6 +216,7 @@ export async function documentDetail(
                 ? 'done'
                 : // Cancelled: the run ended while this step was in progress; it was not skipped.
                   'stopped',
+          ...(ended ? { ended } : {}),
           tasks: tasks.map((task) =>
             taskView(ctx, model, task, refs, viewer.locale),
           ),
@@ -199,6 +226,7 @@ export async function documentDetail(
     nodes.push(
       ...todo.map((step) => ({
         key: step.nodeKey,
+        ...(step.containerKey ? { containerKey: step.containerKey } : {}),
         ...(step.policy ? { policy: step.policy } : {}),
         ...(step.verdict ? { verdict: step.verdict } : {}),
         // The engine names a step in the default locale; the page shows it in the viewer's.
@@ -214,7 +242,7 @@ export async function documentDetail(
   }
 
   const access = model
-    ? ctx.access(model, status, identity, myOpen)
+    ? ctx.access(model, status, identity, selection, selected)
     : new Map<string, VisibleAccess>();
   const baseActions = await actions(
     ctx,
@@ -323,7 +351,7 @@ export async function documentDetail(
       ? await formPage(
           ctx,
           model,
-          pageNode(ctx, status, identity, myOpen, runTasks, viewer),
+          pageNode(ctx, status, identity, selection, runTasks, viewer),
           viewer.locale,
         )
       : { ui: null }),

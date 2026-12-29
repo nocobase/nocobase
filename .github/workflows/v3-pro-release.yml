@@ -282,6 +282,8 @@ jobs:
     if: needs.prepare.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      tag: ${{ steps.branch.outputs.name }}
     # actions and checks: read let it read the check legs' results and annotations of this run.
     permissions:
       contents: read
@@ -585,6 +587,20 @@ jobs:
           TABLE_JSON: ${{ steps.changed.outputs.rows }}
           CONTENT: 版本 **${{ steps.branch.outputs.batch }}** 已发布到私有 npm（${{ needs.prepare.outputs.channel == 'stable' && 'dist-tag `latest`，过渡期内 `beta` 也指向它' || 'dist-tag `beta` 和 `latest`' }}）。
         run: ./vendor/nocobase3/scripts/feishu-notify.sh
+
+  # The website lists Pro's changes under this Pro batch, in the card of the open-source release of the same batch if there is one. Best effort, like the open-source entry in v3-github-release.yml.
+  website-changelog:
+    name: Publish the Pro changelog to the website
+    needs: release
+    if: "!cancelled() && !inputs.dry_run && needs.release.result == 'success'"
+    uses: ./.github/workflows/v3-pro-website-changelog.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets:
+      NOCOBASE_APP_PRIVATE_KEY: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+      RELEASE_RESULT_FEISHU_WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+    permissions:
+      contents: read
 
   # Reports a failure of any job. It checks out only this repository's tooling, so it works however early the release failed.
   notify-failure:

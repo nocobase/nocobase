@@ -120,6 +120,7 @@ export class ViewContext {
     status: DocumentState,
     identity: Identity,
     myOpen: readonly TaskRow[],
+    selected?: TaskRow,
   ): Map<string, VisibleAccess> {
     const read: string[] = [];
     let write: string | undefined;
@@ -133,7 +134,11 @@ export class ViewContext {
     else if (identity.applicant && status === 'returned') write = 'resubmit';
     if (identity.applicant) read.push(...applicantColumns(model, status));
     for (const task of identity.tasks)
-      if (model.places.has(task.nodeKey)) read.push(task.nodeKey);
+      if (
+        (!selected || selected.nodeKey === task.nodeKey) &&
+        model.places.has(task.nodeKey)
+      )
+        read.push(task.nodeKey);
     if (identity.admin) read.push(...allColumns(model));
     return fieldAccess(model, read, write);
   }

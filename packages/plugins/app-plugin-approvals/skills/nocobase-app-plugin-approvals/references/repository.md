@@ -6,7 +6,7 @@ Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It valid
 
 In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows. Pro adds local `simulate`, `diff`, `status`, `pull` and `push` in development. Use [the deployment procedure](delivery.md) to verify the archive.
+Review changes and assignees before publishing. With `approvalFlows.flows/view` and `approvalFlows.flows/publish`, use **Use this version** or the confirmed remote commands `approvals versions enable` and `approvals settings update`. Direct edits to an enabled flow’s current version require publish in addition to the edit permission. Once used for submissions, a version stays frozen.
 
 ## Before you start
 
@@ -30,7 +30,7 @@ Run local commands below after `pnpm nocobase approvals` from the app root. Use 
 
 ## Minimum access
 
-Local commands use application database privileges. Restrict checkout access to trusted developers. For online access in Pro, grant `flows/view` for inspection, `flows/configure` for people and `flows/manage` to create, design, import and test approvals, write their code and choose which version to use. Reserve `flows/manage` for system administrators because imported code can access business data with system privileges. Agents may design and change code with it, but only humans choose **Use this version**, use the submission switch and import. A failed people or role lookup needs a review of the specific missing action, not blanket administrator access.
+Local commands use application database privileges. Restrict checkout access to trusted developers. Remote CLI discovery and execution use the caller’s permissions intersected with the credential’s grants. Check `/api/cli/manifest`. Give users and Agents only the actions they need under System settings. All flow actions require `flows/view`. Grant sensitive `flows/manage` for design, simulation, testing and importing candidates without code. Add high-risk `flows/code` for writing or importing hooks and custom pages. Hooks have system-level database access. Grant `flows/configure` for personnel, `flows/delete` for deletion and high-risk `flows/publish` for publication. On upgrade only existing roles with manage gain code and publish. Existing Agent and restricted API key grants stay unchanged.
 
 ## Rules
 

@@ -10,15 +10,20 @@
 //
 // The notes open with the release's section of the root CHANGELOG.md, which
 // scripts/changelog.mjs wrote into the release commit from the pull requests'
-// descriptions, followed by a table of the published packages, each linking to
-// its own CHANGELOG.md at the tagged commit.
+// descriptions, without the pull request links CHANGELOG.md keeps, followed by a
+// table of the published packages, each linking to its own CHANGELOG.md at the
+// tagged commit.
 //
 // Usage:
 //   node scripts/release-notes.mjs <aggregate-tag>            print the notes
 //   node scripts/release-notes.mjs <aggregate-tag> --packages print `name@version` per line
 import { execFileSync } from 'node:child_process';
 
-import { extractReleaseSection, parseTag } from './changelog.mjs';
+import {
+  extractReleaseSection,
+  parseTag,
+  stripPullRequestLinks,
+} from './changelog.mjs';
 
 function git(args) {
   return execFileSync('git', args, {
@@ -146,11 +151,11 @@ export function findReleaseSection(changelog, tag) {
   );
 }
 
-// The release's section of the root CHANGELOG.md, followed by a heading for the package table. A release cut before
+// The release's section of the root CHANGELOG.md without its pull request links, followed by a heading for the package table. A release cut before
 // the changelog existed, or one whose changelog step failed, has no section and renders the table alone.
 export function renderChangelogLines(changelog, tag) {
   const section = findReleaseSection(changelog, tag);
-  return section ? [section, '', '## Packages', ''] : [];
+  return section ? [stripPullRequestLinks(section), '', '## Packages', ''] : [];
 }
 
 export function renderReleaseNotes(tag) {

@@ -77,7 +77,10 @@ const ProviderInspectionSchema = z.object({
   deletable: z.boolean(),
   readonlyFields: z.array(z.string()),
   pendingRestart: z.boolean(),
-  endpoint: z.string().optional(),
+  endpoint: z
+    .string()
+    .describe('Provider origin without credentials, path, query or fragment.')
+    .optional(),
   prefix: z.string().optional(),
   enabled: z.boolean().optional(),
   hasSecret: z.boolean(),
@@ -239,7 +242,9 @@ export const settingsRoutes: AppApiRouteContribution<AppPluginApplication> =
         providers: providers.inspect().map((inspection) => {
           const raw = rawProviders[inspection.name] ?? {};
           const endpoint =
-            typeof raw.endpoint === 'string' ? raw.endpoint : undefined;
+            typeof raw.endpoint === 'string'
+              ? URL.parse(raw.endpoint)?.origin
+              : undefined;
           const prefix =
             typeof raw.prefix === 'string' ? raw.prefix : undefined;
           const enabled =

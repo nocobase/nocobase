@@ -28,7 +28,11 @@ import { approvalViewsToken } from '@nocobase/app-plugin-approvals/server/tokens
 const approvalFlowsDownloadAttachment: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const router = approvalRouter();
     router.get(

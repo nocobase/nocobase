@@ -263,7 +263,7 @@ function CommunityVersionViewer({
     overview.otherVersions.some((item) => item.referenced);
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
-    access.manageFlows && (!version.current || !overview.enabled);
+    access.publish && (!version.current || !overview.enabled);
 
   return (
     <div className='flex min-h-full flex-col gap-3 p-4 md:p-6'>
@@ -344,7 +344,7 @@ function CommunityVersionViewer({
                   <DropdownMenuCheckboxItem
                     switchIndicator
                     checked={overview.enabled}
-                    disabled={!access.manageFlows || flowSwitch.busy}
+                    disabled={!access.publish || flowSwitch.busy}
                     onCheckedChange={(checked) =>
                       void flowSwitch.change(checked)
                     }

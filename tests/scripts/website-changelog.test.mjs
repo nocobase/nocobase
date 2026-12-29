@@ -317,7 +317,7 @@ test('the GitHub Release workflow publishes the entry to website-v3 as a best-ef
   }
 });
 
-test('drops the author credits older sections carry after each pull request link', () => {
+test('drops the pull request links and the author credits older sections carry after them', () => {
   const pr = (number) =>
     `([#${number}](https://github.com/nocobase/nocobase/pull/${number}))`;
   assert.equal(
@@ -359,9 +359,9 @@ test('drops the author credits older sections carry after each pull request link
       tag,
     ),
     {
-      en: `- **[Agents]** Quota ${pr(11483)}`,
-      'zh-CN': `- **[Agents]** 额度 ${pr(11483)}`,
-      'ja-JP': `- **[Agents]** クォータ ${pr(11483)}`,
+      en: '- **[Agents]** Quota',
+      'zh-CN': '- **[Agents]** 额度',
+      'ja-JP': '- **[Agents]** クォータ',
     },
   );
 });

@@ -115,6 +115,12 @@ function: Runtime configuration and local CLI commands
     "expected": "For channels with custom names such as ops.cn, `nocobase config get notification --json` masks webhook URLs, signing secrets, mail passwords and API keys. `nocobase config store export` seals those values or lists them as omitted when keys are unavailable."
   },
   {
+    "key": "configuration-api.example-provider-origin",
+    "permission": true,
+    "title": "A reader checks the service address of a named HTTP provider in the configuration example",
+    "expected": "With the configuration example enabled, both a read-only user and a manager see only the scheme, host and port in GET /api/example/settings. The username, password and query token stay private, and saving basic settings leaves the configured provider URL intact."
+  },
+  {
     "key": "configuration-api.permissions",
     "permission": true,
     "title": "A caller checks whether the former configuration endpoints are still available",

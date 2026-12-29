@@ -39,6 +39,7 @@ import { describe, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { registerApprovalAction } from '../../server/index.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
+import type { NodeResult } from '../../server/node-types.js';
 import { createApprovalNotifier } from '../../server/notifications/index.js';
 import {
   notificationServiceToken,
@@ -1553,23 +1554,11 @@ test('documents.manage: an approval manager terminates and takes administrator a
   });
   expect((await terminate(manager.session)).status).toBe(400);
 
-  // An agent the manager gave the permission terminates another one, and an agent an extension bounds a third: the
-  // history tells them from the person.
   const other = await start();
-  const third = await start();
-  app.container.resolve(approvalExtensionsToken).requestScope = async (auth) =>
-    (auth as { credential?: { id: string } } | undefined)?.credential?.id ===
-    'extension'
-      ? new Set([
-          'approvalFlows.documents/view',
-          'approvalFlows.documents/manage',
-        ])
-      : undefined;
   const given: Record<string, readonly string[]> = {
     'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
     'run-view': ['approvalFlows.documents/view'],
     'run-manage': ['approvalFlows.documents/manage'],
-    extension: [],
   };
   const release = app.container
     .resolve(authenticationToken)
@@ -1585,10 +1574,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
         : undefined,
     );
   try {
-    for (const [id, agent] of [
-      [other.id, 'run-1'],
-      [third.id, 'extension'],
-    ]) {
+    for (const [id, agent] of [[other.id, 'run-1']]) {
       const init = request({ requestId: requestId(), reason: 'Out of date' });
       await data(
         await testApp.request(`/approvalFlows/documents/${id}/terminate`, {
@@ -1613,7 +1599,6 @@ test('documents.manage: an approval manager terminates and takes administrator a
   for (const [id, viaAgent] of [
     [document.id, false],
     [other.id, true],
-    [third.id, true],
   ] as const) {
     const events = await data<{ id: string; action: string }[]>(
       await get(manager.session, `/approvalFlows/documents/${id}/events`),
@@ -1919,7 +1904,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(13);
+  expect(commands).toHaveLength(15);
   expect(
     commands
       .filter(({ confirm }) => confirm)
@@ -1928,7 +1913,9 @@ test('every approval center route is declared in the API document', async ({
   ).toEqual([
     'approvals:delete',
     'approvals:documents:terminate',
+    'approvals:settings:update',
     'approvals:versions:delete',
+    'approvals:versions:enable',
   ]);
   expect(
     commands.find(({ id }) => id === 'approvals:versions:env:set'),
@@ -1946,7 +1933,9 @@ test('every approval center route is declared in the API document', async ({
       "approvals:get": "approvalFlows.flows/view",
       "approvals:list": "approvalFlows.flows/view",
       "approvals:people:list": undefined,
+      "approvals:settings:update": "approvalFlows.flows/publish",
       "approvals:versions:delete": "approvalFlows.flows/delete",
+      "approvals:versions:enable": "approvalFlows.flows/publish",
       "approvals:versions:env:set": "approvalFlows.flows/configure",
       "approvals:versions:get": "approvalFlows.flows/view",
       "approvals:versions:list": "approvalFlows.flows/view",
@@ -1961,7 +1950,7 @@ test('every approval center route is declared in the API document', async ({
   ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
-    /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,
+    /flows\/(create|design)|documents\/handover|approvalFlows\.delegations/,
   );
   const ids = JSON.stringify(document);
   for (const id of [
@@ -3957,4 +3946,374 @@ test('the users service resolves both single and combined assignments on the tra
       await engine.kernel.resolveAssignees(tx, model, combined, {}, staff.id),
     ).toEqual([staff.id]);
   });
+});
+
+test('container visits own their work, task permissions, returns and cancellation', async ({
+  app,
+  testApp,
+}) => {
+  const runtime = app.container.resolve(approvalExtensionsToken);
+  const left: unknown[] = [];
+  let settled: NodeResult = { kind: 'reject' };
+  const leave = vi.fn(async ({ container, nodeRun }, reason) => {
+    left.push([
+      reason,
+      nodeRun.nodeKey,
+      (await container!.children()).map((row: any) => [
+        row.nodeKey,
+        row.status,
+      ]),
+    ]);
+  });
+  runtime.nodeTypes.set('group', {
+    type: 'group',
+    schema: {
+      type: 'object',
+      properties: {
+        branches: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              node: { $ref: '#/$defs/approve' },
+              when: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    outcomes: ['finished', 'rejected', 'skipped'],
+    publishResults: true,
+    resultFields: () => ({ size: 'number' }),
+    async preview(_, { matchedKeys }) {
+      const size = matchedKeys!.length;
+      return {
+        outcome: size ? 'finished' : 'skipped',
+        values: { size },
+        description: matchedKeys!.join(',') || 'none',
+      };
+    },
+    compile: () => null,
+    leave,
+    async enter({ container }) {
+      const keys = await container!.matched();
+      await container!.enterChildren(keys, { keys: [...keys] });
+      return (await container!.children()).some(
+        (row) => row.status === 'active',
+      )
+        ? { kind: 'wait' }
+        : {
+            kind: 'complete',
+            outcome: keys.length ? 'finished' : 'skipped',
+            values: { size: keys.length },
+          };
+    },
+    container: {
+      returnable: (row) => row.outcome === 'finished',
+      async onChildSettle({ container, nodeRun }, child) {
+        expect(nodeRun.ext?.['keys']).toContain(child.nodeKey);
+        if (child.outcome === 'rejected') return settled;
+        const children = await container!.children();
+        return children.some((row) => row.status === 'active')
+          ? { kind: 'wait' }
+          : {
+              kind: 'complete',
+              outcome: 'finished',
+              values: { size: children.length },
+            };
+      },
+    },
+  });
+  for (const target of ['document', 'task'] as const)
+    registerApprovalAction(app, {
+      key: 'group.' + target,
+      nodes: ['approve'],
+      label: { 'en-US': 'Review' },
+      target,
+      roles: ['assignee'],
+      statuses: ['running'],
+      bumpRevision: false,
+      schema: z.object({}),
+      execute: () => ({ data: {} }),
+    });
+  const work = (key: string) => ({
+    ...leaveFlow.nodes[0],
+    key,
+    actions: {
+      return: ['visited', 'applicant'],
+      extensions: { 'group.task': true, 'group.document': true },
+    },
+  });
+  const { staff, lead, stamp, admin } = await setUp(app, testApp, {
+    'flow.json': {
+      ...leaveFlow,
+      nodes: [
+        work('before'),
+        {
+          key: 'group',
+          type: 'group',
+          config: {
+            branches: [
+              { node: work('lead'), when: 'values.days > 0' },
+              { node: work('other'), when: 'values.days > 1' },
+            ],
+          },
+        },
+        {
+          key: 'choice',
+          type: 'branch',
+          branches: [
+            {
+              key: 'seen',
+              when: '(steps.other.outcome == "approved" and steps.group.values.size == 2) or (steps.group.outcome == "skipped" and steps.group.values.size == 0)',
+              nodes: [work('after')],
+            },
+            { key: 'fallback', else: true, nodes: [] },
+          ],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: {
+          start: 'req',
+          resubmit: 'edit',
+          before: 'read',
+          after: 'read',
+          other: 'read',
+          lead: 'read',
+        },
+        days: { start: 'edit', lead: 'edit', after: 'edit' },
+        decision: { lead: 'edit' },
+        secret: { other: 'edit' },
+      },
+    },
+  });
+  const start = async (days = 2) =>
+    data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          submit: true,
+          values: { reason: 'Trip', days },
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+  const path = (id: string) => '/approvalFlows/documents/' + id;
+  const view = async (id: string, taskId?: string) =>
+    data(
+      await get(lead.session, path(id) + (taskId ? '?taskId=' + taskId : '')),
+    );
+  const act = (doc: any, index = 0, action = 'approve', extra = {}) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + doc.myTasks[index].id + '/' + action,
+      request({
+        revision: doc.run.revision,
+        requestId: requestId(),
+        comment: 'Review',
+        ...extra,
+      }),
+    );
+  const open = async (days?: number) => {
+    const { id } = await start(days);
+    await data(await act(await view(id)));
+    return view(id);
+  };
+  const preview = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/previewPath',
+      request({ values: { days: 2 } }),
+    ),
+  );
+  expect(preview.map((s: any) => [s.nodeKey, s.containerKey])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+    ['lead', 'group'],
+    ['other', 'group'],
+    ['after', undefined],
+  ]);
+  for (const [values, matched, last, skipped] of [
+    [{ days: 0 }, 'none', 'after', 2],
+    [{ days: 1 }, 'lead', 'lead', 1],
+    [{}, 'lead,other', 'after', undefined],
+  ] as const) {
+    const steps = await data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/previewPath',
+        request({ values }),
+      ),
+    );
+    expect(steps[1].description).toBe(matched);
+    expect(steps.at(-1).nodeKey).toBe(last);
+    expect(steps[1].skippedChildren).toBe(skipped);
+  }
+  // A result that ends the round there stops the path at the container, which then counts as one step.
+  const engine = app.container.resolve(approvalEngineToken);
+  const cut = await engine.previewPath(
+    await engine.startable('leave', staff.id),
+    { days: 1 },
+    staff.id,
+    undefined,
+    [],
+    false,
+    new Map([['group', { kind: 'reject' }]]),
+  );
+  expect(cut.map((s) => [s.nodeKey, s.skippedChildren])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+  ]);
+  const ahead = await view((await start()).id);
+  expect(
+    ahead.run.nodes.map((n: any) => [n.key, n.status, n.containerKey]),
+  ).toEqual([
+    ['before', 'active', undefined],
+    ['group', 'todo', undefined],
+    ['lead', 'todo', 'group'],
+    ['other', 'todo', 'group'],
+    ['after', 'todo', undefined],
+  ]);
+  const doc = await open();
+  expect(doc.run.currentNodeKey).toBe('group');
+  expect(doc.myTasks).toHaveLength(2);
+  expect(doc.actions.extensions).toHaveLength(3);
+  const waiting = (
+    await data(await get(lead.session, '/approvalFlows/tasks?box=pending'))
+  ).filter((item: any) => item.document.id === doc.id);
+  expect(
+    waiting.map((item: any) => [item.task.nodeKey, item.containerKey]).sort(),
+  ).toEqual([
+    ['lead', 'group'],
+    ['other', 'group'],
+  ]);
+  expect((await view(doc.id, '99999999')).fields).toEqual(doc.fields);
+  for (const task of doc.myTasks) {
+    expect(task.returnTargets.map((t: any) => t.target)).toEqual([
+      'applicant',
+      'before',
+    ]);
+    const selected = await view(doc.id, task.id);
+    expect(selected.fields.map((f: any) => f.name)).toContain(
+      task.nodeKey === 'lead' ? 'decision' : 'secret',
+    );
+    expect(selected.fields.map((f: any) => f.name)).not.toContain(
+      task.nodeKey === 'lead' ? 'secret' : 'decision',
+    );
+  }
+  expect(doc.run.nodes.slice(2, 4)).toMatchObject([
+    { containerId: doc.run.nodes[1].id },
+    { containerId: doc.run.nodes[1].id },
+  ]);
+  const responses = await Promise.all([act(doc), act(doc, 1)]);
+  expect(responses.filter((r) => r.ok)).toHaveLength(1);
+  expect(await responses.find((r) => !r.ok)!.json()).toMatchObject({
+    error: { reason: 'DOCUMENT_CHANGED' },
+  });
+  const pending = await view(doc.id);
+  expect(pending.myTasks).toHaveLength(1);
+  expect(pending.actions.extensions).toHaveLength(2);
+  await data(await act(pending));
+  const next = await view(doc.id);
+  expect(next.myTasks[0].returnTargets.map((t: any) => t.target)).toEqual([
+    'applicant',
+    'group',
+    'before',
+  ]);
+  await data(
+    await act(next, 0, 'return', { target: 'group', values: { days: 1 } }),
+  );
+  const again = await view(doc.id);
+  expect(again.myTasks.map((t: any) => t.nodeKey)).toEqual(['lead']);
+  await data(await act(again));
+  const approved = await view(doc.id);
+  expect(approved.status).toBe('approved');
+  expect(approved.run.nodes.filter((n: any) => n.ended)).toEqual([]);
+  // What follows an open container comes from the steps it entered, not from the values as they are now.
+  const changed = await open();
+  await data(
+    await act(
+      changed,
+      changed.myTasks.findIndex((t: any) => t.nodeKey === 'lead'),
+      'approve',
+      { values: { days: 1 } },
+    ),
+  );
+  expect(
+    (await view(changed.id)).run.nodes.map((n: any) => [n.key, n.status]),
+  ).toEqual([
+    ['before', 'done'],
+    ['group', 'active'],
+    ['lead', 'done'],
+    ['other', 'active'],
+    ['after', 'todo'],
+  ]);
+  const skipped = await open(0);
+  expect(skipped.run.nodes.map((n: any) => [n.key, n.status, n.ended])).toEqual(
+    [
+      ['before', 'done', undefined],
+      ['group', 'done', 'skipped'],
+      ['choice', 'done', undefined],
+      ['after', 'active', undefined],
+    ],
+  );
+  const prior = await open();
+  await data(await act(prior, 0, 'return', { target: 'before' }));
+  expect((await view(prior.id)).run.currentNodeKey).toBe('before');
+  const back = await open();
+  await data(await act(back, 1, 'return', { target: 'applicant' }));
+  expect((await view(back.id)).status).toBe('returned');
+  const rejected = await open();
+  await data(await act(rejected, 0, 'reject'));
+  const ended = await view(rejected.id);
+  expect(ended.status).toBe('rejected');
+  expect(ended.run.nodes.map((n: any) => [n.key, n.ended])).toEqual([
+    ['before', undefined],
+    ['group', 'rejected'],
+    ['lead', undefined],
+    ['other', undefined],
+  ]);
+  settled = { kind: 'return' };
+  const sentBack = await open();
+  await data(await act(sentBack, 0, 'reject'));
+  const revising = await view(sentBack.id);
+  expect(revising.status).toBe('returned');
+  expect(revising.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'returned',
+  });
+  settled = { kind: 'complete', outcome: 'rejected' };
+  const goesOn = await open();
+  await data(await act(goesOn, 0, 'reject'));
+  const passed = await view(goesOn.id);
+  expect(passed.status).toBe('approved');
+  expect(passed.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'rejected',
+  });
+  const stopped = await open();
+  await data(
+    await admin.fetch(
+      path(stopped.id) + '/terminate',
+      request({ requestId: requestId(), reason: 'Stop' }),
+    ),
+  );
+  expect(
+    (await view(stopped.id)).run.nodes.slice(1).map((n: any) => n.status),
+  ).toEqual(['stopped', 'stopped', 'stopped']);
+  // Returned to an earlier step, returned to the applicant, terminated: each finds its child steps closed.
+  const closed = [
+    'cancelled',
+    'group',
+    [
+      ['lead', 'cancelled'],
+      ['other', 'cancelled'],
+    ],
+  ];
+  expect(left.filter(([reason]: any) => reason === 'cancelled')).toEqual([
+    closed,
+    closed,
+    closed,
+  ]);
 });

@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url';
 
-import { createMigrator, type MigrationSource, type Row } from '@nocobase/db';
-import { createDatabaseTest } from '@nocobase/app-testing/server';
+import {
+  createMigrator,
+  type DatabaseConnection,
+  type MigrationSource,
+  type Row,
+} from '@nocobase/db';
+import {
+  createDatabaseTest,
+  describeMigration,
+} from '@nocobase/app-testing/server';
 import { describe, expect } from 'vitest';
 
 import baseMigration from '../database/migrations/202608190001_create_notification_tables.js';
@@ -163,4 +171,47 @@ function currentDispatch(id: string): DispatchRow {
     idempotencyKey: 'notification-dialect-business-key',
     requestFingerprint: 'v1:notification-dialect-fingerprint',
   };
+}
+
+describeMigration(instantMigration.name, {
+  sources,
+  before: async ({ connection }) => {
+    await connection.repository('notificationDeliveries').createOne({
+      values: {
+        id: 'legacy',
+        notificationId: 'notice',
+        channel: 'email',
+        recipientSnapshot: {},
+        messageSnapshot: {},
+        providerName: 'primary',
+        providerType: 'smtp',
+        status: 'pending',
+        createdAt: '2026-09-12T12:00:00.123',
+        updatedAt: '2026-09-12T12:00:00.123',
+        nextRunAt: '2026-09-12T13:00:00.456',
+      },
+    });
+  },
+  up: async ({ connection }) => checkIndexedTimes(connection, 'Z'),
+  down: async ({ connection }) => checkIndexedTimes(connection, ''),
+});
+
+async function checkIndexedTimes(
+  connection: DatabaseConnection,
+  suffix: '' | 'Z',
+) {
+  const table = 'notificationDeliveries';
+  expect((await connection.collections.get(table))?.indexes).toContainEqual(
+    expect.objectContaining({
+      name: 'notification_deliveries_ready_idx',
+      fields: ['status', 'nextRunAt', 'createdAt'],
+      db: expect.objectContaining({ unique: false }),
+    }),
+  );
+  await expect(
+    connection.repository(table).findOne({ filter: { id: 'legacy' } }),
+  ).resolves.toMatchObject({
+    createdAt: '2026-09-12T12:00:00.123' + suffix,
+    nextRunAt: '2026-09-12T13:00:00.456' + suffix,
+  });
 }

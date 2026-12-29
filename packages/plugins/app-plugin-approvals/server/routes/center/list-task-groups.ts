@@ -23,7 +23,11 @@ import {
 const approvalFlowsListTaskGroups: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const { TaskGroupsSchema } = centerSchemas(app);
     const router = approvalRouter();

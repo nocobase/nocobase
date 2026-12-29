@@ -185,8 +185,8 @@ overrides:
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
   # GHSA-c8x8-7fp4-3x9w; remove when Tiptap / ProseMirror requires prosemirror-view >= 1.42.3.
   'prosemirror-view@>=1.0.0 <1.42.3': ^1.42.3
-  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.37.
-  'systeminformation@>=5.0.0 <5.33.37': 5.33.37
+  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q, GHSA-vjgw-gvh6-7w9h. Remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.44.
+  'systeminformation@>=5.0.0 <5.33.44': ^5.33.44
   # Keep transitive Zod 4 consumers patched including the MCP SDK.
   'zod@^4.0.0': 'catalog:'
   # Ollama declares a provider-utils range; constrain workspace builds to the same release set.
@@ -229,6 +229,7 @@ ignoredOptionalDependencies:
 strictDepBuilds: false
 
 minimumReleaseAgeExclude:
+  - systeminformation@5.33.44
   - '@publint/pack@0.1.7'
   - publint@0.3.24
   - eslint-plugin-react-refresh@0.5.6

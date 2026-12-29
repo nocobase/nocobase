@@ -103,6 +103,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     next: 'Suivant',
     page: 'Page {{page}} sur {{pages}}',
     read: 'Lu',
+    step: 'Étape',
     applicant: 'Demandeur',
     number: 'Numéro',
     submitted: 'Soumise le',
@@ -507,7 +508,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Il manque des personnes chargées. Désignez-les avant d’utiliser cette version.',
     CODE_NOT_ALLOWED:
-      'Modifier le code de l’interface nécessite l’autorisation « Gérer les circuits d’approbation ».',
+      'Modifier le code de l’interface nécessite l’autorisation « Modifier le code d’approbation ».',
     VERSION_NOT_PENDING:
       'Cette version a déjà été traitée. Actualisez la page pour voir son état actuel.',
     APPROVAL_DISABLED: 'Ce circuit d’approbation est désactivé.',

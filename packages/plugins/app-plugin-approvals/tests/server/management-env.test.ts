@@ -56,7 +56,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
           grants: [
             {
               resource: { type: 'approvalFlows', id: 'approvalFlows.flows' },
-              actions: ['view', 'configure', 'manage'].map((action) => ({
+              actions: ['view', 'configure', 'publish'].map((action) => ({
                 action,
               })),
             },

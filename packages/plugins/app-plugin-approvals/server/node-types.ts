@@ -44,11 +44,26 @@ export interface ApprovalNodeContext<T> {
   initiatorId: string;
   values: Readonly<JsonObject>;
   compiled: T;
+  container?: {
+    /** Evaluate against this visit. Unresolved conditions are included and recorded. */
+    matched(): Promise<readonly string[]>;
+    /** Snapshot ext and enter each work step. Inspect children() for immediate outcomes. */
+    enterChildren(keys: readonly string[], ext?: JsonObject): Promise<void>;
+    children(): Promise<readonly NodeRunRow[]>;
+  };
 }
 export interface ApprovalNodeType<C = unknown, T = unknown> {
   type: string;
   schema: JsonSchema;
   outcomes: readonly string[];
+  container?: {
+    /** Called for work settled after entry. A non-wait result cancels unfinished children. */
+    onChildSettle(
+      context: ApprovalNodeContext<T>,
+      child: NodeRunRow,
+    ): Promise<NodeResult>;
+    returnable?(run: NodeRunRow): boolean;
+  };
   /** Opt in only for results safe for every document viewer. */
   publishResults?: boolean;
   resultFields?(
@@ -85,7 +100,12 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   ): Promise<void>;
   preview?(
     compiled: T,
-    context: { initiatorId: string; record: Readonly<Record<string, unknown>> },
+    context: {
+      initiatorId: string;
+      record: Readonly<Record<string, unknown>>;
+      /** Container children in entry order, including an empty list when none match. Omitted for other steps. */
+      matchedKeys?: readonly string[];
+    },
   ): Promise<{ outcome?: string; values?: JsonObject; description?: string }>;
   /** What the viewer may see of one visit of the step: `pluginView` of the node and of the events of that visit. */
   view?(run: NodeRunRow, viewer: Viewer): Promise<unknown>;

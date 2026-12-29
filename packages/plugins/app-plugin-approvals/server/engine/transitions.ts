@@ -125,21 +125,12 @@ export class Transitions {
       const runHooks =
         !(transition === 'terminate' && end?.skipHooks) &&
         this.ctx.hooks.hooksEnabled(op.model);
-      const previousKey = op.run.currentNodeKey;
-      const activeNode = previousKey && op.model.places.get(previousKey)?.node;
-      const active =
-        runHooks &&
-        activeNode &&
-        (activeNode.type === 'approve' || activeNode.type === 'handle')
-          ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findOne({
-              filter: {
-                runId: op.run.id,
-                nodeKey: activeNode.key,
-                status: 'active',
-              },
-            })
-          : undefined;
-
+      const rows = runHooks
+        ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+            filter: { runId: op.run.id, status: 'active' },
+            sort: (s) => s.field('id').asc(),
+          })
+        : [];
       await this.firing(String(op.run.documentId), op, () =>
         op.tx.fire(
           lifecycleDefinitionName(),
@@ -158,12 +149,19 @@ export class Transitions {
           op.db,
           String(op.run.documentId),
         );
-        if (
-          active &&
-          activeNode &&
-          (activeNode.type === 'approve' || activeNode.type === 'handle')
-        )
-          await this.ctx.hooks.afterLeave(op, activeNode, active, 'cancelled');
+        for (const active of rows) {
+          const activeNode = op.model.places.get(active.nodeKey)?.node;
+          if (
+            activeNode &&
+            (activeNode.type === 'approve' || activeNode.type === 'handle')
+          )
+            await this.ctx.hooks.afterLeave(
+              op,
+              activeNode,
+              active,
+              'cancelled',
+            );
+        }
         if (end) await this.ctx.hooks.endHooks(op, end.status, end.reason);
       }
       if (end)

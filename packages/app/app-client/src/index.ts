@@ -106,6 +106,7 @@ export {
   type AppClientRenderConfig,
 } from './config.js';
 export type {
+  AppProductEdition,
   ClientAppConfig,
   ClientConfigPath,
   ClientConfigValue,
@@ -286,6 +287,11 @@ export {
   type ListPlaceholderDensity,
   type ListPlaceholderOptions,
 } from './list-placeholder.js';
+export {
+  useFirstLoadFailure,
+  type FirstLoadFailure,
+  type FirstLoadQuery,
+} from './first-load-failure.js';
 
 export {
   SubmissionController,

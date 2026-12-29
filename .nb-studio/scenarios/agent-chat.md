@@ -19,7 +19,8 @@ function: Agent conversations
   {
     "key": "agent-chat.pick-chat-agent",
     "title": "A user starts a chat with a Chat Agent they choose",
-    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, the reply in the new conversation comes from the chosen agent's provider and model, and the conversation's agent tag, the reply's author and the conversation details all show the agent's name."
+    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, the reply in the new conversation comes from the chosen agent's provider and model, and the conversation's agent tag, the reply's author and the conversation details all show the agent's name.",
+    "permission": true
   },
   {
     "key": "agent-chat.chat-agent-gone",
@@ -44,7 +45,8 @@ function: Agent conversations
   {
     "key": "agent-chat.default-agent",
     "title": "A user chooses their default chat agent",
-    "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent."
+    "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent.",
+    "permission": true
   },
   {
     "key": "agent-chat.open",

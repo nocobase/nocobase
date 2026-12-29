@@ -102,6 +102,7 @@ const centerIdID: LocaleResource<typeof center> = {
     next: 'Berikutnya',
     page: 'Halaman {{page}} dari {{pages}}',
     read: 'Sudah dibaca',
+    step: 'Langkah',
     applicant: 'Pemohon',
     number: 'Nomor',
     submitted: 'Dikirim',
@@ -498,7 +499,7 @@ const centerIdID: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Penanggung jawab yang diperlukan belum ada. Tetapkan sebelum menggunakan versi ini.',
     CODE_NOT_ALLOWED:
-      'Mengedit kode antarmuka memerlukan izin “Kelola alur persetujuan”.',
+      'Mengedit kode antarmuka memerlukan izin “Edit kode persetujuan”.',
     VERSION_NOT_PENDING:
       'Versi ini sudah diproses. Muat ulang untuk melihat status terbaru.',
     APPROVAL_DISABLED: 'Alur persetujuan ini dinonaktifkan.',

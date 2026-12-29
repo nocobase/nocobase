@@ -1,20 +1,32 @@
+import type { AppProductEdition } from '@nocobase/app-client';
 import {
   defineClientPlugin,
   type AppClientPluginFactory,
 } from '@nocobase/app-client/plugins';
 
 import locales from './locales/index.js';
-import routes from './routes.js';
+import { createFoundationRoutes } from './routes.js';
+
+export interface FoundationClientPluginOptions {
+  /**
+   * The NocoBase product edition this application runs as. When omitted, it is read from `public.app.edition`
+   * published by the server from `package.json`. Only Community (`ce`) registers System settings › Edition and
+   * support.
+   */
+  readonly edition?: AppProductEdition;
+}
 
 /**
- * The plugins page under System settings › System, and redirects from the earlier App Foundation pages. Takes no
- * options; an application replaces the page with an entry in its `routeComponentOverrides` list for the route id
- * `@nocobase/app-plugin-foundation:plugins`, such as `{ routeId, componentLoader: () => import('./pages/plugins.js') }`.
+ * The plugins page under System settings › System, redirects from the earlier App Foundation pages, and — in
+ * Community applications — Edition and support. An application replaces a page with an entry in its
+ * `routeComponentOverrides` list, such as `@nocobase/app-plugin-foundation:plugins` or
+ * `@nocobase/app-plugin-foundation:edition`.
  */
-const foundation: AppClientPluginFactory = defineClientPlugin({
-  packageName: '@nocobase/app-plugin-foundation',
-  locales,
-  routes: [routes],
-});
+const foundation: AppClientPluginFactory<FoundationClientPluginOptions> =
+  defineClientPlugin<FoundationClientPluginOptions>({
+    packageName: '@nocobase/app-plugin-foundation',
+    locales,
+    routes: (options) => [createFoundationRoutes(options)],
+  });
 
 export default foundation;

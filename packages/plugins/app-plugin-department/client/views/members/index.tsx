@@ -47,6 +47,7 @@ import {
 import { Switch } from '../../components/ui/switch.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
+import { useDirectorySearch } from '../../hooks/use-directory-search.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import {
   useLocatedPerson,
@@ -223,10 +224,18 @@ export function MembersView(): ReactElement {
     membersKey,
     { enabled: access.read, revision },
   );
+  const results = useDirectorySearch(list.query, {
+    enabled: access.read,
+    revision,
+  });
+  // The members can arrive before the tree, while the page still shows its placeholder instead of the list, and before
+  // the search results, which push the list down on a phone.
+  const settled =
+    (knownTree || tree.failure) &&
+    (!list.query || results.data || results.failure);
   const listRef = useRowHighlight(
     useLocatedPerson(highlight, list.person),
-    // The members can arrive before the tree, while the page still shows its placeholder instead of the list.
-    knownTree || tree.failure ? members.data : undefined,
+    settled ? members.data : undefined,
   );
   const table = useTableUrlState({
     ...TABLE_URL,
@@ -235,13 +244,12 @@ export function MembersView(): ReactElement {
   });
   const reloadTree = tree.reload;
   const reloadMembers = members.reload;
-  // The search results are read where they show, so a reload reaches them as another revision.
-  const [reloads, setReloads] = useState(0);
+  const reloadResults = results.reload;
   const reload = useCallback(() => {
     reloadTree();
     reloadMembers();
-    setReloads((count) => count + 1);
-  }, [reloadTree, reloadMembers]);
+    reloadResults();
+  }, [reloadTree, reloadMembers, reloadResults]);
   // Members can be added once a list of them has been read; a later one that loads or fails keeps the button.
   const [membersRead, setMembersRead] = useState(false);
   if (members.data && !membersRead) setMembersRead(true);
@@ -549,8 +557,7 @@ export function MembersView(): ReactElement {
   const searchResults = (
     <DirectorySearchResults
       text={search.text}
-      query={list.query}
-      revision={`${revision ?? ''}#${reloads}`}
+      search={results}
       selection={selection}
       selectedPerson={
         found && {
