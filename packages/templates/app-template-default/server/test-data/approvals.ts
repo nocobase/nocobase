@@ -22,7 +22,6 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
         boundary: 'personal',
       });
     version(data, key, id);
-    if (mode === 'perf') documents(data, key, id);
 
     data.add(
       'approval_flow_documents',
@@ -38,6 +37,7 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
       },
       { id, key, applicantId },
     );
+    if (mode === 'perf') documents(data, key, id);
     if (mode === 'quality') {
       const fileId = '00000000-0000-4000-8000-000000000146';
       data.values.fileId = fileId;
@@ -58,7 +58,10 @@ function version(data: Fixtures, key: string, id: number) {
   const files: Record<string, string> = {
     'approval.json': JSON.stringify({ name: 'Request', title: '{{title}}' }),
     'model.json': JSON.stringify({
-      fields: [{ name: 'title', type: 'string' }],
+      fields: [
+        { name: 'title', type: 'string' },
+        { name: 'owner', type: 'belongsTo', target: 'users' },
+      ],
     }),
     'flow.json': JSON.stringify({
       start: {
@@ -77,7 +80,10 @@ function version(data: Fixtures, key: string, id: number) {
       ],
     }),
     'permissions.json': JSON.stringify({
-      fields: { title: { start: 'edit', review: 'read', copy: 'read' } },
+      fields: {
+        owner: { start: 'edit', review: 'read', copy: 'read' },
+        title: { start: 'edit', review: 'read', copy: 'read' },
+      },
     }),
   };
   const hash = createHash('sha256');
@@ -115,6 +121,9 @@ function version(data: Fixtures, key: string, id: number) {
     versionNo: 1,
     tab: 'flow',
   });
+  data.samples['GET /api/approvalFlows/{key}/relationOptions'] = {
+    parameters: { key, field: 'owner' },
+  };
   for (const suffix of [
     'startForm',
     'overview',

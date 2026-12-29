@@ -2241,6 +2241,7 @@ describe('isolated application test data', () => {
         prefix + '/fields',
         prefix + '/versions/1',
         prefix + '/startForm',
+        prefix + '/relationOptions?field=owner',
         'approvalFlows/documents/' + v.documentId,
       );
     if (v.fileId)
@@ -2286,9 +2287,12 @@ describe('isolated application test data', () => {
         route.startsWith('approvalFlows/tasks?') ||
         route.startsWith('mail/messages?')
       ) {
-        expect(await response.json(), route).toHaveProperty('data.0');
+        expect(await response.json()).toHaveProperty('data.0');
       }
-      expect.soft(response.status, route).toBe(200);
+      expect({ route, status: response.status }).toEqual({
+        route,
+        status: 200,
+      });
     }
   }
   function checkRoutes(

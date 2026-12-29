@@ -132,9 +132,13 @@ export default class TestDataProvider extends ServiceProvider<Application> {
     for (const [key, bytes] of data.files) {
       const file = this.app.paths.storage(key);
       const dir = dirname(file);
-      mkdirSync(dir, { recursive: true });
-      if (realpathSync(dir) !== dir)
-        throw new Error('Test files require local storage');
+      let parent = this.app.paths.storage();
+      for (const part of dirname(key).split('/')) {
+        parent = join(parent, part);
+        mkdirSync(parent, { recursive: true });
+        if (realpathSync(parent) !== parent)
+          throw new Error('Test files require local storage');
+      }
       const temp = join(dir, crypto.randomUUID());
       writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });
       renameSync(temp, file);
