@@ -695,7 +695,7 @@ export function createMobileDesktopRouteCreationValues(
   };
 }
 
-function useIsDesktopPreview(screenMD: number) {
+function useIsWideScreen(screenMD: number) {
   const screens = Grid.useBreakpoint();
   if (typeof screens.md === 'boolean') {
     return screens.md;
@@ -708,7 +708,7 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
   const { model } = props;
   const { token } = theme.useToken();
   const { allowConfigUI } = useUIConfigurationPermissions();
-  const isDesktopPreview = useIsDesktopPreview(token.screenMD);
+  const isDesktopPreview = useIsWideScreen(token.screenMD) && model.flowEngine.context.deviceType === 'computer';
   const [previewSize, setPreviewSize] = useState<MobilePreviewSize>(MOBILE_PREVIEW_SIZE);
   const [flowSettingsPreference, setFlowSettingsPreference] = useState(() =>
     readMobileFlowSettingsPreferenceSnapshot(),

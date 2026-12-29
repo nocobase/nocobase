@@ -22,7 +22,7 @@ import {
   useLayoutRoutePage,
 } from '@nocobase/client-v2';
 import { NocoBaseDesktopRouteType, type NocoBaseDesktopRoute } from '@nocobase/client-v2/flow-compat';
-import { App as AntdApp, Card, ConfigProvider, Tabs, theme as antdTheme, type ThemeConfig } from 'antd';
+import { App as AntdApp, Card, ConfigProvider, Grid, Tabs, theme as antdTheme, type ThemeConfig } from 'antd';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axios, { type AxiosInstance } from 'axios';
@@ -137,6 +137,7 @@ describe('plugin-ui-layout mobile models', () => {
     options: {
       allowConfigUI?: boolean;
       beforeRender?: (model: MobileLayoutModel) => void;
+      deviceType?: string;
       api?: {
         axios?: AxiosInstance;
         request: (options: Record<string, unknown>) => Promise<{ data?: { data?: NocoBaseDesktopRoute[] } }>;
@@ -162,6 +163,9 @@ describe('plugin-ui-layout mobile models', () => {
     });
     engine.context.defineProperty('t', {
       value: (key: string) => key,
+    });
+    engine.context.defineProperty('deviceType', {
+      value: options.deviceType ?? 'computer',
     });
     engine.context.defineProperty('themeToken', {
       value: {
@@ -2844,6 +2848,40 @@ describe('plugin-ui-layout mobile models', () => {
     expect(queryMobileSurfaceTitle()?.textContent).not.toBe('Mobile');
     expect(events).toContain('mount:cached-home-page');
   });
+
+  it.each([
+    { deviceType: 'mobile', width: 900, md: true, preview: false },
+    { deviceType: 'tablet', width: 1024, md: true, preview: false },
+    { deviceType: 'computer', width: 600, md: false, preview: false },
+    { deviceType: 'computer', width: 1024, md: true, preview: true },
+    { deviceType: 'computer', width: 767, md: undefined, preview: false },
+    { deviceType: 'computer', width: 768, md: undefined, preview: true },
+    { deviceType: 'mobile', width: 768, md: undefined, preview: false },
+  ])(
+    'should set desktop preview to $preview on $deviceType at $width px (md=$md)',
+    async ({ deviceType, width, md, preview }) => {
+      const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md });
+      vi.stubGlobal('innerWidth', width);
+
+      try {
+        const { container } = renderMobileLayoutWithRouteRepository(
+          { listAccessible: () => [] },
+          { deviceType, allowConfigUI: false },
+        );
+        await screen.findByText('No mobile pages yet');
+        const previewButton = screen.queryByRole('button', { name: 'Mobile preview' });
+        if (preview) {
+          expect(previewButton).toBeInTheDocument();
+        } else {
+          expect(previewButton).not.toBeInTheDocument();
+          expect(container.querySelector('.nb-ui-layout-mobile-frame')).toHaveStyle({ width: '100vw' });
+        }
+      } finally {
+        breakpoint.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('should enable the UI editor by default when the mobile menu is empty and no preference is stored', async () => {
     const restoreBreakpoint = mockDesktopBreakpoint();
