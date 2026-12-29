@@ -29,7 +29,7 @@ import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { distributionRouter } from './http.js';
-import type { DistService } from './artifacts.js';
+import type { DistFile, DistService } from './artifacts.js';
 import type { DownloadTokenService } from './download-tokens.js';
 
 import {
@@ -97,31 +97,71 @@ export function resolutionEnv(resolution: DistResolution): string {
     : artifactEnv(resolution);
 }
 
-// Defer the atomic platform claim until validation and artifact lookup have succeeded.
-const tokenClaims = new WeakMap<
-  Context,
-  (target?: string, download?: boolean) => Promise<void>
->();
+// Admission also serves hosts with their own handlers. Reuse its lookups in the bundled routes.
+const admittedFiles = new WeakMap<Context, DistFile>();
+const admittedResolutions = new WeakMap<Context, DistResolution>();
+
+async function resolveTarget(
+  artifacts: DistService,
+  product: string,
+  target: string,
+  accept?: string,
+): Promise<DistResolution> {
+  const npm =
+    distAccepts(accept, DIST_ACCEPT_NPM) && DIST_TARGET_PATTERN.test(target)
+      ? await artifacts.npmPackage(product)
+      : null;
+  return npm ?? artifacts.resolve(product, target);
+}
 
 /** A token authorizes before file lookup, then binds/counts the actual artifact's platform. */
 export function downloadTokenAdmission(
   tokens: DownloadTokenService,
-  _artifacts: DistService,
+  artifacts: DistService,
 ): Admission {
   /** What a download token is asked for on this request: the manifest, a platform, or a tarball (which counts). */
   return async (context) => {
     const token = context.req.header(HEADERS.downloadToken);
     if (!token) return false;
-    const product = context.req.param('product');
-    const scope = product === undefined ? {} : { product };
-    await tokens.admit(token, scope);
-    tokenClaims.set(context, (target, download = false) =>
-      tokens.admit(token, {
-        ...scope,
-        ...(target === undefined ? {} : { target }),
-        download,
-      }),
-    );
+    const { product, target, version, file } = context.req.param() as Partial<
+      Record<'product' | 'target' | 'version' | 'file', string>
+    >;
+    // Reject invalid credentials before looking up products, platforms or files.
+    await tokens.admit(token, product === undefined ? {} : { product });
+    if (product === undefined) return true;
+    if (version !== undefined && file !== undefined) {
+      const found = await artifacts.file(product, version, file);
+      await tokens.admit(token, {
+        product,
+        ...(found.target === UNIVERSAL_TARGET ? {} : { target: found.target }),
+        download: true,
+      });
+      admittedFiles.set(context, found);
+    } else if (target !== undefined) {
+      // Leave validation errors to the route's validators without claiming a platform.
+      const query = DistTargetQuery.safeParse(context.req.query());
+      if (
+        !DistTargetParams.safeParse({ product, target }).success ||
+        !query.success
+      )
+        return true;
+      const resolution = await resolveTarget(
+        artifacts,
+        product,
+        target,
+        query.data.accept,
+      );
+      if (!isDistNpmPackage(resolution)) {
+        // A manifest entry may outlive the file on disk.
+        await artifacts.file(
+          product,
+          resolution.version,
+          decodeURIComponent(resolution.url.split('/').at(-1)!),
+        );
+        await tokens.admit(token, { product, target });
+      }
+      admittedResolutions.set(context, resolution);
+    }
     return true;
   };
 }
@@ -240,20 +280,9 @@ export function createDistributionResolveRoute(
     async (context) => {
       const { product, target } = context.req.valid('param');
       const query = context.req.valid('query');
-      // An npm answer only to a caller that asked for it: everyone else is answered exactly as before it existed.
-      const npm =
-        distAccepts(query.accept, DIST_ACCEPT_NPM) &&
-        DIST_TARGET_PATTERN.test(target)
-          ? await artifacts.npmPackage(product)
-          : null;
-      const resolution: DistResolution =
-        npm ?? (await artifacts.resolve(product, target));
-      const claim = tokenClaims.get(context);
-      if (claim && !isDistNpmPackage(resolution)) {
-        const name = decodeURIComponent(resolution.url.split('/').at(-1)!);
-        await artifacts.file(product, resolution.version, name);
-        await claim(target);
-      }
+      const resolution =
+        admittedResolutions.get(context) ??
+        (await resolveTarget(artifacts, product, target, query.accept));
       if (query.format === 'env')
         return context.text(resolutionEnv(resolution), 200, {
           'cache-control': 'no-store',
@@ -303,11 +332,9 @@ export function createDistributionFileRoute(
     apiValidator('param', DistFileParams),
     async (context) => {
       const { product, version, file: name } = context.req.valid('param');
-      const file = await artifacts.file(product, version, name);
-      await tokenClaims.get(context)?.(
-        file.target === UNIVERSAL_TARGET ? undefined : file.target,
-        true,
-      );
+      const file =
+        admittedFiles.get(context) ??
+        (await artifacts.file(product, version, name));
       const stream = Readable.toWeb(file.open()) as ReadableStream<Uint8Array>;
       return context.body(stream, 200, {
         'content-type': 'application/gzip',
