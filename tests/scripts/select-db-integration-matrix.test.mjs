@@ -504,6 +504,23 @@ test('passkey migrations select the server databases without selecting client ch
   assert.deepEqual(selectPackageSuites([plugin + 'client/index.ts']), []);
 });
 
+const userSyncMigrations = ['postgres', 'mysql', 'oracle', 'mssql'].map(
+  (dialect) => ({
+    dialect,
+    filter: '@nocobase/app-plugin-user-sync',
+    tests: 'tests/database/migrations.test.ts',
+  }),
+);
+
+test('user sync migrations select the server databases without selecting client changes', () => {
+  const plugin = 'packages/plugins/app-plugin-user-sync/';
+  assert.deepEqual(
+    selectPackageSuites([plugin + 'database/migrations/create.ts']),
+    userSyncMigrations,
+  );
+  assert.deepEqual(selectPackageSuites([plugin + 'client/index.ts']), []);
+});
+
 const serverBackups = ['postgres', 'mysql'].map((dialect) => ({
   dialect,
   filter: '@nocobase/backup',
@@ -527,6 +544,7 @@ test('missing or unavailable comparison commits conservatively select every data
       ...notificationMigrations,
       ...approvalMigrations,
       ...passkeyMigrations,
+      ...userSyncMigrations,
       ...serverBackups,
       ...receiptConcurrency,
       ...authTransaction,

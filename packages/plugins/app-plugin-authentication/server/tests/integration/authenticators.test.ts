@@ -296,7 +296,13 @@ describe('authenticators of a running application', () => {
       snowflake: { workerId: applications.length },
       messaging: {},
       userSync: {
-        sources: { k3f9: { name: 'Head office', authenticator: '' } },
+        sources: {
+          k3f9: {
+            connectionMode: 'authenticator',
+            name: 'Head office',
+            authenticator: '',
+          },
+        },
       },
     });
     config.defineSections(defaults.sections!);
@@ -317,16 +323,28 @@ describe('authenticators of a running application', () => {
             },
           } as const,
         ],
-        // The sources of the user sync plugin, which this plugin knows by their section only.
+        // The sources of the user sync plugin, whose keys are random and whose name is a setting. This plugin knows them by
+        // their section only.
         [
           'userSync',
           {
-            writable: ['sources.*.authenticator'],
-            apply: [{ 'sources.*.authenticator': 'live' }],
+            writable: [
+              'sources.*.connectionMode',
+              'sources.*.name',
+              'sources.*.authenticator',
+            ],
+            apply: [{ 'sources.**': 'live' }],
             fields: {
               'sources.*.authenticator': {
                 type: 'string',
                 references: 'auth.authenticators',
+              },
+            },
+            dynamicEntries: { 'sources.*': { keyPattern: '^[a-z0-9]+$' } },
+            variants: {
+              'sources.*': {
+                by: 'connectionMode',
+                fields: { authenticator: ['name', 'authenticator'] },
               },
             },
           } as const,
@@ -1431,7 +1449,35 @@ describe('authenticators of a running application', () => {
         },
       });
       await first.config.update(
-        [{ op: 'unset', path: 'messaging.signInWith' }],
+        [
+          { op: 'unset', path: 'messaging.signInWith' },
+          {
+            op: 'set',
+            path: 'userSync.sources.a1',
+            value: {
+              connectionMode: 'authenticator',
+              name: 'Company AD',
+              authenticator: 'staff',
+            },
+          },
+        ],
+        { expectedRevision: revision() },
+      );
+      expect((await list()).entries.staff).toMatchObject({
+        usedBy: [
+          {
+            section: 'userSync.sources',
+            name: 'a1',
+            label: 'User sync: Company AD',
+          },
+        ],
+      });
+      expect(await remove('staff')).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'AUTHENTICATION_AUTHENTICATOR_IN_USE' } },
+      });
+      await first.config.update(
+        [{ op: 'unset', path: 'userSync.sources.a1' }],
         { expectedRevision: revision() },
       );
       expect(await remove('staff')).toMatchObject({

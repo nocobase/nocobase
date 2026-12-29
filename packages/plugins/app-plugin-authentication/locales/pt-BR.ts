@@ -94,6 +94,7 @@ const ptBR: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Canal de notificação: {{name}}',
+      userSync: 'Sincronização de usuários: {{name}}',
     },
     test: {
       connected: 'A conexão funciona.',

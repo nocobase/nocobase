@@ -91,6 +91,7 @@ const koKR: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: '알림 채널: {{name}}',
+      userSync: '사용자 동기화: {{name}}',
     },
     test: {
       connected: '연결되었습니다.',

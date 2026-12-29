@@ -93,6 +93,7 @@ const idID: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Saluran notifikasi: {{name}}',
+      userSync: 'Sinkronisasi pengguna: {{name}}',
     },
     test: {
       connected: 'Koneksi berfungsi.',

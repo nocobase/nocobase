@@ -92,6 +92,7 @@ const viVN: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Kênh thông báo: {{name}}',
+      userSync: 'Đồng bộ người dùng: {{name}}',
     },
     test: {
       connected: 'Kết nối hoạt động.',

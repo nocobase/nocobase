@@ -93,6 +93,7 @@ const enUS = {
     },
     usedBy: {
       notificationChannel: 'Notification channel: {{name}}',
+      userSync: 'User sync: {{name}}',
     },
     test: {
       connected: 'The connection works.',

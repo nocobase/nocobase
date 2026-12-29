@@ -1,0 +1,571 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import SourcesPage from '../../client/pages/sources/index.js';
+import SourceFormPage from '../../client/pages/sources/source-form.js';
+import userSync from '../../client/plugin.js';
+import type {
+  SettingFieldView,
+  SourceDetail,
+  SourceListMeta,
+  SourceSummary,
+  SourceTypeView,
+} from '../../shared/contracts.js';
+
+const LIST = '/settings/user-sync/sources';
+
+const field = (
+  path: string,
+  label: string,
+  more: Partial<SettingFieldView> = {},
+): SettingFieldView => ({
+  path,
+  label,
+  type: 'string',
+  required: true,
+  secret: false,
+  ...more,
+});
+
+const hr: SourceTypeView = {
+  type: 'hr',
+  label: 'HR system',
+  connectionFields: [
+    field('baseUrl', 'API URL'),
+    field('apiKey', 'API key', { secret: true }),
+  ],
+  optionFields: [],
+  identityFields: [],
+  supportsStandalone: true,
+  supportsAuthenticator: false,
+  canTest: true,
+  authenticators: [],
+};
+const directory: SourceTypeView = {
+  type: 'directory',
+  label: 'Directory',
+  connectionFields: [field('server', 'Server'), field('idAttribute', 'ID')],
+  optionFields: [field('baseDn', 'Base DN')],
+  identityFields: ['idAttribute'],
+  supportsStandalone: true,
+  supportsAuthenticator: true,
+  canTest: true,
+  authenticators: [
+    { name: 'corp', label: 'Corp', enabled: true, usedBySourceId: null },
+    { name: 'old', label: 'Old', enabled: false, usedBySourceId: null },
+    { name: 'taken', label: 'Taken', enabled: true, usedBySourceId: 'other' },
+  ],
+};
+
+const detail = (more: Partial<SourceDetail> = {}): SourceDetail => ({
+  id: 's1',
+  name: 'Staff',
+  sourceType: 'hr',
+  sourceTypeLabel: 'HR system',
+  connectionMode: 'standalone',
+  authenticator: null,
+  authenticatorLabel: null,
+  connection: { baseUrl: 'https://hr.example.com', apiKey: { set: true } },
+  options: {},
+  users: {
+    enabled: true,
+    linkByUsername: true,
+    linkByEmail: true,
+    createAccounts: true,
+  },
+  departments: {
+    enabled: false,
+    parentId: null,
+    createDepartment: false,
+    departmentName: null,
+  },
+  createdAt: '2026-01-01T00:00:00.000Z',
+  identityLocked: false,
+  version: 'v1',
+  problems: [],
+  ...more,
+});
+
+const summary = (more: Partial<SourceSummary> = {}): SourceSummary => ({
+  id: 's1',
+  name: 'Staff',
+  sourceType: 'hr',
+  sourceTypeLabel: 'HR system',
+  connectionMode: 'standalone',
+  authenticatorLabel: null,
+  syncUsers: true,
+  syncDepartments: false,
+  problems: [],
+  lastRun: null,
+  ...more,
+});
+
+const refuse = (
+  reason: string,
+  message: string,
+  metadata: Record<string, unknown> = {},
+): Response =>
+  Response.json(
+    {
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        reason,
+        domain: 'userSync',
+        message,
+        metadata,
+        requestId: 'r1',
+      },
+    },
+    { status: 400 },
+  );
+
+interface Answers {
+  readonly sources?: readonly SourceSummary[];
+  readonly meta?: Partial<SourceListMeta>;
+  readonly source?: SourceDetail;
+  readonly types?: readonly SourceTypeView[];
+  readonly departmentsAvailable?: boolean;
+  /** Answers a call before the defaults do. */
+  readonly answer?: (call: ApiCall) => unknown;
+}
+
+async function open(
+  route: string,
+  {
+    sources = [],
+    meta,
+    source = detail(),
+    types = [hr, directory],
+    departmentsAvailable = true,
+    answer,
+  }: Answers = {},
+) {
+  const calls: ApiCall[] = [];
+  const rendered = await renderWithApp(
+    <Routes>
+      <Route path={LIST} element={<SourcesPage />}>
+        <Route path='new' element={<SourceFormPage />} />
+        <Route path=':sourceId' element={<SourceFormPage />} />
+      </Route>
+    </Routes>,
+    {
+      plugins: [userSync()],
+      namespace: '@nocobase/app-plugin-user-sync',
+      route,
+      fetch: answerApi((call) => {
+        calls.push(call);
+        const custom = answer?.(call);
+        if (custom !== undefined) return custom;
+        const path = call.path.replace('userSync/', '');
+        if (path === 'sources' && call.method === 'GET')
+          return {
+            data: sources,
+            meta: {
+              total: sources.length,
+              page: 1,
+              pageSize: 20,
+              writing: null,
+              storeWritable: true,
+              hasSourceTypes: types.length > 0,
+              ...meta,
+            },
+          };
+        if (path === 'sourceTypes')
+          return {
+            data: types,
+            meta: { total: types.length, departmentsAvailable },
+          };
+        if (path === 'parentDepartments')
+          return {
+            data: [
+              { id: 'd1', name: 'Company', parentId: null },
+              { id: 'd2', name: 'Synced', parentId: 'd1' },
+            ].map((item) => ({
+              ...item,
+              disabledReason: item.id === 'd2' ? 'syncedBySource' : null,
+            })),
+          };
+        if (path.endsWith('/previewDefaults'))
+          return {
+            data: { options: { baseDn: 'dc=corp' }, secretFields: [] },
+          };
+        if (path === 'sources/testConnection' || call.method === 'DELETE')
+          return new Response(null, { status: 204 });
+        return { data: source };
+      }),
+    },
+  );
+  return {
+    ...rendered,
+    calls,
+    sent: (method: string, path: string) =>
+      calls
+        .filter(
+          (call) => call.method === method && call.path === `userSync/${path}`,
+        )
+        .map((call) => call.json),
+  };
+}
+
+const drawer = (name: string) => screen.findByRole('dialog', { name });
+/** The form, once it replaced the loading drawer. */
+const openForm = async (name: string) => {
+  await screen.findByLabelText(/^Source name/u);
+  return drawer(name);
+};
+const choose = async (label: string, option: string) => {
+  await userEvent.click(screen.getByLabelText(new RegExp(`^${label}`, 'u')));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Source list', () => {
+  it('explains where sources come from while no source plugin is enabled', async () => {
+    await open(LIST, { types: [] });
+    await screen.findByText('No sync source available');
+    expect(screen.queryByText('Add source')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'View documentation' }),
+    ).toHaveAttribute('target', '_blank');
+  });
+
+  it.each([1440, 390])(
+    'names every problem of a source and asks before deleting it at %i px',
+    async (width) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width') && width < 640,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const { sent } = await open(LIST, {
+        sources: [
+          summary({
+            connectionMode: 'authenticator',
+            authenticatorLabel: 'Corp',
+            problems: ['authenticatorMissing', 'parentMissing'],
+          }),
+        ],
+      });
+      await screen.findByText('Linked authenticator - Corp');
+      expect(screen.getByText('Never synced')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Problems of Staff' }),
+      );
+      await screen.findByText('The authenticator has been removed');
+      expect(
+        screen.getByText(/The parent department was deleted/u),
+      ).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Actions for Staff' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Delete' }),
+      );
+      const asked = await screen.findByRole('alertdialog');
+      expect(asked).toHaveTextContent(
+        'Synced users, departments and history are kept.',
+      );
+      expect(sent('DELETE', 'sources/s1')).toHaveLength(0);
+      await userEvent.click(
+        within(asked).getByRole('button', { name: 'Delete' }),
+      );
+      await waitFor(() => expect(sent('DELETE', 'sources/s1')).toHaveLength(1));
+    },
+  );
+
+  it('offers no change while the application cannot save settings', async () => {
+    await open(LIST, {
+      sources: [summary()],
+      meta: { storeWritable: false },
+    });
+    await screen.findByText(/This application cannot save settings, so/u);
+    expect(screen.getByRole('button', { name: 'Add source' })).toBeDisabled();
+  });
+});
+
+describe('Source form', () => {
+  it('adds a source after a test that names what is wrong', async () => {
+    const { sent } = await open(`${LIST}/new`, {
+      answer: ({ path, json }) =>
+        path.endsWith('testConnection') &&
+        JSON.stringify(json).includes('wrong')
+          ? refuse('USER_SYNC_CONNECTION_FAILED', 'The key was refused.')
+          : undefined,
+    });
+    const form = await openForm('Add sync source');
+    const save = within(form).getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    // Nothing is sent while a setting is missing, and the first one is where to go on.
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Source name/u)).toHaveFocus(),
+    );
+    await userEvent.type(screen.getByLabelText(/^Source name/u), 'Staff');
+    await choose('Source type', 'HR system');
+    expect(within(form).queryByText('Connection mode')).toBeNull();
+    await userEvent.type(
+      screen.getByLabelText(/^API URL/u),
+      'https://hr.example.com',
+    );
+    const key = screen.getByLabelText(/^API key/u);
+    expect(key).toHaveAttribute('type', 'password');
+    await userEvent.type(key, 'wrong');
+    const test = screen.getByRole('button', { name: 'Test connection' });
+    await userEvent.click(test);
+    await screen.findByText('The key was refused.');
+    await userEvent.clear(key);
+    expect(screen.queryByText('The key was refused.')).toBeNull();
+    await userEvent.type(key, 'right');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Test connection' }),
+    );
+    await screen.findByText('Connection succeeded');
+    expect(sent('POST', 'sources')).toEqual([]);
+
+    await userEvent.click(save);
+    await waitFor(() =>
+      expect(sent('POST', 'sources')).toMatchObject([
+        {
+          name: 'Staff',
+          sourceType: 'hr',
+          connectionMode: 'standalone',
+          connection: { baseUrl: 'https://hr.example.com', apiKey: 'right' },
+        },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('links an authenticator no other source uses, with the scope it starts with', async () => {
+    const { sent } = await open(`${LIST}/new`);
+    await openForm('Add sync source');
+    await userEvent.type(screen.getByLabelText(/^Source name/u), 'Corp');
+    await choose('Source type', 'Directory');
+    await userEvent.click(screen.getByLabelText(/^Authenticator/u));
+    expect(
+      (await screen.findAllByRole('option')).map((item) => item.textContent),
+    ).toEqual(['Corp', 'Old (disabled)']);
+    await userEvent.click(screen.getByRole('option', { name: 'Corp' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Base DN/u)).toHaveValue('dc=corp'),
+    );
+
+    // The department of the source itself cannot be its parent.
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Parent department/u }),
+    );
+    const picker = await drawer('Choose a parent department');
+    expect(
+      within(picker).getByRole('radio', { name: /^Synced/u }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(
+      within(picker).getByRole('radio', { name: 'Company' }),
+    );
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    );
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Create a department' }),
+    );
+    expect(screen.getByLabelText(/^Department name/u)).toHaveValue('Corp');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sent('POST', 'sources')).toMatchObject([
+        {
+          connectionMode: 'authenticator',
+          authenticator: 'corp',
+          options: { baseDn: 'dc=corp' },
+          departments: {
+            enabled: true,
+            parentId: 'd1',
+            createDepartment: true,
+            departmentName: 'Corp',
+          },
+        },
+      ]),
+    );
+  });
+
+  it('keeps creating accounts on while no way of linking is', async () => {
+    await open(`${LIST}/s1`);
+    await openForm('Edit sync source');
+    const create = screen.getByRole('switch', {
+      name: 'Create accounts for new users',
+    });
+    await userEvent.click(create);
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Link users by username' }),
+    );
+    expect(create).not.toBeChecked();
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Link users by email' }),
+    );
+    expect(create).toBeChecked();
+    expect(create).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps a saved secret, and asks for it where the server needs it again', async () => {
+    let refused = false;
+    const { sent } = await open(`${LIST}/s1`, {
+      answer: ({ method }) => {
+        if (method !== 'PATCH' || refused) return undefined;
+        refused = true;
+        return refuse('USER_SYNC_SECRET_REQUIRED', 'Enter it again.', {
+          fields: ['connection.apiKey'],
+        });
+      },
+    });
+    await openForm('Edit sync source');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    const key = screen.getByLabelText(/^API key/u);
+    expect(key).toHaveValue('');
+    expect(key).toHaveAttribute(
+      'placeholder',
+      'Already set. Leave empty to keep it.',
+    );
+    const url = screen.getByLabelText(/^API URL/u);
+    await userEvent.clear(url);
+    await userEvent.type(url, 'https://new.example.com');
+    await userEvent.click(save);
+    await screen.findByText('Enter it again.');
+    await waitFor(() => expect(key).toHaveFocus());
+    expect(key).not.toHaveAttribute('placeholder');
+    await userEvent.type(key, 'secret');
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [first, second] = sent('PATCH', 'sources/s1') as {
+      connection: Record<string, unknown>;
+    }[];
+    expect(first).toMatchObject({ version: 'v1' });
+    expect(first!.connection.apiKey).not.toBeTypeOf('string');
+    expect(second!.connection).toEqual({
+      baseUrl: 'https://new.example.com',
+      apiKey: 'secret',
+    });
+  });
+
+  it('says at the top what is wrong with a setting the form does not show', async () => {
+    // jsdom has none. The form can be scrolled to its end, where departments are.
+    const reveal = vi.fn();
+    Element.prototype.scrollIntoView = reveal;
+    await open(`${LIST}/s1`, {
+      answer: ({ method }) =>
+        method === 'PATCH'
+          ? refuse('USER_SYNC_SOURCE_INVALID', 'The name is not valid.', {
+              path: 'departments.departmentName',
+            })
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    await userEvent.type(screen.getByLabelText(/^Source name/u), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The name is not valid.',
+    );
+    expect(reveal).toHaveBeenCalledOnce();
+  });
+
+  it('has nothing to save or discard back at the saved authenticator', async () => {
+    const { sent } = await open(`${LIST}/s1`, {
+      source: detail({
+        sourceType: 'directory',
+        connectionMode: 'authenticator',
+        authenticator: 'corp',
+        authenticatorLabel: 'Corp',
+        connection: {},
+        options: { baseDn: 'ou=staff,dc=corp' },
+      }),
+      answer: ({ path }) =>
+        path.endsWith('/previewDefaults')
+          ? { data: { options: { baseDn: 'dc=old' }, secretFields: [] } }
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    const dn = screen.getByLabelText(/^Base DN/u);
+    await choose('Authenticator', 'Old (disabled)');
+    await waitFor(() => expect(dn).toHaveValue('dc=old'));
+    await choose('Authenticator', 'Corp');
+    expect(dn).toHaveValue('ou=staff,dc=corp');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(sent('PATCH', 'sources/s1')).toEqual([]);
+  });
+
+  it('does not confirm a saved parent that can no longer be chosen', async () => {
+    await open(`${LIST}/s1`, {
+      source: detail({
+        departments: {
+          ...detail().departments,
+          enabled: true,
+          parentId: 'd2',
+        },
+      }),
+    });
+    await openForm('Edit sync source');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Parent department/u }),
+    );
+    const picker = await drawer('Choose a parent department');
+    await within(picker).findByRole('radio', { name: /^Synced/u });
+    expect(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    ).toBeDisabled();
+  });
+
+  it('fixes the directory once data was written, and nothing else', async () => {
+    await open(`${LIST}/s1`, {
+      source: detail({
+        sourceType: 'directory',
+        connection: { server: 'ldaps://one', idAttribute: 'objectGUID' },
+        options: { baseDn: 'dc=corp' },
+        identityLocked: true,
+      }),
+    });
+    await openForm('Edit sync source');
+    for (const radio of screen.getAllByRole('radio'))
+      expect(radio).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByLabelText(/^ID/u)).toBeDisabled();
+    expect(screen.getByLabelText(/^Server/u)).toBeEnabled();
+    expect(screen.getByLabelText(/^Base DN/u)).toBeEnabled();
+  });
+
+  it('lets departments be given up, but not turned on, without the department plugin', async () => {
+    const departments = { ...detail().departments, enabled: true };
+    await open(`${LIST}/s1`, {
+      source: detail({ departments, problems: ['departmentPluginOff'] }),
+      departmentsAvailable: false,
+    });
+    await openForm('Edit sync source');
+    const sync = screen.getByRole('switch', { name: 'Sync departments' });
+    await userEvent.click(sync);
+    expect(sync).not.toBeChecked();
+    expect(sync).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByText(/the department plugin is not enabled/u),
+    ).toBeInTheDocument();
+  });
+
+  it('only says so when the plugin of the source is not enabled', async () => {
+    await open(`${LIST}/s1`, {
+      source: detail({ problems: ['pluginDisabled'] }),
+      types: [directory],
+    });
+    await screen.findByText(/^The sync source plugin is not enabled/u);
+    const form = await drawer('Edit sync source');
+    expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});

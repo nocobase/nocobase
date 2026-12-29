@@ -85,6 +85,7 @@ const zhCN: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: '通知渠道：{{name}}',
+      userSync: '用户同步：{{name}}',
     },
     test: {
       connected: '连接正常。',
