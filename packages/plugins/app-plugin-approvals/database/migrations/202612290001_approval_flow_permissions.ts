@@ -9,7 +9,10 @@ const migration: MigrationDefinition = defineAuthorizationMigrationV1({
   prepareRoleGrants: (grants) =>
     grants.map((grant) => {
       const { resource, actions } = grant;
-      if (resource.type !== 'resource' || resource.id !== 'approvalFlows.flows')
+      if (
+        (resource.type !== 'resource' && resource.type !== 'approvalFlows') ||
+        resource.id !== 'approvalFlows.flows'
+      )
         return grant;
       const manage = actions.find((entry) => entry.action === 'manage');
       if (!manage) return grant;

@@ -216,6 +216,17 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
         agent: actions,
       });
 
+      // A seed can still write the former type after the page migration.
+      const legacy = [formerGrants[0]!];
+      await query
+        .insertInto(table)
+        .values({
+          ...dates,
+          id: 'legacy',
+          key: 'legacy',
+          grants: JSON.stringify(legacy),
+        })
+        .execute();
       const credentialsBeforeSplit = await credentials();
       await split.up(context);
       const upgraded = await stored();
@@ -230,13 +241,23 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
         ),
         page,
       ]);
+      expect(upgraded.legacy).toEqual([
+        grant(
+          'approvalFlows',
+          'approvalFlows.flows',
+          'view',
+          'manage',
+          'code',
+          'publish',
+        ),
+      ]);
       expect(upgraded['system-key-robot']).toEqual([flows]);
       expect(upgraded.documents).toEqual(after.documents);
       expect(await credentials()).toEqual(credentialsBeforeSplit);
       await split.down!(context);
-      expect(await stored()).toEqual(after);
+      expect(await stored()).toEqual({ ...after, legacy });
       await pageAccess.down!(context);
-      expect(await stored()).toEqual(before);
+      expect(await stored()).toEqual({ ...before, legacy });
       expect(await credentials()).toEqual(beforeCredentials);
       expect(
         await builder.hasCollection('approvalFlowAuthorizationJournal'),
