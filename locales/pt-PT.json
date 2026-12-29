@@ -1909,8 +1909,6 @@
     "Create a new datasource": "Criar uma nova fonte de dados",
     "Created at": "Criado em",
     "Current language": "Idioma atual",
-    "Data modeling": "Modelagem de dados",
-    "Data modeling tools": "Ferramentas de modelagem de dados",
     "Data source settings description": "As coleções selecionadas serão incluídas na definição de sistema do funcionário IA. Metadados como nomes de coleções e detalhes de campos serão fornecidos ao LLM no início de cada conversa, ajudando a IA a compreender e responder a consultas em linguagem natural para acesso ou recuperação de dados.",
     "Datasource": "Fonte de dados",
     "Datasource deleted successfully": "Fonte de dados eliminada com sucesso",

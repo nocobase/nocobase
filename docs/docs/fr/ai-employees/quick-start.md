@@ -71,13 +71,11 @@ Il vous suffit de :
 | **Lexi** | Assistant de traduction | Traduction multilingue, aide à la communication |
 | **Vera** | Analyste de recherche | Recherche sur le Web, agrégation d'informations, recherche approfondie |
 | **Dara** | Expert en visualisation de données | Configuration de graphiques, génération de rapports visuels |
-| **Orin** | Expert en modélisation de données | Aide à la conception de structures de collections, suggestions de champs |
 | **Nathan** | Ingénieur Frontend | Aide à l'écriture de fragments de code frontend, ajustements de style |
 
 **Remarques**
 
 Certains employés AI intégrés n'apparaissent pas dans la liste en bas à droite car ils ont des scénarios de travail dédiés :
 
-- Orin : pages de modélisation de données.
 - Dara : blocs de configuration de graphiques.
 - Nathan : JS Block et autres éditeurs de code.

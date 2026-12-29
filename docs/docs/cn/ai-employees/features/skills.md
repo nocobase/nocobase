@@ -35,5 +35,4 @@ keywords: 'AI 员工技能,Skills,NocoBase'
 
 | 技能名称           | 功能描述                             | 所属员工 |
 | ------------------ | ------------------------------------ | -------- |
-| Data modeling      | 数据建模技能，理解和构建业务数据模型 | Orin     |
 | Frontend developer | 编写和测试前端区块的 JS 代码         | Nathan   |

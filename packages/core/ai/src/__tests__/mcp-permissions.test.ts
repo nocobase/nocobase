@@ -165,6 +165,16 @@ describe.each([false, true])('global MCP tool permissions (underscored: %s)', (u
     expect((await manager.listMCPTools())['test-server'][0].permission).toBe('ASK');
   });
 
+  it('blocks cached tools after a server becomes an unmanaged Stdio record', async () => {
+    const oldTool = await toolsManager().getTools('mcp-test-server-get-data');
+    await clients().update({ filterByTk: 'test-server', values: { transport: 'stdio', fromFile: false } });
+    expect(await manager.listMCPTools()).toEqual({});
+    await expect(oldTool.invoke(ctx(1), {}, { toolCallId: 'test', writer: vi.fn() })).rejects.toThrow();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    await manager.rebuildClient();
+    expect(manager.getClient()).toBeNull();
+  });
+
   it('deletes permissions atomically and does not inherit them on same-name recreation', async () => {
     await manager.updateMCPToolPermission('mcp-test-server-get-data', 'ASK');
     const transaction = await app.db.sequelize.transaction();
@@ -176,7 +186,7 @@ describe.each([false, true])('global MCP tool permissions (underscored: %s)', (u
     await clients().destroy({ filterByTk: 'test-server' });
     expect(await permissions().count()).toBe(0);
     expect(await manager.listMCPTools()).toEqual({});
-    await clients().create({ values: { name: 'test-server', transport: 'http' } });
+    await clients().create({ values: { name: 'test-server', transport: 'http', url: 'http://localhost/mcp' } });
     await manager.rebuildClient();
     expect((await manager.listMCPTools())['test-server'][0].permission).toBe('ALLOW');
   });

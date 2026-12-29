@@ -71,13 +71,11 @@ Usted solo necesita:
 | **Lexi** | Asistente de traducción | Traducción multilingüe, asistencia en la comunicación |
 | **Vera** | Analista de investigación | Búsqueda web, agregación de información, investigación profunda |
 | **Dara** | Experto en visualización de datos | Configuración de gráficos, generación de informes visuales |
-| **Orin** | Experto en modelado de datos | Asistencia en el diseño de estructuras de colecciones, sugerencias de campos |
 | **Nathan** | Ingeniero frontend | Asistencia en la escritura de fragmentos de código frontend, ajustes de estilo |
 
 **Notas**
 
 Algunos empleados de IA integrados no aparecen en la lista de la esquina inferior derecha porque tienen escenarios de trabajo exclusivos:
 
-- Orin: Páginas de modelado de datos.
 - Dara: Bloques de configuración de gráficos.
 - Nathan: JS Block y otros editores de código.

@@ -84,12 +84,15 @@ describe('deployment MCP file validation', () => {
     '[{"name":1,"transport":"http"}]',
     '[{"name":"a"}]',
     '[{"name":"a","transport":"websocket"}]',
+    '[{"name":"a","transport":"stdio"}]',
+    '[{"name":"a","transport":"stdio","command":"  "}]',
+    '[{"name":"a","transport":"stdio","command":["invalid"]}]',
     '[{"name":"a","transport":"http","enabled":true}]',
     '[{"name":"a","transport":"http","fromFile":false}]',
     '[{"name":"a","transport":"http"},{"name":"a","transport":"sse"}]',
     '[{"name":"good","transport":"http","env":{"TOKEN":"do-not-log"}},{"name":"bad"}]',
-    '[{"name":"good","transport":"http"},{"name":"bad","transport":"stdio","args":[{"toString":"do-not-log"}]}]',
-    '[{"name":"good","transport":"http"},{"name":"bad","transport":"stdio","env":{"TOKEN":{"toString":"do-not-log"}}}]',
+    '[{"name":"good","transport":"http"},{"name":"bad","transport":"stdio","command":"fixture","args":[{"toString":"do-not-log"}]}]',
+    '[{"name":"good","transport":"http"},{"name":"bad","transport":"stdio","command":"fixture","env":{"TOKEN":{"toString":"do-not-log"}}}]',
     '[{"name":"good","transport":"http"},{"name":"bad","transport":"http","headers":{"TOKEN":{"toString":"do-not-log"}}}]',
   ])('ignores the entire invalid file without exposing configuration: %s', async (contents) => {
     await writeFile(filePath, contents);

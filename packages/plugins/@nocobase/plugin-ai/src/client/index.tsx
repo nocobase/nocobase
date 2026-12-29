@@ -27,7 +27,6 @@ import { FlowModelsContext } from '../client-v2/ai-employees/context/flow-models
 import { CodeEditorContext } from '../client-v2/ai-employees/context/code-editor';
 import { chartConfigWorkContext } from '../client-v2/ai-employees/context/chart-config';
 import { setupAICoding } from '../client-v2/ai-employees/ai-coding/setup';
-import { setupDataModeling } from '../client-v2/ai-employees/data-modeling/setup';
 import { AIEmployeeInstruction } from './workflow/nodes/employee';
 import { registerPluginAIClientV2BuiltinTools } from '../client-v2/ai-employees/tools';
 import { builtinLLMProviderOptions } from '../client-v2/llm-providers';
@@ -43,10 +42,6 @@ const Employees = lazy(() => import('../client-v2/pages/EmployeesPage'));
 const LLMServices = lazy(() => import('../client-v2/pages/LLMServicesPage'));
 const MCPSettings = lazy(() => import('../client-v2/pages/MCPSettingsPage'));
 const AdminSettings = lazy(() => import('../client-v2/pages/AdminSettingsPage'));
-const { AIResourceContextCollector } = lazy(
-  () => import('./ai-employees/1.x/selector/AIContextCollector'),
-  'AIResourceContextCollector',
-);
 
 export class PluginAIClient extends Plugin {
   features = new AIPluginFeatureManagerImpl();
@@ -61,10 +56,6 @@ export class PluginAIClient extends Plugin {
   // You can get and modify the app instance here
   async load() {
     this.app.use(ChatBoxLayout, { UserConsumer: CurrentUserContext.Consumer });
-
-    this.app.addComponents({
-      AIResourceContextCollector,
-    });
 
     this.flowEngine.registerModels({
       AIChatBoxActionGroupModel,
@@ -85,7 +76,6 @@ export class PluginAIClient extends Plugin {
     this.addPluginSettings();
     this.setupAIFeatures();
     this.setupWorkflow();
-    setupDataModeling(this);
     setupAICoding();
   }
 

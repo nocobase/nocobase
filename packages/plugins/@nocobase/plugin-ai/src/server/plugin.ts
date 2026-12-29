@@ -81,11 +81,11 @@ export class PluginAIServer extends Plugin {
   snowflake: Snowflake;
 
   /**
-   * Check if the AI employee is a builder/admin-only type (e.g., Nathan, Orin).
-   * These employees have powerful capabilities (coding, schema modification) and should be restricted to admins.
+   * Check if the AI employee is a builder/admin-only type (e.g., Nathan, Dara).
+   * These employees have powerful capabilities (coding, data visualization) and should be restricted to admins.
    */
   isBuilderAI(username: string) {
-    const BUILDER_AI_USERNAMES = ['nathan', 'orin', 'dara'];
+    const BUILDER_AI_USERNAMES = ['nathan', 'dara'];
     return BUILDER_AI_USERNAMES.includes(username);
   }
 

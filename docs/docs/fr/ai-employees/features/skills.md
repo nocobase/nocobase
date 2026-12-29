@@ -35,5 +35,4 @@ La page des compétences est divisée en deux catégories :
 
 | Nom de la compétence | Description                                          | Employé concerné |
 | -------------------- | ---------------------------------------------------- | ---------------- |
-| Data modeling        | Compétence de modélisation de données, comprendre et construire des modèles de données métier | Orin             |
 | Frontend developer   | Écrire et tester du code JS pour les blocs frontend  | Nathan           |

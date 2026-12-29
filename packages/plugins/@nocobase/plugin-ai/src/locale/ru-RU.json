@@ -42,8 +42,6 @@
   "Create or edit collections": "Создать или изменить коллекции",
   "Created at": "Создано",
   "Current language": "Текущий язык",
-  "Data modeling": "Моделирование данных",
-  "Data modeling tools": "Инструменты моделирования данных",
   "Data source query": "Запрос к источнику данных",
   "Data source records counting": "Подсчёт записей источника данных",
   "Default greeting message": "Привет, я {{ nickname }}",

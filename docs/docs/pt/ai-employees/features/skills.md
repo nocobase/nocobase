@@ -35,5 +35,4 @@ A página de Skills é dividida em duas categorias:
 
 | Nome do Skill      | Descrição da Função                                  | Funcionário Proprietário |
 | ------------------ | ---------------------------------------------------- | ------------------------ |
-| Data modeling      | Skill de modelagem de dados, entender e construir modelos de dados de negócio | Orin                     |
 | Frontend developer | Escrever e testar código JS de blocos de frontend    | Nathan                   |

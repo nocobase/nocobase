@@ -35,5 +35,4 @@ Trang Skills chia thành hai loại:
 
 | Tên Skill | Mô tả chức năng | Nhân viên sở hữu |
 | ------------------ | ------------------------------------ | -------- |
-| Data modeling | Skill mô hình hóa dữ liệu, hiểu và xây dựng mô hình dữ liệu nghiệp vụ | Orin |
 | Frontend developer | Viết và kiểm tra mã JS cho Block front-end | Nathan |
