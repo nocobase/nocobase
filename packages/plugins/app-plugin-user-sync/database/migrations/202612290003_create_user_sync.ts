@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   defineMigration,
+  type FieldDefinition,
   type MigrationContext,
   type MigrationDefinition,
 } from '@nocobase/db';
@@ -24,8 +25,11 @@ async function nameSuffix(
 const migration: MigrationDefinition = defineMigration({
   name: '202612290003_create_user_sync',
 
-  async up({ builder }: MigrationContext): Promise<void> {
+  async up({ builder, connection }: MigrationContext): Promise<void> {
     const suffix = await nameSuffix(builder);
+    // Oracle gives a JSON column 4,000 bytes unless told otherwise; the departments and matches kept here outgrow that.
+    const json: Partial<FieldDefinition> =
+      connection.dialect === 'oracle' ? { db: { nativeType: 'clob' } } : {};
 
     await builder.createCollection('userSyncDepartments', (collection) => {
       collection.string('id', { length: 64 }).notNull();
@@ -53,7 +57,7 @@ const migration: MigrationDefinition = defineMigration({
       collection.string('ownedUserId', { length: 64 }).nullable();
       collection.boolean('createdBySync').notNull();
       collection.datetimeTz('linkedAt', { nullable: false });
-      collection.json('assignmentIds').notNull();
+      collection.json('assignmentIds', json).notNull();
       collection.string('primaryDepartmentId', { length: 64 }).nullable();
       collection.string('identityKey', { length: 64 }).notNull();
       collection.string('sourceState', { length: 16 }).notNull();
@@ -82,17 +86,17 @@ const migration: MigrationDefinition = defineMigration({
       // 1 while the sync is not finished, else null, so that only one can be unfinished.
       collection.integer('activeSlot').nullable();
       collection.string('phase', { length: 16 }).nullable();
-      collection.json('error').nullable();
+      collection.json('error', json).nullable();
       collection.string('invalidReason', { length: 32 }).nullable();
       collection.string('actorId', { length: 64 }).notNull();
       collection.string('actorName', { length: 255 }).notNull();
-      collection.json('settings').notNull();
-      collection.json('reviewBase').nullable();
+      collection.json('settings', json).notNull();
+      collection.json('reviewBase', json).nullable();
       collection.string('planVersion', { length: 64 }).nullable();
       for (const count of ['usersRead', 'departmentsRead'])
         collection.integer(count).notNull().defaultTo(0);
       collection.boolean('complete').notNull().defaultTo(false);
-      collection.json('issues').nullable();
+      collection.json('issues', json).nullable();
       for (const count of [
         'createdCount',
         'linkedCount',
@@ -129,12 +133,12 @@ const migration: MigrationDefinition = defineMigration({
       collection.string('username', { length: 255 }).nullable();
       collection.string('email', { length: 320 }).nullable();
       collection.string('result', { length: 16 }).nullable();
-      collection.json('notes').notNull();
-      collection.json('changes').nullable();
-      collection.json('path').nullable();
+      collection.json('notes', json).notNull();
+      collection.json('changes', json).nullable();
+      collection.json('path', json).nullable();
       collection.boolean('accountWritten').notNull().defaultTo(false);
       collection.boolean('departmentWritten').notNull().defaultTo(false);
-      collection.json('data').nullable();
+      collection.json('data', json).nullable();
       collection.primary('id', { name: `pk_user_sync_run_items${suffix}` });
       collection.unique(['runId', 'kind', 'externalId'], {
         name: `uq_user_sync_items_external${suffix}`,
@@ -156,7 +160,7 @@ const migration: MigrationDefinition = defineMigration({
       collection.string('kind', { length: 16 }).notNull();
       collection.string('externalId', { length: 320 }).notNull();
       collection.string('name', { length: 255 }).nullable();
-      collection.json('matches').notNull();
+      collection.json('matches', json).notNull();
       collection.string('reason', { length: 32 }).notNull();
       collection.string('action', { length: 16 }).notNull();
       collection.string('targetId', { length: 64 }).nullable();
