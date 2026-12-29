@@ -3,7 +3,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { describeMigration } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+
+// Creating the tables takes Oracle some twenty seconds, and this test creates them twice.
+if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle') {
+  vi.setConfig({ testTimeout: 180_000 });
+}
 
 const TABLES = [
   'userSyncDepartments',
