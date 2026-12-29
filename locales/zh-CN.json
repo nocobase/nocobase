@@ -2289,6 +2289,7 @@
     "Invalid MCP tool permission": "MCP 工具权限配置无效",
     "Invalid attachment": "无效的附件",
     "Invalid chart options": "无效的图表选项",
+    "Invalid conversation query": "无效的会话查询条件",
     "Invalid report definition": "报告定义无效",
     "JS action": "JS 操作",
     "Knowledge base retrieval": "知识库检索",
