@@ -193,6 +193,11 @@ function: Mailbox and message management
     "key": "mail-inbox.former-addresses",
     "title": "A user opens a bookmark or OAuth return address to a former Mail address",
     "expected": "/mail, /mail/team and /mail/accounts open Mailboxes at /mailboxes, Team mailboxes at /mailboxes/team and Mail settings at /mailboxes/accounts with the query parameters, such as mailAuthorization=success&mailAccountId=…, and the hash kept, without a full page reload, and Back does not return to the former address."
+  },
+  {
+    "key": "mail-inbox.phone-back",
+    "title": "A phone user goes back from an open message",
+    "expected": "Browser Back or the back gesture returns to the message list with its page and scroll position kept, and the next one leaves Mail. After the Back to message list button, a single Back leaves Mail."
   }
 ]
 ```

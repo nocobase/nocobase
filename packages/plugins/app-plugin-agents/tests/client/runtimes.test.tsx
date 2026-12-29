@@ -8,8 +8,8 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useEffect, type ReactElement } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { RUNNERS_TOPIC } from '../../shared/realtime.js';
 import type { RunnerSummary } from '../../shared/runners.js';
@@ -33,6 +33,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
+const { RouteDialog } = await import('../../client/components/route-dialog.js');
 const { RuntimesPage } = await import('../../client/pages/runtimes/index.js');
 const { ConnectRuntimePage: ConnectPage } =
   await import('../../client/pages/runtimes/connect.js');
@@ -1818,6 +1819,155 @@ describe('runtimes page', () => {
       await screen.findByText('runtimes.revoke.confirm'),
     ).toBeInTheDocument();
     expect(screen.queryByText('runtimes.edit.button')).toBeNull();
+  });
+
+  it('keeps a dialog open until a form inside reports that its save settled', async () => {
+    const user = userEvent.setup();
+    renderRoute(
+      <RouteDialog title='Edit'>
+        <form aria-label='Edit form' />
+      </RouteDialog>,
+      '/orders/edit',
+      '/orders/edit',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Edit' });
+    const close = () =>
+      within(dialog).getByRole('button', { name: 'common.close' });
+    // What a `FeedbackForm` announces around its save.
+    const announce = (phase: 'start' | 'end') =>
+      fireEvent(
+        within(dialog).getByRole('form', { name: 'Edit form' }),
+        new CustomEvent('nocobase:form-submit', {
+          bubbles: true,
+          detail: { phase },
+        }),
+      );
+    announce('start');
+    await user.click(close());
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
+    announce('end');
+    await user.click(close());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  /** The connect dialog opened over the page before it, with the browser's Back button. */
+  async function openConnect() {
+    const browser: { back?: () => void; path?: string } = {};
+    function Browser() {
+      const navigate = useNavigate();
+      const { pathname } = useLocation();
+      useEffect(() => {
+        browser.back = () => void navigate(-1);
+        browser.path = pathname;
+      });
+      return (
+        <button onClick={() => void navigate('/runtimes/connect')}>open</button>
+      );
+    }
+    renderPage(
+      <>
+        <Browser />
+        <Routes>
+          <Route path='/runtimes/connect' element={<ConnectPage />} />
+          <Route path='*' element={null} />
+        </Routes>
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    const dialog = await screen.findByRole('dialog');
+    const leave = async (way: string) => {
+      if (way === 'Escape') await userEvent.keyboard('{Escape}');
+      else if (way === 'Back') await act(async () => browser.back!());
+      else
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: way }),
+        );
+    };
+    return { browser, dialog, leave };
+  }
+
+  it.each(['actions.cancel', 'common.close', 'Escape', 'Back'])(
+    'asks before %s discards a changed concurrency',
+    async (way) => {
+      const { browser, dialog, leave } = await openConnect();
+      const slots = within(dialog).getByLabelText('connect.slots');
+      fireEvent.change(slots, { target: { value: '7' } });
+      await leave(way);
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'unsavedChanges.keepEditing',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(slots).toHaveValue('7');
+      await waitFor(() => expect(browser.path).toBe('/runtimes/connect'));
+      await leave(way);
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'unsavedChanges.discard',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it('closes the connect dialog without asking while nothing changed, or once the command is there', async () => {
+    const first = await openConnect();
+    await first.leave('actions.cancel');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    cleanup();
+    const second = await openConnect();
+    fireEvent.change(within(second.dialog).getByLabelText('connect.slots'), {
+      target: { value: '7' },
+    });
+    await second.leave('connect.createCredential');
+    await within(second.dialog).findByText('connect.after');
+    await second.leave('Escape');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('stays open while the command is generated, and keeps why it failed at the top of the form until the next try', async () => {
+    let fail!: () => void;
+    const answer = api.routes['POST me/agents/runners/registrationTokens'];
+    api.routes['POST me/agents/runners/registrationTokens'] = () =>
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new FakeApiError(500));
+      });
+    const { browser, dialog, leave } = await openConnect();
+    const slots = within(dialog).getByLabelText('connect.slots');
+    fireEvent.change(slots, { target: { value: '7' } });
+    await leave('connect.createCredential');
+    await waitFor(() => expect(fail).toBeDefined());
+    for (const way of ['actions.cancel', 'common.close', 'Escape', 'Back'])
+      await leave(way);
+    await waitFor(() => expect(browser.path).toBe('/runtimes/connect'));
+    expect(dialog).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await act(async () => fail());
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('common.requestFailed');
+    expect(slots.closest('form')?.firstElementChild).toContainElement(alert);
+    expect(alert).toHaveFocus();
+    expect(slots).toHaveValue('7');
+    expect(toasts).toHaveLength(0);
+
+    api.routes['POST me/agents/runners/registrationTokens'] = answer!;
+    await leave('connect.createCredential');
+    await within(dialog).findByText('connect.after');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('adds a runtime that runs only the coding tools checked, with its concurrency', async () => {

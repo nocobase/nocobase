@@ -48,6 +48,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   resolveAppUrl,
+  useOverlayBackDismiss,
   usePageBreadcrumb,
   useRealtimeRefresh,
   useRouteSidebarActive,
@@ -933,6 +934,19 @@ export function MailWorkspaceView({
       defaultValue: 'Permanently delete',
     }),
   };
+  const returnToList = (): void => {
+    clearSelection();
+    window.requestAnimationFrame(() => {
+      if (selectedRowRef.current?.isConnected)
+        selectedRowRef.current.focus({ preventScroll: true });
+    });
+  };
+  // On a phone the conversation covers the list, so the browser's Back and the phone's back gesture return to the list
+  // first and leave Mail only from there.
+  useOverlayBackDismiss({
+    open: selected !== undefined,
+    onDismiss: returnToList,
+  });
   const closeMailboxNavigation = (): void => {
     setNavigationOpen(false);
     if (navigationOpen) clearSelection();
@@ -1662,13 +1676,7 @@ export function MailWorkspaceView({
                 ref={conversationBackRef}
                 variant='ghost'
                 className='m-2 shrink-0 self-start @min-[56rem]/mail:hidden'
-                onClick={() => {
-                  clearSelection();
-                  window.requestAnimationFrame(() => {
-                    if (selectedRowRef.current?.isConnected)
-                      selectedRowRef.current.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={returnToList}
               >
                 <ChevronLeft aria-hidden='true' />
                 {t('workspace.backToMessages', {

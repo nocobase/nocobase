@@ -1463,6 +1463,49 @@ describe('Personal settings › Agent', () => {
     expect(screen.getByTestId('me-runtime')).toHaveTextContent('Laptop');
   });
 
+  it('asks before closing personal runtime setup discards a changed concurrency', async () => {
+    resetApi(
+      routes({
+        'agents/chatPreferences': preferences,
+        'me/agents/runners': () => [runner('mine', { name: 'Laptop' })],
+        'me/agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
+      }),
+    );
+    const { AgentPreferenceSections } =
+      await import('../../client/pages/me/sections.js');
+    render(
+      <QueryClientProvider client={chatClient()}>
+        <MemoryRouter>
+          <AgentPreferenceSections />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('me-runtime');
+    fireEvent.click(screen.getByTestId('me-runtimes-add'));
+    const dialog = await screen.findByRole('dialog');
+    const slots = within(dialog).getByLabelText('connect.slots');
+    fireEvent.change(slots, { target: { value: '7' } });
+    const answer = async (name: string) => {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'actions.cancel' }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name,
+        }),
+      );
+    };
+    await answer('unsavedChanges.keepEditing');
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(slots).toHaveValue('7');
+    await answer('unsavedChanges.discard');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
   it('tells that the runtimes could not be read from having none, and offers Add only once they are known', async () => {
     let fail = true;
     resetApi(
