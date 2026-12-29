@@ -524,12 +524,21 @@ export function createModelServices(deps: {
       : null;
     const provider = request.provider ?? saved?.provider;
     if (!provider) throw invalid('Choose a provider.');
+    const baseUrl =
+      request.baseUrl === undefined
+        ? (saved?.baseUrl ?? null)
+        : normalizeBaseUrl(request.baseUrl);
+    if (
+      saved?.apiKey &&
+      !text(request.apiKey) &&
+      (provider !== saved.provider || baseUrl !== saved.baseUrl)
+    )
+      throw invalid(
+        'Enter the API key again after changing the provider or base URL.',
+      );
     return {
       provider,
-      baseUrl:
-        request.baseUrl === undefined
-          ? (saved?.baseUrl ?? null)
-          : normalizeBaseUrl(request.baseUrl),
+      baseUrl,
       apiKey:
         request.apiKey === undefined
           ? (saved?.apiKey ?? null)
@@ -624,6 +633,15 @@ export function createModelServices(deps: {
         input.baseUrl === undefined
           ? undefined
           : normalizeBaseUrl(input.baseUrl);
+      if (
+        current.apiKeyEncrypted &&
+        !text(input.apiKey) &&
+        baseUrl !== undefined &&
+        baseUrl !== current.baseUrl
+      )
+        throw invalid(
+          'Enter the API key again after changing the provider or base URL.',
+        );
       if (
         baseUrl === null &&
         !modelProviderOf(current.provider)?.defaultBaseUrl

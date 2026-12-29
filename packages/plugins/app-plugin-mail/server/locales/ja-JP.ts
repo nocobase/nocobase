@@ -67,7 +67,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     settingsRejected:
       '設定を適用できませんでした。値を確認してもう一度お試しください。',
     providerNameTaken: 'この名前はすでに使用されています。',
-    providerInUse: 'このプロバイダーで接続しているアカウントがまだあります。',
+    providerInUse:
+      'サーバー設定の変更やプロバイダーの削除を行う前に、すべてのアカウントの接続を解除してください。',
     providerNotDeletable:
       'このプロバイダーはデプロイの設定に含まれているため、無効化のみ可能です。',
     providerNotFound: 'このプロバイダーはもう存在しません。',

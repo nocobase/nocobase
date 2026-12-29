@@ -5,6 +5,13 @@ function: Mail settings and operations
 ```json
 [
   {
+    "key": "mail-settings.connected-server",
+    "title": "An administrator changes server settings for a provider with connected mailboxes",
+    "expected": "The administrator sees a message to disconnect the accounts first. The IMAP and SMTP addresses, ports, encryption, and certificate verification settings stay unchanged.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-settings.create-label",
     "title": "A user creates a mail label",
     "expected": "The new label appears among the available mailbox labels.",

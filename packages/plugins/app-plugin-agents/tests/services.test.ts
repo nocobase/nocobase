@@ -205,6 +205,33 @@ describe('model services', () => {
     ).rejects.toMatchObject({ code: 'SECRETS_KEY_MISSING' });
   });
 
+  it('requires a new key for a different model endpoint or provider', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create(local());
+    const baseUrl = mock.url + '/other';
+    await expect(
+      services.models({ service: 'local', baseUrl }),
+    ).rejects.toThrow(/API key/);
+    await expect(
+      services.check({
+        service: 'local',
+        provider: 'openai',
+        model: 'mock-model',
+      }),
+    ).rejects.toThrow(/API key/);
+    await expect(
+      services.update('local', { baseUrl, apiKey: null }),
+    ).rejects.toThrow(/API key/);
+    await expect(services.update('local', { baseUrl })).rejects.toThrow(
+      /API key/,
+    );
+    expect(
+      (await services.update('local', { baseUrl, apiKey: 'replacement' }))
+        .baseUrl,
+    ).toBe(baseUrl);
+  });
+
   it('fetches models and checks one over a connection being edited or saved', async () => {
     h = await createHarness();
     const services = h.services.models.services;
@@ -247,6 +274,33 @@ describe('model services', () => {
         model: 'mock-model',
       }),
     ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
+  });
+
+  it('rejects redirects and oversized model lists even without a content length', async () => {
+    h = await createHarness();
+    const server = createServer((request, response) => {
+      if (request.url?.startsWith('/redirect')) {
+        response.writeHead(307, { location: mock.url + '/models' }).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.write(' '.repeat(8 * 1024 * 1024));
+      response.end('{"data":[{"id":"mock-model"}]}');
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    try {
+      for (const path of ['redirect', 'large']) {
+        const result = await h.services.models.services.models({
+          ...local(),
+          baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${path}`,
+        });
+        expect(result.ok).toBe(false);
+      }
+    } finally {
+      server.close();
+    }
   });
 
   it('says whether the provider refused the key or was never reached, and neither when it is unknown', async () => {

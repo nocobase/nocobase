@@ -72,7 +72,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     settingsRejected:
       'A configuração não aceitou estes valores. Verifique-os e tente novamente.',
     providerNameTaken: 'Este nome já está em uso.',
-    providerInUse: 'Ainda há contas conectadas por este provedor.',
+    providerInUse:
+      'Desconecte todas as contas antes de alterar as configurações do servidor ou excluir este provedor.',
     providerNotDeletable:
       'Este provedor faz parte da implantação e só pode ser desativado.',
     providerNotFound: 'Este provedor não existe mais.',

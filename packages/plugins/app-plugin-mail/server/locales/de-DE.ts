@@ -70,7 +70,8 @@ const deDE: LocaleResource<typeof enUS> = {
     settingsRejected:
       'Die Konfiguration hat diese Einstellungen nicht angenommen. Prüfen Sie die Werte und versuchen Sie es erneut.',
     providerNameTaken: 'Dieser Name wird bereits verwendet.',
-    providerInUse: 'Über diesen Anbieter sind noch Konten verbunden.',
+    providerInUse:
+      'Trennen Sie alle Konten, bevor Sie die Servereinstellungen ändern oder diesen Anbieter löschen.',
     providerNotDeletable:
       'Dieser Anbieter gehört zur Bereitstellung und kann nur deaktiviert werden.',
     providerNotFound: 'Dieser Anbieter existiert nicht mehr.',

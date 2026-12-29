@@ -5,6 +5,12 @@ function: Agent model services
 ```json
 [
   {
+    "key": "model-services.change-endpoint",
+    "title": "An operator changes the destination of a model service with a saved API key",
+    "expected": "Testing or saving a different base URL asks for the API key again. The saved service keeps its original address until a replacement key is supplied.",
+    "permission": true
+  },
+  {
     "key": "model-services.list",
     "title": "An operator opens model service settings",
     "expected": "Models shows configured service names and their model visibility.",

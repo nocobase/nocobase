@@ -5,6 +5,7 @@ import {
   commitNamedEntryChanges,
   namedEntryConfig,
   planLeafPatch,
+  previewNamedEntries,
   type AppConfigAccessor,
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
@@ -146,15 +147,50 @@ export async function updateMailSettingsProvider(
   { revision, ...fields }: MailUpdateSettingsProviderInput,
   actor: string,
 ): Promise<MailSettingsChange> {
-  requireProvider(app, name);
-  if (fields.title !== undefined)
-    assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
-  const config = requireWritable(app.config);
-  const entries = namedEntryConfig(config, 'mail.providers');
-  const plan = entries.planPatch(name, fields);
-  return mailSettingsChange(
-    await entries.commit(plan, { expectedRevision: revision, actor }),
-  );
+  return withProviderLock(app, name, async () => {
+    requireProvider(app, name);
+    if (fields.title !== undefined)
+      assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
+    const config = requireWritable(app.config);
+    const entries = namedEntryConfig(config, 'mail.providers');
+    const plan = entries.planPatch(name, fields);
+    const current = providersOf(app)[name];
+    if (current.type === 'imap-smtp' && (fields.imap || fields.smtp)) {
+      const next = previewNamedEntries(config, 'mail.providers', plan)[
+        name
+      ] as Record<string, unknown>;
+      const changed = ['imap', 'smtp'].some((protocol) => {
+        const before = current[protocol] as Record<string, unknown>;
+        const after = next[protocol] as Record<string, unknown>;
+        return (
+          before?.host !== after?.host ||
+          before?.port !== after?.port ||
+          before?.secure !== after?.secure ||
+          (before?.rejectUnauthorized ?? true) !==
+            (after?.rejectUnauthorized ?? true)
+        );
+      });
+      if (changed) await requireUnusedProvider(app, name, { actorId: actor });
+    }
+    return mailSettingsChange(
+      await entries.commit(plan, { expectedRevision: revision, actor }),
+    );
+  });
+}
+
+async function requireUnusedProvider(
+  app: SettingsApplication,
+  name: string,
+  context: { readonly actorId: string },
+): Promise<void> {
+  const counts = await app.container
+    .resolve(mailServiceToken)
+    .countAccountsByProvider(context);
+  if (counts.some((count) => count.providerName === name && count.count > 0))
+    throw mailFailedPrecondition(
+      'MAIL_PROVIDER_IN_USE',
+      `Accounts are still connected through "${name}".`,
+    );
 }
 
 /**
@@ -180,14 +216,7 @@ export async function deleteMailSettingsProvider(
           `"${name}" is configured by the deployment; disable it instead.`,
         );
     }
-    const counts = await app.container
-      .resolve(mailServiceToken)
-      .countAccountsByProvider(context);
-    if (counts.some((count) => count.providerName === name && count.count > 0))
-      throw mailFailedPrecondition(
-        'MAIL_PROVIDER_IN_USE',
-        `Accounts are still connected through "${name}".`,
-      );
+    await requireUnusedProvider(app, name, context);
     // Let the configuration service report a disabled store or locked path in its own terms.
     await entries.commit(
       plan.ok

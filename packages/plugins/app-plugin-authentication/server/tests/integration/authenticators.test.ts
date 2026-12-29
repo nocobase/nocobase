@@ -47,6 +47,7 @@ import { createAuthEndpoint } from 'better-auth/api';
 import { genericOAuth } from 'better-auth/plugins';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { testOidcConnection } from '../../authenticators/oidc-test.js';
 import { authenticatorAdministrationToken } from '../../authenticators/administration.js';
 import { defineAuthenticatorVariant } from '../../authenticators/conflicts.js';
 import type {
@@ -415,6 +416,14 @@ describe('authenticators of a running application', () => {
       // An identity provider that accepts the connection and never answers.
       if (request.url?.startsWith('/silent')) return;
       response.setHeader('content-type', 'application/json');
+      if (request.url === '/discovery-redirect') {
+        response.writeHead(302, { location: idpOrigin + '/discovery' }).end();
+        return;
+      }
+      if (request.url === '/redirect') {
+        response.writeHead(307, { location: idpOrigin + '/token' }).end();
+        return;
+      }
       if (request.url === '/token') {
         let body = '';
         request.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -472,7 +481,10 @@ describe('authenticators of a running application', () => {
             : {}),
           issuer: idpOrigin,
           authorization_endpoint: `${idpOrigin}/authorize`,
-          token_endpoint: `${idpOrigin}/token`,
+          token_endpoint:
+            request.url === '/cross'
+              ? strangerOrigin + '/token'
+              : `${idpOrigin}/token`,
           userinfo_endpoint: `${idpOrigin}/userinfo`,
           id_token_signing_alg_values_supported: ['RS256'],
         }),
@@ -1333,6 +1345,48 @@ describe('authenticators of a running application', () => {
       expect((await list()).entries.staff).toBeUndefined();
       expect(await socialUrl(first.app, 'staff')).toBe(404);
     });
+
+    it('serves managed OIDC only through the core routes', async () => {
+      for (const path of [
+        'sign-in/oauth2',
+        'oauth2/link',
+        'oauth2/callback/staff',
+      ]) {
+        const result = await first.app.fetch(
+          new Request(
+            ORIGIN + '/api/auth/' + path,
+            path.includes('callback')
+              ? {}
+              : {
+                  method: 'POST',
+                  headers: {
+                    origin: ORIGIN,
+                    'content-type': 'application/json',
+                    cookie,
+                  },
+                  body: JSON.stringify({
+                    providerId: 'staff',
+                    callbackURL: '/done',
+                  }),
+                },
+          ),
+        );
+        expect(result.status).toBe(404);
+      }
+    });
+
+    it.each(['cross', 'redirect', 'discovery-redirect'])(
+      'rejects unsafe discovery or token responses (%s)',
+      async (path) => {
+        const values =
+          path !== 'redirect'
+            ? { discoveryUrl: idpOrigin + '/' + path }
+            : { tokenUrl: idpOrigin + '/redirect' };
+        expect(
+          await testOidcConnection({ ...oidc(), ...values }, ORIGIN),
+        ).toMatchObject({ ok: false });
+      },
+    );
 
     it('sends a secret it keeps to no other server than the one it was entered for', async () => {
       const elsewhere = {

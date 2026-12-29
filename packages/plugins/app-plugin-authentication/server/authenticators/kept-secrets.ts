@@ -47,7 +47,16 @@ function serversOf(
     if (typeof value === 'string') {
       // Parsed as a request would, so a spelling such as `https:host` counts as well.
       const url = URL.canParse(value) ? new URL(value) : undefined;
-      if (url?.host) servers.add(`${url.protocol}//${url.host}`);
+      if (url?.host) {
+        const origin = `${url.protocol}//${url.host}`;
+        servers.add(origin);
+        // A label, scope or browser-facing URL cannot authorize a destination for the client secret.
+        if (
+          entry.type === 'oidc' &&
+          (path === 'tokenUrl' || path === 'discoveryUrl')
+        )
+          servers.add('oidc:' + origin);
+      }
     } else if (typeof value === 'object' && value !== null)
       for (const [key, child] of Object.entries(value))
         visit(child, path ? `${path}.${key}` : key);

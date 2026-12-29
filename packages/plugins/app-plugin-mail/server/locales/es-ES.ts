@@ -70,7 +70,8 @@ const esES: LocaleResource<typeof enUS> = {
     settingsRejected:
       'La configuración no aceptó estos ajustes. Revisa los valores e inténtalo de nuevo.',
     providerNameTaken: 'Este nombre ya está en uso.',
-    providerInUse: 'Todavía hay cuentas conectadas a través de este proveedor.',
+    providerInUse:
+      'Desconecta todas las cuentas antes de cambiar la configuración del servidor o eliminar este proveedor.',
     providerNotDeletable:
       'Este proveedor forma parte del despliegue y solo se puede desactivar.',
     providerNotFound: 'Este proveedor ya no existe.',

@@ -167,108 +167,22 @@ describe('unscoped API key endpoint reachability', () => {
     },
   );
 
-  it('allows POST /update-user to change the owner’s profile', async () => {
-    const response = await withKey('/update-user', 'POST', { name: 'Renamed' });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: true });
-    await expect(
-      auth.getSession(new Headers({ cookie })),
-    ).resolves.toMatchObject({
-      user: { id: ownerId, name: 'Renamed' },
-    });
-  });
-
-  it('allows GET /list-sessions, whose token replays as a bearer sign-in session', async () => {
-    const signedIn = await auth.getSession(new Headers({ cookie }));
-    expect(signedIn?.user.id).toBe(ownerId);
-    const token = signedIn!.session.token;
-    const response = await withKey('/list-sessions');
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      expect.objectContaining({
-        id: signedIn!.session.id,
-        userId: ownerId,
-        token,
-      }),
-    ]);
-
-    const tokenCookie = cookie
-      .split('; ')
-      .find((entry) => entry.startsWith('better-auth.session_token='))!;
+  it('only answers get-session for an unscoped key', async () => {
+    expect((await withKey('/get-session')).status).toBe(200);
+    expect((await withKey('/list-sessions')).status).toBe(403);
     expect(
-      decodeURIComponent(tokenCookie.split('=')[1]).startsWith(`${token}.`),
-    ).toBe(true);
-    // The disclosed token lacks the signature required by native cookie auth.
-    await expect(
-      auth.getSession(
-        new Headers({ cookie: `better-auth.session_token=${token}` }),
-      ),
-    ).resolves.toBeNull();
-
-    // `bearer()` signs an unsigned bearer token itself (`requireSignature` is
-    // off by default), so the disclosed token is a full sign-in session that
-    // the key-only guards no longer recognize.
-    const asSession = { authorization: `Bearer ${token}` };
-    await expect(
-      auth.getSession(new Headers(asSession)),
-    ).resolves.toMatchObject({
-      user: { id: ownerId },
-      session: { id: signedIn!.session.id },
-    });
-    const minted = await request('/api-key/create', 'POST', asSession, {
-      name: 'successor',
-    });
-    expect(minted.status).toBe(200);
-    expect(await minted.json()).toMatchObject({ key: expect.any(String) });
-    const revoked = await request('/revoke-sessions', 'POST', asSession, {});
-    expect(revoked.status).toBe(200);
-    await expect(auth.getSession(new Headers({ cookie }))).resolves.toBeNull();
+      (await withKey('/update-user', 'POST', { name: 'Renamed' })).status,
+    ).toBe(403);
+    expect((await withKey('/sign-out', 'POST', {})).status).toBe(403);
   });
 
-  it('allows POST /sign-out without revoking the key or the owner’s sign-in', async () => {
-    const response = await withKey('/sign-out', 'POST', {});
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ success: true });
-    await expect(
-      auth.getSession(new Headers({ 'x-api-key': key })),
-    ).resolves.toMatchObject({ user: { id: ownerId } });
-    await expect(
-      auth.getSession(new Headers({ cookie })),
-    ).resolves.toMatchObject({
-      user: { id: ownerId },
-    });
-  });
-
-  it.each([
-    ['/delete-user', { password: PASSWORD }],
-    ['/change-email', { newEmail: 'changed@example.com' }],
-    ['/revoke-sessions', {}],
-    [
-      '/change-password',
-      { currentPassword: PASSWORD, newPassword: 'new-password-at-least-8' },
-    ],
-  ])(
-    'requires a stored sign-in session for POST %s',
-    async (endpoint, body) => {
-      const response = await withKey(endpoint, 'POST', body);
-      expect(response.status).toBe(401);
-      expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
-      await expect(
-        auth.getSession(new Headers({ cookie })),
-      ).resolves.toMatchObject({
-        user: { id: ownerId },
-      });
-    },
-  );
-
-  it('validates currentPassword before authenticating POST /change-password', async () => {
+  it('refuses password changes before validating the form', async () => {
     const response = await withKey('/change-password', 'POST', {
       newPassword: 'new-password-at-least-8',
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      code: 'VALIDATION_ERROR',
-      message: expect.stringContaining('currentPassword'),
+      code: 'SCOPED_KEY_FORBIDDEN',
     });
   });
 });

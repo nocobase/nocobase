@@ -2,7 +2,7 @@ import {
   apiKey as betterAuthApiKey,
   type ApiKeyConfigurationOptions,
 } from '@better-auth/api-key';
-import { isServiceAccount } from '@nocobase/app-plugin-authentication/server';
+
 import {
   APIError,
   createAuthEndpoint,
@@ -175,10 +175,7 @@ function createApiKeysPlugin(
       before: [
         ...plugin.hooks.before,
         {
-          // Runs after Better Auth has turned the key into a session. No key manages keys: every `/api-key/*`
-          // endpoint takes a sign-in, and so does approving a device's sign-in (`/device/*`), which issues a session. A scoped key, and any key of a service account, reaches no account endpoint at
-          // all: it cannot change the profile, list sessions or sign out either. Only `/get-session` answers, before
-          // this hook runs.
+          // Only get-session may use a key. Even an unrestricted key is not a sign-in session.
           matcher: (ctx: { headers?: Headers }) =>
             presentedKey(ctx.headers) !== null,
           handler: createAuthMiddleware(async (ctx) => {
@@ -196,21 +193,10 @@ function createApiKeysPlugin(
                 message:
                   'A device sign-in is approved only from a signed-in session.',
               });
-            let scoped = isServiceAccount(session.user);
-            if (!scoped) {
-              const row = await ctx.context.adapter.findOne<{
-                permissions: unknown;
-              }>({
-                model: 'apikey',
-                where: [{ field: 'id', value: session.session.id }],
-              });
-              scoped = row?.permissions != null;
-            }
-            if (scoped)
+            if (ctx.path !== '/get-session')
               throw APIError.from('FORBIDDEN', {
                 code: 'SCOPED_KEY_FORBIDDEN',
-                message:
-                  'A scoped API key or a service-account key cannot use account endpoints.',
+                message: 'An API key cannot use account endpoints.',
               });
           }),
         },

@@ -64,7 +64,8 @@ const koKR: LocaleResource<typeof enUS> = {
     settingsRejected:
       '설정이 적용되지 않았습니다. 값을 확인한 다음 다시 시도해 주세요.',
     providerNameTaken: '이미 사용 중인 이름입니다.',
-    providerInUse: '이 제공업체로 연결된 계정이 아직 있습니다.',
+    providerInUse:
+      '서버 설정을 변경하거나 이 제공업체를 삭제하기 전에 모든 계정의 연결을 해제하세요.',
     providerNotDeletable:
       '배포 설정에 포함된 제공업체이므로 비활성화만 할 수 있습니다.',
     providerNotFound: '더 이상 존재하지 않는 제공업체입니다.',

@@ -29,6 +29,7 @@ export async function testOidcConnection(
     try {
       response = await fetch(connection.discoveryUrl, {
         headers: { accept: 'application/json' },
+        redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
@@ -43,7 +44,14 @@ export async function testOidcConnection(
         : undefined;
     if (!isUrl(endpoint('authorization_endpoint')))
       return failed('DISCOVERY_INVALID', 'discoveryInvalid');
-    tokenUrl ||= endpoint('token_endpoint');
+    if (!tokenUrl) {
+      tokenUrl = endpoint('token_endpoint');
+      if (
+        !isUrl(tokenUrl) ||
+        new URL(tokenUrl).origin !== new URL(connection.discoveryUrl).origin
+      )
+        return failed('DISCOVERY_INVALID', 'discoveryInvalid');
+    }
   }
   if (!isUrl(tokenUrl)) return failed('DISCOVERY_INVALID', 'discoveryInvalid');
   try {
@@ -60,6 +68,7 @@ export async function testOidcConnection(
         client_id: connection.clientId,
         client_secret: connection.clientSecret,
       }),
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const answer: unknown = await response.json().catch(() => undefined);
@@ -78,5 +87,9 @@ export async function testOidcConnection(
 }
 
 function isUrl(value: unknown): value is string {
-  return typeof value === 'string' && URL.canParse(value);
+  return (
+    typeof value === 'string' &&
+    URL.canParse(value) &&
+    ['http:', 'https:'].includes(new URL(value).protocol)
+  );
 }

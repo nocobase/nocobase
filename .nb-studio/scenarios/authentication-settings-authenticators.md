@@ -5,6 +5,12 @@ function: Authenticators in Authentication settings
 ```json
 [
   {
+    "key": "authentication-settings-authenticators.unsafe-discovery",
+    "title": "An administrator tests an OIDC provider that redirects or advertises a token endpoint on another origin",
+    "expected": "The connection test reports a failure and the saved authenticator remains unchanged.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.add-provider",
     "title": "An administrator starts adding an authenticator",
     "expected": "The add button above the list opens the choice of type and that type's fields beside the list, without leaving the page; leaving with typed values asks first.",
