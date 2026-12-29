@@ -53,7 +53,9 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import userSync, {
   UserSyncSourceError,
+  type UserSyncReadContext,
   type UserSyncSettings,
+  type UserSyncSnapshot,
   type UserSyncSourceType,
 } from '../../server/index.js';
 
@@ -65,6 +67,21 @@ const text = (key: string, defaultValue: string) => ({
 
 /** What the sources were asked to connect to, by the tests that ran. */
 export const received: UserSyncSettings[] = [];
+
+/** What the directory answers when it is read. A test replaces it. */
+export const directoryAnswer: {
+  read: (
+    connection: UserSyncSettings,
+    context: UserSyncReadContext,
+  ) => Promise<UserSyncSnapshot>;
+} = { read: () => Promise.resolve({ users: [], issues: [] }) };
+
+/** Makes the application refuse a write, as a hook of its own can. */
+export const refuses: {
+  createUser?: boolean;
+  linkAccount?: boolean;
+  updateUser?: boolean;
+} = {};
 
 /** Only a connection of its own, as the smallest source plugin has. */
 export const hr: UserSyncSourceType = {
@@ -141,13 +158,22 @@ export const directory: UserSyncSourceType = {
           : text('badDn', '{{label}} must be a DN.'),
     },
   ],
-  authenticator: { type: 'corp', toConnection: (entry) => entry },
+  authenticator: {
+    type: 'corp',
+    toConnection: (entry) => entry,
+    accountPolicy: ({ updateEmail, permissionSets }) => ({
+      updateEmail: updateEmail === true,
+      permissionSets: Array.isArray(permissionSets)
+        ? permissionSets.map(String)
+        : [],
+    }),
+  },
   defaultOptions: ({ baseDn }) => ({ ...(baseDn ? { baseDn } : {}) }),
   test: (connection) => {
     received.push(connection);
     return Promise.resolve();
   },
-  read: () => Promise.resolve({ issues: [] }),
+  read: (connection, context) => directoryAnswer.read(connection, context),
 };
 
 /** A store several applications can share, as two processes share the database. */
@@ -228,6 +254,21 @@ export function userSyncServer(
           secret: randomUUID(),
           trustedOrigins: ['http://localhost'],
           emailAndPassword: { enabled: true, autoSignIn: false },
+          databaseHooks: {
+            user: {
+              create: {
+                before: () => Promise.resolve(!refuses.createUser),
+              },
+              update: {
+                before: () => Promise.resolve(!refuses.updateUser),
+              },
+            },
+            account: {
+              create: {
+                before: () => Promise.resolve(!refuses.linkAccount),
+              },
+            },
+          },
         },
       }),
       logging: defineAppConfig({
@@ -282,6 +323,9 @@ export function userSyncServer(
             fields: {
               label: { type: 'string', writable: true },
               baseDn: { type: 'string', writable: true },
+              idAttribute: { type: 'string', writable: true },
+              updateEmail: { type: 'boolean', writable: true },
+              permissionSets: { type: 'array', writable: true },
             },
           }),
         ],

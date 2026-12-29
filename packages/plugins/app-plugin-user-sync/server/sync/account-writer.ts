@@ -49,7 +49,7 @@ export type WriteOutcome =
       readonly error: unknown;
     };
 
-/** Everything in one transaction, whose last statement makes sure that the sync is still being written. */
+/** Everything in one transaction, which commits only while the sync is still being written. */
 export async function writeUser(
   options: AccountWriterOptions,
   item: ItemRow,
@@ -60,6 +60,11 @@ export async function writeUser(
         await writeAll(options, auth, item);
         await checkpoint('write:beforeCommit');
         await requireWriting(transaction, options.runId);
+        await transaction.query
+          .updateTable('userSyncRunItems')
+          .set({ accountWritten: true })
+          .where('id', '=', item.id)
+          .execute();
       }),
     );
     return { written: true };
@@ -69,7 +74,10 @@ export async function writeUser(
   }
 }
 
-/** Locks the sync until the transaction ends, so that it cannot be ended as interrupted meanwhile. */
+/**
+ * Locks the sync until the transaction ends, so that it cannot be ended as interrupted meanwhile. Always before its
+ * items: ending it locks them in that order too, and the other way round both would wait for each other.
+ */
 export async function requireWriting(
   transaction: DatabaseConnection,
   runId: string,
@@ -87,7 +95,7 @@ export async function requireWriting(
 async function writeAll(
   options: AccountWriterOptions,
   auth: AuthTransaction,
-  { id: itemId, externalId, data }: ItemRow,
+  { externalId, data }: ItemRow,
 ): Promise<void> {
   if (!data?.user) throw new UserRefusedError('WRITE_FAILED');
   const { plan, user } = data;
@@ -134,11 +142,6 @@ async function writeAll(
     if (!updated) throw declined();
   }
   await recordLink(options, db, data, externalId, userId);
-  await db.query
-    .updateTable('userSyncRunItems')
-    .set({ accountWritten: true })
-    .where('id', '=', itemId)
-    .execute();
 }
 
 async function createAccount(

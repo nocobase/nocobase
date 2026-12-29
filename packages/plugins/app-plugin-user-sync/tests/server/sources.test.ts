@@ -224,6 +224,18 @@ describe('access', () => {
       ['GET', '/sourceTypes'],
       ['POST', '/sources/testConnection'],
       ['GET', '/parentDepartments'],
+      ['GET', '/sources/one/ignoredItems'],
+      ['POST', '/sources/one/restoreIgnored'],
+      ['POST', '/sources/one/startSync'],
+      ['GET', '/runs?page=0'],
+      ['GET', '/runSources'],
+      ['GET', '/runs/one'],
+      ['GET', '/runs/one/review'],
+      ['GET', '/runs/one/items?page=0'],
+      ['POST', '/runs/one/preview'],
+      ['POST', '/runs/one/confirm'],
+      ['POST', '/runs/one/cancel'],
+      ['POST', '/runs/one/settleInterrupted'],
     ])
       expect(
         (await testApp.request(`/userSync${path}`, { method })).status,
@@ -243,8 +255,11 @@ describe('access', () => {
       email: 'bob@example.com',
       password: 'bob-password-1',
     });
-    expect((await bob.fetch('/userSync/sources?page=0')).status).toBe(403);
-    expect((await send('GET', '/sources?page=0')).status).toBe(400);
+    for (const path of ['/sources?page=0', '/runs?page=0', '/runs/one']) {
+      expect((await bob.fetch(`/userSync${path}`)).status).toBe(403);
+    }
+    for (const path of ['/sources?page=0', '/runs?page=0'])
+      expect((await send('GET', path)).status).toBe(400);
   });
 });
 

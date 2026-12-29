@@ -101,6 +101,7 @@ const DRAFT_DEADLINE_MS = 12 * MINUTE;
 /** One user. Longer than a database waits for a lock. */
 const USER_DEADLINE_MS = 2 * MINUTE;
 const FINISH_DEADLINE_MS = 10 * MINUTE;
+const START_ATTEMPTS = 3;
 const CONFIRM_ATTEMPTS = 3;
 const PREVIEW_ATTEMPTS = 5;
 
@@ -788,12 +789,12 @@ export function createRunService(options: RunServiceOptions): RunService {
     code: string,
   ): Promise<void> =>
     connection().transaction(async (transaction) => {
+      await requireWriting(transaction, runId);
       await transaction.query
         .updateTable('userSyncRunItems')
         .set({ result: 'error', notes: [{ code }], changes: null })
         .where('id', '=', id)
         .execute();
-      await requireWriting(transaction, runId);
     });
 
   const viewOf = (text: RequestText, run: RunRow): RunView => ({
@@ -929,27 +930,26 @@ export function createRunService(options: RunServiceOptions): RunService {
           );
         }
         try {
-          await db.transaction(async (transaction) => {
-            await transaction.query
-              .deleteFrom('userSyncRuns')
-              .where('activeSlot', '=', 1)
-              .where('status', '=', 'draft')
-              .execute();
-            await transaction.query
-              .insertInto('userSyncRuns')
-              .values({ ...run, activeSlot: 1, updatedAt: now })
-              .execute();
-          });
+          // Not in one transaction: with no draft to delete, MySQL would lock the gap and two starts would block each
+          // other's insert.
+          await db.query
+            .deleteFrom('userSyncRuns')
+            .where('activeSlot', '=', 1)
+            .where('status', '=', 'draft')
+            .execute();
+          await db.query
+            .insertInto('userSyncRuns')
+            .values({ ...run, activeSlot: 1, updatedAt: now })
+            .execute();
           break;
         } catch (error) {
+          // Somebody else started or confirmed one at the same moment, or is still saving what the old draft read.
+          if (attempt < START_ATTEMPTS) continue;
           if (!isUniqueConstraintViolation(error)) throw error;
-          // Somebody else started or confirmed one at the same moment.
-          if (attempt > 1) {
-            const other = await writingRun(db);
-            throw other
-              ? writingError(text, other.sourceName)
-              : await superseded(text);
-          }
+          const other = await writingRun(db);
+          throw other
+            ? writingError(text, other.sourceName)
+            : await superseded(text);
         }
       }
       for (const [id, controller] of reading)

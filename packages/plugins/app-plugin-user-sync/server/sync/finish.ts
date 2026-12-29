@@ -9,7 +9,7 @@ import {
   type RunCounts,
 } from '../../shared/runs.js';
 import { resultOf } from '../plan/summary.js';
-import { SyncStoppedError } from './account-writer.js';
+import { requireWriting } from './account-writer.js';
 import {
   batches,
   countColumns,
@@ -35,6 +35,7 @@ export async function finishRun(
   db: DatabaseConnection,
   run: Pick<RunRow, 'id' | 'sourceId' | 'settings' | 'complete'>,
 ): Promise<RunCounts> {
+  await requireWriting(db, run.id);
   await recordSeen(db, run, await readItems(db, run.id));
   // People without a change are not listed.
   await db.query
@@ -44,20 +45,17 @@ export async function finishRun(
     .execute();
   const counts = await clearAndCount(db, run.id);
   const at = new Date();
-  const finished = await updateOne(
-    db.query
-      .updateTable('userSyncRuns')
-      .set({
-        ...FINISHED,
-        ...countColumns(counts),
-        result: resultOf(runCounts(counts)),
-        finishedAt: at,
-        updatedAt: at,
-      })
-      .where('id', '=', run.id)
-      .where('status', '=', 'writing'),
-  );
-  if (!finished) throw new SyncStoppedError();
+  await db.query
+    .updateTable('userSyncRuns')
+    .set({
+      ...FINISHED,
+      ...countColumns(counts),
+      result: resultOf(runCounts(counts)),
+      finishedAt: at,
+      updatedAt: at,
+    })
+    .where('id', '=', run.id)
+    .execute();
   return runCounts(counts);
 }
 
