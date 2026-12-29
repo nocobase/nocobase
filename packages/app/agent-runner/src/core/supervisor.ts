@@ -42,7 +42,7 @@ import {
   type RunPayload,
 } from '../protocol/index.ts';
 import { deleteRunCredentials } from '../agent/credentials.ts';
-import { EventSpool, spoolPaths } from './events.ts';
+import { CANCEL_UPLOAD_MS, EventSpool, spoolPaths } from './events.ts';
 import { LOST_CODES } from './lease.ts';
 import {
   groupsBelow,
@@ -58,6 +58,7 @@ export interface RunRecord {
   runId: string;
   /** Set for a job (job-worker.ts); a run's record has none. */
   kind?: 'job';
+  conversation?: boolean;
   jobId?: string;
   /** A job's command runs in a process group of its own: stopped with the worker's. */
   commandPgid?: number;
@@ -427,6 +428,9 @@ export class Supervisor {
     // The record exists before the worker reads its job, so it can never finish before it is recorded.
     await writeRecord(paths, {
       ...record,
+      ...(job.kind !== 'job' && job.payload.outputBlocks
+        ? { conversation: true }
+        : {}),
       pid,
       startedAt,
       processTag,
@@ -765,6 +769,12 @@ export async function recoverRun(
     await removeRecord(paths, runId);
     return;
   }
+  const cancellingConversation =
+    !job && record.conversation && options.reason === 'cancelled';
+  const budget = options.timings.reportTimeoutMs ?? 30_000;
+  const replaySignal = cancellingConversation
+    ? AbortSignal.timeout(Math.min(CANCEL_UPLOAD_MS, budget))
+    : undefined;
   const spool = EventSpool.open<{
     seq: number;
     at: string;
@@ -776,6 +786,7 @@ export async function recoverRun(
     runsDir: paths.runsDir,
     runId,
     route: routes.events,
+    replaySignal,
     client,
     firstSeq: record.firstSeq,
     log,
@@ -785,9 +796,7 @@ export async function recoverRun(
       ? { type: 'log', stream: 'runner', content: detail }
       : { type: 'status', content: detail, meta: { orphaned: true } },
   );
-  const delivered = await spool.drain(
-    options.timings.reportTimeoutMs ?? 30_000,
-  );
+  const delivered = await spool.drain(budget, replaySignal);
   try {
     if (options.reason === 'cancelled')
       await client.request('POST', routes.cancelAck, {});
@@ -811,7 +820,8 @@ export async function recoverRun(
       return;
     }
   }
-  if (delivered || spool.failure !== undefined) await spool.remove();
+  if (cancellingConversation || delivered || spool.failure !== undefined)
+    await spool.remove();
   // Reporting establishes the server's interruption time, potentially after a slow event drain.
   if (
     options.reason === 'runnerUpgrade' &&
