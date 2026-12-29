@@ -133,7 +133,9 @@ export interface AuthenticatorType<
   /** Tries the connection an entry describes. */
   test?(
     entry: T,
-    context: AuthenticatorBuildContext,
+    context: AuthenticatorBuildContext & {
+      readonly restrictDiscovery?: boolean;
+    },
   ): Promise<AuthenticatorTestResult>;
 }
 

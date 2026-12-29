@@ -126,14 +126,9 @@ function createApiKeysPlugin(
       ),
     ),
   ];
+  const hasKey = (requestHeaders?: Headers) =>
+    headers.some((header) => Boolean(requestHeaders?.get(header)));
   const policy: OwnKeyPolicySlot = { current: null };
-  const presentedKey = (requestHeaders: Headers | undefined) => {
-    for (const header of headers) {
-      const value = requestHeaders?.get(header);
-      if (value) return value;
-    }
-    return null;
-  };
   const result = {
     ...plugin,
     options: { configurations },
@@ -176,12 +171,16 @@ function createApiKeysPlugin(
         ...plugin.hooks.before,
         {
           // Only get-session may use a key. Even an unrestricted key is not a sign-in session.
-          matcher: (ctx: { headers?: Headers }) =>
-            presentedKey(ctx.headers) !== null,
+          matcher: (ctx: { headers?: Headers }) => hasKey(ctx.headers),
           handler: createAuthMiddleware(async (ctx) => {
-            const key = presentedKey(ctx.headers);
             const session = ctx.context.session;
-            if (!key || !session || session.session.token !== key) return;
+            if (
+              !session ||
+              !headers.some(
+                (header) => ctx.headers?.get(header) === session.session.token,
+              )
+            )
+              return;
             if (isKeyManagementPath(ctx.path))
               throw APIError.from('FORBIDDEN', {
                 code: 'API_KEY_SESSION_FORBIDDEN',
@@ -207,8 +206,7 @@ function createApiKeysPlugin(
           handler: createAuthMiddleware(async (ctx) => {
             const check = policy.current;
             const sameAsMe = policy.sameAsMe;
-            if ((!check && !sameAsMe) || presentedKey(ctx.headers) !== null)
-              return;
+            if ((!check && !sameAsMe) || hasKey(ctx.headers)) return;
             const session = await getSessionFromCtx(ctx);
             if (!session) return;
             if (check && !(await check(session.user.id)))

@@ -1,3 +1,4 @@
+import { mailServersChanged } from './adapters/imap-smtp/config.js';
 import { withProviderLock } from './provider-lock.js';
 import type { AuthSession } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
@@ -159,18 +160,8 @@ export async function updateMailSettingsProvider(
       const next = previewNamedEntries(config, 'mail.providers', plan)[
         name
       ] as Record<string, unknown>;
-      const changed = ['imap', 'smtp'].some((protocol) => {
-        const before = current[protocol] as Record<string, unknown>;
-        const after = next[protocol] as Record<string, unknown>;
-        return (
-          before?.host !== after?.host ||
-          before?.port !== after?.port ||
-          before?.secure !== after?.secure ||
-          (before?.rejectUnauthorized ?? true) !==
-            (after?.rejectUnauthorized ?? true)
-        );
-      });
-      if (changed) await requireUnusedProvider(app, name, { actorId: actor });
+      if (mailServersChanged(current, next))
+        await requireUnusedProvider(app, name, { actorId: actor });
     }
     return mailSettingsChange(
       await entries.commit(plan, { expectedRevision: revision, actor }),

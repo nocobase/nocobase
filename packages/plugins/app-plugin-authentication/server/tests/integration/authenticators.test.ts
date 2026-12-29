@@ -1175,6 +1175,7 @@ describe('authenticators of a running application', () => {
     it('asks again before a change that may lock the linked accounts out', async () => {
       const values = {
         discoveryUrl: `${idpOrigin}/other/.well-known/openid-configuration`,
+        clientSecret: 'okta-secret',
       };
       const refused = await write('PATCH', 'staff', { values });
       expect(refused).toMatchObject({
@@ -1383,7 +1384,11 @@ describe('authenticators of a running application', () => {
             ? { discoveryUrl: idpOrigin + '/' + path }
             : { tokenUrl: idpOrigin + '/redirect' };
         expect(
-          await testOidcConnection({ ...oidc(), ...values }, ORIGIN),
+          await testOidcConnection(
+            { ...oidc(), ...values },
+            ORIGIN,
+            path === 'cross',
+          ),
         ).toMatchObject({ ok: false });
       },
     );
@@ -1442,6 +1447,31 @@ describe('authenticators of a running application', () => {
         status: 200,
       });
       expect(strangerReceived).toEqual([]);
+    });
+
+    it('allows a cross-origin token server for a supplied secret or the saved discovery document', async () => {
+      const discoveryUrl = idpOrigin + '/cross';
+      const values = { discoveryUrl, clientSecret: 'fixture' };
+      expect(
+        await write('PATCH', 'corp', { values: { discoveryUrl } }),
+      ).toMatchObject({
+        status: 400,
+        body: {
+          error: { reason: 'AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED' },
+        },
+      });
+      expect(
+        await testOidcConnection({ ...oidc(), ...values }, ORIGIN),
+      ).toMatchObject({ ok: true });
+      expect(await write('PATCH', 'corp', { values })).toMatchObject({
+        status: 200,
+      });
+      expect(await manage('POST', 'corp/test', { values: {} })).toMatchObject({
+        body: { data: { ok: true } },
+      });
+      expect(await write('PATCH', 'corp', { restore: true })).toMatchObject({
+        status: 200,
+      });
     });
 
     it('answers a draft with a setting the type does not have as invalid', async () => {

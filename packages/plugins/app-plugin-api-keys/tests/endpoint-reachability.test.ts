@@ -78,7 +78,17 @@ describe('unscoped API key endpoint reachability', () => {
       secret: 'development-secret-at-least-32-characters',
       // Both application templates enable `bearer()` for CLI device sign-in; keep the
       // same plugin set so the suite pins what a key reaches in a default App.
-      plugins: [apiKey(), bearer()],
+      plugins: [
+        apiKey([
+          {
+            configId: 'integration',
+            apiKeyHeaders: 'x-integration-key',
+            enableSessionForAPIKeys: false,
+          },
+          { configId: 'default' },
+        ]),
+        bearer(),
+      ],
       emailAndPassword: { enabled: true, autoSignIn: true },
       session: { storeSessionInDatabase: true },
       user: {
@@ -166,6 +176,12 @@ describe('unscoped API key endpoint reachability', () => {
       });
     },
   );
+
+  it('checks the session key even when an earlier header is present', async () => {
+    const headers = { 'x-integration-key': 'unused', 'x-api-key': key };
+    expect((await request('/get-session', 'GET', headers)).status).toBe(200);
+    expect((await request('/list-sessions', 'GET', headers)).status).toBe(403);
+  });
 
   it('only answers get-session for an unscoped key', async () => {
     expect((await withKey('/get-session')).status).toBe(200);

@@ -535,6 +535,7 @@ export function createModelServices(deps: {
     )
       throw invalid(
         'Enter the API key again after changing the provider or base URL.',
+        { reason: 'MODEL_KEY_REQUIRED' },
       );
     return {
       provider,
@@ -641,6 +642,7 @@ export function createModelServices(deps: {
       )
         throw invalid(
           'Enter the API key again after changing the provider or base URL.',
+          { reason: 'MODEL_KEY_REQUIRED' },
         );
       if (
         baseUrl === null &&

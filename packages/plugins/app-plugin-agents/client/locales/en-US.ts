@@ -137,6 +137,8 @@ const pages = {
       CHAT_AGENT_UNAVAILABLE: 'This Chat Agent is not available.',
       EFFORT_UNSUPPORTED:
         'This agent does not support the chosen reasoning effort. Choose another one.',
+      MODEL_KEY_REQUIRED:
+        'Enter the API key again after changing the provider or base URL.',
       MODEL_UNAVAILABLE: 'This model is not available.',
       NO_CHAT_AGENT: 'There is no Chat Agent you may use.',
       SERVICE_UNAVAILABLE:

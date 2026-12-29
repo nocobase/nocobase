@@ -56,6 +56,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       '請先在 config.yml 中設定 secrets.keys，再於此儲存密鑰。',
     settingsRejected: '設定未被接受，請檢查填寫的內容後再試。',
     providerNameTaken: '此名稱已被使用。',
+    providerChanged: '郵件伺服器設定已變更，請重新連線信箱帳號。',
     providerInUse:
       '請先中斷所有已連線的信箱帳號，再修改伺服器設定或刪除服務提供者。',
     providerNotDeletable: '此提供者由部署設定提供，只能停用，無法刪除。',

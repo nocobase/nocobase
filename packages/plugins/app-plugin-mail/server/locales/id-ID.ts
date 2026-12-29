@@ -67,6 +67,7 @@ const idID: LocaleResource<typeof enUS> = {
     settingsRejected:
       'Konfigurasi tidak menerima pengaturan ini. Periksa nilainya lalu coba lagi.',
     providerNameTaken: 'Nama ini sudah digunakan.',
+    providerChanged: 'Pengaturan server email berubah. Hubungkan kembali akun.',
     providerInUse:
       'Putuskan semua akun sebelum mengubah pengaturan server atau menghapus penyedia ini.',
     providerNotDeletable:

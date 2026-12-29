@@ -63,6 +63,7 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
     vi.fn<NonNullable<MailProviderAdapter['getOriginalMessage']>>();
   const closeProvider = vi.fn<NonNullable<MailProviderAdapter['close']>>();
   let originalSupported: boolean;
+  let mailHost: string;
 
   beforeEach(async () => {
     database = await createMailTestDatabase();
@@ -165,6 +166,23 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
       },
     };
     registry.register(definition);
+    mailHost = 'old.example.com';
+    registry.register({
+      ...definition,
+      type: 'imap-smtp',
+      connection: {
+        async connect(context, config, input) {
+          const result = await definition.connection!.connect(
+            context,
+            config,
+            input,
+          );
+          mailHost = 'new.example.com';
+          return result;
+        },
+      },
+    });
+
     const adapters = createMailProviderAdapterResolver({
       registry,
       context: providerContext,
@@ -198,7 +216,10 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
       registry,
       providerContext,
       credentials,
-      resolveProviderConfig: (provider) => provider,
+      resolveProviderConfig: (provider) =>
+        provider.type === 'imap-smtp'
+          ? { ...provider, imap: { host: mailHost } }
+          : provider,
     });
     const container = new ServiceContainer();
     container.instance(mailServiceToken, service);
@@ -550,6 +571,19 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
       expect(connected).not.toHaveProperty('credentialReference');
     },
   );
+
+  it('discards a connection when the server changes during verification', async () => {
+    await expect(
+      alice.connectAccount({
+        type: 'imap-smtp',
+        name: 'mail',
+        address: 'alice@example.com',
+        password: 'fixture',
+        initialSyncReceivedAfter: '2026-01-01T00:00:00.000Z',
+      }),
+    ).rejects.toMatchObject({ status: 400, reason: 'MAIL_PROVIDER_CHANGED' });
+    expect(await alice.listAccounts()).toEqual([]);
+  });
 
   it('refuses a mailbox without the workspace grant and isolates a connected one from another user', async () => {
     const connect = {

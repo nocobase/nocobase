@@ -64,6 +64,7 @@ const koKR: LocaleResource<typeof enUS> = {
     settingsRejected:
       '설정이 적용되지 않았습니다. 값을 확인한 다음 다시 시도해 주세요.',
     providerNameTaken: '이미 사용 중인 이름입니다.',
+    providerChanged: '메일 서버 설정이 변경되었습니다. 계정을 다시 연결하세요.',
     providerInUse:
       '서버 설정을 변경하거나 이 제공업체를 삭제하기 전에 모든 계정의 연결을 해제하세요.',
     providerNotDeletable:

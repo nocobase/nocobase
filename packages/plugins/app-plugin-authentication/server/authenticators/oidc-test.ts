@@ -17,6 +17,7 @@ export interface OidcConnection {
 export async function testOidcConnection(
   connection: OidcConnection,
   redirectUri: string,
+  restrictDiscovery = false,
 ): Promise<AuthenticatorTestResult> {
   const failed = (code: string, key: string): AuthenticatorTestResult => ({
     ok: false,
@@ -48,7 +49,8 @@ export async function testOidcConnection(
       tokenUrl = endpoint('token_endpoint');
       if (
         !isUrl(tokenUrl) ||
-        new URL(tokenUrl).origin !== new URL(connection.discoveryUrl).origin
+        (restrictDiscovery &&
+          new URL(tokenUrl).origin !== new URL(connection.discoveryUrl).origin)
       )
         return failed('DISCOVERY_INVALID', 'discoveryInvalid');
     }

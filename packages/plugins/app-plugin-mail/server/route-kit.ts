@@ -602,6 +602,7 @@ function settingsLocale(reason: string): string | undefined {
   return (
     {
       MAIL_PROVIDER_NAME_TAKEN: 'errors.providerNameTaken',
+      MAIL_PROVIDER_CHANGED: 'errors.providerChanged',
       MAIL_PROVIDER_IN_USE: 'errors.providerInUse',
       MAIL_PROVIDER_NOT_DELETABLE: 'errors.providerNotDeletable',
       MAIL_PROVIDER_NOT_FOUND: 'errors.providerNotFound',

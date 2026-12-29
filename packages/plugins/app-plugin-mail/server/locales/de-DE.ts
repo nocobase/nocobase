@@ -70,6 +70,8 @@ const deDE: LocaleResource<typeof enUS> = {
     settingsRejected:
       'Die Konfiguration hat diese Einstellungen nicht angenommen. Prüfen Sie die Werte und versuchen Sie es erneut.',
     providerNameTaken: 'Dieser Name wird bereits verwendet.',
+    providerChanged:
+      'Die Mailserver-Einstellungen haben sich geändert. Verbinden Sie das Konto erneut.',
     providerInUse:
       'Trennen Sie alle Konten, bevor Sie die Servereinstellungen ändern oder diesen Anbieter löschen.',
     providerNotDeletable:

@@ -11,10 +11,12 @@ export function secretsToEnterAgain({
   next,
   entered,
   known,
+  testing = false,
   secrets,
 }: {
   /** The entry as it would be in effect, the environment included. */
   readonly next: AuthenticatorEntry;
+  readonly testing?: boolean;
   /** What the request itself brings; an environment variable may still win over it. */
   readonly entered: Readonly<Record<string, unknown>>;
   /** The entry as it is saved, and as the deployment defines it. */
@@ -31,6 +33,11 @@ export function secretsToEnterAgain({
       (entry) =>
         entry &&
         valueAt(entry, path) === secret &&
+        // Saving a different discovery document would make its token origin trusted on the next test.
+        (testing ||
+          next.type !== 'oidc' ||
+          !next.discoveryUrl ||
+          next.discoveryUrl === entry.discoveryUrl) &&
         servers.every((server) => serversOf(entry, secrets).has(server)),
     );
   });

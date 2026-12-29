@@ -68,6 +68,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     settingsRejected:
       'Настройки не приняты. Проверьте значения и повторите попытку.',
     providerNameTaken: 'Это название уже занято.',
+    providerChanged:
+      'Настройки почтового сервера изменились. Подключите аккаунт заново.',
     providerInUse:
       'Отключите все аккаунты, прежде чем менять настройки сервера или удалять этого провайдера.',
     providerNotDeletable:

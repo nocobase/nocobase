@@ -611,6 +611,15 @@ describe('model services', () => {
       body: local(),
     });
     expect(created.status).toBe(201);
+    expect(
+      await h.request('PATCH', '/agents/services/local', {
+        ...ADMIN,
+        body: { baseUrl: mock.url + '/other' },
+      }),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { metadata: { reason: 'MODEL_KEY_REQUIRED' } } },
+    });
     expect(JSON.stringify(created.body.data)).not.toContain('test-key');
     expect(
       (

@@ -6,8 +6,8 @@ function: Authenticators in Authentication settings
 [
   {
     "key": "authentication-settings-authenticators.unsafe-discovery",
-    "title": "An administrator tests an OIDC provider that redirects or advertises a token endpoint on another origin",
-    "expected": "The connection test reports a failure and the saved authenticator remains unchanged.",
+    "title": "An administrator tests an OIDC provider that redirects or changes its discovery URL while keeping a saved secret",
+    "expected": "Redirects and cross-origin token endpoints from a changed discovery URL are rejected. A separate token origin works with the saved discovery URL or a newly entered secret.",
     "permission": true
   },
   {
