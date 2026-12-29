@@ -109,17 +109,21 @@ export async function checkDelegation(
         );
       if (covered(previous)) continue;
       if (!root && !covered(held)) refuse();
-      if (
-        resource.type === 'resource' &&
-        host.resources.get(resource.id) &&
-        !(await context.can({ resource, action }))
-      )
-        refuse();
       const key = identity.keyScope;
+      const definition =
+        resource.type === 'resource'
+          ? host.resources.get(resource.id)
+          : undefined;
+      if ((definition || key) && !(await context.can({ resource, action })))
+        refuse();
       if (key) {
+        // Require an explicit credential grant so a legacy alias cannot lose its record limits.
         if (
-          !(await context.can({ resource, action })) ||
-          key.objects(resource.id) !== 'all'
+          !key.allows(resource, action) ||
+          [
+            resource.id,
+            ...(definition?.legacyAliases ?? []).map((alias) => alias.id),
+          ].some((id) => key.objects(id) !== 'all')
         )
           refuse();
         const limit = key.policy?.(resource, action);

@@ -1,4 +1,3 @@
-import { checkDelegation } from '../../grant-ceiling.js';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -10,6 +9,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  checkDelegation,
   PERMISSION_SETS_SETTINGS,
   settingsRouteError,
   setsCollection,

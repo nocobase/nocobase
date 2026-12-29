@@ -179,6 +179,40 @@ describe('the Permission Set routes', () => {
     });
   });
 
+  it('accepts a subset of record grants but refuses a broader record scope', async () => {
+    const authz = authorization();
+    const grant = (recordAccess: string[]) => ({
+      resource: { type: 'database.collection', id: 'orders' },
+      actions: [
+        {
+          action: 'read',
+          policy: { type: 'database', fields: ['id'], recordAccess },
+        },
+      ],
+    });
+    await holding(authz, 'admin', [roles(), grant(['owned', 'shared'])]);
+    const router = await mountedRouter(authz);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'limited', grants: [grant(['owned'])] }),
+        )
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await router.request(
+          PATH + '/limited',
+          json('PATCH', { grants: [grant(['allRecords'])] }),
+        )
+      ).status,
+    ).toBe(403);
+    expect((await authz.permissionSets.get('limited'))?.grants).toEqual([
+      grant(['owned']),
+    ]);
+  });
+
   it('keeps grant reductions and ordinary revocation available without the removed permissions', async () => {
     const authz = authorization();
     await holding(authz, 'admin', [roles()]);

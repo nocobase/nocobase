@@ -680,3 +680,4 @@ export function settingsSubmission(
     );
   };
 }
+export { checkDelegation } from './grant-ceiling.js';
