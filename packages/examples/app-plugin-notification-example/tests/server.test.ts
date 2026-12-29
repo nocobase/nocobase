@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { loggingToken } from '@nocobase/app-server/logging';
 import path from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -129,9 +130,12 @@ it('includes the task link only in email when a public URL is available', async 
   }
 });
 
+const warn = vi.fn();
 it('reports a saved task when notification delivery fails', async () => {
   const router = await createRouter(await createFixture(), async () => {
-    throw new Error('Unavailable');
+    throw Object.assign(new Error('private provider message'), {
+      code: 'NOTIFICATION_TRANSPORT_UNAVAILABLE',
+    });
   });
   const response = await request(router, 'POST', 'u1', '/tasks', {
     title: 'Saved',
@@ -139,6 +143,13 @@ it('reports a saved task when notification delivery fails', async () => {
     assigneeId: 'u2',
   });
   expect(response.status).toBe(201);
+  expect(warn).toHaveBeenCalledWith(
+    { taskId: expect.any(String), reason: 'transport_unavailable' },
+    expect.any(String),
+  );
+  expect(JSON.stringify(warn.mock.calls)).not.toContain(
+    'private provider message',
+  );
   expect(await response.json()).toMatchObject({
     data: { title: 'Saved', notificationFailed: true },
   });
@@ -477,6 +488,7 @@ async function createRouter(
   })),
 ): Promise<Hono> {
   const container = new ServiceContainer();
+  container.instance(loggingToken, { getLogger: () => ({ warn }) } as never);
   container.instance(databaseManagerToken, database);
   container.instance(notificationServiceToken, { notify } as never);
   container.instance(taskInvalidationToken, {

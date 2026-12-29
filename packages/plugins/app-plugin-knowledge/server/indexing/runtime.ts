@@ -88,6 +88,20 @@ const requestHash = (value: unknown): string =>
   sha256(canonicalJson(z.json().parse(value)));
 const requireAction = (context: AuthorizationContext, action: string) =>
   context.require(actionAccess('kb.indexing', action));
+// Unknown provider errors can describe one document, including HTTP 413 and unrecognized 400 responses.
+const generationFailures = new Set([
+  'INDEXING_MODEL_AUTH_FAILED',
+  'INDEXING_MODEL_QUOTA_EXCEEDED',
+  'INDEXING_MODEL_CONFIG_INVALID',
+  'INDEXING_MODEL_UNKNOWN',
+  'INDEXING_MODEL_CHANGED',
+  'INDEXING_STORAGE_AUTH_FAILED',
+  'INDEXING_STORAGE_PERMISSION_DENIED',
+  'INDEXING_STORAGE_SCHEMA_UNAVAILABLE',
+  'INDEXING_INSTANCE_UNKNOWN',
+  'INDEXING_TARGET_OWNERSHIP_CONFLICT',
+]);
+
 /** Spaces per query of a search's capture, within every database's limit on listed values. */
 const CAPTURE_BATCH = 100;
 const spaceRows = z.array(z.object({ spaceId: z.string() }));
@@ -870,8 +884,7 @@ export function createKnowledgeIndexing(
           !failure.retryable &&
           settings.buildingGenerationId === g.id &&
           data.lifecycle.errorRetryable !== false &&
-          failure.reason !== 'INDEXING_MODEL_INPUT_TOO_LONG' &&
-          failure.reason !== 'INDEXING_MODEL_INPUT_REJECTED'
+          generationFailures.has(failure.reason)
         )
           await generationsRepo(conn).updateMany({
             filter: { id: g.id },

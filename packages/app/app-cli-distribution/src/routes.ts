@@ -158,7 +158,9 @@ export function downloadTokenAdmission(
           resolution.version,
           decodeURIComponent(resolution.url.split('/').at(-1)!),
         );
-        await tokens.admit(token, { product, target });
+        // A universal archive is available even for a misspelled platform.
+        if (!resolution.universal)
+          await tokens.admit(token, { product, target });
       }
       admittedResolutions.set(context, resolution);
     }

@@ -5,6 +5,11 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-delivery-failure",
+    "title": "A user assigns a task from Notification examples when delivery is unavailable",
+    "expected": "The saved task opens and a warning confirms that the task was created but the notification could not be sent."
+  },
+  {
     "key": "notifications.inbox",
     "title": "A recipient opens the in-app inbox",
     "expected": "A notification sent to that recipient appears in their inbox with its title and body.",

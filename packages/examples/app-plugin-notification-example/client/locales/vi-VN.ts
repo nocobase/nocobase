@@ -74,6 +74,8 @@ const viVN: LocaleResource<typeof enUS> = {
     next: 'Tiếp theo',
     page: 'Trang {{page}}',
     add: 'Nhiệm vụ mới',
+    createdWithoutNotification:
+      'Đã tạo nhiệm vụ nhưng không gửi được thông báo.',
     drawerTitle: 'Nhiệm vụ mới',
     drawerDescription:
       'Tạo một nhiệm vụ sẽ gửi thông tin cơ bản của nó cho người được giao.',

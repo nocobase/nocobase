@@ -20,6 +20,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { Hono } from 'hono';
 import { taskInvalidationToken } from '../task-realtime.js';
 
@@ -210,7 +211,22 @@ export const apiRoutes: AppApiRouteContribution<NotificationExampleApplication> 
             assigneeId,
             'assigned',
           );
-        } catch {
+        } catch (error) {
+          // Provider messages and causes may contain credentials.
+          const reason =
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'NOTIFICATION_TRANSPORT_UNAVAILABLE'
+              ? 'transport_unavailable'
+              : 'delivery_failed';
+          if (container.has(loggingToken))
+            container
+              .resolve(loggingToken)
+              .getLogger('notification-example')
+              .warn(
+                { taskId: id, reason },
+                'Task created but assignment notification failed.',
+              );
           // Creation has committed. Retrying the request would create a duplicate.
           return context.json(
             { data: { ...view, notificationFailed: true } },

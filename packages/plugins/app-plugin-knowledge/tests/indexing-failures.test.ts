@@ -108,30 +108,46 @@ describe('safe Knowledge execution failure boundaries', () => {
       message: 'Knowledge indexing failed.',
     });
   });
-  it('keeps the generation running after a document exceeds the model limit', async () => {
-    const f = (fixture = await indexingFixture());
-    const doc = await f.create();
-    f.embed.mockRejectedValueOnce(
-      Object.assign(new Error('Long'), { code: 'contextOverflow' }),
-    );
-    const receipt = await f.enable();
-    const conn = f.h.database.connection();
-    await expect
-      .poll(
-        async () =>
-          (await workRepo(conn).findOne({ filter: { docId: doc.id } }))
-            ?.errorReason,
-      )
-      .toBe('INDEXING_MODEL_INPUT_TOO_LONG');
-    expect(
-      (
-        await generationsRepo(conn).findOne({
-          filter: { id: receipt.generationId! },
-        })
-      )?.state,
-    ).not.toBe('failed');
-    await f.settled((await f.create('Short')).id);
-  });
+  // Gateway classifications for a recognized limit, HTTP 413 and an unrecognized HTTP 400.
+  it.each([
+    [400, 'contextOverflow', 'INDEXING_MODEL_INPUT_TOO_LONG'],
+    [413, 'unknown', 'INDEXING_UNAVAILABLE'],
+    [400, 'badResponse', 'INDEXING_MODEL_RESPONSE_INVALID'],
+  ] as const)(
+    'isolates a document rejected with %i (%s)',
+    async (status, code, reason) => {
+      const f = (fixture = await indexingFixture({
+        async embed({ values }) {
+          if (values.some((value) => value.includes('Oversized')))
+            throw Object.assign(new Error('Payload exceeds capacity'), {
+              status,
+              code,
+            });
+          return { embeddings: values.map(() => [1, 0, 0]), dimension: 3 };
+        },
+      }));
+      const doc = await f.create('Oversized document');
+      const short = await f.create('Short');
+      const receipt = await f.enable();
+      const conn = f.h.database.connection();
+      await expect
+        .poll(
+          async () =>
+            (await workRepo(conn).findOne({ filter: { docId: doc.id } }))
+              ?.errorReason,
+        )
+        .toBe(reason);
+      expect(
+        (
+          await generationsRepo(conn).findOne({
+            filter: { id: receipt.generationId! },
+          })
+        )?.state,
+      ).not.toBe('failed');
+      await f.settled(short.id);
+      await f.settled((await f.create('Another short document')).id);
+    },
+  );
   it.each([
     ['auth', 'INDEXING_MODEL_AUTH_FAILED'],
     ['quota', 'INDEXING_MODEL_QUOTA_EXCEEDED'],

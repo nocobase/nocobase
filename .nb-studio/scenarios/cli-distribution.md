@@ -7,7 +7,7 @@ function: CLI packaging and distribution
   {
     "key": "cli-distribution.retry-platform",
     "title": "A user corrects a mistyped platform or selects an available archive",
-    "expected": "The original download token still retrieves the available archive after the failed lookup."
+    "expected": "The original token retrieves the correct archive after a failed lookup or a mistyped platform that resolved to a universal archive."
   },
   {
     "key": "cli-distribution.preview-install",
