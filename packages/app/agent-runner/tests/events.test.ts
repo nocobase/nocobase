@@ -54,6 +54,87 @@ describe('event spool', () => {
     return run.payload.run.id;
   };
 
+  it.each(['blocked', 'slow', 'offline', 'recover', 'disconnect'] as const)(
+    'handles conversation upload timeouts: %s',
+    async (mode) => {
+      let deadline: AbortController;
+      let limit: number;
+      const timer = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation((ms) => {
+          limit = ms;
+          deadline = new AbortController();
+          return deadline.signal;
+        });
+      const attempts: number[][] = [];
+      const received: number[] = [];
+      let probes = 0;
+      const probe = async () => {
+        probes++;
+        return mode !== 'offline' && !(mode === 'disconnect' && probes === 2);
+      };
+      const signal = new AbortController().signal;
+      const spool = EventSpool.open({
+        runsDir,
+        runId: 'timeout-' + mode,
+        firstSeq: 1,
+        conversation: { probe, signal: () => signal },
+        client: new ApiClient({
+          server: server.url,
+          headers: {},
+          fetch: async (_, request) => {
+            const { events } = JSON.parse(String(request?.body)) as {
+              events: { seq: number }[];
+            };
+            const batch = events.map((e) => e.seq);
+            attempts.push(batch);
+            const hang =
+              mode === 'blocked'
+                ? batch.includes(1)
+                : mode === 'slow'
+                  ? limit < 8_000
+                  : attempts.length <= (mode === 'disconnect' ? 3 : 2);
+            if (hang) {
+              deadline.abort();
+              request?.signal?.throwIfAborted();
+            }
+            if (mode === 'slow') vi.setSystemTime(Date.now() + 8_000);
+            received.push(...batch);
+            return Response.json({});
+          },
+        }),
+      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        spool.push({ type: 'text', content: 'first' });
+        if (mode === 'blocked' || mode === 'offline' || mode === 'slow')
+          spool.push({ type: 'text', content: 'next' });
+        for (let i = 0; i < 5 && spool.size; i++) {
+          vi.setSystemTime(i * 10_000);
+          await spool.flush();
+        }
+        expect(probes).toBeGreaterThan(0);
+        if (mode === 'blocked') {
+          expect(attempts).toEqual([[1, 2], [1, 2], [1], [1], [2]]);
+          expect(received).toEqual([2]);
+          expect(spool.undeliveredEvents).toBe(1);
+        } else {
+          expect(received).toEqual(
+            mode === 'offline' || mode === 'slow' ? [1, 2] : [1],
+          );
+          if (mode === 'slow')
+            expect(attempts).toEqual([[1, 2], [1, 2], [1], [1], [2]]);
+          expect(spool.undeliveredEvents).toBe(0);
+          if (mode === 'offline')
+            expect(attempts.every((batch) => batch.length === 2)).toBe(true);
+        }
+      } finally {
+        timer.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it.each([
     'keyword',
     'size',

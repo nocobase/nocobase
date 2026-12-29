@@ -6,8 +6,8 @@ function: Runner 运行事件上报
 [
   {
     "key": "runner-event-reporting.conversation-progress",
-    "title": "在个别过程记录被拒收时继续查看会话进度",
-    "expected": "后续正常步骤和正文仍实时出现，结束后提示过程记录不完整，短暂断网恢复后记录传全时没有提示。",
+    "title": "在个别过程记录被拒收或上传持续超时时继续查看会话进度",
+    "expected": "后续正常步骤和正文仍实时出现，结束后提示过程记录不完整，网络较慢或短暂断网恢复后记录传全时没有提示。",
     "requires": ["runner"]
   },
   {

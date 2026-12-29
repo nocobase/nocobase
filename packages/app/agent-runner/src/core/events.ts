@@ -16,7 +16,13 @@ import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { safeName } from '../lib/home.ts';
-import { backoff, delay, ApiError, type ApiClient } from '../lib/http.ts';
+import {
+  backoff,
+  delay,
+  ApiError,
+  RequestTimeoutError,
+  type ApiClient,
+} from '../lib/http.ts';
 import {
   MAX_EVENT_CONTENT_BYTES,
   MAX_EVENT_TOOL_LENGTH,
@@ -70,6 +76,11 @@ function truncate(value: string | undefined): {
 // Leave time for tool shutdown and the acknowledgement inside the supervisor's cancel grace.
 export const CANCEL_UPLOAD_MS = 1_000;
 
+// A 200-event prefix can take eight halvings. Leave a longer window for a
+// slow but deliverable singleton before advancing past it.
+const CONVERSATION_BATCH_MS = 2_000;
+const CONVERSATION_CONFIRM_MS = 12_000;
+
 export interface EventSpoolOptions {
   /** Bounds replay requests during supervisor recovery. */
   replaySignal?: AbortSignal;
@@ -104,6 +115,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   private batchSize = MAX_EVENTS_PER_BATCH;
   private rejections = 0;
   private consecutiveSkips = 0;
+  private slowUpload = false;
   private skipped = 0;
 
   get undeliveredEvents(): number {
@@ -265,20 +277,36 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
       const signal = conversation?.signal() ?? this.options.replaySignal;
       if (signal?.aborted) return;
       const batch = this.pending.slice(0, this.batchSize);
+      const started = Date.now();
       try {
         const body: unknown = await this.options.client.request(
           'POST',
           this.options.route ??
             routePath(RUNNER_ROUTES.events, { runId: this.options.runId }),
           { events: batch },
-          { signal },
+          {
+            signal,
+            timeoutMs: conversation
+              ? confirmingSingleton || this.slowUpload
+                ? CONVERSATION_CONFIRM_MS
+                : CONVERSATION_BATCH_MS
+              : undefined,
+          },
         );
+        // A slow success is evidence of latency. Give subsequent full batches
+        // the longer window too, until a fast response or another timeout.
+        if (conversation)
+          this.slowUpload = Date.now() - started >= CONVERSATION_BATCH_MS;
         this.options.onResponse?.(body);
       } catch (error) {
+        if (conversation && signal?.aborted) return;
+        const timedOut = error instanceof RequestTimeoutError;
+        if (timedOut) this.slowUpload = false;
         const rejected =
           conversation &&
           error instanceof ApiError &&
-          (error.status === 413 ||
+          (timedOut ||
+            error.status === 413 ||
             (error.status >= 500 && error.apiStatus === undefined));
         // At the skip limit, still isolate a deliverable prefix. Only a successful
         // upload can re-enable skipping, never another successful status read.
@@ -286,7 +314,13 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
           // Pin the failed prefix even if new events arrive during backoff.
           this.batchSize = batch.length;
           this.rejections++;
-          if (confirmingSingleton && !signal?.aborted) {
+          // The connection may have gone down during the longer retry.
+          // A failed probe must fall through to backoff without skipping.
+          if (
+            confirmingSingleton &&
+            (!timedOut || (await conversation.probe())) &&
+            !signal?.aborted
+          ) {
             this.options.log?.(
               `events: skipping rejected sequence ${batch[0]?.seq} for run ${this.options.runId}`,
             );
@@ -297,6 +331,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
             continue;
           }
           if (
+            !confirmingSingleton &&
             this.rejections >= 2 &&
             (await conversation.probe()) &&
             !signal?.aborted
