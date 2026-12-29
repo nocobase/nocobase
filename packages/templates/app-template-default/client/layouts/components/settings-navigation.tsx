@@ -49,6 +49,7 @@ import {
 
 import { menuIcons } from '../../config/menu-icons.js';
 import {
+  DISCLOSURE_ARROW,
   NavigationBadgesProvider,
   NavigationItem,
   NavigationItemOverridesProvider,
@@ -676,13 +677,10 @@ function GroupSection({
     >
       <SidebarGroupLabel
         render={<CollapsibleTrigger />}
-        className='w-full cursor-pointer text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-disabled:cursor-default data-disabled:hover:bg-transparent data-disabled:hover:text-sidebar-foreground/70'
+        className='w-full cursor-pointer text-start hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-disabled:cursor-default data-disabled:hover:bg-transparent data-disabled:hover:text-sidebar-foreground/70'
       >
         <span className='min-w-0 flex-1 truncate'>{label}</span>
-        <ChevronRight
-          aria-hidden
-          className='ml-auto transition-transform in-data-panel-open:rotate-90'
-        />
+        <ChevronRight aria-hidden className={DISCLOSURE_ARROW} />
       </SidebarGroupLabel>
       <CollapsibleContent>{menu}</CollapsibleContent>
     </Collapsible>
@@ -723,10 +721,7 @@ function SubmenuItem({
         <span className='min-w-0 flex-1 truncate' title={label}>
           {label}
         </span>
-        <ChevronRight
-          aria-hidden
-          className='ml-auto transition-transform in-data-panel-open:rotate-90'
-        />
+        <ChevronRight aria-hidden className={DISCLOSURE_ARROW} />
       </SidebarMenuButton>
       <CollapsibleContent>
         <SidebarMenuSub>
@@ -799,10 +794,7 @@ function SubmenuChildNode({
           <span className='min-w-0 flex-1 truncate' title={label}>
             {label}
           </span>
-          <ChevronRight
-            aria-hidden
-            className='ml-auto transition-transform in-data-panel-open:rotate-90'
-          />
+          <ChevronRight aria-hidden className={DISCLOSURE_ARROW} />
         </SidebarMenuSubButton>
         <CollapsibleContent>
           <SidebarMenuSub>
@@ -841,10 +833,7 @@ function SubmenuChildNode({
           <span className='min-w-0 flex-1 truncate' title={label}>
             {label}
           </span>
-          <ChevronRight
-            aria-hidden
-            className='ml-auto transition-transform in-data-panel-open:rotate-90'
-          />
+          <ChevronRight aria-hidden className={DISCLOSURE_ARROW} />
         </SidebarMenuSubButton>
         <CollapsibleContent>
           <SidebarMenuSub>

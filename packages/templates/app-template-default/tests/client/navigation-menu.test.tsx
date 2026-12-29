@@ -684,6 +684,33 @@ describe('sidebar shell', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
   });
+
+  it('swipes the phone sheet out through the start edge, following a language switch', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    const switched = await createTestI18nRuntime({
+      strict: false,
+      application: {
+        namespace: '@nocobase/test-app',
+        resources: {
+          'en-US': () => Promise.resolve({}),
+          'fa-IR': () => Promise.resolve({}),
+        },
+      },
+    });
+    render(
+      <TestI18nProvider runtime={switched}>
+        {shell([{ route: page('Home'), children: [] }])}
+      </TestI18nProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Navigation' });
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'left');
+    await act(() => switched.changeLanguage('fa-IR'));
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'right');
+    await act(() => switched.changeLanguage('en-US'));
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'left');
+  });
 });
 
 it.each(['expanded', 'collapsed', 'mobile'])(

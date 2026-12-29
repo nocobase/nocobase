@@ -1,13 +1,8 @@
+import { NODE_TYPES, nodeHookPhases } from './definition/node-types.js';
+export { NODE_HOOK_PHASES, CC_HOOK_PHASES } from './definition/node-types.js';
 import type { HookMetadata } from './hooks.js';
 
 export const START_HOOK_PHASES = ['beforeStart', 'afterStart'] as const;
-export const NODE_HOOK_PHASES = [
-  'afterEnter',
-  'beforeAct',
-  'afterAct',
-  'afterLeave',
-] as const;
-export const CC_HOOK_PHASES = ['afterEnter', 'afterLeave'] as const;
 export const END_HOOK_PHASES = ['afterEnd'] as const;
 export interface HookEffects {
   readonly dataAccess?: readonly import('./definition/access.js').HookAccess[];
@@ -30,7 +25,6 @@ export interface HookManifestItem extends Partial<HookMetadata> {
 
 export type HookManifest = readonly HookManifestItem[];
 
-/** Values the engine can actually produce at a moment (hooks.md section 3). */
 /** The hook actions installed extensions' task actions report, for `beforeAct` and `afterAct` or `afterAct` only. */
 export interface ExtensionHookActions {
   readonly act?: readonly string[];
@@ -45,17 +39,21 @@ export function hookConditions(
   const phase = moment.split('.').at(-1);
   const action: string[] = [];
   const outcome: string[] = [];
-  if (phase === 'afterEnd')
+  if (phase === 'afterEnd' && nodeType === undefined)
     outcome.push('approved', 'rejected', 'withdrawn', 'terminated');
-  if (phase === 'afterLeave') {
-    outcome.push('approved');
-    if (nodeType !== 'cc') outcome.push('returned', 'cancelled');
-    if (nodeType !== 'handle' && nodeType !== 'cc') outcome.push('rejected');
-  }
-  if ((phase === 'beforeAct' || phase === 'afterAct') && nodeType !== 'cc') {
-    action.push('return', ...(extensions.act ?? []));
-    if (nodeType !== 'handle') action.push('approve', 'reject');
-    if (nodeType !== 'approve') action.push('done');
+  // Runtime declaration validation has no flow, so accept the union of supported conditions.
+  const types = NODE_TYPES.filter(
+    (type) =>
+      (nodeType === undefined || type.type === nodeType) &&
+      type.hooks.some((hook) => hook === phase),
+  );
+  if (phase === 'afterLeave')
+    outcome.push(...new Set(types.flatMap((type) => type.hookOutcomes)));
+  if (types.length && (phase === 'beforeAct' || phase === 'afterAct')) {
+    action.push(
+      ...new Set(types.flatMap((type) => type.hookActions)),
+      ...(extensions.act ?? []),
+    );
     if (phase === 'afterAct')
       action.push('autoApprove', ...(extensions.afterAct ?? []));
   }
@@ -67,8 +65,8 @@ export function appliesToNode(
   nodeType: string,
   extensions?: ExtensionHookActions,
 ): boolean {
-  if (nodeType === 'cc' && !/\.(afterEnter|afterLeave)$/.test(item.moment))
-    return false;
+  const phase = item.moment.split('.').at(-1);
+  if (!nodeHookPhases(nodeType).some((hook) => hook === phase)) return false;
   const allowed = hookConditions(item.moment, nodeType, extensions);
   return (
     (!item.when?.action ||

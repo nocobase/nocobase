@@ -93,13 +93,14 @@ export class EngineHooks {
     actor: EngineActor,
     now: Date,
     run: number,
-    system = false,
+    automatic = false,
   ): Promise<
     Pick<
       BaseContext<object>,
       'document' | 'actor' | 'now' | 'locale' | 'idempotencyKey'
     >
   > {
+    const system = automatic || actor.id === 'system';
     const refs = await userRefs(
       db,
       system ? [document.applicantId] : [document.applicantId, actor.id],
