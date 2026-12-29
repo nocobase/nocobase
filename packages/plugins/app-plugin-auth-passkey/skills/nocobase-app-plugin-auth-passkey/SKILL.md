@@ -17,7 +17,7 @@ The plugin brings everything: the authenticator type, the `passkey` table, the s
 ## Turn it on
 
 1. Run `pnpm nocobase plugin register auth-passkey`. It registers the plugin in `server/plugins.ts` and `client/plugins.ts`; do not edit them by hand.
-2. Restart the application, or run `pnpm nocobase db apply` where migrations run separately. Confirm that the migration `202612280002_create_passkey` has run.
+2. Restart the application, or run `pnpm nocobase db apply` where migrations run separately. Confirm that the migration `202612290002_create_passkey` has run.
 3. Settle the domain before anybody adds a passkey: **changing it later makes every existing passkey unusable.** It follows from `app.publicOrigin`, or from the address of the request without it. Set `rpID` to the parent domain only when the application may move between subdomains.
 4. Add the authenticator on System settings › Authentication with `+` › Passkey; nothing has to be filled in. The page and the settings API only take `rpName`. `rpID` and `origin` are for the deployment alone, in `config.yml`; validate with `pnpm nocobase config check`:
 

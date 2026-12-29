@@ -29,7 +29,7 @@ async function ownNames(builder: MigrationContext['builder']) {
  * `up()` keeps it with the passkeys in it, and `down()` leaves it.
  */
 const migration: MigrationDefinition = defineMigration({
-  name: '202612280002_create_passkey',
+  name: '202612290002_create_passkey',
 
   async up({ builder }: MigrationContext): Promise<void> {
     if (await builder.getCollection('passkey')) return;
