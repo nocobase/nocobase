@@ -105,7 +105,7 @@ import {
 } from './git-credentials.ts';
 import { PROCESS_TAG_ENV } from '../core/process-tree.ts';
 import { QuotaReportSchema, type QuotaReport } from '@nocobase/agent-protocol';
-import { EventSpool } from '../core/events.ts';
+import { CANCEL_UPLOAD_MS, EventSpool } from '../core/events.ts';
 import { isDiskFull } from '../lib/disk-full.ts';
 import { LeaseKeeper, LOST_CODES } from '../core/lease.ts';
 import { ensurePnpmStore } from '../core/pnpm-store.ts';
@@ -659,7 +659,7 @@ export class RunWorker {
 
   /** POSTs a final report, retrying transient failures. False when the run is no longer this runner's. */
   private async report(route: string, body: object): Promise<boolean> {
-    const complete = this.payload.outputBlocks && route.endsWith('/complete');
+    const complete = this.preview && route.endsWith('/complete');
     let probeAt = Date.now() + 60_000;
     let confirmed = false;
     let fallback = false;
@@ -671,7 +671,7 @@ export class RunWorker {
           route,
           fallback ? { ...body, summary: 'Run completed.' } : body,
         );
-        if (this.payload.outputBlocks && !route.endsWith('/start'))
+        if (this.preview && !route.endsWith('/start'))
           this.terminalReported = true;
         return true;
       } catch (error) {
@@ -685,6 +685,7 @@ export class RunWorker {
         if (
           complete &&
           !fallback &&
+          error.apiStatus === undefined &&
           error.status >= 500 &&
           Date.now() >= probeAt
         ) {
@@ -1285,7 +1286,15 @@ export class RunWorker {
   private async drainEvents(): Promise<boolean> {
     this.output?.end();
     if (this.preview) {
-      const budget = Math.min(30_000, this.timings.reportTimeoutMs ?? 30_000);
+      const budget = Math.min(
+        this.ending?.kind === 'cancel' ? CANCEL_UPLOAD_MS : 30_000,
+        this.timings.reportTimeoutMs ?? 30_000,
+      );
+      // A cancellation can arrive while completion is already draining.
+      const interrupt = () => {
+        if (this.ending?.kind === 'cancel') this.uploads.abort();
+      };
+      this.abort.signal.addEventListener('abort', interrupt);
       // This signal also bounds requests already in flight when the adapter finished.
       const timer = setTimeout(() => this.uploads.abort(), budget);
       try {
@@ -1296,6 +1305,7 @@ export class RunWorker {
         return delivered;
       } finally {
         clearTimeout(timer);
+        this.abort.signal.removeEventListener('abort', interrupt);
         this.spool.stop();
       }
     }
@@ -1507,6 +1517,8 @@ export class RunWorker {
       case 'rejected':
         return this.finishFailed('unknown', ending.detail);
       case 'cancel': {
+        if (this.preview && this.uploads.signal.aborted)
+          this.uploads = new AbortController();
         const saved = await this.saveLocal();
         this.writeEvent({
           type: 'status',

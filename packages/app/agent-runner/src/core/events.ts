@@ -67,7 +67,12 @@ function truncate(value: string | undefined): {
   };
 }
 
+// Leave time for tool shutdown and the acknowledgement inside the supervisor's cancel grace.
+export const CANCEL_UPLOAD_MS = 1_000;
+
 export interface EventSpoolOptions {
+  /** Bounds replay requests during supervisor recovery. */
+  replaySignal?: AbortSignal;
   runsDir: string;
   runId: string;
   /** Where events are sent; the run's events endpoint (`RUNNER_ROUTES.events`) by default. */
@@ -253,10 +258,11 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   }
 
   private async sendPending(): Promise<void> {
+    let confirmingSingleton = false;
     while (this.pending.length > 0 && this.fatal === undefined) {
       if (Date.now() < this.retryAt) return;
       const conversation = this.options.conversation;
-      const signal = conversation?.signal();
+      const signal = conversation?.signal() ?? this.options.replaySignal;
       if (signal?.aborted) return;
       const batch = this.pending.slice(0, this.batchSize);
       try {
@@ -272,26 +278,33 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
         const rejected =
           conversation &&
           error instanceof ApiError &&
-          (error.status === 413 || error.status >= 500);
-        if (rejected && this.consecutiveSkips < 3) {
+          (error.status === 413 ||
+            (error.status >= 500 && error.apiStatus === undefined));
+        // At the skip limit, still isolate a deliverable prefix. Only a successful
+        // upload can re-enable skipping, never another successful status read.
+        if (rejected && (batch.length > 1 || this.consecutiveSkips < 3)) {
           // Pin the failed prefix even if new events arrive during backoff.
           this.batchSize = batch.length;
           this.rejections++;
+          if (confirmingSingleton && !signal?.aborted) {
+            this.options.log?.(
+              `events: skipping rejected sequence ${batch[0]?.seq} for run ${this.options.runId}`,
+            );
+            this.skipped++;
+            this.consecutiveSkips++;
+            await this.acknowledge(batch);
+            confirmingSingleton = false;
+            continue;
+          }
           if (
             this.rejections >= 2 &&
             (await conversation.probe()) &&
             !signal?.aborted
           ) {
-            if (batch.length > 1) {
-              this.batchSize = Math.ceil(batch.length / 2);
-            } else {
-              this.options.log?.(
-                `events: skipping rejected sequence ${batch[0]?.seq} for run ${this.options.runId}`,
-              );
-              this.skipped++;
-              this.consecutiveSkips++;
-              await this.acknowledge(batch);
-            }
+            // Recovery can happen between rejection and probe. Retry the exact
+            // singleton once on the healthy connection before considering a skip.
+            confirmingSingleton = batch.length === 1;
+            this.batchSize = Math.ceil(batch.length / 2);
             continue;
           }
         } else {
@@ -314,6 +327,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
         );
         return;
       }
+      confirmingSingleton = false;
       this.consecutiveSkips = 0;
       await this.acknowledge(batch);
     }

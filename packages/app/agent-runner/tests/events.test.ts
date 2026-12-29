@@ -54,7 +54,15 @@ describe('event spool', () => {
     return run.payload.run.id;
   };
 
-  it.each(['keyword', 'size', 'path', 'offline'] as const)(
+  it.each([
+    'keyword',
+    'size',
+    'path',
+    'offline',
+    'recover',
+    'mixed',
+    'studio',
+  ] as const)(
     'isolates conversation failures only after a healthy probe: %s',
     async (mode) => {
       const received: number[] = [];
@@ -77,10 +85,26 @@ describe('event spool', () => {
             ).events;
             const seqs = events.map((e) => e.seq);
             attempts.push(seqs);
+            if (mode === 'studio' && Date.now() < 3000)
+              return Response.json(
+                {
+                  error: {
+                    code: 503,
+                    status: 'UNAVAILABLE',
+                    reason: 'UNAVAILABLE',
+                    domain: 'agents',
+                    message: 'Database unavailable',
+                  },
+                },
+                { status: 503 },
+              );
             if (
               mode === 'offline'
                 ? Date.now() < 10_000
-                : mode === 'path' || events.some((e) => e.content === 'blocked')
+                : mode === 'recover'
+                  ? probe.mock.calls.length === 0
+                  : mode === 'path' ||
+                    events.some((e) => e.content === 'blocked')
             )
               return new Response(null, {
                 status: mode === 'size' ? 413 : 502,
@@ -90,23 +114,36 @@ describe('event spool', () => {
           },
         }),
       });
-      for (let i = 1; i <= 8; i++)
-        spool.push({ type: 'text', content: i === 3 ? 'blocked' : 'ok' });
+      const blocked =
+        mode === 'mixed' ? [1, 2, 3, 5] : mode === 'studio' ? [] : [3];
+      for (let i = 1; i <= (mode === 'recover' ? 1 : 8); i++)
+        spool.push({
+          type: 'text',
+          content: blocked.includes(i) ? 'blocked' : 'ok',
+        });
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         for (let ms = 0; ms <= 30_000 && spool.size; ms += 500) {
           vi.setSystemTime(ms);
           await spool.flush();
         }
-        expect(probe).toHaveBeenCalled();
-        if (mode === 'offline') {
+        if (mode === 'studio') expect(probe).not.toHaveBeenCalled();
+        else expect(probe).toHaveBeenCalled();
+        if (mode === 'recover') {
+          expect(attempts).toEqual([[1], [1], [1]]);
+          expect(received).toEqual([1]);
+          expect(spool.undeliveredEvents).toBe(0);
+        } else if (mode === 'mixed') {
+          expect(received).toEqual([4, 6, 7, 8]);
+          expect(spool.undeliveredEvents).toBe(4);
+        } else if (mode === 'offline' || mode === 'studio') {
           expect(attempts.every((batch) => batch.length === 8)).toBe(true);
           expect(received).toHaveLength(8);
           expect(spool.undeliveredEvents).toBe(0);
         } else if (mode === 'path') {
           expect(spool.size).toBe(5);
           expect(spool.undeliveredEvents).toBe(8);
-          expect(attempts.at(-1)).toEqual([4, 5, 6, 7, 8]);
+          expect(attempts.at(-1)).toEqual([4]);
         } else {
           expect(attempts.slice(0, 3).map((batch) => batch.length)).toEqual([
             8, 8, 4,

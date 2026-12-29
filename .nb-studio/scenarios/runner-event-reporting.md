@@ -11,6 +11,12 @@ function: Runner 运行事件上报
     "requires": ["runner"]
   },
   {
+    "key": "runner-event-reporting.conversation-cancel",
+    "title": "在上传受阻时停止会话",
+    "expected": "取消后会话很快停止，已处理的消息仍显示为已处理，可以继续发下一句，执行机没有留下本轮的事件文件。",
+    "requires": ["runner"]
+  },
+  {
     "key": "runner-event-reporting.conversation-completion",
     "title": "上传受阻后在原会话继续交流",
     "expected": "过程持续被拦时，执行结束后 45 秒内显示回复。同一次执行中追问的各轮结果仍可查看。最终回复也被拦时，两分钟内提示未收到回复，可以发下一句。",

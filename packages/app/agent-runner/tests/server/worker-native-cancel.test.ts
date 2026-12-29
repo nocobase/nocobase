@@ -12,6 +12,7 @@ import { expect, it, vi } from 'vitest';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { spoolPaths } from '../../src/core/events.ts';
 import { existsSync } from 'node:fs';
+import { PreviewTransport } from '../../src/agent/preview-transport.ts';
 import { RunWorker } from '../../src/agent/worker.ts';
 import { ClaudeAdapter } from '../../src/agent/adapters/claude.ts';
 import { CodexAdapter } from '../../src/agent/adapters/codex.ts';
@@ -330,8 +331,8 @@ it.each([
   },
 );
 
-it.each([0, 70_000, 180_000])(
-  'protects completion through an outage of %i ms',
+it.each([0, 70_000, 180_000, 'studio'] as const)(
+  'protects completion through an outage of %s',
   async (outage) => {
     vi.useFakeTimers();
     try {
@@ -346,7 +347,23 @@ it.each([0, 70_000, 180_000])(
             JSON.parse(String(request?.body ?? '{}')) as { summary?: string }
           ).summary;
           calls.push(status ? 'probe' : summary!);
-          if (Date.now() - start < outage || (!outage && summary === 'reply'))
+          if (outage === 'studio' && !status && Date.now() - start < 90_000)
+            return Response.json(
+              {
+                error: {
+                  code: 503,
+                  status: 'UNAVAILABLE',
+                  reason: 'UNAVAILABLE',
+                  domain: 'agents',
+                  message: 'Database unavailable',
+                },
+              },
+              { status: 503 },
+            );
+          if (
+            (outage !== 'studio' && Date.now() - start < outage) ||
+            (!outage && summary === 'reply')
+          )
             return new Response(null, { status: 502 });
           return Response.json({
             data: {
@@ -361,15 +378,18 @@ it.each([0, 70_000, 180_000])(
       const worker: RunWorker = Object.create(RunWorker.prototype);
       Object.assign(worker, {
         client,
-        payload: { outputBlocks: true },
+        preview: new PreviewTransport(client, 'test'),
         timings: {},
         deps: { log: vi.fn() },
         runId: 'test',
       });
       const report = worker['report']('/complete', { summary: 'reply' });
-      await vi.advanceTimersByTimeAsync(outage + 119_000);
+      await vi.advanceTimersByTimeAsync(
+        (outage === 'studio' ? 90_000 : outage) + 119_000,
+      );
       expect(await report).toBe(true);
-      expect(calls).toContain('probe');
+      if (outage === 'studio') expect(calls).not.toContain('probe');
+      else expect(calls).toContain('probe');
       if (outage) {
         expect(calls).not.toContain('Run completed.');
         expect(calls.at(-1)).toBe('reply');
