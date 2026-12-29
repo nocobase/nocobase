@@ -54,7 +54,15 @@ describe('event spool', () => {
     return run.payload.run.id;
   };
 
-  it.each(['blocked', 'slow', 'offline', 'recover', 'disconnect'] as const)(
+  const timeoutModes = [
+    'blocked',
+    'slow',
+    'backlog',
+    'offline',
+    'recover',
+    'disconnect',
+  ] as const;
+  it.each(timeoutModes)(
     'handles conversation upload timeouts: %s',
     async (mode) => {
       let deadline: AbortController;
@@ -88,17 +96,20 @@ describe('event spool', () => {
             };
             const batch = events.map((e) => e.seq);
             attempts.push(batch);
+            // Model a link where each additional event costs 50 ms.
+            const duration = mode === 'backlog' ? batch.length * 50 : 8_000;
+            if (mode === 'backlog' || mode === 'slow')
+              vi.setSystemTime(Date.now() + Math.min(duration, limit));
             const hang =
               mode === 'blocked'
                 ? batch.includes(1)
-                : mode === 'slow'
-                  ? limit < 8_000
+                : mode === 'slow' || mode === 'backlog'
+                  ? limit < duration
                   : attempts.length <= (mode === 'disconnect' ? 3 : 2);
             if (hang) {
               deadline.abort();
               request?.signal?.throwIfAborted();
             }
-            if (mode === 'slow') vi.setSystemTime(Date.now() + 8_000);
             received.push(...batch);
             return Response.json({});
           },
@@ -106,6 +117,21 @@ describe('event spool', () => {
       });
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
+        if (mode === 'backlog') {
+          const expected = Array.from(
+            { length: 400 },
+            () => spool.push({ type: 'text', content: 'progress' }).seq,
+          );
+          vi.setSystemTime(0);
+          while (spool.size && Date.now() < 30_000) {
+            await spool.flush();
+            if (spool.size) vi.setSystemTime(Date.now() + 500);
+          }
+          expect(Date.now()).toBeLessThan(30_000);
+          expect(received).toEqual(expected);
+          expect(spool.undeliveredEvents).toBe(0);
+          return;
+        }
         spool.push({ type: 'text', content: 'first' });
         if (mode === 'blocked' || mode === 'offline' || mode === 'slow')
           spool.push({ type: 'text', content: 'next' });

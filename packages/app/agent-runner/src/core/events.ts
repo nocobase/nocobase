@@ -116,6 +116,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   private rejections = 0;
   private consecutiveSkips = 0;
   private slowUpload = false;
+  private timedOutBatchSize = 0;
   private skipped = 0;
 
   get undeliveredEvents(): number {
@@ -262,6 +263,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
     this.failures = 0;
     this.retryAt = 0;
     this.rejections = 0;
+    this.timedOutBatchSize = 0;
     this.batchSize = MAX_EVENTS_PER_BATCH;
     const last = batch[batch.length - 1];
     this.pending = this.pending.slice(batch.length);
@@ -293,15 +295,25 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
               : undefined,
           },
         );
-        // A slow success is evidence of latency. Give subsequent full batches
-        // the longer window too, until a fast response or another timeout.
-        if (conversation)
-          this.slowUpload = Date.now() - started >= CONVERSATION_BATCH_MS;
+        // Estimate the original batch duration from its successful prefix.
+        // On a bandwidth-limited link, only the smaller batch may fit in 2s.
+        if (conversation) {
+          const size = Math.max(batch.length, this.timedOutBatchSize);
+          this.slowUpload =
+            (Date.now() - started) * size >=
+            CONVERSATION_BATCH_MS * batch.length;
+        }
         this.options.onResponse?.(body);
       } catch (error) {
         if (conversation && signal?.aborted) return;
         const timedOut = error instanceof RequestTimeoutError;
-        if (timedOut) this.slowUpload = false;
+        if (conversation && timedOut) {
+          this.slowUpload = false;
+          this.timedOutBatchSize = Math.max(
+            this.timedOutBatchSize,
+            batch.length,
+          );
+        }
         const rejected =
           conversation &&
           error instanceof ApiError &&
