@@ -28,13 +28,10 @@ historical assignments. Compare the original and the copy with
 `checkDirectory(before, after)` to get all problems (reason, affected IDs and
 metadata). Reporting chains contain user IDs.
 
-For a write, resolve `departmentExtensionsToken` and apply edits to the fresh
-draft in `extensions.mutate`. Check permissions and validate inputs first.
-Remove children before their parent with `extensions.removeDepartment(draft,
-id, { members, records })`. Map each current user ID to `'leave'` or
-`{ departmentId }`. Archive records with `{ mode: 'archive' }` or use
-`{ mode: 'transfer', departmentId }` with a destination that remains in the
-directory. Never delete department keys directly. The operation records
-removals and carries transferred titles. Only trusted server code may add
-independently verified user, department and title triples to
-`carriedAssignments` to retain disabled titles.
+For a write, resolve `departmentExtensionsToken` and apply edits to the fresh draft in `extensions.mutate`. Check permissions and validate inputs first. For one department, call `extensions.removeDepartment(draft, id, { members, records })`.
+
+For multiple departments, call `extensions.removeDepartments(draft, removals)` once so the batch shares one set of indexes. Build `removals` as a `Map` from department ID to `{ members, records }`. The method processes entries in insertion order, so put children before their parent. Each removal sees the updated draft, including members transferred in by earlier entries.
+
+In `members`, map each current user ID to `'leave'` or `{ departmentId }`. A missing entry raises `MEMBER_DISPOSITION_REQUIRED` unless you pass `'leave'` as the third argument to `removeDepartments`. Archive records with `{ mode: 'archive' }` or use `{ mode: 'transfer', departmentId }` with a destination that remains in the directory.
+
+Never delete department keys directly. Both methods record removals and carry transferred titles. Only trusted server code may add independently verified user, department and title triples to `carriedAssignments` to retain disabled titles.
