@@ -233,6 +233,9 @@ export default class ApprovalFlowsCheck extends AppCommand {
         `${result.errors} error(s) and ${result.warnings} warning(s) in the approvals.`,
         {
           code: 'APPROVALS_CHECK_FAILED',
+          suggestions: [
+            'Fix the reported problems and run pnpm nocobase approvals check again.',
+          ],
           details: result,
         },
       );

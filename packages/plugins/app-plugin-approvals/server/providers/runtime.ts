@@ -321,6 +321,9 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
     container.singleton(approvalPackagesToken, () => {
       const config = container.resolve(approvalsConfigToken);
       return new ApprovalPackages({
+        extensions: container.has(approvalExtensionsToken)
+          ? container.resolve(approvalExtensionsToken)
+          : undefined,
         definitions: container.resolve(approvalDefinitionsServiceToken),
         management: () => container.resolve(approvalManagementToken),
         dir: config.dir,

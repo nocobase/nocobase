@@ -113,8 +113,13 @@ describe('approvals check', () => {
     expect(Object.keys(cliPlugin.commands)).toEqual(['check']);
     expect(Object.keys(cliPlugin.devCommands).sort()).toEqual([
       'build',
+      'disable',
+      'enable',
+      'import',
+      'list',
       'test',
       'verify',
+      'versions:list',
     ]);
   });
   it('reports FEATURE_UNAVAILABLE for Pro-only features in Community edition', async () => {

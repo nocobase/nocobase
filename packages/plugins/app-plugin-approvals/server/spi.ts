@@ -330,6 +330,18 @@ export class ApprovalExtensionRegistry {
   public readonly onDocumentEnd: Set<
     (event: ApprovalDocumentEvent) => Promise<void>
   > = new Set();
+  public beforeImportDirectory?: (
+    directory: string,
+    actorId: string | null,
+  ) => Promise<void>;
+  public inspectImportWarnings?: (
+    directory: string,
+    key: string,
+  ) => Promise<readonly string[]>;
+  public referencesOf?: (
+    db: DatabaseConnection,
+    key: string,
+  ) => Promise<readonly string[]>;
   public readonly beforeDeleteFlow: Set<
     (db: DatabaseConnection, key: string) => Promise<void>
   > = new Set();
@@ -339,6 +351,9 @@ export class ApprovalExtensionRegistry {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
       'management',
+      'beforeImportDirectory',
+      'inspectImportWarnings',
+      'referencesOf',
       'definitionHooks',
       'removeFlow',
       'viewSchemas',
