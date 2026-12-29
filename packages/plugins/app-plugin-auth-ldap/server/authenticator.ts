@@ -27,6 +27,7 @@ import {
   type LdapConfigIssue,
   type LdapSettings,
 } from './config.js';
+import { MASKED_VALUE } from '../shared/directory-defaults.js';
 import type { DirectoryCode } from './directory/client.js';
 import { parseLdapUrl } from './directory/url.js';
 import { ConnectionTestLimitError, type AuthLdapService } from './service.js';
@@ -277,7 +278,14 @@ const FIELDS: readonly AuthenticatorSettingField[] = [
   field('users.linkExistingBy', { type: 'array' }),
   field('users.syncName', { type: 'boolean' }),
   field('users.syncEmail', { type: 'boolean' }),
-  field('users.defaultPermissionSets', { type: 'array' }),
+  field('users.defaultPermissionSets', {
+    type: 'array',
+    // The settings mask a key that repeats a secret of the configuration; saving the mask would refuse new users.
+    ...problem(
+      'hiddenSet',
+      (value) => !Array.isArray(value) || !value.includes(MASKED_VALUE),
+    ),
+  }),
 ];
 
 /** The code of a failed stage as a text without parameters, which a test's answer cannot fill in. */

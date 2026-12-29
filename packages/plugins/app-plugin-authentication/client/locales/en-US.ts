@@ -256,7 +256,7 @@ const messages = {
       description:
         'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
       usedBySync:
-        '"{{names}}" uses this authenticator. After this change, sync sources that have written data can no longer sync until you restore the value or add a source with a new authenticator.',
+        'This authenticator is used by "{{names}}". After this change, sync sources that have written data can no longer sync until you restore the value or add a source with a new authenticator.',
       action: 'Change anyway',
     },
     actionsFor: 'Actions for {{name}}',

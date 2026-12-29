@@ -57,6 +57,7 @@ const enUS = {
     setsSearch: 'Search permission sets',
     setsEmpty: 'No permission sets found.',
     setsUnavailable: 'You need permission to view roles to change this.',
+    setHidden: 'Saved, cannot be shown',
     setMissing: '{{name}} (does not exist)',
     legacyTitle: 'Uses the accounts of the existing LDAP sign-in',
     legacyDescription:

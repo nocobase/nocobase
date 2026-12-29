@@ -17,3 +17,6 @@ export const ATTRIBUTE_DEFAULTS = {
     name: 'cn',
   },
 } as const;
+
+/** What the settings API answers in place of a value that repeats a secret. */
+export const MASKED_VALUE = '[redacted]';

@@ -23,6 +23,8 @@ const idID: AuthLdapServerResource = {
     users_defaultPermissionSets: 'Set izin untuk pengguna baru',
   },
   problems: {
+    hiddenSet:
+      'Set izin yang tersimpan tidak dapat ditampilkan di sini. Hapus, lalu pilih kembali set izinnya.',
     url: '{{label}}: masukkan paling banyak 10 alamat ldap:// atau ldaps:// yang terdiri dari host dan port opsional.',
     ca: '{{label}}: masukkan teks sertifikat PEM.',
     filter:

@@ -52,6 +52,7 @@ const zhCN: AuthLdapResource = {
     setsSearch: '搜索权限集',
     setsEmpty: '没有找到权限集。',
     setsUnavailable: '需要查看角色的权限才能修改。',
+    setHidden: '已保存，无法显示',
     setMissing: '{{name}}（不存在）',
     legacyTitle: '将沿用旧 LDAP 登录的账号',
     legacyDescription:

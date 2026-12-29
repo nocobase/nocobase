@@ -23,6 +23,8 @@ const deDE: AuthLdapServerResource = {
     users_defaultPermissionSets: 'Berechtigungssätze für neue Benutzer',
   },
   problems: {
+    hiddenSet:
+      'Ein gespeicherter Berechtigungssatz kann hier nicht angezeigt werden. Entfernen Sie ihn und wählen Sie die Berechtigungssätze erneut aus.',
     url: '{{label}}: Geben Sie höchstens 10 Adressen mit ldap:// oder ldaps:// an, die nur aus einem Host und einem optionalen Port bestehen.',
     ca: '{{label}}: Geben Sie den Text eines PEM-Zertifikats ein.',
     filter:

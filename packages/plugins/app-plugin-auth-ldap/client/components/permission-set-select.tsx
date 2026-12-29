@@ -3,6 +3,7 @@ import { authorizationClientToken } from '@nocobase/app-plugin-authorization/cli
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
+import { MASKED_VALUE } from '../../shared/directory-defaults.js';
 import { AUTH_LDAP_NAMESPACE } from '../namespace.js';
 import { Button } from './ui/button.js';
 import {
@@ -70,9 +71,11 @@ export function PermissionSetSelect({
     [sets, value],
   );
   const nameOf = (key: string): string =>
-    !sets
-      ? key
-      : (sets.get(key) ?? t('authenticator.setMissing', { name: key }));
+    key === MASKED_VALUE
+      ? t('authenticator.setHidden')
+      : !sets
+        ? key
+        : (sets.get(key) ?? t('authenticator.setMissing', { name: key }));
   const summary = value.length
     ? value.map(nameOf).join(', ')
     : t('authenticator.setsNone');

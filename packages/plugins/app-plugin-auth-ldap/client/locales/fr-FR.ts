@@ -60,6 +60,7 @@ const frFR: AuthLdapResource = {
     setsEmpty: 'Aucun ensemble d’autorisations trouvé.',
     setsUnavailable:
       'Pour modifier ce champ, vous devez pouvoir consulter les rôles.',
+    setHidden: 'Enregistré, impossible à afficher',
     setMissing: '{{name}} (n’existe pas)',
     legacyTitle: 'Utilise les comptes de la connexion LDAP existante',
     legacyDescription:

@@ -402,6 +402,10 @@ describe('LDAP authenticators', () => {
       },
     ],
     ['the path of a CA file', { tls: { ca: '/etc/passwd' } }],
+    [
+      'the mask of a permission set the settings hide',
+      { users: { defaultPermissionSets: ['[redacted]', 'staff'] } },
+    ],
   ])('refuses %s', async (_case, values) => {
     const answer = await add('refused', { ...headOffice, ...values });
     expect(answer.status).toBe(400);

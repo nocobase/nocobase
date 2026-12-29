@@ -58,6 +58,7 @@ const viVN: AuthLdapResource = {
     setsSearch: 'Tìm bộ quyền',
     setsEmpty: 'Không tìm thấy bộ quyền nào.',
     setsUnavailable: 'Để thay đổi, bạn cần có quyền xem vai trò.',
+    setHidden: 'Đã lưu, không thể hiển thị',
     setMissing: '{{name}} (không tồn tại)',
     legacyTitle: 'Dùng các tài khoản của cách đăng nhập LDAP hiện có',
     legacyDescription:

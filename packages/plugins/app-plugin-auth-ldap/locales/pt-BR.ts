@@ -23,6 +23,8 @@ const ptBR: AuthLdapServerResource = {
     users_defaultPermissionSets: 'Conjuntos de permissões para novos usuários',
   },
   problems: {
+    hiddenSet:
+      'Um conjunto de permissões salvo não pode ser mostrado aqui. Remova-o e escolha os conjuntos de permissões novamente.',
     url: '{{label}}: informe no máximo 10 endereços ldap:// ou ldaps:// formados por um host e uma porta opcional.',
     ca: '{{label}}: informe o texto de um certificado PEM.',
     filter:

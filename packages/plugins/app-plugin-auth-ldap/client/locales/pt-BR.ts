@@ -58,6 +58,7 @@ const ptBR: AuthLdapResource = {
     setsEmpty: 'Nenhum conjunto de permissões encontrado.',
     setsUnavailable:
       'Para alterar, é preciso ter permissão para ver as funções.',
+    setHidden: 'Salvo, não pode ser mostrado',
     setMissing: '{{name}} (não existe)',
     legacyTitle: 'Usa as contas do login LDAP existente',
     legacyDescription:

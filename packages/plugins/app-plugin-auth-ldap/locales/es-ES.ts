@@ -23,6 +23,8 @@ const esES: AuthLdapServerResource = {
     users_defaultPermissionSets: 'Conjuntos de permisos para usuarios nuevos',
   },
   problems: {
+    hiddenSet:
+      'Un conjunto de permisos guardado no se puede mostrar aquí. Quítelo y vuelva a elegir los conjuntos de permisos.',
     url: '{{label}}: introduzca como máximo 10 direcciones ldap:// o ldaps:// formadas por un host y un puerto opcional.',
     ca: '{{label}}: introduzca el texto de un certificado PEM.',
     filter:

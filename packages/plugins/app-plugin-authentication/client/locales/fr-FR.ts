@@ -336,7 +336,7 @@ const frFR: LocaleResource<typeof enUS> = {
       description:
         'Comptes liés à {{name}} : {{total}}. Après ce changement, le fournisseur peut identifier ces personnes autrement, et elles risquent de ne plus pouvoir se connecter.',
       usedBySync:
-        '« {{names}} » utilise cette méthode. Après ce changement, les sources de synchronisation qui ont déjà écrit des données ne pourront plus se synchroniser tant que vous n’aurez pas rétabli la valeur ou ajouté une source avec une nouvelle méthode.',
+        'Cette méthode est utilisée par : « {{names}} ». Après ce changement, les sources de synchronisation qui ont déjà écrit des données ne pourront plus se synchroniser tant que vous n’aurez pas rétabli la valeur ou ajouté une source avec une nouvelle méthode.',
       action: 'Changer quand même',
     },
     actionsFor: 'Actions pour {{name}}',

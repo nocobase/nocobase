@@ -59,6 +59,7 @@ const deDE: AuthLdapResource = {
     setsEmpty: 'Keine Berechtigungssätze gefunden.',
     setsUnavailable:
       'Zum Ändern benötigen Sie die Berechtigung, Rollen anzuzeigen.',
+    setHidden: 'Gespeichert, kann nicht angezeigt werden',
     setMissing: '{{name}} (nicht vorhanden)',
     legacyTitle: 'Verwendet die Konten der bestehenden LDAP-Anmeldung',
     legacyDescription:

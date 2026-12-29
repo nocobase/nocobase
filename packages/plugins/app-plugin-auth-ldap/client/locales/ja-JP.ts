@@ -58,6 +58,7 @@ const jaJP: AuthLdapResource = {
     setsSearch: '権限セットを検索',
     setsEmpty: '権限セットが見つかりません。',
     setsUnavailable: '変更するにはロールを表示する権限が必要です。',
+    setHidden: '保存済み（表示できません）',
     setMissing: '{{name}}（存在しません）',
     legacyTitle: '既存の LDAP サインインのアカウントを引き継ぎます',
     legacyDescription:

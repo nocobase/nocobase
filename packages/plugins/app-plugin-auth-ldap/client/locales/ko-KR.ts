@@ -56,6 +56,7 @@ const koKR: AuthLdapResource = {
     setsSearch: '권한 세트 검색',
     setsEmpty: '권한 세트를 찾을 수 없습니다.',
     setsUnavailable: '변경하려면 역할을 볼 수 있는 권한이 필요합니다.',
+    setHidden: '저장됨(표시할 수 없음)',
     setMissing: '{{name}}(존재하지 않음)',
     legacyTitle: '기존 LDAP 로그인의 계정을 그대로 사용합니다',
     legacyDescription:

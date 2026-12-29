@@ -59,6 +59,7 @@ const ruRU: AuthLdapResource = {
     setsSearch: 'Поиск наборов прав',
     setsEmpty: 'Наборы прав не найдены.',
     setsUnavailable: 'Чтобы изменить, нужно разрешение на просмотр ролей.',
+    setHidden: 'Сохранён, нельзя показать',
     setMissing: '{{name}} (не существует)',
     legacyTitle: 'Используются учётные записи существующего входа через LDAP',
     legacyDescription:

@@ -23,6 +23,7 @@ const zhCN: AuthLdapServerResource = {
     users_defaultPermissionSets: '新用户的权限集',
   },
   problems: {
+    hiddenSet: '有已保存的权限集无法在此显示。请移除它，再重新选择权限集。',
     url: '{{label}}必须是 ldap:// 或 ldaps:// 地址，只包含主机和可选的端口，最多 10 个。',
     ca: '{{label}}必须是 PEM 证书的内容。',
     filter: '{{label}}必须是一个带括号的过滤器，并包含用户名占位符。',

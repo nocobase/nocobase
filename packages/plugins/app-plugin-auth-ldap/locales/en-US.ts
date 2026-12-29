@@ -24,6 +24,8 @@ const enUS = {
     users_defaultPermissionSets: 'Permission sets for new users',
   },
   problems: {
+    hiddenSet:
+      'A saved permission set cannot be shown here. Remove it, then choose the permission sets again.',
     url: '{{label}} must be ldap:// or ldaps:// addresses made of a host and an optional port, at most 10.',
     ca: '{{label}} must be the text of a PEM certificate.',
     filter:

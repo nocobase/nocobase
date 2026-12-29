@@ -23,6 +23,8 @@ const viVN: AuthLdapServerResource = {
     users_defaultPermissionSets: 'Bộ quyền cho người dùng mới',
   },
   problems: {
+    hiddenSet:
+      'Không thể hiển thị một bộ quyền đã lưu tại đây. Hãy bỏ bộ quyền đó rồi chọn lại các bộ quyền.',
     url: '{{label}}: nhập tối đa 10 địa chỉ ldap:// hoặc ldaps:// gồm máy chủ và cổng tùy chọn.',
     ca: '{{label}}: nhập nội dung của chứng chỉ PEM.',
     filter:

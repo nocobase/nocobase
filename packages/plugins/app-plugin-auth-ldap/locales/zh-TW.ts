@@ -23,6 +23,7 @@ const zhTW: AuthLdapServerResource = {
     users_defaultPermissionSets: '新使用者的權限集',
   },
   problems: {
+    hiddenSet: '有已儲存的權限集無法在此顯示。請移除它，再重新選擇權限集。',
     url: '{{label}}必須是 ldap:// 或 ldaps:// 位址，只包含主機和選填的連接埠，最多 10 個。',
     ca: '{{label}}必須是 PEM 憑證的內容。',
     filter: '{{label}}必須是一個帶括號的篩選器，並包含使用者名稱預留位置。',

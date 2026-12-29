@@ -1388,7 +1388,7 @@ describe('managing authenticators', () => {
     press('Save', form);
     const confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent('Accounts linked to corp: 3');
-    expect(confirm).not.toHaveTextContent('uses this authenticator');
+    expect(confirm).not.toHaveTextContent('This authenticator is used by');
     press('Change anyway', confirm);
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes.map(({ json }) => json)).toEqual([
@@ -1405,14 +1405,14 @@ describe('managing authenticators', () => {
     {
       total: 0,
       sources: ['Head office'],
-      says: [/^"Head office" uses this authenticator\./u],
+      says: [/^This authenticator is used by "Head office"\./u],
     },
     {
       total: 2,
       sources: ['Head office'],
       says: [
         /^Accounts linked to corp: 2\./u,
-        /^"Head office" uses this authenticator\./u,
+        /^This authenticator is used by "Head office"\./u,
       ],
     },
   ])(

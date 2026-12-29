@@ -54,6 +54,7 @@ const zhTW: AuthLdapResource = {
     setsSearch: '搜尋權限集',
     setsEmpty: '找不到權限集。',
     setsUnavailable: '需要檢視角色的權限才能修改。',
+    setHidden: '已儲存，無法顯示',
     setMissing: '{{name}}（不存在）',
     legacyTitle: '將沿用舊 LDAP 登入的帳號',
     legacyDescription:

@@ -23,6 +23,8 @@ const koKR: AuthLdapServerResource = {
     users_defaultPermissionSets: '새 사용자의 권한 세트',
   },
   problems: {
+    hiddenSet:
+      '저장된 권한 세트 중 여기에 표시할 수 없는 것이 있습니다. 제거한 후 권한 세트를 다시 선택하세요.',
     url: '{{label}}: 호스트와 선택적 포트로 이루어진 ldap:// 또는 ldaps:// 주소를 최대 10개까지 입력하세요.',
     ca: '{{label}}: PEM 인증서의 내용을 입력하세요.',
     filter:

@@ -24,6 +24,8 @@ const frFR: AuthLdapServerResource = {
       'Ensembles d’autorisations des nouveaux utilisateurs',
   },
   problems: {
+    hiddenSet:
+      'Un ensemble d’autorisations enregistré ne peut pas être affiché ici. Retirez-le, puis choisissez à nouveau les ensembles d’autorisations.',
     url: '{{label}} : saisissez au plus 10 adresses ldap:// ou ldaps:// composées d’un hôte et d’un port facultatif.',
     ca: '{{label}} : saisissez le texte d’un certificat PEM.',
     filter:

@@ -69,7 +69,7 @@ Changing the external ID attribute of an authenticator that people have signed i
 
 ### Move from the `ldap` section to an authenticator
 
-Accounts are linked under the provider id of the section (`providerId`, `ldap` by default). An authenticator **with that same name** and the same directory signs the same people in to the same NocoBase users; one with another name creates new links, and so new users unless `users.linkExistingBy` matches them. The page warns and asks for confirmation when a new authenticator takes that name while the section is in use. Keep the same `attributes.id`. Once people can sign in with the authenticator, set `ldap.enabled` to `false`, or the sign-in page offers both.
+Accounts are linked under the provider id of the section (`providerId`, `ldap` by default). An authenticator **with that same name** and the same directory signs the same people in to the same NocoBase users; one with another name creates new links, and so new users unless `users.linkExistingBy` matches them. The page warns and asks for confirmation when a new authenticator takes that name while the section is in use. Keep the same `attributes.id`. Then set `ldap.enabled` to `false`: until then the sign-in page keeps the application's own LDAP tab, which signs in to the same accounts, in place of an authenticator with the tab's id.
 
 ## Add it to an application
 
@@ -102,7 +102,7 @@ const auth = defineAuthConfig({
 
 Create `ldap(runtime)` in each application's own `server/config/auth.ts`, never once for several applications. An `ldap(runtime)` only ever serves the application whose runtime it was given: an application with the LDAP server plugin refuses to start, even with LDAP off, when any plugin with the id `ldap` in `auth.plugins` is not one made with its runtime (made without a runtime, for another application, or another plugin borrowing the id), and any other application that is handed one answers its LDAP sign-in with `404 LDAP_SIGN_IN_DISABLED` before anything reaches a directory or its database, logs why at startup, and keeps its other sign-in methods. With `ldap.enabled` on, the application refuses to start while `auth.plugins` holds no `ldap(runtime)` or more than one. Without `ldap(runtime)`, the endpoint does not exist and System settings › Authentication shows the method as not configured.
 
-Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in `methods` reuses the password form:
+Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in the list passed to `useAuthenticatorSignInMethods()` reuses the password form. Keep it inside that list rather than adding it to the result: the hook then leaves out an authenticator with the same id, so an [authenticator named `ldap`](#move-from-the-ldap-section-to-an-authenticator) does not show a second tab. A page made from an earlier template has no such hook and lists its `methods` itself:
 
 ```tsx
 import {
@@ -113,8 +113,8 @@ import {
 const ldapMethod = useLdapSignInMethod();
 const ldapLogin = useLdapLogin();
 // …
-methods={[
-  { id: 'password', /* … */ },
+const methods = useAuthenticatorSignInMethods([
+  { id: 'password' /* … */ },
   ...(ldapMethod.available
     ? [
         {
@@ -137,7 +137,7 @@ methods={[
         },
       ]
     : []),
-]}
+]);
 ```
 
 `useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label`, `ldap.labels` and `ldap.directoryType` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder`, translated, for a form that shows a placeholder: `name, name@domain or DOMAIN\name` for Active Directory and `user ID (uid)` for OpenLDAP, after `ldap.directoryType`, which is published too (whenever it is configured, LDAP on or off), because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.

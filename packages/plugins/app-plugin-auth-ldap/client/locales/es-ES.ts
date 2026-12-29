@@ -59,6 +59,7 @@ const esES: AuthLdapResource = {
     setsSearch: 'Buscar conjuntos de permisos',
     setsEmpty: 'No se encontraron conjuntos de permisos.',
     setsUnavailable: 'Para cambiarlo necesita permiso para ver los roles.',
+    setHidden: 'Guardado, no se puede mostrar',
     setMissing: '{{name}} (no existe)',
     legacyTitle: 'Usa las cuentas del inicio de sesión LDAP existente',
     legacyDescription:

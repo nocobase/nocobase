@@ -23,6 +23,8 @@ const jaJP: AuthLdapServerResource = {
     users_defaultPermissionSets: '新しいユーザーの権限セット',
   },
   problems: {
+    hiddenSet:
+      '保存済みの権限セットの一部をここに表示できません。それを外してから、権限セットを選び直してください。',
     url: '{{label}}は、ホストと任意のポートだけを含む ldap:// または ldaps:// のアドレスで、10 件以内にしてください。',
     ca: '{{label}}には PEM 証明書の内容を入力してください。',
     filter:

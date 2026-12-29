@@ -59,6 +59,7 @@ const idID: AuthLdapResource = {
     setsSearch: 'Cari set izin',
     setsEmpty: 'Tidak ada set izin yang ditemukan.',
     setsUnavailable: 'Untuk mengubahnya, Anda memerlukan izin melihat peran.',
+    setHidden: 'Tersimpan, tidak dapat ditampilkan',
     setMissing: '{{name}} (tidak ada)',
     legacyTitle: 'Menggunakan akun dari login LDAP yang ada',
     legacyDescription:
