@@ -28,7 +28,7 @@ import { AuthenticatorForm } from './authenticator-form.js';
 import { providerOf, type AuthenticatorItem } from './authenticator-items.js';
 import { CopyValue } from './copy-value.js';
 import { useAuthenticationTranslation } from './i18n.js';
-import { ssoCallbackUrl } from './sso-config.js';
+import { providerCallbackUrl } from './callback-url.js';
 
 const READ_API_KEYS = pageAccess('settings.apiKeys');
 
@@ -203,7 +203,7 @@ export function ProviderPane({
         <p className='text-sm font-medium'>{label}</p>
         <CopyValue
           label={label}
-          value={ssoCallbackUrl(authBase, item.provider.id)}
+          value={providerCallbackUrl(authBase, item.provider.id)}
         />
       </div>
     </div>
@@ -315,19 +315,10 @@ function Activation({
         props={{ type: placeholder.type }}
       />
     );
-  const label = t('authenticatorUi.activation.title', {
-    name: translated(t, placeholder.title),
-  });
   return (
-    <div className='grid gap-1.5'>
-      <p className='text-sm font-medium'>{label}</p>
-      <CopyValue
-        label={label}
-        value={translated(t, placeholder.activationPrompt)}
-      />
-      <p className='text-xs text-muted-foreground'>
-        {t('authenticatorUi.activation.hint')}
-      </p>
-    </div>
+    <CopyValue
+      label={translated(t, placeholder.title)}
+      value={translated(t, placeholder.activationPrompt)}
+    />
   );
 }

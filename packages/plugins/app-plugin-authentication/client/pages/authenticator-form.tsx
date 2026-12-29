@@ -47,7 +47,7 @@ import { CopyValue } from './copy-value.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import { SaveBar } from './save-bar.js';
 import { CompanionRow, SettingsGroup } from './settings-rows.js';
-import { ssoCallbackUrl } from './sso-config.js';
+import { providerCallbackUrl } from './callback-url.js';
 import { useCompanionSwitch } from './use-companion-switch.js';
 import { useLeaveGuard } from './use-leave-guard.js';
 
@@ -178,7 +178,7 @@ export function AuthenticatorForm({
         ? [
             {
               label: t('authenticatorUi.form.callbackUrl'),
-              value: ssoCallbackUrl(authBase, callbackId),
+              value: providerCallbackUrl(authBase, callbackId),
             },
           ]
         : []
@@ -192,7 +192,7 @@ export function AuthenticatorForm({
   const callbackUrl =
     hints[0]?.value ??
     (creating && type.type !== 'social' && !nameProblem
-      ? ssoCallbackUrl(authBase, name)
+      ? providerCallbackUrl(authBase, name)
       : undefined);
   const testable = editable && type.testable;
   const visible = fields.filter(({ path }) =>

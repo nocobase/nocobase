@@ -58,6 +58,9 @@ export const PUBLIC_AUTH_PATHS: readonly string[] = [
   // The device authorization a CLI starts and polls (RFC 8628): the device code is its credential.
   '/device/code',
   '/device/token',
+  // The passkey() plugin of @nocobase/app-plugin-auth-passkey: signing in with a passkey.
+  '/passkey/generate-authenticate-options',
+  '/passkey/verify-authentication',
 ];
 
 /** The security scheme a signed-in session's cookie satisfies, in `components.securitySchemes`. */

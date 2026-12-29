@@ -110,7 +110,6 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '{{provider}} thiếu {{settings}}',
-      migration: 'Di chuyển cơ sở dữ liệu',
       password: {
         title: 'Mật khẩu',
         descriptionEmail: 'Email và mật khẩu',
@@ -269,145 +268,6 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: 'Giao cho tác nhân',
-    promptHint:
-      'Được điền sẵn từ cấu hình của ứng dụng này; hãy chỉnh sửa trước khi sao chép nếu cần.',
-    publicOriginMissing:
-      'app.publicOrigin chưa được đặt, nên lời nhắc dùng địa chỉ bạn đang truy cập ({{origin}}). Hãy xác nhận đó là địa chỉ công khai.',
-    notes: 'Ghi chú',
-    after: 'Sau khi triển khai',
-    passkey: {
-      title: 'Bật khóa truy cập',
-      description:
-        'Khi bật, mọi người thêm khóa truy cập (vân tay, khuôn mặt hoặc khóa bảo mật) trong Tài khoản và bảo mật, và trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”. Việc này cần thay đổi mã, di chuyển cơ sở dữ liệu và triển khai lại: hãy đưa lời nhắc bên dưới cho tác nhân phát triển của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì cả.',
-      note1:
-        'Khóa truy cập chỉ hoạt động qua HTTPS (trừ localhost); nếu không, trình duyệt sẽ từ chối.',
-      note2:
-        'Đổi tên miền sau khi triển khai sẽ làm mọi khóa truy cập đã thêm mất hiệu lực.',
-      after:
-        'Trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”, và Tài khoản và bảo mật có thêm mục Khóa truy cập.',
-    },
-  },
-  prompt: {
-    title: 'Lời nhắc',
-    copy: 'Sao chép lời nhắc',
-    label: 'Lời nhắc cho tác nhân phát triển của bạn',
-    followSignIn:
-      'Làm theo tài liệu tham khảo “Adding sign-in methods” của Skill nocobase-app-plugin-authentication:',
-    followPlugin:
-      'Làm theo tài liệu tham khảo “Enabling an official Better Auth plugin” của Skill nocobase-app-plugin-authentication:',
-    discoveryUnknown:
-      '(URL khám phá OIDC mà {{name}} công bố, kết thúc bằng /.well-known/openid-configuration)',
-    sso: {
-      intro:
-        'Bật đăng nhập một lần với {{name}} trong ứng dụng NocoBase này (auth.authenticators, type: oidc).',
-      add: 'Trong server/config/auth.ts, thêm {{id}} với type: oidc và discoveryUrl {{discovery}} vào authenticators, giữ nguyên các mục đã có.',
-    },
-    application: 'Ứng dụng là {{appName}}, truy cập tại {{origin}}.',
-    oauth: {
-      intro:
-        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này. type: social không hỗ trợ {{name}}, nên hãy kết nối trong auth.authenticators bằng type: oidc, loại này cũng nhận các endpoint của nhà cung cấp OAuth 2.0.',
-      add: 'Trong server/config/auth.ts, thêm {{id}} với type: oidc vào authenticators, giữ nguyên các mục đã có. Nếu {{name}} công bố khám phá OIDC, hãy đặt discoveryUrl của nó. Nếu không, hãy đặt authorizationUrl, tokenUrl và userInfoUrl theo tài liệu của {{name}}; khi đó thông tin người dùng phải trả về id tài khoản trong sub hoặc id, cùng với email. Nếu {{name}} hoạt động khác, hãy đăng ký một loại trình xác thực cho nó như mục “Provide a type from the application” trong tài liệu tham khảo authenticators của Skill mô tả.',
-    },
-    social: {
-      intro:
-        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này (auth.authenticators, type: social).',
-      add: 'Trong server/config/auth.ts, thêm {{id}} với type: social và provider: {{id}} vào authenticators, giữ nguyên các mục đã có.',
-    },
-    custom: {
-      intro:
-        'Bật đăng nhập một lần với {{name}} trong ứng dụng NocoBase này. Cách đăng nhập của {{name}} không theo chuẩn OIDC nên type: oidc không kết nối được: hãy đăng ký một loại trình xác thực cho nó và cấu hình trong auth.authenticators.',
-      add: 'Như mục “Provide a type from the application” trong tài liệu tham khảo authenticators của Skill mô tả, đăng ký loại {{type}} qua authenticatorTypesToken trong server/providers/{{id}}-sign-in.ts và thêm provider đó vào server/providers/index.ts. Sau đó thêm {{id}} với loại này vào authenticators trong server/config/auth.ts, giữ nguyên các mục đã có.',
-      feishu:
-        'Client ID là App ID của ứng dụng Feishu và client secret là App Secret; tài khoản được nhận diện bằng union_id. Để nhận địa chỉ email, hãy bật quyền contact:user.email:readonly trong ứng dụng Feishu và yêu cầu quyền đó trong scopes.',
-      dingtalk:
-        'Client ID và client secret là của ứng dụng DingTalk, ứng dụng này cần quyền Contact.User.Read; tài khoản được nhận diện bằng unionId. Để chỉ cho phép tổ chức của bạn, hãy yêu cầu các scope openid và corpid rồi từ chối token có corpId khác.',
-      wecom:
-        'Client ID là CorpID của doanh nghiệp, client secret là Secret của ứng dụng và agentId là AgentId của ứng dụng; tài khoản được nhận diện bằng userid. Trong bảng quản trị WeCom, đặt tên miền của {{origin}} làm tên miền callback cho đăng nhập web của ứng dụng và thêm địa chỉ IP đi ra của máy chủ vào danh sách IP tin cậy.',
-    },
-    credentials:
-      'Ánh xạ clientId và clientSecret trong env từ các biến môi trường {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET; tuyệt đối không ghi chúng vào mã.',
-    firstSignIn: {
-      create:
-        'Lần đăng nhập đầu tiên: tự động tạo tài khoản, với cùng các vai trò như tự đăng ký (signUp: create).',
-      existing:
-        'Lần đăng nhập đầu tiên: chỉ tài khoản hiện có (signUp: existing). Mọi người được mời trong Người dùng trước, và liên kết {{name}} trong Tài khoản và bảo mật trước khi đăng nhập bằng nó.',
-    },
-    matching:
-      'authenticators khớp tài khoản theo danh tính của nhà cung cấp và không bao giờ gộp chúng vào người dùng hiện có theo email, nên hãy giữ nguyên account.accountLinking.',
-    callback:
-      'URL callback là {{callback}}. Đảm bảo app.publicOrigin là {{origin}}.',
-    checkProvider:
-      'Kiểm tra trang đăng nhập hiển thị “Đăng nhập bằng {{name}}” và Tài khoản và bảo mật có thể liên kết và hủy liên kết {{name}}. Cả hai tự hiển thị nên không cần sửa client/plugins.ts; chỉ trang đăng nhập chưa gọi useAuthenticatorSignInButtons() mới cần thêm vào.',
-    testsProvider:
-      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test và build. Không cần migration cơ sở dữ liệu.',
-    configIntro: 'Cấu hình để bắt đầu:',
-    config: {
-      merge: 'gộp vào defineAuthConfig() hiện có và giữ nguyên các mục đã có',
-      discovery: 'A. Nhà cung cấp công bố OIDC discovery.',
-      endpoints:
-        'B. OAuth 2.0 thuần: dùng mục này thay thế. Thông tin người dùng phải trả về sub hoặc id, và email.',
-      placeholderEmail:
-        'Better Auth yêu cầu có địa chỉ email; địa chỉ kết thúc bằng .invalid không bao giờ nhận thư.',
-      authCode: 'DingTalk trả mã về trong authCode; Better Auth đọc code.',
-      corpToken:
-        'Không bao giờ trả về access token của doanh nghiệp: Better Auth sẽ lưu nó như của chính người này.',
-    },
-    doneProvider:
-      'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và quá trình triển khai phải đặt những biến môi trường nào.',
-    passkey: {
-      intro:
-        'Bật khóa truy cập trong ứng dụng NocoBase này (plugin Better Auth chính thức passkey, từ gói @better-auth/passkey).',
-      add: "Cài @better-auth/passkey cùng phiên bản với better-auth. Trong server/config/auth.ts, thêm passkey từ @better-auth/passkey vào plugins với rpName {{appName}}, đọc rpID (tên máy chủ) và origin từ app.publicOrigin thay vì viết cứng; địa chỉ công khai là {{origin}}, nên hãy đặt app.publicOrigin bằng nó. Truyền schema: { passkey: { fields: { credentialID: 'credentialId' } } }, vì tên cột kiểu snake_case không thể viết lại thành credentialID. Trong client/config/auth.ts, thêm passkeyClient từ @better-auth/passkey/client, giữ nguyên các plugin đã có.",
-      migration:
-        'Thêm một migration trong database/main/migrations/ theo lược đồ passkey của phiên bản đã cài (Skill có bản cho 1.7.21), lưu credentialID thành credentialId: tạo bảng passkey, kèm down. Không chạy migrate hay tạo lược đồ của chính better-auth.',
-      account:
-        'Thêm mục Khóa truy cập vào Tài khoản và bảo mật (mở rộng trang hoặc thay thế bằng authentication({ accountSecurityComponentLoader })) để mọi người thêm, đổi tên và xóa khóa truy cập của mình.',
-      signIn:
-        'Thêm “Đăng nhập bằng khóa truy cập” vào trang đăng nhập (signIn.passkey).',
-      tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Khóa truy cập và trang đăng nhập hiển thị nút khóa truy cập. Thêm một bài kiểm thử migration và chạy lint, typecheck, test và build.',
-    },
-    doneMethod:
-      'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và cần lưu ý gì khi triển khai.',
-  },
-  sso: {
-    breadcrumb: 'Bật đăng nhập một lần hoặc đăng nhập bằng mạng xã hội',
-    title: 'Bật đăng nhập một lần (OIDC)',
-    socialTitle: 'Bật đăng nhập bằng mạng xã hội',
-    description:
-      'Tạo một ứng dụng với nhà cung cấp danh tính, rồi đưa lời nhắc bên dưới cho tác nhân phát triển của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Client secret nằm trong các biến môi trường của bản triển khai và không bao giờ được nhập ở đây. Trang này không lưu gì cả.',
-    provider: 'Nhà cung cấp danh tính',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'Khác',
-    id: 'Mã định danh',
-    idLocked:
-      'Id của {{name}}, là một phần của URL callback. Với nhà cung cấp khác, hãy chọn Khác.',
-    idHint:
-      'Là một phần của URL callback. Không đổi sau khi triển khai, nếu không các tài khoản đã liên kết sẽ ngừng hoạt động.',
-    createApp: '1. Tạo ứng dụng trong {{name}}',
-    copy: 'Sao chép',
-    copied: 'Đã sao chép',
-    callbackHint:
-      'Nhập URL callback này làm URL chuyển hướng trong bảng điều khiển nhà phát triển của {{name}}, và ghi lại client ID và client secret.',
-    publicOriginMissing:
-      'app.publicOrigin chưa được đặt, nên URL callback dùng địa chỉ bạn đang truy cập. Hãy xác nhận đó là địa chỉ công khai.',
-    firstSignIn: '2. Lần đăng nhập đầu tiên',
-    create: 'Tự động tạo tài khoản',
-    createHint:
-      'Lần đăng nhập đầu tiên bằng {{name}} tạo một người dùng mới, với cùng các vai trò như tự đăng ký.',
-    existing: 'Chỉ tài khoản hiện có',
-    existingHint:
-      'Mời mọi người trong Người dùng trước; họ liên kết {{name}} trong Tài khoản và bảo mật trước khi đăng nhập bằng nó.',
-    handOver: '3. Giao cho tác nhân',
-    promptHint:
-      'Cập nhật theo các lựa chọn ở trên; hãy chỉnh sửa trước khi sao chép nếu cần.',
-    deploy: '4. Triển khai',
-    deployDescription:
-      'Đặt {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET trong bản triển khai rồi triển khai lại. Trong Cách đăng nhập, dòng này hiển thị Bật, và trang đăng nhập hiển thị “Đăng nhập bằng {{name}}”.',
-    back: 'Quay lại',
-  },
   authenticatorUi: {
     listFailed: 'Không thể tải các phương thức.',
     loadFailed: 'Không thể tải phần này của trang.',
@@ -494,10 +354,6 @@ const viVN: LocaleResource<typeof enUS> = {
       description:
         'Yêu cầu mã dùng một lần sau mật khẩu. Không bắt buộc: mỗi người tự thiết lập trong {{link}}.',
     },
-    activation: {
-      title: 'Kích hoạt {{name}}',
-      hint: 'Đưa dòng này cho agent phát triển của bạn. Sau khi triển khai lại ứng dụng, bạn có thể thêm loại này tại đây.',
-    },
     remove: {
       title: 'Xóa {{name}}?',
       description:
@@ -507,6 +363,13 @@ const viVN: LocaleResource<typeof enUS> = {
       action: 'Xóa',
       done: 'Đã xóa {{name}}',
       failed: 'Không thể xóa {{name}}. Vui lòng thử lại.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'Khóa truy cập',
+      prompt:
+        'Chạy pnpm nocobase plugin register auth-passkey để bật plugin khóa truy cập.',
     },
   },
   twoFactorSignIn: {

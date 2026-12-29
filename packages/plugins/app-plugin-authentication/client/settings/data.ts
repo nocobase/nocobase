@@ -42,9 +42,9 @@ export interface Query<TData> {
   readonly replace: (data: TData) => void;
 }
 
-// The reads each application's `ApiClient` shares, by path, while a reader of that path is mounted. A guide renders
-// inside the Authentication page, so opened directly both read the settings: the guide takes the page's read, finished
-// or not, instead of sending its own. The read is forgotten once nothing that uses it is mounted.
+// The reads each application's `ApiClient` shares, by path, while a reader of that path is mounted. A component
+// that reads what its page also reads takes the page's read, finished or not, instead of sending its own. The read is
+// forgotten once nothing that uses it is mounted.
 interface SharedRead {
   request: Promise<unknown>;
   readers: number;
@@ -155,7 +155,7 @@ export function useAnswer<TData>(
   const replace = useCallback(
     (change: (current: TData | undefined) => TData) => {
       const data = change(state.data);
-      // A guide opened later takes what was saved, not the read before it.
+      // A reader mounted later takes what was saved, not the read before it.
       const entry = shared.get(api)?.get(variant ? `${path}#${variant}` : path);
       if (entry) entry.request = Promise.resolve(data);
       setState({ data, isPending: false, isFetching: false });

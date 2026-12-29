@@ -14,7 +14,7 @@ const BEARER = 'bearer';
 /** Adds user names to password sign-in, where it is changed. */
 const USERNAME = 'username';
 /** The second step of password sign-in, listed right after it. */
-export const TWO_FACTOR = 'two-factor';
+const TWO_FACTOR = 'two-factor';
 
 /** The methods this plugin describes itself; any other one is listed as its plugin describes it. */
 const OWN_METHODS: ReadonlySet<string> = new Set([

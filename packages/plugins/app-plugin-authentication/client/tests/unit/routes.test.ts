@@ -5,9 +5,7 @@ import { describe, expect, it } from 'vitest';
 import authentication from '../../plugin.js';
 import {
   ACCOUNT_SECURITY_ROUTE_ID,
-  AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
   AUTHENTICATION_SETTINGS_ROUTE_ID,
-  AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
 } from '../../routes.js';
 
 const componentLoader = async () => ({ default: () => null });
@@ -48,49 +46,8 @@ describe('the settings pages the authentication plugin registers', () => {
     expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.navigation?.icon).not.toBe(
       ShieldCheck,
     );
-    expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)).toMatchObject({
-      path: '/settings/authentication/sso',
-    });
-    expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)?.navigation).toBeUndefined();
-    // One route serves single sign-on and social sign-in, so its breadcrumb names both.
-    expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)?.breadcrumb).toEqual({
-      title: 'sso.breadcrumb',
-    });
-  });
-
-  it('keeps the guides under a single Authentication page when the page is replaced', () => {
-    // The guides render in the page's outlet, which a replacement has to place itself.
-    expect(
-      byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children?.map(
-        (child) => child.id,
-      ),
-    ).toEqual([
-      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
-    ]);
-    const replaced = authentication({
-      settingsComponentLoader: componentLoader,
-    });
-    expect(
-      replaced.routeComponentOverrides.map((override) => override.routeId),
-    ).toEqual([AUTHENTICATION_SETTINGS_ROUTE_ID]);
-    for (const id of [
-      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
-    ])
-      expect(byId(id)?.componentLoader).toEqual(expect.any(Function));
-  });
-
-  it('puts the passkey guide under the settings page and out of the menu', async () => {
-    const route = byId(AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID);
-    expect(route).toMatchObject({
-      path: '/settings/authentication/passkey',
-      breadcrumb: { title: 'guide.passkey.title' },
-    });
-    expect(route?.navigation).toBeUndefined();
-    expect((await route?.componentLoader?.())?.default).toEqual(
-      expect.any(Function),
-    );
+    // Everything is set up on the page itself; no guide has an address below it.
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children ?? []).toEqual([]);
   });
 
   it('puts Account and security in Personal settings › Account, open to every signed-in person', () => {
