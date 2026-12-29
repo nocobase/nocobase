@@ -22,12 +22,18 @@ export function containerBranches(
   );
 }
 
+// Draft checks can run before flow.json passes schema validation.
+function entriesOf<T>(items: readonly T[] | undefined) {
+  return Array.isArray(items) ? (items as readonly T[]).entries() : [];
+}
+
 export function* placedNodes(
   nodes: readonly FlowNode[],
   path: NodePath = [],
   pointer = '',
 ): Generator<PlacedNode> {
-  for (const [index, node] of nodes.entries()) {
+  for (const [index, node] of entriesOf(nodes)) {
+    if (!node) continue;
     const here = [...path, index];
     const at = `${pointer}/nodes/${index}`;
     yield { node, path: here, pointer: at };
@@ -38,9 +44,9 @@ export function* placedNodes(
         pointer: `${at}/config/branches/${child.index}/node`,
       };
     if (node.type === 'branch')
-      for (const [branchIndex, branch] of (node.branches ?? []).entries())
+      for (const [branchIndex, branch] of entriesOf(node.branches))
         yield* placedNodes(
-          branch.nodes ?? [],
+          branch?.nodes ?? [],
           [...here, branchIndex],
           `${at}/branches/${branchIndex}`,
         );

@@ -37,6 +37,11 @@ function: Community approval plugin steps
     "permission": true
   },
   {
+    "key": "approvals.plugin-hook-check",
+    "title": "An author checks an approval that assigns a hook to a plugin step",
+    "expected": "Activation is blocked. Each unsupported hook file has one error naming the step and suggesting afterEnter on the next approval or handling step or afterEnd on the entire approval."
+  },
+  {
     "key": "approvals.plugin-settings",
     "title": "A designer inspects a plugin step",
     "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."
