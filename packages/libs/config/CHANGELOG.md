@@ -1,5 +1,11 @@
 # @nocobase/config
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 0760761: `@nocobase/app-client` exports `useFirstLoadFailure()`, which keeps a failed first load and its Retry on screen while the query tries again. `@nocobase/config/plugin-sections` resolves the configuration sections plugins contribute, with one implementation for the server and the browser.
+
 ## 3.0.0-beta.2
 
 ### Minor Changes

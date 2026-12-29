@@ -103,6 +103,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     next: '次へ',
     page: '{{page}}／{{pages}}ページ',
     read: '既読',
+    step: 'ステップ',
     applicant: '申請者',
     number: '番号',
     submitted: '提出日時',

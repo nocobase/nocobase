@@ -101,6 +101,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     next: '다음',
     page: '{{page}}/{{pages}}페이지',
     read: '읽음',
+    step: '단계',
     applicant: '기안자',
     number: '번호',
     submitted: '제출일',

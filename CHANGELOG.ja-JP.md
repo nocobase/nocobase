@@ -2,6 +2,27 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
+
+### 🎉 新機能
+
+- **[アプリ基盤]** `@nocobase/app-plugin-foundation` に Community 専用の「エディションとサポート」設定ページを追加し、アップグレードやお問い合わせの導線と `NOCOBASE_PARTNER_CODE` によるパートナー紹介コードに対応しました。 ([#12623](https://github.com/nocobase/nocobase/pull/12623))
+
+### 🚀 改善
+
+- **[サーバー]** データが増えても、ログイン方法の設定、受信トレイ、エージェント使用量の絞り込み、承認一覧の読み込みが速くなります。 ([#12629](https://github.com/nocobase/nocobase/pull/12629))
+- **[インターフェース]** API キー一覧とその他の設定一覧の見出しがユーザー一覧と同じ表示になり、状態バッジが見やすくなり、スマートフォンでは API キーがカードで表示されます。 ([#12630](https://github.com/nocobase/nocobase/pull/12630))
+- **[部門]** 「部門とメンバー」の検索は、結果の選択、再読み込み、戻る操作の後も保持され、選択した部門や人が検索結果内に示されます。 ([#12631](https://github.com/nocobase/nocobase/pull/12631))
+- **[設定]** プラグイン設定の環境変数を既定値の型で読み取り、スイッチや数値が文字列にならないようにしました。デモデータのリセットでは、パスフレーズの未入力を入力欄の下に表示します。 ([#12639](https://github.com/nocobase/nocobase/pull/12639))
+
+### 🐛 不具合修正
+
+- **[アプリテンプレート]** デフォルトテンプレートで専用の PostgreSQL データベースに品質・性能テスト用データを投入できない問題を修正し、性能テスト用のページパラメーターを追加しました。 ([#12635](https://github.com/nocobase/nocobase/pull/12635))
+- **[設定]** 設定サンプルでは認証情報を保護するため、プロバイダーの URL のうちプロトコル、ホスト、ポートのみを返すようになりました。 ([#12636](https://github.com/nocobase/nocobase/pull/12636))
+- **[部門]** スマートフォンで「部門とメンバー」のメンバーに移動したとき、強調表示されたカードの全体が見えるようになりました。 ([#12637](https://github.com/nocobase/nocobase/pull/12637))
+- **[通知]** SQL Server で通知と受信箱のプラグインをインストールまたはアップグレードできない問題を修正しました。 ([#12638](https://github.com/nocobase/nocobase/pull/12638))
+- **[Agent ランナー]** ランナーは自身が所有する読み取り専用ディレクトリの削除を再試行し、削除できないディレクトリがあっても他の期限切れワークスペースの整理を続けます。 ([#12642](https://github.com/nocobase/nocobase/pull/12642))
+
 ## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
 
 ### 🎉 新機能

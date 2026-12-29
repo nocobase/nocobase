@@ -2,6 +2,27 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
+
+### 🎉 New Features
+
+- **[App foundation]** Add a Community-only Edition and support page to `@nocobase/app-plugin-foundation` with links to upgrade or contact NocoBase, and allow partners to pass their referral code via `NOCOBASE_PARTNER_CODE`. ([#12623](https://github.com/nocobase/nocobase/pull/12623))
+
+### 🚀 Improvements
+
+- **[Server]** Sign-in settings, inbox messages, agent usage filters and approval lists load faster as data grows. ([#12629](https://github.com/nocobase/nocobase/pull/12629))
+- **[Interface]** API key lists and the other settings lists now show the same table headings as Users, with clearer status badges and a card layout for API keys on phones. ([#12630](https://github.com/nocobase/nocobase/pull/12630))
+- **[Departments]** Keep the search of Departments & members after choosing a result, refreshing or going back, with the chosen department or person marked among the results. ([#12631](https://github.com/nocobase/nocobase/pull/12631))
+- **[Configuration]** Read environment variables of plugin settings as the type of the setting's default, so switches and numbers no longer arrive as text, and show a missing demo reset passphrase under its field. ([#12639](https://github.com/nocobase/nocobase/pull/12639))
+
+### 🐛 Bug Fixes
+
+- **[App templates]** Fixed quality and performance test data startup on isolated PostgreSQL databases and added missing performance page parameters in the default template. ([#12635](https://github.com/nocobase/nocobase/pull/12635))
+- **[Configuration]** The configuration example now shows only the protocol, host and port of provider URLs to keep credentials private. ([#12636](https://github.com/nocobase/nocobase/pull/12636))
+- **[Departments]** On a phone, a located member's card in Departments & members stays fully in sight while it is highlighted. ([#12637](https://github.com/nocobase/nocobase/pull/12637))
+- **[Notifications]** Fixed an issue that blocked notification and inbox installation and upgrades on SQL Server. ([#12638](https://github.com/nocobase/nocobase/pull/12638))
+- **[Agent runner]** The runner now retries cleanup of read-only directories it owns and continues collecting expired workspaces when a directory cannot be removed. ([#12642](https://github.com/nocobase/nocobase/pull/12642))
+
 ## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
 
 ### 🎉 New Features

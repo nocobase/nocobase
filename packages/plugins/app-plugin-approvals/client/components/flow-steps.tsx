@@ -56,6 +56,14 @@ function endedTone(task: ApprovalTaskView | undefined): Tone | null {
   return null;
 }
 
+/** How a container that did not succeed shows. */
+const CONTAINER_TONES: Record<NonNullable<ApprovalNodeView['ended']>, Tone> = {
+  rejected: 'failed',
+  cancelled: 'failed',
+  returned: 'returned',
+  skipped: 'skipped',
+};
+
 const ENDED_WELL = new Set(['approved']);
 
 function lastActed(
@@ -103,7 +111,7 @@ export function FlowSteps({
       return {
         key: node.key,
         name: node.name || plugin?.name || node.type,
-        tone: node.status,
+        tone: node.ended ? CONTAINER_TONES[node.ended] : node.status,
         caption: node.unavailable
           ? t('center.unavailableNode', { type: node.type })
           : (plugin?.step?.(node) ??

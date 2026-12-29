@@ -1,5 +1,17 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.30
+
+### Minor Changes
+
+- 0760761: `@nocobase/app-client` exports `useFirstLoadFailure()`, which keeps a failed first load and its Retry on screen while the query tries again. `@nocobase/config/plugin-sections` resolves the configuration sections plugins contribute, with one implementation for the server and the browser.
+
+### Patch Changes
+
+- 15e0891: Add System settings › Edition and support to `@nocobase/app-plugin-foundation` for Community applications (`ce`): the edition in use, what Professional and Enterprise add, and links to upgrade in Customer Portal, compare prices, contact NocoBase or ask in the forum. `@nocobase/app-server` now publishes `edition` and `templateVersion` in `public.app` from the application's `package.json` so existing Community applications get the page automatically when upgrading while commercial editions never register it. A partner who provides the application sets `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`) to their referral code, and the Customer Portal link carries it without a change to the template or the image.
+- Updated dependencies [0760761]
+  - @nocobase/config@3.0.0-beta.3
+
 ## 4.0.0-beta.29
 
 ### Minor Changes

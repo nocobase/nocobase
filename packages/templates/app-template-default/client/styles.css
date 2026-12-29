@@ -466,24 +466,24 @@ label:has(> .sr-only:focus-visible),
 .app-navigation
   [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-action'])
   > [data-slot='sidebar-menu-button'] {
-  padding-right: calc(var(--spacing) * 9);
+  padding-inline-end: calc(var(--spacing) * 9);
 }
 /* An entry with a count (navigation-menu.tsx) leaves room for it at the
    row's end, so a long label truncates before reaching it. */
 .app-navigation
   [data-slot='sidebar-menu-item']:has(> [data-slot='sidebar-menu-badge'])
   > [data-slot='sidebar-menu-button'] {
-  padding-right: calc(var(--spacing) * 10);
+  padding-inline-end: calc(var(--spacing) * 10);
 }
 /* A page entry with a sub-menu has its expand button at the row's end, so
-   its count sits left of that button (right-8) and the label stops before
+   its count sits before that button (end-8) and the label stops before
    both: 8 units for the button, up to 8 for a 99+ count, and a unit apart. */
 .app-navigation
   [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-badge']):has(
     > [data-slot='sidebar-menu-action']
   )
   > [data-slot='sidebar-menu-button'] {
-  padding-right: calc(var(--spacing) * 17);
+  padding-inline-end: calc(var(--spacing) * 17);
 }
 .app-navigation [data-slot='sidebar-menu-sub'] {
   gap: calc(var(--spacing) * 0.5);
@@ -499,7 +499,7 @@ label:has(> .sr-only:focus-visible),
   height: calc(var(--spacing) * 4);
 }
 /* In the sidebar and in the icon mode's popover (navigation-menu.tsx) alike, a
-   sub-menu indents on the left only, so the rows of every level end where the
+   sub-menu indents at the start only, so the rows of every level end where the
    top-level rows end. The primitive's one-pixel translations, which add up
    level by level, become part of the margin and padding. */
 :is(.app-navigation, .app-navigation-popover) [data-slot='sidebar-menu-sub'] {
@@ -517,13 +517,13 @@ label:has(> .sr-only:focus-visible),
 }
 /* Counts and arrows form one column each across levels. A nested row's count
    is inside its link: it ends a unit from the row's end, like a top-level
-   count (right-1). An arrow drawn inside its row ends 1.5 units from it, where
-   the arrow centred in an expand button (5 units wide, right-1) ends. */
+   count (end-1). An arrow drawn inside its row ends 1.5 units from it, where
+   the arrow centred in an expand button (5 units wide, end-1) ends. */
 :is(.app-navigation, .app-navigation-popover)
   [data-slot='sidebar-menu-sub-button']:has(
     > [data-slot='navigation-sub-badge']
   ) {
-  padding-right: calc(var(--spacing) * 1);
+  padding-inline-end: calc(var(--spacing) * 1);
 }
 :is(.app-navigation, .app-navigation-popover)
   :is(
@@ -531,7 +531,7 @@ label:has(> .sr-only:focus-visible),
     [data-sidebar='menu-sub-button'],
     [data-sidebar='group-label']
   ):has(> span + svg:last-child) {
-  padding-right: calc(var(--spacing) * 1.5);
+  padding-inline-end: calc(var(--spacing) * 1.5);
 }
 
 /* The preset pictures on Preferences (pages/me/appearance.tsx) draw a page in

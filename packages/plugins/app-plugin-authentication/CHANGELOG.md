@@ -1,5 +1,18 @@
 # @nocobase/app-plugin-authentication
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 4b3b8b2: Reduce time spent checking secret fields and listing sign-in methods without retaining redaction decisions across requests.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-client@4.0.0-beta.30
+
 ## 3.0.0-beta.6
 
 ### Minor Changes

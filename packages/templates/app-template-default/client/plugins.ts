@@ -1,3 +1,4 @@
+import { appEdition } from '#lib/edition';
 import agents from '@nocobase/app-plugin-agents/client';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import defaultAccess from '@nocobase/app-plugin-authz-default-access/client';
@@ -63,7 +64,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   scheduler(),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
-  foundation(),
+  // System settings › Plugins, and in Community applications, Edition and support.
+  foundation({ edition: appEdition }),
 ]);
 
 export default clientPlugins;

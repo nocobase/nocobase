@@ -108,12 +108,17 @@ export class PathPreview {
             }).keys
           : undefined;
         const preview = await previewPlugin(node, keys);
+        // A path that stops here shows none of the children, so the container counts as one step.
+        const skippedChildren = preview
+          ? (node.container?.branches.length ?? 0) - (keys?.length ?? 0)
+          : 0;
         steps.push({
           nodeKey: node.key,
           name: text(model, node.name),
           type: node.pluginType,
           assignees: [],
           ...(preview?.description ? { description: preview.description } : {}),
+          ...(skippedChildren ? { skippedChildren } : {}),
         });
         if (!preview) break;
         if (node.container && keys) {

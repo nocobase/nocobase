@@ -697,6 +697,7 @@ export class RunnerDaemon {
       const { paths, log } = this.options;
       const startedAt = Date.now();
       log('gc: collection started');
+      let runRetention = true;
       try {
         while (this.claimsInFlight > 0) await delay(20, this.stopping.signal);
         const settings = await readSettings(paths);
@@ -736,17 +737,13 @@ export class RunnerDaemon {
           },
         });
         this.updateDiskPaused({ settings, disk: collected.disk });
-        await gcRunTemps(paths, true);
         if (
           collected.removed.length > 0 ||
           collected.artifactsCleaned.length > 0
         )
           this.pruneDue = true;
         // Retention runs after artifact-first collection, and cannot continue pressure deletion after recovery.
-        if (!collected.low && !collected.pressure) {
-          const expired = await gcWorkspaces({ paths, log });
-          if (expired.length > 0) this.pruneDue = true;
-        }
+        runRetention = !collected.low && !collected.pressure;
       } catch (error) {
         log(`gc: ${error instanceof Error ? error.message : String(error)}`);
         const settings = await readSettings(paths).catch(
@@ -758,6 +755,19 @@ export class RunnerDaemon {
             () => undefined,
           ),
         });
+      }
+      try {
+        if (!this.stopping.signal.aborted) await gcRunTemps(paths, true, log);
+      } catch (error) {
+        log(`gc: temporary directory cleanup failed: ${String(error)}`);
+      }
+      if (runRetention && !this.stopping.signal.aborted) {
+        try {
+          const expired = await gcWorkspaces({ paths, log });
+          if (expired.length > 0) this.pruneDue = true;
+        } catch (error) {
+          log(`gc: workspace cleanup failed: ${String(error)}`);
+        }
       }
       try {
         await this.pruneAfterCollection();
