@@ -7,7 +7,7 @@ function: Roles and permission inspection
   {
     "key": "roles.delegation",
     "title": "A delegated administrator grants access within their own scope",
-    "expected": "Creating, expanding, or assigning a role beyond the caller’s actions or data scope leaves access unchanged, including for scoped keys. Delegates can still grant access within their scope, reduce grants, and revoke ordinary roles. Only unrestricted administrators can assign or revoke unrestricted roles.",
+    "expected": "Creating, expanding, or assigning a role beyond the caller’s actions or data scope leaves access unchanged, including for scoped keys that assign roles through user management or invitations. Delegates can still grant access within their scope, reduce grants, and revoke ordinary roles. Only unrestricted administrators can assign or revoke unrestricted roles.",
     "permission": true
   },
   {

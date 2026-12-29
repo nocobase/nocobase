@@ -963,6 +963,158 @@ describe('database write field grants', () => {
     await testDatabase.destroy();
   });
 
+  const viewGrant = (scopes: Record<string, unknown>) => ({
+    resource: { type: 'resource', id: 'metrics' },
+    actions: [{ action: 'view', policy: { type: 'composite', scopes } }],
+  });
+  it('checks restrictions on the table behind a resource action', async () => {
+    authz.resources.define({
+      id: 'metrics',
+      title: 'Metrics',
+      collection: 'counters',
+      actions: { view: {} },
+    });
+    const grant = viewGrant({ counters: 'allRecords' });
+    await holding(authz, 'delegate', [roles(), grant]);
+    authz.constraints.add({
+      id: 'limit',
+      resolve: async ({ resource, action }) =>
+        resource.type === 'database.collection' &&
+        resource.id === 'counters' &&
+        action === 'read'
+          ? [
+              {
+                effect: 'restrict',
+                source: { plugin: 'test', id: 'limit' },
+                selection: { type: 'records', ids: ['1'] },
+              },
+            ]
+          : [],
+    });
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'wide', grants: [grant] }, 'delegate'),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json(
+            'POST',
+            {
+              key: 'one',
+              grants: [
+                viewGrant({ counters: { type: 'records', ids: ['1'] } }),
+              ],
+            },
+            'delegate',
+          ),
+        )
+      ).status,
+    ).toBe(201);
+  });
+  it('compares shorthand and collection scope keys for delegation and reductions', async () => {
+    authz.resources.define({
+      id: 'metrics',
+      title: 'Metrics',
+      collection: 'counters',
+      actions: { view: {} },
+    });
+    await holding(authz, 'delegate', [
+      roles(),
+      viewGrant({ metrics: 'allRecords' }),
+    ]);
+    for (const scope of ['allRecords', 'recordsIOwn']) {
+      expect(
+        (
+          await router.request(
+            PATH,
+            json(
+              'POST',
+              {
+                key: 'role-' + scope,
+                grants: [viewGrant({ counters: scope })],
+              },
+              'delegate',
+            ),
+          )
+        ).status,
+      ).toBe(201);
+    }
+    await holding(authz, 'editor', [roles()]);
+    expect(
+      (
+        await router.request(
+          PATH + '/delegate-set',
+          json(
+            'PATCH',
+            { grants: [viewGrant({ counters: 'recordsIOwn' })] },
+            'editor',
+          ),
+        )
+      ).status,
+    ).toBe(200);
+  });
+  it('allows a narrower table grant under allRecords', async () => {
+    const grant = (access: string) => ({
+      resource: { type: 'database.collection', id: 'counters' },
+      actions: [
+        {
+          action: 'read',
+          policy: { type: 'database', fields: ['id'], recordAccess: [access] },
+        },
+      ],
+    });
+    await holding(authz, 'delegate', [roles(), grant('allRecords')]);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json(
+            'POST',
+            { key: 'own', grants: [grant('recordsIOwn')] },
+            'delegate',
+          ),
+        )
+      ).status,
+    ).toBe(201);
+  });
+  it('uses the declared default when a data scope is omitted', async () => {
+    const action = authz.compositeResources.getAction('test.counters', 'edit')!;
+    authz.compositeResources.define({
+      name: 'defaults',
+      title: 'Defaults',
+      actions: [
+        {
+          ...action,
+          dataScopes: [
+            { key: 'counters', title: 'Counters', defaultValue: 'allRecords' },
+          ],
+        },
+      ],
+    });
+    const grant = (scopes: Record<string, string>) => ({
+      resource: { type: 'composite', id: 'defaults' },
+      actions: [{ action: 'edit', policy: { type: 'composite', scopes } }],
+    });
+    await holding(authz, 'delegate', [
+      roles(),
+      grant({ counters: 'recordsIOwn' }),
+    ]);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'implicit', grants: [grant({})] }, 'delegate'),
+        )
+      ).status,
+    ).toBe(403);
+  });
+
   const counters = (
     actions: readonly { action: string; policy?: object }[],
   ): object => ({

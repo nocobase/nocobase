@@ -1,11 +1,16 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   AuthorizationDeniedError,
+  parseRecordSelection,
   type AuthorizationContext,
   type AuthorizationPolicy,
+  type CompositeResourceAction,
   type PermissionGrant,
+  type RecordSelection,
+  type ResourceRef,
 } from '@nocobase/authorization/core';
 import type { AppAuthorization } from './authorization.js';
+import type { DatabaseRecordAccess } from './database/model.js';
 
 function refuse(): never {
   throw new AuthorizationDeniedError({
@@ -30,52 +35,146 @@ function subset(requested: unknown, held: unknown): boolean {
   );
 }
 
-function narrower(value: unknown, limit: unknown): boolean {
-  if (isDeepStrictEqual(value, limit) || value === '' || value === null)
-    return true;
-  if (limit === 'allRecords') return true;
-  if (!limit || typeof limit !== 'object') return false;
-  if (Reflect.get(limit, 'type') === 'all') return true;
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    Reflect.get(value, 'type') === 'records' &&
-    Reflect.get(limit, 'type') === 'records' &&
-    subset(Reflect.get(value, 'ids'), Reflect.get(limit, 'ids'))
-  );
+const NOTHING: RecordSelection = { type: 'records', ids: [] };
+
+/** One form for every way a data scope names records; a value that does not parse reaches nothing. */
+function selectionOf(value: unknown): RecordSelection {
+  if (typeof value === 'string')
+    return value ? { type: 'recordAccess', key: value } : NOTHING;
+  try {
+    return parseRecordSelection(value);
+  } catch {
+    return NOTHING;
+  }
+}
+
+function narrower(value: RecordSelection, limit: RecordSelection): boolean {
+  if (limit.type === 'all') return true;
+  if (limit.type === 'recordAccess' && limit.key === 'allRecords') return true;
+  if (value.type === 'records')
+    return (
+      !value.ids.length ||
+      (limit.type === 'records' && subset(value.ids, limit.ids))
+    );
+  return isDeepStrictEqual(value, limit);
+}
+
+/** What a policy grants, with shorthand keys, declared defaults and selections spelled out. */
+interface Reach {
+  /** The policy's remaining settings, compared as they are. */
+  readonly rest: Readonly<Record<string, unknown>>;
+  readonly fields?: unknown;
+  /** The records of a database policy: the union of these. */
+  readonly records?: readonly RecordSelection[];
+  /** The records of each data scope the policy sets. */
+  readonly scopes?: Readonly<Record<string, RecordSelection>>;
+}
+
+function actionOf(
+  host: AppAuthorization,
+  resource: ResourceRef,
+  action: string,
+): CompositeResourceAction | undefined {
+  if (resource.type === 'resource')
+    return host.resources.getAction(resource.id, action);
+  return resource.type === 'composite'
+    ? host.compositeResources.getAction(resource.id, action)
+    : undefined;
+}
+
+function reachOf(
+  host: AppAuthorization,
+  resource: ResourceRef,
+  action: string,
+  policy: AuthorizationPolicy | undefined,
+): Reach {
+  if (policy?.type === 'database') {
+    const { fields, recordAccess, ...rest } = policy;
+    return {
+      rest,
+      fields,
+      records: ((recordAccess ?? []) as readonly DatabaseRecordAccess[]).map(
+        (item) =>
+          typeof item === 'string'
+            ? { type: 'recordAccess', key: item }
+            : { ...item, type: 'recordAccess' },
+      ),
+    };
+  }
+  const definition = actionOf(host, resource, action);
+  if (!definition || (policy && policy.type !== 'composite'))
+    return { rest: policy ?? {} };
+  const { scopes, ...rest } = policy
+    ? resource.type === 'resource'
+      ? host.resources.normalizePolicy(resource.id, action, policy)
+      : policy
+    : { type: 'composite', scopes: {} };
+  const set = { ...(scopes as Readonly<Record<string, unknown>> | undefined) };
+  for (const { key, defaultValue } of definition.dataScopes ?? [])
+    set[key] ??= defaultValue ?? '';
+  return {
+    rest,
+    scopes: Object.fromEntries(
+      Object.entries(set).map(([key, value]) => [key, selectionOf(value)]),
+    ),
+  };
 }
 
 // Only accept reductions we can prove. In particular, dropping a field limit can widen access.
-function within(
-  policy: AuthorizationPolicy | undefined,
-  held: AuthorizationPolicy | undefined,
-): boolean {
-  if (isDeepStrictEqual(policy, held)) return true;
-  if (!policy || !held || policy.type !== held.type) return false;
-  if (policy.type === 'database') {
-    const { fields, recordAccess, ...other } = policy;
-    const { fields: allowed, recordAccess: access, ...rest } = held;
-    return (
-      isDeepStrictEqual(other, rest) &&
-      (allowed === '*' || subset(fields, allowed)) &&
-      subset(recordAccess ?? [], access ?? [])
-    );
-  }
-  if (policy.type !== 'composite') return false;
-  const { scopes, ...other } = policy;
-  const { scopes: limits, ...rest } = held;
+function within(value: Reach, limit: Reach): boolean {
+  if (isDeepStrictEqual(value, limit)) return true;
+  const { scopes, records } = value;
   return (
-    isDeepStrictEqual(other, rest) &&
-    !!scopes &&
-    typeof scopes === 'object' &&
-    !!limits &&
-    typeof limits === 'object' &&
-    Object.keys(scopes).every(
-      (key) =>
-        Object.hasOwn(limits, key) &&
-        narrower(Reflect.get(scopes, key), Reflect.get(limits, key)),
+    isDeepStrictEqual(value.rest, limit.rest) &&
+    (limit.fields === '*' || subset(value.fields, limit.fields)) &&
+    !scopes === !limit.scopes &&
+    !records === !limit.records &&
+    (records ?? []).every((item) =>
+      limit.records!.some((held) => narrower(item, held)),
+    ) &&
+    Object.entries(scopes ?? {}).every(
+      ([key, item]) =>
+        Object.hasOwn(limit.scopes!, key) && narrower(item, limit.scopes![key]),
     )
   );
+}
+
+/** Every rule target the grant's records pass through, with the records it asks for there. */
+function ruleTargets(
+  host: AppAuthorization,
+  resource: ResourceRef,
+  action: string,
+  reach: Reach,
+): readonly {
+  readonly resource: ResourceRef;
+  readonly action: string;
+  readonly scopeKey?: string;
+  readonly records?: readonly RecordSelection[];
+}[] {
+  const { scopes = {} } = reach;
+  return [
+    { resource, action, records: reach.records },
+    ...Object.entries(scopes).map(([scopeKey, item]) => ({
+      resource,
+      action,
+      scopeKey,
+      records: [item],
+    })),
+    ...(actionOf(host, resource, action)?.grants ?? []).flatMap((grant) =>
+      grant.actions
+        // Rules select existing records, so none applies to a create.
+        .filter((entry) => entry.action !== 'create')
+        .map((entry) => ({
+          resource: grant.resource,
+          action: entry.action,
+          records:
+            entry.scopeKey === undefined
+              ? reachOf(host, grant.resource, entry.action, entry.policy)
+                  .records
+              : [scopes[entry.scopeKey]],
+        })),
+    ),
+  ];
 }
 
 export async function checkDelegation(
@@ -97,6 +196,7 @@ export async function checkDelegation(
   const constraints = host.constraints.for(identity);
   for (const { resource, actions } of grants) {
     for (const { action, policy } of actions) {
+      const reach = reachOf(host, resource, action, policy);
       const covered = (list: readonly PermissionGrant[]) =>
         list.some(
           (grant) =>
@@ -104,7 +204,8 @@ export async function checkDelegation(
             grant.resource.id === resource.id &&
             grant.actions.some(
               (entry) =>
-                entry.action === action && within(policy, entry.policy),
+                entry.action === action &&
+                within(reach, reachOf(host, resource, action, entry.policy)),
             ),
         );
       if (covered(previous)) continue;
@@ -127,36 +228,23 @@ export async function checkDelegation(
         )
           refuse();
         const limit = key.policy?.(resource, action);
-        if (limit && !within(policy, limit)) refuse();
+        if (limit && !within(reach, reachOf(host, resource, action, limit)))
+          refuse();
       }
-      const scopes =
-        resource.type === 'resource'
-          ? host.resources.getAction(resource.id, action)?.dataScopes
-          : resource.type === 'composite'
-            ? host.compositeResources.getAction(resource.id, action)?.dataScopes
-            : undefined;
-      for (const scopeKey of [
-        undefined,
-        ...(scopes ?? []).map((scope) => scope.key),
-      ]) {
-        const rules = await constraints.resolve({
-          ...identity,
-          resource,
-          action,
-          ...(scopeKey ? { scopeKey } : {}),
-        });
-        for (const rule of rules) {
-          if (rule.effect !== 'restrict' || rule.selection.type === 'all')
-            continue;
-          const values = policy?.scopes;
+      for (const { records, ...target } of ruleTargets(
+        host,
+        resource,
+        action,
+        reach,
+      )) {
+        const rules = await constraints.resolve({ ...identity, ...target });
+        for (const { effect, selection } of rules)
           if (
-            !scopeKey ||
-            !values ||
-            typeof values !== 'object' ||
-            !narrower(Reflect.get(values, scopeKey), rule.selection)
+            effect === 'restrict' &&
+            selection.type !== 'all' &&
+            !records?.every((item) => narrower(item, selection))
           )
             refuse();
-        }
       }
     }
   }
