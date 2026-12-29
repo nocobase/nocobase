@@ -3,6 +3,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   runServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -17,7 +18,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -39,7 +39,7 @@ const userSyncListRunItems: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncListRunItems',
           summary: 'List what a sync does',
           description: `What the preview expects, or what happened once the sync finished. ${userSyncDescription}`,

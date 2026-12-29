@@ -4,6 +4,7 @@ import {
   requestText,
   sourceServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -13,7 +14,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -36,7 +36,7 @@ const userSyncDeleteSource: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncDeleteSource',
           summary: 'Delete a sync source',
           description: `Deletes the settings of the source and the links to its records. Synced users, departments and the history are kept. ${userSyncDescription}`,

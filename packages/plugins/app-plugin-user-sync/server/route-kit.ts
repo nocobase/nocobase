@@ -2,10 +2,16 @@
 import type { AuthEnv } from '@nocobase/app-plugin-authentication/server';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import { ApiError, apiErrorHandler } from '@nocobase/app-server/router';
+import {
+  ApiError,
+  apiErrorHandler,
+  cliRoute,
+  type CliRouteExtension,
+} from '@nocobase/app-server/router';
 import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
+import { USER_SYNC_RESOURCE } from '../shared/access.js';
 import type { Actor } from './sync/service.js';
 
 export * from './run-schemas.js';
@@ -25,6 +31,12 @@ export const userSyncSecurity: Record<string, string[]>[] = [
   { apiKeyAuth: [] },
   { runToken: [] },
 ];
+
+/** Says what an agent needs to call a route, and keeps it off the command line: a person decides in the pages. */
+export const userSyncCli: CliRouteExtension = cliRoute({
+  action: `${USER_SYNC_RESOURCE}/manage`,
+  hidden: true,
+});
 
 export const AGENT_READ_OPT_OUT =
   'It exposes the names, accounts and connection settings of a whole directory.';

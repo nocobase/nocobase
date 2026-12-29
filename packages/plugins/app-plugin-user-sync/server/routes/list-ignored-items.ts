@@ -3,6 +3,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   runServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -17,7 +18,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -39,7 +39,7 @@ const userSyncListIgnoredItems: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncListIgnoredItems',
           summary: 'List what a source always ignores',
           description: `The people that were set to be always ignored for the directory the source points at now. ${userSyncDescription}`,

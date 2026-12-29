@@ -3,6 +3,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   runServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -17,7 +18,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -40,7 +40,7 @@ const userSyncPreviewRun: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncPreviewRun',
           summary: 'Preview a sync',
           description: `Works out what the sync would do with these choices and replaces the preview before. No account is changed. ${userSyncDescription}`,

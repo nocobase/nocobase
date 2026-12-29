@@ -39,6 +39,16 @@ test(
         path.startsWith('/api/userSync'),
       ),
     ).toEqual([]);
+    // Without the action, `openapi:check` fails in every application that has agents.
+    expect(
+      Object.values(document.paths ?? {}).flatMap((item) =>
+        Object.values(item ?? {}).filter(
+          (operation) =>
+            (operation as { 'x-cli'?: { action?: string } })['x-cli']
+              ?.action !== 'userSync/manage',
+        ),
+      ),
+    ).toEqual([]);
     const operations = Object.values(document.paths ?? {}).flatMap((item) =>
       Object.values(item ?? {}).flatMap((operation) =>
         typeof operation === 'object' && 'operationId' in operation

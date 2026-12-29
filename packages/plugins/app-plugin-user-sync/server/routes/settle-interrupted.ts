@@ -3,6 +3,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   runServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -14,7 +15,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -37,7 +37,7 @@ const userSyncSettleInterrupted: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncSettleInterrupted',
           summary: 'End an interrupted sync',
           description: `Ends a sync whose writing stopped, for instance because the service restarted, and keeps what was written. Any other sync is answered unchanged. ${userSyncDescription}`,
