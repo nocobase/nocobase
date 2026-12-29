@@ -26,6 +26,8 @@ export interface HrData {
     readonly name: string;
     readonly email?: string;
     readonly departmentId?: string;
+    /** `false` once the employee has left. */
+    readonly active?: boolean;
   }[];
 }
 
@@ -92,6 +94,7 @@ export const hrSource: UserSyncSourceType = {
               username: employee.account,
               name: employee.name,
               email: employee.email,
+              disabled: employee.active === false,
               ...(includeDepartments
                 ? {
                     departments: employee.departmentId

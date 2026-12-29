@@ -19,7 +19,23 @@ import type {
   SourceSummary,
   SourceTypeListMeta,
   SourceTypeView,
+  RunResult,
 } from '../../shared/contracts.js';
+import type {
+  IgnoredItem,
+  ItemKind,
+  ItemResult,
+  ListMeta,
+  NoteCode,
+  PreviewSummary,
+  RunItem,
+  RunItemListMeta,
+  RunReview,
+  RunSource,
+  RunSummary,
+  RunView,
+  UserChoice,
+} from '../../shared/runs.js';
 
 export interface SourcePage {
   readonly data: readonly SourceSummary[];
@@ -29,6 +45,29 @@ export interface SourcePage {
 export interface SourceTypePage {
   readonly data: readonly SourceTypeView[];
   readonly meta: SourceTypeListMeta;
+}
+
+export interface RunItemsQuery {
+  /** The preview being shown; not needed once the sync has finished. */
+  readonly planVersion?: string;
+  readonly result?: ItemResult;
+  readonly note?: NoteCode;
+  readonly q?: string;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+export interface RunsQuery {
+  readonly sourceId?: string;
+  readonly result?: readonly RunResult[];
+  readonly orderBy?: 'startedAt' | 'startedAt desc';
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+export interface Page<T, Meta = ListMeta> {
+  readonly data: readonly T[];
+  readonly meta: Meta;
 }
 
 /** The `/api/userSync` calls of the pages. */
@@ -57,6 +96,40 @@ export interface UserSyncApi {
     },
   ): Promise<DefaultsPreview>;
   parentDepartments(sourceId?: string): Promise<readonly ParentDepartment[]>;
+  ignoredItems(
+    sourceId: string,
+    query: { page: number; pageSize: number },
+  ): Promise<Page<IgnoredItem>>;
+  restoreIgnored(
+    sourceId: string,
+    kind: ItemKind,
+    externalIds: readonly string[],
+  ): Promise<void>;
+  startSync(sourceId: string): Promise<{ readonly runId: string }>;
+  run(id: string): Promise<RunView>;
+  review(runId: string): Promise<RunReview>;
+  preview(runId: string, users: readonly UserChoice[]): Promise<PreviewSummary>;
+  runItems(
+    runId: string,
+    query: RunItemsQuery,
+  ): Promise<Page<RunItem, RunItemListMeta>>;
+  confirmRun(runId: string, planVersion: string): Promise<void>;
+  cancelRun(runId: string): Promise<void>;
+  /** Ends a sync whose writing stopped; one that goes on stays as it is. */
+  settleRun(runId: string): Promise<RunView>;
+  runs(query: RunsQuery): Promise<Page<RunSummary>>;
+  runSources(): Promise<readonly RunSource[]>;
+}
+
+/** Leaves out what was not asked for. */
+function queryOf(
+  values: Readonly<Record<string, string | number | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(values).flatMap(([key, value]) =>
+      value === undefined || value === '' ? [] : [[key, String(value)]],
+    ),
+  );
 }
 
 export function createUserSyncApi(api: ApiClient): UserSyncApi {
@@ -64,6 +137,7 @@ export function createUserSyncApi(api: ApiClient): UserSyncApi {
     request: Parameters<ApiClient['request']>[0],
   ): Promise<T> => (await api.request<{ data: T }>(request)).data;
   const source = (id: string) => `userSync/sources/${encodeURIComponent(id)}`;
+  const run = (id: string) => `userSync/runs/${encodeURIComponent(id)}`;
   return {
     sources: ({ page, pageSize, orderBy }) =>
       api.request<SourcePage>({
@@ -102,6 +176,47 @@ export function createUserSyncApi(api: ApiClient): UserSyncApi {
         path: 'userSync/parentDepartments',
         ...(sourceId ? { query: { sourceId } } : {}),
       }),
+    ignoredItems: (sourceId, query) =>
+      api.request({
+        path: `${source(sourceId)}/ignoredItems`,
+        query: queryOf(query),
+      }),
+    restoreIgnored: async (sourceId, kind, externalIds) => {
+      await api.request({
+        path: `${source(sourceId)}/restoreIgnored`,
+        method: 'POST',
+        json: { kind, externalIds },
+      });
+    },
+    startSync: (sourceId) =>
+      data({ path: `${source(sourceId)}/startSync`, method: 'POST' }),
+    run: (id) => data({ path: run(id) }),
+    review: (runId) => data({ path: `${run(runId)}/review` }),
+    preview: (runId, users) =>
+      data({ path: `${run(runId)}/preview`, method: 'POST', json: { users } }),
+    runItems: (runId, query) =>
+      api.request({
+        path: `${run(runId)}/items`,
+        query: queryOf({ ...query, kind: 'user' }),
+      }),
+    confirmRun: async (runId, planVersion) => {
+      await api.request({
+        path: `${run(runId)}/confirm`,
+        method: 'POST',
+        json: { planVersion },
+      });
+    },
+    cancelRun: async (runId) => {
+      await api.request({ path: `${run(runId)}/cancel`, method: 'POST' });
+    },
+    settleRun: (runId) =>
+      data({ path: `${run(runId)}/settleInterrupted`, method: 'POST' }),
+    runs: ({ result, ...query }) =>
+      api.request({
+        path: 'userSync/runs',
+        query: queryOf({ ...query, result: result?.join(',') }),
+      }),
+    runSources: () => data({ path: 'userSync/runSources' }),
   };
 }
 

@@ -75,10 +75,14 @@ describe('HR source', () => {
       username: 'liam.chen',
       name: 'Liam Chen',
       email: 'liam.chen@example.com',
+      disabled: false,
       departments: [{ id: 'd-2' }],
       primaryDepartmentId: 'd-2',
     });
     expect(all.users?.[3].departments).toEqual([]);
+    expect(all.users?.filter(({ disabled }) => disabled)).toMatchObject([
+      { username: 'ethan.brown' },
+    ]);
 
     const usersOnly = await hrSource.read(connection, {
       ...context,

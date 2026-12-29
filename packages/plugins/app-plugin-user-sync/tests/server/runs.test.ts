@@ -68,7 +68,6 @@ const refusal = (status: number, reason: string, metadata?: object) => ({
   body: { error: { reason, ...(metadata ? { metadata } : {}) } },
 });
 const SUPERSEDED = refusal(409, 'USER_SYNC_RUN_SUPERSEDED');
-const SOURCE_CHANGED = refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED');
 const OUTDATED = refusal(409, 'USER_SYNC_PLAN_OUTDATED');
 const WRITING = refusal(409, 'USER_SYNC_WRITING');
 
@@ -111,7 +110,7 @@ const addSource = async (change: object = {}): Promise<SourceDetail> => {
     },
     ...change,
   });
-  expect(status, JSON.stringify(body)).toBe(201);
+  expect({ status, body }).toMatchObject({ status: 201 });
   return body.data;
 };
 const update = async (id: string, change: object, who?: Admin) => {
@@ -160,7 +159,7 @@ const start = async (source: { id: string }, who?: Admin): Promise<string> => {
     undefined,
     who,
   );
-  expect(status, JSON.stringify(body)).toBe(202);
+  expect({ status, body }).toMatchObject({ status: 202 });
   return body.data.runId;
 };
 /** Waits for the source to be read, and for a sync without anything to write to end. */
@@ -193,7 +192,7 @@ const preview = async (
     { users },
     who,
   );
-  expect(status, JSON.stringify(body)).toBe(200);
+  expect({ status, body }).toMatchObject({ status: 200 });
   return body.data as { planVersion: string; hasWrites: boolean };
 };
 const confirm = (

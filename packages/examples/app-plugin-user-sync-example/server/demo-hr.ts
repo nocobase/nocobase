@@ -49,6 +49,38 @@ export const demoData: HrData = {
       name: 'Noah Kim',
       email: 'noah.kim@example.com',
     },
+    // Two people who share a mailbox: neither of them gets it.
+    {
+      id: 'e-1005',
+      account: 'mia.rossi',
+      name: 'Mia Rossi',
+      email: 'sales@example.com',
+      departmentId: 'd-4',
+    },
+    {
+      id: 'e-1006',
+      account: 'lucas.martin',
+      name: 'Lucas Martin',
+      email: 'sales@example.com',
+      departmentId: 'd-4',
+    },
+    // A username an account cannot have.
+    {
+      id: 'e-1007',
+      account: 'zoe k',
+      name: 'Zoe Kowalski',
+      email: 'zoe.kowalski@example.com',
+      departmentId: 'd-3',
+    },
+    // Has left: an account is only created or linked, never disabled.
+    {
+      id: 'e-1008',
+      account: 'ethan.brown',
+      name: 'Ethan Brown',
+      email: 'ethan.brown@example.com',
+      departmentId: 'd-3',
+      active: false,
+    },
   ],
 };
 

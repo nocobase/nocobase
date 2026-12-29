@@ -46,9 +46,13 @@
     },
     "ejectable": {
       "client": {
+        "userSync": "client/pages/index.tsx",
         "userSyncSources": "client/pages/sources/index.tsx",
         "userSyncSourceCreate": "client/pages/sources/source-form.tsx",
-        "userSyncSourceEdit": "client/pages/sources/source-form.tsx"
+        "userSyncSourceEdit": "client/pages/sources/source-form.tsx",
+        "userSyncSync": "client/pages/sources/sync.tsx",
+        "userSyncRecords": "client/pages/records/index.tsx",
+        "userSyncRecord": "client/pages/records/record.tsx"
       },
       "server": {
         "userSyncListSources": "server/routes/list-sources.ts",
