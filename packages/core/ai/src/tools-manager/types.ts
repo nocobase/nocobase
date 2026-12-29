@@ -8,6 +8,7 @@
  */
 
 import type { Context } from '@nocobase/actions';
+import type { SkillsEntry } from '../skills-manager/types';
 
 export interface ToolsManager extends ToolsRegistration {
   getTools(toolName: string, filter?: ToolsFilter): Promise<ToolsEntry>;
@@ -41,6 +42,7 @@ export type ToolsOptions = {
 export type ToolsRuntime = {
   toolCallId: string;
   writer: (chunk: any) => void;
+  resolveSkill?: (name: string) => Promise<SkillsEntry | undefined>;
 };
 
 export type ToolsEntry = ToolsOptions;

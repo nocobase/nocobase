@@ -222,7 +222,10 @@ export class AIEmployee {
   }
 
   private areSkillsEnabled() {
-    return this.chatSettings.enableSkills !== false;
+    const { skillsVersion, skills } = this.skillSettings ?? {};
+    // An empty legacy selection leaves the employee's skills unrestricted.
+    const disabledByTask = skillsVersion && Array.isArray(skills) && skills.length === 0;
+    return this.areToolsEnabled() && this.chatSettings.enableSkills !== false && !disabledByTask;
   }
 
   private areToolsEnabled() {
@@ -1878,9 +1881,19 @@ If information is missing, clearly state it in the summary.</Important>`;
     }
     const currentFrontendTools = await listCurrentFrontendTools(this.ctx, this.sessionId);
     const tools: ToolsEntry[] = await this.listTools({ scope: 'GENERAL' });
-    const getSkill = await this.toolsManager.getTools(SYSTEM_TOOLS.GET_SKILL, { ctx: this.ctx });
-    if (getSkill) {
-      tools.push(getSkill);
+    if (this.areSkillsEnabled()) {
+      const getSkill = await this.toolsManager.getTools(SYSTEM_TOOLS.GET_SKILL, { ctx: this.ctx });
+      if (getSkill) {
+        // Tool entries are shared across employees. Bind the resolver to this invocation only.
+        tools.push({
+          ...getSkill,
+          invoke: (ctx, args, runtime) =>
+            getSkill.invoke(ctx, args, {
+              ...runtime,
+              resolveSkill: async (name) => (await this.getAvailableSkills([name]))[0],
+            }),
+        });
+      }
     }
     if (this.webSearch === true) {
       const subAgentWebSearch = await this.toolsManager.getTools(SYSTEM_TOOLS.WEB_SEARCH, { ctx: this.ctx });
@@ -1895,7 +1908,7 @@ If information is missing, clearly state it in the summary.</Important>`;
       employeeTools.push({ name: SYSTEM_TOOLS.KNOWLEDGE_BASE });
     }
     for (const toolSetting of employeeTools) {
-      if (generalToolsNameSet.has(toolSetting.name)) {
+      if (toolSetting.name === SYSTEM_TOOLS.GET_SKILL || generalToolsNameSet.has(toolSetting.name)) {
         continue;
       }
       const tool = toolMap.get(toolSetting.name);
@@ -1931,34 +1944,33 @@ If information is missing, clearly state it in the summary.</Important>`;
     }
   }
 
-  private async getAvailableSkills(): Promise<SkillsEntry[]> {
-    if (!this.areSkillsEnabled()) {
+  private async getAvailableSkills(requestedNames?: string[]): Promise<SkillsEntry[]> {
+    if (!this.areSkillsEnabled() || !this.toolsManager.isToolsExisted(SYSTEM_TOOLS.GET_SKILL)) {
       return [];
     }
     const { skillsManager } = this.plugin.ai;
-    const aIEmployeeTools = await this.getAIEmployeeTools();
-    const getSkill = aIEmployeeTools.find((it) => it.definition.name === 'getSkill');
-    if (!getSkill) {
-      return [];
-    }
-    const generalSkills = await skillsManager.listSkills({ scope: 'GENERAL' });
-    const specifiedSkillNames = this.employee.skillSettings?.skills ?? [];
-    const specifiedSkills = specifiedSkillNames.length ? await skillsManager.getSkills(specifiedSkillNames) : [];
-    const mergedSkills = _.uniqBy([...(specifiedSkills || []), ...(generalSkills || [])], 'name');
-
-    if (!this.skillSettings) {
-      return mergedSkills;
-    } else if (!this.skillSettings.skillsVersion) {
-      const skillFilter = this.skillSettings.skills ?? [];
-      return mergedSkills.filter((it) => skillFilter.length === 0 || skillFilter.includes(it.name));
+    const assigned = this.employee.skillSettings?.skills;
+    const assignedNames: string[] = Array.isArray(assigned) ? assigned : [];
+    const taskSkills = this.skillSettings?.skills;
+    let skills: SkillsEntry[];
+    if (requestedNames) {
+      skills = await skillsManager.getSkills(requestedNames);
     } else {
-      const skillFilter = this.skillSettings.skills;
-      if (_.isArray(skillFilter)) {
-        return mergedSkills.filter((it) => skillFilter.includes(it.name));
-      } else {
-        return mergedSkills;
-      }
+      const assignedSkills = assignedNames.length ? await skillsManager.getSkills(assignedNames) : [];
+      const generalSkills = await skillsManager.listSkills({ scope: 'GENERAL' });
+      skills = _.uniqBy([...assignedSkills, ...generalSkills], 'name');
     }
+
+    return skills.filter((skill) => {
+      const selected = !Array.isArray(taskSkills) || !taskSkills.length || taskSkills.includes(skill.name);
+      if (skill.scope === 'GENERAL') {
+        // A report task can dynamically load general query and metadata skills omitted from its prompt.
+        return requestedNames !== undefined || selected;
+      }
+      return (
+        (skill.scope === 'SPECIFIED' || skill.scope === 'CUSTOM') && assignedNames.includes(skill.name) && selected
+      );
+    });
   }
 
   private async getAgentTools(): Promise<{
@@ -1973,13 +1985,18 @@ If information is missing, clearly state it in the summary.</Important>`;
     }
     const baseTools = await this.getAIEmployeeTools();
     const toolMap = await this.getToolsMap();
+    if (!this.areSkillsEnabled()) {
+      toolMap.delete(SYSTEM_TOOLS.GET_SKILL);
+    }
     for (const tool of baseTools) {
       toolMap.set(tool.definition.name, tool);
     }
     const availableSkills = await this.getAvailableSkills();
     const skillOwnedToolNames = new Set(availableSkills.flatMap((it) => it.tools ?? []));
     const baseToolNames = new Set(
-      baseTools.map((it) => it.definition.name).filter((name) => name === 'getSkill' || !skillOwnedToolNames.has(name)),
+      baseTools
+        .map((it) => it.definition.name)
+        .filter((name) => name === SYSTEM_TOOLS.GET_SKILL || !skillOwnedToolNames.has(name)),
     );
 
     return {
@@ -1992,7 +2009,7 @@ If information is missing, clearly state it in the summary.</Important>`;
     const list = (await this.aiToolMessagesModel.findAll({
       where: {
         sessionId: this.sessionId,
-        toolName: 'getSkill',
+        toolName: SYSTEM_TOOLS.GET_SKILL,
         status: 'success',
       },
       order: [['id', 'ASC']],
@@ -2023,20 +2040,8 @@ If information is missing, clearly state it in the summary.</Important>`;
     if (!loadedSkillNames.length) {
       return new Set<string>();
     }
-    const availableSkills = await this.getAvailableSkills();
-    const loadedSkills = await this.plugin.ai.skillsManager.getSkills(loadedSkillNames);
-    const normalizedLoadedSkills = Array.isArray(loadedSkills) ? loadedSkills : [loadedSkills];
-    const skillsMap = new Map(
-      [...availableSkills, ...normalizedLoadedSkills.filter(Boolean)].map((it) => [it.name, it]),
-    );
-    const result = new Set<string>();
-    for (const skillName of loadedSkillNames) {
-      const target = skillsMap.get(skillName);
-      for (const toolName of target?.tools ?? []) {
-        result.add(toolName);
-      }
-    }
-    return result;
+    const loadedSkills = await this.getAvailableSkills(loadedSkillNames);
+    return new Set(loadedSkills.flatMap((skill) => skill.tools ?? []));
   }
 
   private async getAvailableAIEmployees() {

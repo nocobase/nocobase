@@ -26,13 +26,13 @@ export default defineTools({
       skillName: z.string().describe('Name of skill to load'),
     }),
   },
-  invoke: async (ctx, args) => {
-    const target = await ctx.app.aiManager.skillsManager.getSkills(args.skillName);
-    if (!target) {
+  invoke: async (ctx, { skillName }: { skillName: string }, runtime) => {
+    const target = await runtime?.resolveSkill?.(skillName);
+    if (!target?.name) {
       return {
         status: 'error',
         content: {
-          message: 'Skill not found',
+          message: ctx.t('Skill not found', { ns: pkg.name }),
         },
       };
     }
