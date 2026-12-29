@@ -12,25 +12,26 @@ export class AuthLdapServiceProvider extends ServiceProvider<ClientApplication> 
   private release: (() => void) | undefined;
 
   public override boot(): Promise<void> {
-    this.release = this.app.container
-      .resolve(clientAuthenticatorTypesToken)
-      .register({
-        type: 'ldap',
-        title: {
-          key: 'method.title',
-          ns: AUTH_LDAP_NAMESPACE,
-          defaultValue: 'LDAP / Active Directory',
-        },
-        description: {
-          key: 'method.description',
-          ns: AUTH_LDAP_NAMESPACE,
-          defaultValue:
-            'Directory user name and password, checked by the LDAP server',
-        },
-        icon: FolderTreeIcon,
-        signInForm: () => import('./components/sign-in-form.js'),
-        settingsForm: () => import('./components/settings-form.js'),
-      });
+    const { container } = this.app;
+    // The `ldap` section and its hooks work without the registry, so an application composed without it still starts.
+    if (!container.has(clientAuthenticatorTypesToken)) return Promise.resolve();
+    this.release = container.resolve(clientAuthenticatorTypesToken).register({
+      type: 'ldap',
+      title: {
+        key: 'method.title',
+        ns: AUTH_LDAP_NAMESPACE,
+        defaultValue: 'LDAP / Active Directory',
+      },
+      description: {
+        key: 'method.description',
+        ns: AUTH_LDAP_NAMESPACE,
+        defaultValue:
+          'Directory user name and password, checked by the LDAP server',
+      },
+      icon: FolderTreeIcon,
+      signInForm: () => import('./components/sign-in-form.js'),
+      settingsForm: () => import('./components/settings-form.js'),
+    });
     return Promise.resolve();
   }
 
