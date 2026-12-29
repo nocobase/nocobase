@@ -22,7 +22,7 @@ import {
   useLayoutRoutePage,
 } from '@nocobase/client-v2';
 import { NocoBaseDesktopRouteType, type NocoBaseDesktopRoute } from '@nocobase/client-v2/flow-compat';
-import { App as AntdApp, Card, ConfigProvider, Tabs, theme as antdTheme, type ThemeConfig } from 'antd';
+import { App as AntdApp, Card, ConfigProvider, Grid, Tabs, theme as antdTheme, type ThemeConfig } from 'antd';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axios, { type AxiosInstance } from 'axios';
@@ -37,7 +37,7 @@ import {
 } from '@nocobase/flow-engine';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   createMobileAddBlockMenuItems,
   createFakeMobileDesktopRoutes,
@@ -137,6 +137,7 @@ describe('plugin-ui-layout mobile models', () => {
     options: {
       allowConfigUI?: boolean;
       beforeRender?: (model: MobileLayoutModel) => void;
+      deviceType?: string;
       api?: {
         axios?: AxiosInstance;
         request: (options: Record<string, unknown>) => Promise<{ data?: { data?: NocoBaseDesktopRoute[] } }>;
@@ -162,6 +163,9 @@ describe('plugin-ui-layout mobile models', () => {
     });
     engine.context.defineProperty('t', {
       value: (key: string) => key,
+    });
+    engine.context.defineProperty('deviceType', {
+      value: options.deviceType ?? 'computer',
     });
     engine.context.defineProperty('themeToken', {
       value: {
@@ -201,7 +205,7 @@ describe('plugin-ui-layout mobile models', () => {
     });
     options.beforeRender?.(model);
 
-    const renderResult = render(
+    const renderLayout = () =>
       React.createElement(
         FlowEngineProvider,
         { engine },
@@ -250,13 +254,14 @@ describe('plugin-ui-layout mobile models', () => {
             ),
           ),
         ),
-      ),
-    );
+      );
+    const renderResult = render(renderLayout());
 
     return {
       engine,
       model,
       ...renderResult,
+      rerenderLayout: () => renderResult.rerender(renderLayout()),
     };
   }
 
@@ -383,6 +388,11 @@ describe('plugin-ui-layout mobile models', () => {
         value: originalMatchMedia,
       });
     };
+  }
+
+  function mockDesktopEditorEnabled() {
+    onTestFinished(mockDesktopBreakpoint());
+    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
   }
 
   it('should extend the standard layout and page models', () => {
@@ -1326,7 +1336,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should keep hidden child menu routes visible in design mode', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     renderMobileLayoutWithRouteRepository({
       listAccessible: () => [
@@ -1361,9 +1371,10 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should render hidden mobile tab items in design mode with a hidden marker', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     const engine = new FlowEngine();
+    engine.context.defineProperty('deviceType', { value: 'computer' });
     const subscribers = new Set<() => void>();
     let accessibleRoutes: NocoBaseDesktopRoute[] = [];
     const loadedRoutes: NocoBaseDesktopRoute[] = [
@@ -1998,6 +2009,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should keep mobile menu linkage hidden state during repeated design mode toggles', async () => {
+    onTestFinished(mockDesktopBreakpoint());
     const routes: NocoBaseDesktopRoute[] = [
       {
         id: 1,
@@ -2105,6 +2117,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should rerun mobile menu linkage rules when design mode is toggled repeatedly', async () => {
+    onTestFinished(mockDesktopBreakpoint());
     let matchesLinkageRule = true;
     const routes: NocoBaseDesktopRoute[] = [
       {
@@ -2418,7 +2431,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should keep linkage-hidden mobile tabs hidden after route-hidden is cleared', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     const subscribers = new Set<() => void>();
     const hiddenRoute: NocoBaseDesktopRoute = {
@@ -2524,7 +2537,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should restore linkage-visible mobile tabs after route-hidden is cleared', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     const subscribers = new Set<() => void>();
     let matchesLinkageRule = true;
@@ -2843,6 +2856,97 @@ describe('plugin-ui-layout mobile models', () => {
     expect(screen.getByTestId('mobile-route-page-cached-home-page')).toBeInTheDocument();
     expect(queryMobileSurfaceTitle()?.textContent).not.toBe('Mobile');
     expect(events).toContain('mount:cached-home-page');
+  });
+
+  it.each([
+    { deviceType: 'mobile', width: 900, md: true, preview: false },
+    { deviceType: 'tablet', width: 1024, md: true, preview: false },
+    { deviceType: 'computer', width: 600, md: false, preview: false },
+    { deviceType: 'computer', width: 1024, md: true, preview: true },
+    { deviceType: 'computer', width: 767, md: undefined, preview: false },
+    { deviceType: 'computer', width: 768, md: undefined, preview: true },
+    { deviceType: 'mobile', width: 768, md: undefined, preview: false },
+  ])(
+    'should set desktop preview to $preview on $deviceType at $width px (md=$md)',
+    async ({ deviceType, width, md, preview }) => {
+      const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md });
+      vi.stubGlobal('innerWidth', width);
+
+      try {
+        const { container } = renderMobileLayoutWithRouteRepository(
+          { listAccessible: () => [] },
+          { deviceType, allowConfigUI: false },
+        );
+        await screen.findByText('No mobile pages yet');
+        const previewButton = screen.queryByRole('button', { name: 'Mobile preview' });
+        if (preview) {
+          expect(previewButton).toBeInTheDocument();
+        } else {
+          expect(previewButton).not.toBeInTheDocument();
+          expect(container.querySelector('.nb-ui-layout-mobile-frame')).toHaveStyle({ width: '100vw' });
+        }
+      } finally {
+        breakpoint.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it.each(['mobile', 'tablet'])('should ignore the saved UI editor preference on a wide %s', async (deviceType) => {
+    onTestFinished(mockDesktopBreakpoint());
+    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    const { engine } = renderMobileLayoutWithRouteRepository(
+      {
+        listAccessible: () => [
+          { id: 1, type: NocoBaseDesktopRouteType.flowPage, title: 'Home', schemaUid: 'home' },
+          { id: 2, type: NocoBaseDesktopRouteType.flowPage, title: 'Hidden', schemaUid: 'hidden', hidden: true },
+        ],
+      },
+      {
+        deviceType,
+        beforeRender: (model) => {
+          model.flowEngine.flowSettings.enabled = true;
+        },
+      },
+    );
+
+    await screen.findByText('Home');
+    expect(screen.queryByTestId('ui-editor-button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add mobile tab' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
+    expect(engine.context.flowSettingsEnabled).toBe(false);
+    expect(readMobileFlowSettingsPreference()).toBe(true);
+  });
+
+  it('should keep the UI editor off on a tablet with an empty menu and no preference', async () => {
+    onTestFinished(mockDesktopBreakpoint());
+    const { engine } = renderMobileLayoutWithRouteRepository({ listAccessible: () => [] }, { deviceType: 'tablet' });
+
+    await screen.findByText('No mobile pages yet');
+    expect(screen.queryByRole('button', { name: 'Add mobile tab' })).not.toBeInTheDocument();
+    expect(engine.context.flowSettingsEnabled).toBe(false);
+    expect(window.localStorage.getItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('should suspend and restore the UI editor when a computer leaves and re-enters desktop preview', async () => {
+    const breakpoint = vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md: true });
+    onTestFinished(() => breakpoint.mockRestore());
+    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    const { engine, rerenderLayout } = renderMobileLayoutWithRouteRepository({ listAccessible: () => [] });
+    await waitFor(() => expect(engine.context.flowSettingsEnabled).toBe(true));
+
+    breakpoint.mockReturnValue({ md: false });
+    rerenderLayout();
+    expect(screen.queryByTestId('ui-editor-button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add mobile tab' })).not.toBeInTheDocument();
+    expect(engine.context.flowSettingsEnabled).toBe(false);
+    expect(readMobileFlowSettingsPreference()).toBe(true);
+
+    breakpoint.mockReturnValue({ md: true });
+    rerenderLayout();
+    await waitFor(() => expect(engine.context.flowSettingsEnabled).toBe(true));
+    expect(screen.getByTestId('ui-editor-button')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Add mobile tab' })).toBeInTheDocument();
   });
 
   it('should enable the UI editor by default when the mobile menu is empty and no preference is stored', async () => {
@@ -3787,7 +3891,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should keep the mobile tab bar compact and token based', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     renderMobileLayoutWithRouteRepository({
       listAccessible: () => [
@@ -4606,7 +4710,7 @@ describe('plugin-ui-layout mobile models', () => {
         mobileTabPath ? React.createElement('section', null, 'Task list') : null,
       MobileWorkflowTasksBadge: () => React.createElement('span', null, '2 pending'),
     };
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
     renderMobileLayoutWithRouteRepository(
       {
         listAccessible: () => cachedRoutes,
@@ -5141,7 +5245,7 @@ describe('plugin-ui-layout mobile models', () => {
   it('should render the add tab icon picker above the mobile tab modal', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     try {
       renderMobileLayoutWithRouteRepository({
@@ -5180,7 +5284,7 @@ describe('plugin-ui-layout mobile models', () => {
   });
 
   it('should show required markers for add link tab fields', async () => {
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     renderMobileLayoutWithRouteRepository({
       listAccessible: () => [
@@ -5250,7 +5354,7 @@ describe('plugin-ui-layout mobile models', () => {
       listeners.forEach((listener) => listener());
     });
 
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     renderMobileLayoutWithRouteRepository(
       {
@@ -5319,7 +5423,7 @@ describe('plugin-ui-layout mobile models', () => {
   it('should create mobile tab bar pages without serializing the current mobile UI layout', async () => {
     const createRoute = vi.fn(async () => {});
 
-    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    mockDesktopEditorEnabled();
 
     renderMobileLayoutWithRouteRepository({
       createRoute,
