@@ -12,7 +12,6 @@ Aturan Linkage Field memungkinkan penyesuaian status Field Block Form/Detail sec
 
 - [Block Form](/interface-builder/blocks/data-blocks/form)
 - [Block Detail](/interface-builder/blocks/data-blocks/details)
-- [Sub-Form](/interface-builder/fields/specific/sub-form)
 
 ## Petunjuk Penggunaan
 

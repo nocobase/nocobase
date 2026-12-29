@@ -8,11 +8,11 @@ Les sous-formulaires sont adaptés aux scénarios où vous créez d'abord de nou
 
 ### Sous-formulaire pour les champs d'association de type "un à plusieurs"
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### Sous-formulaire pour les champs d'association de type "un à un"
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### Prend en charge la configuration imbriquée pour les champs d'association à plusieurs niveaux.
 
@@ -22,12 +22,6 @@ Les sous-formulaires sont adaptés aux scénarios où vous créez d'abord de nou
 
 ### Composant de champ
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+Dans les paramètres du sous-formulaire, sélectionnez [Composant de champ](../association-field) pour passer à une liste déroulante, à un sélecteur de données ou à un autre composant de champ d’association.
 
-[Composant de champ](/interface-builder/fields/association-field) : Permet de passer à d'autres composants de champ d'association, tels que les listes déroulantes, les sélecteurs de données, etc.
-
-### Règles de liaison
-
-[Règles de liaison](/interface-builder/linkage-rule) : Configurez les règles de liaison pour les champs de sous-formulaire.
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

@@ -6,7 +6,6 @@ Use field linkage rules to change how fields behave in response to user actions.
 
 - [Form Block](/interface-builder/blocks/data-blocks/form)
 - [Details Block](/interface-builder/blocks/data-blocks/details)
-- [Sub-form](/interface-builder/fields/specific/sub-form)
 
 ## Usage Instructions
 

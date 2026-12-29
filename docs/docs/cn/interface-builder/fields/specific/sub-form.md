@@ -14,11 +14,11 @@ keywords: "子表单,SubForm,嵌套表单,一对多,界面搭建,NocoBase"
 
 ### 对多的关系字段子表单
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### 对一关系字段子表单
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### 支持多层关系字段的嵌套配置。
 
@@ -28,12 +28,6 @@ keywords: "子表单,SubForm,嵌套表单,一对多,界面搭建,NocoBase"
 
 ### 字段组件
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+在子表单设置中选择「[字段组件](../association-field)」，可将子表单切换为下拉选择器、数据选择器等组件。
 
-[字段组件](/interface-builder/fields/association-field)：切换为其他关系字段组件，如下拉选择、数据选择器等；
-
-### 联动规则
-
-[联动规则](/interface-builder/linkage-rule)：配置子表单字段联动规则；
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

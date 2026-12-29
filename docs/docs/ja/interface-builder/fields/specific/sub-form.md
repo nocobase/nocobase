@@ -8,11 +8,11 @@
 
 ### 「多」のリレーションフィールド用サブフォーム
 
-![20251029205655](https://static-docs.nocobase.com/20251029205655.png)
+![](https://static-docs.nocobase.com/20251029122948.png)
 
 ### 「一」のリレーションフィールド用サブフォーム
 
-![20251027202218](https://static-docs.nocobase.com/20251027202218.png)
+![](https://static-docs.nocobase.com/20251028214352.png)
 
 ### 多階層のリレーションフィールドのネスト設定にも対応しています。
 
@@ -22,12 +22,6 @@
 
 ### フィールドコンポーネント
 
-![20251030150601](https://static-docs.nocobase.com/20251030150601.png)
+サブフォームの設定で「[フィールドコンポーネント](../association-field)」を選択すると、ドロップダウンやピッカーなどに切り替えられます。
 
-[フィールドコンポーネント](/interface-builder/fields/association-field)：ドロップダウン選択肢、データセレクターなど、他のリレーションフィールドコンポーネントに切り替えます。
-
-### 連動ルール
-
-[連動ルール](/interface-builder/linkage-rule)：サブフォームフィールドの連動ルールを設定します。
-
-![20251027202439](https://static-docs.nocobase.com/20251027202439.png)
+![](https://static-docs.nocobase.com/20251028214259.png)

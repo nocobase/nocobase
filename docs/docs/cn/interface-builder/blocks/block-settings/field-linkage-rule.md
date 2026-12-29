@@ -12,7 +12,6 @@ keywords: "字段联动规则,字段联动,选项联动,区块设置,界面搭�
 
 - [表单区块](/interface-builder/blocks/data-blocks/form)
 - [详情区块](/interface-builder/blocks/data-blocks/details)
-- [子表单](/interface-builder/fields/specific/sub-form)
 
 ## 使用说明
 
