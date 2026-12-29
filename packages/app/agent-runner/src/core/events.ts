@@ -1,10 +1,10 @@
 // The run's event stream: numbered, appended to an on-disk spool before anything is sent, and sent in batches of at
-// most 200 every 500 ms. A failed send keeps the events and retries with backoff; nothing is dropped. The spool
+// most 200 every 500 ms. A failed send keeps the events and retries with backoff; only conversations can isolate a rejected event. The spool
 // survives the worker, so orphan recovery can replay what a killed worker had not delivered. The server treats
 // `(runId, seq)` as idempotent, so sending a batch twice is harmless.
 //
 //   <runsDir>/<runId>.events.ndjson   one RunEvent per line
-//   <runsDir>/<runId>.events.ack      the highest seq the server acknowledged
+//   <runsDir>/<runId>.events.ack      the highest seq acknowledged or skipped
 //
 // A job's log uses the same spool (`id` is then the job's record name, and `route` its events endpoint), with
 // `JobEvent`s.
@@ -74,6 +74,10 @@ export interface EventSpoolOptions {
   route?: string;
   client: ApiClient;
   firstSeq: number;
+  conversation?: {
+    probe: () => Promise<boolean>;
+    signal: () => AbortSignal;
+  };
   flushIntervalMs?: number;
   /** Redacts every event before it is spooled (see the top of this file). */
   redactor?: Redactor;
@@ -92,6 +96,14 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   private timer: NodeJS.Timeout | undefined;
   private flushing: Promise<void> | undefined;
   private failures = 0;
+  private batchSize = MAX_EVENTS_PER_BATCH;
+  private rejections = 0;
+  private consecutiveSkips = 0;
+  private skipped = 0;
+
+  get undeliveredEvents(): number {
+    return this.skipped + this.pending.length;
+  }
   private retryAt = 0;
   private fatal: ApiError | undefined;
   private latestText: string | undefined;
@@ -229,20 +241,63 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
     return this.flushing;
   }
 
+  private async acknowledge(batch: E[]): Promise<void> {
+    this.failures = 0;
+    this.retryAt = 0;
+    this.rejections = 0;
+    this.batchSize = MAX_EVENTS_PER_BATCH;
+    const last = batch[batch.length - 1];
+    this.pending = this.pending.slice(batch.length);
+    if (last !== undefined)
+      await writeFile(this.files.ack, String(last.seq), { mode: 0o600 });
+  }
+
   private async sendPending(): Promise<void> {
     while (this.pending.length > 0 && this.fatal === undefined) {
       if (Date.now() < this.retryAt) return;
-      const batch = this.pending.slice(0, MAX_EVENTS_PER_BATCH);
+      const conversation = this.options.conversation;
+      const signal = conversation?.signal();
+      if (signal?.aborted) return;
+      const batch = this.pending.slice(0, this.batchSize);
       try {
         const body: unknown = await this.options.client.request(
           'POST',
           this.options.route ??
             routePath(RUNNER_ROUTES.events, { runId: this.options.runId }),
           { events: batch },
+          { signal },
         );
         this.options.onResponse?.(body);
       } catch (error) {
-        if (error instanceof ApiError && !error.transient) {
+        const rejected =
+          conversation &&
+          error instanceof ApiError &&
+          (error.status === 413 || error.status >= 500);
+        if (rejected && this.consecutiveSkips < 3) {
+          // Pin the failed prefix even if new events arrive during backoff.
+          this.batchSize = batch.length;
+          this.rejections++;
+          if (
+            this.rejections >= 2 &&
+            (await conversation.probe()) &&
+            !signal?.aborted
+          ) {
+            if (batch.length > 1) {
+              this.batchSize = Math.ceil(batch.length / 2);
+            } else {
+              this.options.log?.(
+                `events: skipping rejected sequence ${batch[0]?.seq} for run ${this.options.runId}`,
+              );
+              this.skipped++;
+              this.consecutiveSkips++;
+              await this.acknowledge(batch);
+            }
+            continue;
+          }
+        } else {
+          this.rejections = 0;
+        }
+        if (!rejected && error instanceof ApiError && !error.transient) {
           this.fatal = error;
           const detail =
             error.apiStatus === undefined ? error.message : error.reason;
@@ -259,12 +314,8 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
         );
         return;
       }
-      this.failures = 0;
-      this.retryAt = 0;
-      const last = batch[batch.length - 1];
-      this.pending = this.pending.slice(batch.length);
-      if (last !== undefined)
-        await writeFile(this.files.ack, String(last.seq), { mode: 0o600 });
+      this.consecutiveSkips = 0;
+      await this.acknowledge(batch);
     }
   }
 
@@ -293,6 +344,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   /** Deletes the spool. Only once everything was delivered, or the run is over and nothing can be. */
   async remove(): Promise<void> {
     this.stop();
+    if (this.options.conversation) await this.flushing;
     await rm(this.files.spool, { force: true });
     await rm(this.files.ack, { force: true });
   }

@@ -947,6 +947,8 @@ export const RepoReportSchema: z.ZodType<RepoReport> = z.object({
 
 export interface CompleteRequest {
   readonly summary: string;
+  /** Durable conversation events skipped or still queued at completion. */
+  readonly undeliveredEvents?: number;
   /**
    * Must cover every input the run was given, or the server answers `RUN_INPUT_PENDING` with the rest
    * (`details.inputIds`, `details.inputs`). An input counts as handled once it was delivered to the agent (the runner
@@ -961,6 +963,7 @@ export interface CompleteRequest {
 
 export const CompleteRequestSchema: z.ZodType<CompleteRequest> = z.object({
   summary: z.string().max(100_000),
+  undeliveredEvents: z.number().int().nonnegative().optional(),
   handledInputIds: z.array(z.string()),
   usage: z.array(UsageSchema).optional(),
   sessionId: z.string().max(200).optional(),

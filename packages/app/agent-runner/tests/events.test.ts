@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiClient } from '../src/lib/http.ts';
 import {
@@ -53,6 +53,73 @@ describe('event spool', () => {
     run.runnerId = 'r1';
     return run.payload.run.id;
   };
+
+  it.each(['keyword', 'size', 'path', 'offline'] as const)(
+    'isolates conversation failures only after a healthy probe: %s',
+    async (mode) => {
+      const received: number[] = [];
+      const attempts: number[][] = [];
+      const probe = vi.fn(() => Promise.resolve(mode !== 'offline'));
+      const signal = new AbortController().signal;
+      const spool = EventSpool.open({
+        runsDir,
+        runId: mode,
+        firstSeq: 1,
+        conversation: { probe, signal: () => signal },
+        client: new ApiClient({
+          server: server.url,
+          headers: {},
+          fetch: async (_, request) => {
+            const events = (
+              JSON.parse(String(request?.body)) as {
+                events: { seq: number; content: string }[];
+              }
+            ).events;
+            const seqs = events.map((e) => e.seq);
+            attempts.push(seqs);
+            if (
+              mode === 'offline'
+                ? Date.now() < 10_000
+                : mode === 'path' || events.some((e) => e.content === 'blocked')
+            )
+              return new Response(null, {
+                status: mode === 'size' ? 413 : 502,
+              });
+            received.push(...seqs);
+            return Response.json({});
+          },
+        }),
+      });
+      for (let i = 1; i <= 8; i++)
+        spool.push({ type: 'text', content: i === 3 ? 'blocked' : 'ok' });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        for (let ms = 0; ms <= 30_000 && spool.size; ms += 500) {
+          vi.setSystemTime(ms);
+          await spool.flush();
+        }
+        expect(probe).toHaveBeenCalled();
+        if (mode === 'offline') {
+          expect(attempts.every((batch) => batch.length === 8)).toBe(true);
+          expect(received).toHaveLength(8);
+          expect(spool.undeliveredEvents).toBe(0);
+        } else if (mode === 'path') {
+          expect(spool.size).toBe(5);
+          expect(spool.undeliveredEvents).toBe(8);
+          expect(attempts.at(-1)).toEqual([4, 5, 6, 7, 8]);
+        } else {
+          expect(attempts.slice(0, 3).map((batch) => batch.length)).toEqual([
+            8, 8, 4,
+          ]);
+          expect(received).toEqual([1, 2, 4, 5, 6, 7, 8]);
+          expect(spool.undeliveredEvents).toBe(1);
+          expect(readFileSync(spoolPaths(runsDir, mode).ack, 'utf8')).toBe('8');
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('numbers events from the attempt.s first seq and writes them to a 0600 spool before sending', () => {
     const spool = EventSpool.open({

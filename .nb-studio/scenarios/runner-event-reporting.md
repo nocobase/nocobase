@@ -5,6 +5,18 @@ function: Runner 运行事件上报
 ```json
 [
   {
+    "key": "runner-event-reporting.conversation-progress",
+    "title": "在个别过程记录被拒收时继续查看会话进度",
+    "expected": "后续正常步骤和正文仍实时出现，结束后提示过程记录不完整，短暂断网恢复后记录传全时没有提示。",
+    "requires": ["runner"]
+  },
+  {
+    "key": "runner-event-reporting.conversation-completion",
+    "title": "上传受阻后在原会话继续交流",
+    "expected": "过程持续被拦时，执行结束后 45 秒内显示回复。同一次执行中追问的各轮结果仍可查看。最终回复也被拦时，两分钟内提示未收到回复，可以发下一句。",
+    "requires": ["runner"]
+  },
+  {
     "key": "runner-event-reporting.usage-exhausted",
     "title": "查看免费用量耗尽的运行原因",
     "expected": "即使服务商同时返回 429，运行历史也将免费用量已达上限显示为额度用完。",

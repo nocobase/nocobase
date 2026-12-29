@@ -389,6 +389,9 @@ export class RunWorker {
   private readonly delivered = new Set<string>();
   /** Inputs handed to `steer()` in the current turn and not yet picked up by the agent. */
   private readonly steered = new Set<string>();
+  private uploads = new AbortController();
+  private terminalReported = false;
+  private turnSummaries = '';
   private summaryText: string | undefined;
   private readonly usage: Usage[] = [];
   private ending: Ending | undefined;
@@ -438,6 +441,12 @@ export class RunWorker {
       runId: this.runId,
       client: this.client,
       firstSeq: payload.run.firstSeq,
+      conversation: payload.outputBlocks
+        ? {
+            probe: () => this.pollStatus(this.uploads.signal),
+            signal: () => this.uploads.signal,
+          }
+        : undefined,
       flushIntervalMs: timings.eventFlushMs,
       redactor: this.redactor,
       log: this.deps.log,
@@ -455,8 +464,11 @@ export class RunWorker {
       onResponse: (body) => this.answered(body),
     });
     if (payload.outputBlocks === true) {
-      this.preview = new PreviewTransport(this.client, this.runId, (body) =>
-        this.answered(body),
+      this.preview = new PreviewTransport(
+        this.client,
+        this.runId,
+        (body) => this.answered(body),
+        () => this.uploads.signal,
       );
       this.output = new OutputWriter(
         (event) => {
@@ -511,12 +523,12 @@ export class RunWorker {
   }
 
   /** Polls status now; the daemon sends SIGUSR2 when its heartbeat learns of a cancel. */
-  async pollStatus(): Promise<void> {
+  async pollStatus(signal?: AbortSignal): Promise<boolean> {
     try {
       const status = await this.client.get(
         routePath(RUNNER_ROUTES.status, { runId: this.runId }),
         StatusResponseSchema,
-        { timeoutMs: 10_000 },
+        { timeoutMs: 10_000, signal },
       );
       if (
         status.status === 'cancelled' ||
@@ -524,12 +536,14 @@ export class RunWorker {
         status.status === 'completed'
       ) {
         this.end({ kind: 'lost', code: 'RUN_NOT_ACTIVE' });
-        return;
+        return false;
       }
       this.absorb(status.cancelRequested, status.inputs);
+      return this.ending === undefined;
     } catch (error) {
       if (error instanceof ApiError && LOST_CODES.has(error.reason))
         this.end({ kind: 'lost', code: error.reason });
+      return false;
     }
   }
 
@@ -644,11 +658,21 @@ export class RunWorker {
   }
 
   /** POSTs a final report, retrying transient failures. False when the run is no longer this runner's. */
-  private async report(route: string, body: unknown): Promise<boolean> {
+  private async report(route: string, body: object): Promise<boolean> {
+    const complete = this.payload.outputBlocks && route.endsWith('/complete');
+    let probeAt = Date.now() + 60_000;
+    let confirmed = false;
+    let fallback = false;
     const deadline = Date.now() + (this.timings.reportTimeoutMs ?? 10 * 60_000);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await this.client.request('POST', route, body);
+        await this.client.request(
+          'POST',
+          route,
+          fallback ? { ...body, summary: 'Run completed.' } : body,
+        );
+        if (this.payload.outputBlocks && !route.endsWith('/start'))
+          this.terminalReported = true;
         return true;
       } catch (error) {
         if (
@@ -657,6 +681,29 @@ export class RunWorker {
           Date.now() > deadline
         )
           throw error;
+        // Only an explicit gateway rejection after a healthy read can discard the reply.
+        if (
+          complete &&
+          !fallback &&
+          error.status >= 500 &&
+          Date.now() >= probeAt
+        ) {
+          if (confirmed) {
+            fallback = true;
+            this.deps.log(
+              `run ${this.runId}: completion rejected after status check; reporting without reply`,
+            );
+            continue;
+          }
+          confirmed = await this.pollStatus();
+          if (confirmed) continue;
+        } else {
+          confirmed = false;
+          if (fallback) {
+            fallback = false;
+            probeAt = Date.now() + 60_000;
+          }
+        }
         const terminal = route.endsWith('/complete') || route.endsWith('/fail');
         const detail =
           terminal && error.apiStatus === undefined
@@ -747,6 +794,7 @@ export class RunWorker {
         );
       // A fatal response or a lost lease makes further delivery impossible.
       if (
+        this.terminalReported ||
         this.spool.size === 0 ||
         this.ending?.kind === 'lost' ||
         this.spool.failure !== undefined
@@ -1110,6 +1158,14 @@ export class RunWorker {
       this.sessionId = result.sessionId ?? this.sessionId;
       this.confirmedSessionId = result.sessionId ?? this.confirmedSessionId;
       this.summaryText = result.summary ?? this.summaryText;
+      if (this.payload.outputBlocks && result.summary)
+        this.turnSummaries = [
+          this.turnSummaries,
+          this.redactor.text(result.summary),
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(-100_000);
 
       if (this.ending !== undefined) return this.finishEnding();
       if (result.exit === 'error') {
@@ -1228,7 +1284,21 @@ export class RunWorker {
 
   private async drainEvents(): Promise<boolean> {
     this.output?.end();
-    await this.preview?.drain();
+    if (this.preview) {
+      const budget = Math.min(30_000, this.timings.reportTimeoutMs ?? 30_000);
+      // This signal also bounds requests already in flight when the adapter finished.
+      const timer = setTimeout(() => this.uploads.abort(), budget);
+      try {
+        const [delivered] = await Promise.all([
+          this.spool.drain(budget, this.uploads.signal),
+          this.preview.drain(),
+        ]);
+        return delivered;
+      } finally {
+        clearTimeout(timer);
+        this.spool.stop();
+      }
+    }
     return this.spool.drain(this.timings.reportTimeoutMs ?? 10 * 60_000);
   }
 
@@ -1314,12 +1384,20 @@ export class RunWorker {
     const saved = await this.saveLocal();
     await this.drainEvents();
     if (this.ending !== undefined) return this.finishEnding();
+    const lost = this.spool.undeliveredEvents;
+    const reply =
+      lost && this.turnSummaries
+        ? this.redactor.text(this.turnSummaries)
+        : this.summary();
+    const summary = saved === '' ? reply : reply + '\n\n' + saved;
     try {
       await this.report(
         routePath(RUNNER_ROUTES.complete, { runId: this.runId }),
         {
-          summary:
-            saved === '' ? this.summary() : `${this.summary()}\n\n${saved}`,
+          summary: this.preview
+            ? summary.slice(-100_000).replace(/^[\uDC00-\uDFFF]/u, '')
+            : summary,
+          ...(this.preview ? { undeliveredEvents: lost } : {}),
           handledInputIds: [...this.delivered],
           usage: this.usage,
           ...(this.sessionId === undefined
@@ -1329,8 +1407,14 @@ export class RunWorker {
         },
       );
     } catch (error) {
-      if (error instanceof ApiError && error.reason === 'RUN_INPUT_PENDING')
+      if (error instanceof ApiError && error.reason === 'RUN_INPUT_PENDING') {
+        if (this.preview) {
+          this.uploads = new AbortController();
+          this.preview.resume();
+          this.spool.start();
+        }
         return 'inputPending';
+      }
       if (
         error instanceof ApiError &&
         error.reason === 'RUN_CANCEL_REQUESTED'

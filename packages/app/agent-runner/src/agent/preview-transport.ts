@@ -15,6 +15,7 @@ export class PreviewTransport {
     client: ApiClient,
     runId: string,
     onResponse?: (body: unknown) => void,
+    private readonly signal?: () => AbortSignal,
   ) {
     this.client = client;
     this.runId = runId;
@@ -38,6 +39,7 @@ export class PreviewTransport {
           'POST',
           routePath(RUNNER_ROUTES.events, { runId: this.runId }),
           { events: [numbered] },
+          { signal: this.signal?.() },
         );
         this.onResponse?.(body);
       })
@@ -47,6 +49,9 @@ export class PreviewTransport {
       .finally(() => {
         this.queued--;
       });
+  }
+  resume(): void {
+    this.failed = false;
   }
   async drain(): Promise<void> {
     await this.pending;
