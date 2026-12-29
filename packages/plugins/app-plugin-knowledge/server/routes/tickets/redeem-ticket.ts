@@ -78,6 +78,8 @@ export function knowledgeRedeemTicketRoute(knowledge: Knowledge): Hono {
       const { ticketId } = c.req.valid('param');
       const header = c.req.header('authorization') ?? '';
       const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+      // The route is public: nothing of the body is read for a request without a ticket to redeem.
+      await knowledge.proposals.checkTicket(ticketId, token);
       const file = await bodyFile(
         c,
         knowledge.files.maxBytes,
