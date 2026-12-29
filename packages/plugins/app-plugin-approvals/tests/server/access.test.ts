@@ -34,12 +34,13 @@ describe('approval business actions', () => {
       'approvalFlowsEnableVersion',
       'approvalFlowsPatchSettings',
     ]) {
-      expect(communityRouteMetadata(id)).toEqual({
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
+      expect(communityRouteMetadata(id)).toMatchObject({
         'x-cli': {
-          hidden: true,
-          identities: ['person'],
-          action: 'approvalFlows.flows/manage',
+          command: id.endsWith('Version')
+            ? 'approvals versions enable'
+            : 'approvals settings update',
+          confirm: expect.any(String),
+          action: 'approvalFlows.flows/publish',
           requiresAll: ['approvalFlows.flows/view'],
         },
       });
@@ -54,6 +55,8 @@ describe('approval business actions', () => {
     expect(BUSINESS_KEYS.map(({ key }) => key)).toEqual([
       'approvalFlows.flows/view',
       'approvalFlows.flows/manage',
+      'approvalFlows.flows/code',
+      'approvalFlows.flows/publish',
       'approvalFlows.flows/configure',
       'approvalFlows.flows/delete',
       'approvalFlows.documents/view',
@@ -117,9 +120,16 @@ describe('approval business actions', () => {
     expect(flowActions?.['view']?.requires).toBeUndefined();
     for (const action of ['manage', 'configure', 'delete'])
       expect(flowActions?.[action]?.requires).toEqual(['view']);
-    // Changing approvals is one permission: agents may hold it, its risk is high, and the role editor explains it.
-    expect(flowActions?.['manage']).toMatchObject({
+    expect(flowActions?.['code']).toMatchObject({
       risk: 'high',
+      requires: ['view', 'manage'],
+    });
+    expect(flowActions?.['publish']).toMatchObject({
+      risk: 'high',
+      requires: ['view'],
+    });
+    expect(flowActions?.['manage']).toMatchObject({
+      risk: 'sensitive',
       description: {
         key: 'access.businesses.flows.actions.manage.description',
       },
@@ -174,6 +184,8 @@ describe('approval business actions', () => {
     expect(Object.keys(community['approvalFlows.flows']!)).toEqual([
       'view',
       'manage',
+      'code',
+      'publish',
       'configure',
       'delete',
     ]);

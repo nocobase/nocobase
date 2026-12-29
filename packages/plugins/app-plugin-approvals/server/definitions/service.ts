@@ -1,3 +1,4 @@
+import { isCodeFile } from '../../shared/definition/code-files.js';
 import {
   compiledHooks,
   versionMap,
@@ -155,6 +156,7 @@ export interface ImportResult {
 }
 
 export interface ImportOptions {
+  readonly canCode?: boolean;
   /** Only unattended deployments skip a discarded delivery. Explicit imports can restore it. */
   readonly startup?: boolean;
   readonly locale?: string | undefined;
@@ -405,6 +407,11 @@ export class ApprovalDefinitionsService {
     pkg: ApprovalPackage,
     options: ImportOptions = {},
   ): Promise<ImportResult> {
+    if (options.canCode === false && [...pkg.files.keys()].some(isCodeFile))
+      throw new ApprovalFlowsError(
+        'CODE_NOT_ALLOWED',
+        'Importing code requires flows/code.',
+      );
     const approval = parse<ApprovalInfo>(pkg.files.get('approval.json'));
     const context = await this.options.checkContext();
     const problems = await checkApprovalPackageFully(pkg, context);

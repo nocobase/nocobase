@@ -55,7 +55,7 @@ export interface ManagementActor {
   readonly authorization?: AuthorizationContext | undefined;
   readonly canConfigure?: boolean;
   readonly id: string;
-  /** May write interface code, as an extension decides (`ApprovalExtensionRegistry.canCode`). */
+  /** May write interface code, with flows/code. */
   readonly canCode: boolean;
   readonly canActivate?: boolean;
   readonly source?: 'cli';

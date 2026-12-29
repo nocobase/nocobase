@@ -345,7 +345,7 @@ export class ApprovalExtensionRegistry {
       'viewSchemas',
       'defaultEmpty',
       'simulation',
-      'canCode',
+
       'actionViews',
       'taskGuard',
       'seatResolver',
@@ -357,8 +357,6 @@ export class ApprovalExtensionRegistry {
       'versionMeta',
       'seats',
       'routeMetadata',
-      'requestGate',
-      'requestScope',
     ] as const satisfies readonly (keyof ApprovalExtensionRegistry)[];
     for (const key of slots) {
       let value: unknown = this[key];
@@ -425,13 +423,6 @@ export class ApprovalExtensionRegistry {
     readonly detailed: string[];
     readonly disabled: string[];
   } = { detailed: [], disabled: [] };
-  /**
-   * Whether the management actor may write interface code. Without an extension nobody may: the community plugin
-   * has no editor for it.
-   */
-  public canCode:
-    | ((holds: (...keys: string[]) => Promise<boolean>) => Promise<boolean>)
-    | undefined;
   public readonly commands: Map<
     string,
     (kernel: ApprovalKernel, input: unknown) => Promise<unknown>
@@ -490,12 +481,6 @@ export class ApprovalExtensionRegistry {
     security: Record<string, string[]>[];
     'x-cli': import('@nocobase/app-server/router').CliRouteOptions | false;
   };
-  public requestGate?: import('hono').MiddlewareHandler<
-    import('./routes/http.js').ApprovalFlowsEnv
-  >;
-  /** Additional scope for requests authenticated by an extension. */
-  public requestScope:
-    ((auth: unknown) => Promise<ReadonlySet<string> | undefined>) | undefined;
   /** Optional periodic sweep tasks executed by the lifecycle job sweeper. */
   public readonly sweepTasks: Array<() => Promise<void>> = [];
 }

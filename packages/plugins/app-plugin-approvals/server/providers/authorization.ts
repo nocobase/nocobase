@@ -64,6 +64,7 @@ function retainedActions(
     action,
     title: actionText(`${business}/${action}`, 'title'),
     description: accessText('retainedAction'),
+    risk: 'sensitive',
     requires,
   }));
 }

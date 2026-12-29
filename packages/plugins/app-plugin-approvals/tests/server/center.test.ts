@@ -1554,23 +1554,11 @@ test('documents.manage: an approval manager terminates and takes administrator a
   });
   expect((await terminate(manager.session)).status).toBe(400);
 
-  // An agent the manager gave the permission terminates another one, and an agent an extension bounds a third: the
-  // history tells them from the person.
   const other = await start();
-  const third = await start();
-  app.container.resolve(approvalExtensionsToken).requestScope = async (auth) =>
-    (auth as { credential?: { id: string } } | undefined)?.credential?.id ===
-    'extension'
-      ? new Set([
-          'approvalFlows.documents/view',
-          'approvalFlows.documents/manage',
-        ])
-      : undefined;
   const given: Record<string, readonly string[]> = {
     'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
     'run-view': ['approvalFlows.documents/view'],
     'run-manage': ['approvalFlows.documents/manage'],
-    extension: [],
   };
   const release = app.container
     .resolve(authenticationToken)
@@ -1586,10 +1574,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
         : undefined,
     );
   try {
-    for (const [id, agent] of [
-      [other.id, 'run-1'],
-      [third.id, 'extension'],
-    ]) {
+    for (const [id, agent] of [[other.id, 'run-1']]) {
       const init = request({ requestId: requestId(), reason: 'Out of date' });
       await data(
         await testApp.request(`/approvalFlows/documents/${id}/terminate`, {
@@ -1614,7 +1599,6 @@ test('documents.manage: an approval manager terminates and takes administrator a
   for (const [id, viaAgent] of [
     [document.id, false],
     [other.id, true],
-    [third.id, true],
   ] as const) {
     const events = await data<{ id: string; action: string }[]>(
       await get(manager.session, `/approvalFlows/documents/${id}/events`),

@@ -209,7 +209,7 @@ describe('admin UX fixes', () => {
       (call) => {
         calls.push(call);
         if (call.path.includes('auth:me') || call.path.includes('permissions'))
-          return grants(['view', 'manage'], ['view']);
+          return grants(['view', 'publish', 'manage'], ['view']);
         if (call.path === 'approvalFlows' && call.method === 'GET')
           return {
             meta: { editable: true },
@@ -277,7 +277,7 @@ describe('admin UX fixes', () => {
       '/settings/approvals/flows?q=nothing',
       (call) => {
         if (call.path.includes('permissions'))
-          return grants(['view', 'manage'], ['view']);
+          return grants(['view', 'publish', 'manage'], ['view']);
         if (call.path === 'approvalFlows')
           return fail
             ? Response.json({}, { status: 503 })
@@ -315,7 +315,7 @@ describe('admin UX fixes', () => {
     }
     setupApp(<WithDeleteDialog />, '/settings/approvals/flows', (call) => {
       if (call.path.includes('permissions'))
-        return grants(['view', 'manage', 'delete'], ['view']);
+        return grants(['view', 'publish', 'manage', 'delete'], ['view']);
       if (call.path === 'approvalFlows')
         return { meta: { editable: true }, data: [pendingFlow] };
       return { data: {} };

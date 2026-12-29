@@ -38,7 +38,7 @@ function: Community approval management
   {
     "key": "approvals.remote-enable",
     "title": "A publisher selects the version for new requests in Approval management",
-    "expected": "After confirmation, approvals get shows the reviewed version as current. Viewers, agents, scoped API keys and service account keys cannot change the version.",
+    "expected": "After confirmation, approvals get shows the reviewed version as current. Sessions, Agents and scoped keys can publish with View and Publish approval flows. Design permission alone cannot change the version.",
     "permission": true
   },
   {
