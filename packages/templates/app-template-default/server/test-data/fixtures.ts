@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 
 export const dates = {
@@ -23,6 +24,12 @@ type ProtectedRecord = {
   boundary: string;
 };
 
+const primaryKeys: Record<string, string> = {
+  ag_skill_blobs: 'hash',
+  api_key_system_keys: 'identity_id',
+  ag_model_services: 'name',
+  mail_message_folders: 'message_id',
+};
 export class Fixtures {
   readonly admin: string;
   readonly initializedAt: string;
@@ -39,6 +46,76 @@ export class Fixtures {
   };
   readonly entities: Record<string, Row[]> = {};
   readonly counts: Record<string, number> = {};
+  readonly samples: Record<string, { parameters: Row }> = {};
+  readonly paths: Record<string, Row> = {
+    '/settings/department/:page': { page: 'fixture-not-found' },
+    '/settings/roles/:key/edit': { key: 'root' },
+  };
+  readonly files = new Map<string, Buffer>();
+  skillFile() {
+    const bytes = Buffer.from('Fixture skill notes.\n');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    this.files.set('skills/blobs/' + hash, bytes);
+    this.add(
+      'ag_skill_blobs',
+      {
+        hash,
+        size: bytes.length,
+        text: 1,
+        created_at: dates.created_at,
+        last_used_at: this.initializedAt,
+      },
+      { hash },
+    );
+    this.values.path = 'notes.md';
+    return {
+      path: 'notes.md',
+      blobHash: hash,
+      size: bytes.length,
+      text: true,
+      executable: false,
+    };
+  }
+  assets() {
+    const file = '00000000-0000-4000-8000-000000000144.png';
+    this.values.file = file;
+    this.entities.appearanceAssets = [{ file }];
+    this.files.set(
+      'appearance/' + file,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    );
+    const id = '00000000-0000-4000-8000-000000000145';
+    const conversationId = String(this.values.conversationId);
+    this.values.attachmentId = id;
+    this.add(
+      'ag_chat_attachments',
+      {
+        ...this.attachment(id),
+        uploader_id: this.admin,
+        conversation_id: conversationId,
+        message_id: conversationId + '-welcome',
+      },
+      { id, conversationId },
+    );
+  }
+  attachment(id: string) {
+    const key = 'fixture-files/' + id + '.txt',
+      bytes = Buffer.from('Example attachment ' + id);
+    this.files.set(key, bytes);
+    return {
+      id,
+      key,
+      disk: 'local',
+      filename: 'example.txt',
+      ext: 'txt',
+      mime_type: 'text/plain',
+      size: bytes.length,
+      ...dates,
+    };
+  }
   private readonly rows = new Map<string, Row[]>();
   static async open(db: Knex.Transaction, database?: string) {
     if (database) {
@@ -118,19 +195,17 @@ export class Fixtures {
       const query = db(table);
       if (Object.hasOwn(initial, table))
         query.whereRaw('NOT (' + initial[table] + ')');
-      // Plugins install their own skills and versions during startup.
-      if (expected && (table === 'ag_skills' || table === 'ag_skill_versions'))
+      const primary = primaryKeys[table] ?? 'id';
+      // Plugins install their own skills, files and versions during startup.
+      if (
+        expected &&
+        ['ag_skills', 'ag_skill_versions', 'ag_skill_blobs'].includes(table)
+      )
         query.whereIn(
-          'id',
-          expected.map((row) => String(row.id)),
+          primary,
+          expected.map((row) => String(row[primary])),
         );
       if (repeat && expected) {
-        const primary =
-          table === 'api_key_system_keys'
-            ? 'identity_id'
-            : table === 'ag_model_services'
-              ? 'name'
-              : 'id';
         const ids = new Set(expected.map((row) => String(row[primary])));
         for (const id of await query.pluck(primary)) {
           if (!ids.delete(String(id)))
@@ -157,9 +232,8 @@ export class Fixtures {
       bindings: {
         values: this.values,
         writes: { userId: this.values.userId },
-        paths: this.values.documentId
-          ? { '/api/approvalFlows/documents/*': { id: this.values.documentId } }
-          : {},
+        paths: this.paths,
+        samples: this.samples,
       },
       declarations: [
         {
