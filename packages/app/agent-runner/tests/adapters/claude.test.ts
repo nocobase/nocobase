@@ -15,6 +15,7 @@ import type {
   AdapterEvent,
   AdapterSession,
 } from '../../src/agent/adapters/types.ts';
+import { detectTools } from '../../src/core/tool-capabilities.ts';
 import { calls, replay, setScript, setSupportedModels } from './fake-sdk.ts';
 import { SESSION_ID, assistant, init, result, toolResult } from './messages.ts';
 
@@ -307,6 +308,78 @@ describe('detect and executable', () => {
       version: '9.0.0',
     });
   });
+
+  // What Claude Code itself answers a root user without a prompt, in the mode runs use.
+  it.each([
+    {
+      name: 'refused',
+      root: true,
+      stderr:
+        '--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons',
+      ready: false,
+    },
+    {
+      name: 'allowed in a sandbox',
+      root: true,
+      stderr:
+        'Error: Input must be provided either through stdin or as a prompt argument when using --print',
+      ready: true,
+    },
+    { name: 'not asked for a regular user', root: false, ready: true },
+  ])('reports root as Claude Code treats it: $name', async (scenario) => {
+    const probes: string[][] = [];
+    const adapter = new ClaudeAdapter({
+      searchPath: dir,
+      isRoot: () => scenario.root,
+      exec: async (_file, args) => {
+        if (args[0] === '--version')
+          return { code: 0, stdout: '9.0.0 (Claude Code)\n' };
+        if (args[0] === 'auth') return { code: 0, stdout: '{"loggedIn":true}' };
+        probes.push(args);
+        return { code: 1, stdout: '', stderr: scenario.stderr };
+      },
+    });
+    const [tool] = await detectTools(new Map([['claude', adapter]]));
+    expect(tool).toMatchObject(
+      scenario.ready
+        ? { authenticated: true, status: 'ready' }
+        : { authenticated: false, status: 'failed', statusReason: 'rootUser' },
+    );
+    expect(Boolean(tool.statusDetail)).toBe(!scenario.ready);
+    expect(probes).toEqual(
+      scenario.root
+        ? [['--print', '--permission-mode', 'bypassPermissions']]
+        : [],
+    );
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'asks as the effective user, with nonessential traffic off',
+    async () => {
+      vi.spyOn(process, 'getuid').mockReturnValue(1000);
+      vi.spyOn(process, 'geteuid').mockReturnValue(0);
+      try {
+        await writeFile(
+          path.join(dir, 'claude'),
+          `#!/bin/sh
+case "$1" in
+  --version) echo '9.0.0 (Claude Code)' ;;
+  auth) echo '{"loggedIn":true}' ;;
+  *) [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] &&
+    echo 'cannot be used with root/sudo privileges for security reasons' >&2
+    exit 1 ;;
+esac
+`,
+        );
+        const adapter = new ClaudeAdapter({ env: { PATH: dir } });
+        expect(await adapter.detect()).toMatchObject({
+          statusReason: 'rootUser',
+        });
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+  );
 
   it('skips relative PATH entries', async () => {
     const adapter = new ClaudeAdapter({

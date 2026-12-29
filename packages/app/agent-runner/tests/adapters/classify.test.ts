@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyClaudeFailure } from '../../src/agent/adapters/classify.ts';
+import {
+  classifyAcpFailure,
+  classifyClaudeFailure,
+} from '../../src/agent/adapters/classify.ts';
 import type { ClaudeFailureSignal } from '../../src/agent/adapters/classify.ts';
 import { classifyCodexFailure } from '../../src/agent/adapters/codex/classify.ts';
 import { classifyOpencodeFailure } from '../../src/agent/adapters/opencode/classify.ts';
@@ -83,6 +86,16 @@ const cases: [string, ClaudeFailureSignal, FailureReason][] = [
     },
     'modelUnavailable',
   ],
+  [
+    'a refusal to run as root',
+    {
+      error: new Error('Claude Code process exited with code 1'),
+      resultErrors: [
+        '--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons',
+      ],
+    },
+    'setupFailed',
+  ],
   ['max turns', { resultSubtype: 'error_max_turns' }, 'unknown'],
   [
     'an invalid request code',
@@ -153,6 +166,77 @@ describe.each([
   ] as const)('classifies %s as %s', (message, reason) => {
     expect(classify(message)).toEqual({ reason, message });
   });
+});
+
+// The status is what the service sent with the message: a spent allowance often arrives as a 429, a 401 or a 402.
+describe.each([
+  [
+    'Claude',
+    (error: string, apiErrorStatus?: number) =>
+      classifyClaudeFailure({ error, apiErrorStatus }).reason,
+  ],
+  [
+    'Codex',
+    (message: string, httpStatusCode?: number) =>
+      classifyCodexFailure({
+        message,
+        ...(httpStatusCode
+          ? { codexErrorInfo: { httpConnectionFailed: { httpStatusCode } } }
+          : {}),
+      }).reason,
+  ],
+  [
+    'OpenCode',
+    (error: string, status?: number) =>
+      classifyOpencodeFailure({ error, status }).reason,
+  ],
+  ['Pi', (message: string) => classifyPiFailure({ message }).reason],
+  ['ACP', classifyAcpFailure],
+] as const)('%s allowances', (_tool, classify) => {
+  it.each([
+    ['Free usage limit reached', 429],
+    ['Free usage exceeded, subscribe to Go', 429],
+    ['FreeUsageLimitError: Rate limit exceeded. Please try again later.', 429],
+    ['Insufficient balance. Manage your billing here', 401],
+    ['402 Insufficient Balance', 402],
+    ['insufficient_quota: check your plan and billing details', 429],
+    ["You've hit your limit · resets 3pm", 429],
+    ["You've hit your weekly limit · resets Mon", 429],
+  ] as const)('does not retry %s', (message, status) => {
+    expect(classify(message, status)).toBe('toolQuota');
+  });
+
+  it.each([
+    ['429 Too Many Requests', 429],
+    ['Rate limit exceeded. Please try again later.', 429],
+    ['You have hit your rate limit of 50 requests per minute', 429],
+  ] as const)('still retries the temporary throttle %s', (message, status) => {
+    expect(classify(message, status)).toBe('toolRateLimit');
+  });
+
+  it('keeps a dropped connection apart from a crash', () => {
+    expect(classify('read ECONNRESET')).toBe('toolNetwork');
+  });
+});
+
+// The app-server's own wording; it reports these with `codexErrorInfo: 'other'` or as an RPC error.
+it.each([
+  ['workspace routing discovery failed', 'toolNetwork'],
+  ['workspace routing discovery timed out', 'toolNetwork'],
+  ['workspace routing discovery unauthorized (401)', 'toolAuth'],
+  ['selected workspace missing from routing discovery', 'toolAuth'],
+  ['workspace routing requires a ChatGPT account id', 'toolAuth'],
+  [
+    'Sign in to a government workspace to use the configured government backend',
+    'toolAuth',
+  ],
+] as const)('classifies the Codex workspace check "%s"', (message, reason) => {
+  expect(
+    classifyCodexFailure({ message, codexErrorInfo: 'other' }).reason,
+  ).toBe(reason);
+  expect(classifyCodexFailure({ message: `${message}; stderr` }).reason).toBe(
+    reason,
+  );
 });
 
 describe('structured provider failure statuses', () => {
