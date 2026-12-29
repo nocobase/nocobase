@@ -1388,6 +1388,7 @@ describe('managing authenticators', () => {
     press('Save', form);
     const confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent('Accounts linked to corp: 3');
+    expect(confirm).not.toHaveTextContent('uses this authenticator');
     press('Change anyway', confirm);
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes.map(({ json }) => json)).toEqual([
@@ -1399,6 +1400,62 @@ describe('managing authenticators', () => {
       },
     ]);
   });
+
+  it.each([
+    {
+      total: 0,
+      sources: ['Head office'],
+      says: [/^"Head office" uses this authenticator\./u],
+    },
+    {
+      total: 2,
+      sources: ['Head office'],
+      says: [
+        /^Accounts linked to corp: 2\./u,
+        /^"Head office" uses this authenticator\./u,
+      ],
+    },
+  ])(
+    'says what a change of $total linked accounts and a sync source reaches, and keeps the draft when it is not made',
+    async ({ total, sources, says }) => {
+      const { writes } = await open({
+        at: 'item=authenticator:corp',
+        answer: () =>
+          refusal(
+            'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
+            'Confirm it.',
+            {
+              linkedAccountCount: total,
+              usedBy: sources.map((label) => ({
+                section: 'userSync.sources',
+                name: 'k3f9',
+                label,
+              })),
+            },
+          ),
+      });
+      const form = await pane('corp');
+      const issuer = within(form).getByLabelText(/^Issuer/u);
+      fill(issuer, 'https://new.example.com');
+      press('Save', form);
+      const confirm = await screen.findByRole('alertdialog');
+      const sentences = [
+        ...confirm.querySelectorAll(
+          '[data-slot="alert-dialog-description"] > *',
+        ),
+      ].map((element) => element.textContent);
+      expect(sentences).toHaveLength(says.length);
+      says.forEach((sentence, index) =>
+        expect(sentences[index]).toMatch(sentence),
+      );
+      press('Cancel', confirm);
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(writes).toHaveLength(1);
+      expect(issuer).toHaveValue('https://new.example.com');
+    },
+  );
 
   it('tests the draft without saving it, keeps it when someone else saved first, and asks before leaving it', async () => {
     const { page, writes } = await open({

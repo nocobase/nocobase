@@ -126,6 +126,10 @@ const enUS = {
         '{{name}} is in use: {{labels}}. Choose another authenticator there first.',
       identityChange:
         'This change can keep {{total}} linked accounts from signing in. Confirm it to continue.',
+      identityChangeUsedBy:
+        'This change can keep the sync sources that use this authenticator from syncing: {{names}}. Confirm it to continue.',
+      identityChangeLinkedAndUsedBy:
+        'This change can keep {{total}} linked accounts from signing in and the sync sources that use this authenticator from syncing: {{names}}. Confirm it to continue.',
       lastSignInMethod:
         'This is the last way to sign in. Turn on another sign-in method first.',
       secretRequired:

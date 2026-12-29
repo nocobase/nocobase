@@ -126,6 +126,10 @@ const esES: AuditLocaleResource = {
       inUse: '{{name}} está en uso: {{labels}}. Elija antes otro método allí.',
       identityChange:
         'Este cambio puede impedir el acceso a {{total}} cuentas vinculadas. Confírmelo para continuar.',
+      identityChangeUsedBy:
+        'Este cambio puede impedir la sincronización de los orígenes que usan este método: {{names}}. Confírmelo para continuar.',
+      identityChangeLinkedAndUsedBy:
+        'Este cambio puede impedir el acceso a {{total}} cuentas vinculadas y la sincronización de los orígenes que usan este método: {{names}}. Confírmelo para continuar.',
       lastSignInMethod:
         'Es la última forma de iniciar sesión. Active antes otro método de inicio de sesión.',
       secretRequired:

@@ -123,6 +123,10 @@ const koKR: AuditLocaleResource = {
         '{{name}}을(를) 사용 중입니다: {{labels}}. 먼저 그곳에서 다른 인증 방법을 선택하세요.',
       identityChange:
         '이 변경으로 연결된 계정 {{total}}개가 로그인하지 못할 수 있습니다. 계속하려면 확인하세요.',
+      identityChangeUsedBy:
+        '이 변경으로 이 인증 방법을 사용하는 동기화 소스({{names}})가 동기화되지 않을 수 있습니다. 계속하려면 확인하세요.',
+      identityChangeLinkedAndUsedBy:
+        '이 변경으로 연결된 계정 {{total}}개가 로그인하지 못하고, 이 인증 방법을 사용하는 동기화 소스({{names}})가 동기화되지 않을 수 있습니다. 계속하려면 확인하세요.',
       lastSignInMethod:
         '마지막으로 남은 로그인 방법입니다. 먼저 다른 로그인 방법을 켜세요.',
       secretRequired:

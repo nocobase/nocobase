@@ -328,6 +328,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Mudar a forma de reconhecer as contas?',
       description:
         'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
+      usedBySync:
+        '"{{names}}" usa este método. Após esta mudança, as fontes de sincronização que já gravaram dados não poderão mais sincronizar até que você restaure o valor ou adicione uma fonte com um novo método.',
       action: 'Mudar mesmo assim',
     },
     actionsFor: 'Ações de {{name}}',
