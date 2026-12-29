@@ -109,7 +109,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '{{provider}} belum memiliki {{settings}}',
-      migration: 'Migrasi basis data',
       password: {
         title: 'Kata sandi',
         descriptionEmail: 'Email dan kata sandi',
@@ -269,147 +268,6 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: 'Serahkan ke agen',
-    promptHint:
-      'Terisi dari konfigurasi aplikasi ini; ubah sebelum menyalin jika perlu.',
-    publicOriginMissing:
-      'app.publicOrigin belum diatur, sehingga prompt memakai alamat yang sedang Anda buka ({{origin}}). Pastikan itu alamat publik.',
-    notes: 'Catatan',
-    after: 'Setelah deployment',
-    passkey: {
-      title: 'Aktifkan passkey',
-      description:
-        'Setelah aktif, orang menambahkan passkey (sidik jari, wajah, atau kunci keamanan) di Akun dan keamanan, dan halaman masuk menawarkan “Masuk dengan passkey”. Ini memerlukan perubahan kode, migrasi database, dan deploy ulang: berikan prompt di bawah ini kepada agen pengembangan Anda (Claude Code, Codex, dan sejenisnya, di repositori aplikasi). Halaman ini tidak menyimpan apa pun.',
-      note1:
-        'Passkey hanya berfungsi lewat HTTPS (kecuali localhost); jika tidak, browser menolaknya.',
-      note2:
-        'Mengganti domain setelah deployment membuat semua passkey yang sudah ditambahkan tidak berlaku.',
-      after:
-        'Halaman masuk menawarkan “Masuk dengan passkey”, dan Akun dan keamanan menampilkan bagian Passkey.',
-    },
-  },
-  prompt: {
-    title: 'Prompt',
-    copy: 'Salin prompt',
-    label: 'Prompt untuk agen pengembangan Anda',
-    followSignIn:
-      'Ikuti referensi “Adding sign-in methods” dari Skill nocobase-app-plugin-authentication:',
-    followPlugin:
-      'Ikuti referensi “Enabling an official Better Auth plugin” dari Skill nocobase-app-plugin-authentication:',
-    discoveryUnknown:
-      '(URL discovery OIDC yang dipublikasikan {{name}}, berakhiran /.well-known/openid-configuration)',
-    sso: {
-      intro:
-        'Aktifkan single sign-on dengan {{name}} di aplikasi NocoBase ini (auth.authenticators, type: oidc).',
-      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: oidc dan discoveryUrl {{discovery}} ke authenticators, pertahankan entri yang sudah ada.',
-    },
-    application: 'Aplikasinya adalah {{appName}}, diakses di {{origin}}.',
-    oauth: {
-      intro:
-        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini. type: social tidak mencakup {{name}}, jadi hubungkan di auth.authenticators dengan type: oidc, yang juga menerima endpoint penyedia OAuth 2.0.',
-      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: oidc ke authenticators, pertahankan entri yang sudah ada. Jika {{name}} mempublikasikan discovery OIDC, atur discoveryUrl-nya. Jika tidak, atur authorizationUrl, tokenUrl, dan userInfoUrl dari dokumentasi {{name}}; info pengguna harus mengembalikan id akun sebagai sub atau id, beserta email. Jika cara kerja {{name}} berbeda, daftarkan jenis autentikator untuknya seperti dijelaskan “Provide a type from the application” dalam referensi authenticators dari Skill.',
-    },
-    social: {
-      intro:
-        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini (auth.authenticators, type: social).',
-      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: social dan provider: {{id}} ke authenticators, pertahankan entri yang sudah ada.',
-    },
-    custom: {
-      intro:
-        'Aktifkan single sign-on dengan {{name}} di aplikasi NocoBase ini. Proses masuk {{name}} tidak mengikuti standar OIDC, jadi type: oidc tidak dapat menghubungkannya: daftarkan jenis autentikator untuknya dan konfigurasikan di auth.authenticators.',
-      add: 'Seperti dijelaskan “Provide a type from the application” dalam referensi authenticators dari Skill, daftarkan jenis {{type}} lewat authenticatorTypesToken di server/providers/{{id}}-sign-in.ts dan tambahkan provider itu ke server/providers/index.ts. Lalu tambahkan {{id}} dengan jenis ini ke authenticators di server/config/auth.ts, pertahankan entri yang sudah ada.',
-      feishu:
-        'Client ID adalah App ID aplikasi Feishu dan client secret adalah App Secret-nya; akun dikenali dari union_id. Untuk menerima alamat email, aktifkan izin contact:user.email:readonly di aplikasi Feishu dan minta izin itu di scopes.',
-      dingtalk:
-        'Client ID dan client secret adalah milik aplikasi DingTalk, yang memerlukan izin Contact.User.Read; akun dikenali dari unionId. Untuk hanya menerima organisasi Anda sendiri, minta scope openid dan corpid lalu tolak token dengan corpId lain.',
-      wecom:
-        'Client ID adalah CorpID perusahaan, client secret adalah Secret aplikasi, dan agentId adalah AgentId aplikasi; akun dikenali dari userid. Di konsol admin WeCom, atur domain {{origin}} sebagai domain callback aplikasi untuk proses masuk web dan tambahkan alamat IP keluar server ke IP tepercaya.',
-    },
-    credentials:
-      'Petakan clientId dan clientSecret di env dari variabel lingkungan {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET; jangan pernah menuliskannya di kode.',
-    firstSignIn: {
-      create:
-        'Masuk pertama kali: buat akun secara otomatis, dengan peran yang sama seperti pendaftaran mandiri (signUp: create).',
-      existing:
-        'Masuk pertama kali: hanya akun yang sudah ada (signUp: existing). Orang diundang dulu di Pengguna dan menautkan {{name}} di Akun dan keamanan sebelum masuk dengannya.',
-    },
-    matching:
-      'authenticators mencocokkan akun berdasarkan identitas penyedia dan tidak pernah menggabungkannya ke pengguna yang sudah ada berdasarkan email, jadi biarkan account.accountLinking apa adanya.',
-    callback:
-      'URL callback adalah {{callback}}. Pastikan app.publicOrigin adalah {{origin}}.',
-    checkProvider:
-      'Periksa bahwa halaman masuk menampilkan “Masuk dengan {{name}}” dan bahwa Akun dan keamanan dapat menautkan dan memutuskan tautan {{name}}. Keduanya menampilkannya sendiri, jadi client/plugins.ts tidak perlu diubah; hanya halaman masuk yang belum memanggil useAuthenticatorSignInButtons() yang perlu menambahkannya.',
-    testsProvider:
-      'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test, dan build. Tidak perlu migrasi database.',
-    configIntro: 'Konfigurasi sebagai titik awal:',
-    config: {
-      merge:
-        'gabungkan ke defineAuthConfig() yang ada dan pertahankan entri yang sudah ada',
-      discovery: 'A. Penyedia menerbitkan OIDC discovery.',
-      endpoints:
-        'B. OAuth 2.0 biasa: gunakan entri ini sebagai gantinya. Info pengguna harus mengembalikan sub atau id, serta email.',
-      placeholderEmail:
-        'Better Auth memerlukan alamat email; alamat yang berakhiran .invalid tidak pernah menerima surat.',
-      authCode:
-        'DingTalk mengembalikan kode sebagai authCode; Better Auth membaca code.',
-      corpToken:
-        'Jangan pernah mengembalikan token akses perusahaan: Better Auth akan menyimpannya sebagai milik orang ini.',
-    },
-    doneProvider:
-      'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan variabel lingkungan apa yang harus diatur oleh deployment.',
-    passkey: {
-      intro:
-        'Aktifkan passkey di aplikasi NocoBase ini (plugin resmi Better Auth passkey, dari paket @better-auth/passkey).',
-      add: "Pasang @better-auth/passkey dengan versi yang sama dengan better-auth. Di server/config/auth.ts, tambahkan passkey dari @better-auth/passkey ke plugins dengan rpName {{appName}}, baca rpID (nama host) dan origin dari app.publicOrigin alih-alih menulisnya langsung; alamat publiknya adalah {{origin}}, jadi atur app.publicOrigin ke nilai itu. Berikan schema: { passkey: { fields: { credentialID: 'credentialId' } } }, karena nama kolom snake_case tidak dapat dieja kembali menjadi credentialID. Di client/config/auth.ts, tambahkan passkeyClient dari @better-auth/passkey/client, pertahankan plugin yang sudah ada.",
-      migration:
-        'Tambahkan migrasi di database/main/migrations/ yang mengikuti skema passkey dari versi yang terpasang (Skill memiliki versi untuk 1.7.21), menyimpan credentialID sebagai credentialId: buat tabel passkey, beserta down. Jangan jalankan migrate atau pembuatan skema milik better-auth sendiri.',
-      account:
-        'Tambahkan bagian Passkey ke Akun dan keamanan (perluas halamannya atau gantikan dengan authentication({ accountSecurityComponentLoader })) tempat orang menambah, mengganti nama, dan menghapus passkey mereka.',
-      signIn:
-        'Tambahkan “Masuk dengan passkey” ke halaman masuk (signIn.passkey).',
-      tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Passkey dan halaman masuk menampilkan tombol passkey. Tambahkan pengujian migrasi dan jalankan lint, typecheck, test, dan build.',
-    },
-    doneMethod:
-      'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan hal apa yang perlu diperhatikan saat deployment.',
-  },
-  sso: {
-    breadcrumb: 'Aktifkan single sign-on atau masuk dengan akun sosial',
-    title: 'Aktifkan single sign-on (OIDC)',
-    socialTitle: 'Aktifkan masuk dengan akun sosial',
-    description:
-      'Buat aplikasi di penyedia identitas, lalu berikan prompt di bawah ini kepada agen pengembangan Anda (Claude Code, Codex, dan sejenisnya, di repositori aplikasi). Client secret tetap berada di variabel lingkungan deployment dan tidak pernah dimasukkan di sini. Halaman ini tidak menyimpan apa pun.',
-    provider: 'Penyedia identitas',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'Lainnya',
-    id: 'Pengenal',
-    idLocked:
-      'Id {{name}}, yang menjadi bagian dari URL callback. Untuk penyedia lain, pilih Lainnya.',
-    idHint:
-      'Bagian dari URL callback. Jangan diubah setelah deployment, atau akun yang sudah tertaut berhenti berfungsi.',
-    createApp: '1. Buat aplikasi di {{name}}',
-    copy: 'Salin',
-    copied: 'Tersalin',
-    callbackHint:
-      'Masukkan URL callback ini sebagai URL redirect di konsol pengembang {{name}}, dan catat client ID dan client secret.',
-    publicOriginMissing:
-      'app.publicOrigin belum diatur, sehingga URL callback memakai alamat yang sedang Anda buka. Pastikan itu alamat publik.',
-    firstSignIn: '2. Masuk pertama kali',
-    create: 'Buat akun secara otomatis',
-    createHint:
-      'Masuk pertama kali dengan {{name}} membuat pengguna baru, dengan peran yang sama seperti pendaftaran mandiri.',
-    existing: 'Hanya akun yang sudah ada',
-    existingHint:
-      'Undang orang dulu di Pengguna; mereka menautkan {{name}} di Akun dan keamanan sebelum masuk dengannya.',
-    handOver: '3. Serahkan ke agen',
-    promptHint:
-      'Diperbarui sesuai pilihan di atas; ubah sebelum menyalin jika perlu.',
-    deploy: '4. Deploy',
-    deployDescription:
-      'Atur {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET di deployment lalu deploy ulang. Di Cara masuk, barisnya menampilkan Aktif, dan halaman masuk menampilkan “Masuk dengan {{name}}”.',
-    back: 'Kembali',
-  },
   authenticatorUi: {
     listFailed: 'Tidak dapat memuat metode.',
     loadFailed: 'Bagian halaman ini tidak dapat dimuat.',
@@ -498,10 +356,6 @@ const idID: LocaleResource<typeof enUS> = {
       description:
         'Meminta kode sekali pakai setelah kata sandi. Tidak wajib: setiap orang menyiapkannya sendiri di {{link}}.',
     },
-    activation: {
-      title: 'Aktifkan {{name}}',
-      hint: 'Berikan baris ini kepada agen pengembangan Anda. Setelah aplikasi di-deploy ulang, jenis ini dapat ditambahkan di sini.',
-    },
     remove: {
       title: 'Hapus {{name}}?',
       description:
@@ -511,6 +365,13 @@ const idID: LocaleResource<typeof enUS> = {
       action: 'Hapus',
       done: '{{name}} telah dihapus',
       failed: '{{name}} tidak dapat dihapus. Coba lagi.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'Passkey',
+      prompt:
+        'Jalankan pnpm nocobase plugin register auth-passkey untuk mengaktifkan plugin passkey.',
     },
   },
   twoFactorSignIn: {

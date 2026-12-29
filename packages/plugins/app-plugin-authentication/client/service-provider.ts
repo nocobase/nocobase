@@ -12,6 +12,7 @@ import type {
   ClientServiceProviderContext,
 } from '@nocobase/app-client/plugins';
 
+import { AUTHENTICATION_NAMESPACE } from './actions/errors.js';
 import { createAuthClient, type AuthConfig } from './auth-client.js';
 import {
   clientAuthenticatorPlugins,
@@ -66,6 +67,12 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     types.register({
       type: 'two-factor',
       icon: ShieldCheckIcon,
+      description: {
+        key: 'authenticatorUi.twoFactor.description',
+        ns: AUTHENTICATION_NAMESPACE,
+        defaultValue:
+          'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in {{link}}.',
+      },
       clientPlugin: () => twoFactorClient(),
       accountSecurityPanel: () => import('./components/two-factor-panel.js'),
     });

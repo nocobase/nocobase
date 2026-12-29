@@ -200,7 +200,7 @@ export async function saveVersion(
   if (paths.some(isCodeFile) && !actor.canCode)
     throw new ApprovalFlowsError(
       'CODE_NOT_ALLOWED',
-      'Changing code requires the flows/manage permission.',
+      'Changing code requires the flows/code permission.',
     );
   const isCurrent = (flow: FlowRow) =>
     String(flow.currentVersionId) === String(id);
@@ -208,10 +208,10 @@ export async function saveVersion(
     const live =
       ((await settingsRow(conn, key))?.enabled ?? false) &&
       isCurrent(await ctx.flowRow(conn, key));
-    if (live && actor.viaAgent)
+    if (live && !actor.canActivate)
       throw new ApprovalFlowsError(
         'VERSION_ACTIVE',
-        'This version is in use. Ask whether to copy it, have the user switch versions, or have the user disable the approval.',
+        'This version is in use. Copy it to a candidate or request publish permission.',
         { key, id, no: version.no },
       );
     return live;
@@ -222,11 +222,6 @@ export async function saveVersion(
       : null;
   const active = await isLive(ctx.db());
   if (active) {
-    if (!actor.canActivate)
-      throw new ApprovalFlowsError(
-        'PERMISSION_DENIED',
-        'Changing the active version requires activation permission.',
-      );
     await validateExecutable(ctx, key, files, env, artifact);
   }
   const now = ctx.clock();

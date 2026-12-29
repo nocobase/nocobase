@@ -491,7 +491,7 @@ const messages = {
     ENV_MISSING:
       'Required assignees are missing. Assign them before using this version.',
     CODE_NOT_ALLOWED:
-      'Editing interface code requires the “Manage approval flows” permission.',
+      'Editing interface code requires the “Edit approval code” permission.',
     VERSION_NOT_PENDING:
       'This version has already been processed. Refresh to view the latest status.',
     APPROVAL_DISABLED: 'This approval flow is disabled.',

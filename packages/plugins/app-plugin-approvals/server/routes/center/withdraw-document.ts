@@ -23,7 +23,11 @@ import {
 const approvalFlowsWithdrawDocument: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const documents = () => container.resolve(approvalDocumentsToken);
     const run: RunDocumentAction = (target, viewer, body) =>
       documents().withdraw(target, viewer, requestIdOf(body));

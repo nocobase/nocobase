@@ -503,7 +503,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Faltam pessoas designadas. Defina-as antes de usar esta versão.',
     CODE_NOT_ALLOWED:
-      'Editar o código da interface exige a permissão “Gerenciar fluxos de aprovação”.',
+      'Editar o código da interface exige a permissão “Editar código de aprovação”.',
     VERSION_NOT_PENDING:
       'Esta versão já foi processada. Atualize a página para ver o status mais recente.',
     APPROVAL_DISABLED: 'Este fluxo de aprovação está desativado.',

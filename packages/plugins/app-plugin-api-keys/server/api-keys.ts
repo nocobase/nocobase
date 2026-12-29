@@ -11,7 +11,11 @@ import {
 } from 'better-auth/api';
 import type { ApiKey } from '@better-auth/api-key';
 
-import { isDeviceApprovalPath, isKeyManagementPath } from './key-sessions.js';
+import {
+  isDeviceApprovalPath,
+  isKeyManagementPath,
+  isPasskeyPath,
+} from './key-sessions.js';
 import { MAX_KEY_NAME } from './constants.js';
 type ServerEndpoint<
   Options extends Parameters<typeof createAuthEndpoint.serverOnly>[0],
@@ -195,6 +199,11 @@ function createApiKeysPlugin(
                 code: 'API_KEY_SESSION_FORBIDDEN',
                 message:
                   'A device sign-in is approved only from a signed-in session.',
+              });
+            if (isPasskeyPath(ctx.path))
+              throw APIError.from('FORBIDDEN', {
+                code: 'API_KEY_SESSION_FORBIDDEN',
+                message: 'Passkeys are managed only from a signed-in session.',
               });
             let scoped = isServiceAccount(session.user);
             if (!scoped) {

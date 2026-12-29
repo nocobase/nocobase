@@ -344,7 +344,10 @@ describe('community version page', () => {
     }
     await open(
       '/settings/approvals/flows/trip/1/flow',
-      { flows: ['view', 'manage', 'configure', 'delete'], calls: [] },
+      {
+        flows: ['view', 'publish', 'manage', 'configure', 'delete'],
+        calls: [],
+      },
       <WithDeleteDialog />,
     );
     fireEvent.click(
@@ -358,7 +361,7 @@ describe('community version page', () => {
 
   it('draws the flow read-only with its branches, and shows the settings of the node chosen in the designer’s panel', async () => {
     await open('/settings/approvals/flows/trip/1/flow', {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
     });
     // The designer's tabs, without a read-only label: reading only is what this edition does.
@@ -1143,7 +1146,7 @@ describe('community version page', () => {
 
   it('shows the basic information as the designer does, with nothing to change', async () => {
     const server: Server = {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
     };
     await open('/settings/approvals/flows/trip/2/basic', server);
@@ -1238,7 +1241,7 @@ describe('community version page', () => {
 
   it('shows a used version without a lock notice or a copy', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
       details: {
         2: detail(view(2, { frozen: true, firstUsedAt: '2026-12-02' }), {
@@ -1255,7 +1258,7 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
-  it('offers using another version only to someone who may manage flows', async () => {
+  it('offers using another version only to someone who may publish flows', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
       calls: [],
@@ -1267,7 +1270,7 @@ describe('community version page', () => {
       screen.queryByRole('button', { name: 'Use this version' }),
     ).toBeNull();
 
-    const server: Server = { flows: ['view', 'manage'], calls: [] };
+    const server: Server = { flows: ['view', 'publish', 'manage'], calls: [] };
     const page = await open('/settings/approvals/flows/trip/2/basic', server);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Use this version' }),
@@ -1307,7 +1310,7 @@ describe('community version page', () => {
     readOnly.unmount();
 
     const enableServer: Server = {
-      flows: ['view', 'manage'],
+      flows: ['view', 'publish', 'manage'],
       calls: [],
       overview: { enabled: false },
     };
@@ -1330,7 +1333,7 @@ describe('community version page', () => {
     disabled.unmount();
 
     const disableServer: Server = {
-      flows: ['view', 'manage'],
+      flows: ['view', 'publish', 'manage'],
       calls: [],
       overview: { enabled: true },
     };
@@ -1556,7 +1559,7 @@ describe('access requirements', () => {
   it('counts them with view', async () => {
     await open(
       '/',
-      { flows: ['view', 'manage', 'configure'], calls: [] },
+      { flows: ['view', 'publish', 'manage', 'configure'], calls: [] },
       <Probe />,
     );
     expect(await screen.findByLabelText('Access')).toHaveTextContent(

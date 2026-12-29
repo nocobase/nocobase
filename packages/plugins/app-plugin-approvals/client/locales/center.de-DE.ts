@@ -510,7 +510,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Erforderliche Bearbeiter fehlen. Weisen Sie sie zu, bevor Sie diese Version verwenden.',
     CODE_NOT_ALLOWED:
-      'Zum Bearbeiten von Oberflächencode ist die Berechtigung „Genehmigungsabläufe verwalten“ erforderlich.',
+      'Zum Bearbeiten von Oberflächencode ist die Berechtigung „Genehmigungscode bearbeiten“ erforderlich.',
     VERSION_NOT_PENDING:
       'Diese Version wurde bereits verarbeitet. Aktualisieren Sie die Seite, um den neuesten Status zu sehen.',
     APPROVAL_DISABLED: 'Dieser Genehmigungsablauf ist deaktiviert.',

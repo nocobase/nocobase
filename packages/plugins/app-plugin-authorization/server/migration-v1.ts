@@ -32,6 +32,8 @@ export interface AuthorizationMigrationV1 {
   readonly mappings: readonly Mapping[];
   /** Normalize legacy record grants before applying the frozen action map. Import digests describe requests, not effective scopes. */
   readonly prepareGrants?: (grants: Grant[], digest: boolean) => Grant[];
+  /** Transform only role permission sets, excluding system keys and credential scopes. */
+  readonly prepareRoleGrants?: (grants: Grant[]) => Grant[];
   /** Normalize historical rule slots independently of role and credential grants. */
   readonly prepareRule?: (rule: {
     resourceType: string;
@@ -252,9 +254,15 @@ function transformations(options: AuthorizationMigrationV1) {
         const systemKey =
           key.startsWith('system-key-') &&
           (!systemKeys || systemKeys.has(key.slice('system-key-'.length)));
+        const grants = parse<Grant[]>(row.grants);
         return {
           grants: permissions(
-            { grants: parse(row.grants) },
+            {
+              grants:
+                !systemKey && options.prepareRoleGrants
+                  ? options.prepareRoleGrants(grants)
+                  : grants,
+            },
             systemKey ? removed : undefined,
           ).grants,
         };

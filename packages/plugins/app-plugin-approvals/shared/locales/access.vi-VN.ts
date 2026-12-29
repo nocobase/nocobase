@@ -18,7 +18,17 @@ const accessViVN: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Quản lý quy trình phê duyệt',
             description:
-              'Tạo và thiết kế quy trình phê duyệt, viết mã, chạy kiểm thử, nhập phiên bản và chọn phiên bản để dùng. Người được cấp quyền, hoặc tác nhân thay mặt họ, có thể viết hook chạy trong giao dịch phê duyệt với quyền cơ sở dữ liệu cấp hệ thống và có thể đọc, ghi mọi bảng ngoại trừ các bảng riêng của phê duyệt. Quyền này tương đương quản trị viên hệ thống: chỉ cấp cho quản trị viên hệ thống.',
+              'Tạo và thiết kế quy trình, chạy thử nghiệm và nhập phiên bản ứng viên không có mã.',
+          },
+          code: {
+            title: 'Chỉnh sửa mã phê duyệt',
+            description:
+              'Viết hoặc nhập trang tùy chỉnh và hook có quyền truy cập cơ sở dữ liệu cấp hệ thống.',
+          },
+          publish: {
+            title: 'Xuất bản quy trình phê duyệt',
+            description:
+              'Chuyển phiên bản, bật hoặc tắt quy trình và cho phép chỉnh sửa trực tiếp phiên bản đang hoạt động.',
           },
           configure: {
             title: 'Cấu hình người tham gia phê duyệt',
