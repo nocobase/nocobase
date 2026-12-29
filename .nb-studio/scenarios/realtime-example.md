@@ -22,7 +22,8 @@ function: Realtime examples
   {
     "key": "realtime-example.export",
     "title": "A user exports the tasks they can see",
-    "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user."
+    "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user.",
+    "permission": true
   },
   {
     "key": "realtime-example.task-discard",

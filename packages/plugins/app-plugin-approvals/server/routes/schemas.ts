@@ -68,7 +68,12 @@ export const KeyParams: z.ZodType<{ key: string }> = z.object({
     .meta({ description: 'The approval key.' }),
 });
 
+const selectedTask = z.string().max(64).optional().meta({
+  description:
+    'Select one of your pending tasks for field access and step presentation.',
+});
 export const RelationOptionsQuery: z.ZodType<{
+  taskId?: string | undefined;
   field: string;
   documentId?: string | undefined;
   q?: string | undefined;
@@ -76,6 +81,7 @@ export const RelationOptionsQuery: z.ZodType<{
   bindings?: string | undefined;
   all?: boolean | undefined;
 }> = z.object({
+  taskId: selectedTask,
   field: z
     .string()
     .max(1024)
@@ -269,6 +275,10 @@ const cursorFields = {
   pageToken: z.string().max(200).optional(),
 };
 
+export const DocumentQuery: z.ZodType<{
+  locale?: string | undefined;
+  taskId?: string | undefined;
+}> = z.object({ locale: displayLocale, taskId: selectedTask });
 export const DisplayLocaleQuery: z.ZodType<{ locale?: string | undefined }> =
   z.object({ locale: displayLocale });
 
@@ -609,6 +619,7 @@ const completionFields = {
 };
 export const PathStepSchema: z.ZodType<ApprovalPathStepView> = z
   .object({
+    containerKey: z.string().optional(),
     nodeKey: z.string(),
     name: z.string(),
     type: z.string(),
@@ -1129,6 +1140,8 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     .meta({ ref: 'ApprovalFlowsTask' });
 
   const nodeViewSchema = z.object({
+    id: z.string().optional(),
+    containerId: z.string().optional(),
     pluginView: z.unknown().optional(),
     unavailable: z.boolean().optional(),
     description: z.string().optional(),

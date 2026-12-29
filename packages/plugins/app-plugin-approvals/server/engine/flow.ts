@@ -80,20 +80,42 @@ export function chooseBranch(
   const errors: { branch: string; message: string }[] = [];
   for (const branch of node.branches) {
     if (branch.else || branch.when === undefined) continue;
-    try {
-      if (branch.when instanceof ExpressionSyntaxError) throw branch.when;
-      if (conditionHolds(branch.when, scope)) return { branch, errors };
-    } catch (error) {
-      if (
-        error instanceof ExpressionEvaluationError ||
-        error instanceof ExpressionSyntaxError
-      )
-        errors.push({ branch: branch.key, message: error.message });
-      else throw error;
-    }
+    if (matches(branch, scope, errors, false)) return { branch, errors };
   }
   const fallback =
     node.branches.find((branch) => branch.else) ??
     node.branches[node.branches.length - 1];
   return { branch: fallback, errors };
+}
+
+function matches(
+  branch: CompiledBranch,
+  scope: ExpressionScope,
+  errors: { branch: string; message: string }[],
+  onError: boolean,
+): boolean {
+  if (branch.when === undefined) return true;
+  try {
+    if (branch.when instanceof ExpressionSyntaxError) throw branch.when;
+    return conditionHolds(branch.when, scope);
+  } catch (error) {
+    if (
+      error instanceof ExpressionEvaluationError ||
+      error instanceof ExpressionSyntaxError
+    )
+      errors.push({ branch: branch.key, message: error.message });
+    else throw error;
+  }
+  return onError;
+}
+export function matchChildren(
+  branches: readonly CompiledBranch[],
+  scope: ExpressionScope,
+): { keys: string[]; errors: { branch: string; message: string }[] } {
+  const errors: { branch: string; message: string }[] = [];
+  // An indeterminate condition should not silently omit a review.
+  const keys = branches
+    .filter((branch) => matches(branch, scope, errors, true))
+    .map((branch) => branch.key);
+  return { keys, errors };
 }

@@ -41,13 +41,16 @@ export interface NodeRunRow {
   readonly id: string | number;
   readonly runId: string | number;
   readonly nodeKey: string;
-  readonly ext?: {
-    values?: JsonObject;
-    /** The names in `values` that conditions read as numbers (`NodeResult.numbers`). */
-    numbers?: string[];
-    cause?: JsonObject;
-    missingAtEntry?: boolean;
-  } | null;
+  readonly ext?:
+    | (JsonObject & {
+        containerRunId?: string;
+        values?: JsonObject;
+        /** The names in `values` that conditions read as numbers (`NodeResult.numbers`). */
+        numbers?: string[];
+        cause?: JsonObject;
+        missingAtEntry?: boolean;
+      })
+    | null;
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;

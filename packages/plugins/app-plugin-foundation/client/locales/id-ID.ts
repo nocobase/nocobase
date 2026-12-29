@@ -7,6 +7,71 @@ const idID: LocaleResource<typeof enUS> = {
     plugins: 'Plugin',
     pluginsDescription:
       'Plugin yang digunakan aplikasi ini, versinya, dan cara mengaktifkan yang lain.',
+    edition: 'Edisi dan dukungan',
+    editionDescription:
+      'Lihat edisi yang sedang digunakan dan fitur lanjutan edisi komersial, atau hubungi kami untuk dukungan lebih lanjut.',
+  },
+  editionSupport: {
+    title: 'Edisi dan dukungan',
+    description:
+      'Lihat edisi yang sedang digunakan dan fitur lanjutan edisi komersial, atau hubungi kami untuk dukungan lebih lanjut.',
+    current: {
+      title: 'Edisi Komunitas',
+      description:
+        'Gratis, sumber terbuka, dan siap untuk produksi. Kode dan data tetap tersimpan di server Anda sendiri, termasuk jaringan tertutup.',
+    },
+    upgrade: {
+      title: 'Tingkatkan ke edisi komersial',
+      description:
+        'Lisensi permanen sekali bayar tanpa biaya per pengguna atau per aplikasi. Tingkatkan aplikasi ini langsung tanpa kehilangan kode dan data yang ada.',
+      portal: 'Tingkatkan di Customer Portal',
+      pricing: 'Bandingkan edisi dan harga',
+    },
+    professional: {
+      title: 'Edisi Profesional',
+      description:
+        'Untuk tim yang memerlukan persetujuan visual, login perusahaan, dan dukungan resmi.',
+      includes: 'Semua fitur Komunitas, ditambah',
+      features: {
+        approvals:
+          'Persetujuan Pro: perancang visual, pemungutan suara, pengalihan, dan delegasi',
+        lifecycle:
+          'Cabang bersyarat siklus hidup dan kolaborasi sub-alur induk-anak',
+        sso: 'LDAP / Active Directory, serta integrasi Feishu, DingTalk, dan WeCom',
+        databases: 'Basis data tambahan: Dameng, KingbaseES, dan OceanBase',
+        studio:
+          'Alur kerja multi-peran Studio, persetujuan penerapan, dan login perusahaan',
+        support:
+          'Satu layanan penerapan dan dukungan tiket privat (respons pertama dalam 12 jam)',
+      },
+    },
+    enterprise: {
+      title: 'Edisi Enterprise',
+      description:
+        'Untuk kolaborasi lintas tim, sistem bisnis penting, dan penyediaan bagi banyak pelanggan.',
+      includes: 'Semua fitur Profesional, ditambah',
+      features: {
+        orgChart:
+          'Garis pelaporan dan bagan organisasi, dengan impor Excel dan catatan perubahan',
+        audit:
+          'Log audit tingkat basis data dengan perbandingan perubahan, ekspor, dan retensi',
+        architecture:
+          'Multi-portal, ruang kerja multi-aplikasi, dan arsitektur multi-penyewa',
+        cluster:
+          'Klaster ketersediaan tinggi (pemeriksaan kesiapan, Redis, dan RabbitMQ)',
+        studio:
+          'Rencana kualitas Studio, regresi rilis otomatis, dan rilis lintas lingkungan',
+        priority:
+          '3 hari penerapan, pelatihan, dan implementasi, serta dukungan prioritas (respons dalam 4 jam)',
+      },
+    },
+    contact: {
+      title: 'Belum yakin edisi mana yang sesuai?',
+      description:
+        'Beri tahu kami sistem yang sedang dibangun, jumlah pengguna, dan rencana waktu peluncuran. Untuk pertanyaan seputar Edisi Komunitas, tanyakan di forum.',
+      sales: 'Hubungi kami',
+      forum: 'Forum komunitas',
+    },
   },
   access: {
     section: 'Sistem',

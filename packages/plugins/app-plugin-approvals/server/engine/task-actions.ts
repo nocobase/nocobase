@@ -508,6 +508,7 @@ export class TaskActions {
         );
         await this.ctx.store.finishNodeRun(op, nodeRun, 'cancelled', null);
         await this.ctx.hooks.afterLeave(op, node, nodeRun, 'returned', target);
+        await this.ctx.progression.finishChild(op, nodeRun, true);
         if (target === 'applicant') {
           op.conclusion = 'return';
           return;
@@ -609,9 +610,15 @@ export class TaskActions {
       })
     ).filter(
       (row) =>
-        (row.nodeType === 'approve' || row.nodeType === 'handle') &&
+        !model.places.get(row.nodeKey)?.container &&
+        row.nodeKey !== model.places.get(node.key)?.parent?.node &&
+        (row.nodeType === 'approve' ||
+          row.nodeType === 'handle' ||
+          this.ctx.options.extensions?.nodeTypes
+            .get(row.nodeType)
+            ?.container?.returnable?.(row)) &&
         row.nodeKey !== node.key &&
-        Number(row.id) < Number(nodeRun.id) &&
+        Number(row.id) < Number(nodeRun.ext?.containerRunId ?? nodeRun.id) &&
         model.places.has(row.nodeKey),
     );
     if (allowed.includes('visited')) {

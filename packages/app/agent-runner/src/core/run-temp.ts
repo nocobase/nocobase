@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { chmod, lstat, mkdir, readdir, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 
+import { removeTree } from './remove-tree.ts';
 import type { RunnerPaths } from '../lib/home.ts';
 import { acquireLock, type Lock } from './checkout.ts';
 import { readRecords } from './supervisor.ts';
@@ -133,7 +134,7 @@ export async function removeRunTemp(dir: string): Promise<void> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw error;
   }
-  await rm(dir, { recursive: true, force: true });
+  await removeTree(dir);
 }
 
 export async function cleanupRunTemp(
@@ -161,6 +162,7 @@ export async function cleanupRunTemp(
 export async function gcRunTemps(
   paths: RunnerPaths,
   apply: boolean,
+  log?: (message: string) => void,
 ): Promise<{ dir: string; removed: boolean }[]> {
   const root = await runTempRoot(paths);
   try {
@@ -212,6 +214,8 @@ export async function gcRunTemps(
       if (held) continue;
       if (apply) await removeRunTemp(dir);
       results.push({ dir, removed: apply });
+    } catch (error) {
+      log?.(`gc: cleanup failed for ${dir}: ${String(error)}`);
     } finally {
       await lock.release();
     }

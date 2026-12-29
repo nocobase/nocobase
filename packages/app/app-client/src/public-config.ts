@@ -14,10 +14,18 @@
  *
  * Every field is optional: a field the server has no value for is not sent.
  */
+/** The NocoBase product edition an application runs as, resolved by the server from `package.json`. */
+export type AppProductEdition = 'ce' | 'pro' | 'ee';
+
 export interface PublicAppConfig {
   i18n: { defaultLocale?: string };
   /** The application's own `package.json`, published by the runtime rather than baked into the build. */
-  app: { displayName?: string; version?: string };
+  app: {
+    displayName?: string;
+    version?: string;
+    edition?: AppProductEdition;
+    templateVersion?: string;
+  };
 }
 
 type PublicLeaf =

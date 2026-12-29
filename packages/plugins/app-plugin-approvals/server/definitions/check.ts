@@ -14,7 +14,10 @@ import {
   sharedDocumentFields,
   unsafeDocumentReferences,
 } from './document-templates.js';
-import { placedNodes } from '../../shared/definition/node-paths.js';
+import {
+  containerBranches,
+  placedNodes,
+} from '../../shared/definition/node-paths.js';
 import { checkNotifications } from './check-notifications.js';
 import { flattenMessages } from '../../shared/definition/locale.js';
 import {
@@ -168,6 +171,14 @@ function firstAssigneeNodes(
       found.push({ node, pointer: at });
       return { found, passable: false };
     }
+    const children = containerBranches(node);
+    for (const child of children)
+      found.push({
+        node: child.node,
+        pointer: `${at}/config/branches/${child.index}/node`,
+      });
+    if (children.some((child) => child.when === undefined))
+      return { found, passable: false };
     if (node.type === 'branch') {
       const branches = node.branches ?? [];
       let passable = branches.length === 0;
@@ -269,11 +280,11 @@ function takeEnvValuesOutOfFlow(
           misplaced(item, `/start/initiators/${index}`, 'start.users');
       });
   }
-  const visit = (nodes: unknown, pointer: string): void => {
+  const visit = (nodes: unknown, pointer: string, single = false): void => {
     if (!Array.isArray(nodes)) return;
     nodes.forEach((node, index) => {
       if (!isObject(node)) return;
-      const at = `${pointer}/${index}`;
+      const at = single ? pointer : `${pointer}/${index}`;
       const key = typeof node['key'] === 'string' ? node['key'] : '<key>';
       const target = `nodes.${key}.users`;
       for (const { owner, name } of lists)
@@ -291,6 +302,8 @@ function takeEnvValuesOutOfFlow(
         node['to'].forEach((item, itemIndex) => {
           if (isObject(item)) misplaced(item, `${at}/to/${itemIndex}`, target);
         });
+      for (const child of containerBranches(node))
+        visit([child.node], `${at}/config/branches/${child.index}/node`, true);
       if (Array.isArray(node['branches']))
         node['branches'].forEach((branch, branchIndex) => {
           if (isObject(branch))
@@ -704,6 +717,18 @@ function checkBranches(
     const pointer = `${path}/${index}`;
     if (node.type === 'branch')
       checkBranch(node, pointer, fields, context, problems, available);
+    else {
+      const children = containerBranches(node);
+      checkConditions(
+        children,
+        pointer + '/config',
+        fields,
+        context,
+        problems,
+        available,
+      );
+      for (const child of children) available.set(child.node.key, child.node);
+    }
     available.set(node.key, node);
     if (node.type === 'branch')
       node.branches?.forEach((arm, i) =>
@@ -1015,8 +1040,26 @@ function checkBranch(
     keys.add(branch.key);
   });
 
+  checkConditions(
+    node.branches,
+    pointer,
+    fields,
+    context,
+    problems,
+    availableSteps,
+  );
+}
+function checkConditions(
+  branches: readonly { when?: string }[],
+  pointer: string,
+  fields: ModelFieldTypes | undefined,
+  context: ApprovalCheckContext,
+  problems: ProblemList,
+  availableSteps: ReadonlyMap<string, FlowNode>,
+): void {
+  const file = 'flow.json';
   // 4: each condition parses, and its fields exist with fitting types.
-  node.branches.forEach((branch, index) => {
+  branches.forEach((branch, index) => {
     if (branch.when === undefined) return;
     const path = `${pointer}/branches/${index}/when`;
     let tree;

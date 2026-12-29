@@ -99,22 +99,26 @@ function: Roles and permission inspection
   {
     "key": "roles.check-overview",
     "title": "An administrator reviews everything a member may do",
-    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed."
+    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed.",
+    "permission": true
   },
   {
     "key": "roles.check-page",
     "title": "An administrator checks why a member cannot open a page",
-    "expected": "Choosing the page under Page access in Check one says whether the member can open it and, when refused, why in plain words, such as no role granting it."
+    "expected": "Choosing the page under Page access in Check one says whether the member can open it and, when refused, why in plain words, such as no role granting it.",
+    "permission": true
   },
   {
     "key": "roles.check-scope-chain",
     "title": "An administrator sees where the records of a scoped operation come from",
-    "expected": "For an operation within a data scope, the scope is listed under its registered title with the role scope, default access, sharing rules and restriction rules that shape it, and the raw table conditions stay in the folded low-level debug view."
+    "expected": "For an operation within a data scope, the scope is listed under its registered title with the role scope, default access, sharing rules and restriction rules that shape it, and the raw table conditions stay in the folded low-level debug view.",
+    "permission": true
   },
   {
     "key": "roles.check-low-level",
     "title": "An administrator reads which data tables a subject reaches in full in the low-level debug view",
-    "expected": "For the system administrator every data table operation reads as unrestricted role with every record and field, a role granting a table whole reads every record and field, and an operation a data scope limits still reads conditional with its conditions."
+    "expected": "For the system administrator every data table operation reads as unrestricted role with every record and field, a role granting a table whole reads every record and field, and an operation a data scope limits still reads conditional with its conditions.",
+    "permission": true
   },
   {
     "key": "roles.check-api-key",
@@ -135,7 +139,8 @@ function: Roles and permission inspection
   {
     "key": "roles.check-consistency",
     "title": "An administrator finds pages that open empty and operations no page opens",
-    "expected": "Pages and operations lists each page the member opens without being able to view what it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent."
+    "expected": "Pages and operations lists each page the member opens without being able to view what it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent.",
+    "permission": true
   },
   {
     "key": "roles.check-health",

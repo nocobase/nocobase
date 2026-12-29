@@ -7,6 +7,58 @@ const zhTW: LocaleResource<typeof enUS> = {
     plugins: '外掛',
     pluginsDescription:
       '這個應用程式用了哪些外掛、各是什麼版本，以及如何啟用其他外掛。',
+    edition: '版本與支援',
+    editionDescription:
+      '檢視目前版本與商業版的進階功能，也可以聯絡我們取得更多支援。',
+  },
+  editionSupport: {
+    title: '版本與支援',
+    description: '檢視目前版本與商業版的進階功能，也可以聯絡我們取得更多支援。',
+    current: {
+      title: '社群版',
+      description:
+        '免費開源，可用於正式環境，程式碼與資料都儲存在自己的伺服器上，支援純內網。',
+    },
+    upgrade: {
+      title: '升級至商業版',
+      description:
+        '一次買斷，永久授權，不限席次與應用數。直接在目前應用上升級，保留現有的程式碼與資料。',
+      portal: '前往 Customer Portal 升級',
+      pricing: '檢視版本與價格',
+    },
+    professional: {
+      title: '專業版',
+      description: '適合需要視覺化簽核、企業帳號整合與官方支援的團隊。',
+      includes: '包含社群版全部功能，另增',
+      features: {
+        approvals: '簽核專業版：線上設計器、投票、加簽轉交與委託交接',
+        lifecycle: '業務流轉條件分支與父子流程協同',
+        sso: 'LDAP / Active Directory，飛書、釘釘、企業微信整合',
+        databases: '更多資料庫：達夢、人大金倉、OceanBase',
+        studio: 'Studio 多角色流程、部署審批與企業登入',
+        support: '一次部署服務，私有工單支援（12 小時內首次回應）',
+      },
+    },
+    enterprise: {
+      title: '企業版',
+      description: '適合多團隊協作、關鍵業務系統與面向多客戶的交付。',
+      includes: '包含專業版全部功能，另增',
+      features: {
+        orgChart: '彙報關係與組織架構圖，支援 Excel 匯入與變更記錄',
+        audit: '資料庫層級稽核日誌、變更對比與保留週期管理',
+        architecture: '多入口網站、多應用工作台與多租戶架構',
+        cluster: '叢集高可用擴充（就緒檢查、Redis 與 RabbitMQ）',
+        studio: 'Studio 品質計畫、發版自動回歸與跨環境發布',
+        priority: '3 天部署、培訓與導入，優先支援（4 小時內首次回應）',
+      },
+    },
+    contact: {
+      title: '不確定該選哪個版本？',
+      description:
+        '把要建置的系統、使用人數和預計上線時間告訴我們。社群版的使用問題，可以到論壇提問。',
+      sales: '聯絡我們',
+      forum: '社群論壇',
+    },
   },
   access: {
     section: '系統',

@@ -171,7 +171,8 @@ function: Authentication settings
   {
     "key": "authentication-settings.managed-no-email-merge",
     "title": "A person signs in with a provider account whose email belongs to an existing user",
-    "expected": "The sign-in page says the account is not linked to a user yet and to link it in Account and security; the existing user is not signed in and nothing is linked."
+    "expected": "The sign-in page says the account is not linked to a user yet and to link it in Account and security; the existing user is not signed in and nothing is linked.",
+    "permission": true
   },
   {
     "key": "authentication-settings.sign-in-provider-refused",

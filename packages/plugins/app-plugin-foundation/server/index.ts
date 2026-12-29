@@ -1,4 +1,5 @@
 export { default } from './plugin.js';
+export { defineFoundationConfig, type FoundationConfig } from './config.js';
 export {
   FoundationPluginCatalog,
   type FoundationPluginCatalogOptions,
