@@ -16,44 +16,47 @@ Acesse o módulo de configuração do MCP. Aqui você pode adicionar novos servi
 
 ![20260323095943](https://static-docs.nocobase.com/20260323095943.png)
 
+## Adicionar um serviço MCP remoto
 
-## Adicionar Serviço MCP
+Na configuração do MCP, clique em **Adicionar**. Informe um nome exclusivo, um título de exibição e uma descrição opcional. Escolha HTTP (Streamable) ou SSE, insira a URL do serviço e adicione os cabeçalhos necessários. A interface e a API aceitam apenas os valores literais `http` e `sse` para `transport`.
 
-Clique no botão `Adicionar` no canto superior direito da lista de serviços MCP e, na janela pop-up, insira as informações de integração do serviço MCP para concluir a adição.
-
-São suportados dois protocolos de transporte de serviços MCP: Stdio e HTTP (Streamable / SSE).
-
-![20260323100904](https://static-docs.nocobase.com/20260323100904.png)
-
-Ao adicionar um serviço MCP, é necessário informar `nome`, `título` e `descrição`. O `nome` é o identificador único do serviço MCP; o `título` é o nome exibido no sistema; a `descrição` é opcional e serve para descrever brevemente as funcionalidades fornecidas pelo serviço MCP.
-
-![20260323101635](https://static-docs.nocobase.com/20260323101635.png)
-
-### Stdio
-
-Ao adicionar um serviço MCP que utiliza o protocolo de transporte stdio, é necessário informar o `comando` e os `argumentos do comando` que executam o serviço MCP. Conforme necessário, você pode adicionar as `variáveis de ambiente` exigidas pelo comando que executa o serviço MCP.
-
-:::warning
-Os comandos para executar o serviço MCP, como node, npx, uvx, go, etc., precisam do suporte do ambiente do servidor onde o NocoBase está implantado para funcionar.
-
-A imagem Docker do NocoBase suporta apenas comandos de ambiente Node.js, como node e npx.
-:::
-
-![20260323103511](https://static-docs.nocobase.com/20260323103511.png)
-
-### HTTP
-
-Ao adicionar um serviço MCP que utiliza o protocolo de transporte http, é necessário informar a `URL` do serviço MCP e, conforme necessário, adicionar `cabeçalhos de requisição`.
-
-O protocolo de transporte http suporta dois modos de transmissão: Streamable e SSE. Streamable é o novo modo de transporte adicionado ao padrão MCP, enquanto o SSE será descontinuado em breve. Selecione o modo de transporte específico de acordo com a documentação do serviço MCP utilizado.
+Somente a URL e os valores dos cabeçalhos aceitam variáveis. Você pode usar variáveis de ambiente. Se ativar a opção de dependência do usuário atual, também poderá usar variáveis do usuário atual e da solicitação do NocoBase. Mantenha fixos os nomes dos cabeçalhos e o transporte.
 
 ![20260323103906](https://static-docs.nocobase.com/20260323103906.png)
 
 ### Teste de Disponibilidade
 
-Ao adicionar e editar um serviço MCP, após preencher as informações de configuração do MCP, você pode iniciar um teste de disponibilidade. Quando as informações de configuração do MCP estiverem completas e corretas e o serviço MCP estiver disponível, será retornada uma mensagem de sucesso do teste de disponibilidade.
+Execute o teste de disponibilidade para verificar a conexão. Se o serviço depender do usuário atual, o teste usará sua conta e a solicitação atual.
 
 ![20260323105608](https://static-docs.nocobase.com/20260323105608.png)
+
+## Implantar e migrar serviços Stdio
+
+:::warning Migração necessária
+
+A atualização desativa os serviços Stdio antigos marcados com **Migration required**. Até concluir a migração, apenas **View configuration** e **View tools** ficam disponíveis. A lista é exibida sem conexão com o serviço e inclui somente as ferramentas com permissões salvas. Por isso, pode estar vazia ou incompleta. Você não pode testar, ativar, editar ou excluir o serviço nem alterar as permissões. Os funcionários de IA não podem usar essas ferramentas.
+
+:::
+
+Peça ao administrador da implantação que revise o comando, os argumentos e as variáveis de ambiente e adicione o serviço a `storage/ai/mcp/servers.json`. Se `STORAGE_PATH` estiver definido, use `$STORAGE_PATH/ai/mcp/servers.json`. O arquivo contém um array JSON. Defina a variável de ambiente `CATALOG_PATH` do NocoBase com o caminho do executável, por exemplo `/opt/mcp/catalog`.
+
+```json
+[
+  {
+    "name": "catalog",
+    "transport": "stdio",
+    "command": "{{ $env.CATALOG_PATH }}"
+  }
+]
+```
+
+Defina um `name` exclusivo por serviço. Na migração, mantenha o `name` original. O campo `command` é obrigatório e `args` e `env` são opcionais. Omita `enabled` e `fromFile`.
+
+Ao testar ou abrir uma conexão, o NocoBase substitui as variáveis `$env` apenas em `command`, em cada item de `args` e nos valores de `env`. As chaves de `env` e o valor de `transport` permanecem inalterados. O Stdio não aceita variáveis do usuário atual nem da solicitação. Se uma variável estiver ausente e não tiver valor padrão, a conexão com o serviço falhará.
+
+Salve o arquivo e reinicie o NocoBase. Atualizar a página ou recriar as conexões não recarrega o arquivo. Verifique se o aviso **Migration required** desapareceu da configuração do MCP. O serviço migrado continua desativado. Ative-o manualmente para ver todas as ferramentas. Os serviços que já eram gerenciados pelo arquivo mantêm o estado de ativação anterior.
+
+Você pode testar, ativar e desativar esses serviços na interface. Para alterar a conexão, edite o arquivo e reinicie o NocoBase. Remover uma entrada do arquivo mantém o serviço salvo. Para interrompê-lo, desative-o primeiro na interface.
 
 ## Visualizar Serviço MCP
 

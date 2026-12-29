@@ -15,43 +15,47 @@ Open the MCP settings module. Here, you can add new MCP services and manage the 
 
 ![20260323095943](https://static-docs.nocobase.com/20260323095943.png)
 
-## Add MCP Service
+## Add a remote MCP service
 
-Click the `Add` button in the top-right corner of the MCP service list. In the dialog, enter the connection details to add the MCP service.
+In **MCP settings**, click **Add new**. Enter a unique name, a display title and an optional description. Choose HTTP (Streamable) or SSE, enter the service URL and add any required headers. The settings page and API accept only the literal values `http` and `sse` for `transport`.
 
-Two transport protocols are supported for MCP services: Stdio and HTTP (Streamable / SSE).
-
-![20260323100904](https://static-docs.nocobase.com/20260323100904.png)
-
-When adding an MCP service, you need to enter a `Name`, `Title`, and `Description`. `Name` is the unique identifier of the MCP service. `Title` is the display name shown in the system. `Description` is optional and can be used to briefly describe what the MCP service does.
-
-![20260323101635](https://static-docs.nocobase.com/20260323101635.png)
-
-### Stdio
-
-When adding an MCP service that uses the stdio transport protocol, you need to enter the `Command` and `Arguments` used to run the MCP service. You can also add `Environment variables` if the command requires them.
-
-:::warning
-Commands used to run MCP services, such as `node`, `npx`, `uvx`, and `go`, must be supported by the server where NocoBase is deployed.
-
-The NocoBase Docker image only supports Node.js-related commands such as `node` and `npx`.
-:::
-
-![20260323103511](https://static-docs.nocobase.com/20260323103511.png)
-
-### HTTP
-
-When adding an MCP service that uses the HTTP transport protocol, you need to enter the MCP service `URL`. You can also add `Headers` if needed.
-
-The HTTP transport protocol supports both Streamable and SSE. Streamable is the newer transport defined by the MCP standard, while SSE is being deprecated. Choose the appropriate transport type based on the documentation for the MCP service you are using.
+Only the URL and header values support variables. You can use environment variables in both. Select **Depends on current user** to also use current user and NocoBase request variables. Keep header names and the transport fixed.
 
 ![20260323103906](https://static-docs.nocobase.com/20260323103906.png)
 
 ### Availability Test
 
-When adding or editing an MCP service, you can run an availability test after entering the configuration. If the configuration is complete and correct, and the MCP service is reachable, the system will return a success message.
+Click **Test flight** to check the connection. If **Depends on current user** is selected, the test uses your account and the current request.
 
 ![20260323105608](https://static-docs.nocobase.com/20260323105608.png)
+
+## Deploy and migrate Stdio services
+
+:::warning Migration required
+
+Upgrading disables legacy Stdio services marked **Migration required**. Only **View configuration** and **View tools** are available. Viewing tools does not connect to the service. It shows only tools with saved permissions, so the list may be empty or incomplete. You cannot test, enable, edit or delete the service or change tool permissions. AI Employees cannot call its tools.
+
+:::
+
+Ask a deployment administrator to review the command, arguments and environment variables and add the service to `storage/ai/mcp/servers.json`. If you set `STORAGE_PATH`, use `$STORAGE_PATH/ai/mcp/servers.json`. The file contains a JSON array. Set the NocoBase environment variable `CATALOG_PATH` to the executable path, such as `/opt/mcp/catalog`.
+
+```json
+[
+  {
+    "name": "catalog",
+    "transport": "stdio",
+    "command": "{{ $env.CATALOG_PATH }}"
+  }
+]
+```
+
+Give each service a unique `name`. Keep the original `name` when migrating. Supply `command` and, optionally, `args` and `env`. Omit `enabled` and `fromFile`.
+
+When testing or opening a connection, NocoBase expands `$env` variables only in `command`, individual `args` entries and `env` values. It leaves `env` keys and `transport` unchanged. Stdio does not support current user or request variables. If a variable is missing and has no default, the service cannot connect.
+
+Save the file and restart NocoBase. Refreshing the page or rebuilding connections does not reload the file. Check that **Migration required** disappears in **MCP settings**. The migrated service stays disabled. Enable it manually to see the full tool list. Services already managed by the file keep their previous enabled state.
+
+You can test, enable and disable file-managed services in the UI. To change their connection settings, edit the file and restart. Removing an entry from the file leaves the saved service in place. Disable it in the UI first if you want it to stop running.
 
 ## View MCP Services
 
