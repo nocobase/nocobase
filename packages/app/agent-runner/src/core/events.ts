@@ -116,7 +116,6 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
   private rejections = 0;
   private consecutiveSkips = 0;
   private slowUpload = false;
-  private timedOutBatchSize = 0;
   private skipped = 0;
 
   get undeliveredEvents(): number {
@@ -263,8 +262,6 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
     this.failures = 0;
     this.retryAt = 0;
     this.rejections = 0;
-    this.timedOutBatchSize = 0;
-    this.batchSize = MAX_EVENTS_PER_BATCH;
     const last = batch[batch.length - 1];
     this.pending = this.pending.slice(batch.length);
     if (last !== undefined)
@@ -273,6 +270,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
 
   private async sendPending(): Promise<void> {
     let confirmingSingleton = false;
+    let probeMs = 0;
     while (this.pending.length > 0 && this.fatal === undefined) {
       if (Date.now() < this.retryAt) return;
       const conversation = this.options.conversation;
@@ -295,25 +293,22 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
               : undefined,
           },
         );
-        // Estimate the original batch duration from its successful prefix.
-        // On a bandwidth-limited link, only the smaller batch may fit in 2s.
         if (conversation) {
-          const size = Math.max(batch.length, this.timedOutBatchSize);
+          // Grow one step at a time. Count the status probe's round trip only
+          // once when estimating how long the next batch will take.
+          const elapsed = Date.now() - started;
+          const transfer = Math.max(0, elapsed - probeMs);
+          const next = Math.min(MAX_EVENTS_PER_BATCH, this.batchSize * 2);
           this.slowUpload =
-            (Date.now() - started) * size >=
-            CONVERSATION_BATCH_MS * batch.length;
+            elapsed + transfer * (next / this.batchSize - 1) >=
+            CONVERSATION_BATCH_MS;
+          this.batchSize = next;
         }
         this.options.onResponse?.(body);
       } catch (error) {
         if (conversation && signal?.aborted) return;
         const timedOut = error instanceof RequestTimeoutError;
-        if (conversation && timedOut) {
-          this.slowUpload = false;
-          this.timedOutBatchSize = Math.max(
-            this.timedOutBatchSize,
-            batch.length,
-          );
-        }
+        if (conversation && timedOut) this.slowUpload = false;
         const rejected =
           conversation &&
           error instanceof ApiError &&
@@ -336,18 +331,21 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
             this.options.log?.(
               `events: skipping rejected sequence ${batch[0]?.seq} for run ${this.options.runId}`,
             );
+            this.batchSize = MAX_EVENTS_PER_BATCH;
             this.skipped++;
             this.consecutiveSkips++;
             await this.acknowledge(batch);
             confirmingSingleton = false;
             continue;
           }
+          const probeStart = Date.now();
           if (
             !confirmingSingleton &&
             this.rejections >= 2 &&
             (await conversation.probe()) &&
             !signal?.aborted
           ) {
+            probeMs = Date.now() - probeStart;
             // Recovery can happen between rejection and probe. Retry the exact
             // singleton once on the healthy connection before considering a skip.
             confirmingSingleton = batch.length === 1;

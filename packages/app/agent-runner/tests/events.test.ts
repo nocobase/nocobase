@@ -57,7 +57,11 @@ describe('event spool', () => {
   const timeoutModes = [
     'blocked',
     'slow',
-    'backlog',
+    'per-event',
+    'large',
+    'limited',
+    'queued',
+    'latency',
     'offline',
     'recover',
     'disconnect',
@@ -65,6 +69,16 @@ describe('event spool', () => {
   it.each(timeoutModes)(
     'handles conversation upload timeouts: %s',
     async (mode) => {
+      const backlogs: Partial<
+        Record<typeof mode, { count: number; kb: number; kbps: number }>
+      > = {
+        'per-event': { count: 400, kb: 0, kbps: 0 },
+        large: { count: 60, kb: 32, kbps: 100 },
+        limited: { count: 200, kb: 2, kbps: 30 },
+        queued: { count: 400, kb: 2, kbps: 100 },
+      };
+      const backlog = backlogs[mode];
+      let afterPrefix: { size: number; timeout: number } | undefined;
       let deadline: AbortController;
       let limit: number;
       const timer = vi
@@ -79,6 +93,7 @@ describe('event spool', () => {
       let probes = 0;
       const probe = async () => {
         probes++;
+        if (mode === 'latency') vi.setSystemTime(Date.now() + 21);
         return mode !== 'offline' && !(mode === 'disconnect' && probes === 2);
       };
       const signal = new AbortController().signal;
@@ -96,14 +111,26 @@ describe('event spool', () => {
             };
             const batch = events.map((e) => e.seq);
             attempts.push(batch);
-            // Model a link where each additional event costs 50 ms.
-            const duration = mode === 'backlog' ? batch.length * 50 : 8_000;
-            if (mode === 'backlog' || mode === 'slow')
-              vi.setSystemTime(Date.now() + Math.min(duration, limit));
+            let duration = 8_000;
+            if (backlog) {
+              duration = backlog.kbps
+                ? Math.ceil(
+                    (Buffer.byteLength(String(request?.body)) * 1000) /
+                      (backlog.kbps * 1024),
+                  )
+                : batch.length * 50;
+            }
+            if (mode === 'latency') {
+              duration = batch.includes(3) ? Infinity : 21;
+              if (received.length === 2)
+                afterPrefix ??= { size: batch.length, timeout: limit };
+            }
+            const timed = backlog || mode === 'slow' || mode === 'latency';
+            if (timed) vi.setSystemTime(Date.now() + Math.min(duration, limit));
             const hang =
               mode === 'blocked'
                 ? batch.includes(1)
-                : mode === 'slow' || mode === 'backlog'
+                : timed
                   ? limit < duration
                   : attempts.length <= (mode === 'disconnect' ? 3 : 2);
             if (hang) {
@@ -117,17 +144,25 @@ describe('event spool', () => {
       });
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
-        if (mode === 'backlog') {
+        if (backlog || mode === 'latency') {
+          const content = 'x'.repeat((backlog?.kb ?? 1) * 1024);
           const expected = Array.from(
-            { length: 400 },
-            () => spool.push({ type: 'text', content: 'progress' }).seq,
+            { length: backlog?.count ?? 200 },
+            () => spool.push({ type: 'text', content }).seq,
           );
           vi.setSystemTime(0);
-          while (spool.size && Date.now() < 30_000) {
+          const budget = backlog ? 30_000 : 45_000;
+          while (spool.size && Date.now() < budget) {
             await spool.flush();
             if (spool.size) vi.setSystemTime(Date.now() + 500);
           }
-          expect(Date.now()).toBeLessThan(30_000);
+          expect(Date.now()).toBeLessThan(budget);
+          if (mode === 'latency') {
+            expect(afterPrefix).toEqual({ size: 4, timeout: 2_000 });
+            expect(received).toEqual(expected.filter((seq) => seq !== 3));
+            expect(spool.undeliveredEvents).toBe(1);
+            return;
+          }
           expect(received).toEqual(expected);
           expect(spool.undeliveredEvents).toBe(0);
           return;
