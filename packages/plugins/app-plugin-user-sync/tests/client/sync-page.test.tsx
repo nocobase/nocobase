@@ -385,11 +385,19 @@ describe('Current sync', () => {
       'the source changed',
       { invalidReason: 'sourceChanged' },
       /^The source changed, so/u,
+      true,
     ],
     [
       'the source was deleted',
       refuse(409, 'USER_SYNC_RUN_SOURCE_CHANGED', { sourceDeleted: true }),
       /^The source was deleted, so/u,
+      true,
+    ],
+    [
+      'the source was deleted while it was read',
+      { invalidReason: 'sourceDeleted' },
+      /^The source was deleted, so/u,
+      true,
     ],
     [
       'somebody else started one',
@@ -418,7 +426,7 @@ describe('Current sync', () => {
     });
     await screen.findByText(message);
     expect(screen.queryByRole('button', { name: /^Confirm/u })).toBeNull();
-    // What could not be read is removed at once, while the page still says why.
+    // What cannot go on is removed at once, while the page still says why.
     const cancelled = removed ? 1 : 0;
     await waitFor(() => expect(sent('runs/r1/cancel')).toHaveLength(cancelled));
     expect(screen.getByText(message)).toBeInTheDocument();

@@ -87,7 +87,7 @@ export interface RunView {
   readonly phase: RunPhase | null;
   /** Why the source could not be read, in the language of the request. */
   readonly error: { readonly code: string; readonly message: string } | null;
-  readonly invalidReason: 'sourceChanged' | null;
+  readonly invalidReason: 'sourceChanged' | 'sourceDeleted' | null;
   readonly result: RunResult | null;
   /** Expected while it is a draft with a preview, and what happened once it finished. */
   readonly counts: RunCounts;

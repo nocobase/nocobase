@@ -160,7 +160,7 @@ export const RunSchema: z.ZodType<RunView> = z.object({
   status: z.enum(['draft', 'writing', 'finished']),
   phase: z.enum(['reading', 'ready', 'readFailed']).nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
-  invalidReason: z.literal('sourceChanged').nullable(),
+  invalidReason: z.enum(['sourceChanged', 'sourceDeleted']).nullable(),
   result: z.enum(RUN_RESULTS).nullable(),
   counts,
   planVersion: z.string().nullable(),

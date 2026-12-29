@@ -43,7 +43,12 @@ import type {
 import { UserSyncSourceError } from '../source-types.js';
 import { describeFailure, errorDetails } from '../sources/connection-test.js';
 import type { OpenSource, SourceCatalog } from '../sources/catalog.js';
-import { hasWritten, writingRun } from '../sources/runs.js';
+import {
+  closeDraft,
+  hasWritten,
+  invalidateDraft,
+  writingRun,
+} from '../sources/runs.js';
 import { userSettings } from '../sources/settings.js';
 import { userSyncError, type RequestText } from '../text.js';
 import {
@@ -278,6 +283,14 @@ export function createRunService(options: RunServiceOptions): RunService {
     return !!entry && catalog.identityKey(entry) === run.settings.identityKey;
   };
 
+  /** Ends the draft and removes what was read for it when the source points at another directory now, or is gone. */
+  const invalidatedByChange = async (run: RunRow): Promise<boolean> => {
+    await config.reload();
+    if (sameDirectory(run)) return false;
+    await invalidateDraft(connection(), run.id);
+    return true;
+  };
+
   /** The caller's own draft, still valid and read completely. */
   const requireDraft = async (
     text: RequestText,
@@ -409,26 +422,31 @@ export function createRunService(options: RunServiceOptions): RunService {
       };
       const draft = await prepare(db, readRow, snapshot.users);
       await checkpoint('read:beforeSave');
-      // Fails on its foreign key once the draft was discarded; `saved` tells the same for the last batch.
-      await insertAll(db, 'userSyncRunItems', draft.items);
-      controller.signal.throwIfAborted();
-      const saved = await updateOne(
-        db.query
-          .updateTable('userSyncRuns')
-          .set({
-            phase: 'ready',
-            reviewBase: draft.base,
-            usersRead: readRow.usersRead,
-            complete: readRow.complete,
-            issues: readRow.issues,
-            ...countColumns(draft.counts),
-            deadlineAt: null,
-            updatedAt: new Date(),
-          })
-          .where('id', '=', run.id)
-          .where('status', '=', 'draft')
-          .where('phase', '=', 'reading'),
-      );
+      // The source may have changed while it was read: nothing of the other directory is stored then.
+      if (await invalidatedByChange(run)) return;
+      const saved = await db.transaction(async (transaction) => {
+        const updated = await updateOne(
+          transaction.query
+            .updateTable('userSyncRuns')
+            .set({
+              phase: 'ready',
+              reviewBase: draft.base,
+              usersRead: readRow.usersRead,
+              complete: readRow.complete,
+              issues: readRow.issues,
+              ...countColumns(draft.counts),
+              deadlineAt: null,
+              updatedAt: new Date(),
+            })
+            .where('id', '=', run.id)
+            .where('status', '=', 'draft')
+            .where('phase', '=', 'reading')
+            .where('invalidReason', 'is', null),
+        );
+        if (updated)
+          await insertAll(transaction, 'userSyncRunItems', draft.items);
+        return updated;
+      });
       if (!saved) return;
       log.info(
         {
@@ -440,8 +458,11 @@ export function createRunService(options: RunServiceOptions): RunService {
         },
         'A user sync read its source.',
       );
+      await checkpoint('read:saved');
       if (!draft.base.hasWrites && draft.base.reviewCount === 0)
         await finishUnchanged(run);
+      // It may have changed just before that was stored.
+      else await invalidatedByChange(run);
     } catch (error) {
       await failReading(run, error, Date.now() - startedAt);
     } finally {
@@ -455,28 +476,10 @@ export function createRunService(options: RunServiceOptions): RunService {
     error: unknown,
     ms: number,
   ): Promise<void> => {
-    const db = connection();
     const failure = describeFailure(error);
-    const failed = await db.transaction(async (transaction) => {
-      const updated = await updateOne(
-        transaction.query
-          .updateTable('userSyncRuns')
-          .set({
-            phase: 'readFailed',
-            error: { code: failure.code, text: failure.text },
-            reviewBase: null,
-            updatedAt: new Date(),
-          })
-          .where('id', '=', run.id)
-          .where('status', '=', 'draft')
-          .where('phase', '!=', 'readFailed'),
-      );
-      if (updated)
-        await transaction.query
-          .deleteFrom('userSyncRunItems')
-          .where('runId', '=', run.id)
-          .execute();
-      return updated;
+    const failed = await closeDraft(connection(), run.id, {
+      phase: 'readFailed',
+      error: { code: failure.code, text: failure.text },
     });
     // Otherwise the draft was cancelled or replaced, and the failure is only what that caused.
     if (failed)
@@ -666,7 +669,7 @@ export function createRunService(options: RunServiceOptions): RunService {
       const revision = config.revisions?.().store;
       await checkpoint('confirm:configRead');
       if (!sameDirectory(run)) {
-        await invalidate(run.id);
+        await invalidateDraft(db, run.id);
         return;
       }
       const draft = await readRun(db, run.id);
@@ -684,27 +687,6 @@ export function createRunService(options: RunServiceOptions): RunService {
       }
       if (Date.now() > until) throw new UserSyncSourceError('INCOMPLETE');
     }
-  };
-
-  const invalidate = async (runId: string): Promise<void> => {
-    await connection().transaction(async (transaction) => {
-      const done = await updateOne(
-        transaction.query
-          .updateTable('userSyncRuns')
-          .set({
-            invalidReason: 'sourceChanged',
-            reviewBase: null,
-            updatedAt: new Date(),
-          })
-          .where('id', '=', runId)
-          .where('status', '=', 'draft'),
-      );
-      if (done)
-        await transaction.query
-          .deleteFrom('userSyncRunItems')
-          .where('runId', '=', runId)
-          .execute();
-    });
   };
 
   const renew = (runId: string, ms: number): Promise<boolean> => {
@@ -815,7 +797,10 @@ export function createRunService(options: RunServiceOptions): RunService {
           message: text(run.error.text).slice(0, 500),
         }
       : null,
-    invalidReason: run.invalidReason,
+    invalidReason:
+      run.invalidReason && !catalog.configured().has(run.sourceId)
+        ? 'sourceDeleted'
+        : run.invalidReason,
     result: run.result as RunResult | null,
     counts: countsOf(run),
     planVersion: run.planVersion,
@@ -981,10 +966,10 @@ export function createRunService(options: RunServiceOptions): RunService {
 
     async preview(text, runId, choices, actor) {
       const db = connection();
-      await config.reload();
       for (let attempt = 1; attempt <= PREVIEW_ATTEMPTS; attempt += 1) {
         const run = await requireDraft(text, runId, actor);
-        if (!sameDirectory(run)) throw sourceChanged(text, run.sourceId);
+        if (await invalidatedByChange(run))
+          throw sourceChanged(text, run.sourceId);
         const base = run.reviewBase;
         if (!base) throw await superseded(text);
         const items = await readItems(db, runId);

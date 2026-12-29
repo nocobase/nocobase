@@ -36,6 +36,11 @@ function: Syncing users
     "expected": "The page shows the reason of the source plugin and leads to the settings of the source or to Authentication. Nothing was changed, the sync is not in the history, and going back shows no message about canceling."
   },
   {
+    "key": "user-sync-run.source-changed",
+    "title": "Another administrator changes the directory of a source, or deletes the source, while it is being read",
+    "expected": "The page says why the sync ended and offers no way to preview or confirm it. Nothing that was read is kept, nobody is created or changed, and the sync is not in the history. Going back and refreshing work, a new sync of the source starts at once, and a sync that already runs with the new directory is not affected."
+  },
+  {
     "key": "user-sync-run.changed-after-preview",
     "title": "An account is changed or its username is taken after the preview",
     "expected": "That user is reported as changed after the review and is not written. All others are written, and the next sync handles the user again."

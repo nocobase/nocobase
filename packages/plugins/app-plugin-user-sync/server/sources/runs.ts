@@ -100,18 +100,52 @@ export async function writtenIdentity(
   return row?.settings.identityKey;
 }
 
-/** Keeps one sync from being confirmed. Nothing happens unless it is a draft. */
-export async function invalidateDraft(
+/**
+ * Ends one draft for good and removes everything that was read, compared and planned for it, in one transaction. Only
+ * `reason` stays, for the page to show. Nothing happens unless it is a draft that can still go on.
+ */
+export async function closeDraft(
   db: DatabaseConnection,
   runId: string,
-): Promise<void> {
-  await db.query
-    .updateTable('userSyncRuns')
-    .set({ invalidReason: 'sourceChanged', updatedAt: new Date() })
-    .where('id', '=', runId)
-    .where('status', '=', 'draft')
-    .execute();
+  reason: Readonly<Record<string, unknown>>,
+): Promise<boolean> {
+  return db.transaction(async (transaction) => {
+    const { updatedCount } = await transaction.query
+      .updateTable('userSyncRuns')
+      .set({
+        reviewBase: null,
+        planVersion: null,
+        // Names entries of the directory.
+        issues: null,
+        createdCount: 0,
+        linkedCount: 0,
+        updatedCount: 0,
+        errorCount: 0,
+        ignoredCount: 0,
+        reminderCount: 0,
+        ...reason,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', runId)
+      .where('status', '=', 'draft')
+      .where('phase', '!=', 'readFailed')
+      .where('invalidReason', 'is', null)
+      .execute();
+    if (!updatedCount) return false;
+    await transaction.query
+      .deleteFrom('userSyncRunItems')
+      .where('runId', '=', runId)
+      .execute();
+    return true;
+  });
 }
+
+/** Keeps one sync from being confirmed, because its source points at another directory or is gone. */
+export const invalidateDraft = (
+  db: DatabaseConnection,
+  runId: string,
+): Promise<boolean> =>
+  closeDraft(db, runId, { invalidReason: 'sourceChanged' });
 
 /** The departments a source created or took over. */
 export async function departmentsOf(
@@ -126,7 +160,10 @@ export async function departmentsOf(
   return new Set(rows.map(({ departmentId }) => departmentId));
 }
 
-/** Forgets which records belonged to a deleted source, and to sources whose clean-up did not finish before. */
+/**
+ * Forgets which records belonged to a deleted source, and to sources whose clean-up did not finish before, together
+ * with what was read for a sync of theirs that was not confirmed.
+ */
 export async function forgetSource(
   db: DatabaseConnection,
   sourceId: string,
@@ -142,6 +179,14 @@ export async function forgetSource(
       if (id === sourceId || !configured.has(id))
         await db.query.deleteFrom(table).where('sourceId', '=', id).execute();
   }
+  const drafts = await db.query
+    .selectFrom('userSyncRuns')
+    .select(['id', 'sourceId'])
+    .where('status', '=', 'draft')
+    .execute<{ id: string; sourceId: string }>();
+  for (const draft of drafts)
+    if (draft.sourceId === sourceId || !configured.has(draft.sourceId))
+      await invalidateDraft(db, draft.id);
 }
 
 function resultOf(value: string): RunResult {

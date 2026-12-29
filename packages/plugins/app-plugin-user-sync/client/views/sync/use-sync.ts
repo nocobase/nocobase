@@ -105,13 +105,21 @@ export function useSync(): SyncProcess {
     const failure = describeError(error);
     return { ...failure, text: failure.message ?? t(failure.key) };
   };
+  const cancelRun = (id: string) => {
+    // Whatever stays behind is removed when the next sync starts.
+    api.cancelRun(id).catch(() => {});
+  };
+  /** The page keeps the reason, so nothing of the sync is needed any more. */
+  const endBySource = (kind: 'sourceChanged' | 'sourceDeleted') => {
+    setInvalid({ kind });
+    if (runId) cancelRun(runId);
+  };
   /** Whether the failure means that this sync is over. */
   const invalidate = ({ reason, metadata }: UserSyncFailure): boolean => {
     if (reason === 'USER_SYNC_RUN_SOURCE_CHANGED')
-      setInvalid({
-        kind:
-          metadata.sourceDeleted === true ? 'sourceDeleted' : 'sourceChanged',
-      });
+      endBySource(
+        metadata.sourceDeleted === true ? 'sourceDeleted' : 'sourceChanged',
+      );
     else if (
       reason === 'USER_SYNC_RUN_SUPERSEDED' ||
       reason === 'USER_SYNC_RUN_NOT_FOUND'
@@ -123,10 +131,6 @@ export function useSync(): SyncProcess {
       });
     else return false;
     return true;
-  };
-  const cancelRun = (id: string) => {
-    // Whatever stays behind is removed when the next sync starts.
-    api.cancelRun(id).catch(() => {});
   };
 
   const start = useEffectEvent(async () => {
@@ -190,7 +194,7 @@ export function useSync(): SyncProcess {
         (next.phase === 'reading' && next.overdue)
       )
         cancelRun(id);
-      if (next.invalidReason) setInvalid({ kind: 'sourceChanged' });
+      if (next.invalidReason) endBySource(next.invalidReason);
       else if (
         next.status === 'draft' &&
         next.phase === 'ready' &&
@@ -253,7 +257,7 @@ export function useSync(): SyncProcess {
     try {
       const view = await api.run(run.id);
       setRun(view);
-      if (view.invalidReason) setInvalid({ kind: 'sourceChanged' });
+      if (view.invalidReason) endBySource(view.invalidReason);
       else if (view.status === 'draft' && view.planVersion) {
         setPreview({ planVersion: view.planVersion, counts: view.counts });
         setOutdated(true);

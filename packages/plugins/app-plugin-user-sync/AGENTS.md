@@ -17,6 +17,7 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 - Once data was written for a source, its connection mode, authenticator and `identityFields` are fixed: another directory would match its external IDs to the wrong people.
 - Deleting a source removes its settings and links only. Accounts, departments and history stay.
 - Nothing but the draft of a sync is written before the confirmation, and only the plan version the administrator saw can be confirmed.
+- A draft that can no longer be confirmed keeps only its reason: `closeDraft` clears what was read, the review base and the counts, and deletes the items in one transaction. Whatever saves something read checks in the same statement that the draft is still valid.
 - Each user is written in one transaction, which checks the account again against what the plan was based on. A mismatch is recorded as `CHANGED_SINCE_REVIEW` and never written anyway.
 - Lock the row of the sync before the rows of its items, everywhere. The other order deadlocks with closing an interrupted sync.
 - A sync that writes yields to the event loop between users: a synchronous database driver would block every other request.

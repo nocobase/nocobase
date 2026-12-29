@@ -291,6 +291,51 @@ const addUser = (
   ) as Promise<{ id: string }>;
 };
 
+/**
+ * Signs somebody in with `providerId` the way a directory sign-in does: into the account that is bound to them, or into
+ * a new one with the permission sets of the authenticator, all in one transaction.
+ */
+const signInWith = (
+  providerId: string,
+  { id, name, email, username }: UserSyncUser,
+  permissionSets: readonly string[] = [],
+): Promise<{ userId: string; created: boolean }> =>
+  testApp.connection.transaction((transaction) =>
+    testApp.application.container
+      .resolve(authenticationToken)
+      .withTransaction(transaction, async (auth) => {
+        const bound = await auth.findAccount({ providerId, accountId: id });
+        if (bound) return { userId: bound.userId, created: false };
+        const made = await auth.createUserWithAccount(
+          { name: name!, email: email!, username: username! },
+          { providerId, accountId: id },
+        );
+        const sets = testApp.application.container
+          .resolve(authorizationToken)
+          .permissionSets.withTransaction(transaction);
+        for (const permissionSet of permissionSets)
+          await sets.assign({
+            subject: { type: 'user', id: made!.user.id },
+            permissionSet,
+          });
+        return { userId: made!.user.id, created: true };
+      }),
+  );
+const requireSet = async (key: string) => {
+  const sets =
+    testApp.application.container.resolve(authorizationToken).permissionSets;
+  if (!(await sets.get(key)))
+    await sets.create({ key, title: key, grants: [] });
+};
+
+/** Fails whatever comes by at `name`, as if the process ended there. */
+const stopAt = (name: Checkpoint) => {
+  const remove = onCheckpoint((checkpoint) => {
+    if (checkpoint === name) throw new Error('stopped');
+  });
+  release.push(remove);
+  return remove;
+};
 /** Stops the first one to come by at `name` until it is released. */
 const holdAt = (name: Checkpoint, skip = 0) => {
   const reached = Promise.withResolvers<void>();
@@ -395,6 +440,7 @@ afterEach(() => {
   delete refuses.createUser;
   delete refuses.linkAccount;
   delete refuses.updateUser;
+  store.beforeWrite = undefined;
 });
 
 describe('a sync from start to end', () => {
@@ -915,35 +961,58 @@ describe('accounts that change', () => {
     expect(await linksOf(source.id)).toHaveLength(1);
   });
 
-  it('are not created twice when the person signs in for the first time meanwhile', async () => {
-    const source = await addSource();
-    has([person('ada')]);
-    const id = await start(source);
-    await read(id);
-    const shown = await preview(id);
-    const held = holdAt('write:beforeUser');
-    await confirm(id, shown);
-    await held.reached;
-    await testApp.connection.transaction((transaction) =>
-      testApp.application.container
-        .resolve(authenticationToken)
-        .withTransaction(transaction, (auth) =>
-          auth.createUserWithAccount(
-            { name: 'Ada', email: 'ada@example.com', username: 'ada' },
-            { providerId: 'corp', accountId: 'ada' },
-          ),
-        ),
-    );
-    held.release();
-    expect(await finished(id)).toMatchObject({ result: 'failed' });
-    expect(await itemsOf(id)).toMatchObject({
-      ada: { notes: [{ code: 'CHANGED_SINCE_REVIEW' }] },
-    });
-    expect(await select('account', { accountId: 'ada' })).toHaveLength(1);
-    // The next sync recognizes them by what signing in has bound.
-    expect(await sync(source)).toMatchObject({ result: 'success', items: {} });
-    expect(await linksOf(source.id)).toHaveLength(1);
-  });
+  it.each(['signing in', 'the sync'])(
+    'are created once, with one assignment, when %s is first',
+    async (first) => {
+      await requireSet('staff');
+      await configure(authenticator('corp', { permissionSets: ['staff'] }));
+      const source = await addSource();
+      const ada = person('ada');
+      has([ada]);
+      const id = await start(source);
+      await read(id);
+      const shown = await preview(id);
+      let signedIn: { userId: string; created: boolean };
+      if (first === 'the sync') {
+        await confirm(id, shown);
+        expect(await finished(id)).toMatchObject({
+          result: 'success',
+          counts: { created: 1 },
+        });
+        signedIn = await signInWith('corp', ada, ['staff']);
+        expect(signedIn.created).toBe(false);
+      } else {
+        const held = holdAt('write:beforeUser');
+        await confirm(id, shown);
+        await held.reached;
+        signedIn = await signInWith('corp', ada, ['staff']);
+        held.release();
+        expect(await finished(id)).toMatchObject({ result: 'failed' });
+        expect(await itemsOf(id)).toMatchObject({
+          ada: { notes: [{ code: 'CHANGED_SINCE_REVIEW' }] },
+        });
+      }
+      const { userId } = signedIn;
+      expect(await select('user', { username: 'ada' })).toMatchObject([
+        { id: userId },
+      ]);
+      expect(await select('account', { accountId: 'ada' })).toMatchObject([
+        { userId, providerId: 'corp' },
+      ]);
+      expect(
+        await select('authorizationPermissionSetAssignments', {
+          subjectId: userId,
+          permissionSetKey: 'staff',
+        }),
+      ).toHaveLength(1);
+      // The next sync recognizes them by what is bound.
+      expect(await sync(source)).toMatchObject({
+        result: 'success',
+        items: {},
+      });
+      expect(await linksOf(source.id)).toMatchObject([{ userId }]);
+    },
+  );
 
   it('need the permission sets of new accounts', async () => {
     const source = await addSource();
@@ -1102,6 +1171,8 @@ describe('several people', () => {
 });
 
 describe('a source that changes during a sync', () => {
+  /** The source of the running test, for the tables of changes. */
+  let moving = '';
   const ready = async (source: { id: string }) => {
     const id = await start(source);
     await read(id);
@@ -1137,6 +1208,174 @@ describe('a source that changes during a sync', () => {
     expect(await userOf({ username: 'ada' })).toBeUndefined();
     expect(await linksOf(source.id)).toEqual([]);
     expect((await send('GET', '/runs')).body.data).toEqual([]);
+  });
+
+  /** Nothing about anybody is left of a sync that cannot go on, and nobody can go on with it. */
+  const expectCleared = async (id: string, invalidReason: string) => {
+    const [row] = await select<Record<string, unknown>>('userSyncRuns', { id });
+    expect(row).toMatchObject({
+      status: 'draft',
+      invalidReason: 'sourceChanged',
+      reviewBase: null,
+      planVersion: null,
+      issues: null,
+      createdCount: 0,
+      linkedCount: 0,
+      ignoredCount: 0,
+      reminderCount: 0,
+    });
+    // Whole words: a random ID may contain these letters.
+    expect(JSON.stringify(row)).not.toMatch(/\b(?:ada|broken)\b/iu);
+    expect(await select('userSyncRunItems', { runId: id })).toEqual([]);
+    expect(await select('userSyncDecisions', { runId: id })).toEqual([]);
+    // The page can still say why, also when it asks again.
+    for (let times = 0; times < 2; times += 1)
+      expect(await get(id)).toMatchObject({ invalidReason, reviewCount: 0 });
+    const gone = refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED', {
+      sourceDeleted: invalidReason === 'sourceDeleted',
+    });
+    expect(await send('GET', `/runs/${id}/review`)).toMatchObject(gone);
+    expect(
+      await send('POST', `/runs/${id}/preview`, { users: [] }),
+    ).toMatchObject(gone);
+    expect(await confirm(id, { planVersion: randomUUID() })).toMatchObject(
+      gone,
+    );
+  };
+  const branches: [string, () => Promise<unknown>][] = [
+    ['something to write', () => Promise.resolve(has([person('ada')], broken))],
+    [
+      'somebody to review',
+      async () => {
+        await addUser('Ada');
+        has([person('ada', { name: 'Ada of the directory' })], broken);
+      },
+    ],
+    [
+      'nothing to do',
+      () => Promise.resolve(has([person('ada', { disabled: true })], broken)),
+    ],
+  ];
+  const broken = [{ item: 'cn=broken', code: 'UNREADABLE' as const }];
+  const changes: [string, (id: string) => Promise<unknown>][] = [
+    [
+      'another authenticator',
+      (id) => update(id, { authenticator: 'spare' }, eve),
+    ],
+    [
+      'another external ID attribute',
+      () => configure(authenticator('corp', { idAttribute: 'entryUUID' })),
+    ],
+    ['a deleted source', (id) => send('DELETE', `/sources/${id}`)],
+  ];
+
+  it.each(
+    branches.flatMap(([branch, prepare]) =>
+      changes.flatMap(([change, apply]) =>
+        (['read:beforeSave', 'read:saved'] as const).map(
+          (at) => [branch, change, at, prepare, apply] as const,
+        ),
+      ),
+    ),
+  )(
+    'keeps nothing of what was read with %s and %s at %s',
+    async (_, change, at, prepare, apply) => {
+      const source = await addSource();
+      await prepare();
+      const users = (await select('user')).length;
+      const held = holdAt(at);
+      const id = await start(source);
+      await held.reached;
+      await apply(source.id);
+      held.release();
+      await vi.waitFor(async () =>
+        expect((await get(id)).invalidReason).not.toBeNull(),
+      );
+      await expectCleared(
+        id,
+        change === 'a deleted source' ? 'sourceDeleted' : 'sourceChanged',
+      );
+      expect(await linksOf(source.id)).toEqual([]);
+      expect(await select('user')).toHaveLength(users);
+      expect((await send('GET', '/runs')).body.data).toEqual([]);
+      // The page removes even that once it has shown the reason, and the source can be synced again.
+      expect((await send('POST', `/runs/${id}/cancel`)).status).toBe(204);
+      expect(await select('userSyncRuns')).toEqual([]);
+      const next =
+        change === 'a deleted source'
+          ? await addSource({ authenticator: 'spare' })
+          : source;
+      has([person('grace')]);
+      expect(await sync(next)).toMatchObject({ counts: { created: 1 } });
+    },
+  );
+
+  it('keeps nothing once a preview was refused for it, and another sync replaces what is left', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const id = await start(source);
+    await read(id);
+    await update(source.id, { authenticator: 'spare' }, eve);
+    expect(
+      await send('POST', `/runs/${id}/preview`, { users: [] }),
+    ).toMatchObject(refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'));
+    await expectCleared(id, 'sourceChanged');
+    // Nobody has to remove it first, and it does not come back with the old directory.
+    await update(source.id, { authenticator: 'corp' }, eve);
+    await expectCleared(id, 'sourceChanged');
+    expect(await sync(source)).toMatchObject({ counts: { created: 1 } });
+    expect(await select('userSyncRuns')).toHaveLength(1);
+  });
+
+  it('keeps nothing of a sync that is waiting for the administrator when the source is deleted', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id } = await ready(source);
+    await send('DELETE', `/sources/${source.id}`);
+    await expectCleared(id, 'sourceDeleted');
+  });
+
+  it('keeps nothing of a registered confirmation that a change was faster than', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    const held = holdAt('confirm:registered');
+    const confirming = confirm(id, shown);
+    await held.reached;
+    await update(source.id, { authenticator: 'spare' }, eve);
+    await expectCleared(id, 'sourceChanged');
+    held.release();
+    expect((await confirming).status).toBe(409);
+  });
+
+  it('leaves the sync of the new directory alone when an old one is read to its end late', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const held = holdAt('read:beforeSave');
+    const old = await start(source);
+    await held.reached;
+    await update(source.id, { authenticator: 'spare' }, eve);
+    has([person('grace')]);
+    const id = await start(source, eve);
+    await read(id);
+    const shown = await preview(id, [], eve);
+    const before = await itemsOf(id, `&planVersion=${shown.planVersion}`);
+    held.release();
+    // The old one is gone, so asking for it or leaving it touches nothing.
+    expect(await send('GET', `/runs/${old}`)).toMatchObject(
+      refusal(404, 'USER_SYNC_RUN_NOT_FOUND'),
+    );
+    expect((await send('POST', `/runs/${old}/cancel`)).status).toBe(204);
+    expect(await get(id)).toMatchObject({
+      phase: 'ready',
+      invalidReason: null,
+    });
+    expect(await itemsOf(id, `&planVersion=${shown.planVersion}`)).toEqual(
+      before,
+    );
+    expect((await confirm(id, shown, eve)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+    expect(await userOf({ username: 'ada' })).toBeUndefined();
   });
 
   it('writes with the settings it started with when others change', async () => {
@@ -1279,59 +1518,181 @@ describe('a source that changes during a sync', () => {
     expect((await finished(id)).result).toBe('success');
   });
 
-  it('forgets people of another directory only once the new one is confirmed', async () => {
+  /** A source that only recorded two people who had signed in before, so that it may still change. */
+  const recorded = async () => {
     const source = await addSource();
-    const names = ['Ada', 'Bob'];
-    // They signed in before, so a sync only records them.
-    for (const name of names)
-      await testApp.connection.transaction((transaction) =>
-        testApp.application.container
-          .resolve(authenticationToken)
-          .withTransaction(transaction, (auth) =>
-            auth.createUserWithAccount(
-              {
-                name,
-                email: `${name.toLowerCase()}@example.com`,
-                username: name.toLowerCase(),
-              },
-              { providerId: 'corp', accountId: name.toLowerCase() },
-            ),
-          ),
-      );
-    has(names.map((name) => person(name.toLowerCase())));
-    expect(await sync(source)).toMatchObject({
-      counts: { created: 0, linked: 0, updated: 0 },
-      items: {},
-    });
-    expect(await linksOf(source.id)).toHaveLength(2);
-    expect((await update(source.id, { authenticator: 'spare' })).status).toBe(
-      200,
-    );
-    // Nobody of the old directory is reported as missing in the new one.
-    has([person('grace', { id: 'g-1' })]);
-    const id = await start(source);
-    await read(id);
-    const shown = await preview(id);
-    expect(await itemsOf(id, `&planVersion=${shown.planVersion}`)).toEqual({
-      'g-1': expect.objectContaining({ result: 'create' }),
-    });
-    expect(await linksOf(source.id)).toHaveLength(2);
+    for (const id of ['ada', 'bob']) await signInWith('corp', person(id));
+    has([person('ada'), person('bob')]);
+    expect(await sync(source)).toMatchObject({ result: 'success', items: {} });
+    const links = await linksOf(source.id);
+    expect(links).toMatchObject([
+      { ownedUserId: expect.any(String), sourceState: 'active' },
+      { ownedUserId: expect.any(String), sourceState: 'active' },
+    ]);
+    return { source, links };
+  };
 
-    // Back in the old one, what is known about it counts again.
+  it.each(
+    (
+      [
+        'change:configRead',
+        'change:draftInvalidated',
+        'change:draftRead',
+        'the save fails',
+        'other saves win every time',
+      ] as const
+    ).flatMap((stop) => [
+      [stop, 'finished'] as const,
+      [stop, 'waiting to be written'] as const,
+    ]),
+  )(
+    'loses nothing about people when a change stops (%s) and the last sync is %s',
+    async (stop, last) => {
+      const { source, links } = await recorded();
+      let waiting: string | undefined;
+      if (last !== 'finished') {
+        has([person('ada'), person('bob'), person('cid')]);
+        const { id, shown } = await ready(source);
+        const remove = stopAt('confirm:registered');
+        expect((await confirm(id, shown)).status).toBe(500);
+        remove();
+        waiting = id;
+      }
+      if (stop === 'the save fails')
+        store.beforeWrite = () => Promise.reject(new Error('stopped'));
+      else if (stop === 'other saves win every time') {
+        const other = async () => {
+          await configure({ 'app.other': { value: randomUUID() } });
+          store.beforeWrite = other;
+        };
+        store.beforeWrite = other;
+      } else stopAt(stop);
+      expect(
+        (await update(source.id, { authenticator: 'spare' }, eve)).status,
+      ).toBe(
+        { 'the save fails': 503, 'other saves win every time': 409 }[
+          stop as string
+        ] ?? 500,
+      );
+      for (const done of release.splice(0)) done();
+      store.beforeWrite = undefined;
+
+      expect(await linksOf(source.id)).toEqual(links);
+      expect(
+        (await send('GET', `/sources/${source.id}`)).body.data.authenticator,
+      ).toBe('corp');
+      if (waiting && stop !== 'change:configRead')
+        await expectCleared(waiting, 'sourceChanged');
+      // It syncs as before, and still knows who has left.
+      has([person('ada')]);
+      expect(await sync(source)).toMatchObject({
+        result: 'success',
+        items: {
+          bob: { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
+        },
+      });
+      expect(await userOf({ username: 'cid' })).toBeUndefined();
+    },
+  );
+
+  it('keeps who the new directory recorded when an older change goes on late', async () => {
+    const { source } = await recorded();
+    const held = holdAt('change:configRead');
+    const late = update(source.id, { authenticator: 'spare' });
+    await held.reached;
+    await update(source.id, { authenticator: 'spare' }, eve);
+    const zoe = person('zoe', { id: 'z-1' });
+    await signInWith('spare', zoe);
+    has([zoe, person('yan', { id: 'y-1', disabled: true })]);
+    expect(await sync(source)).toMatchObject({ items: {} });
+    const links = await linksOf(source.id);
+    expect(links).toMatchObject([{ externalId: 'z-1' }]);
+    held.release();
+    expect(await late).toMatchObject(refusal(409, 'USER_SYNC_SOURCE_CHANGED'));
+    expect(await linksOf(source.id)).toEqual(links);
+    has([]);
+    expect((await sync(source)).items).toMatchObject({
+      'z-1': { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
+    });
+    // What was recorded in the first directory ended with that sync, so nobody there is missed.
     await update(source.id, { authenticator: 'corp' });
     has([person('ada')]);
-    const back = await sync(source);
-    expect(back.items).toMatchObject({
-      bob: { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
-    });
-
-    await update(source.id, { authenticator: 'spare' });
-    has([person('grace', { id: 'g-1' })]);
-    await sync(source);
-    expect(
-      (await linksOf(source.id)).map(({ externalId }) => externalId),
-    ).toEqual(['g-1']);
+    expect((await sync(source)).items).toEqual({});
   });
+
+  it('offers a link that could not be written again, but only in the same directory', async () => {
+    const source = await addSource();
+    await addUser('Ada');
+    has([person('ada', { name: 'Somebody else' })]);
+    refuses.linkAccount = true;
+    expect(await sync(source, always('link'))).toMatchObject({
+      result: 'failed',
+    });
+    delete refuses.linkAccount;
+    const offered = async () => {
+      const id = await start(source);
+      await read(id);
+      return (await review(id))[0].preset;
+    };
+    expect(await offered()).toMatchObject({ action: 'link' });
+    expect((await update(source.id, { name: 'Renamed' })).status).toBe(200);
+    expect(await offered()).toMatchObject({ action: 'link' });
+    await update(source.id, { authenticator: 'spare' });
+    expect(await offered()).toBeNull();
+  });
+
+  it.each<[string, () => Promise<unknown>, () => Promise<unknown>]>([
+    [
+      'authenticator',
+      () => update(moving, { authenticator: 'spare' }),
+      () => update(moving, { authenticator: 'corp' }),
+    ],
+    [
+      'external ID attribute',
+      () => configure(authenticator('corp', { idAttribute: 'entryUUID' })),
+      () => configure(authenticator('corp')),
+    ],
+  ])(
+    'forgets people of another %s only once the new one is confirmed',
+    async (_, away, home) => {
+      const source = await addSource();
+      moving = source.id;
+      const names = ['Ada', 'Bob'];
+      // They signed in before, so a sync only records them.
+      for (const name of names)
+        await signInWith('corp', person(name.toLowerCase()));
+      has(names.map((name) => person(name.toLowerCase())));
+      expect(await sync(source)).toMatchObject({
+        counts: { created: 0, linked: 0, updated: 0 },
+        items: {},
+      });
+      expect(await linksOf(source.id)).toHaveLength(2);
+      await away();
+      has([person('grace', { id: 'g-1' })]);
+      const id = await start(source);
+      await read(id);
+      const shown = await preview(id);
+      expect(await itemsOf(id, `&planVersion=${shown.planVersion}`)).toEqual({
+        'g-1': expect.objectContaining({ result: 'create' }),
+      });
+      expect(await linksOf(source.id)).toHaveLength(2);
+
+      // Back in the old one, what is known about it counts again.
+      await home();
+      has([person('ada')]);
+      const back = await sync(source);
+      expect(back.items).toMatchObject({
+        bob: { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
+      });
+
+      await away();
+      has([person('grace', { id: 'g-1' })]);
+      await sync(source);
+      expect(
+        (await linksOf(source.id)).map(({ externalId }) => externalId),
+      ).toEqual(['g-1']);
+    },
+  );
 
   it('asks again about who was always ignored in another directory', async () => {
     const source = await addSource();
