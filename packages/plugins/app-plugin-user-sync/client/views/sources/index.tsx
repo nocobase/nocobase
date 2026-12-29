@@ -12,8 +12,6 @@ import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 import type { SourceOrder, SourceSummary } from '../../../shared/contracts.js';
 import { useConfirm } from '../../components/confirm.js';
 import { DataTable } from '../../components/data-table/index.js';
-import { PageContainer } from '../../components/page-container.js';
-import { PageHeader } from '../../components/page-header.js';
 import { RefreshButton } from '../../components/refresh-button.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
@@ -26,6 +24,7 @@ import { pluginDocsUrl } from '../../lib/docs.js';
 import { describeError } from '../../lib/errors.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
+import { TabFrame } from '../tabs.js';
 import {
   connectionModeText,
   scopeText,
@@ -77,40 +76,55 @@ export function SourcesView(): ReactElement {
   if (refreshing && !list.loading) setRefreshing(false);
   useEffect(() => {
     if (!writing || list.loading) return;
-    const timer = setTimeout(reload, WRITING_REFRESH_MS);
-    return () => clearTimeout(timer);
-  }, [writing, list.loading, reload]);
+    let active = true;
+    const again = () => {
+      if (active) reload();
+    };
+    const timer = setTimeout(() => {
+      // Nobody writes it any more: end it, so that it stops blocking every other sync.
+      if (writing.overdue) api.settleRun(writing.runId).then(again, again);
+      else reload();
+    }, WRITING_REFRESH_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [api, writing, list.loading, reload]);
 
   const storeWritable = known?.storeWritable ?? true;
   const removal = useDeleteSource(reload);
   const { columns, columnLabel } = useSourceColumns({
-    writingId: writing?.sourceId,
+    writing,
     storeWritable,
     onDelete: removal.remove,
   });
   const empty = known?.total === 0 && !list.error;
-  const context: SourcesOutletContext = { reload, storeWritable };
+  const context: SourcesOutletContext = { reload, storeWritable, writing };
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('title')}
-        description={t('description')}
-        actions={
-          <>
-            {known?.hasSourceTypes ? (
-              <AddSource disabled={!storeWritable} />
-            ) : null}
-            <RefreshButton
-              label={t('common.refresh')}
-              refreshing={refreshing && list.loading}
-              onRefresh={() => {
-                setRefreshing(true);
-                reload();
-              }}
-            />
-          </>
-        }
-      />
+    <TabFrame
+      tab='sources'
+      actions={
+        <>
+          {known?.hasSourceTypes ? (
+            <AddSource disabled={!storeWritable} />
+          ) : null}
+          <RefreshButton
+            label={t('common.refresh')}
+            refreshing={refreshing && list.loading}
+            onRefresh={() => {
+              setRefreshing(true);
+              reload();
+            }}
+          />
+        </>
+      }
+      after={
+        <>
+          {removal.element}
+          <Outlet context={context} />
+        </>
+      }
+    >
       {storeWritable ? null : (
         <Alert>
           <InfoIcon />
@@ -163,9 +177,7 @@ export function SourcesView(): ReactElement {
           />
         </section>
       )}
-      {removal.element}
-      <Outlet context={context} />
-    </PageContainer>
+    </TabFrame>
   );
 }
 

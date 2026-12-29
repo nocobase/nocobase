@@ -2,12 +2,23 @@
 import type { AuthEnv } from '@nocobase/app-plugin-authentication/server';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import { apiErrorHandler } from '@nocobase/app-server/router';
-import type { ErrorHandler } from 'hono';
+import {
+  ApiError,
+  apiErrorHandler,
+  cliRoute,
+  type CliRouteExtension,
+} from '@nocobase/app-server/router';
+import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 
+import { USER_SYNC_RESOURCE } from '../shared/access.js';
+import type { Actor } from './sync/service.js';
+
+export * from './run-schemas.js';
 export * from './schemas.js';
 export { USER_SYNC_MANAGE } from '../shared/access.js';
 export { sourceServiceToken } from './sources/service.js';
+export { runServiceToken } from './sync/service.js';
 export { requestText } from './text.js';
 
 export interface UserSyncEnv {
@@ -20,6 +31,12 @@ export const userSyncSecurity: Record<string, string[]>[] = [
   { apiKeyAuth: [] },
   { runToken: [] },
 ];
+
+/** Says what an agent needs to call a route, and keeps it off the command line: a person decides in the pages. */
+export const userSyncCli: CliRouteExtension = cliRoute({
+  action: `${USER_SYNC_RESOURCE}/manage`,
+  hidden: true,
+});
 
 export const AGENT_READ_OPT_OUT =
   'It exposes the names, accounts and connection settings of a whole directory.';
@@ -34,3 +51,23 @@ export function userSyncErrorHandler(
   return async (error, context) =>
     apiErrorHandler((await config.toApiError?.(error)) ?? error, context);
 }
+
+/** Who a sync and its choices are recorded for. */
+export function actorOf(context: Context<UserSyncEnv>): Actor {
+  const { id, name } = context.get('auth')!.user;
+  return { id, name };
+}
+
+/** Room for a choice about each of the 20,000 users one sync reads at most. */
+export const previewLimit: MiddlewareHandler = bodyLimit({
+  maxSize: 8 * 1024 * 1024,
+  onError: () => {
+    throw new ApiError({
+      status: 'OUT_OF_RANGE',
+      httpStatus: 413,
+      reason: 'BODY_TOO_LARGE',
+      domain: 'userSync',
+      message: 'The choices take more than 8 MB.',
+    });
+  },
+});

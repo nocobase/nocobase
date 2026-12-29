@@ -44,6 +44,7 @@ import {
   type SourceFormProblems,
   type SourceFormValues,
 } from './form-state.js';
+import { IgnoredSection } from './ignored-section.js';
 import {
   DepartmentsSection,
   OptionsSection,
@@ -187,7 +188,7 @@ function SourceEditor({
   const toaster = useToaster();
   const navigate = useNavigate();
   const location = useLocation();
-  const { reload, storeWritable } = useSourcesContext();
+  const { reload, storeWritable, writing } = useSourcesContext();
   const formRef = useRef<HTMLDivElement>(null);
 
   const [saved, setSaved] = useState(() =>
@@ -201,11 +202,11 @@ function SourceEditor({
   const [values, setValues] = useState(saved);
   const [problems, setProblems] = useState<SourceFormProblems>({});
   const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<'save' | 'start'>();
   const type = types.data.find((item) => item.type === values.sourceType);
   const secrets = savedSecrets(source, type);
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
-  const guard = useDiscardGuard(dirty, pending);
+  const guard = useDiscardGuard(dirty, !!pending);
 
   const defaults = useDefaults({
     values,
@@ -256,28 +257,32 @@ function SourceEditor({
     );
   };
 
-  const save = async () => {
+  const save = async (then: 'save' | 'start') => {
     setError(undefined);
     const missing = missingSettings(t, values, type, secrets);
     if (!type || Object.keys(missing).length) return fail(missing);
     setProblems({});
-    setPending(true);
+    setPending(then);
     try {
       const input = sourceInput(values, type);
+      let id = source?.id;
       if (source) {
         const { sourceType: _fixed, ...changes } = input;
         await api.updateSource(source.id, {
           ...changes,
           version: source.version,
         });
-      } else await api.createSource(input);
+      } else ({ id } = await api.createSource(input));
       toaster.show({
         type: 'success',
         title: t(source ? 'form.saved' : 'form.added', { name: input.name }),
       });
       reload();
       void navigate(
-        { pathname: '..', search: location.search },
+        {
+          pathname: then === 'start' ? `../${id}/sync` : '..',
+          search: location.search,
+        },
         { relative: 'path', replace: true },
       );
     } catch (failure) {
@@ -287,7 +292,7 @@ function SourceEditor({
         fail(Object.fromEntries(paths.map((path) => [path, text])));
       else setError(text);
     } finally {
-      setPending(false);
+      setPending(undefined);
     }
   };
 
@@ -297,7 +302,7 @@ function SourceEditor({
     source,
     secrets,
     problems,
-    disabled: pending || !storeWritable,
+    disabled: !!pending || !storeWritable,
     onChange: change,
   };
   return (
@@ -309,16 +314,27 @@ function SourceEditor({
         <>
           <CloseButton
             label={t(storeWritable ? 'common.cancel' : 'actions.close')}
-            disabled={pending}
+            disabled={!!pending}
           />
           {storeWritable ? (
             <PendingButton
-              busy={pending}
+              variant={source ? 'default' : 'outline'}
+              busy={pending === 'save'}
               pendingLabel={t('form.saving')}
-              disabled={!!source && !dirty}
-              onClick={() => void save()}
+              disabled={!!pending || (!!source && !dirty)}
+              onClick={() => void save('save')}
             >
-              {t('form.save')}
+              {t(source ? 'form.save' : 'form.saveOnly')}
+            </PendingButton>
+          ) : null}
+          {storeWritable && !source ? (
+            <PendingButton
+              busy={pending === 'start'}
+              pendingLabel={t('form.saving')}
+              disabled={!!pending || !values.users.enabled || !!writing}
+              onClick={() => void save('start')}
+            >
+              {t('form.saveAndStart')}
             </PendingButton>
           ) : null}
         </>
@@ -366,6 +382,7 @@ function SourceEditor({
           {...section}
           available={types.meta.departmentsAvailable}
         />
+        {source?.ignoredCount ? <IgnoredSection sourceId={source.id} /> : null}
       </div>
       {guard.element}
     </RouteDrawer>

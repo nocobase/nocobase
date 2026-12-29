@@ -1,7 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { AuthenticatorEntry } from '@nocobase/app-plugin-authentication/server';
 import {
   namedEntryConfig,
   type AppConfigAccessor,
@@ -26,7 +25,6 @@ import type {
   SourceSummary,
   SourceTypeListMeta,
   SourceTypeView,
-  UserSettings,
 } from '../../shared/contracts.js';
 import {
   isEmpty,
@@ -36,6 +34,8 @@ import {
   type Values,
 } from '../../shared/values.js';
 import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import { checkpoint } from '../sync/checkpoint.js';
+import { isAlwaysIgnored, latestDecisions } from '../sync/decisions.js';
 import type {
   UserSyncSourceType,
   UserSyncSourceTypeRegistry,
@@ -52,23 +52,27 @@ import {
   testConnection,
   type SourceFailure,
 } from './connection-test.js';
+import { authenticatorLabel, type SourceCatalog } from './catalog.js';
 import type { DepartmentDirectory } from './departments.js';
 import {
   departmentsOf,
   forgetSource,
   hasWritten,
+  invalidateDraft,
   lastRunOf,
   writingRun,
+  writtenIdentity,
 } from './runs.js';
 import {
   checkSettings,
   describeField,
+  departmentSettings,
   secretsToEnterAgain,
+  userSettings,
   visibleSettings,
   type CheckedSettings,
 } from './settings.js';
 
-const AUTHENTICATORS = 'auth.authenticators';
 /** How often one person may test a connection: each test reaches a system outside the application. */
 const TESTS_PER_MINUTE = 10;
 /** How often a save is tried again when another setting of the application was saved meanwhile. */
@@ -77,6 +81,7 @@ const SAVE_ATTEMPTS = 3;
 export interface SourceServiceOptions {
   readonly config: AppConfigAccessor;
   readonly types: UserSyncSourceTypeRegistry;
+  readonly catalog: SourceCatalog;
   readonly connection: () => DatabaseConnection;
   /** The department plugin's directory, while that plugin is enabled. */
   readonly departments: () => DepartmentDirectory | undefined;
@@ -118,6 +123,13 @@ export interface SourceService {
     text: RequestText,
     sourceId?: string,
   ): Promise<readonly ParentDepartment[]>;
+  /** Why a source cannot be synced now; nothing when it can. */
+  readonly problems: (
+    id: string,
+    entry: SourceEntry,
+  ) => Promise<readonly SourceProblem[]>;
+  readonly configuredIds: () => ReadonlySet<string>;
+  readonly storeWritable: () => boolean;
 }
 
 export const sourceServiceToken: ServiceToken<SourceService> =
@@ -129,14 +141,8 @@ export function createSourceService(
   const { config, types } = options;
   const entries = namedEntryConfig(config, SOURCES_PATH);
 
-  const configured = (): ReadonlyMap<string, SourceEntry> =>
-    new Map(
-      Object.entries(
-        config.get<Record<string, SourceEntry | undefined>>(SOURCES_PATH) ?? {},
-      ).flatMap(([id, entry]) =>
-        entry?.name && entry.sourceType ? [[id, entry] as const] : [],
-      ),
-    );
+  const { catalog } = options;
+  const configured = () => catalog.configured();
   const requireEntry = (text: RequestText, id: string): SourceEntry => {
     const entry = configured().get(id);
     if (!entry)
@@ -154,32 +160,9 @@ export function createSourceService(
     return definition;
   };
 
-  const authenticatorOf = (
-    name: string | undefined,
-  ): AuthenticatorEntry | undefined => {
-    const all =
-      config.get<Record<string, AuthenticatorEntry | undefined>>(
-        AUTHENTICATORS,
-      ) ?? {};
-    return name && Object.hasOwn(all, name) ? all[name] : undefined;
-  };
-  const authenticatorLabel = (
-    name: string,
-    entry: AuthenticatorEntry,
-  ): string =>
-    typeof entry.label === 'string' && entry.label.trim()
-      ? entry.label.trim()
-      : name;
-  /** The authenticator a source uses, unless it is gone or was replaced by one of another type. */
   const linkedAuthenticator = (
     entry: Pick<SourceEntry, 'authenticator' | 'sourceType'>,
-  ): AuthenticatorEntry | undefined => {
-    const found = authenticatorOf(entry.authenticator);
-    return found &&
-      found.type === types.get(entry.sourceType)?.authenticator?.type
-      ? found
-      : undefined;
-  };
+  ) => catalog.linkedAuthenticator(entry);
 
   const storeWritable = (): boolean =>
     !!config.update &&
@@ -203,6 +186,16 @@ export function createSourceService(
       : undefined;
   };
 
+  /** Data was written for another external ID: matching by the new one would give accounts to the wrong people. */
+  const identityChanged = async (
+    id: string,
+    entry: SourceEntry,
+  ): Promise<boolean> => {
+    const written = await writtenIdentity(options.connection(), id);
+    const key = written && catalog.identityKey(entry);
+    return !!key && key !== written;
+  };
+
   const problemsOf = async (
     id: string,
     entry: SourceEntry,
@@ -211,6 +204,7 @@ export function createSourceService(
     const problems: SourceProblem[] = [];
     if (entry.connectionMode === 'authenticator' && !linkedAuthenticator(entry))
       problems.push('authenticatorMissing');
+    else if (await identityChanged(id, entry)) problems.push('identityChanged');
     if (!departmentSettings(entry).enabled) return problems;
     if (!options.departments())
       problems.push(
@@ -272,6 +266,9 @@ export function createSourceService(
       identityLocked: writing?.sourceId === id || (await hasWritten(db, id)),
       version: entry.version ?? '',
       problems: await problemsOf(id, entry),
+      ignoredCount: [
+        ...(await latestDecisions(db, id, catalog.identityKey(entry))).values(),
+      ].filter(isAlwaysIgnored).length,
     };
   };
 
@@ -343,6 +340,9 @@ export function createSourceService(
           : {}),
       },
       createdAt: existing?.entry.createdAt ?? new Date().toISOString(),
+      ...(existing?.entry.confirmedRunId
+        ? { confirmedRunId: existing.entry.confirmedRunId }
+        : {}),
       version: randomUUID(),
     };
   };
@@ -507,11 +507,21 @@ export function createSourceService(
           ),
       ));
 
-  const requireNotWriting = async (
+  /**
+   * Keeps a sync from writing what was read from the directory the source no longer points at. Only the sync that was
+   * confirmed last can write, and `saved` names it: another one that is confirmed from now on changes the configuration,
+   * so that saving this change fails and everything is checked again.
+   */
+  const stopConfirmedSync = async (
     text: RequestText,
     id: string,
+    saved: SourceEntry,
   ): Promise<void> => {
-    const writing = await writingRun(options.connection());
+    await checkpoint('change:configRead');
+    const db = options.connection();
+    if (saved.confirmedRunId) await invalidateDraft(db, saved.confirmedRunId);
+    await checkpoint('change:draftInvalidated');
+    const writing = await writingRun(db);
     if (writing?.sourceId === id)
       throw userSyncError(text, {
         status: 'ABORTED',
@@ -520,6 +530,7 @@ export function createSourceService(
         params: { name: writing.sourceName },
         metadata: { sourceName: writing.sourceName },
       });
+    await checkpoint('change:draftRead');
   };
 
   const changedError = (text: RequestText) =>
@@ -575,6 +586,10 @@ export function createSourceService(
   });
 
   return {
+    problems: problemsOf,
+    configuredIds: () => savedSourceIds(config),
+    storeWritable,
+
     async list(text, { page, pageSize, orderBy }) {
       const db = options.connection();
       const [field, direction] = orderBy.split(' ');
@@ -637,7 +652,7 @@ export function createSourceService(
           entry: saved,
         });
         if (changesIdentity(saved, next)) {
-          await requireNotWriting(text, id);
+          await stopConfirmedSync(text, id, saved);
           if (await hasWritten(options.connection(), id))
             throw userSyncError(text, {
               status: 'FAILED_PRECONDITION',
@@ -658,7 +673,7 @@ export function createSourceService(
         if (version !== undefined && version !== (saved.version ?? ''))
           throw changedError(text);
         version = saved.version ?? '';
-        await requireNotWriting(text, id);
+        await stopConfirmedSync(text, id, saved);
         const change = entries.planDelete(id);
         if (!change.ok)
           throw userSyncError(text, {
@@ -710,11 +725,7 @@ export function createSourceService(
             : [],
         ),
       );
-      const authenticators = Object.entries(
-        config.get<Record<string, AuthenticatorEntry | undefined>>(
-          AUTHENTICATORS,
-        ) ?? {},
-      );
+      const authenticators = catalog.authenticators();
       const data = types.list().map((type): SourceTypeView => ({
         type: type.type,
         label: text(type.label),
@@ -730,7 +741,7 @@ export function createSourceService(
         canTest: !!type.test,
         authenticators: authenticators.flatMap(
           ([name, entry]): AuthenticatorChoice[] =>
-            entry && entry.type === type.authenticator?.type
+            entry.type === type.authenticator?.type
               ? [
                   {
                     name,
@@ -842,26 +853,6 @@ export function createSourceService(
       metadata: { code: failure.code },
     });
   }
-}
-
-function userSettings(entry: SourceEntry): UserSettings {
-  const { users = {} } = entry;
-  return {
-    enabled: users.enabled !== false,
-    linkByUsername: users.linkByUsername !== false,
-    linkByEmail: users.linkByEmail !== false,
-    createAccounts: users.createAccounts !== false,
-  };
-}
-
-function departmentSettings(entry: SourceEntry): DepartmentSettings {
-  const { departments = {} } = entry;
-  return {
-    enabled: departments.enabled === true,
-    parentId: departments.parentId || null,
-    createDepartment: departments.createDepartment === true,
-    departmentName: departments.departmentName || null,
-  };
 }
 
 function normalizedDepartments(value: DepartmentSettings): DepartmentSettings {

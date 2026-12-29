@@ -4,6 +4,7 @@ import {
   requestText,
   sourceServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -16,7 +17,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -37,7 +37,7 @@ const userSyncListParentDepartments: AppApiRouteContribution<AppPluginApplicatio
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncListParentDepartments',
           summary: 'List the departments a source can sync into',
           description: `Every department, with the reason why the source cannot use it. ${userSyncDescription}`,

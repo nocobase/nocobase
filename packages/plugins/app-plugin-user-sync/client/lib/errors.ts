@@ -12,12 +12,14 @@ export interface UserSyncFailure {
   readonly requestId?: string;
   /** The settings the failure is about, such as `connection.baseUrl`. */
   readonly paths: readonly string[];
+  /** What the server added about the failure, such as who started another sync. */
+  readonly metadata: Readonly<Record<string, unknown>>;
 }
 
 /** What a failed request means to the administrator. Only texts of user sync itself are shown as they are. */
 export function describeError(error: unknown): UserSyncFailure {
   if (!(error instanceof ApiClientError))
-    return { key: 'errors.failed', paths: [] };
+    return { key: 'errors.failed', paths: [], metadata: {} };
   const { payload, reason, status, requestId } = error;
   const body = isGroup(payload) && isGroup(payload.error) ? payload.error : {};
   const localized = isGroup(body.localizedMessage) ? body.localizedMessage : {};
@@ -31,10 +33,13 @@ export function describeError(error: unknown): UserSyncFailure {
         ? 'errors.denied'
         : status === 400
           ? 'errors.invalid'
-          : 'errors.failed',
+          : status === 413
+            ? 'errors.tooLarge'
+            : 'errors.failed',
     reason,
     status,
     requestId,
+    metadata,
     paths:
       typeof metadata.path === 'string'
         ? [metadata.path]

@@ -36,6 +36,8 @@ export interface SourceEntry {
   readonly createdAt?: string;
   /** A new random value at every save, so that two people cannot overwrite each other. */
   readonly version?: string;
+  /** The sync confirmed last. Only a confirmation writes it, and no API takes or returns it. */
+  readonly confirmedRunId?: string;
 }
 
 export interface UserSyncConfig {
@@ -51,6 +53,7 @@ const COMMON = [
   'departments',
   'createdAt',
   'version',
+  'confirmedRunId',
 ];
 
 /** The `userSync` section. Sources are added on the settings page and take effect at once. */
@@ -83,6 +86,7 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
       'sources.*.departments.*',
       'sources.*.createdAt',
       'sources.*.version',
+      'sources.*.confirmedRunId',
     ],
     secret: ['sources.*.connection', 'sources.*.options'],
     fields: {
@@ -104,6 +108,7 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
       'sources.*.departments.departmentName': { type: 'string' },
       'sources.*.createdAt': { type: 'string' },
       'sources.*.version': { type: 'string' },
+      'sources.*.confirmedRunId': { type: 'string' },
     },
     apply: { 'sources.**': 'live' },
   });

@@ -4,6 +4,7 @@ import {
   requestText,
   sourceServiceToken,
   USER_SYNC_MANAGE,
+  userSyncCli,
   userSyncDescription,
   userSyncErrorHandler,
   userSyncSecurity,
@@ -13,7 +14,6 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
-  cliRoute,
   defineApiRoutes,
   describeRoute,
   type AppApiRouteContribution,
@@ -36,7 +36,7 @@ const userSyncTestConnection: AppApiRouteContribution<AppPluginApplication> =
         authz.middleware(),
         authz.guard(USER_SYNC_MANAGE),
         describeRoute({
-          ...cliRoute(false),
+          ...userSyncCli,
           operationId: 'userSyncTestConnection',
           summary: 'Test the connection of a sync source',
           description: `Tries settings without saving them, for at most 20 seconds. Each person may run 10 tests a minute. ${userSyncDescription}`,

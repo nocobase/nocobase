@@ -1,8 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
 import { useCallback, useMemo } from 'react';
+import { Link, useLocation } from 'react-router';
 
-import type { SourceSummary } from '../../../shared/contracts.js';
+import type { SourceSummary, WritingRun } from '../../../shared/contracts.js';
 import { DataTableColumnHeader } from '../../components/data-table/index.js';
 import { RowActions } from '../../components/row-actions.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
@@ -12,7 +13,7 @@ import {
   SourceLink,
   SourceName,
 } from './source-cells.js';
-import { connectionModeText, scopeText } from './shared.js';
+import { connectionModeText, scopeText, startBlocked } from './shared.js';
 
 /** The labels of the sortable columns, for their headers and the phone's Sort menu. */
 const SORT_LABELS: Readonly<Record<string, string>> = {
@@ -21,15 +22,15 @@ const SORT_LABELS: Readonly<Record<string, string>> = {
 };
 
 export interface SourceColumnsOptions {
-  /** The source being written now. */
-  readonly writingId: string | undefined;
+  /** The sync being written now. */
+  readonly writing: WritingRun | undefined;
   readonly storeWritable: boolean;
   readonly onDelete: (source: SourceSummary) => void;
 }
 
 /** Kept between renders: a new cell function would mount every cell again and close the open menu in it. */
 export function useSourceColumns({
-  writingId,
+  writing: writingRun,
   storeWritable,
   onDelete,
 }: SourceColumnsOptions): {
@@ -37,11 +38,14 @@ export function useSourceColumns({
   readonly columnLabel: (column: Column<SourceSummary, unknown>) => string;
 } {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  const { search } = useLocation();
   const columnLabel = useCallback(
     (column: Column<SourceSummary, unknown>) =>
       t(SORT_LABELS[column.id] ?? column.id),
     [t],
   );
+  const writingId = writingRun?.sourceId;
+  const writingName = writingRun?.sourceName;
   const columns = useMemo((): ColumnDef<SourceSummary>[] => {
     const sortable = (
       id: 'name' | 'lastRunAt',
@@ -95,10 +99,32 @@ export function useSourceColumns({
         header: () => <span className='sr-only'>{t('common.actions')}</span>,
         cell: ({ row: { original: source } }) => {
           const writing = source.id === writingId;
+          const blocked = startBlocked(
+            t,
+            source,
+            writingId === undefined || writingName === undefined
+              ? undefined
+              : { sourceId: writingId, sourceName: writingName },
+          );
           return (
             <RowActions
               label={t('sources.moreOf', { name: source.name })}
               actions={[
+                {
+                  key: 'start',
+                  label: t('sources.start'),
+                  disabled: blocked !== undefined,
+                  disabledReason: blocked,
+                  ...(blocked === undefined
+                    ? {
+                        render: (
+                          <Link
+                            to={{ pathname: `${source.id}/sync`, search }}
+                          />
+                        ),
+                      }
+                    : {}),
+                },
                 {
                   key: 'open',
                   label: t(storeWritable ? 'common.edit' : 'common.view'),
@@ -124,6 +150,6 @@ export function useSourceColumns({
         },
       },
     ];
-  }, [t, columnLabel, writingId, storeWritable, onDelete]);
+  }, [t, columnLabel, search, writingId, writingName, storeWritable, onDelete]);
   return { columns, columnLabel };
 }

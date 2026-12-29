@@ -3,9 +3,8 @@ import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { useLocation } from 'react-router';
 
-import type { RunResult, SourceSummary } from '../../../shared/contracts.js';
+import type { SourceSummary } from '../../../shared/contracts.js';
 import { RecordLink } from '../../components/record-link.js';
-import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Popover,
@@ -18,6 +17,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
+import { ResultBadge } from '../runs/badges.js';
 
 /** The link to a source's settings, keeping the list's page and sorting. */
 export function SourceLink({
@@ -113,26 +113,15 @@ export function SourceName({
   );
 }
 
-const TONES = {
-  success: 'success',
-  partial: 'warning',
-  failed: 'destructive',
-} as const satisfies Record<RunResult, string>;
-
 export function LastResult({
   source: { lastRun },
 }: {
   readonly source: SourceSummary;
 }): ReactElement {
-  const { t } = useTranslation(USER_SYNC_NAMESPACE);
-  if (!lastRun) return <span className='text-muted-foreground'>—</span>;
-  const tone = TONES[lastRun.result];
-  return tone === 'destructive' ? (
-    <StatusBadge className='bg-destructive/10 text-destructive'>
-      {t('result.failed')}
-    </StatusBadge>
+  return lastRun ? (
+    <ResultBadge result={lastRun.result} />
   ) : (
-    <StatusBadge tone={tone}>{t(`result.${lastRun.result}`)}</StatusBadge>
+    <span className='text-muted-foreground'>—</span>
   );
 }
 

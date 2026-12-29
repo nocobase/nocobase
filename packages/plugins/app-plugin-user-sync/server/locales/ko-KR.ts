@@ -33,8 +33,21 @@ const koKR: UserSyncServerResource = {
     fieldRequired: '{{label}}을(를) 입력하세요.',
     fieldInvalid: '{{label}}이(가) 올바르지 않습니다.',
     fieldUnknown: '이 소스 유형에는 "{{field}}" 설정이 없습니다.',
+    runSuperseded: '이 동기화는 더 이상 유효하지 않습니다.',
+    runSourceChanged: '소스가 변경되어 이 동기화는 더 이상 유효하지 않습니다.',
+    planOutdated: '다른 탭에서 미리보기가 업데이트되었습니다. 다시 확인하세요.',
+    runNotFound: '이 동기화가 더 이상 존재하지 않습니다.',
+    sourceUnavailable:
+      '이 소스에 문제가 있어 동기화할 수 없습니다. 설정을 확인하세요.',
+    usersOff:
+      '이 소스는 사용자를 동기화하지 않습니다. 설정에서 "사용자 동기화"를 켜세요.',
+    configBusy: '다른 설정을 저장하는 중입니다. 다시 시도하세요.',
+    choiceInvalid:
+      '더 이상 사용할 수 없는 처리 방법이 있습니다. 다시 선택하세요.',
   },
   connection: {
+    tooManyUsers:
+      '소스의 사용자가 20,000명을 초과합니다. 여러 소스로 나누세요.',
     CONFIG_INVALID:
       '소스 설정이 불완전하거나 사용할 수 없습니다. 설정을 확인하세요.',
     UNREACHABLE: '소스에 연결할 수 없습니다. 주소와 네트워크를 확인하세요.',

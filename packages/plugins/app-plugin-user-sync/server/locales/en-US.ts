@@ -34,8 +34,20 @@ const enUS = {
     fieldRequired: 'Enter {{label}}.',
     fieldInvalid: '{{label}} is not valid.',
     fieldUnknown: 'The source type has no setting "{{field}}".',
+    runSuperseded: 'This sync is no longer valid.',
+    runSourceChanged: 'The source changed, so this sync is no longer valid.',
+    planOutdated: 'The preview was updated in another tab. Review it again.',
+    runNotFound: 'This sync no longer exists.',
+    sourceUnavailable:
+      'This source has a problem and cannot be synced. Check its settings.',
+    usersOff:
+      'Users are not synced from this source. Turn on "Sync users" in its settings.',
+    configBusy: 'Other settings are being saved. Try again.',
+    choiceInvalid: 'Some choices are no longer possible. Choose again.',
   },
   connection: {
+    tooManyUsers:
+      'The source has more than 20,000 users. Split it into several sources.',
     CONFIG_INVALID:
       'The source settings are incomplete or unusable. Check them.',
     UNREACHABLE: 'Cannot reach the source. Check the address and network.',

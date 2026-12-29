@@ -1,0 +1,66 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+
+import type { RunResult } from '../../../shared/contracts.js';
+import type { ItemResult } from '../../../shared/runs.js';
+import { StatusBadge } from '../../components/status-badge.js';
+import { USER_SYNC_NAMESPACE } from '../../namespace.js';
+
+type Tone = 'success' | 'warning' | 'destructive' | 'info' | 'neutral';
+
+const RESULT_TONES = {
+  success: 'success',
+  partial: 'warning',
+  failed: 'destructive',
+} as const satisfies Record<RunResult, Tone>;
+
+const OUTCOME_TONES = {
+  create: 'success',
+  link: 'info',
+  update: 'info',
+  error: 'destructive',
+  ignore: 'neutral',
+  reminder: 'warning',
+} as const satisfies Record<ItemResult, Tone>;
+
+function ToneBadge({
+  tone,
+  children,
+}: {
+  readonly tone: Tone;
+  readonly children: string;
+}): ReactElement {
+  return tone === 'destructive' ? (
+    <StatusBadge className='bg-destructive/10 text-destructive'>
+      {children}
+    </StatusBadge>
+  ) : (
+    <StatusBadge tone={tone}>{children}</StatusBadge>
+  );
+}
+
+/** How a sync ended. */
+export function ResultBadge({
+  result,
+}: {
+  readonly result: RunResult;
+}): ReactElement {
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  return (
+    <ToneBadge tone={RESULT_TONES[result]}>{t(`result.${result}`)}</ToneBadge>
+  );
+}
+
+/** What happens, or happened, to a user. */
+export function OutcomeBadge({
+  outcome,
+}: {
+  readonly outcome: ItemResult;
+}): ReactElement {
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  return (
+    <ToneBadge tone={OUTCOME_TONES[outcome]}>
+      {t(`outcome.${outcome}`)}
+    </ToneBadge>
+  );
+}

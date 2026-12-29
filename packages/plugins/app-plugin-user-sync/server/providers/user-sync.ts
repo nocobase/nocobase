@@ -1,3 +1,7 @@
+import {
+  authenticationToken,
+  authenticatorTypesToken,
+} from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -11,7 +15,9 @@ import {
   connectDepartments,
   type DepartmentDirectory,
 } from '../sources/departments.js';
+import { SourceCatalog } from '../sources/catalog.js';
 import { createSourceService, sourceServiceToken } from '../sources/service.js';
+import { createRunService, runServiceToken } from '../sync/service.js';
 import { NAMESPACE } from '../text.js';
 import { userSyncSourceTypesToken } from '../tokens.js';
 
@@ -24,26 +30,52 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     container.singleton(userSyncSourceTypesToken, () =>
       createSourceTypeRegistry(),
     );
+    const connection = () =>
+      container.resolve(databaseManagerToken).connection();
+    const catalog = () =>
+      new SourceCatalog(
+        config,
+        container.resolve(userSyncSourceTypesToken),
+        () => container.resolve(authenticatorTypesToken),
+      );
+    const log =
+      (level: 'info' | 'warn') => (details: object, message: string) => {
+        if (container.has(loggingToken))
+          container
+            .resolve(loggingToken)
+            .getLogger('user-sync')
+            [level](details, message);
+      };
     container.singleton(sourceServiceToken, () =>
       createSourceService({
         config,
+        catalog: catalog(),
         types: container.resolve(userSyncSourceTypesToken),
-        connection: () => container.resolve(databaseManagerToken).connection(),
+        connection,
         departments: () => this.departments,
         countTest: (userId) =>
           container
             .resolve(cachingToken)
             .getCounter({ namespace: 'user-sync-connection-tests' })
             .increment(userId, 1, 60_000),
-        warn: (details, message) => {
-          if (container.has(loggingToken))
-            container
-              .resolve(loggingToken)
-              .getLogger('user-sync')
-              .warn(details, message);
-        },
+        warn: log('warn'),
       }),
     );
+    container.singleton(runServiceToken, () => {
+      const sources = container.resolve(sourceServiceToken);
+      return createRunService({
+        config,
+        catalog: catalog(),
+        connection,
+        auth: () => container.resolve(authenticationToken),
+        permissionSets: () =>
+          container.resolve(authorizationToken).permissionSets,
+        problems: sources.problems,
+        configuredIds: sources.configuredIds,
+        storeWritable: sources.storeWritable,
+        log: { info: log('info'), warn: log('warn') },
+      });
+    });
   }
 
   public override async boot(): Promise<void> {
@@ -63,5 +95,9 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
       },
     });
     this.departments = await connectDepartments(container);
+  }
+
+  public override async shutdown(): Promise<void> {
+    await this.app.container.resolve(runServiceToken).shutdown();
   }
 }

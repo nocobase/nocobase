@@ -39,8 +39,24 @@ const frFR: UserSyncServerResource = {
     fieldRequired: 'Renseignez {{label}}.',
     fieldInvalid: '{{label}} n’est pas valide.',
     fieldUnknown: 'Ce type de source n’a pas de paramètre « {{field}} ».',
+    runSuperseded: 'Cette synchronisation n’est plus valide.',
+    runSourceChanged:
+      'La source a changé, cette synchronisation n’est donc plus valide.',
+    planOutdated:
+      'L’aperçu a été mis à jour dans un autre onglet. Vérifiez-le à nouveau.',
+    runNotFound: 'Cette synchronisation n’existe plus.',
+    sourceUnavailable:
+      'Cette source présente un problème et ne peut pas être synchronisée. Vérifiez ses paramètres.',
+    usersOff:
+      'Les utilisateurs de cette source ne sont pas synchronisés. Activez « Synchroniser les utilisateurs » dans ses paramètres.',
+    configBusy:
+      'D’autres paramètres sont en cours d’enregistrement. Réessayez.',
+    choiceInvalid:
+      'Certains choix ne sont plus possibles. Choisissez à nouveau.',
   },
   connection: {
+    tooManyUsers:
+      'La source contient plus de 20 000 utilisateurs. Répartissez-la en plusieurs sources.',
     CONFIG_INVALID:
       'Les paramètres de la source sont incomplets ou inutilisables. Vérifiez-les.',
     UNREACHABLE:

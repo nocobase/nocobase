@@ -35,8 +35,21 @@ const idID: UserSyncServerResource = {
     fieldRequired: 'Isi {{label}}.',
     fieldInvalid: '{{label}} tidak valid.',
     fieldUnknown: 'Jenis sumber ini tidak memiliki pengaturan "{{field}}".',
+    runSuperseded: 'Sinkronisasi ini tidak lagi berlaku.',
+    runSourceChanged:
+      'Sumber berubah, jadi sinkronisasi ini tidak lagi berlaku.',
+    planOutdated: 'Pratinjau diperbarui di tab lain. Tinjau kembali.',
+    runNotFound: 'Sinkronisasi ini sudah tidak ada.',
+    sourceUnavailable:
+      'Sumber ini bermasalah dan tidak dapat disinkronkan. Periksa pengaturannya.',
+    usersOff:
+      'Pengguna dari sumber ini tidak disinkronkan. Aktifkan "Sinkronkan pengguna" di pengaturannya.',
+    configBusy: 'Pengaturan lain sedang disimpan. Coba lagi.',
+    choiceInvalid: 'Beberapa pilihan tidak lagi tersedia. Pilih kembali.',
   },
   connection: {
+    tooManyUsers:
+      'Sumber memiliki lebih dari 20.000 pengguna. Bagi menjadi beberapa sumber.',
     CONFIG_INVALID:
       'Pengaturan sumber tidak lengkap atau tidak dapat dipakai. Periksa kembali.',
     UNREACHABLE: 'Sumber tidak dapat dijangkau. Periksa alamat dan jaringan.',

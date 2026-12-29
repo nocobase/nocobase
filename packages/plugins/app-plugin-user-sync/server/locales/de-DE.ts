@@ -41,8 +41,24 @@ const deDE: UserSyncServerResource = {
     fieldRequired: 'Geben Sie {{label}} ein.',
     fieldInvalid: '{{label}} ist ungültig.',
     fieldUnknown: 'Der Quelltyp hat keine Einstellung „{{field}}“.',
+    runSuperseded: 'Diese Synchronisierung ist nicht mehr gültig.',
+    runSourceChanged:
+      'Die Quelle wurde geändert, daher ist diese Synchronisierung nicht mehr gültig.',
+    planOutdated:
+      'Die Vorschau wurde in einem anderen Tab aktualisiert. Prüfen Sie sie erneut.',
+    runNotFound: 'Diese Synchronisierung ist nicht mehr vorhanden.',
+    sourceUnavailable:
+      'Diese Quelle hat ein Problem und kann nicht synchronisiert werden. Überprüfen Sie ihre Einstellungen.',
+    usersOff:
+      'Aus dieser Quelle werden keine Benutzer synchronisiert. Aktivieren Sie „Benutzer synchronisieren“ in den Einstellungen.',
+    configBusy:
+      'Andere Einstellungen werden gerade gespeichert. Versuchen Sie es erneut.',
+    choiceInvalid:
+      'Einige Auswahlen sind nicht mehr möglich. Wählen Sie erneut.',
   },
   connection: {
+    tooManyUsers:
+      'Die Quelle hat mehr als 20.000 Benutzer. Teilen Sie sie in mehrere Quellen auf.',
     CONFIG_INVALID:
       'Die Quelleinstellungen sind unvollständig oder unbrauchbar. Überprüfen Sie sie.',
     UNREACHABLE:

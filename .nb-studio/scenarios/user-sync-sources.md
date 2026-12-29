@@ -51,7 +51,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.problems",
     "title": "Something a source depends on is gone",
-    "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the parent department was deleted, or the department plugin is not enabled. The warning is gone once it is back. An authenticator that is only turned off is no problem."
+    "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and the menu says why. The warning is gone once it is back. An authenticator that is only turned off is no problem."
   },
   {
     "key": "user-sync-sources.authenticator-reference",
