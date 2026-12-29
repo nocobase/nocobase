@@ -15,6 +15,7 @@ import type {
   AdapterEvent,
   AdapterSession,
 } from '../../src/agent/adapters/types.ts';
+import { detectTools } from '../../src/core/tool-capabilities.ts';
 import { calls, replay, setScript, setSupportedModels } from './fake-sdk.ts';
 import { SESSION_ID, assistant, init, result, toolResult } from './messages.ts';
 
@@ -306,6 +307,50 @@ describe('detect and executable', () => {
       path: path.join(dir, 'claude'),
       version: '9.0.0',
     });
+  });
+
+  // What Claude Code itself answers a root user without a prompt, in the mode runs use.
+  it.each([
+    {
+      name: 'refused',
+      root: true,
+      stderr:
+        '--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons',
+      ready: false,
+    },
+    {
+      name: 'allowed in a sandbox',
+      root: true,
+      stderr:
+        'Error: Input must be provided either through stdin or as a prompt argument when using --print',
+      ready: true,
+    },
+    { name: 'not asked for a regular user', root: false, ready: true },
+  ])('reports root as Claude Code treats it: $name', async (scenario) => {
+    const probes: string[][] = [];
+    const adapter = new ClaudeAdapter({
+      searchPath: dir,
+      isRoot: () => scenario.root,
+      exec: async (_file, args) => {
+        if (args[0] === '--version')
+          return { code: 0, stdout: '9.0.0 (Claude Code)\n' };
+        if (args[0] === 'auth') return { code: 0, stdout: '{"loggedIn":true}' };
+        probes.push(args);
+        return { code: 1, stdout: '', stderr: scenario.stderr };
+      },
+    });
+    const [tool] = await detectTools(new Map([['claude', adapter]]));
+    expect(tool).toMatchObject(
+      scenario.ready
+        ? { authenticated: true, status: 'ready' }
+        : { authenticated: false, status: 'failed', statusReason: 'rootUser' },
+    );
+    expect(Boolean(tool.statusDetail)).toBe(!scenario.ready);
+    expect(probes).toEqual(
+      scenario.root
+        ? [['--print', '--permission-mode', 'bypassPermissions']]
+        : [],
+    );
   });
 
   it('skips relative PATH entries', async () => {

@@ -174,7 +174,8 @@ export interface ToolCapabilities {
  * detection ran out of time (`timeout`), it started but the handshake or first session failed for another reason
  * (`startFailed`), it is simply not signed in (`notLoggedIn`), or its handshake succeeds whether or not it is signed
  * in, so sign-in could not be confirmed one way or the other (`signInUnconfirmed`; reported as detection failure,
- * never as confirmed missing setup or as `ready` from a handshake alone). Added within version 13: absent from a runner that
+ * never as confirmed missing setup or as `ready` from a handshake alone), or the tool refuses to work for the root user
+ * the runner runs as (`rootUser`). Added within version 13: absent from a runner that
  * predates it, or when the runner has nothing more specific to say than `status` itself.
  */
 export type ToolStatusReason =
@@ -184,7 +185,8 @@ export type ToolStatusReason =
   | 'otherProgram'
   | 'timeout'
   | 'startFailed'
-  | 'signInUnconfirmed';
+  | 'signInUnconfirmed'
+  | 'rootUser';
 
 export const TOOL_STATUS_REASONS: readonly ToolStatusReason[] = [
   'notLoggedIn',
@@ -194,6 +196,7 @@ export const TOOL_STATUS_REASONS: readonly ToolStatusReason[] = [
   'timeout',
   'startFailed',
   'signInUnconfirmed',
+  'rootUser',
 ];
 
 export const ToolStatusReasonSchema: z.ZodType<ToolStatusReason> = z.enum([
@@ -204,6 +207,7 @@ export const ToolStatusReasonSchema: z.ZodType<ToolStatusReason> = z.enum([
   'timeout',
   'startFailed',
   'signInUnconfirmed',
+  'rootUser',
 ]);
 
 /** How much of a tool's own words about its status the runner keeps, redacted and cut to this length. */

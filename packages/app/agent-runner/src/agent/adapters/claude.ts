@@ -37,7 +37,7 @@ import type {
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 
-import { classifyClaudeFailure } from './classify.ts';
+import { classifyClaudeFailure, refusedForRoot } from './classify.ts';
 import { ClaudeRunUsage } from './claude-usage.ts';
 import { claudeQuota } from './quota.ts';
 import { detectExec } from './detect-exec.ts';
@@ -67,6 +67,8 @@ import type {
  */
 export const DEFAULT_MIN_CLAUDE_VERSION = '2.1.200';
 
+const ROOT_REFUSAL_DETAIL =
+  'Claude Code refuses to run as root. Run the Runner as a regular user, or, only when this machine is an isolated sandbox, set IS_SANDBOX=1 for the Runner and pass it with --pass-env IS_SANDBOX. Then restart the Runner.';
 const EFFORTS = new Set(TOOL_EFFORTS.claude);
 const RESUMED_COST_STATE_VERSION = '2.1.277';
 const STOP_GRACE_MS = 5000;
@@ -75,6 +77,7 @@ const STDERR_KEEP_LINES = 40;
 export interface ExecResult {
   code: number;
   stdout: string;
+  stderr?: string;
 }
 
 export type ExecFn = (
@@ -91,6 +94,8 @@ export interface ClaudeAdapterOptions {
   env?: Record<string, string>;
   /** Runs a command for detection; replaceable in tests. */
   exec?: ExecFn;
+  /** Whether the runner's user is root; replaceable in tests. */
+  isRoot?: () => boolean;
   /**
    * Let Claude Code make its nonessential network requests (telemetry, update checks, error reports). Off by default:
    * one of them blocks its start by one to two seconds every turn. The runner's owner turns it on with
@@ -245,6 +250,7 @@ export class ClaudeAdapter implements AgentAdapter {
     this.options = {
       minVersion: options.minVersion ?? DEFAULT_MIN_CLAUDE_VERSION,
       exec: options.exec ?? detectExec(options.env),
+      isRoot: options.isRoot ?? (() => process.getuid?.() === 0),
       searchPath: options.searchPath ?? (options.env ?? process.env).PATH ?? '',
     };
   }
@@ -357,7 +363,7 @@ export class ClaudeAdapter implements AgentAdapter {
     detection: ToolDetection;
     executable: ResolvedExecutable | undefined;
   }> {
-    const { exec, minVersion } = this.options;
+    const { exec, isRoot, minVersion } = this.options;
     const found = await this.program();
     if (!found)
       return {
@@ -378,6 +384,19 @@ export class ClaudeAdapter implements AgentAdapter {
     // Too old (or not answering `--version`): reported with what was found, but not installed for the runner.
     const usable =
       version !== undefined && compareVersions(version, minVersion) >= 0;
+    if (usable && isRoot() && (await this.refusesRoot(found, signal)))
+      return {
+        detection: {
+          installed: true,
+          version,
+          path: found,
+          authenticated: false,
+          status: 'failed',
+          statusReason: 'rootUser',
+          statusDetail: ROOT_REFUSAL_DETAIL,
+        },
+        executable: { path: found, version },
+      };
     return {
       detection: {
         installed: usable,
@@ -387,6 +406,26 @@ export class ClaudeAdapter implements AgentAdapter {
       },
       executable: usable ? { path: found, version } : undefined,
     };
+  }
+
+  /**
+   * Whether Claude Code refuses root here. It allows root inside a sandbox it recognizes, by rules of its own that its
+   * settings can change too, so it is asked instead of guessed: started in the mode a run uses and without a prompt, it
+   * either names root or stops for want of input, before it contacts a model.
+   */
+  private async refusesRoot(
+    file: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const probe = await this.options.exec(
+      file,
+      ['--print', '--permission-mode', 'bypassPermissions'],
+      { signal },
+    );
+    return (
+      probe.code !== 0 &&
+      refusedForRoot(`${probe.stdout}\n${probe.stderr ?? ''}`)
+    );
   }
 
   start(session: AdapterSession): AdapterHandle {
