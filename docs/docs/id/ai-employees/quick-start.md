@@ -76,7 +76,6 @@ Anda hanya perlu:
 | **Lexi** | Asisten Terjemahan | Terjemahan multi-bahasa, bantuan komunikasi |
 | **Vera** | Analis Riset | Pencarian web, ringkasan informasi, riset mendalam |
 | **Ellis** | Spesialis Email | Penulisan email, pembuatan ringkasan, saran balasan |
-| **Orin** | Spesialis Pemodelan Data | Membantu merancang struktur tabel data, saran Field |
 | **Nathan** | Engineer Frontend | Membantu menulis snippet kode frontend, penyesuaian style |
 | **Dara** | Spesialis Visualisasi Data | Mengonfigurasi grafik |
 
@@ -84,6 +83,5 @@ Anda hanya perlu:
 
 Sebagian Karyawan AI bawaan memiliki skenario kerja eksklusif:
 
-- Orin: Halaman pemodelan data.
 - Dara: Block konfigurasi grafik.
 - Nathan: Code editor seperti JS Block.

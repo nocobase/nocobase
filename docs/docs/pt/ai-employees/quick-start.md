@@ -71,13 +71,11 @@ Você só precisa:
 | **Lexi** | Assistente de Tradução | Tradução multilíngue, auxílio na comunicação |
 | **Vera** | Analista de Pesquisa | Busca na web, agregação de informações, pesquisa aprofundada |
 | **Dara** | Especialista em Visualização de Dados | Configuração de gráficos, geração de relatórios visuais |
-| **Orin** | Especialista em Modelagem de Dados | Auxílio no design da estrutura de coleções, sugestões de campos |
 | **Nathan** | Engenheiro Frontend | Auxílio na escrita de trechos de código frontend, ajustes de estilo |
 
 **Observações**
 
 Alguns Funcionários de IA integrados não aparecem na lista do canto inferior direito porque possuem cenários de uso exclusivos:
 
-- Orin: páginas de modelagem de dados.
 - Dara: blocos de configuração de gráficos.
 - Nathan: JS Block e editores de código similares.

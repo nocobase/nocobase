@@ -35,5 +35,4 @@ Halaman Skills dibagi menjadi dua kategori:
 
 | Nama Skills | Deskripsi Fungsi | Karyawan |
 | ----------- | ---------------- | -------- |
-| Data modeling | Skills pemodelan data, memahami dan membangun model data bisnis | Orin |
 | Frontend developer | Menulis dan menguji kode JS Block frontend | Nathan |

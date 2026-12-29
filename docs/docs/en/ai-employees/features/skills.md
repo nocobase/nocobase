@@ -35,5 +35,4 @@ The Skills page is divided into two categories:
 
 | Skill Name | Description | Employee |
 | --- | --- | --- |
-| Data modeling | Data modeling skill for understanding and building business data models | Orin |
 | Frontend developer | Writing and testing JS code for frontend blocks | Nathan |

@@ -315,13 +315,6 @@
   "ai.tools.getCollectionNames.about": "获取所有数据表的名称与标题映射",
   "ai.tools.getCollectionMetadata.title": "获取数据表元数据",
   "ai.tools.getCollectionMetadata.about": "获取指定数据表及其字段的元数据",
-  "ai.tools.defineCollections.title": "定义数据表",
-  "ai.tools.defineCollections.about": "创建或编辑数据表",
-  "ai.tools.defineCollections.fields.id": "ID",
-  "ai.tools.defineCollections.fields.createdAt": "创建时间",
-  "ai.tools.defineCollections.fields.updatedAt": "最后更新时间",
-  "ai.tools.intentRouter.title": "意图路由器",
-  "ai.tools.intentRouter.about": "将意图路由到适当的工作流",
   "ai.tools.searchFieldMetadata.title": "搜索字段元数据",
   "ai.tools.searchFieldMetadata.about": "通过关键词搜索数据模型字段（优先英文）。返回搜索结果或建议的查询。",
   "ai.tools.dataSourceQuery.title": "获取数据记录",
@@ -339,8 +332,6 @@
   "ai.tools.dataQuery.args.limit": "查询记录的最大数量",
   "ai.skills.dataQuery.title": "数据查询",
   "ai.skills.dataQuery.about": "使用工具查看元数据、查询记录并对指定数据源执行聚合分析",
-  "ai.skills.dataModeling.title": "数据建模",
-  "ai.skills.dataModeling.about": "帮助将业务场景转换为带有表声明和关系图的规范化数据库模式。",
   "ai.skills.dataMetadata.title": "获取数据模型元信息",
   "ai.skills.dataMetadata.about": "帮助获取数据模型元数据（如数据库表定义，RESTful API 定义），如数据表定义，字段元数据"
 }

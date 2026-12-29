@@ -35,5 +35,4 @@ Die Skills-Seite ist in zwei Kategorien unterteilt:
 
 | Skill-Name         | Funktionsbeschreibung                                       | Zugehöriger Mitarbeiter |
 | ------------------ | ----------------------------------------------------------- | ----------------------- |
-| Data modeling      | Datenmodellierungs-Skill, Verständnis und Aufbau von Geschäftsdatenmodellen | Orin                    |
 | Frontend developer | Schreibt und testet JS-Code für Frontend-Blöcke             | Nathan                  |

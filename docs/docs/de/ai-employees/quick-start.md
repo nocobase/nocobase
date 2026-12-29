@@ -71,13 +71,11 @@ Sie müssen lediglich:
 | **Lexi** | Übersetzungsassistent | Mehrsprachige Übersetzung, Kommunikationshilfe |
 | **Vera** | Recherche-Analyst | Websuche, Informationsaggregation, Tiefenrecherche |
 | **Dara** | Datenvisualisierungsexperte | Diagrammkonfiguration, Erstellung visueller Berichte |
-| **Orin** | Datenmodellierungsexperte | Unterstützung beim Entwurf von Sammlungsstrukturen, Feldvorschläge |
 | **Nathan** | Frontend-Entwickler | Unterstützung beim Schreiben von Frontend-Code-Snippets, Stilanpassungen |
 
 **Anmerkungen**
 
 Einige integrierte AI-Mitarbeiter erscheinen nicht in der Liste unten rechts, da sie über exklusive Einsatzszenarien verfügen:
 
-- Orin: Datenmodellierungsseite.
 - Dara: Diagrammkonfigurations-Blöcke.
 - Nathan: JS-Block und ähnliche Code-Editoren.

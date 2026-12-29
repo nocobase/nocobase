@@ -190,7 +190,7 @@ const makeModel = (
     renderConfigureItems: mocks.renderConfigureItems,
     mapSubModels: (subKey: string, callback: (model: FlowModel, index: number) => React.ReactNode) =>
       subKey === 'items' ? items.map((item, index) => callback(item, index)) : [],
-  } as AIChatBoxBlockModel;
+  } as unknown as AIChatBoxBlockModel;
 };
 
 const makeCoreModel = () => {
@@ -339,7 +339,7 @@ describe('AIChatBoxView mounted registry', () => {
 
   it('ignores non-report tools and still auto-opens a newly completed report', () => {
     const { chatToolModel } = mocks.runtime;
-    chatToolModel.setActiveTool({ ...salesReport.toolCall, name: 'defineCollections', id: 'model-1' });
+    chatToolModel.setActiveTool({ ...salesReport.toolCall, name: 'chartGenerator', id: 'chart-1' });
     chatToolModel.setOpenToolModal(true);
     renderAIChatBoxView(makeModel());
     expect(screen.queryByRole('dialog')).toBeNull();
