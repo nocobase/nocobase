@@ -213,6 +213,93 @@ test('rejects a private package unless private packages are skipped', async (t) 
   );
 });
 
+const syncExample = '@nocobase/app-plugin-user-sync-example';
+const syncExampleDirectory = 'examples/app-plugin-user-sync-example';
+
+test('accepts the unpublished example without listing it as publishable', async (t) => {
+  const testRepo = await createTestRepo(t);
+  await createPackage(testRepo, 'libs/alpha', '@nocobase/alpha');
+  await createPackage(testRepo, syncExampleDirectory, syncExample, {
+    manifest: { private: true },
+  });
+
+  const packages = await discoverPackages(testRepo);
+  assert.deepEqual(
+    packages.map(({ manifest }) => manifest.name),
+    ['@nocobase/alpha'],
+  );
+  // CI names every package a change affects, this one included.
+  assert.deepEqual(
+    selectPackagesToPack(packages, `${syncExample},@nocobase/alpha`),
+    packages,
+  );
+  assert.deepEqual(selectPackagesToPack(packages, syncExample), []);
+});
+
+test('checks the unpublished example against every other rule', async (t) => {
+  for (const [options, error] of [
+    [{ files: ['dist', 'server'] }, /must not publish the "server"/u],
+    [{ manifest: { publishConfig: {} } }, /publishConfig\.access/u],
+    [{ changelog: false }, /must include CHANGELOG\.md/u],
+  ]) {
+    const testRepo = await createTestRepo(t);
+    await createPackage(testRepo, syncExampleDirectory, syncExample, {
+      ...options,
+      manifest: { private: true, ...options.manifest },
+    });
+    await assert.rejects(discoverPackages(testRepo), error);
+  }
+});
+
+test('publishes the example like any other package once it is not private', async (t) => {
+  const testRepo = await createTestRepo(t);
+  await createPackage(testRepo, syncExampleDirectory, syncExample);
+  assert.deepEqual(
+    (await discoverPackages(testRepo)).map(({ manifest }) => manifest.name),
+    [syncExample],
+  );
+
+  const invalidRepo = await createTestRepo(t);
+  await createPackage(invalidRepo, syncExampleDirectory, syncExample, {
+    manifest: { publishConfig: {} },
+  });
+  await assert.rejects(
+    discoverPackages(invalidRepo),
+    /publishConfig\.access must be "public"/u,
+  );
+});
+
+test('rejects every other private package, whatever its name or directory', async (t) => {
+  for (const [directory, name] of [
+    ['plugins/app-plugin-user-sync-example', syncExample],
+    [syncExampleDirectory, '@nocobase/renamed-example'],
+    ['examples/app-plugin-other-example', '@nocobase/app-plugin-other-example'],
+    ['libs/alpha', '@nocobase/alpha'],
+  ]) {
+    const testRepo = await createTestRepo(t);
+    await createPackage(testRepo, directory, name, {
+      manifest: { private: true },
+    });
+    await assert.rejects(discoverPackages(testRepo), /must not be private/u);
+  }
+});
+
+test('keeps the user sync example private and out of the publishable packages', async () => {
+  const manifest = JSON.parse(
+    await readFile(
+      path.join(repoRoot, 'packages', syncExampleDirectory, 'package.json'),
+      'utf8',
+    ),
+  );
+  assert.equal(manifest.name, syncExample);
+  assert.equal(manifest.private, true);
+  const names = (await discoverPackages(repoRoot)).map(
+    (packageInfo) => packageInfo.manifest.name,
+  );
+  assert.ok(!names.includes(syncExample));
+  assert.ok(names.includes('@nocobase/app-plugin-user-sync'));
+});
+
 test('requires every discovered package to have a changelog', async (t) => {
   const repoRoot = await createTestRepo(t);
   await createPackage(repoRoot, 'libs/missing-changelog', '@nocobase/missing', {
@@ -391,7 +478,12 @@ async function createPackage(
   repoRoot,
   relativeDirectory,
   packageName,
-  { changelog = true, changelogContents, files = ['dist'] } = {},
+  {
+    changelog = true,
+    changelogContents,
+    files = ['dist'],
+    manifest: extra = {},
+  } = {},
 ) {
   const directory = path.join(repoRoot, 'packages', relativeDirectory);
   await mkdir(directory, { recursive: true });
@@ -403,6 +495,7 @@ async function createPackage(
         name: packageName,
         publishConfig: { access: 'public' },
         version: '0.0.1',
+        ...extra,
       },
       null,
       2,

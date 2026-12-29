@@ -46,6 +46,7 @@
     "dist"
   ],
   "publishConfig": {
+    "access": "public",
     "exports": {
       "./server": {
         "types": "./dist/server/index.d.ts",
