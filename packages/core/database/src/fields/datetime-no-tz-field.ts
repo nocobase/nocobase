@@ -10,9 +10,27 @@
 import { BaseColumnFieldOptions, Field } from './field';
 import { DataTypes } from 'sequelize';
 import moment from 'moment';
+import { MariadbDialect } from '../dialects/mariadb-dialect';
 
 class DatetimeNoTzTypeMySQL extends DataTypes.ABSTRACT {
   key = 'DATETIME';
+}
+
+class DatetimeNoTzTypeMariaDB extends DatetimeNoTzTypeMySQL {
+  // Connector 3 encodes bound Date values in the process time zone.
+  bindParam = (value: unknown, options: { timezone: string; bindParam: (value: unknown) => string }) => {
+    if (!(value instanceof Date)) {
+      return options.bindParam(value);
+    }
+    if (options.timezone.includes('/')) {
+      // For named zones, Sequelize fixes each session's offset at connect time.
+      // The connection is selected after binding, so apply its offset in SQL.
+      const utc = options.bindParam(moment.utc(value).format('YYYY-MM-DD HH:mm:ss'));
+      return `ADDTIME(${utc}, @@session.time_zone)`;
+    }
+    const offset = MariadbDialect.sessionOffset(options.timezone);
+    return options.bindParam(moment(value).utcOffset(offset).format('YYYY-MM-DD HH:mm:ss'));
+  };
 }
 
 class DatetimeNoTzTypePostgres extends DataTypes.ABSTRACT {
@@ -23,6 +41,10 @@ export class DatetimeNoTzField extends Field {
   get dataType() {
     if (this.database.inDialect('postgres')) {
       return DatetimeNoTzTypePostgres;
+    }
+
+    if (this.database.dialect instanceof MariadbDialect && this.database.dialect.usesLocalDates) {
+      return DatetimeNoTzTypeMariaDB;
     }
 
     if (this.database.isMySQLCompatibleDialect()) {

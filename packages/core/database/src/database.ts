@@ -37,6 +37,7 @@ import { CollectionFactory } from './collection-factory';
 import { ImporterReader, ImportFileExtension } from './collection-importer';
 import DatabaseUtils from './database-utils';
 import { BaseDialect } from './dialects/base-dialect';
+import { MariadbDialect } from './dialects/mariadb-dialect';
 import ReferencesMap from './features/references-map';
 import { referentialIntegrityCheck } from './features/referential-integrity-check';
 import { ArrayFieldRepository } from './field-repository/array-field-repository';
@@ -265,6 +266,8 @@ export class Database extends EventEmitter implements AsyncEmitter {
 
     if (options.dialect === 'mysql') {
       this.wrapSequelizeRunForMySQL();
+    } else if (this.dialect instanceof MariadbDialect) {
+      this.dialect.configureSequelize(this.sequelize, sequelizeOptions.timezone);
     }
 
     this.queryInterface = buildQueryInterface(this);
