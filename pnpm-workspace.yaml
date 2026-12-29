@@ -184,8 +184,8 @@ overrides:
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
   # GHSA-c8x8-7fp4-3x9w; remove when Tiptap / ProseMirror requires prosemirror-view >= 1.42.3.
   'prosemirror-view@>=1.0.0 <1.42.3': ^1.42.3
-  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.37.
-  'systeminformation@>=5.0.0 <5.33.37': 5.33.37
+  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q, GHSA-cgx9-p34r-75qf, GHSA-pvj6-666g-vrj8, GHSA-vjgw-gvh6-7w9h; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.44.
+  'systeminformation@>=5.0.0 <5.33.44': 5.33.44
   # Keep transitive Zod 4 consumers patched including the MCP SDK.
   'zod@^4.0.0': 'catalog:'
   # Ollama declares a provider-utils range; constrain workspace builds to the same release set.
@@ -241,3 +241,4 @@ minimumReleaseAgeExclude:
   - '@better-auth/telemetry@1.7.21'
   - better-auth@1.7.21
   - nodemailer@11.4.1
+  - systeminformation@5.33.44
