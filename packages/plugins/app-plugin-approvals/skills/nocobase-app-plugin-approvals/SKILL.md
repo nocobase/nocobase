@@ -8,7 +8,7 @@ metadata:
 
 # NocoBase Approvals (Community Edition)
 
-This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions env set`).
+This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `list`, `versions list`, `import`, `enable`, `disable`).
 
 ## Package layout
 
@@ -35,7 +35,7 @@ When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Poin
 - Use installed selection types. Run `approvals check` and resolve any unsupported type at the reported path.
 - Pro-only config keys: `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
 
-If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and online CLI sync (`pull` / `push` / `status` / `diff` / `simulate`).
+If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and online CLI sync (`sync pull` / `sync push` / `sync status` / `diff` / `simulate`).
 
 ## Approval center
 
@@ -43,7 +43,7 @@ People start and handle approvals at `/approvals`, which shows a list beside the
 
 ## Local CLI workflow
 
-Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
+Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build`, `verify`, `list`, `versions list`, `import`, `enable` and `disable` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
 
 In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
@@ -52,8 +52,8 @@ Review changes and assignees before publishing. With `approvalFlows.flows/view` 
 1. Default preinstalls `@nocobase/app-plugin-approvals` without enabling it. Install it if missing. Run `pnpm nocobase plugin register approvals`. Confirm server, client and CLI registration in their respective `plugins.ts` files.
 2. The same command declares the Community section in `server/config/approvals.ts` and `server/config/index.ts`; run it again when an application registered the plugin without the section. For Pro follow `nocobase-app-plugin-approvals-pro` instead. Run `pnpm nocobase config check`.
 3. Inspect roles with the application’s role settings. Create `approvals/<key>/`. Run `pnpm nocobase approvals check approvals/<key> --offline --json` and `pnpm nocobase approvals test approvals/<key> --json`. Resolve errors and explain warnings.
-4. With startup imports enabled, start or restart `pnpm dev`. Inspect import diagnostics. In the authenticated application CLI run `approvals versions list <key> --json`. Match the delivery, read its `no`, revision and current flag, and check `result.meta.enabled` separately. For personnel changes follow [the repository workflow](references/repository.md).
-5. Report the key, candidate number, route, people, checks and outstanding work. Ask a human manager to review the candidate in System settings → Approvals, select **Use this version** if needed and enable submissions in the designer. Leave the switch untouched.
+4. Run `pnpm nocobase approvals import <dir> --dry-run` and confirm the development import. Check `approvals versions list <key> --json` and review `approvals enable <key> [versionNo] --dry-run`. Confirm to open local submissions. See [local development](references/repository.md) for automation and revision checks.
+5. Report the key, candidate number, route, people, checks and outstanding work. For deployment, ask a human manager to review the candidate in System settings → Approvals, select **Use this version** if needed and enable submissions in the designer. Leave the switch untouched.
 
 ## Recipes
 

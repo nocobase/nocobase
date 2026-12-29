@@ -160,7 +160,13 @@ export default class ApprovalFlowsTest extends AppCommand {
     if (failed > 0)
       throw new CommandError(
         `${failed} failed or errored test case(s) or test file error(s).`,
-        { code: 'APPROVAL_TESTS_FAILED', details: result },
+        {
+          code: 'APPROVAL_TESTS_FAILED',
+          details: result,
+          suggestions: [
+            'Fix failing cases and rerun pnpm nocobase approvals test.',
+          ],
+        },
       );
     return result;
   }

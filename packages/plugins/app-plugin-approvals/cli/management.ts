@@ -162,14 +162,29 @@ async function context(container: Container, id: string | undefined) {
   };
 }
 
-function summary(plan: Result) {
+function summary(plan: Result, indent = ''): string {
   return Object.entries(plan)
-    .map(
-      ([name, value]) =>
-        name +
-        ' ' +
-        (typeof value === 'object' ? JSON.stringify(value) : String(value)),
-    )
+    .map(([name, value]) => {
+      const label =
+        indent + name.replace(/[A-Z]/g, (letter) => ' ' + letter.toLowerCase());
+      if (Array.isArray(value))
+        return (
+          label +
+          '  ' +
+          (value.length
+            ? value
+                .map((item) =>
+                  typeof item === 'object'
+                    ? '\n' + summary(item, indent + '  ')
+                    : String(item),
+                )
+                .join(', ')
+            : 'none')
+        );
+      if (value && typeof value === 'object')
+        return label + '\n' + summary(value as Result, indent + '  ');
+      return label + '  ' + String(value);
+    })
     .join('\n');
 }
 
@@ -256,7 +271,7 @@ export class Import extends Write {
           ? container.resolve(approvalsConfigToken).dir
           : path.resolve(args.dir),
       );
-      const plan = { directories };
+      const plan = { directories, actor: flags.actor ?? null };
       if (!directories.length) return { ...this.noop(plan), approvals: [] };
       if (!(await this.confirm(plan, flags, ['import', ...this.argv])))
         return { plan };
@@ -338,6 +353,7 @@ abstract class Toggle extends Write {
       const base = {
         key,
         previousVersion: current.no,
+        actor: flags.actor ?? null,
         enabledBefore: flow.enabled,
         enabledAfter: enable,
       };
@@ -358,6 +374,12 @@ abstract class Toggle extends Write {
           return this.noop(base);
         const { revision, missing, dataAccess, latestTest } =
           await management.versionDetail(key, no);
+        if (flags.revision !== undefined && flags.revision !== revision)
+          throw new CommandError('The selected version changed.', {
+            code: 'DRAFT_CHANGED',
+            details: { key, revision },
+            suggestions: [prefix + ' versions list ' + key],
+          });
         const plan = {
           ...base,
           targetVersion: no,
@@ -392,11 +414,20 @@ abstract class Toggle extends Write {
       if (flow.enabled === enable) {
         const next =
           enable && latest > current.no
-            ? prefix + ' enable ' + key + ' ' + latest + ' (or --latest)'
+            ? prefix + ' enable ' + key + ' ' + latest
             : undefined;
-        if (next) this.log('To switch versions: ' + next);
+        if (next) this.log('To switch versions: ' + next + ' (or --latest)');
         return { ...this.noop(plan), next };
       }
+      if (
+        flags.revision !== undefined &&
+        flags.revision !== flow.settingsRevision
+      )
+        throw new CommandError('Approval settings changed.', {
+          code: 'SETTINGS_CHANGED',
+          details: { key, revision: flow.settingsRevision },
+          suggestions: [prefix + ' versions list ' + key],
+        });
       if (!(await this.confirm(plan, flags, args))) return { plan };
       const settings = await management.patchSettings(actor, key, {
         revision: flags.revision ?? flow.settingsRevision,

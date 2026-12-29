@@ -85,12 +85,6 @@ export default class ApprovalFlowsCheck extends AppCommand {
     const { findApprovalDirectories, readApprovalPackage } =
       await import('../server/definitions/directory.js');
 
-    if (flags.offline && args.dir === undefined)
-      throw new CommandError('--offline needs the directory to check.', {
-        code: 'INVALID_USAGE',
-        exit: 2,
-      });
-
     const { approvalExtensions } = await import('./extensions.ts');
     const extensions = flags.offline
       ? await approvalExtensions(this.rootDir)
@@ -146,7 +140,9 @@ export default class ApprovalFlowsCheck extends AppCommand {
     const offline = async () => {
       const defaultLocale = await appDefaultLocale(this.rootDir);
       return check(
-        path.resolve(args.dir!),
+        args.dir === undefined
+          ? path.join(this.rootDir, 'approvals')
+          : path.resolve(args.dir),
         pageExtension?.checkPages
           ? (pkg) => pageExtension.checkPages!(pkg, this.rootDir)
           : undefined,
