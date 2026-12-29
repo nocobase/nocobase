@@ -7,7 +7,10 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { describe, expect, it } from 'vitest';
+import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
+import { renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { CONTEXT_TYPE } from '../../../common/constants';
 import { CustomActionTrigger } from '../CustomActionTrigger';
 import { CustomActionTriggerConfig, CustomActionTriggerPresetConfig } from '../CustomActionTriggerConfig';
@@ -39,6 +42,37 @@ describe('CustomActionTrigger', () => {
     expect(trigger.validate({ type: CONTEXT_TYPE.SINGLE_RECORD, collection: 'posts' })).toBe(true);
     expect(trigger.validate({ type: CONTEXT_TYPE.MULTIPLE_RECORDS })).toBe(false);
     expect(trigger.validate({ type: CONTEXT_TYPE.MULTIPLE_RECORDS, collection: 'posts' })).toBe(true);
+  });
+
+  it('only translates explicit templates in user and trigger data fields', () => {
+    const engine = new FlowEngine();
+    const t = vi.fn((key: string) => `translated: ${key}`);
+    engine.context.defineProperty('i18n', { value: { t } });
+    const collectionManager = {
+      getCollection: (name: string) => ({
+        getFields: () => [
+          { name: name === 'users' ? 'mainDepartmentId' : 'orderId', type: 'bigInt', interface: 'integer' },
+          { name: 'title', type: 'string', interface: 'input', uiSchema: { title: '{{t("Title")}}' } },
+        ],
+      }),
+    };
+    engine.context.defineProperty('dataSourceManager', { value: { getDataSource: () => ({ collectionManager }) } });
+    const trigger = new CustomActionTrigger();
+    const { result } = renderHook(
+      () => trigger.useVariables({ type: CONTEXT_TYPE.SINGLE_RECORD, collection: 'orders' }),
+      { wrapper: (props) => createElement(FlowEngineProvider, { ...props, engine }) },
+    );
+
+    for (const [value, field] of [
+      ['user', 'mainDepartmentId'],
+      ['data', 'orderId'],
+    ]) {
+      const option = result.current.find((item) => item.value === value);
+      if (!option) throw new Error(`Missing variable: ${value}`);
+      option.loadChildren(option);
+      expect(option.children).toMatchObject([{ label: field }, { label: 'translated: Title' }]);
+      expect(t.mock.calls.map(([key]) => key)).not.toContain(field);
+    }
   });
 
   it('creates trigger data model menu items from parsed data source collection names', () => {

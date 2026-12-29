@@ -21,7 +21,7 @@ import {
 import { Alert, Form, Input, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CONTEXT_TYPE } from '../../common/constants';
-import { useT } from '../locale';
+import { translateConfigLabel, useT } from '../locale';
 
 type RecordValue = Record<string, unknown>;
 type WorkflowField = {
@@ -188,7 +188,7 @@ function SearchableRemoteSelect<TRecord extends Record<string, unknown>, TValue 
         let label: React.ReactNode;
 
         if (typeof rawLabel === 'string') {
-          label = t(rawLabel);
+          label = resource === 'roles' ? translateConfigLabel(rawLabel, t) : rawLabel;
         } else if (typeof rawLabel === 'number') {
           label = rawLabel;
         } else {
@@ -271,9 +271,7 @@ function TriggerCollectionRecordMultiSelect({
           getLabelValue(item as RecordValue, labelKey) ?? getPrimaryValue(item as RecordValue, filterTargetKey);
         let label: React.ReactNode;
 
-        if (typeof rawLabel === 'string') {
-          label = t(rawLabel);
-        } else if (typeof rawLabel === 'number') {
+        if (typeof rawLabel === 'string' || typeof rawLabel === 'number') {
           label = rawLabel;
         } else {
           label = t('Untitled');

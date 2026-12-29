@@ -17,6 +17,8 @@ import { CustomActionTriggerConfig, CustomActionTriggerPresetConfig } from '../C
 
 function renderForm(preset = false) {
   const engine = new FlowEngine();
+  const t = vi.fn((key: string, options?: { ns?: string }) => (options?.ns === 'client' ? `client:${key}` : key));
+  engine.context.defineProperty('i18n', { value: { t } });
   const list = vi.fn().mockResolvedValue({
     data: {
       data: [
@@ -43,16 +45,12 @@ function renderForm(preset = false) {
       });
     });
   }
-  return { resource, list, onValuesChange, form };
+  return { resource, list, onValuesChange, form, t };
 }
 
 vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
   AppendsSelect: () => <div data-testid="appends-select" />,
   CollectionCascader: () => <div data-testid="collection-cascader" />,
-}));
-
-vi.mock('../../locale', () => ({
-  useT: () => (key: string, options?: { ns?: string }) => (options?.ns ? `${options.ns}:${key}` : key),
 }));
 
 describe('CustomActionTriggerConfig', () => {
@@ -88,9 +86,10 @@ describe('CustomActionTriggerConfig', () => {
   });
 
   it('stores role names when creating a global trigger', async () => {
-    const { resource, list, onValuesChange } = renderForm(true);
+    const { resource, list, onValuesChange, t } = renderForm(true);
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Allowed roles' }));
     fireEvent.click(await screen.findByText('Reviewer'));
+    expect(t.mock.calls.map(([key]) => key)).not.toContain('Reviewer');
     expect(resource).toHaveBeenCalledWith('roles');
     expect(list).toHaveBeenCalledWith({ fields: ['name', 'title'], paginate: false });
     expect(onValuesChange.mock.calls.at(-1)[0]).toEqual({ config: { triggerRoles: ['reviewer'] } });
