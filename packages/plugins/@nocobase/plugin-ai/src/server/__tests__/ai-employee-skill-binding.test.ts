@@ -47,19 +47,24 @@ function createEmployee({
   chatSettings = {},
   loaded = [],
   tools = [],
+  workflow = false,
 }: {
   assigned?: string[];
   task?: { skillsVersion?: number; skills?: string[]; toolsVersion?: number; tools?: string[] };
   chatSettings?: { enableSkills?: boolean; enableTools?: boolean };
   loaded?: string[];
   tools?: string[];
+  workflow?: boolean;
 } = {}) {
   const skillsManager = {
     getSkills: async (names: string[]) => skills.filter((skill) => names.includes(skill.name)),
     listSkills: async ({ scope }: { scope: string }) => skills.filter((skill) => skill.scope === scope),
   };
   const ai = { toolsManager, skillsManager };
-  const ctx = { app: { aiManager: ai }, t: (key: string) => key } as unknown as Context;
+  const ctx = {
+    app: { aiManager: ai, i18n: { t: vi.fn(() => '未找到技能') } },
+    t: workflow ? undefined : (key: string) => key,
+  } as unknown as Context;
   const employee = Object.create(AIEmployee.prototype) as AIEmployee;
   Object.assign(employee, {
     ctx,
@@ -127,6 +132,21 @@ describe('AIEmployee skill tool binding', () => {
       content: { skillName: name, skillContent: name + ' content', activatedTools: [name + 'Tool'] },
     });
     expect(await allowed.employee.getActivatedSkillToolNames()).toEqual(new Set([name + 'Tool']));
+  });
+
+  it('uses the application translator for unavailable skills in a workflow without ctx.t', async () => {
+    const workflow = createEmployee({
+      workflow: true,
+      assigned: ['custom'],
+      task: { skillsVersion: 2, skills: ['specialist', 'data-query'] },
+    });
+    const load = await getLoader(workflow);
+    expect(await load('data-query')).toMatchObject({ status: 'success' });
+    expect(workflow.ctx.app.i18n.t).not.toHaveBeenCalled();
+    for (const name of ['missing', 'specialist', 'custom']) {
+      expect(await load(name)).toEqual({ status: 'error', content: { message: '未找到技能' } });
+    }
+    expect(workflow.ctx.app.i18n.t).toHaveBeenCalledWith('Skill not found', { ns: '@nocobase/plugin-ai' });
   });
 
   it('keeps an empty legacy selection unrestricted for assigned skills', async () => {

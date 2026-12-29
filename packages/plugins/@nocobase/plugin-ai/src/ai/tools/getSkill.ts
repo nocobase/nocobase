@@ -32,7 +32,7 @@ export default defineTools({
       return {
         status: 'error',
         content: {
-          message: ctx.t('Skill not found', { ns: pkg.name }),
+          message: ctx.t?.('Skill not found', { ns: pkg.name }) ?? ctx.app.i18n.t('Skill not found', { ns: pkg.name }),
         },
       };
     }
