@@ -32,8 +32,9 @@ type BeforeClose = (payload?: { force?: boolean }) => Promise<boolean | void> | 
 
 const initialRecords = (): MCPRecord[] => [
   {
-    name: 'legacy',
+    name: 'local',
     transport: 'stdio',
+    fromFile: true,
     command: 'node',
     args: ['fixture.js'],
     env: { TOKEN: 'fixture-token' },
@@ -67,9 +68,10 @@ function renderSettings(records = initialRecords()) {
     testConnection: vi.fn().mockResolvedValue({ data: { data: { success: true, toolsCount: 0 } } }),
     listTools: vi.fn().mockResolvedValue({
       data: {
-        data: { legacy: [{ name: 'getWeather', title: 'Get weather', serverName: 'legacy', permission: 'ASK' }] },
+        data: { local: [{ name: 'getWeather', title: 'Get weather', serverName: 'local', permission: 'ASK' }] },
       },
     }),
+    listSavedTools: vi.fn().mockResolvedValue({ data: { data: { legacy: [] } } }),
     updateToolPermission: vi.fn().mockResolvedValue({}),
   };
   mocks.resource.mockReturnValue(actions);
@@ -158,7 +160,86 @@ describe('MCP settings real form interactions', () => {
     ).toBeInTheDocument();
   });
 
-  it.each(['legacy', 'managed'])(
+  it('requires migration even for enabled legacy Stdio and restores controls only after deployment', async () => {
+    const records: MCPRecord[] = [{ name: 'legacy', transport: 'stdio', enabled: true }];
+    const { actions } = renderSettings(records);
+    await screen.findByText('legacy', { selector: 'td' });
+    const row = rowFor('legacy');
+    await act(async () => {
+      fireEvent.click(row.getByRole('button', { name: 'View configuration' }));
+    });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: 'View configuration' })).toBeInTheDocument();
+    expect(dialog.getByLabelText('Title')).toBeDisabled();
+    expect(row.getByText('Migration required')).toBeInTheDocument();
+    expect(row.getByRole('switch')).toBeDisabled();
+    expect(row.getByRole('switch')).not.toBeChecked();
+    expect(row.getByRole('checkbox')).toBeDisabled();
+    expect(row.getByRole('button', { name: 'Delete: legacy' })).toBeDisabled();
+    expect(row.getByRole('button', { name: 'View tools' })).toBeEnabled();
+    expect(dialog.getByText(/same name, and restart NocoBase/)).toBeInTheDocument();
+    expect(dialog.getByText(/Enable the server manually/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: /Test flight/ })).toBeDisabled();
+    await act(async () => {
+      fireEvent.click(dialog.getByRole('button', { name: /Test flight/ }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(actions.testConnection).not.toHaveBeenCalled();
+    expect(actions.update).not.toHaveBeenCalled();
+    expect(screen.getByText(/storage\/ai\/mcp\/servers.json/)).toBeInTheDocument();
+
+    records[0] = { ...records[0], fromFile: true, enabled: false };
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    });
+    await waitFor(() => expect(screen.queryByText('Migration required')).not.toBeInTheDocument());
+    expect(rowFor('legacy').getByRole('switch')).toBeEnabled();
+    expect(rowFor('legacy').getByRole('switch')).not.toBeChecked();
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('switch'));
+    });
+    expect(actions.update).toHaveBeenCalledWith({ filterByTk: 'legacy', values: { enabled: true } });
+  });
+
+  it('shows saved legacy tool permissions as read-only without requesting live tools', async () => {
+    const { actions } = renderSettings([{ name: 'legacy', transport: 'stdio', enabled: false }]);
+    actions.listSavedTools.mockResolvedValue({
+      data: {
+        data: { legacy: [{ name: 'get-items', title: 'get-items', serverName: 'legacy', permission: 'ASK' }] },
+      },
+    });
+    await screen.findByText('legacy', { selector: 'td' });
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('button', { name: 'View tools' }));
+    });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByText('get-items')).toBeInTheDocument();
+    expect(dialog.getByText(/list may be incomplete/)).toBeInTheDocument();
+    expect(dialog.getByText('Ask')).toBeInTheDocument();
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+    expect(dialog.queryByText('Allow')).not.toBeInTheDocument();
+    expect(actions.listSavedTools).toHaveBeenCalledWith({ filterByTk: 'legacy' });
+    expect(actions.listTools).not.toHaveBeenCalled();
+    expect(actions.testConnection).not.toHaveBeenCalled();
+    expect(actions.updateToolPermission).not.toHaveBeenCalled();
+  });
+
+  it('explains mandatory migration in Chinese for disabled legacy Stdio', async () => {
+    mocks.language = 'zh-CN';
+    const { actions } = renderSettings([{ name: 'legacy', transport: 'stdio', fromFile: false, enabled: false }]);
+    await screen.findByText('legacy', { selector: 'td' });
+    expect(rowFor('legacy').getByText('需要迁移')).toBeInTheDocument();
+    expect(screen.getByText(/必须迁移.*重启 NocoBase/)).toBeInTheDocument();
+    expect(rowFor('legacy').getByRole('button', { name: '查看配置' })).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('button', { name: '查看工具' }));
+    });
+    expect(await screen.findByText(/暂无已保存的工具权限记录/)).toBeInTheDocument();
+    expect(actions.listTools).not.toHaveBeenCalled();
+  });
+
+  it.each(['local', 'managed'])(
     'renders %s read-only, including real variable inputs and key-value buttons',
     async (name) => {
       const { actions } = renderSettings();
@@ -169,7 +250,7 @@ describe('MCP settings real form interactions', () => {
       expect(dialog.getByRole('checkbox')).toBeDisabled();
       expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
       expect(
-        dialog.getByRole('button', { name: name === 'legacy' ? /Add variable/ : /Add request header/ }),
+        dialog.getByRole('button', { name: name === 'local' ? /Add variable/ : /Add request header/ }),
       ).toBeDisabled();
       expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
       dialog.getAllByRole('textbox', { name: 'Name' }).forEach((input) => expect(input).toBeDisabled());
@@ -195,42 +276,39 @@ describe('MCP settings real form interactions', () => {
     },
   );
 
-  it.each(['legacy', 'managed'])(
-    'allows Test and Cancel without a title or an unsaved warning for %s',
-    async (name) => {
-      const { actions, view } = renderSettings();
-      const dialog = await openEdit(name);
-      const flight = dialog.getByRole('button', { name: /Test flight/ });
-      expect(flight).toBeEnabled();
-      await act(async () => {
-        fireEvent.click(flight);
+  it.each(['local', 'managed'])('allows Test and Cancel without a title or an unsaved warning for %s', async (name) => {
+    const { actions, view } = renderSettings();
+    const dialog = await openEdit(name);
+    const flight = dialog.getByRole('button', { name: /Test flight/ });
+    expect(flight).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(flight);
+    });
+    await waitFor(() => expect(actions.testConnection).toHaveBeenCalledTimes(1));
+    if (name === 'local') expect(actions.testConnection).toHaveBeenCalledWith({ filterByTk: 'local' });
+    else
+      expect(actions.testConnection).toHaveBeenCalledWith({
+        values: expect.objectContaining({ url: 'http://127.0.0.1/managed' }),
       });
-      await waitFor(() => expect(actions.testConnection).toHaveBeenCalledTimes(1));
-      if (name === 'legacy') expect(actions.testConnection).toHaveBeenCalledWith({ filterByTk: 'legacy' });
-      else
-        expect(actions.testConnection).toHaveBeenCalledWith({
-          values: expect.objectContaining({ url: 'http://127.0.0.1/managed' }),
-        });
-      await dialog.findByText('Connection Successful');
-      await act(async () => {
-        fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-      });
-      await waitFor(() => expect(view.close).toHaveBeenCalled());
-      expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'MCP settings' })).not.toBeInTheDocument());
-    },
-  );
+    await dialog.findByText('Connection Successful');
+    await act(async () => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    });
+    await waitFor(() => expect(view.close).toHaveBeenCalled());
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'MCP settings' })).not.toBeInTheDocument());
+  });
 
   it('keeps protected enabled switches independent from the disabled editor', async () => {
     const { actions } = renderSettings();
-    await openEdit('legacy');
-    const toggle = rowFor('legacy').getByRole('switch');
+    await openEdit('local');
+    const toggle = rowFor('local').getByRole('switch');
     expect(toggle).toBeEnabled();
     await act(async () => {
       fireEvent.click(toggle);
     });
     await waitFor(() =>
-      expect(actions.update).toHaveBeenCalledWith({ filterByTk: 'legacy', values: { enabled: true } }),
+      expect(actions.update).toHaveBeenCalledWith({ filterByTk: 'local', values: { enabled: true } }),
     );
     await waitFor(() => expect(actions.rebuildClient).toHaveBeenCalledTimes(1));
   });
@@ -239,9 +317,9 @@ describe('MCP settings real form interactions', () => {
     const records = initialRecords();
     const { actions } = renderSettings(records);
     await screen.findByText('ordinary', { selector: 'td' });
-    expect(rowFor('legacy').getByRole('checkbox')).toBeDisabled();
+    expect(rowFor('local').getByRole('checkbox')).toBeDisabled();
     expect(rowFor('managed').getByRole('checkbox')).toBeDisabled();
-    expect(rowFor('legacy').getByRole('button', { name: 'Delete: legacy' })).toBeDisabled();
+    expect(rowFor('local').getByRole('button', { name: 'Delete: local' })).toBeDisabled();
     expect(rowFor('managed').getByRole('button', { name: 'Delete: managed' })).toBeDisabled();
     await act(async () => {
       fireEvent.click(rowFor('ordinary').getByRole('checkbox'));
@@ -307,6 +385,20 @@ describe('MCP settings real form interactions', () => {
     await waitFor(() => expect(actions.update).toHaveBeenCalledTimes(1));
   });
 
+  it('does not offer Save anyway when the API rejects a user-bound configuration', async () => {
+    const records = initialRecords();
+    records[2].useUserContext = true;
+    const { actions } = renderSettings(records);
+    actions.testConnection.mockRejectedValue(new Error('Invalid MCP configuration'));
+    const dialog = await openEdit('ordinary');
+    await act(async () => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Submit' }));
+    });
+    expect(await dialog.findByText('Invalid MCP configuration')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).not.toBeInTheDocument();
+    expect(actions.update).not.toHaveBeenCalled();
+  });
+
   it('still asks before closing an unsaved ordinary form', async () => {
     const { actions } = renderSettings();
     const dialog = await openEdit('ordinary');
@@ -323,9 +415,9 @@ describe('MCP settings real form interactions', () => {
 
   it('keeps tool permissions editable for protected server tools', async () => {
     const { actions } = renderSettings();
-    await screen.findByText('legacy', { selector: 'td' });
+    await screen.findByText('local', { selector: 'td' });
     await act(async () => {
-      fireEvent.click(rowFor('legacy').getByRole('button', { name: 'View' }));
+      fireEvent.click(rowFor('local').getByRole('button', { name: 'View' }));
     });
     await screen.findByText('Get weather');
     await act(async () => {
@@ -343,9 +435,9 @@ describe('MCP settings real form interactions', () => {
     actions.listTools.mockResolvedValue({
       data: {
         data: {
-          legacy: [
-            { name: 'mcp-legacy-first', title: 'First tool', serverName: 'legacy', permission: 'ASK' },
-            { name: 'mcp-legacy-second', title: 'Second tool', serverName: 'legacy', permission: 'ASK' },
+          local: [
+            { name: 'mcp-local-first', title: 'First tool', serverName: 'local', permission: 'ASK' },
+            { name: 'mcp-local-second', title: 'Second tool', serverName: 'local', permission: 'ASK' },
           ],
         },
       },
@@ -365,9 +457,9 @@ describe('MCP settings real form interactions', () => {
             resolveSecond = resolve;
           }),
       );
-    await screen.findByText('legacy', { selector: 'td' });
+    await screen.findByText('local', { selector: 'td' });
     await act(async () => {
-      fireEvent.click(rowFor('legacy').getByRole('button', { name: 'View' }));
+      fireEvent.click(rowFor('local').getByRole('button', { name: 'View' }));
     });
     await screen.findByText('First tool');
     const allows = screen.getAllByRole('radio', { name: 'Allow' });

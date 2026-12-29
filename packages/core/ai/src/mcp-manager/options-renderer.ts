@@ -11,6 +11,12 @@ import type { Context } from '@nocobase/actions';
 import { parse } from '@nocobase/utils';
 import type { MCPOptions } from './types';
 
+export const isRemoteMCPTransport = (value: unknown): value is 'http' | 'sse' => value === 'http' || value === 'sse';
+
+export const isAllowedMCPTransport = (options: MCPOptions): boolean =>
+  isRemoteMCPTransport(options.transport) ||
+  (options.transport === 'stdio' && options.fromFile === true && options.useUserContext !== true);
+
 const unsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
 const currentUserVariableRegExp = /{{\s*(?:(ctx)\.)?(currentUser|\$user)(?:\.([^}]+))?\s*}}/g;
 
@@ -115,8 +121,38 @@ export async function renderMCPOptions(
   app: { environment?: { getVariables?: () => Record<string, unknown> } },
   ctx?: Context,
 ): Promise<MCPOptions> {
-  const currentUser = options.useUserContext ? await getCurrentUser(ctx, options) : undefined;
-  const request = options.useUserContext ? getRequestVariables(ctx) : emptyRequestVariables;
+  if (!isAllowedMCPTransport(options)) {
+    return normalizeMCPOptions(options);
+  }
+
+  if (options.transport === 'stdio') {
+    // Only substitute deployment variables in process values. Keep keys and other templates literal.
+    const $env = app.environment?.getVariables?.() ?? {};
+    const renderEnv = (value: string) =>
+      value.replace(/{{\s*\$env\.([^{}]+)}}/g, (template, path: string) => {
+        if (hasUnsafePathSegment(path.split(':')[0].trim())) {
+          throw new Error('Invalid MCP configuration');
+        }
+        const rendered: unknown = parse(template)({ $env });
+        if (typeof rendered !== 'string' && typeof rendered !== 'number' && typeof rendered !== 'boolean') {
+          throw new Error('Invalid MCP configuration');
+        }
+        return String(rendered);
+      });
+    return normalizeMCPOptions({
+      ...options,
+      command: options.command == null ? undefined : renderEnv(options.command),
+      args: options.args?.map(renderEnv),
+      env: Object.fromEntries(Object.entries(options.env ?? {}).map(([key, value]) => [key, renderEnv(value)])),
+    });
+  }
+
+  const headers = Object.entries(options.headers ?? {});
+  const useUserContext = options.useUserContext === true;
+  const currentUser = useUserContext
+    ? await getCurrentUser(ctx, [options.url, ...headers.map(([, value]) => value)])
+    : undefined;
+  const request = useUserContext ? getRequestVariables(ctx) : emptyRequestVariables;
   const variables = {
     $env: app.environment?.getVariables?.() ?? {},
     currentUser,
@@ -128,5 +164,21 @@ export async function renderMCPOptions(
     },
   };
 
-  return normalizeMCPOptions(parse(options)(variables) as MCPOptions);
+  const renderValue = (value: string): string | undefined => {
+    if (typeof value !== 'string') {
+      throw new Error('Invalid MCP configuration');
+    }
+    const rendered: unknown = parse(value)(variables);
+    if (rendered == null) return undefined;
+    if (typeof rendered !== 'string' && typeof rendered !== 'number' && typeof rendered !== 'boolean') {
+      throw new Error('Invalid MCP configuration');
+    }
+    return String(rendered);
+  };
+
+  return normalizeMCPOptions({
+    ...options,
+    url: options.url == null ? undefined : renderValue(options.url),
+    headers: Object.fromEntries(headers.map(([key, value]) => [key, renderValue(value)])),
+  });
 }

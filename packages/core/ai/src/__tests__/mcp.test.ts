@@ -16,6 +16,8 @@ import { MCPLoader } from '../loader';
 import { DefaultMCPManager, MCPManager } from '../mcp-manager';
 vi.mock('@langchain/mcp-adapters', () => ({
   MultiServerMCPClient: class {
+    constructor(readonly connections: Record<string, unknown>) {}
+
     async initializeConnections() {
       return {};
     }
@@ -122,6 +124,30 @@ describe('MCP loader test cases', () => {
     expect(await mcpManager.getMCP('remote')).toMatchObject({ enabled: false, fromFile: true });
     expect(await repo.count()).toBe(2);
   });
+
+  it('stores only deployment templates and resolves fresh environment values on each rebuild', async () => {
+    const definition = {
+      name: 'catalog',
+      transport: 'stdio',
+      command: '{{ $env.CATALOG_PATH }}',
+      args: ['--mode={{ $env.CATALOG_MODE }}'],
+      env: { MODE: '{{ $env.CATALOG_MODE }}' },
+    };
+    await writeFile(filePath, JSON.stringify([definition]));
+    await loader.load();
+    app.environment.setVariable('CATALOG_PATH', '/opt/mcp/catalog');
+    for (const mode of ['demo', 'live']) {
+      app.environment.setVariable('CATALOG_MODE', mode);
+      await mcpManager.rebuildClient();
+      expect(mcpManager.getClient()).toMatchObject({
+        connections: {
+          catalog: { command: '/opt/mcp/catalog', args: [`--mode=${mode}`], env: { MODE: mode } },
+        },
+      });
+      expect(await mcpManager.getMCP('catalog')).toMatchObject({ ...definition, fromFile: true });
+    }
+  });
+
   it('validates before memory registration and persists before initializing connections', async () => {
     const manager = new DefaultMCPManager(app);
     const memoryLoader = new MCPLoader(manager);
@@ -149,14 +175,50 @@ describe('MCP loader test cases', () => {
     expect(await app.aiManager.mcpManager.getMCP('startup')).toMatchObject({ enabled: true, fromFile: true });
   });
 
-  it('adds the source column on upgrade without changing existing enabled state', async () => {
+  it.each([true, false])('keeps same-name Stdio migrations disabled (was enabled=%s)', async (enabled) => {
+    await app.db.getRepository('aiMcpClients').create({
+      values: {
+        name: 'legacy',
+        transport: 'stdio',
+        enabled,
+        command: 'old',
+        args: ['old'],
+        env: { VALUE: 'old' },
+        restart: { enabled: true },
+      },
+    });
+    await writeFile(filePath, JSON.stringify([{ name: 'legacy', transport: 'stdio', command: 'reviewed' }]));
+    await mcpManager.rebuildClient();
+    expect(mcpManager.getClient()).toBeNull();
+    expect(await mcpManager.getMCP('legacy')).toMatchObject({ enabled, fromFile: false });
+
+    await app.stop();
+    await app.start();
+    const manager = app.aiManager.mcpManager;
+    expect(await manager.getMCP('legacy')).toMatchObject({
+      enabled: false,
+      fromFile: true,
+      command: 'reviewed',
+      args: [],
+      env: {},
+      restart: {},
+    });
+    expect(manager.getClient()).toBeNull();
+    await app.db.getRepository('aiMcpClients').update({ filterByTk: 'legacy', values: { enabled: true } });
+    await app.stop();
+    await app.start();
+    expect(await app.aiManager.mcpManager.getMCP('legacy')).toMatchObject({ enabled: true, fromFile: true });
+    expect(app.aiManager.mcpManager.getClient()).not.toBeNull();
+  });
+
+  it('disables existing Stdio on upgrade even when the source column needs to be added first', async () => {
     const collection = app.db.getCollection('aiMcpClients');
     await app.db.getRepository('aiMcpClients').create({
       values: {
         name: 'legacy',
         transport: 'stdio',
         command: 'node',
-        enabled: false,
+        enabled: true,
       },
     });
     await app.db.sequelize.getQueryInterface().removeColumn(collection.model.getTableName(), 'fromFile');
