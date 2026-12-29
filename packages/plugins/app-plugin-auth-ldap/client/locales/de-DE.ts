@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/de-DE.js';
 
 const deDE: AuthLdapResource = {
   method: {
@@ -202,72 +203,7 @@ const deDE: AuthLdapResource = {
     CLIENT_KEY_MISMATCH:
       'ist nicht der private Schlüssel des Zertifikats in tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',
-    HOST_NOT_FOUND: 'Der Hostname konnte nicht aufgelöst werden.',
-    HOST_UNREACHABLE: 'Der Host ist nicht erreichbar.',
-    CONNECTION_CLOSED: 'Der Server hat die Verbindung geschlossen.',
-    TIMEOUT: 'Der Server hat nicht rechtzeitig geantwortet.',
-    TLS_FAILED:
-      'Der TLS-Handshake ist fehlgeschlagen: Das Serverzertifikat ist nicht vertrauenswürdig oder passt nicht zum Hostnamen.',
-    STARTTLS_FAILED:
-      'StartTLS ist fehlgeschlagen: Der Server hat es abgelehnt, oder sein Zertifikat ist nicht vertrauenswürdig oder passt nicht zum Hostnamen.',
-    SERVICE_BIND_REFUSED:
-      'Das Verzeichnis hat das Dienstkonto (bindDn / bindPassword) abgelehnt.',
-    BIND_FAILED: 'Der Bind ist mit LDAP-Ergebnis {{result}} fehlgeschlagen.',
-    SEARCH_BASE_MISSING: 'Die Suchbasis für Benutzer existiert nicht.',
-    SEARCH_FAILED: 'Die Suche ist mit LDAP-Ergebnis {{result}} fehlgeschlagen.',
-    GROUPS_FAILED:
-      'Das Lesen der Gruppen des Benutzers ist mit LDAP-Ergebnis {{result}} fehlgeschlagen.',
-    CA_UNREADABLE: 'Die CA-Zertifikatsdatei kann nicht gelesen werden.',
-    INSECURE_TRANSPORT:
-      'Server {{index}} ist unverschlüsselt und allowInsecureTransport ist aus.',
-    NO_SERVER: 'Es ist keine verwendbare Server-URL konfiguriert.',
-    DEADLINE_EXCEEDED:
-      'Das Verzeichnis wurde nicht innerhalb der Frist fertig.',
-    LDAP_RESULT: 'Der Server hat mit LDAP-Ergebnis {{result}} geantwortet.',
-    UNKNOWN: 'Das Verzeichnis konnte nicht verwendet werden.',
-    USER_NOT_FOUND: 'Kein Benutzer entspricht dem Filter.',
-    USER_AMBIGUOUS:
-      'Mehrere Benutzer entsprechen dem Filter; sorgen Sie dafür, dass er nur einen Eintrag trifft.',
-    USER_DISABLED: 'Der Benutzer ist im Verzeichnis deaktiviert.',
-    USER_NO_IDENTIFIER:
-      'Der Benutzer hat keine verwendbare {{attribute}}-Kennung.',
-    USER_REFUSED: 'Der Benutzer kann sich nicht anmelden.',
-    NOT_REACHED: 'Nicht erreicht.',
-    RESOLVED: 'Aufgelöst.',
-    PARTLY_RESOLVED: 'Aufgelöst; nicht aufgelöst: {{hosts}}.',
-    CONNECTED: 'Mit {{url}} verbunden.',
-    CONNECTED_STARTTLS: 'Mit {{url}} verbunden und TLS gestartet.',
-    SERVICE_BOUND: 'Das Dienstkonto wurde angemeldet.',
-    ANONYMOUS_BOUND: 'Anonym gebunden.',
-    NO_SEARCH_BASE:
-      'Keine Suchbasis für Benutzer: Benutzer werden direkt über die DN-Vorlage gebunden.',
-    SEARCH_BASE_READABLE: 'Die Suchbasis für Benutzer kann gelesen werden.',
-    USER_FOUND: '{{dn}} gefunden.',
-    GROUPS_NOT_READ: 'Gruppen werden nicht gelesen.',
-    GROUPS_COUNTED: '{{count}} Gruppe(n).',
-    GROUPS_INCOMPLETE:
-      'Die Gruppen des Benutzers konnten nicht vollständig gelesen werden: Das Verzeichnis lieferte eine Teilliste oder verwies auf einen anderen Server.',
-    GROUPS_USERNAME_MISSING:
-      'Der Gruppensuchfilter benötigt das Attribut {{attribute}} des Benutzers, das das Verzeichnis nicht geliefert hat.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Benutzer binden direkt über die DN-Vorlage; geben Sie einen Benutzernamen ein, um den benannten Eintrag zu lesen.',
-    DN_TEMPLATE_UNREADABLE:
-      'Der Eintrag {{dn}} existiert nicht oder kann ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'Die Zuordnung nach Namen {{group}} passt auf mehr als eine Gruppe des Benutzers, daher wird seine Anmeldung abgelehnt. Ordnen Sie diese Gruppen über ihren vollständigen DN zu.',
-    STRONGER_AUTH_REQUIRED:
-      'Das Verzeichnis lehnt einen einfachen Bind auf dieser Verbindung ab (strongerAuthRequired): Verwenden Sie ldaps:// oder startTls; ein Domänencontroller, der LDAP-Signierung verlangt, lehnt ihn über unverschlüsseltes LDAP ab.',
-    CLIENT_CERT_UNREADABLE:
-      'Das Client-Zertifikat oder sein Schlüssel (tls.cert, tls.key) kann nicht gelesen werden.',
-    CLIENT_CERT_REQUIRED:
-      'Der Server hat die Verbindung während des TLS-Handshakes geschlossen: Er verlangt möglicherweise ein Client-Zertifikat, und keines ist konfiguriert (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'Der Server hat das vorgelegte Client-Zertifikat abgelehnt: Er akzeptiert es nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Jeder Server hat die Verbindung nach dem Vorlegen des Client-Zertifikats ohne Angabe von Gründen geschlossen: Möglicherweise akzeptiert er dieses Zertifikat nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen), oder das Netzwerk hat die Verbindung getrennt.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default deDE;

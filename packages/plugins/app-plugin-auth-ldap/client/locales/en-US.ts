@@ -1,4 +1,5 @@
 import type { LocaleResource } from '@nocobase/i18n';
+import server, { type AuthLdapServerResource } from '../../locales/en-US.js';
 
 const enUS = {
   method: {
@@ -195,69 +196,7 @@ const enUS = {
     CLIENT_KEY_MISMATCH:
       'is not the private key of the certificate in tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'The server refused the connection.',
-    HOST_NOT_FOUND: 'The host name could not be resolved.',
-    HOST_UNREACHABLE: 'The host cannot be reached.',
-    CONNECTION_CLOSED: 'The server closed the connection.',
-    TIMEOUT: 'The server did not answer in time.',
-    TLS_FAILED:
-      'The TLS handshake failed: the server certificate is not trusted or does not match the host name.',
-    STARTTLS_FAILED:
-      'StartTLS failed: the server refused it, or its certificate is not trusted or does not match the host name.',
-    SERVICE_BIND_REFUSED:
-      'The directory refused the service account (bindDn / bindPassword).',
-    BIND_FAILED: 'The bind failed with LDAP result {{result}}.',
-    SEARCH_BASE_MISSING: 'The user search base does not exist.',
-    SEARCH_FAILED: 'The search failed with LDAP result {{result}}.',
-    GROUPS_FAILED:
-      'Reading the user’s groups failed with LDAP result {{result}}.',
-    CA_UNREADABLE: 'The CA certificate file cannot be read.',
-    INSECURE_TRANSPORT:
-      'Server {{index}} is unencrypted and allowInsecureTransport is off.',
-    NO_SERVER: 'No usable server URL is configured.',
-    DEADLINE_EXCEEDED: 'The directory did not finish within the deadline.',
-    LDAP_RESULT: 'The server answered LDAP result {{result}}.',
-    UNKNOWN: 'The directory could not be used.',
-    USER_NOT_FOUND: 'No user matches the filter.',
-    USER_AMBIGUOUS:
-      'More than one user matches the filter; make it match one entry.',
-    USER_DISABLED: 'The user is disabled in the directory.',
-    USER_NO_IDENTIFIER: 'The user has no usable {{attribute}} identifier.',
-    USER_REFUSED: 'The user cannot sign in.',
-    NOT_REACHED: 'Not reached.',
-    RESOLVED: 'Resolved.',
-    PARTLY_RESOLVED: 'Resolved; not resolved: {{hosts}}.',
-    CONNECTED: 'Connected to {{url}}.',
-    CONNECTED_STARTTLS: 'Connected to {{url}} and started TLS.',
-    SERVICE_BOUND: 'The service account signed in.',
-    ANONYMOUS_BOUND: 'Bound anonymously.',
-    NO_SEARCH_BASE: 'No user search base: users bind directly by DN template.',
-    SEARCH_BASE_READABLE: 'The user search base can be read.',
-    USER_FOUND: 'Found {{dn}}.',
-    GROUPS_NOT_READ: 'Groups are not read.',
-    GROUPS_COUNTED: '{{count}} group(s).',
-    GROUPS_INCOMPLETE:
-      'The user’s groups could not be read completely: the directory returned a partial list or referred to another server.',
-    GROUPS_USERNAME_MISSING:
-      'The group search filter needs the user’s {{attribute}} attribute, which the directory did not return.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Users bind directly by DN template; enter a user name to read the entry it names.',
-    DN_TEMPLATE_UNREADABLE:
-      'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
-    STRONGER_AUTH_REQUIRED:
-      'The directory refuses a simple bind on this connection (strongerAuthRequired): use ldaps:// or startTls; a domain controller that requires LDAP signing refuses it over unencrypted LDAP.',
-    CLIENT_CERT_UNREADABLE:
-      'The client certificate or its key (tls.cert, tls.key) cannot be read.',
-    CLIENT_CERT_REQUIRED:
-      'The server closed the connection during the TLS handshake: it may demand a client certificate, and none is configured (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'The server refused the client certificate presented: it does not accept it (not issued by a CA it trusts, expired or revoked).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Every server closed the connection after the client certificate was presented, without saying why: it may not accept that certificate (not issued by a CA it trusts, expired or revoked), or the network dropped the connection.',
-  },
+  diagnostics: server.diagnostics as AuthLdapServerResource['diagnostics'],
 };
 
 /** English is the source of truth for this plugin's locale shape. */

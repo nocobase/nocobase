@@ -605,6 +605,8 @@ export interface LdapConfigContext {
   readonly authorizationAvailable?: boolean;
   /** The account provider ids other sign-in methods use, with the method, when the authentication section is known. */
   readonly providerIdsInUse?: ReadonlyMap<string, string>;
+  /** `startTls` applies to the `ldap://` servers of a list that may name `ldaps://` ones too, as an authenticator's does. */
+  readonly startTlsWhereNeeded?: boolean;
 }
 
 const isObject = (value: unknown): value is object =>
@@ -840,7 +842,7 @@ export function ldapConfigIssues(
   endpoints.forEach((parsed, index) =>
     error('endpoint' in parsed, 'url', 'URL_INVALID', { index: index + 1 }),
   );
-  if (config.startTls === true)
+  if (config.startTls === true && !context.startTlsWhereNeeded)
     error(
       endpoints.every(
         (parsed) => !('endpoint' in parsed) || !parsed.endpoint.secure,
@@ -1057,6 +1059,15 @@ export function ldapConfigIssues(
   if (settings.groups.matchByName && settings.groups.mappings.length)
     issues.push(issue('warning', 'groups.matchByName', 'MATCH_BY_NAME'));
   return issues;
+}
+
+/** Whether a text is a user search filter sign-in can use: one parenthesized filter naming what was typed. */
+export function isUserFilter(filter: string): boolean {
+  return (
+    balancedFilter(filter) &&
+    usesPlaceholder(filter, ['username']) &&
+    unknownPlaceholders(filter, 'userFilter').length === 0
+  );
 }
 
 function balancedFilter(filter: string): boolean {

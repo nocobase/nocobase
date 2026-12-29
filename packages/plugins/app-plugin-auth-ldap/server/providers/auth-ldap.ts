@@ -1,5 +1,6 @@
 import {
   authenticationToken,
+  authenticatorTypesToken,
   signInMethodsToken,
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
@@ -10,10 +11,13 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { ldapAuthenticator } from '../authenticator.js';
 import {
+  countLdapPlugins,
   LDAP_PLUGIN_ID,
   ldapPluginService,
   otherProviderIds,
+  resolveLdapSettings,
   type LdapConfig,
 } from '../config.js';
 import type { LdapLogger } from '../logger.js';
@@ -119,7 +123,15 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
             service.initializeCreatedUser(user, transaction),
           ),
       );
-    if (container.has(signInMethodsToken))
+    if (container.has(authenticatorTypesToken))
+      this.releases.push(
+        container
+          .resolve(authenticatorTypesToken)
+          .register(ldapAuthenticator(service)),
+      );
+    // The row stands for the `ldap` section. An application that has LDAP authenticators only, each with a row of its
+    // own, would otherwise list a method that is always off.
+    if (container.has(signInMethodsToken) && this.usesLdapSection())
       this.releases.push(
         container.resolve(signInMethodsToken).add({
           id: 'ldap',
@@ -184,6 +196,17 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
   public override shutdown(): Promise<void> {
     for (const release of this.releases.splice(0)) release();
     return Promise.resolve();
+  }
+
+  /** Whether the application signs people in, or is set up to, with the `ldap` section and `ldap(runtime)`. */
+  private usesLdapSection(): boolean {
+    const { config } = this.app;
+    return (
+      countLdapPlugins(config.get<AuthConfig>('auth')?.plugins ?? []).withId >
+        0 ||
+      resolveLdapSettings(config.get<LdapConfig>(LDAP_CONFIG_SECTION)).urls
+        .length > 0
+    );
   }
 
   private logger(): LdapLogger | undefined {

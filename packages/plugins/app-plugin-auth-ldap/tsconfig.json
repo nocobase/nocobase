@@ -10,6 +10,7 @@
   "include": [
     "server/**/*.ts",
     "shared/**/*.ts",
+    "locales/**/*.ts",
     "client/**/*.ts",
     "client/**/*.tsx"
   ]

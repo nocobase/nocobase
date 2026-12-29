@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/es-ES.js';
 
 const esES: AuthLdapResource = {
   method: {
@@ -201,71 +202,7 @@ const esES: AuthLdapResource = {
       'no es texto PEM ni un archivo legible que contenga una clave privada, o falta su frase de contraseña (tls.passphrase) o es incorrecta.',
     CLIENT_KEY_MISMATCH: 'no es la clave privada del certificado de tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'El servidor rechazó la conexión.',
-    HOST_NOT_FOUND: 'No se pudo resolver el nombre de host.',
-    HOST_UNREACHABLE: 'No se puede llegar al host.',
-    CONNECTION_CLOSED: 'El servidor cerró la conexión.',
-    TIMEOUT: 'El servidor no respondió a tiempo.',
-    TLS_FAILED:
-      'Falló el handshake TLS: el certificado del servidor no es de confianza o no coincide con el nombre de host.',
-    STARTTLS_FAILED:
-      'Falló StartTLS: el servidor lo rechazó, o su certificado no es de confianza o no coincide con el nombre de host.',
-    SERVICE_BIND_REFUSED:
-      'El directorio rechazó la cuenta de servicio (bindDn / bindPassword).',
-    BIND_FAILED: 'Falló el bind con el resultado LDAP {{result}}.',
-    SEARCH_BASE_MISSING: 'La base de búsqueda de usuarios no existe.',
-    SEARCH_FAILED: 'Falló la búsqueda con el resultado LDAP {{result}}.',
-    GROUPS_FAILED:
-      'Falló la lectura de los grupos del usuario con el resultado LDAP {{result}}.',
-    CA_UNREADABLE: 'No se puede leer el archivo del certificado CA.',
-    INSECURE_TRANSPORT:
-      'El servidor {{index}} no está cifrado y allowInsecureTransport está desactivado.',
-    NO_SERVER: 'No hay ninguna URL de servidor utilizable configurada.',
-    DEADLINE_EXCEEDED: 'El directorio no terminó dentro del tiempo límite.',
-    LDAP_RESULT: 'El servidor respondió con el resultado LDAP {{result}}.',
-    UNKNOWN: 'No se pudo usar el directorio.',
-    USER_NOT_FOUND: 'Ningún usuario coincide con el filtro.',
-    USER_AMBIGUOUS:
-      'Más de un usuario coincide con el filtro; haz que coincida con una sola entrada.',
-    USER_DISABLED: 'El usuario está deshabilitado en el directorio.',
-    USER_NO_IDENTIFIER:
-      'El usuario no tiene un identificador {{attribute}} utilizable.',
-    USER_REFUSED: 'El usuario no puede iniciar sesión.',
-    NOT_REACHED: 'No se llegó a este paso.',
-    RESOLVED: 'Resuelto.',
-    PARTLY_RESOLVED: 'Resuelto; sin resolver: {{hosts}}.',
-    CONNECTED: 'Conectado a {{url}}.',
-    CONNECTED_STARTTLS: 'Conectado a {{url}} y TLS iniciado.',
-    SERVICE_BOUND: 'La cuenta de servicio inició sesión.',
-    ANONYMOUS_BOUND: 'Vinculado de forma anónima.',
-    NO_SEARCH_BASE:
-      'Sin base de búsqueda de usuarios: los usuarios se vinculan directamente con la plantilla de DN.',
-    SEARCH_BASE_READABLE: 'La base de búsqueda de usuarios se puede leer.',
-    USER_FOUND: 'Se encontró {{dn}}.',
-    GROUPS_NOT_READ: 'No se leen los grupos.',
-    GROUPS_COUNTED: '{{count}} grupo(s).',
-    GROUPS_INCOMPLETE:
-      'No se pudieron leer todos los grupos del usuario: el directorio devolvió una lista parcial o remitió a otro servidor.',
-    GROUPS_USERNAME_MISSING:
-      'El filtro de búsqueda de grupos necesita el atributo {{attribute}} del usuario, que el directorio no devolvió.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Los usuarios se vinculan directamente con la plantilla de DN; introduce un nombre de usuario para leer la entrada que indica.',
-    DN_TEMPLATE_UNREADABLE:
-      'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigna esos grupos por su DN completo.',
-    STRONGER_AUTH_REQUIRED:
-      'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): usa ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
-    CLIENT_CERT_UNREADABLE:
-      'No se puede leer el certificado de cliente o su clave (tls.cert, tls.key).',
-    CLIENT_CERT_REQUIRED:
-      'El servidor cerró la conexión durante el protocolo TLS: puede exigir un certificado de cliente y no hay ninguno configurado (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'El servidor rechazó el certificado de cliente presentado: no lo acepta (no lo emitió una CA en la que confía, caducó o fue revocado).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Todos los servidores cerraron la conexión tras presentarse el certificado de cliente, sin decir por qué: puede que no acepten ese certificado (no lo emitió una CA en la que confían, caducó o fue revocado) o que la red cortara la conexión.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default esES;
