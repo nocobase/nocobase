@@ -1,7 +1,7 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { Button } from '#components/ui/button';
@@ -24,6 +24,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { DocumentsTable } from './documents-table.js';
 import { useApprovalSlots } from '#extensions/slots';
+import { useFunctionTitle } from '#hooks/use-function-title';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
@@ -34,16 +35,20 @@ import { ApprovalMark } from '#components/approval-mark';
 import {
   DeleteApprovalDialog,
   DesignerHeaderLayout,
+  documentFieldTitle,
   VersionSwitcher,
 } from '../../designer/index.js';
 import { FieldsTable } from '../../designer/fields-table.js';
 import { DesignerTitle } from '../../designer/header.js';
 import { NotificationsOverview } from './version-overviews.js';
+import { readDocumentModel } from '../../../shared/definition.js';
 import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
+import type { HookManifest } from '../../../shared/hook-manifest.js';
 import type { ApprovalVersionView } from '../../../shared/management-views.js';
 import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
+import { VersionEventsTab } from './version-events-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
 import { VersionHistoryDrawer } from './version-history-drawer.js';
 
@@ -53,9 +58,13 @@ const TABS = [
   'fields',
   'flow',
   'notifications',
+  'events',
   'items',
 ] as const satisfies readonly DesignerTab[];
 type Tab = (typeof TABS)[number];
+
+const NO_HOOKS: HookManifest = [];
+const NO_FILES: Readonly<Record<string, string>> = {};
 
 /** A version in the link: `3` or `v3`. Anything else names no version. */
 function parseVersion(param: string | undefined): number | undefined {
@@ -158,6 +167,26 @@ function CommunityVersionViewer({
 
   const version = versionQuery.data;
   const overview = overviewQuery.data;
+  const hooks = version?.hookManifest ?? NO_HOOKS;
+  const functionTitle = useFunctionTitle(
+    hooks.some((item) => item.detectedEffects.functions.length > 0),
+  );
+  const files = version?.files ?? NO_FILES;
+  const text = useMemo(
+    () => packageText(files, i18n.language),
+    [files, i18n.language],
+  );
+  const fieldTitles = useMemo(() => {
+    const titles = new Map<string, string>();
+    for (const field of readDocumentModel(files['model.json'])?.fields ?? [])
+      if (typeof field?.name === 'string')
+        titles.set(field.name, documentFieldTitle(text, field, field.name));
+    return titles;
+  }, [files, text]);
+  const fieldTitle = useCallback(
+    (name: string) => fieldTitles.get(name) ?? name,
+    [fieldTitles],
+  );
   const flowSwitch = useApprovalEnabled(overview, async (target) => {
     await api.activate(flowKey, target.no, target.revision, true);
     await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
@@ -222,7 +251,6 @@ function CommunityVersionViewer({
   } catch {
     parsedFlow = undefined;
   }
-  const text = packageText(version.files, i18n.language);
   let info: ApprovalInfo | undefined;
   try {
     const value = JSON.parse(
@@ -419,6 +447,20 @@ function CommunityVersionViewer({
             env={version.env}
             text={text}
             roleTitle={roleTitle}
+            fieldTitle={fieldTitle}
+            functionTitle={functionTitle}
+            hooks={hooks}
+          />
+        ) : currentTab === 'events' ? (
+          <VersionEventsTab
+            key={version.id}
+            flow={parsedFlow}
+            env={version.env}
+            items={hooks}
+            files={version.files}
+            text={text}
+            fieldTitle={fieldTitle}
+            functionTitle={functionTitle}
           />
         ) : currentTab === 'notifications' ? (
           <NotificationsOverview

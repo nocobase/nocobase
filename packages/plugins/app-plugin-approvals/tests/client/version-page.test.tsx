@@ -195,6 +195,54 @@ const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
   2: detail(V2, { nodes: { lead: { users: [BOB] } } }),
 });
 
+/** Version 1 with an event before submission and one after the team lead acts. */
+const withEvents = (): ApprovalVersionDetail => {
+  const base = detail(V1, { nodes: { lead: { users: [ALICE] } } });
+  const none = {
+    reads: [],
+    writes: [],
+    functions: [],
+    setFields: [],
+    setsRefKey: false,
+  };
+  return {
+    ...base,
+    files: {
+      ...base.files,
+      'hooks/beforeStart.ts': '// budget-code',
+      'hooks/node.lead.afterAct.ts': '// record-code',
+    },
+    hookManifest: [
+      {
+        id: 'node.lead.afterAct',
+        moment: 'node.lead.afterAct',
+        scope: 'node',
+        nodeKey: 'lead',
+        blocking: false,
+        file: 'hooks/node.lead.afterAct.ts',
+        title: 'Record the decision',
+        detectedEffects: { ...none, writes: ['decisions'] },
+      },
+      {
+        id: 'beforeStart',
+        moment: 'beforeStart',
+        scope: 'approval',
+        blocking: true,
+        file: 'hooks/beforeStart.ts',
+        title: 'Check the budget',
+        description: 'Refuses trips over budget',
+        kind: 'validate',
+        detectedEffects: {
+          ...none,
+          reads: ['budgets'],
+          functions: ['trip.rate'],
+          setFields: ['amount'],
+        },
+      },
+    ],
+  };
+};
+
 const answer = (server: Server) => (call: ApiCall) => {
   server.calls.push(call);
   const { path } = call;
@@ -257,6 +305,8 @@ const answer = (server: Server) => (call: ApiCall) => {
     };
   if (path === 'approvalFlows/roles')
     return { data: [{ key: 'member', title: 'Members' }] };
+  if (path === 'approvalFlows/functions')
+    return { data: [{ name: 'trip.rate', title: 'Look up a rate' }] };
   if (path === 'approvalFlows/trip/initiators')
     return { data: [], meta: { total: 4, page: 1, pageSize: 1 } };
   const one = /^approvalFlows\/trip\/versions\/(\d+)$/.exec(path);
@@ -374,6 +424,7 @@ describe('community version page', () => {
       'Form fields',
       'Flow design',
       'Notifications',
+      'Events',
     ]);
     expect(screen.queryByText('Read only')).toBeNull();
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
@@ -967,6 +1018,95 @@ describe('community version page', () => {
         name: /customize|insert variable|restore|copy to/i,
       }),
     ).toBeNull();
+  });
+
+  it('shows the events a version defines in flow order, with nothing to change', async () => {
+    await open('/settings/approvals/flows/trip/1/events', {
+      flows: ['view', 'publish', 'manage', 'configure', 'code'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    const moments = await screen.findByRole('navigation', { name: 'Events' });
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Applicant',
+      'Team lead',
+      'Finance check',
+      'General manager',
+      'End',
+    ]);
+    // The first defined event is chosen; its code stays closed until asked for.
+    expect(
+      within(moments).getByRole('button', { current: true }),
+    ).toHaveTextContent('Before submission');
+    expect(
+      screen.getByRole('heading', { name: 'Check the budget' }),
+    ).toBeVisible();
+    expect(screen.getByText('Refuses trips over budget')).toBeVisible();
+    expect(
+      screen.getByText('This event can reject the current submission.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Read budgets; Call Look up a rate; Set Amount'),
+    ).toBeVisible();
+    expect(screen.queryByText(/budget-code/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Code/ }));
+    expect(await screen.findByText(/budget-code/)).toBeVisible();
+
+    fireEvent.click(
+      within(moments).getAllByRole('button', { name: /After completion/ })[0]!,
+    );
+    expect(await screen.findByText('No event defined yet')).toBeVisible();
+    fireEvent.click(within(moments).getByRole('switch'));
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Applicant', 'Team lead']);
+    expect(
+      screen.queryByRole('button', { name: /add|edit|agent|delete|save/i }),
+    ).toBeNull();
+  });
+
+  it('says so when a version defines no events, and asks for no function titles', async () => {
+    const calls: ApiCall[] = [];
+    await open('/settings/approvals/flows/trip/1/events', {
+      flows: ['view'],
+      calls,
+    });
+    expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+    expect(calls.map(({ path }) => path)).not.toContain(
+      'approvalFlows/functions',
+    );
+  });
+
+  it('counts a step’s events on the flow and shows them in its details', async () => {
+    await open('/settings/approvals/flows/trip/1/flow', {
+      flows: ['view'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    fireEvent.click(within(diagram).getByText('Team lead'));
+    const lead = await screen.findByRole('complementary', {
+      name: 'Team lead',
+    });
+    fireEvent.click(within(lead).getByRole('tab', { name: /Events/ }));
+    expect(
+      await within(lead).findByRole('heading', { name: 'Record the decision' }),
+    ).toBeVisible();
+    expect(within(lead).getByText('Write decisions')).toBeVisible();
+    fireEvent.click(within(lead).getByRole('button', { name: 'View code' }));
+    expect(within(lead).getByText(/record-code/)).toBeVisible();
+
+    fireEvent.click(within(diagram).getByRole('button', { name: /^End/ }));
+    const end = await screen.findByRole('complementary', { name: 'End' });
+    expect(within(end).getByText(/No events on this node/)).toBeVisible();
+    expect(within(end).queryByRole('tab')).toBeNull();
   });
 
   it('previews a template with sample words in its own language, under controls in the interface’s', async () => {

@@ -441,6 +441,10 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
       description:
         'Business data operations inferred from this version’s hook code. Dynamic names are marked with *.',
     }),
+    hookManifest: z.array(manifestItemSchema).optional().meta({
+      description:
+        'The events this version defines: the moment each one runs at, its name and description, whether it can block, and what it reads, writes and calls.',
+    }),
     missing,
   })
   .meta({ ref: 'ApprovalFlowsVersionDetail' });

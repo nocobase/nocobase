@@ -4,7 +4,7 @@
  * (`?node=`, `?view=list`) the way the designer keeps them.
  */
 import { Info, List, Workflow } from 'lucide-react';
-import { useCallback, useMemo, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { FlowDiagram } from '#components/flow-diagram/flow-diagram';
@@ -13,15 +13,15 @@ import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { versionPermissions } from '#lib/flow-describe';
 import type { PackageText } from '#lib/package-text';
 import {
-  documentFieldTitle,
   findNode,
   FlowListView,
   FlowWorkspace,
+  HookCount,
   placedNodes,
   useDesignerWorkspace,
 } from '../../designer/index.js';
 import { ReadOnlyNodePanel } from '../../designer/read-only-node-panel.js';
-import { readDocumentModel, type Flow } from '../../../shared/definition.js';
+import type { Flow, HookManifestItem } from '../../../shared/definition.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 
 type View = 'graph' | 'list';
@@ -32,12 +32,19 @@ export function VersionFlowTab({
   env,
   text,
   roleTitle,
+  fieldTitle,
+  functionTitle,
+  hooks,
 }: {
   readonly flow: Flow | undefined;
   readonly files: Readonly<Record<string, string>>;
   readonly env: ApprovalEnvView | undefined;
   readonly text: PackageText;
   readonly roleTitle: (key: string) => string;
+  readonly fieldTitle: (name: string) => string;
+  readonly functionTitle: (name: string) => string;
+  /** The version's events. */
+  readonly hooks: readonly HookManifestItem[];
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
@@ -46,10 +53,11 @@ export function VersionFlowTab({
   const view: View = search.get('view') === 'list' ? 'list' : 'graph';
   const requested = search.get('node') ?? undefined;
   const placed = requested && flow ? findNode(flow, requested) : undefined;
-  // A branch has no row of its own in the list, so the list falls back to the start the way the designer does.
+  // A branch and the end have no row of their own in the list, so the list falls back to the start the way the designer does.
   const selected: string =
     requested &&
     (requested === 'start' ||
+      (requested === 'end' && view !== 'list') ||
       (placed && (view !== 'list' || placed.node.type !== 'branch')))
       ? requested
       : 'start';
@@ -81,18 +89,11 @@ export function VersionFlowTab({
       else if (node.type === 'approve' || node.type === 'handle') handling += 1;
     return { handling, branches };
   }, [flow]);
-  const fieldTitles = useMemo(() => {
-    const titles = new Map<string, string>();
-    for (const field of readDocumentModel(files['model.json'])?.fields ?? [])
-      if (typeof field?.name === 'string')
-        titles.set(field.name, documentFieldTitle(text, field, field.name));
-    return titles;
-  }, [files, text]);
-  const fieldTitle = useCallback(
-    (name: string) => fieldTitles.get(name) ?? name,
-    [fieldTitles],
-  );
   const permissions = useMemo(() => versionPermissions(files), [files]);
+
+  const eventCount = (key: string): ReactElement => (
+    <HookCount node={key} items={hooks} />
+  );
 
   return (
     <FlowWorkspace
@@ -126,6 +127,9 @@ export function VersionFlowTab({
             nodeKey={selected}
             env={env}
             permissions={permissions}
+            files={files}
+            hooks={hooks}
+            functionTitle={functionTitle}
             fieldTitle={fieldTitle}
             text={text}
             roleTitle={roleTitle}
@@ -146,6 +150,7 @@ export function VersionFlowTab({
           onSelect={select}
           roleTitle={roleTitle}
           fieldTitle={fieldTitle}
+          {...(hooks.length ? { events: eventCount } : {})}
         />
       ) : (
         <div className='relative flex flex-col'>
@@ -157,6 +162,8 @@ export function VersionFlowTab({
             onSelect={select}
             roleTitle={roleTitle}
             fieldTitle={fieldTitle}
+            endSelectable
+            decorations={{ badges: eventCount }}
           />
           <p className='flex items-start gap-2 border-t bg-card px-3.5 py-2.5 text-xs text-muted-foreground'>
             <Info aria-hidden className='mt-px size-3.5 shrink-0' />
