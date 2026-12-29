@@ -249,8 +249,13 @@ export class ClaudeAdapter implements AgentAdapter {
     this.nonessentialTraffic = options.nonessentialTraffic ?? false;
     this.options = {
       minVersion: options.minVersion ?? DEFAULT_MIN_CLAUDE_VERSION,
-      exec: options.exec ?? detectExec(options.env),
-      isRoot: options.isRoot ?? (() => process.getuid?.() === 0),
+      exec:
+        options.exec ??
+        detectExec(
+          options.env && quietEnv(options.env, this.nonessentialTraffic),
+        ),
+      // Claude Code refuses by the effective user, which a setuid program may differ in.
+      isRoot: options.isRoot ?? (() => process.geteuid?.() === 0),
       searchPath: options.searchPath ?? (options.env ?? process.env).PATH ?? '',
     };
   }

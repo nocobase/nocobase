@@ -353,6 +353,34 @@ describe('detect and executable', () => {
     );
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'asks as the effective user, with nonessential traffic off',
+    async () => {
+      vi.spyOn(process, 'getuid').mockReturnValue(1000);
+      vi.spyOn(process, 'geteuid').mockReturnValue(0);
+      try {
+        await writeFile(
+          path.join(dir, 'claude'),
+          `#!/bin/sh
+case "$1" in
+  --version) echo '9.0.0 (Claude Code)' ;;
+  auth) echo '{"loggedIn":true}' ;;
+  *) [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] &&
+    echo 'cannot be used with root/sudo privileges for security reasons' >&2
+    exit 1 ;;
+esac
+`,
+        );
+        const adapter = new ClaudeAdapter({ env: { PATH: dir } });
+        expect(await adapter.detect()).toMatchObject({
+          statusReason: 'rootUser',
+        });
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
   it('skips relative PATH entries', async () => {
     const adapter = new ClaudeAdapter({
       searchPath: ['relative/bin', dir].join(path.delimiter),
