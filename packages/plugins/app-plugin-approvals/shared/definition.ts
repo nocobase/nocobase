@@ -75,6 +75,7 @@ export {
   nodeHookPhases,
   type NodeHookPhase,
   type NodeHookOutcome,
+  type PluginHookPhase,
 } from './definition/node-types.js';
 export {
   appliesToNode,

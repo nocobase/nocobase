@@ -443,6 +443,25 @@ it('keeps plugin keys in the environment and matches only supported node events'
   expect(appliesToNode({ ...item, when: undefined }, 'verification')).toBe(
     false,
   );
+  const plugins = {
+    nodeTypes: new Map([
+      ['verification', { hooks: ['afterLeave'] as const, outcomes: ['done'] }],
+    ]),
+  };
+  expect(nodeHookPhases('verification', plugins.nodeTypes)).toEqual([
+    'afterLeave',
+  ]);
+  for (const [outcome, applies] of [
+    ['done', true],
+    ['approved', false],
+  ] as const)
+    expect(
+      appliesToNode(
+        { ...item, when: { outcome: [outcome] } },
+        'verification',
+        plugins,
+      ),
+    ).toBe(applies);
   const action = {
     ...item,
     moment: 'node.review.afterAct',

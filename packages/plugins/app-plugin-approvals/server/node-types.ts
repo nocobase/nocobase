@@ -2,7 +2,10 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { JsonObject } from '@nocobase/lifecycle';
 import type { Flow, PluginNode } from '../shared/definition/types.js';
 import type { ApprovalProblem } from '../shared/definition/problems.js';
-import { nodeType } from '../shared/definition/node-types.js';
+import {
+  nodeType,
+  type PluginHookPhase,
+} from '../shared/definition/node-types.js';
 import type { JsonSchema } from '../shared/schemas/types.js';
 import type { ApprovalCheckContext } from './definitions/check.js';
 import type { NodeRunRow } from './engine/rows.js';
@@ -56,6 +59,12 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   type: string;
   schema: JsonSchema;
   outcomes: readonly string[];
+  /**
+   * The node hooks an approval may write for the step. `afterEnter` runs before `enter`, and so before the hooks of the
+   * steps a container holds. `afterLeave` runs once the step and what it holds are closed, with one of `outcomes`, or
+   * `rejected`, `returned` or `cancelled`. Hooks of a phase left out fail the check.
+   */
+  hooks?: readonly PluginHookPhase[];
   container?: {
     /** Called for work settled after entry. A non-wait result cancels unfinished children. */
     onChildSettle(
