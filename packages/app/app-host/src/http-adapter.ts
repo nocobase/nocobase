@@ -122,7 +122,7 @@ export function requestPath(req: IncomingMessage): string {
 }
 
 function requestUrl(req: IncomingMessage): URL {
-  const host = req.headers.host ?? 'localhost';
+  const host = req.headers.host || 'localhost';
   const forwardedProto = req.headers['x-forwarded-proto'];
   const first = (
     Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto
@@ -139,9 +139,11 @@ function requestUrl(req: IncomingMessage): URL {
 
   // Keep even network-path references and backslashes inside the path.
   const target = req.url ?? '/';
-  return new URL(
-    `${protocol}://${host}${target.startsWith('/') ? target : '/' + target}`,
-  );
+  const url = new URL(`${protocol}://${host}`);
+  const query = target.indexOf('?');
+  url.pathname = query < 0 ? target : target.slice(0, query);
+  if (query >= 0) url.search = target.slice(query);
+  return url;
 }
 
 function requestAbortSignal(req: IncomingMessage): AbortSignal {

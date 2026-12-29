@@ -886,6 +886,20 @@ it.each([
   expect(url.search).toBe('?page=1');
 });
 
+it('keeps the fallback host when Host is empty', () => {
+  const req = new http.IncomingMessage(new Socket());
+  req.headers.host = '';
+  req.url = '//other.example/path';
+  expect(
+    new URL(
+      toFetchRequest(req, {
+        basePath: '/',
+        signal: new AbortController().signal,
+      }).url,
+    ).host,
+  ).toBe('localhost');
+});
+
 it('propagates request and runtime aborts without accumulating runtime listeners', () => {
   const runtime = new AbortController();
   const request = () => {
