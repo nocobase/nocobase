@@ -5,15 +5,18 @@ import {
 
 import locales from './locales/index.js';
 import routes from './routes.js';
+import serviceProviders from './service-provider.js';
 
 /**
- * Registers the LDAP settings page and the plugin's translations. The sign-in page belongs to the application: it
- * offers the method with `useLdapSignInMethod()` and `useLdapLogin()`.
+ * Registers the authenticator type `ldap`, the page of the `ldap` configuration section and the plugin's translations.
+ * A sign-in page that lists the authenticators shows a form for each LDAP one by itself; one that signs in with the
+ * `ldap` section does so with `useLdapSignInMethod()` and `useLdapLogin()`.
  */
 const authLdap: AppClientPluginFactory = defineClientPlugin({
   packageName: '@nocobase/app-plugin-auth-ldap',
   locales,
   routes,
+  serviceProviders,
 });
 
 export default authLdap;

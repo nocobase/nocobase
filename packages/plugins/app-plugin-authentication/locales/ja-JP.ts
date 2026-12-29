@@ -126,6 +126,10 @@ const jaJP: AuditLocaleResource = {
         '{{name}} は使用中です：{{labels}}。先にそちらで別の認証方法を選んでください。',
       identityChange:
         'この変更により、連携済みの {{total}} 件のアカウントがサインインできなくなる可能性があります。続行するには確認してください。',
+      identityChangeUsedBy:
+        'この変更により、この認証方法を使用している同期ソース（{{names}}）が同期できなくなる可能性があります。続行するには確認してください。',
+      identityChangeLinkedAndUsedBy:
+        'この変更により、連携済みの {{total}} 件のアカウントがサインインできなくなり、この認証方法を使用している同期ソース（{{names}}）が同期できなくなる可能性があります。続行するには確認してください。',
       lastSignInMethod:
         'これは利用できる最後のサインイン方法です。先に別のサインイン方法を有効にしてください。',
       secretRequired:

@@ -87,6 +87,7 @@
   },
   "files": [
     "client",
+    "locales",
     "server",
     "shared",
     "dist",

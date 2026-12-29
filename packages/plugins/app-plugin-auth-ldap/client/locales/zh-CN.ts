@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/zh-CN.js';
 
 const zhCN: AuthLdapResource = {
   method: {
@@ -12,6 +13,52 @@ const zhCN: AuthLdapResource = {
       activeDirectory: '用户名、用户名@域 或 域\\用户名',
       openldap: '用户 ID（uid）',
     },
+    password: '密码',
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
+    submit: '登录',
+    usernameRequired: '请输入用户名。',
+    passwordRequired: '请输入密码。',
+  },
+  authenticator: {
+    connection: '连接',
+    attributes: '属性',
+    users: '登录的用户',
+    required: '此项必填。',
+    choose: '请选择…',
+    locked: '由部署设置，不能在此修改。',
+    server: '服务器 {{index}}',
+    serversHint:
+      '使用 ldaps://，或通过 StartTLS 加密的 ldap://。按顺序尝试各服务器。',
+    serverInvalid: '请输入 ldaps:// 或 ldap:// 地址，只包含主机和可选的端口。',
+    addServer: '添加服务器',
+    removeServer: '移除服务器 {{index}}',
+    bindDnHint: '用于搜索用户的账号。留空时匿名搜索。',
+    keepPassword: '留空则保留已保存的密码',
+    passwordRequired: '请输入服务账号的密码。',
+    caHint: '要信任的证书的 PEM 内容。留空时使用系统证书。',
+    externalIdHint:
+      '用于识别目录中的每个人。更改后，已绑定的账号可能无法登录，写入过数据的同步来源不能再同步。',
+    filterHint:
+      '{{placeholder}} 代表输入的用户名。留空时使用目录类型的默认过滤器。',
+    autoCreateHint: '关闭后，只有账号已绑定，或能按下方设置关联的人可以登录。',
+    linkBy: {
+      username: '关联用户名相同的已有账号',
+      email: '关联邮箱相同的已有账号',
+    },
+    linkWarning: '用户名或邮箱重新分配给他人后，对方登录时会进入原来的账号。',
+    syncEmailHint: '同时会替换用于找回账号的邮箱。',
+    setsNone: '无',
+    setsSearch: '搜索权限集',
+    setsEmpty: '没有找到权限集。',
+    setsUnavailable: '需要查看角色的权限才能修改。',
+    setHidden: '已保存，无法显示',
+    setMissing: '{{name}}（不存在）',
+    legacyTitle: '将沿用旧 LDAP 登录的账号',
+    legacyDescription:
+      '应用已通过名为 {{name}} 的 LDAP 登录。使用相同名称的认证器会登录到那里绑定的账号。',
+    legacyConfirm: '沿用这些账号',
+    legacyRequired: '请确认，或换一个名称。',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',
@@ -186,64 +233,7 @@ const zhCN: AuthLdapResource = {
       '既不是 PEM 文本，也不是可读取的私钥文件，或其密码（tls.passphrase）缺失或不正确。',
     CLIENT_KEY_MISMATCH: '不是 tls.cert 中证书的私钥。',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: '服务器拒绝了连接。',
-    HOST_NOT_FOUND: '无法解析主机名。',
-    HOST_UNREACHABLE: '无法访问该主机。',
-    CONNECTION_CLOSED: '服务器关闭了连接。',
-    TIMEOUT: '服务器未在规定时间内响应。',
-    TLS_FAILED: 'TLS 握手失败：服务器证书不受信任或与主机名不匹配。',
-    STARTTLS_FAILED:
-      'StartTLS 失败：服务器拒绝了请求，或其证书不受信任或与主机名不匹配。',
-    SERVICE_BIND_REFUSED: '目录拒绝了服务账号（bindDn / bindPassword）。',
-    BIND_FAILED: '绑定失败，LDAP 结果为 {{result}}。',
-    SEARCH_BASE_MISSING: '用户搜索起点不存在。',
-    SEARCH_FAILED: '搜索失败，LDAP 结果为 {{result}}。',
-    GROUPS_FAILED: '读取用户所在组失败，LDAP 结果为 {{result}}。',
-    CA_UNREADABLE: '无法读取 CA 证书文件。',
-    INSECURE_TRANSPORT:
-      '服务器 {{index}} 未加密，且 allowInsecureTransport 未开启。',
-    NO_SERVER: '未配置可用的服务器 URL。',
-    DEADLINE_EXCEEDED: '目录未在时限内完成响应。',
-    LDAP_RESULT: '服务器返回 LDAP 结果 {{result}}。',
-    UNKNOWN: '无法使用该目录。',
-    USER_NOT_FOUND: '没有用户匹配该过滤器。',
-    USER_AMBIGUOUS: '有多个用户匹配该过滤器；请将其改为只匹配一个条目。',
-    USER_DISABLED: '该用户在目录中已被禁用。',
-    USER_NO_IDENTIFIER: '该用户没有可用的 {{attribute}} 标识符。',
-    USER_REFUSED: '该用户无法登录。',
-    NOT_REACHED: '未执行。',
-    RESOLVED: '已解析。',
-    PARTLY_RESOLVED: '已解析；未解析：{{hosts}}。',
-    CONNECTED: '已连接到 {{url}}。',
-    CONNECTED_STARTTLS: '已连接到 {{url}} 并启动 TLS。',
-    SERVICE_BOUND: '服务账号已登录。',
-    ANONYMOUS_BOUND: '已匿名绑定。',
-    NO_SEARCH_BASE: '未设置用户搜索起点：用户通过 DN 模板直接绑定。',
-    SEARCH_BASE_READABLE: '可以读取用户搜索起点。',
-    USER_FOUND: '找到 {{dn}}。',
-    GROUPS_NOT_READ: '未读取组。',
-    GROUPS_COUNTED: '{{count}} 个组。',
-    GROUPS_INCOMPLETE:
-      '无法完整读取用户所属的组：目录只返回了部分列表，或引用了其他服务器。',
-    GROUPS_USERNAME_MISSING:
-      '组搜索过滤器需要用户的 {{attribute}} 属性，但目录没有返回该属性。',
-    DN_TEMPLATE_NOT_TESTED:
-      '用户直接按 DN 模板绑定；输入用户名以读取其对应的条目。',
-    DN_TEMPLATE_UNREADABLE:
-      '条目 {{dn}} 不存在，或没有该用户的密码无法读取，因此未测试用户查找和用户组。',
-    GROUPS_MAPPING_AMBIGUOUS:
-      '按名称的映射 {{group}} 匹配了该用户的多个用户组，因此该用户的登录会被拒绝。请改用完整 DN 映射这些用户组。',
-    STRONGER_AUTH_REQUIRED:
-      '目录拒绝在此连接上进行简单绑定（strongerAuthRequired）：请使用 ldaps:// 或 startTls；要求 LDAP 签名的域控制器会拒绝未加密 LDAP 上的简单绑定。',
-    CLIENT_CERT_UNREADABLE: '无法读取客户端证书或其私钥（tls.cert、tls.key）。',
-    CLIENT_CERT_REQUIRED:
-      '服务器在 TLS 握手期间关闭了连接：它可能要求客户端证书，而当前没有配置（tls.cert、tls.key）。',
-    CLIENT_CERT_REJECTED:
-      '服务器拒绝了出示的客户端证书：它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销）。',
-    CLIENT_CERT_MAYBE_REJECTED:
-      '出示客户端证书后，每台服务器都关闭了连接且未说明原因：可能是它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销），也可能是网络中断了连接。',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default zhCN;

@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/vi-VN.js';
 
 const viVN: AuthLdapResource = {
   method: {
@@ -13,6 +14,57 @@ const viVN: AuthLdapResource = {
       activeDirectory: 'tên, tên@miền hoặc MIỀN\\tên',
       openldap: 'ID người dùng (uid)',
     },
+    password: 'Mật khẩu',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
+    submit: 'Đăng nhập',
+    usernameRequired: 'Nhập tên người dùng của bạn.',
+    passwordRequired: 'Nhập mật khẩu của bạn.',
+  },
+  authenticator: {
+    connection: 'Kết nối',
+    attributes: 'Thuộc tính',
+    users: 'Người đăng nhập',
+    required: 'Trường này là bắt buộc.',
+    choose: 'Chọn…',
+    locked: 'Do bản triển khai thiết lập nên không thể thay đổi tại đây.',
+    server: 'Máy chủ {{index}}',
+    serversHint:
+      'ldaps://, hoặc ldap:// được mã hóa bằng StartTLS. Các máy chủ được thử theo thứ tự.',
+    serverInvalid:
+      'Nhập địa chỉ ldaps:// hoặc ldap:// gồm máy chủ và cổng tùy chọn.',
+    addServer: 'Thêm máy chủ',
+    removeServer: 'Xóa máy chủ {{index}}',
+    bindDnHint:
+      'Tài khoản dùng để tìm người dùng. Nếu không có, việc tìm kiếm là ẩn danh.',
+    keepPassword: 'Để trống để giữ mật khẩu đã lưu',
+    passwordRequired: 'Nhập mật khẩu của tài khoản dịch vụ.',
+    caHint:
+      'Nội dung PEM của các chứng chỉ cần tin cậy. Nếu để trống, chứng chỉ của hệ thống được dùng.',
+    externalIdHint:
+      'Nhận diện từng người trong thư mục. Sau khi thay đổi, các tài khoản đã liên kết có thể không đăng nhập được nữa và các nguồn đồng bộ đã ghi dữ liệu không thể đồng bộ nữa.',
+    filterHint:
+      '{{placeholder}} đại diện cho nội dung đã nhập. Nếu để trống, bộ lọc của loại thư mục được dùng.',
+    autoCreateHint:
+      'Khi tắt, chỉ những người có tài khoản đã liên kết, hoặc được liên kết theo các thiết lập bên dưới, mới đăng nhập được.',
+    linkBy: {
+      username: 'Liên kết tài khoản hiện có trùng tên người dùng',
+      email: 'Liên kết tài khoản hiện có trùng email',
+    },
+    linkWarning:
+      'Nếu tên người dùng hoặc email được cấp lại cho người khác, người đó sẽ đăng nhập vào tài khoản hiện có.',
+    syncEmailHint: 'Đồng thời thay thế địa chỉ dùng để khôi phục tài khoản.',
+    setsNone: 'Không có',
+    setsSearch: 'Tìm bộ quyền',
+    setsEmpty: 'Không tìm thấy bộ quyền nào.',
+    setsUnavailable: 'Để thay đổi, bạn cần có quyền xem vai trò.',
+    setHidden: 'Đã lưu, không thể hiển thị',
+    setMissing: '{{name}} (không tồn tại)',
+    legacyTitle: 'Dùng các tài khoản của cách đăng nhập LDAP hiện có',
+    legacyDescription:
+      'Ứng dụng đã đăng nhập bằng LDAP với tên {{name}}. Phương thức trùng tên sẽ đăng nhập vào các tài khoản đã liên kết ở đó.',
+    legacyConfirm: 'Dùng các tài khoản này',
+    legacyRequired: 'Hãy xác nhận, hoặc chọn tên khác.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',
@@ -197,71 +249,7 @@ const viVN: AuthLdapResource = {
       'không phải văn bản PEM cũng không phải tệp đọc được chứa khóa riêng, hoặc mật khẩu của nó (tls.passphrase) bị thiếu hay sai.',
     CLIENT_KEY_MISMATCH: 'không phải khóa riêng của chứng chỉ trong tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',
-    HOST_NOT_FOUND: 'Không thể phân giải tên máy chủ.',
-    HOST_UNREACHABLE: 'Không thể truy cập máy chủ.',
-    CONNECTION_CLOSED: 'Máy chủ đã đóng kết nối.',
-    TIMEOUT: 'Máy chủ không phản hồi kịp thời.',
-    TLS_FAILED:
-      'Bắt tay TLS thất bại: chứng chỉ máy chủ không được tin cậy hoặc không khớp với tên máy chủ.',
-    STARTTLS_FAILED:
-      'StartTLS thất bại: máy chủ từ chối, hoặc chứng chỉ của máy chủ không được tin cậy hoặc không khớp với tên máy chủ.',
-    SERVICE_BIND_REFUSED:
-      'Thư mục đã từ chối tài khoản dịch vụ (bindDn / bindPassword).',
-    BIND_FAILED: 'Bind thất bại với kết quả LDAP {{result}}.',
-    SEARCH_BASE_MISSING: 'Gốc tìm kiếm người dùng không tồn tại.',
-    SEARCH_FAILED: 'Tìm kiếm thất bại với kết quả LDAP {{result}}.',
-    GROUPS_FAILED:
-      'Đọc nhóm của người dùng thất bại với kết quả LDAP {{result}}.',
-    CA_UNREADABLE: 'Không thể đọc tệp chứng chỉ CA.',
-    INSECURE_TRANSPORT:
-      'Máy chủ {{index}} không được mã hóa và allowInsecureTransport đang tắt.',
-    NO_SERVER: 'Chưa cấu hình URL máy chủ nào dùng được.',
-    DEADLINE_EXCEEDED: 'Thư mục không hoàn tất trong thời hạn.',
-    LDAP_RESULT: 'Máy chủ trả về kết quả LDAP {{result}}.',
-    UNKNOWN: 'Không thể sử dụng thư mục.',
-    USER_NOT_FOUND: 'Không có người dùng nào khớp với bộ lọc.',
-    USER_AMBIGUOUS:
-      'Có nhiều hơn một người dùng khớp với bộ lọc; hãy chỉnh để chỉ khớp một mục.',
-    USER_DISABLED: 'Người dùng đã bị vô hiệu hóa trong thư mục.',
-    USER_NO_IDENTIFIER:
-      'Người dùng không có mã định danh {{attribute}} dùng được.',
-    USER_REFUSED: 'Người dùng không thể đăng nhập.',
-    NOT_REACHED: 'Chưa thực hiện đến bước này.',
-    RESOLVED: 'Đã phân giải.',
-    PARTLY_RESOLVED: 'Đã phân giải; chưa phân giải: {{hosts}}.',
-    CONNECTED: 'Đã kết nối tới {{url}}.',
-    CONNECTED_STARTTLS: 'Đã kết nối tới {{url}} và bắt đầu TLS.',
-    SERVICE_BOUND: 'Tài khoản dịch vụ đã đăng nhập.',
-    ANONYMOUS_BOUND: 'Đã bind ẩn danh.',
-    NO_SEARCH_BASE:
-      'Không có gốc tìm kiếm người dùng: người dùng bind trực tiếp bằng mẫu DN.',
-    SEARCH_BASE_READABLE: 'Có thể đọc gốc tìm kiếm người dùng.',
-    USER_FOUND: 'Đã tìm thấy {{dn}}.',
-    GROUPS_NOT_READ: 'Không đọc nhóm.',
-    GROUPS_COUNTED: '{{count}} nhóm.',
-    GROUPS_INCOMPLETE:
-      'Không thể đọc đầy đủ các nhóm của người dùng: thư mục chỉ trả về một phần danh sách hoặc tham chiếu đến máy chủ khác.',
-    GROUPS_USERNAME_MISSING:
-      'Bộ lọc tìm kiếm nhóm cần thuộc tính {{attribute}} của người dùng, nhưng thư mục không trả về.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Người dùng liên kết trực tiếp theo mẫu DN; nhập tên người dùng để đọc mục tương ứng.',
-    DN_TEMPLATE_UNREADABLE:
-      'Mục {{dn}} không tồn tại hoặc không thể đọc khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'Ánh xạ theo tên {{group}} khớp với nhiều hơn một nhóm của người dùng, nên lần đăng nhập của người dùng bị từ chối. Hãy ánh xạ các nhóm đó bằng DN đầy đủ.',
-    STRONGER_AUTH_REQUIRED:
-      'Thư mục từ chối simple bind trên kết nối này (strongerAuthRequired): hãy dùng ldaps:// hoặc startTls; bộ điều khiển miền yêu cầu ký LDAP sẽ từ chối nó qua LDAP không mã hóa.',
-    CLIENT_CERT_UNREADABLE:
-      'Không thể đọc chứng chỉ máy khách hoặc khóa của nó (tls.cert, tls.key).',
-    CLIENT_CERT_REQUIRED:
-      'Máy chủ đã đóng kết nối trong quá trình bắt tay TLS: có thể nó yêu cầu chứng chỉ máy khách, nhưng chưa có chứng chỉ nào được cấu hình (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'Máy chủ đã từ chối chứng chỉ máy khách được xuất trình: nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Mọi máy chủ đều đóng kết nối sau khi chứng chỉ máy khách được xuất trình mà không nêu lý do: có thể nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi), hoặc mạng đã ngắt kết nối.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default viVN;

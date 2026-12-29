@@ -129,6 +129,10 @@ const frFR: AuditLocaleResource = {
         '{{name}} est utilisé : {{labels}}. Choisissez-y d’abord une autre méthode.',
       identityChange:
         'Cette modification peut empêcher {{total}} comptes liés de se connecter. Confirmez-la pour continuer.',
+      identityChangeUsedBy:
+        'Cette modification peut empêcher la synchronisation des sources qui utilisent cette méthode : {{names}}. Confirmez-la pour continuer.',
+      identityChangeLinkedAndUsedBy:
+        'Cette modification peut empêcher {{total}} comptes liés de se connecter et la synchronisation des sources qui utilisent cette méthode : {{names}}. Confirmez-la pour continuer.',
       lastSignInMethod:
         'C’est le dernier moyen de se connecter. Activez d’abord une autre méthode de connexion.',
       secretRequired:

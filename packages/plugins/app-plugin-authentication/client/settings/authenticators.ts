@@ -96,18 +96,31 @@ export function useAuthenticatorApi(): AuthenticatorApi {
   }, [api]);
 }
 
-/** The linked accounts a refused change has to be confirmed for, or `undefined` for any other failure. */
-export function identityChangeAccounts(cause: unknown): number | undefined {
+/** What a change of how accounts are recognized reaches. */
+export interface IdentityChangeImpact {
+  readonly linkedAccountCount: number;
+  /** The names of the sync sources that use the authenticator. */
+  readonly syncSources: readonly string[];
+}
+
+/** What a refused change has to be confirmed for, or `undefined` for any other failure. */
+export function identityChangeImpact(
+  cause: unknown,
+): IdentityChangeImpact | undefined {
   if (
     !(cause instanceof ApiClientError) ||
     cause.reason !== 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED'
   )
     return undefined;
-  const count: unknown = Reflect.get(
-    Object(Reflect.get(errorOf(cause), 'metadata')),
-    'linkedAccountCount',
-  );
-  return typeof count === 'number' ? count : 0;
+  const metadata = Object(Reflect.get(errorOf(cause), 'metadata')) as object;
+  const count: unknown = Reflect.get(metadata, 'linkedAccountCount');
+  const usedBy: unknown = Reflect.get(metadata, 'usedBy');
+  return {
+    linkedAccountCount: typeof count === 'number' ? count : 0,
+    syncSources: (Array.isArray(usedBy) ? (usedBy as unknown[]) : [])
+      .map((source) => Reflect.get(Object(source), 'label') as unknown)
+      .filter((label): label is string => typeof label === 'string'),
+  };
 }
 
 /** What a refusal says, in the person's language, or `fallback` when the server gave no reason of its own. */

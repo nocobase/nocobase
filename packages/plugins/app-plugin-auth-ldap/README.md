@@ -2,7 +2,10 @@
 
 Sign in to a NocoBase application with an LDAP directory or Microsoft Active Directory account. The directory checks the password; NocoBase links the directory user to a NocoBase user by a stable identifier, creates the user on first sign-in when allowed, keeps the name and email current, and can give permission sets by directory group. The session is an ordinary Better Auth session, so everything that works for password sign-in (protected routes, sign-out, disabled accounts, the sign-in rate limit) works the same way.
 
-The plugin is not preinstalled. Nothing changes in an application until it is registered and `ldap.enabled` is turned on.
+The plugin is not preinstalled, and registering it changes nothing by itself. There are two ways to configure a directory:
+
+- **LDAP authenticators**, for new applications and for more than one directory. An administrator adds them on System settings › Authentication, and each has its own servers, sign-in address and linked accounts. See [LDAP authenticators](#ldap-authenticators).
+- **The `ldap` configuration section** with `ldap(runtime)` in `server/config/auth.ts`, for one directory. Applications that already use it keep working without a change. See [Add it to an application](#add-it-to-an-application).
 
 ## How it works
 
@@ -17,7 +20,60 @@ Every refusal by the directory (unknown user, wrong or empty password, disabled 
 
 Each sign-in and connection test has an overall deadline (`deadline`, 20 seconds by default) across every server, bind and page of a group search: no directory operation starts after it, and one still running when it passes is abandoned. Closing the connection afterwards waits up to one more second for the unbind, then destroys the socket when it is still open (best effort: only when the client exposes it), and the connection test's host name lookups are given at most the connection timeout but are not cancelled in the background. Referrals are never followed: a referral answer fails the operation. A user search ignores continuation references, so a user only another server holds is not found. Group membership must be complete or the sign-in fails with `503 LDAP_UNAVAILABLE` and changes nothing: a group search that returns continuation references, or a ranged membership attribute (Active Directory's `memberOf;range=…`) whose ranges do not start at 0, leave a gap, overlap, hold another number of values than they name or a blank value, appear more than once in one answer, come with continuation references or do not end with `*`, counts as incomplete. When Active Directory returns references to its application partitions, set `groups.searchBase` to the container that holds the groups. LDAP checks happen at sign-in; disabling an account in the directory does not end the sessions it already has.
 
+## LDAP authenticators
+
+Register the plugin with `pnpm nocobase plugin register auth-ldap`. System settings › Authentication then offers the type **LDAP / Active Directory** under **Add authenticator**. No code is needed: no `ldap(runtime)`, no `methods` entry on the sign-in page, and the `ldap` section stays off. The sign-in page shows every enabled authenticator as soon as it is saved, provided the page renders the authenticators of the authentication plugin, as the application template's does.
+
+The form asks for the directory type, one or more servers (tried in order), the service account, the user search base, the attributes to read and what happens to new and existing users. **Test connection** checks what is typed before it is saved; all LDAP authenticators together allow a few tests a minute. A directory user signs in at `POST /api/auth/sign-in/ldap/<name>`, with the same body and answers as `/sign-in/ldap`.
+
+An authenticator can also be deployed in `config.yml`, as an entry of `auth.authenticators`:
+
+```yaml
+auth:
+  authenticators:
+    head-office:
+      type: ldap
+      label: Head office
+      directoryType: activeDirectory
+      url: [ldaps://dc1.corp.example.com, ldaps://dc2.corp.example.com]
+      bindDn: CN=svc-nocobase,OU=Service Accounts,DC=corp,DC=example,DC=com
+      userSearch: { base: 'DC=corp,DC=example,DC=com' }
+      attributes: { id: objectGUID }
+    factory:
+      type: ldap
+      label: Factory
+      directoryType: openldap
+      url: [ldap://ldap.factory.example.com]
+      userSearch: { base: 'ou=people,dc=factory,dc=example,dc=com' }
+      attributes: { id: entryUUID }
+```
+
+Keep the bind password out of `config.yml`: map an environment variable to it in `server/config/auth.ts`.
+
+```ts
+env: {
+  HEAD_OFFICE_LDAP_PASSWORD: envString(
+    'authenticators.head-office.bindPassword',
+  ),
+},
+```
+
+An entry takes the settings [below](#settings), with these differences:
+
+- `url` is always a list, and `attributes.id` is always set, so that changing the directory type never changes how people are recognized.
+- An `ldap://` server uses StartTLS without a setting. Only a deployment can turn that off, with `startTls: false` and `allowInsecureTransport: true`, for a test directory.
+- The entry's name is its `providerId`: accounts are linked under it, so it cannot be the name of another sign-in method. `providerId`, `labels` and the `LDAP_*` environment variables do not apply.
+- The page changes the settings it shows. Group mappings (`groups`), client certificates, timeouts, `userDnTemplate`, `userSearch.scope` and `attributes.phone` are set in the deployment only and stay as they are when the page saves. The page accepts the CA certificate as text only, never as a file path.
+
+Changing the external ID attribute of an authenticator that people have signed in with, or that a user synchronization source uses, asks for confirmation first.
+
+### Move from the `ldap` section to an authenticator
+
+Accounts are linked under the provider id of the section (`providerId`, `ldap` by default). An authenticator **with that same name** and the same directory signs the same people in to the same NocoBase users; one with another name creates new links, and so new users unless `users.linkExistingBy` matches them. The page warns and asks for confirmation when a new authenticator takes that name while the section is in use. Keep the same `attributes.id`. Then set `ldap.enabled` to `false`: until then the sign-in page keeps the application's own LDAP tab, which signs in to the same accounts, in place of an authenticator with the tab's id.
+
 ## Add it to an application
+
+This section and the next ones use the `ldap` configuration section, for one directory.
 
 Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts` and declares its `ldap` configuration section in `server/config/ldap.ts` and `server/config/index.ts`:
 
@@ -46,7 +102,7 @@ const auth = defineAuthConfig({
 
 Create `ldap(runtime)` in each application's own `server/config/auth.ts`, never once for several applications. An `ldap(runtime)` only ever serves the application whose runtime it was given: an application with the LDAP server plugin refuses to start, even with LDAP off, when any plugin with the id `ldap` in `auth.plugins` is not one made with its runtime (made without a runtime, for another application, or another plugin borrowing the id), and any other application that is handed one answers its LDAP sign-in with `404 LDAP_SIGN_IN_DISABLED` before anything reaches a directory or its database, logs why at startup, and keeps its other sign-in methods. With `ldap.enabled` on, the application refuses to start while `auth.plugins` holds no `ldap(runtime)` or more than one. Without `ldap(runtime)`, the endpoint does not exist and System settings › Authentication shows the method as not configured.
 
-Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in `methods` reuses the password form:
+Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in the list passed to `useAuthenticatorSignInMethods()` reuses the password form. Keep it inside that list rather than adding it to the result: the hook then leaves out an authenticator with the same id, so an [authenticator named `ldap`](#move-from-the-ldap-section-to-an-authenticator) does not show a second tab. A page made from an earlier template has no such hook and lists its `methods` itself:
 
 ```tsx
 import {
@@ -57,8 +113,8 @@ import {
 const ldapMethod = useLdapSignInMethod();
 const ldapLogin = useLdapLogin();
 // …
-methods={[
-  { id: 'password', /* … */ },
+const methods = useAuthenticatorSignInMethods([
+  { id: 'password' /* … */ },
   ...(ldapMethod.available
     ? [
         {
@@ -81,7 +137,7 @@ methods={[
         },
       ]
     : []),
-]}
+]);
 ```
 
 `useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label`, `ldap.labels` and `ldap.directoryType` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder`, translated, for a form that shows a placeholder: `name, name@domain or DOMAIN\name` for Active Directory and `user ID (uid)` for OpenLDAP, after `ldap.directoryType`, which is published too (whenever it is configured, LDAP on or off), because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
@@ -181,7 +237,7 @@ Documented from Google's Secure LDAP documentation, not tested against a real Go
 
 ## Settings
 
-Every setting lives in the `ldap` section of the configuration. The environment variables in the second column set the most common ones; `pnpm nocobase config env` lists them.
+Every setting lives in the `ldap` section of the configuration, or in the entry of an [LDAP authenticator](#ldap-authenticators). The environment variables in the second column set the most common ones; `pnpm nocobase config env` lists them.
 
 | Setting                                         | Environment                          | Default                                  | What it does                                                                                                                                                   |
 | ----------------------------------------------- | ------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

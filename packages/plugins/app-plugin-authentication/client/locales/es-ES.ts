@@ -329,6 +329,8 @@ const esES: LocaleResource<typeof enUS> = {
       title: '¿Cambiar cómo se reconocen las cuentas?',
       description:
         'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
+      usedBySync:
+        'Este método se usa en: «{{names}}». Tras este cambio, los orígenes de sincronización que ya hayan escrito datos no podrán volver a sincronizar hasta que restaure el valor o añada un origen con un método nuevo.',
       action: 'Cambiar de todos modos',
     },
     actionsFor: 'Acciones de {{name}}',

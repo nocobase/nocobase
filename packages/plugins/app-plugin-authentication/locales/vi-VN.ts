@@ -126,6 +126,10 @@ const viVN: AuditLocaleResource = {
         '{{name}} đang được dùng: {{labels}}. Trước tiên hãy chọn phương thức khác ở đó.',
       identityChange:
         'Thay đổi này có thể khiến {{total}} tài khoản đã liên kết không đăng nhập được. Hãy xác nhận để tiếp tục.',
+      identityChangeUsedBy:
+        'Thay đổi này có thể khiến các nguồn đồng bộ dùng phương thức này không đồng bộ được: {{names}}. Hãy xác nhận để tiếp tục.',
+      identityChangeLinkedAndUsedBy:
+        'Thay đổi này có thể khiến {{total}} tài khoản đã liên kết không đăng nhập được và các nguồn đồng bộ dùng phương thức này không đồng bộ được: {{names}}. Hãy xác nhận để tiếp tục.',
       lastSignInMethod:
         'Đây là cách đăng nhập cuối cùng. Hãy bật một phương thức đăng nhập khác trước.',
       secretRequired:

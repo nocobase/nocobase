@@ -372,7 +372,17 @@ export class AuthLdapService {
         })),
         groups: null,
       };
-    const settings = resolveLdapSettings({ ...config, enabled: true });
+    return this.testSettings(
+      resolveLdapSettings({ ...config, enabled: true }),
+      username,
+    );
+  }
+
+  /** `testConnection()` for settings that hold no configuration problem, such as those of an authenticator. */
+  public async testSettings(
+    settings: LdapSettings,
+    username?: string,
+  ): Promise<LdapConnectionTestResult> {
     const probe = await this.directoryFor(
       settings,
       () => this.certificateAuthority(settings),

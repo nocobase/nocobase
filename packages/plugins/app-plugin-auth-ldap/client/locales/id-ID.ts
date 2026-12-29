@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/id-ID.js';
 
 const idID: AuthLdapResource = {
   method: {
@@ -13,6 +14,58 @@ const idID: AuthLdapResource = {
       activeDirectory: 'nama, nama@domain, atau DOMAIN\\nama',
       openldap: 'ID pengguna (uid)',
     },
+    password: 'Kata sandi',
+    showPassword: 'Tampilkan kata sandi',
+    hidePassword: 'Sembunyikan kata sandi',
+    submit: 'Masuk',
+    usernameRequired: 'Masukkan nama pengguna Anda.',
+    passwordRequired: 'Masukkan kata sandi Anda.',
+  },
+  authenticator: {
+    connection: 'Koneksi',
+    attributes: 'Atribut',
+    users: 'Orang yang masuk',
+    required: 'Kolom ini wajib diisi.',
+    choose: 'Pilih…',
+    locked: 'Ditetapkan oleh deployment, jadi tidak dapat diubah di sini.',
+    server: 'Server {{index}}',
+    serversHint:
+      'ldaps://, atau ldap:// yang dienkripsi dengan StartTLS. Server dicoba secara berurutan.',
+    serverInvalid:
+      'Masukkan alamat ldaps:// atau ldap:// yang terdiri dari host dan port opsional.',
+    addServer: 'Tambah server',
+    removeServer: 'Hapus server {{index}}',
+    bindDnHint:
+      'Akun yang mencari pengguna. Tanpa akun, pencarian dilakukan secara anonim.',
+    keepPassword: 'Kosongkan untuk mempertahankan kata sandi tersimpan',
+    passwordRequired: 'Masukkan kata sandi akun layanan.',
+    caHint:
+      'Teks PEM sertifikat yang dipercaya. Jika kosong, sertifikat sistem digunakan.',
+    externalIdHint:
+      'Mengenali setiap orang di direktori. Setelah perubahan, akun tertaut mungkin tidak dapat masuk lagi dan sumber sinkronisasi yang sudah menulis data tidak dapat disinkronkan lagi.',
+    filterHint:
+      '{{placeholder}} mewakili yang diketik. Jika kosong, filter jenis direktori digunakan.',
+    autoCreateHint:
+      'Jika nonaktif, hanya orang yang akunnya sudah tertaut, atau ditautkan oleh pengaturan di bawah, yang dapat masuk.',
+    linkBy: {
+      username: 'Tautkan akun yang ada dengan nama pengguna yang sama',
+      email: 'Tautkan akun yang ada dengan email yang sama',
+    },
+    linkWarning:
+      'Jika nama pengguna atau email diberikan kepada orang lain, pemilik barunya akan masuk ke akun yang ada.',
+    syncEmailHint:
+      'Juga mengganti alamat yang digunakan untuk memulihkan akun.',
+    setsNone: 'Tidak ada',
+    setsSearch: 'Cari set izin',
+    setsEmpty: 'Tidak ada set izin yang ditemukan.',
+    setsUnavailable: 'Untuk mengubahnya, Anda memerlukan izin melihat peran.',
+    setHidden: 'Tersimpan, tidak dapat ditampilkan',
+    setMissing: '{{name}} (tidak ada)',
+    legacyTitle: 'Menggunakan akun dari login LDAP yang ada',
+    legacyDescription:
+      'Aplikasi sudah memasukkan orang dengan LDAP bernama {{name}}. Metode dengan nama yang sama akan masuk ke akun yang tertaut di sana.',
+    legacyConfirm: 'Gunakan akun ini',
+    legacyRequired: 'Konfirmasikan, atau pilih nama lain.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',
@@ -196,71 +249,7 @@ const idID: AuthLdapResource = {
       'bukan teks PEM maupun berkas terbaca yang berisi kunci privat, atau frasa sandinya (tls.passphrase) tidak ada atau salah.',
     CLIENT_KEY_MISMATCH: 'bukan kunci privat dari sertifikat di tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'Server menolak koneksi.',
-    HOST_NOT_FOUND: 'Nama host tidak dapat di-resolve.',
-    HOST_UNREACHABLE: 'Host tidak dapat dijangkau.',
-    CONNECTION_CLOSED: 'Server menutup koneksi.',
-    TIMEOUT: 'Server tidak menjawab tepat waktu.',
-    TLS_FAILED:
-      'Handshake TLS gagal: sertifikat server tidak tepercaya atau tidak cocok dengan nama host.',
-    STARTTLS_FAILED:
-      'StartTLS gagal: server menolaknya, atau sertifikatnya tidak tepercaya atau tidak cocok dengan nama host.',
-    SERVICE_BIND_REFUSED:
-      'Direktori menolak akun layanan (bindDn / bindPassword).',
-    BIND_FAILED: 'Bind gagal dengan hasil LDAP {{result}}.',
-    SEARCH_BASE_MISSING: 'Basis pencarian pengguna tidak ada.',
-    SEARCH_FAILED: 'Pencarian gagal dengan hasil LDAP {{result}}.',
-    GROUPS_FAILED:
-      'Pembacaan grup pengguna gagal dengan hasil LDAP {{result}}.',
-    CA_UNREADABLE: 'Berkas sertifikat CA tidak dapat dibaca.',
-    INSECURE_TRANSPORT:
-      'Server {{index}} tidak terenkripsi dan allowInsecureTransport nonaktif.',
-    NO_SERVER: 'Tidak ada URL server yang dapat digunakan.',
-    DEADLINE_EXCEEDED: 'Direktori tidak selesai dalam batas waktu.',
-    LDAP_RESULT: 'Server menjawab dengan hasil LDAP {{result}}.',
-    UNKNOWN: 'Direktori tidak dapat digunakan.',
-    USER_NOT_FOUND: 'Tidak ada pengguna yang cocok dengan filter.',
-    USER_AMBIGUOUS:
-      'Lebih dari satu pengguna cocok dengan filter; buat agar hanya cocok dengan satu entri.',
-    USER_DISABLED: 'Pengguna dinonaktifkan di direktori.',
-    USER_NO_IDENTIFIER:
-      'Pengguna tidak memiliki pengenal {{attribute}} yang dapat digunakan.',
-    USER_REFUSED: 'Pengguna tidak dapat masuk.',
-    NOT_REACHED: 'Tidak dijangkau.',
-    RESOLVED: 'Berhasil di-resolve.',
-    PARTLY_RESOLVED: 'Berhasil di-resolve; belum di-resolve: {{hosts}}.',
-    CONNECTED: 'Terhubung ke {{url}}.',
-    CONNECTED_STARTTLS: 'Terhubung ke {{url}} dan TLS dimulai.',
-    SERVICE_BOUND: 'Akun layanan berhasil masuk.',
-    ANONYMOUS_BOUND: 'Bind secara anonim.',
-    NO_SEARCH_BASE:
-      'Tidak ada basis pencarian pengguna: pengguna melakukan bind langsung melalui templat DN.',
-    SEARCH_BASE_READABLE: 'Basis pencarian pengguna dapat dibaca.',
-    USER_FOUND: '{{dn}} ditemukan.',
-    GROUPS_NOT_READ: 'Grup tidak dibaca.',
-    GROUPS_COUNTED: '{{count}} grup.',
-    GROUPS_INCOMPLETE:
-      'Grup pengguna tidak dapat dibaca sepenuhnya: direktori mengembalikan daftar sebagian atau merujuk ke server lain.',
-    GROUPS_USERNAME_MISSING:
-      'Filter pencarian grup memerlukan atribut {{attribute}} milik pengguna, yang tidak dikembalikan direktori.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Pengguna melakukan bind langsung dengan templat DN; masukkan nama pengguna untuk membaca entri yang dirujuknya.',
-    DN_TEMPLATE_UNREADABLE:
-      'Entri {{dn}} tidak ada atau tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'Pemetaan berdasarkan nama {{group}} cocok dengan lebih dari satu grup pengguna, sehingga proses masuk pengguna ditolak. Petakan grup tersebut dengan DN lengkap.',
-    STRONGER_AUTH_REQUIRED:
-      'Direktori menolak simple bind pada koneksi ini (strongerAuthRequired): gunakan ldaps:// atau startTls; pengendali domain yang mewajibkan penandatanganan LDAP menolaknya melalui LDAP tanpa enkripsi.',
-    CLIENT_CERT_UNREADABLE:
-      'Sertifikat klien atau kuncinya (tls.cert, tls.key) tidak dapat dibaca.',
-    CLIENT_CERT_REQUIRED:
-      'Server menutup koneksi selama jabat tangan TLS: server mungkin mewajibkan sertifikat klien, dan belum ada yang dikonfigurasi (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'Server menolak sertifikat klien yang diberikan: server tidak menerimanya (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Setiap server menutup koneksi setelah sertifikat klien diberikan, tanpa menyebut alasannya: mungkin server tidak menerima sertifikat itu (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut), atau jaringan memutus koneksi.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default idID;

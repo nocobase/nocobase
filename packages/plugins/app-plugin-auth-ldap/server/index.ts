@@ -26,6 +26,10 @@ export {
   type LdapSettings,
 } from './config.js';
 export {
+  LDAP_AUTHENTICATOR_TYPE,
+  type LdapAuthenticatorEntry,
+} from './authenticator.js';
+export {
   LDAP_PLUGIN_ID,
   LDAP_SIGN_IN_PATH,
   ldap,
