@@ -11,8 +11,8 @@ function: Knowledge spaces and documents
   },
   {
     "key": "knowledge.rebuild-stopped",
-    "title": "An administrator diagnoses an authentication or quota failure during a rebuild",
-    "expected": "The rebuild stops and keeps showing the authentication or quota error until the administrator intervenes."
+    "title": "An administrator diagnoses a rebuild stopped by invalid credentials, exhausted quota, or a missing vector extension",
+    "expected": "The rebuild stops and keeps showing the reason until the administrator intervenes."
   },
   {
     "key": "knowledge.browse",

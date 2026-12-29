@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest';
+import { sqliteVecIndexingExtension } from '../server/extension/sqlite-vec/index.js';
 import { indexingFailure } from '../server/indexing/failures.js';
 import { withinSignal } from '../server/indexing/budget.js';
 import { invalid } from '../server/errors.js';
@@ -148,6 +149,37 @@ describe('safe Knowledge execution failure boundaries', () => {
       await f.settled((await f.create('Another short document')).id);
     },
   );
+  it('stops the rebuild when the vector extension is missing', async () => {
+    const reason = 'INDEXING_VECTOR_EXTENSION_MISSING';
+    const f = (fixture = await indexingFixture({
+      extension: {
+        ...sqliteVecIndexingExtension,
+        create(context) {
+          return {
+            ...sqliteVecIndexingExtension.create(context),
+            async ensureTarget() {
+              throw invalid(reason, privateMessage);
+            },
+          };
+        },
+      },
+    }));
+    await f.create();
+    const receipt = await f.enable();
+    await expect
+      .poll(
+        async () =>
+          (await f.runtime.service.status(f.context)).target?.documents.failed,
+      )
+      .toBe(1);
+    await f.tick();
+    const row = await generationsRepo(f.h.database.connection()).findOne({
+      filter: { id: receipt.generationId! },
+    });
+    expect(row).toMatchObject({ state: 'failed', errorReason: reason });
+    expect(targetOf(row!).lifecycle.errorRetryable).toBe(false);
+  });
+
   it.each([
     ['auth', 'INDEXING_MODEL_AUTH_FAILED'],
     ['quota', 'INDEXING_MODEL_QUOTA_EXCEEDED'],
