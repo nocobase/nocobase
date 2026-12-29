@@ -105,7 +105,7 @@ function: Community approval management
   {
     "key": "approvals.community-activate",
     "title": "An administrator uses another version",
-    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Manage approval flows sees no Use this version button.",
+    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Publish approval flows sees no Use this version button.",
     "permission": true
   },
   {
@@ -144,7 +144,7 @@ function: Community approval management
   {
     "key": "approvals.community-role-review",
     "title": "An administrator reviews the approval permissions about to be added to a role",
-    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. After turning on Manage approval flows for an empty role and confirming the high-risk notice, Enter page stays off, the row offers Open the page, and Review changes lists exactly two additions (View approval flows and Manage approval flows), one of them high risk. After choosing Open the page it lists exactly three (Allow access as well), still with one high-risk permission.",
+    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. Granting Manage approval flows also selects View. Manage is sensitive. Code, Publish, and page access stay off.",
     "permission": true
   },
   {

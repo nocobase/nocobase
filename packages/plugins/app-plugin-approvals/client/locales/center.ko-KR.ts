@@ -492,7 +492,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     ENV_MISSING:
       '담당자가 지정되지 않은 단계가 있습니다. 담당자를 지정한 후 이 버전을 사용해 주세요.',
     CODE_NOT_ALLOWED:
-      '화면 코드를 편집하려면 “결재 프로세스 관리” 권한이 필요합니다.',
+      '화면 코드를 편집하려면 “승인 코드 편집” 권한이 필요합니다.',
     VERSION_NOT_PENDING:
       '이미 처리된 버전입니다. 새로 고쳐 최신 상태를 확인해 주세요.',
     APPROVAL_DISABLED: '비활성화된 결재 프로세스입니다.',

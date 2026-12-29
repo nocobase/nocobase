@@ -230,6 +230,7 @@ export type ValueKind = 'event' | 'taskStatus' | 'auto';
 
 /** A queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
 export type AdminQueue = {
+  readonly visibleToViewers?: boolean;
   readonly label: string;
   readonly badge: (count: number) => string;
 } & (

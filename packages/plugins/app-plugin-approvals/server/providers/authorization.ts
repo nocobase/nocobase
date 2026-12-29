@@ -106,7 +106,6 @@ export function registerBusinesses(
             title: spec.title,
             ...(spec.description ? { description: spec.description } : {}),
             ...(spec.requires ? { requires: [...spec.requires] } : {}),
-            ...(spec.humanOnly ? { humanOnly: spec.humanOnly } : {}),
             ...(spec.risk ? { risk: spec.risk } : {}),
             ...(`${business}/${action}` === PAGE_DEFAULT_KEY
               ? { defaultFor: [SETTINGS_APPROVALS_PAGE_ID] }

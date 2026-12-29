@@ -12,7 +12,6 @@ export interface ApprovalAccessActionSpec {
   readonly title: { readonly key: string; readonly ns: string };
   readonly description?: { readonly key: string; readonly ns: string };
   readonly requires?: readonly string[];
-  readonly humanOnly?: { readonly key: string; readonly ns: string };
   readonly risk?: 'sensitive' | 'high';
   readonly agentDefault?: boolean;
 }

@@ -476,7 +476,7 @@ const environment = {
   }),
   agent: z.boolean().meta({
     description:
-      'Whether approvals.agent permits agent writes, subject to user permissions.',
+      'Whether the online designer is installed. Grants determine access.',
   }),
 };
 
@@ -839,7 +839,7 @@ export function designerOptionsSchema(
     .object({
       agent: z.boolean().optional().meta({
         description:
-          'Whether agents may create approvals and write drafts in this application (`approvals.agent`).',
+          'Whether the online designer is installed. Grants determine access.',
       }),
       noticeDocumentUrl: z.string().optional(),
       noticeChannelDisplays: z

@@ -468,7 +468,7 @@ const centerZhCN: typeof center = {
     NOT_ASSIGNEE: '此任务未分配给你。',
     PERMISSION_DENIED: '你无权执行此操作。',
     ENV_MISSING: '部分节点缺少处理人，请补充后再使用此版本。',
-    CODE_NOT_ALLOWED: '修改界面代码需要「管理审批流程」权限。',
+    CODE_NOT_ALLOWED: '修改界面代码需要「编辑审批代码」权限。',
     VERSION_NOT_PENDING: '此版本已处理，请刷新查看最新状态。',
     APPROVAL_DISABLED: '此审批流程已停用。',
     APPROVAL_FLOW_NOT_FOUND: '审批流程不存在。',

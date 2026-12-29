@@ -17,7 +17,7 @@ import {
 import { ApprovalFlowsError } from '../errors.js';
 import { approvalExtensionsToken } from '../tokens.js';
 
-import type { ApprovalFlowsEnv } from './http.js';
+import { requireAction, type ApprovalFlowsEnv } from './http.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 const JSON_LIMIT = 256 * 1024;
@@ -182,7 +182,7 @@ async function credentialActions(
   return given;
 }
 
-/** Applies sign-in, and authorization to each endpoint. */
+/** Applies sign-in and authorization to each endpoint. */
 export function approvalRouteMiddleware(app: AppPluginApplication): {
   operation: (operationId: string) => {
     operationId: string;
@@ -217,7 +217,7 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
       }
       await next();
     });
-  const authz: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
+  const authorize: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
     authorizationToken,
   )
     ? (container
@@ -227,7 +227,16 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
   return {
     auth,
     personalAuth,
-    authz,
+    authz: (c, next) =>
+      authorize(c, async () => {
+        // A route may also allow a participant in person. An issued credential
+        // must hold the declared management action on both sides of its scope.
+        if (c.get('approvalRunActions')) {
+          const { action, requiresAll } = declaredRouteActionsOf(c);
+          if (action) await requireAction(c, action, ...(requiresAll ?? []));
+        }
+        await next();
+      }),
     operation: (operationId) => ({
       operationId,
       ...(extensions?.routeMetadata?.(operationId) ??
