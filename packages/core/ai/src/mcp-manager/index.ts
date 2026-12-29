@@ -15,7 +15,7 @@ import { StructuredToolInterface } from '@langchain/core/tools';
 import { MCPEntry, MCPFilter, MCPManager, MCPOptions, MCPTestResult, MCPToolEntry } from './types';
 import type { DynamicToolsProvider, Permission, ToolsRegistration } from '../tools-manager/types';
 import type { Context } from '@nocobase/actions';
-import { normalizeMCPOptions, renderMCPOptions } from './options-renderer';
+import { isAllowedMCPTransport, normalizeMCPOptions, renderMCPOptions } from './options-renderer';
 import { UserContextMCPClientManager } from './user-context-client-manager';
 import { MCPToolPermissionError } from './errors';
 
@@ -108,14 +108,19 @@ export class DefaultMCPManager implements MCPManager {
     // Get all enabled MCP entries
     const entries = await this.listMCP({ enabled: true, useUserContext: false });
 
-    if (entries.length === 0) {
-      return;
-    }
-
-    // Build connections object
     const connections: Record<string, StdioConnection | StreamableHTTPConnection> = {};
     for (const entry of entries) {
-      connections[entry.name] = this.buildMCPConnection(await renderMCPOptions(entry, this.app));
+      if (!entry.enabled || entry.useUserContext || !isAllowedMCPTransport(entry)) {
+        continue;
+      }
+      try {
+        connections[entry.name] = this.buildMCPConnection(await renderMCPOptions(entry, this.app));
+      } catch {
+        this.app.log.warn('Skipping invalid MCP configuration', entry.name);
+      }
+    }
+    if (!Object.keys(connections).length) {
+      return;
     }
 
     // Create new client and initialize connections
@@ -150,7 +155,7 @@ export class DefaultMCPManager implements MCPManager {
             },
             invoke: async (ctx: Context, args: Parameters<typeof tool.invoke>[0]) => {
               const entry = await this.getMCP(serverName);
-              if (!entry?.enabled) {
+              if (!entry?.enabled || !isAllowedMCPTransport(entry)) {
                 throw new Error(ctx.t('MCP server is disabled or deleted', { ns: '@nocobase/plugin-ai' }));
               }
               try {
@@ -170,7 +175,7 @@ export class DefaultMCPManager implements MCPManager {
 
   private async getActiveToolsMap(ctx?: Context): Promise<Record<string, StructuredToolInterface[]>> {
     // Connection caches are not configuration authorities, including on other application instances.
-    const entries = await this.listMCP({ enabled: true });
+    const entries = (await this.listMCP({ enabled: true })).filter(isAllowedMCPTransport);
     const sharedServers = new Set(entries.filter((entry) => !entry.useUserContext).map((entry) => entry.name));
     const userServers = new Set(entries.filter((entry) => entry.useUserContext).map((entry) => entry.name));
     const userToolsMap = ctx ? await this.userContextClientManager.getToolsMap(ctx) : {};
@@ -258,34 +263,25 @@ export class DefaultMCPManager implements MCPManager {
   }
 
   async testConnection(options: MCPOptions, ctx?: Context): Promise<MCPTestResult> {
-    const renderedOptions = await renderMCPOptions(normalizeMCPOptions(options), this.app, ctx);
-    const { transport } = renderedOptions;
-
-    // Validate required fields
-    if (!transport) {
-      return {
-        success: false,
-        error: 'Transport type is required',
-      };
-    }
-
-    if (transport === 'stdio' && !renderedOptions.command) {
-      return {
-        success: false,
-        error: 'Command is required for stdio transport',
-      };
-    }
-
-    if ((transport === 'http' || transport === 'sse') && !renderedOptions.url) {
-      return {
-        success: false,
-        error: 'URL is required for HTTP/SSE transport',
-      };
+    const failure = (message: string): MCPTestResult => ({
+      success: false,
+      error: ctx?.t?.(message, { ns: '@nocobase/plugin-ai' }) ?? message,
+    });
+    if (!options || !isAllowedMCPTransport(options)) {
+      return failure('Invalid MCP configuration');
     }
 
     let client: MultiServerMCPClient | null = null;
-
+    let timeout: ReturnType<typeof setTimeout>;
     try {
+      const renderedOptions = await renderMCPOptions(options, this.app, ctx);
+      if (renderedOptions.transport === 'stdio' && !renderedOptions.command) {
+        return failure('Command is required for stdio transport');
+      }
+      if (renderedOptions.transport !== 'stdio' && !renderedOptions.url) {
+        return failure('URL is required for HTTP/SSE transport');
+      }
+
       const connection = this.buildMCPConnection(renderedOptions);
       const serverName = 'test-server';
 
@@ -296,9 +292,9 @@ export class DefaultMCPManager implements MCPManager {
       // Initialize connections with timeout
       const toolsMap = await Promise.race([
         client.initializeConnections(),
-        new Promise<never>((_resolve, reject) =>
-          setTimeout(() => reject(new Error('Connection timeout (60s)')), 60000),
-        ),
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error('Connection timeout (60s)')), 60000);
+        }),
       ]);
       const tools = toolsMap[serverName] || [];
 
@@ -312,25 +308,11 @@ export class DefaultMCPManager implements MCPManager {
         tools: toolNames.slice(0, 20), // Limit to 20 tools for display
         toolsTruncated: toolNames.length > 20,
       };
-    } catch (error: any) {
-      const errorMessage = error?.message || 'Failed to connect to MCP server';
-
-      // Provide helpful hints for common errors
-      let hint: string | undefined;
-      if (errorMessage.includes('EACCES') || errorMessage.includes('permission denied')) {
-        hint = 'Try running: npm cache clean --force';
-      } else if (errorMessage.includes('ENOENT') || errorMessage.includes('not found')) {
-        hint = 'Make sure the command exists and is accessible';
-      } else if (errorMessage.includes('timeout')) {
-        hint = 'The server took too long to respond. Check if the server is running correctly.';
-      }
-
-      return {
-        success: false,
-        error: errorMessage,
-        details: hint ? `Hint: ${hint}\n\n${error?.stack || ''}` : error?.stack || '',
-      };
+    } catch {
+      // Adapter exceptions can contain deployment commands or rendered request data.
+      return failure('Failed to connect to MCP server');
     } finally {
+      clearTimeout(timeout);
       if (client) {
         try {
           await client.close();
@@ -344,10 +326,15 @@ export class DefaultMCPManager implements MCPManager {
   private buildMCPConnection(options: MCPOptions): StdioConnection | StreamableHTTPConnection {
     const { transport, command, args, env, url, headers, restart } = options;
 
+    const endpoint = transport === 'stdio' ? command : url;
+    if (!isAllowedMCPTransport(options) || typeof endpoint !== 'string' || !endpoint.trim()) {
+      throw new Error('Invalid MCP configuration');
+    }
+
     if (transport === 'stdio') {
       const connection: StdioConnection = {
         transport: 'stdio',
-        command: command || '',
+        command,
         args: args || [],
       };
 
@@ -364,8 +351,8 @@ export class DefaultMCPManager implements MCPManager {
 
     // For http or sse transport
     const connection: StreamableHTTPConnection = {
-      transport: transport === 'sse' ? 'sse' : 'http',
-      url: url || '',
+      transport,
+      url,
     };
 
     if (headers && Object.keys(headers).length > 0) {
@@ -389,12 +376,12 @@ export class DefaultMCPManager implements MCPManager {
         await existed.update(
           {
             transport: normalizedEntry.transport,
-            command: normalizedEntry.command,
+            command: normalizedEntry.command ?? null,
             args: normalizedEntry.args,
             env: normalizedEntry.env,
-            url: normalizedEntry.url,
+            url: normalizedEntry.url ?? null,
             headers: normalizedEntry.headers,
-            restart: normalizedEntry.restart,
+            restart: normalizedEntry.restart ?? {},
             useUserContext: normalizedEntry.useUserContext,
             fromFile: normalizedEntry.fromFile === true || existed.get('fromFile') === true,
           },
@@ -445,5 +432,6 @@ export function defineMCP(options: MCPOptions) {
   return options;
 }
 
+export { isRemoteMCPTransport } from './options-renderer';
 export * from './types';
 export * from './errors';

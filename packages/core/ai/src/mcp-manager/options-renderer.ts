@@ -11,6 +11,12 @@ import type { Context } from '@nocobase/actions';
 import { parse } from '@nocobase/utils';
 import type { MCPOptions } from './types';
 
+export const isRemoteMCPTransport = (value: unknown): value is 'http' | 'sse' => value === 'http' || value === 'sse';
+
+export const isAllowedMCPTransport = (options: MCPOptions): boolean =>
+  isRemoteMCPTransport(options.transport) ||
+  (options.transport === 'stdio' && options.fromFile === true && options.useUserContext !== true);
+
 const unsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
 const currentUserVariableRegExp = /{{\s*(?:(ctx)\.)?(currentUser|\$user)(?:\.([^}]+))?\s*}}/g;
 
@@ -115,8 +121,17 @@ export async function renderMCPOptions(
   app: { environment?: { getVariables?: () => Record<string, unknown> } },
   ctx?: Context,
 ): Promise<MCPOptions> {
-  const currentUser = options.useUserContext ? await getCurrentUser(ctx, options) : undefined;
-  const request = options.useUserContext ? getRequestVariables(ctx) : emptyRequestVariables;
+  // Process settings and control fields are always literal. Never parse an object, including its keys.
+  if (!isRemoteMCPTransport(options.transport)) {
+    return normalizeMCPOptions(options);
+  }
+
+  const headers = Object.entries(options.headers ?? {});
+  const useUserContext = options.useUserContext === true;
+  const currentUser = useUserContext
+    ? await getCurrentUser(ctx, [options.url, ...headers.map(([, value]) => value)])
+    : undefined;
+  const request = useUserContext ? getRequestVariables(ctx) : emptyRequestVariables;
   const variables = {
     $env: app.environment?.getVariables?.() ?? {},
     currentUser,
@@ -128,5 +143,21 @@ export async function renderMCPOptions(
     },
   };
 
-  return normalizeMCPOptions(parse(options)(variables) as MCPOptions);
+  const renderValue = (value: string): string | undefined => {
+    if (typeof value !== 'string') {
+      throw new Error('Invalid MCP configuration');
+    }
+    const rendered: unknown = parse(value)(variables);
+    if (rendered == null) return undefined;
+    if (typeof rendered !== 'string' && typeof rendered !== 'number' && typeof rendered !== 'boolean') {
+      throw new Error('Invalid MCP configuration');
+    }
+    return String(rendered);
+  };
+
+  return normalizeMCPOptions({
+    ...options,
+    url: options.url == null ? undefined : renderValue(options.url),
+    headers: Object.fromEntries(headers.map(([key, value]) => [key, renderValue(value)])),
+  });
 }

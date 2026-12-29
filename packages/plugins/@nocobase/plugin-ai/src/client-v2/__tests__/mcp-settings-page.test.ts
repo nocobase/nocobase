@@ -115,7 +115,7 @@ describe('MCPSettingsPage request helpers', () => {
       headers: { Authorization: 'Bearer token' },
       url: 'https://example.com/mcp',
       useUserContext: true,
-      restart: { max: 1 },
+      restart: {},
     });
   });
 
@@ -156,6 +156,14 @@ describe('MCPSettingsPage request helpers', () => {
       data: [{ name: 'server', transport: 'stdio' }],
       total: 1,
     });
+    expect(list).toHaveBeenCalledWith({ paginate: false });
+  });
+
+  it('does not send a connection test for a legacy Stdio record', async () => {
+    const testConnection = vi.fn();
+    const record = { name: 'legacy', transport: 'stdio' as const, fromFile: false };
+    await expect(testMCPConnection({ resource: () => ({ testConnection }) }, record, record)).resolves.toBeNull();
+    expect(testConnection).not.toHaveBeenCalled();
   });
 
   it('tests saved stdio with only the immutable record name', async () => {
@@ -171,7 +179,7 @@ describe('MCPSettingsPage request helpers', () => {
           args: '--untrusted',
           env: { UNTRUSTED: 'yes' },
         },
-        { name: 'saved-name', transport: 'stdio' },
+        { name: 'saved-name', transport: 'stdio', fromFile: true },
       ),
     ).resolves.toEqual({ success: true, toolsCount: 2 });
     expect(testConnection).toHaveBeenCalledWith({ filterByTk: 'saved-name' });

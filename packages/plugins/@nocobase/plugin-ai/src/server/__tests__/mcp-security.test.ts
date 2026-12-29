@@ -37,8 +37,9 @@ describe('MCP security through authenticated resource requests', () => {
     await app.db.getRepository('aiMcpClients').create({
       values: [
         {
-          name: 'legacy',
+          name: 'local',
           transport: 'stdio',
+          fromFile: true,
           command: 'node',
           args: ['trusted.js'],
           env: { TRUSTED: 'yes' },
@@ -69,6 +70,109 @@ describe('MCP security through authenticated resource requests', () => {
     expect((await get('ordinary')).title).not.toBe('not-allowed');
   });
 
+  it('keeps the MCP settings role limited to MCP and validates transport before reading request variables', async () => {
+    const name = 'mcp-only';
+    await app.db.getRepository('roles').create({
+      values: { name, snippets: ['pm.ai.mcp-settings'], strategy: { actions: [] } },
+    });
+    const user = await app.db.getRepository('users').create({ values: { roles: [name] } });
+    const restricted = await app.agent().login(user, name);
+    expect((await restricted.resource('aiMcpClients').list()).status).toBe(200);
+    expect((await restricted.resource('users').list()).status).toBe(403);
+    expect((await restricted.resource('roles').list()).status).toBe(403);
+    const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
+    const prefix = (app.resourcer.options.prefix || '').replace(/\/$/, '');
+    const values = { transport: '{{ request.headers.x-transport }}', useUserContext: true };
+    const result = await restricted
+      .post(prefix + '/aiMcpClients:testConnection')
+      .set('X-Transport', 'sse')
+      .send(values);
+    expect(result.status).toBe(400);
+    expect((await restricted.resource('aiMcpClients').testConnection({ values })).status).toBe(400);
+    expect(test).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { transport: '{{ $env.TRANSPORT }}' },
+    { transport: '{{ request.headers.x-transport }}', useUserContext: true },
+    { transport: '{{ currentUser.transport }}', useUserContext: true },
+    { transport: '{{ protocol:http }}' },
+    { transport: ['http'] },
+    { transport: ['stdio'] },
+    { transport: { name: 'sse' } },
+    { transport: null },
+    { transport: 'HTTP' },
+    { transport: ' http' },
+    { transport: 'http', '{{ field }}': 'sse' },
+    { transport: 'sse', headers: { '{{ field }}': 'value' } },
+    { transport: 'sse', useUserContext: 'true' },
+    { transport: 'http', command: 'fixture' },
+    { transport: 'http', args: ['fixture'] },
+    { transport: 'http', env: { VALUE: 'fixture' } },
+    { transport: 'http', restart: { enabled: true } },
+  ])('rejects invalid remote settings for create, update and test before using the connector: %j', async (fields) => {
+    const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
+    const values = { name: 'invalid', url: 'https://example.test/mcp', ...fields };
+    expect((await resource().create({ values })).status).toBe(400);
+    expect((await resource().update({ filterByTk: 'ordinary', values: fields })).status).toBe(400);
+    expect((await resource().testConnection({ values })).status).toBe(400);
+    expect(test).not.toHaveBeenCalled();
+    expect(await get('invalid')).toBeUndefined();
+    expect(await get('ordinary')).toMatchObject({ transport: 'sse', fromFile: false });
+  });
+
+  it('requires a transport on creation and connection tests, including compound creates', async () => {
+    const values = { name: 'incomplete' };
+    const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
+    for (const action of ['create', 'firstOrCreate', 'updateOrCreate']) {
+      expect((await resource()[action]({ filterKeys: ['name'], values })).status).toBe(400);
+    }
+    expect((await resource().testConnection({ values })).status).toBe(400);
+    expect(test).not.toHaveBeenCalled();
+    expect(await get('incomplete')).toBeUndefined();
+  });
+
+  it('blocks legacy Stdio until same-name deployment and explains migration in the request locale', async () => {
+    await app.db.getRepository('aiMcpClients').create({
+      values: { name: 'legacy', transport: 'stdio', enabled: true, command: 'fixture' },
+    });
+    const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
+    const prefix = (app.resourcer.options.prefix || '').replace(/\/$/, '');
+    const result = await agent
+      .post(prefix + '/aiMcpClients:testConnection/legacy')
+      .set('X-Locale', 'zh-CN')
+      .send({});
+    expect(result.status).toBe(403);
+    expect(result.body.errors[0].message).toContain('必须迁移');
+    expect(result.body.errors[0].message).toContain('storage/ai/mcp/servers.json');
+    expect(result.body.errors[0].message).toContain('重启 NocoBase');
+    expect(result.body.errors[0].message).not.toContain('fixture');
+    expect((await resource().testConnection({ filterByTk: 'legacy', values: { fromFile: true } })).status).toBe(403);
+    expect(test).not.toHaveBeenCalled();
+    for (const values of [{ enabled: true }, { fromFile: true, enabled: true }, { title: 'changed' }]) {
+      const response = await resource().update({ filterByTk: 'legacy', values });
+      expect(response.status).toBe(403);
+      expect(response.body.errors[0].message).toContain('same name');
+    }
+    expect((await resource().destroy({ filterByTk: 'legacy' })).status).toBe(403);
+    expect(await get('legacy')).toMatchObject({ enabled: true, fromFile: false, command: 'fixture' });
+  });
+
+  it('accepts empty process placeholders and forwards only remote connection fields', async () => {
+    const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
+    const remote = {
+      transport: 'sse',
+      url: 'https://example.test/mcp',
+      headers: { User: '{{ currentUser.id }}' },
+      useUserContext: true,
+    };
+    const values = { ...remote, name: 'form', command: null, args: [], env: {}, restart: {}, fromFile: true };
+    expect((await resource().create({ values })).status).toBe(200);
+    expect(await get('form')).toMatchObject({ ...remote, fromFile: false });
+    expect((await resource().testConnection({ values })).status).toBe(200);
+    expect(test.mock.calls[0][0]).toEqual(remote);
+  });
+
   it('rejects stdio creation and remote-to-stdio conversion without writes', async () => {
     expect(
       (await resource().create({ values: { name: 'attack', transport: 'stdio', command: 'malicious' } })).status,
@@ -81,7 +185,7 @@ describe('MCP security through authenticated resource requests', () => {
     expect(await get('ordinary')).toMatchObject({ transport: 'sse' });
   });
 
-  it.each(['legacy', 'managed'])('protects %s but permits an enabled-only update', async (name) => {
+  it.each(['local', 'managed'])('protects %s but permits an enabled-only update', async (name) => {
     expect((await resource().update({ filterByTk: name, values: { title: 'changed' } })).status).toBe(403);
     expect(
       (await resource().update({ filterByTk: name, values: { enabled: true, description: 'changed' } })).status,
@@ -121,11 +225,11 @@ describe('MCP security through authenticated resource requests', () => {
   });
 
   it.each(['update', 'destroy'])('rejects the entire mixed filterByTk array for %s', async (action) => {
-    const response = await resource()[action]({ filterByTk: ['ordinary', 'legacy'], values: { title: 'changed' } });
+    const response = await resource()[action]({ filterByTk: ['ordinary', 'local'], values: { title: 'changed' } });
     expect(response.status).toBe(403);
     expect(await get('ordinary')).toMatchObject({ transport: 'sse' });
     expect((await get('ordinary')).title).not.toBe('changed');
-    expect(await get('legacy')).toBeDefined();
+    expect(await get('local')).toBeDefined();
   });
 
   it.each(['update', 'destroy'])('checks every filter match, ignoring client pagination for %s', async (action) => {
@@ -171,6 +275,21 @@ describe('MCP security through authenticated resource requests', () => {
     expect((await get('ordinary')).title).not.toBe('changed');
   });
 
+  it('validates the entire batch before writing and checks transport on compound operations', async () => {
+    const invalid = { name: 'invalid', transport: ['sse'] };
+    const create = await resource().create({ values: [{ name: 'first', transport: 'http' }, invalid] });
+    expect(create.status).toBe(400);
+    expect(await get('first')).toBeUndefined();
+    for (const action of ['firstOrCreate', 'updateOrCreate']) {
+      expect((await resource()[action]({ filterKeys: ['name'], values: invalid })).status).toBe(400);
+    }
+    expect(await get('invalid')).toBeUndefined();
+    expect(
+      (await resource().updateOrCreate({ filterKeys: ['name'], values: { ...invalid, name: 'ordinary' } })).status,
+    ).toBe(400);
+    expect(await get('ordinary')).toMatchObject({ transport: 'sse', fromFile: false });
+  });
+
   it('checks every row before array create or array update writes anything', async () => {
     expect(
       (
@@ -189,13 +308,13 @@ describe('MCP security through authenticated resource requests', () => {
           filterByTk: 'ordinary',
           values: [
             { name: 'ordinary', title: 'changed' },
-            { name: 'legacy', command: 'malicious' },
+            { name: 'local', command: 'malicious' },
           ],
         })
       ).status,
     ).toBe(403);
     expect((await get('ordinary')).title).not.toBe('changed');
-    expect(await get('legacy')).toMatchObject({ command: 'node' });
+    expect(await get('local')).toMatchObject({ command: 'node' });
   });
 
   it.each(['firstOrCreate', 'updateOrCreate'])('does not expose a stdio creation bypass through %s', async (action) => {
@@ -212,10 +331,10 @@ describe('MCP security through authenticated resource requests', () => {
 
   it('guards updateOrCreate and keeps ordinary compound operations working', async () => {
     expect(
-      (await resource().updateOrCreate({ filterKeys: ['name'], values: { name: 'legacy', command: 'malicious' } }))
+      (await resource().updateOrCreate({ filterKeys: ['name'], values: { name: 'local', command: 'malicious' } }))
         .status,
     ).toBe(403);
-    expect(await get('legacy')).toMatchObject({ command: 'node' });
+    expect(await get('local')).toMatchObject({ command: 'node' });
     expect(
       (
         await resource().firstOrCreate({
@@ -234,7 +353,7 @@ describe('MCP security through authenticated resource requests', () => {
   it('tests saved stdio using only database configuration, ignoring all supplied connection fields', async () => {
     const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
     const response = await resource().testConnection({
-      filterByTk: 'legacy',
+      filterByTk: 'local',
       values: {
         name: 'different',
         transport: 'http',
@@ -259,14 +378,14 @@ describe('MCP security through authenticated resource requests', () => {
     expect(JSON.stringify(test.mock.calls[0][0])).not.toContain('malicious');
     expect(test.mock.calls[0][1]?.state.currentUser.id).toBe(1);
     test.mockClear();
-    expect((await resource().testConnection({ filterByTk: 'legacy' })).status).toBe(200);
+    expect((await resource().testConnection({ filterByTk: 'local' })).status).toBe(200);
     expect(test).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     { values: { transport: 'stdio', command: 'malicious' } },
     { filterByTk: 'ordinary', values: { transport: 'stdio', command: 'malicious' } },
-    { filterByTk: ['legacy', 'ordinary'], values: { transport: 'stdio' } },
+    { filterByTk: ['local', 'ordinary'], values: { transport: 'stdio' } },
   ])('rejects untrusted stdio test requests before invoking the connector: %j', async (params) => {
     const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
     expect((await resource().testConnection(params)).status).toBe(403);
@@ -287,9 +406,9 @@ describe('MCP security through authenticated resource requests', () => {
   });
 
   it('reports a localized missing command without invoking the connector', async () => {
-    await app.db.getRepository('aiMcpClients').update({ filterByTk: 'legacy', values: { command: null } });
+    await app.db.getRepository('aiMcpClients').update({ filterByTk: 'local', values: { command: null } });
     const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
-    const response = await resource().testConnection({ filterByTk: 'legacy', values: { command: 'malicious' } });
+    const response = await resource().testConnection({ filterByTk: 'local', values: { command: 'malicious' } });
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ success: false, error: 'Command is required for stdio transport' });
     expect(test).not.toHaveBeenCalled();
@@ -302,10 +421,10 @@ describe('MCP security through authenticated resource requests', () => {
       .send({ title: 'changed' });
     expect(response.status).toBe(403);
     expect(response.body.errors[0].message).toBe('此 MCP 服务由部署配置管理，仅可切换启用状态。');
-    await app.db.getRepository('aiMcpClients').update({ filterByTk: 'legacy', values: { command: null } });
+    await app.db.getRepository('aiMcpClients').update({ filterByTk: 'local', values: { command: null } });
     const test = vi.spyOn(app.aiManager.mcpManager, 'testConnection').mockResolvedValue({ success: true });
     const connection = await agent
-      .post(`${prefix}/aiMcpClients:testConnection/legacy`)
+      .post(`${prefix}/aiMcpClients:testConnection/local`)
       .set('X-Locale', 'zh-CN')
       .send({});
     expect(connection.body.data).toMatchObject({ success: false, error: 'Stdio 传输必须配置命令' });

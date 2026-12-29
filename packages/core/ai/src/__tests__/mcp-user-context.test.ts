@@ -49,7 +49,7 @@ vi.mock('@langchain/mcp-adapters', () => ({
   MultiServerMCPClient: mcpClientMock.MultiServerMCPClient,
 }));
 
-import { DefaultMCPManager } from '../mcp-manager';
+import { DefaultMCPManager, type MCPEntry, type MCPOptions } from '../mcp-manager';
 import { normalizeMCPOptions, renderMCPOptions } from '../mcp-manager/options-renderer';
 import { UserContextMCPClientManager } from '../mcp-manager/user-context-client-manager';
 
@@ -126,6 +126,117 @@ describe('user-bound MCP clients', () => {
       useUserContext: false,
       headers: {},
     });
+  });
+
+  it('renders only the remote URL and header values, leaving all keys and control fields literal', async () => {
+    const options = {
+      transport: 'sse' as const,
+      url: 'https://{{ $env.MCP_HOST }}/events',
+      headers: { '{{ request.headers.x-role }}': '{{ currentUser.id }}' },
+      name: '{{ currentUser.team }}',
+      '{{ field }}': '{{ currentUser.name }}',
+      command: '{{ currentUser.command }}',
+      args: ['{{ request.token }}'],
+      env: { VALUE: '{{ $env.API_TOKEN }}' },
+      restart: { value: '{{ request.token }}' },
+      useUserContext: true,
+    };
+    const ctx = createCtx(7);
+    const repository = vi.spyOn(ctx.db, 'getRepository');
+    const rendered = await renderMCPOptions(options, createApp(), ctx);
+    expect(rendered).toMatchObject({
+      ...options,
+      url: 'https://mcp.example.test/events',
+      headers: { '{{ request.headers.x-role }}': '7' },
+    });
+    expect(repository).not.toHaveBeenCalled();
+  });
+
+  it('keeps deployment Stdio process settings literal without reading environment or request variables', async () => {
+    const app = createApp();
+    const variables = vi.spyOn(app.environment, 'getVariables');
+    const manager = new DefaultMCPManager(app);
+    const options = {
+      transport: 'stdio' as const,
+      fromFile: true,
+      command: '{{ $env.MCP_HOST }}',
+      args: ['{{ request.token }}'],
+      env: { VALUE: '{{ $env.API_TOKEN }}' },
+      restart: { value: '{{ currentUser.id }}' },
+    };
+    expect(await manager.testConnection(options, createCtx(1))).toMatchObject({ success: true });
+    expect(variables).not.toHaveBeenCalled();
+    expect(mcpClientMock.instances[0].connections['test-server']).toEqual({
+      transport: 'stdio',
+      command: options.command,
+      args: options.args,
+      env: options.env,
+      restart: options.restart,
+    });
+  });
+
+  it('closes failed test clients without returning adapter messages or stacks', async () => {
+    const manager = new DefaultMCPManager(createApp());
+    const init = vi.spyOn(mcpClientMock.MultiServerMCPClient.prototype, 'initializeConnections');
+    init.mockRejectedValueOnce(new Error('adapter connection details'));
+    try {
+      const result = await manager.testConnection({ transport: 'http', url: 'https://example.test/mcp' });
+      expect(result).toEqual({ success: false, error: 'Failed to connect to MCP server' });
+      expect(mcpClientMock.instances[0].close).toHaveBeenCalledTimes(1);
+    } finally {
+      init.mockRestore();
+    }
+  });
+
+  it.each([
+    { transport: 'stdio' },
+    { transport: 'stdio', fromFile: false },
+    { transport: 'stdio', fromFile: 'true' },
+    { transport: 'stdio', fromFile: true, useUserContext: true },
+    { transport: '{{ request.headers.x-role }}', useUserContext: true },
+    { transport: '{{ $env.TRANSPORT }}', fromFile: true },
+    { transport: ['http'] },
+    { transport: { name: 'http' } },
+    { transport: 'unknown' },
+  ])('does not render or connect an invalid transport or source: %j', async (fields) => {
+    const app = createApp();
+    const variables = vi.spyOn(app.environment, 'getVariables');
+    const manager = new DefaultMCPManager(app);
+    const options = { ...fields, command: 'fixture', url: 'https://example.test/mcp' } as MCPOptions;
+    vi.spyOn(manager, 'listMCP').mockResolvedValue([{ name: 'invalid', enabled: true, ...options }]);
+    expect(await manager.testConnection(options, createCtx(1))).toMatchObject({ success: false });
+    await manager.rebuildClient();
+    expect(await manager.listMCPTools(createCtx(1))).toEqual({});
+    expect(variables).not.toHaveBeenCalled();
+    expect(mcpClientMock.instances).toHaveLength(0);
+  });
+
+  it('keeps valid shared and user-bound servers available when other stored entries are invalid', async () => {
+    const manager = new DefaultMCPManager(createApp());
+    const base = { enabled: true, url: 'https://example.test/mcp' };
+    const entries: MCPEntry[] = [
+      { ...base, name: 'shared', transport: 'http' },
+      { ...base, name: 'local', transport: 'stdio', fromFile: true, command: 'fixture' },
+      { ...base, name: 'disabled', transport: 'stdio', fromFile: true, command: 'fixture', enabled: false },
+      { ...base, name: 'legacy', transport: 'stdio', command: 'fixture' },
+      { ...base, name: 'invalid', transport: '{{ $env.TRANSPORT }}' as MCPEntry['transport'] },
+      { ...base, name: 'personal', transport: 'sse', useUserContext: true, headers: { User: '{{ currentUser.id }}' } },
+      { ...base, name: 'bad-header', transport: 'sse', useUserContext: true, headers: { User: '{{ currentUser }}' } },
+      { ...base, name: 'bad-url', transport: 'http', url: '' },
+    ];
+    vi.spyOn(manager, 'listMCP').mockImplementation(async (filter) =>
+      entries.filter((entry) => !filter?.enabled || entry.enabled),
+    );
+    await manager.rebuildClient();
+    expect(Object.keys(mcpClientMock.instances[0].connections)).toEqual(['shared', 'local']);
+    const ctx = createCtx(9);
+    expect(Object.keys(await manager.listMCPTools(ctx))).toEqual(['shared', 'local', 'personal']);
+    expect(mcpClientMock.instances[1].connections).toEqual({
+      personal: { transport: 'sse', url: base.url, headers: { User: '9' } },
+    });
+
+    entries.find((entry) => entry.name === 'personal').transport = 'stdio';
+    expect(Object.keys(await manager.listMCPTools(ctx))).toEqual(['shared', 'local']);
   });
 
   it('renders environment and current user variables in MCP options', async () => {

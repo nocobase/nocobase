@@ -149,6 +149,37 @@ describe('MCP loader test cases', () => {
     expect(await app.aiManager.mcpManager.getMCP('startup')).toMatchObject({ enabled: true, fromFile: true });
   });
 
+  it.each([true, false])('requires a reviewed same-name Stdio definition and preserves enabled=%s', async (enabled) => {
+    await app.db.getRepository('aiMcpClients').create({
+      values: {
+        name: 'legacy',
+        transport: 'stdio',
+        enabled,
+        command: 'old',
+        args: ['old'],
+        env: { VALUE: 'old' },
+        restart: { enabled: true },
+      },
+    });
+    await writeFile(filePath, JSON.stringify([{ name: 'legacy', transport: 'stdio', command: 'reviewed' }]));
+    await mcpManager.rebuildClient();
+    expect(mcpManager.getClient()).toBeNull();
+    expect(await mcpManager.getMCP('legacy')).toMatchObject({ enabled, fromFile: false });
+
+    await app.stop();
+    await app.start();
+    const manager = app.aiManager.mcpManager;
+    expect(await manager.getMCP('legacy')).toMatchObject({
+      enabled,
+      fromFile: true,
+      command: 'reviewed',
+      args: [],
+      env: {},
+      restart: {},
+    });
+    expect(Boolean(manager.getClient())).toBe(enabled);
+  });
+
   it('adds the source column on upgrade without changing existing enabled state', async () => {
     const collection = app.db.getCollection('aiMcpClients');
     await app.db.getRepository('aiMcpClients').create({

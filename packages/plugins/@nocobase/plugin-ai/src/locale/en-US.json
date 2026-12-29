@@ -1,6 +1,10 @@
 {
   "Stdio MCP servers can only be configured in storage/ai/mcp/servers.json.": "Stdio MCP servers can only be configured in storage/ai/mcp/servers.json.",
   "This MCP server is managed by deployment configuration. Only its enabled state can be changed.": "This MCP server is managed by deployment configuration. Only its enabled state can be changed.",
+  "Legacy Stdio servers are unavailable. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Previously enabled servers may start immediately.": "Legacy Stdio servers are unavailable. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Previously enabled servers may start immediately.",
+  "Migration required": "Migration required",
+  "Transport must be either http or sse.": "Transport must be either http or sse.",
+  "URL is required for HTTP/SSE transport": "URL is required for HTTP/SSE transport",
   "Invalid MCP configuration": "Invalid MCP configuration",
   "Invalid MCP tool permission": "Invalid MCP tool permission",
   "MCP tool not found or ambiguous": "MCP tool not found or ambiguous",
