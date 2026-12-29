@@ -460,6 +460,7 @@ export async function checkApprovalHooks(
   const nodes = new Map<string, string>();
   for (const { node } of placedNodes(flow?.nodes ?? []))
     if (typeof node.key === 'string') nodes.set(node.key, node.type);
+  const actions = extensionHookActions(context.extensions);
   const source = hooksSource(pkg.files);
   const position = (moment: string): Partial<CodeDiagnostic> => {
     const file = source.eventFiles.get(moment);
@@ -491,7 +492,7 @@ export async function checkApprovalHooks(
       );
       continue;
     }
-    const phases = nodeHookPhases(type);
+    const phases = nodeHookPhases(type, actions.nodeTypes);
     if (!phases.some((phase) => phase === moment))
       problems.push(
         problem(
@@ -512,6 +513,11 @@ export async function checkApprovalHooks(
     nodeKeys: [...nodes]
       .filter(([, type]) => type !== 'branch')
       .map(([key]) => key),
+    pluginTypes: new Map(
+      [...(actions.nodeTypes ?? [])]
+        .filter(([type]) => [...nodes.values()].includes(type))
+        .map(([type, { outcomes }]) => [type, outcomes]),
+    ),
     ...(context.functions ? { functions: context.functions } : {}),
   });
   const extensionTypes =
@@ -595,7 +601,7 @@ export async function checkApprovalHooks(
     messages: flattenMessages(messages),
     nodes,
     eventFiles: source.eventFiles,
-    actions: extensionHookActions(context.extensions),
+    actions,
   });
   problems.push(...projection.problems);
   const permissions = parse<FieldPermissions>(

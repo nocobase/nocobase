@@ -146,7 +146,11 @@ pnpm --filter @nocobase/app-plugin-approvals build
 
 Register the same type on the server and client before importing an approval. The server owns execution. The client supplies labels and components. Keep both registrations available for the lifetime of versions that use them.
 
-Plugin steps do not support node hooks. For example, replace `hooks/node.vendor.afterLeave.ts` with `hooks/node.review.afterEnter.ts` if the next approval or handling step has the key `review`, or use `hooks/afterEnd.ts` to run when the whole approval ends. The steps a container holds are ordinary approval or handling steps, so `hooks/node.<child key>.afterEnter.ts` and the other node hooks work for them.
+A plugin step has the node hooks its type declares with `hooks`: `afterEnter`, `afterLeave` or both. It never has `beforeAct` or `afterAct`, because nobody acts on the step itself. Any other node hook fails the check. Without a declaration, use `hooks/node.review.afterEnter.ts` if the next approval or handling step has the key `review`, or `hooks/afterEnd.ts` to run when the whole approval ends. The steps a container holds are ordinary approval or handling steps, so `hooks/node.<child key>.afterEnter.ts` and the other node hooks work for them whatever the container declares.
+
+- `afterEnter` runs before the type's `enter`, and so before the hooks of the steps a container holds.
+- `afterLeave` runs after `leave`, when the step and what it holds are closed. `ctx.outcome` is the declared outcome of a completed step. It is `rejected`, `returned` or `cancelled` when the step's result ends the round that way, and the document then already has its new status. A withdrawal or a termination gives `cancelled`, and so does a return by a step the container holds, with `ctx.target.node` naming where the document goes.
+- `ctx.node.type` is the step's type. `ctx.assignees` and `ctx.actions` are empty.
 
 A plugin step uses the normal key, name and description fields. Put its settings in `config`. Do not create an assignee column in `permissions.json` or an entry in `env.nodes` for it.
 
@@ -169,6 +173,7 @@ registry.nodeTypes.set('verification', {
   type: 'verification',
   schema: { type: 'string', minLength: 1 },
   outcomes: ['verified', 'unconfirmed'],
+  hooks: ['afterEnter', 'afterLeave'],
   resultFields: () => ({ score: 'number' }),
   compile: (team) => String(team).trim(),
   async preview(team) {

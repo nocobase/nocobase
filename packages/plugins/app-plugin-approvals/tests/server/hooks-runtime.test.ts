@@ -21,6 +21,7 @@ import {
   approvalEngineToken,
   approvalExtensionsToken,
 } from '../../server/tokens.js';
+import type { ApprovalNodeType } from '../../server/node-types.js';
 import { Transitions } from '../../server/engine/transitions.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
@@ -1587,4 +1588,126 @@ test('container entry is atomic and every active child leaves once on interrupti
   const before = await count();
   await expect(f.start()).rejects.toMatchObject({ code: 'NO_ASSIGNEE' });
   expect(await count()).toBe(before);
+});
+
+test('a plugin step runs the hooks its type declares on every way in and out', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  type Settled = Awaited<ReturnType<ApprovalNodeType['enter']>>;
+  let entered: Settled = { kind: 'wait' };
+  let settled: Settled = { kind: 'wait' };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['ok', 'none'],
+    hooks: ['afterEnter', 'afterLeave'],
+    compile: () => null,
+    async enter({ container }) {
+      if (entered.kind === 'wait')
+        await container!.enterChildren(await container!.matched());
+      return entered;
+    },
+    container: { onChildSettle: async () => settled },
+  });
+  const moments = ['group', 'lead', 'fin'].flatMap((key) => [
+    [
+      `node.${key}.afterEnter`,
+      `async run(ctx) { ${trace("ctx.node.type + ' ' + ctx.node.key + ' entered'")} }`,
+    ],
+    [
+      `node.${key}.afterLeave`,
+      `async run(ctx) { ${trace("[ctx.node.type, ctx.node.key, ctx.outcome, ctx.target?.node, ctx.document.status].filter(Boolean).join(' ')")} }`,
+    ],
+  ]);
+  const group = [
+    {
+      type: 'group',
+      key: 'group',
+      config: { branches: [{ node: node('lead') }, { node: node('fin') }] },
+    },
+  ];
+  await f.publish(hooks(Object.fromEntries(moments)), group);
+  const opened = [
+    'group group entered',
+    'approve lead entered',
+    'approve fin entered',
+  ];
+  let seen = 0;
+  /** What the hooks recorded since the last call. */
+  const recorded = async () => {
+    const entries = await f.trail();
+    const added = entries.slice(seen);
+    seen = entries.length;
+    return added;
+  };
+  for (const [result, left] of [
+    [{ kind: 'complete', outcome: 'ok' }, 'group group ok running'],
+    [{ kind: 'reject' }, 'group group rejected rejected'],
+    [{ kind: 'return' }, 'group group returned applicant returned'],
+    [{ kind: 'cancel' }, 'group group cancelled withdrawn'],
+  ] as const) {
+    settled = result;
+    await f.act((await f.start()).runId!);
+    expect
+      .soft(await recorded())
+      .toEqual([
+        ...opened,
+        'approve lead approved running',
+        'approve fin cancelled running',
+        left,
+      ]);
+  }
+
+  const returned = await f.start();
+  await f.act(returned.runId!, f.lead, 'return', {
+    target: 'applicant',
+    comment: 'Fix it',
+  });
+  expect
+    .soft(await recorded())
+    .toEqual([
+      ...opened,
+      'approve lead returned applicant running',
+      'approve fin cancelled running',
+      'group group cancelled applicant running',
+    ]);
+
+  const withdrawn = await f.start();
+  await f.engine.withdraw({
+    actor: f.applicant,
+    documentId: withdrawn.documentId,
+    requestId: randomUUID(),
+  });
+  const terminated = await f.start();
+  await f.engine.terminate({
+    actor: { id: f.lead.id, admin: true },
+    documentId: terminated.documentId,
+    requestId: randomUUID(),
+    reason: 'Stopped',
+  });
+  expect
+    .soft(await recorded())
+    .toEqual(
+      ['returned', 'terminated'].flatMap((status) => [
+        ...opened,
+        `approve lead cancelled ${status}`,
+        `approve fin cancelled ${status}`,
+        `group group cancelled ${status}`,
+      ]),
+    );
+
+  entered = { kind: 'complete', outcome: 'none' };
+  await f.publish(
+    hooks({
+      'node.group.afterEnter': moments[0][1],
+      'node.group.afterLeave': `when: { outcome: ['none'] }, ${moments[1][1]}`,
+    }),
+    group,
+  );
+  expect((await f.start()).status).toBe('approved');
+  expect
+    .soft(await recorded())
+    .toEqual(['group group entered', 'group group none running']);
 });

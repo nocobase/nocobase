@@ -9,6 +9,7 @@ import {
   type ExtensionHookActions,
   type HookManifestItem,
 } from '../../shared/hook-manifest.js';
+import type { PluginNodeHooks } from '../../shared/definition/node-types.js';
 import { parseNodeHookName } from './hook-checks.js';
 import type { HookSource } from './hook-source.js';
 
@@ -57,7 +58,7 @@ export function projectHooks(
     messages?: Readonly<Record<string, string>>;
     nodes?: ReadonlyMap<string, string>;
     eventFiles?: ReadonlyMap<string, string>;
-    /** The installed extensions' hook actions; left out, `when.action` is not checked. */
+    /** What the installed extensions add; left out, `when.action` and a step's `when.outcome` are not checked. */
     actions?: ExtensionHookActions;
   } = {},
 ): { items: HookManifestItem[]; problems: ApprovalProblem[] } {
@@ -129,7 +130,9 @@ export function projectHooks(
       actions,
     );
     if (
-      meta.when?.outcome?.some((v) => !allowed.outcome.includes(v)) ||
+      // Only the installed extensions know the outcomes of a plugin step.
+      ((actions || !parsed) &&
+        meta.when?.outcome?.some((v) => !allowed.outcome.includes(v))) ||
       (actions && meta.when?.action?.some((v) => !allowed.action.includes(v)))
     )
       add('HOOKS_WHEN_INVALID', 'Unsupported condition for ' + moment + '.');
@@ -149,7 +152,7 @@ export function projectHooks(
   return { items, problems };
 }
 
-/** The hook actions the task actions of `extensions` report, as `hookConditions` takes them. */
+/** The hook actions the task actions of `extensions` report and their steps with hooks, as `hookConditions` takes them. */
 export function extensionHookActions(
   extensions: readonly Pick<
     import('../spi.js').ApprovalCheckExtension,
@@ -158,10 +161,20 @@ export function extensionHookActions(
 ): ExtensionHookActions {
   const act: string[] = [];
   const afterAct: string[] = [];
-  for (const { runtime } of extensions)
+  const nodeTypes = new Map<string, PluginNodeHooks>();
+  for (const { runtime } of extensions) {
+    for (const { type, hooks, outcomes } of runtime.nodeTypes.values())
+      if (hooks?.length)
+        nodeTypes.set(type, {
+          hooks,
+          outcomes: [
+            ...new Set([...outcomes, 'rejected', 'returned', 'cancelled']),
+          ],
+        });
     for (const handler of runtime.taskActions.values())
       (handler.afterActOnly ? afterAct : act).push(
         ...Object.keys(handler.hookActions ?? {}),
       );
-  return { act, afterAct };
+  }
+  return { act, afterAct, nodeTypes };
 }
