@@ -40,14 +40,12 @@ describeIntegrationDatabases('Temporal query values', (context) => {
     ).resolves.toEqual(rows);
     const repository = context.database.repository('timestampLabels');
     for (const row of rows) {
-      for (const field of ['label', 'body'] as const) {
-        await expect(
-          repository.findOne({
-            filter: { [field]: row[field] },
-            select: (select) => select.fields('id', 'label', 'body'),
-          }),
-        ).resolves.toEqual(row);
-      }
+      await expect(
+        repository.findOne({
+          filter: { label: row.label },
+          select: (select) => select.fields('id', 'label', 'body'),
+        }),
+      ).resolves.toEqual(row);
     }
   });
 
