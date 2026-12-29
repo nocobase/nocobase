@@ -353,6 +353,69 @@ test('hook context carries plugin saves through resume and synchronous submissio
   }
 });
 
+test('hooks of container children carry the acting person, the system and the container saves', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  let nodeRunId = '';
+  const result = {
+    kind: 'complete' as const,
+    outcome: 'ok',
+    save: { decision: 'checked' },
+  };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    async enter({ container, nodeRun }) {
+      nodeRunId = String(nodeRun.id);
+      await container!.enterChildren(await container!.matched());
+      return { kind: 'wait' };
+    },
+    container: { onChildSettle: async () => result },
+  });
+  await f.publish(
+    hooks(
+      Object.fromEntries(
+        ['node.lead.afterLeave', 'node.fin.afterLeave', 'afterEnd'].map(
+          (event) => [event, recordContext],
+        ),
+      ),
+    ),
+    [
+      {
+        key: 'group',
+        type: 'group',
+        config: { branches: [{ node: node('lead') }, { node: node('fin') }] },
+      },
+    ],
+  );
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const ending = (actor: object, changes: object) => [
+    ['node.lead.afterLeave', actor, changes],
+    ['node.fin.afterLeave', actor, changes],
+    ['afterEnd', actor, { decision: { from: null, to: 'checked' } }],
+  ];
+  // One approval closes the other child; the container saves over what the person entered.
+  await f.act((await f.start()).runId!, f.lead, 'approve', {
+    values: { decision: 'yes' },
+  });
+  expect(await trail()).toEqual(
+    ending(expect.objectContaining({ id: f.lead.id }), {
+      decision: { from: null, to: 'yes' },
+    }),
+  );
+  await f.start();
+  await f.engine.kernel.resumeNode({
+    nodeRunId,
+    requestId: randomUUID(),
+    result,
+  });
+  expect((await trail()).slice(3)).toEqual(ending({ system: true }, {}));
+});
+
 test('hook context distinguishes plugin termination from human actions', async ({
   app,
   testApp,

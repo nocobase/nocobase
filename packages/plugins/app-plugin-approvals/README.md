@@ -144,7 +144,7 @@ pnpm --filter @nocobase/app-plugin-approvals build
 
 Register the same type on the server and client before importing an approval. The server owns execution. The client supplies labels and components. Keep both registrations available for the lifetime of versions that use them.
 
-Plugin steps do not support node hooks. For example, replace `hooks/node.vendor.afterLeave.ts` with `hooks/node.review.afterEnter.ts` if the next approval or handling step has the key `review`, or use `hooks/afterEnd.ts` to run when the whole approval ends.
+Plugin steps do not support node hooks. For example, replace `hooks/node.vendor.afterLeave.ts` with `hooks/node.review.afterEnter.ts` if the next approval or handling step has the key `review`, or use `hooks/afterEnd.ts` to run when the whole approval ends. The steps a container holds are ordinary approval or handling steps, so `hooks/node.<child key>.afterEnter.ts` and the other node hooks work for them.
 
 A plugin step uses the normal key, name and description fields. Put its settings in `config`. Do not create an assignee column in `permissions.json` or an entry in `env.nodes` for it.
 
