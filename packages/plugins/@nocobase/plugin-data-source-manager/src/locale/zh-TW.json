@@ -313,13 +313,6 @@
   "ai.tools.getCollectionNames.about": "取得所有資料表的名稱與標題對照",
   "ai.tools.getCollectionMetadata.title": "Get 資料表 metadata",
   "ai.tools.getCollectionMetadata.about": "取得指定資料表及其欄位的中繼資料",
-  "ai.tools.defineCollections.title": "定義資料表",
-  "ai.tools.defineCollections.about": "建立或編輯資料表",
-  "ai.tools.defineCollections.fields.id": "ID",
-  "ai.tools.defineCollections.fields.createdAt": "建立時間",
-  "ai.tools.defineCollections.fields.updatedAt": "最後更新時間",
-  "ai.tools.intentRouter.title": "意圖路由器",
-  "ai.tools.intentRouter.about": "Route intents to appropriate 工作流程",
   "ai.tools.searchFieldMetadata.title": "Search 欄位 metadata",
   "ai.tools.searchFieldMetadata.about": "以關鍵字搜尋資料模型中的欄位（優先使用英文）。傳回搜尋結果或建議的查詢。",
   "ai.tools.dataSourceQuery.title": "取得資料記錄",
@@ -337,8 +330,6 @@
   "ai.tools.dataQuery.args.limit": "要查詢的記錄數量上限",
   "ai.skills.dataQuery.title": "資料查詢",
   "ai.skills.dataQuery.about": "使用工具檢視中繼資料、查詢記錄，並對指定的資料來源執行彙總分析",
-  "ai.skills.dataModeling.title": "資料建模",
-  "ai.skills.dataModeling.about": "協助將業務情境轉換為正規化的資料庫結構，包含資料表宣告與關聯圖。",
   "ai.skills.dataMetadata.title": "取得資料模型元資訊",
   "ai.skills.dataMetadata.about": "helps get 資料表 metadata (data model, like database table definition, RESTful API definition), like 資料表 definition, 欄位 metadata"
 }

@@ -8,6 +8,7 @@
  */
 
 import type { Context, Next } from '@nocobase/actions';
+import { Action } from '@nocobase/resourcer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type PluginAIServer from '../plugin';
 import aiConversationsCollection from '../collections/ai-conversations';
@@ -51,72 +52,24 @@ describe('aiConversations scope', () => {
     });
   });
 
-  it('filters list by non-empty scope only', async () => {
-    const mergedParams: unknown[] = [];
-    const createContext = (scope?: string) =>
-      ({
-        auth: {
-          user: {
-            id: 7,
-          },
-        },
-        action: {
-          params: {
-            scope,
-            filter: {
-              title: {
-                $includes: 'sales',
-              },
-            },
-          },
-          mergeParams: (params: unknown) => {
-            mergedParams.push(params);
-          },
-        },
-        get: () => undefined,
-      }) as unknown as Context;
-    const next = vi.fn();
+  it.each(['chat-box-1', '', undefined])(
+    'combines the title filter with ownership, portal and scope %j',
+    async (scope) => {
+      const filter = { title: { $includes: 'sales' } };
+      const action = new Action({ scope, filter });
+      const ctx = { auth: { user: { id: 7 } }, get: () => '', action } as unknown as Context;
 
-    await getAction('list')(createContext('chat-box-1'), next);
-    await getAction('list')(createContext(''), next);
-    await getAction('list')(createContext(), next);
+      await getAction('list')(ctx, vi.fn());
 
-    expect(mergedParams[0]).toEqual({
-      filter: {
-        title: {
-          $includes: 'sales',
-        },
-        userId: 7,
-        from: 'main-agent',
-        category: 'chat',
-        portalName: 'admin',
-        scope: 'chat-box-1',
-      },
-    });
-    expect(mergedParams[1]).toEqual({
-      filter: {
-        title: {
-          $includes: 'sales',
-        },
-        userId: 7,
-        from: 'main-agent',
-        category: 'chat',
-        portalName: 'admin',
-      },
-    });
-    expect(mergedParams[2]).toEqual({
-      filter: {
-        title: {
-          $includes: 'sales',
-        },
-        userId: 7,
-        from: 'main-agent',
-        category: 'chat',
-        portalName: 'admin',
-      },
-    });
-    expect(mocks.list).toHaveBeenCalledTimes(3);
-  });
+      expect(mocks.list).toHaveBeenCalledTimes(1);
+      expect(action.params.filter).toEqual({
+        $and: [
+          filter,
+          { userId: 7, from: 'main-agent', category: 'chat', portalName: 'admin', ...(scope ? { scope } : {}) },
+        ],
+      });
+    },
+  );
 
   it('filters list by the x-portal header when present', async () => {
     const mergeParams = vi.fn();

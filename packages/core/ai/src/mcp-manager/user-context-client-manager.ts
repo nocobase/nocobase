@@ -11,7 +11,7 @@ import type { Context } from '@nocobase/actions';
 import { MultiServerMCPClient, StdioConnection, StreamableHTTPConnection } from '@langchain/mcp-adapters';
 import { StructuredToolInterface } from '@langchain/core/tools';
 import type { MCPEntry, MCPOptions } from './types';
-import { renderMCPOptions } from './options-renderer';
+import { isRemoteMCPTransport, renderMCPOptions } from './options-renderer';
 
 type MCPConnection = StdioConnection | StreamableHTTPConnection;
 
@@ -51,7 +51,7 @@ export class UserContextMCPClientManager {
       this.evictExpired();
 
       const entries = (await this.options.listEntries())
-        .filter((entry) => entry.enabled !== false && entry.useUserContext === true && entry.transport !== 'stdio')
+        .filter((entry) => entry.enabled && entry.useUserContext === true && isRemoteMCPTransport(entry.transport))
         .sort((left, right) => left.name.localeCompare(right.name));
       if (!entries.length) {
         return {};
@@ -72,8 +72,15 @@ export class UserContextMCPClientManager {
 
       const connections: Record<string, MCPConnection> = {};
       for (const entry of entries) {
-        const rendered = await renderMCPOptions(entry, this.options.app, ctx);
-        connections[entry.name] = this.options.buildConnection(rendered);
+        try {
+          const rendered = await renderMCPOptions(entry, this.options.app, ctx);
+          connections[entry.name] = this.options.buildConnection(rendered);
+        } catch {
+          this.options.app?.log?.warn?.('Skipping invalid user-bound MCP configuration', entry.name);
+        }
+      }
+      if (!Object.keys(connections).length) {
+        return {};
       }
 
       client = new MultiServerMCPClient(connections);

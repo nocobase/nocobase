@@ -8,6 +8,8 @@
  */
 
 import actions, { Context, Next } from '@nocobase/actions';
+import { z } from 'zod';
+import { name as namespace } from '../../../package.json';
 import PluginAIServer from '../plugin';
 import { Model, Op } from '@nocobase/database';
 import { ResourceActionError, sendSSEError } from '../utils';
@@ -96,6 +98,67 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
+const conversationField = z.enum([
+  'sessionId',
+  'title',
+  'scope',
+  'read',
+  'createdAt',
+  'updatedAt',
+  'llmActiveState',
+  'options',
+]);
+const conversationSort = z.enum(['createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'title', '-title']);
+const conversationQuery = z.object({
+  filterByTk: z.string().min(1).optional(),
+  scope: z.string().optional(),
+  filter: z
+    .object({
+      sessionId: z.string().min(1),
+      userId: z.union([z.string(), z.number()]),
+      title: z.union([z.string(), z.object({ $includes: z.string() }).strict()]),
+      scope: z.string(),
+      from: z.literal('main-agent'),
+      category: z.literal('chat'),
+    })
+    .partial()
+    .strict()
+    .optional(),
+  sort: z.union([conversationSort, z.array(conversationSort)]).optional(),
+  fields: z.array(conversationField).optional(),
+  except: z.array(conversationField).optional(),
+  appends: z.array(z.literal('aiEmployee')).optional(),
+  targetCollection: z.never().optional(),
+});
+
+function prepareConversationQuery(ctx: Context) {
+  const query = conversationQuery.safeParse(ctx.action.params);
+  const { fields = conversationField.options, except = [], appends, filter } = query.data ?? {};
+  const selectedFields = fields.filter((field) => !except.includes(field));
+  if (!query.success || !selectedFields.length) {
+    ctx.throw(400, ctx.t('Invalid conversation query', { ns: namespace }));
+  }
+  ctx.action.params.filter = filter;
+  // The repository also expands associations selected through fields. Replace appends instead of merging by union.
+  ctx.action.params.fields = selectedFields;
+  ctx.action.params.appends = appends?.length
+    ? ['aiEmployee.username', 'aiEmployee.nickname', 'aiEmployee.avatar']
+    : [];
+}
+
+function limitConversationOptions(row: Model | null) {
+  const options: unknown = row?.get('options');
+  if (!row || options == null) {
+    return;
+  }
+  const settings = isRecord(options) && options.modelSettings;
+  const modelSettings =
+    isRecord(settings) && typeof settings.llmService === 'string' && typeof settings.model === 'string'
+      ? { llmService: settings.llmService, model: settings.model }
+      : undefined;
+  row.setDataValue('options', { modelSettings });
+}
+
 function normalizeIncomingMessageAttachments(ctx: Context, messages: AIMessageInput[]) {
   for (const message of messages) {
     if (message.attachments == null) {
@@ -130,24 +193,26 @@ export default {
   ],
   actions: {
     async list(ctx: Context, next: Next) {
-      const userId = ctx.auth?.user.id;
-      const portalName = getPortalName(ctx);
-      const filter = ctx.action.params.filter || {};
+      prepareConversationQuery(ctx);
       const scope = ctx.action.params.scope;
       ctx.action.mergeParams({
         filter: {
-          ...filter,
-          userId,
-          from: filter.from ?? 'main-agent',
+          userId: ctx.auth.user.id,
+          from: 'main-agent',
           category: 'chat',
-          portalName,
-          ...(typeof scope === 'string' && scope ? { scope } : {}),
+          portalName: getPortalName(ctx),
+          ...(scope ? { scope } : {}),
         },
       });
-      return actions.list(ctx, next);
+      return actions.list(ctx, async () => {
+        const rows: Model[] = ctx.paginate ? ctx.body.rows : ctx.body;
+        rows.forEach(limitConversationOptions);
+        await next();
+      });
     },
 
     async get(ctx: Context, next: Next) {
+      prepareConversationQuery(ctx);
       const userId = ctx.auth.user.id;
       const { filterByTk, filter } = ctx.action.params;
       const sessionId = filterByTk ?? filter?.sessionId;
@@ -163,7 +228,10 @@ export default {
       ctx.action.mergeParams({
         filter: task ? { category: 'task', sessionId: task.sessionId } : { userId },
       });
-      return actions.get(ctx, next);
+      return actions.get(ctx, async () => {
+        limitConversationOptions(ctx.body);
+        await next();
+      });
     },
 
     async unreadCount(ctx: Context, next: Next) {

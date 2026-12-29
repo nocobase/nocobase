@@ -11,7 +11,7 @@ import { storagePathJoin } from '@nocobase/utils';
 import type { Logger } from '@nocobase/logger';
 import { readFile } from 'node:fs/promises';
 import type { MCPOptions, MCPRegistration } from '../mcp-manager/types';
-import { normalizeMCPOptions } from '../mcp-manager/options-renderer';
+import { isRemoteMCPTransport, normalizeMCPOptions } from '../mcp-manager/options-renderer';
 
 export type MCPLoaderOptions = { log?: Pick<Logger, 'error'> };
 
@@ -55,8 +55,13 @@ export class MCPLoader {
         reason = 'expected an object';
       } else if (typeof definition.name !== 'string' || !definition.name.trim()) {
         reason = 'name is required';
-      } else if (!(['stdio', 'http', 'sse'] as unknown[]).includes(definition.transport)) {
+      } else if (definition.transport !== 'stdio' && !isRemoteMCPTransport(definition.transport)) {
         reason = 'unsupported or missing transport';
+      } else if (
+        definition.transport === 'stdio' &&
+        (typeof definition.command !== 'string' || !definition.command.trim())
+      ) {
+        reason = 'missing or invalid Stdio command';
       } else if (Object.hasOwn(value, 'enabled') || Object.hasOwn(value, 'fromFile')) {
         reason = 'enabled and fromFile cannot be specified';
       } else if (Object.hasOwn(registration, definition.name as string)) {

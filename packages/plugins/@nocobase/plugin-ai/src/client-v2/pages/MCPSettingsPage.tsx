@@ -42,6 +42,7 @@ import { css } from '@emotion/css';
 import { Table, useApp, VariableInput } from '@nocobase/client-v2';
 import type { APIClient } from '@nocobase/client-v2';
 import { useFlowContext, type MetaTreeNode } from '@nocobase/flow-engine';
+import { requiresStdioMigration, stdioMigrationMessage } from '../../common/mcp';
 import { useT } from '../locale';
 import { AI_MCP_TOOLS_DRAWER_WIDTH, AI_SETTINGS_DRAWER_WIDTH } from './drawerWidth';
 import { useUnsavedChangesBeforeClose } from './useUnsavedChangesBeforeClose';
@@ -221,6 +222,8 @@ const mapEntriesToObject = (value: KeyValueEntry[] | Record<string, string> | nu
   }, {});
 };
 
+const needsMigration = (record?: MCPRecord) => requiresStdioMigration(record?.transport, record?.fromFile);
+
 export const isProtectedMCP = (record?: MCPRecord): boolean =>
   record?.transport === 'stdio' || record?.fromFile === true;
 export const sanitizeMCPValues = (values: MCPFormValues): MCPRecord => {
@@ -256,6 +259,7 @@ export const sanitizeMCPValues = (values: MCPFormValues): MCPRecord => {
     command: null,
     args: [],
     env: {},
+    restart: {},
   };
 };
 
@@ -276,7 +280,7 @@ export const getMCPToolsByServer = (
 };
 
 export async function listMCPClients(apiClient: APIClientLike): Promise<MCPListResult> {
-  const response = await callResourceAction(apiClient, 'aiMcpClients', 'list');
+  const response = await callResourceAction(apiClient, 'aiMcpClients', 'list', { paginate: false });
   const data = readResponseData(response);
   return {
     data: Array.isArray(data) ? data.filter(isMCPRecord) : [],
@@ -285,6 +289,7 @@ export async function listMCPClients(apiClient: APIClientLike): Promise<MCPListR
 }
 
 export async function testMCPConnection(apiClient: APIClientLike, values: MCPFormValues, record?: MCPRecord) {
+  if (needsMigration(record)) return null;
   const response = await callResourceAction(
     apiClient,
     'aiMcpClients',
@@ -331,8 +336,14 @@ export async function rebuildMCPClient(apiClient: APIClientLike) {
   await callResourceAction(apiClient, 'aiMcpClients', 'rebuildClient');
 }
 
-export async function listMCPTools(apiClient: APIClientLike, serverName: string): Promise<MCPToolEntry[]> {
-  const response = await callResourceAction(apiClient, 'aiMcpClients', 'listTools');
+export async function listMCPTools(
+  apiClient: APIClientLike,
+  serverName: string,
+  savedOnly = false,
+): Promise<MCPToolEntry[]> {
+  const response = savedOnly
+    ? await callResourceAction(apiClient, 'aiMcpClients', 'listSavedTools', { filterByTk: serverName })
+    : await callResourceAction(apiClient, 'aiMcpClients', 'listTools');
   const data = readResponseData(response);
   return isRecord(data) ? getMCPToolsByServer(data as Record<string, MCPToolEntry[]>, serverName) : [];
 }
@@ -522,12 +533,13 @@ const KeyValueList: React.FC<{
 };
 
 const MCPForm: React.FC<{
-  editing: boolean;
-  readOnly: boolean;
+  record?: MCPRecord;
   testResult: MCPTestResultData | null;
   testing: boolean;
-}> = ({ editing, readOnly, testResult, testing }) => {
+}> = ({ record, testResult, testing }) => {
   const t = useT();
+  const readOnly = isProtectedMCP(record);
+  const migrationRequired = needsMigration(record);
   const form = Form.useFormInstance<MCPFormValues>();
   const transport = Form.useWatch('transport', form);
   const isStdio = transport === 'stdio';
@@ -536,17 +548,19 @@ const MCPForm: React.FC<{
   return (
     <>
       <Alert
-        type="info"
+        type={migrationRequired ? 'warning' : 'info'}
         showIcon
         message={t(
-          readOnly
-            ? 'This MCP server is managed by deployment configuration. Only its enabled state can be changed.'
-            : 'Stdio MCP servers can only be configured in storage/ai/mcp/servers.json.',
+          migrationRequired
+            ? stdioMigrationMessage
+            : readOnly
+              ? 'This MCP server is managed by deployment configuration. Only its enabled state can be changed.'
+              : 'Stdio MCP servers can only be configured in storage/ai/mcp/servers.json.',
         )}
         style={{ marginBottom: 16 }}
       />
       <Form.Item name="name" label={t('Name')} rules={[{ required: true }]}>
-        <Input disabled={editing} />
+        <Input disabled={!!record} />
       </Form.Item>
       <Form.Item name="title" label={t('Title')} rules={readOnly ? [] : [{ required: true }]}>
         <Input />
@@ -662,6 +676,7 @@ const TestConnectionResult: React.FC<{ result: MCPTestResultData | null; loading
 const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ record, rebuilding }) => {
   const app = useApp();
   const t = useT();
+  const savedOnly = needsMigration(record);
   const { message } = App.useApp();
   const [tools, setTools] = useState<MCPToolEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -677,7 +692,7 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     const loadTools = async () => {
       setLoading(true);
       try {
-        const nextTools = await listMCPTools(app.apiClient, record.name);
+        const nextTools = await listMCPTools(app.apiClient, record.name, savedOnly);
         if (!ignore) {
           setTools(nextTools);
         }
@@ -698,10 +713,10 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     return () => {
       ignore = true;
     };
-  }, [app.apiClient, record.name]);
+  }, [app.apiClient, record.name, savedOnly]);
 
   const handlePermissionChange = async (toolName: string, permission: MCPToolPermission) => {
-    if (updatingToolNames.has(toolName)) return;
+    if (savedOnly || updatingToolNames.has(toolName)) return;
     const previousPermission = tools.find((tool) => tool.name === toolName)?.permission;
     setUpdatingToolNames((current) => new Set(current).add(toolName));
     setTools((currentTools) => currentTools.map((tool) => (tool.name === toolName ? { ...tool, permission } : tool)));
@@ -733,11 +748,27 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     );
   }
   if (!tools.length) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('No data')} />;
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={
+          savedOnly ? t('No saved tool permissions. Migrate and enable this server to see all tools.') : t('No data')
+        }
+      />
+    );
   }
   return (
     <List
       itemLayout="vertical"
+      header={
+        savedOnly && (
+          <Alert
+            type="info"
+            showIcon
+            message={t('Only tools with saved permissions are shown. The list may be incomplete.')}
+          />
+        )
+      }
       dataSource={tools}
       pagination={{
         pageSize: 10,
@@ -751,17 +782,21 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
           extra={
             <Space>
               <Typography.Text type="secondary">{t('Permission')}</Typography.Text>
-              <Segmented
-                size="small"
-                name={tool.name}
-                options={[
-                  { label: t('Ask'), value: 'ASK' },
-                  { label: t('Allow'), value: 'ALLOW' },
-                ]}
-                value={tool.permission}
-                disabled={rebuilding || updatingToolNames.has(tool.name)}
-                onChange={(value) => handlePermissionChange(tool.name, value as MCPToolPermission)}
-              />
+              {savedOnly ? (
+                <Typography.Text>{tool.permission === 'ALLOW' ? t('Allow') : t('Ask')}</Typography.Text>
+              ) : (
+                <Segmented
+                  size="small"
+                  name={tool.name}
+                  options={[
+                    { label: t('Ask'), value: 'ASK' },
+                    { label: t('Allow'), value: 'ALLOW' },
+                  ]}
+                  value={tool.permission}
+                  disabled={rebuilding || updatingToolNames.has(tool.name)}
+                  onChange={(value) => handlePermissionChange(tool.name, value as MCPToolPermission)}
+                />
+              )}
             </Space>
           }
         >
@@ -784,6 +819,7 @@ const EnabledSwitch: React.FC<{ record: MCPRecord; rebuilding: boolean; onUpdate
 }) => {
   const app = useApp();
   const [loading, setLoading] = useState(false);
+  const migrationRequired = needsMigration(record);
   const handleChange = async (enabled: boolean) => {
     setLoading(true);
     try {
@@ -797,9 +833,9 @@ const EnabledSwitch: React.FC<{ record: MCPRecord; rebuilding: boolean; onUpdate
   return (
     <Switch
       size="small"
-      checked={record.enabled !== false}
+      checked={!migrationRequired && record.enabled !== false}
       loading={loading}
-      disabled={rebuilding}
+      disabled={migrationRequired || rebuilding}
       onChange={handleChange}
     />
   );
@@ -812,6 +848,7 @@ export const MCPSettingsPage: React.FC = () => {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
   const [clients, setClients] = useState<MCPRecord[]>([]);
+  const legacyServers = clients.filter(needsMigration);
   const [loading, setLoading] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [rebuilding, setRebuilding] = useState(false);
@@ -922,9 +959,14 @@ export const MCPSettingsPage: React.FC = () => {
     {
       title: t('Transport'),
       dataIndex: 'transport',
-      render: (transport: MCPTransport) => {
+      render: (transport: MCPTransport, record) => {
         const label = transportOptions.find((item) => item.value === transport)?.label || transport;
-        return <Tag color={transportColorMap[transport]}>{t(label)}</Tag>;
+        return (
+          <>
+            <Tag color={transportColorMap[transport]}>{t(label)}</Tag>
+            {needsMigration(record) && <Tag color="warning">{t('Migration required')}</Tag>}
+          </>
+        );
       },
     },
     {
@@ -949,10 +991,10 @@ export const MCPSettingsPage: React.FC = () => {
               });
             }}
           >
-            {t('View')}
+            {needsMigration(record) ? t('View tools') : t('View')}
           </Button>
           <Button type="link" style={actionLinkStyle} onClick={() => openEditDrawer(record)}>
-            {t('Edit')}
+            {needsMigration(record) ? t('View configuration') : t('Edit')}
           </Button>
           <Popconfirm
             disabled={isProtectedMCP(record)}
@@ -968,9 +1010,13 @@ export const MCPSettingsPage: React.FC = () => {
           >
             <Tooltip
               title={
-                isProtectedMCP(record)
-                  ? t('This MCP server is managed by deployment configuration. Only its enabled state can be changed.')
-                  : undefined
+                needsMigration(record)
+                  ? t(stdioMigrationMessage)
+                  : isProtectedMCP(record)
+                    ? t(
+                        'This MCP server is managed by deployment configuration. Only its enabled state can be changed.',
+                      )
+                    : undefined
               }
             >
               <Button
@@ -1001,6 +1047,23 @@ export const MCPSettingsPage: React.FC = () => {
       }}
     >
       <Flex vertical gap="middle" style={{ flex: 1, minHeight: 0 }}>
+        {legacyServers.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t('Migration required')}
+            description={
+              <>
+                {t(stdioMigrationMessage)}
+                <div>
+                  {legacyServers.map((record) => (
+                    <Tag key={record.name}>{record.name}</Tag>
+                  ))}
+                </div>
+              </>
+            }
+          />
+        )}
         <Flex justify="end" wrap="wrap" gap="middle">
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => refresh()}>
@@ -1098,13 +1161,13 @@ const MCPSettingsDrawerContentInner: React.FC<
     try {
       const result = await testMCPConnection(app.apiClient, values, record);
       setTestResult(result);
-      return !!result?.success;
+      return result?.success;
     } catch (error) {
       setTestResult({
         success: false,
         error: error instanceof Error ? error.message : t('An error occurred while testing the connection'),
       });
-      return false;
+      return undefined;
     } finally {
       setTesting(false);
     }
@@ -1115,6 +1178,7 @@ const MCPSettingsDrawerContentInner: React.FC<
     setSaving(true);
     try {
       const passed = await runTestConnection();
+      if (passed === undefined) return;
       if (!passed) {
         if (sanitizeMCPValues(values).useUserContext !== true) {
           return;
@@ -1147,7 +1211,7 @@ const MCPSettingsDrawerContentInner: React.FC<
 
   return (
     <>
-      <Header title={record ? t('Edit record') : t('Add new')} />
+      <Header title={needsMigration(record) ? t('View configuration') : record ? t('Edit record') : t('Add new')} />
       <Spin spinning={saving}>
         <Form<MCPFormValues>
           form={form}
@@ -1156,13 +1220,13 @@ const MCPSettingsDrawerContentInner: React.FC<
           onFinish={handleFinish}
           onValuesChange={() => setFormDirty(true)}
         >
-          <MCPForm editing={!!record} readOnly={readOnly} testResult={testResult} testing={testing} />
+          <MCPForm record={record} testResult={testResult} testing={testing} />
         </Form>
       </Spin>
       <Footer>
         <Flex justify="end" gap="small">
           <Space>
-            <Button loading={testing} onClick={() => runTestConnection()}>
+            <Button disabled={needsMigration(record)} loading={testing} onClick={() => runTestConnection()}>
               {t('Test flight')}
             </Button>
             <Button onClick={requestClose}>{t('Cancel')}</Button>

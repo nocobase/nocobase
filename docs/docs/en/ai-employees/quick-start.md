@@ -76,7 +76,6 @@ You only need to:
 | **Lexi** | Translation Assistant | Multilingual translation, communication assistance |
 | **Vera** | Research Analyst | Web search, information aggregation, in-depth research |
 | **Ellis** | Email Expert | Email writing, summary generation, reply suggestions |
-| **Orin** | Data Modeling Expert | Assist in designing collection structures, field suggestions |
 | **Nathan** | Frontend Engineer | Assist in writing frontend code snippets, style adjustments |
 | **Dara** | Data Visualization Expert | Chart configuration |
 
@@ -84,6 +83,5 @@ You only need to:
 
 Some built-in AI Employees have dedicated work scenarios:
 
-- Orin: data modeling pages.
 - Dara: chart configuration blocks.
 - Nathan: JS Block and similar code editors.

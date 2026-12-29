@@ -8,12 +8,13 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
+import type { AIConfigRepository } from '../../../client-v2/repositories/AIConfigRepository';
 import { ensureModel, getAIEmployeeModelServices } from '../../../client-v2/ai-employees/chatbox/model';
 
 describe('chatbox model recovery', () => {
   it('resolves model when current selection is missing (historical conversation case)', async () => {
-    const aiConfigRepository = {
-      getLLMServices: vi.fn(() => [
+    const aiConfigRepository: Pick<AIConfigRepository, 'getLLMServices'> = {
+      getLLMServices: vi.fn(async () => [
         {
           llmService: 'svc-openai',
           llmServiceTitle: 'OpenAI',
@@ -30,8 +31,8 @@ describe('chatbox model recovery', () => {
 
     const result = await ensureModel({
       api,
-      aiConfigRepository: aiConfigRepository as any,
-      aiEmployee: { username: 'orin' },
+      aiConfigRepository: aiConfigRepository as AIConfigRepository,
+      aiEmployee: { username: 'dex' },
       currentOverride: null,
       onResolved,
     });
@@ -42,8 +43,8 @@ describe('chatbox model recovery', () => {
   });
 
   it('keeps current model when it is still valid', async () => {
-    const aiConfigRepository = {
-      getLLMServices: vi.fn(() => [
+    const aiConfigRepository: Pick<AIConfigRepository, 'getLLMServices'> = {
+      getLLMServices: vi.fn(async () => [
         {
           llmService: 'svc-openai',
           llmServiceTitle: 'OpenAI',
@@ -61,8 +62,8 @@ describe('chatbox model recovery', () => {
 
     const result = await ensureModel({
       api,
-      aiConfigRepository: aiConfigRepository as any,
-      aiEmployee: { username: 'orin' },
+      aiConfigRepository: aiConfigRepository as AIConfigRepository,
+      aiEmployee: { username: 'dex' },
       currentOverride,
       onResolved,
     });
@@ -72,8 +73,8 @@ describe('chatbox model recovery', () => {
   });
 
   it('uses employee dedicated model before current model', async () => {
-    const aiConfigRepository = {
-      getLLMServices: vi.fn(() => [
+    const aiConfigRepository: Pick<AIConfigRepository, 'getLLMServices'> = {
+      getLLMServices: vi.fn(async () => [
         {
           llmService: 'svc-openai',
           llmServiceTitle: 'OpenAI',
@@ -95,7 +96,7 @@ describe('chatbox model recovery', () => {
 
     const result = await ensureModel({
       api,
-      aiConfigRepository: aiConfigRepository as any,
+      aiConfigRepository: aiConfigRepository as AIConfigRepository,
       aiEmployee: {
         username: 'lina',
         modelSettings: {
@@ -113,8 +114,8 @@ describe('chatbox model recovery', () => {
   });
 
   it('keeps current model when it is inside employee dedicated model list', async () => {
-    const aiConfigRepository = {
-      getLLMServices: vi.fn(() => [
+    const aiConfigRepository: Pick<AIConfigRepository, 'getLLMServices'> = {
+      getLLMServices: vi.fn(async () => [
         {
           llmService: 'svc-openai',
           llmServiceTitle: 'OpenAI',
@@ -135,7 +136,7 @@ describe('chatbox model recovery', () => {
 
     const result = await ensureModel({
       api,
-      aiConfigRepository: aiConfigRepository as any,
+      aiConfigRepository: aiConfigRepository as AIConfigRepository,
       aiEmployee: {
         username: 'lina',
         modelSettings: {
