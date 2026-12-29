@@ -121,3 +121,51 @@ it('reports independent reporting loops without changing either draft', () => {
   ]);
   expect(after.jobTitles.get('job')?.name).toBe(' Job ');
 });
+
+it('removes children first and processes incoming members in draft order', () => {
+  const draft: DirectoryDraft = {
+    departments: new Map(),
+    assignments: new Map(),
+    superiorEdges: new Map(),
+    jobTitles: new Map(),
+  };
+  for (const id of ['parent', 'child', 'target'])
+    ops.createDepartment(draft, id, {
+      name: id,
+      parentId: id === 'child' ? 'parent' : null,
+    });
+  for (const [userId, id] of [
+    ['first', 'child'],
+    ['second', 'parent'],
+  ] as const)
+    ops.addMembers(draft, id, {
+      members: [{ userId, jobTitleId: userId, isLeader: true }],
+    });
+  const records = { mode: 'archive' } as const;
+  host().removeDepartments(
+    draft,
+    new Map([
+      [
+        'child',
+        { members: new Map([['first', { departmentId: 'parent' }]]), records },
+      ],
+      [
+        'parent',
+        {
+          members: new Map(
+            ['first', 'second'].map((id) => [id, { departmentId: 'target' }]),
+          ),
+          records,
+        },
+      ],
+    ]),
+  );
+  expect([...draft.departments.keys()]).toEqual(['target']);
+  expect(
+    draft.carriedAssignments?.map((a) => [a.userId, a.departmentId]),
+  ).toEqual([
+    ['first', 'parent'],
+    ['first', 'target'],
+    ['second', 'target'],
+  ]);
+});
