@@ -373,6 +373,36 @@ describe('adding and changing a source', () => {
     if (path) expect(answer.body.error.metadata).toMatchObject({ path });
   });
 
+  it('checks nothing about departments that are not synced', async () => {
+    const source = await add(hrSource());
+    for (const departments of [
+      { parentId: 'gone', departmentName: '' },
+      { parentId: null, departmentName: 'Staff/Berlin' },
+    ])
+      expect(
+        await send(
+          'POST',
+          '/sources',
+          hrSource({
+            departments: {
+              enabled: false,
+              createDepartment: true,
+              ...departments,
+            },
+          }),
+        ),
+      ).toMatchObject({ status: 201 });
+    const off = {
+      ...noDepartments,
+      createDepartment: true,
+      departmentName: 'Staff/Berlin',
+    };
+    expect(await change(source, { departments: off })).toMatchObject({
+      status: 200,
+      body: { data: { departments: off } },
+    });
+  });
+
   it('answers with the text of the source plugin for its own check, in the language of the request', async () => {
     const answer = await send(
       'POST',
@@ -809,6 +839,34 @@ describe('source types', () => {
     expect(
       await send('POST', '/sourceTypes/gone/previewDefaults', {}),
     ).toMatchObject({ status: 400 });
+  });
+
+  it('works out the defaults with the saved secrets of a source of that type only', async () => {
+    const keys: unknown[] = [];
+    // Its secret has the path of the one the HR system saves.
+    const remove = types.register({
+      ...hr,
+      type: 'nosy',
+      defaultOptions: ({ apiKey }) => {
+        keys.push(apiKey);
+        return {};
+      },
+    });
+    try {
+      for (const source of [
+        await add(hrSource()),
+        await add(hrSource({ sourceType: 'nosy' })),
+      ])
+        expect(
+          await send('POST', '/sourceTypes/nosy/previewDefaults', {
+            connection: {},
+            sourceId: source.id,
+          }),
+        ).toMatchObject({ status: 200 });
+      expect(keys).toEqual([undefined, 'right-key']);
+    } finally {
+      remove();
+    }
   });
 });
 

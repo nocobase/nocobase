@@ -452,6 +452,8 @@ export function createSourceService(
     departments: DepartmentSettings,
     existing: { readonly id: string; readonly entry: SourceEntry } | undefined,
   ): Promise<void> => {
+    // What is off is only kept, and the form does not show it.
+    if (!departments.enabled) return;
     if (departments.createDepartment) {
       if (!departments.parentId)
         throw invalidSetting(
@@ -468,7 +470,6 @@ export function createSourceService(
           'errors.departmentNameInvalid',
         );
     }
-    if (!departments.enabled) return;
     const saved = existing && departmentSettings(existing.entry);
     if (!options.departments()) {
       // What is on may stay on until the plugin returns, but nothing about it can be checked meanwhile.
@@ -769,7 +770,7 @@ export function createSourceService(
           connection = type.authenticator.toConnection(entry);
         } else {
           const saved = input.sourceId
-            ? configured().get(input.sourceId)?.connection
+            ? configured().get(input.sourceId)
             : undefined;
           // The form may be half filled in, so nothing is required yet.
           connection = checkSettings(
@@ -781,7 +782,8 @@ export function createSourceService(
               validate: undefined,
             })),
             input.connection ?? {},
-            saved,
+            // The secrets of another type of source are none of its business.
+            saved?.sourceType === type.type ? saved.connection : undefined,
           ).values;
         }
         defaults = type.defaultOptions?.(connection) ?? {};

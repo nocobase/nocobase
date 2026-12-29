@@ -38,6 +38,7 @@ import {
   newSource,
   savedSecrets,
   savedSource,
+  showsProblem,
   sourceInput,
   withType,
   type SourceFormProblems,
@@ -54,6 +55,11 @@ import { useSourcesContext } from './shared.js';
 const DRAWER = 'sm:max-w-3xl';
 /** How long typing pauses before the defaults of a connection are asked for. */
 const DEFAULTS_DELAY_MS = 500;
+
+/** Shows what appears above the part of the form that is scrolled to. */
+const reveal = (node: HTMLElement | null): void => {
+  node?.scrollIntoView({ block: 'nearest' });
+};
 
 /** Adds a source (`new`) or edits one (`:sourceId`). */
 export function SourceForm(): ReactElement {
@@ -206,14 +212,21 @@ function SourceEditor({
     type,
     source,
     onDefaults: (apply) => {
-      // They are no input of the administrator, so leaving does not ask about them.
       setValues(apply);
-      setSaved(apply);
+      // They are no input of the administrator, so leaving a new source does not ask about them. A saved one is only
+      // given them for another directory, which is a change.
+      if (!source) setSaved(apply);
     },
   });
 
   const fail = (next: SourceFormProblems) => {
     setProblems(next);
+    setError(
+      Object.entries(next).find(
+        ([path]) =>
+          !showsProblem(path, values, type, types.meta.departmentsAvailable),
+      )?.[1],
+    );
     // The first problem in the form's order, once it is shown.
     requestAnimationFrame(() =>
       formRef.current
@@ -313,7 +326,7 @@ function SourceEditor({
     >
       <div ref={formRef} className='space-y-4'>
         {error ? (
-          <Alert variant='destructive'>
+          <Alert ref={reveal} variant='destructive'>
             <CircleAlertIcon />
             <AlertDescription>{error}</AlertDescription>
           </Alert>

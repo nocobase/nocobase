@@ -149,6 +149,44 @@ export function sourceInput(
   };
 }
 
+/** Whether the form shows a field for a path, and with it what is wrong there. */
+export function showsProblem(
+  path: string,
+  { connectionMode, users, departments }: SourceFormValues,
+  type: SourceTypeView | undefined,
+  departmentsAvailable: boolean,
+): boolean {
+  const declares = (
+    group: 'connection' | 'options',
+    fields: readonly SettingFieldView[] = [],
+  ) => fields.some((field) => path === `${group}.${field.path}`);
+  switch (path) {
+    case 'name':
+    case 'sourceType':
+      return true;
+    case 'connectionMode':
+      return !!type?.supportsAuthenticator && type.supportsStandalone;
+    case 'authenticator':
+      return !!type && connectionMode === 'authenticator';
+    case 'users.enabled':
+      return !users.enabled;
+    case 'users.createAccounts':
+      return users.enabled;
+    case 'departments.enabled':
+      return !departmentsAvailable;
+    case 'departments.parentId':
+      return departments.enabled;
+    case 'departments.departmentName':
+      return departments.enabled && departments.createDepartment;
+    default:
+      return (
+        (connectionMode === 'standalone' &&
+          declares('connection', type?.connectionFields)) ||
+        declares('options', type?.optionFields)
+      );
+  }
+}
+
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 /** What is missing, in the order of the form. The server checks everything else. */

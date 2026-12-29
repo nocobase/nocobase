@@ -216,7 +216,13 @@ function AuthenticatorField({
       variant='outline'
       nativeButton={false}
       className='w-fit max-w-full'
-      render={<Link to='/settings/authentication' target='_blank' />}
+      render={
+        <Link
+          to='/settings/authentication'
+          target='_blank'
+          rel='noopener noreferrer'
+        />
+      }
     >
       <ExternalLinkIcon aria-hidden='true' />
       <span className='truncate'>

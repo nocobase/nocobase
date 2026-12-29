@@ -128,7 +128,9 @@ function ParentDepartmentDialog({
   });
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState(
-    data?.some((item) => item.id === value) ? value : null,
+    data?.some((item) => item.id === value && !item.disabledReason)
+      ? value
+      : null,
   );
   const nodes = useMemo(
     () => buildTree(filterTree(data ?? [], search)),

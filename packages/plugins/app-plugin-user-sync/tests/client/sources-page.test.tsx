@@ -456,6 +456,76 @@ describe('Source form', () => {
     });
   });
 
+  it('says at the top what is wrong with a setting the form does not show', async () => {
+    // jsdom has none. The form can be scrolled to its end, where departments are.
+    const reveal = vi.fn();
+    Element.prototype.scrollIntoView = reveal;
+    await open(`${LIST}/s1`, {
+      answer: ({ method }) =>
+        method === 'PATCH'
+          ? refuse('USER_SYNC_SOURCE_INVALID', 'The name is not valid.', {
+              path: 'departments.departmentName',
+            })
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    await userEvent.type(screen.getByLabelText(/^Source name/u), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The name is not valid.',
+    );
+    expect(reveal).toHaveBeenCalledOnce();
+  });
+
+  it('has nothing to save or discard back at the saved authenticator', async () => {
+    const { sent } = await open(`${LIST}/s1`, {
+      source: detail({
+        sourceType: 'directory',
+        connectionMode: 'authenticator',
+        authenticator: 'corp',
+        authenticatorLabel: 'Corp',
+        connection: {},
+        options: { baseDn: 'ou=staff,dc=corp' },
+      }),
+      answer: ({ path }) =>
+        path.endsWith('/previewDefaults')
+          ? { data: { options: { baseDn: 'dc=old' }, secretFields: [] } }
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    const dn = screen.getByLabelText(/^Base DN/u);
+    await choose('Authenticator', 'Old (disabled)');
+    await waitFor(() => expect(dn).toHaveValue('dc=old'));
+    await choose('Authenticator', 'Corp');
+    expect(dn).toHaveValue('ou=staff,dc=corp');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(sent('PATCH', 'sources/s1')).toEqual([]);
+  });
+
+  it('does not confirm a saved parent that can no longer be chosen', async () => {
+    await open(`${LIST}/s1`, {
+      source: detail({
+        departments: {
+          ...detail().departments,
+          enabled: true,
+          parentId: 'd2',
+        },
+      }),
+    });
+    await openForm('Edit sync source');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Parent department/u }),
+    );
+    const picker = await drawer('Choose a parent department');
+    await within(picker).findByRole('radio', { name: /^Synced/u });
+    expect(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    ).toBeDisabled();
+  });
+
   it('fixes the directory once data was written, and nothing else', async () => {
     await open(`${LIST}/s1`, {
       source: detail({
