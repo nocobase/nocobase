@@ -76,13 +76,9 @@ test('review local candidates and reopen submissions on the same application', a
   for (const env of ['production', 'staging', 'test'])
     for (const name of ['import', 'enable', 'disable'])
       expect(
-        await run(
-          name,
-          name === 'import' ? ['--force'] : ['leave', '--force'],
-          env,
-        ),
+        await run(name, name === 'import' ? [] : ['leave', '--force'], env),
       ).toMatchObject({ error: { code: 'NOT_DEVELOPMENT' } });
-  expect(await run('import', ['--actor', 'missing', '--force'])).toMatchObject({
+  expect(await run('import', ['--actor', 'missing'])).toMatchObject({
     error: { code: 'INVALID_USAGE' },
   });
   expect(await run('enable', ['leave', '1', '--latest'])).toMatchObject({
@@ -95,7 +91,7 @@ test('review local candidates and reopen submissions on the same application', a
     status: 'success-noop',
   });
   expect(store).not.toHaveBeenCalled();
-  expect(await run('import', ['--force'])).toMatchObject({
+  expect(await run('import', [])).toMatchObject({
     result: {
       approvals: [
         { activated: false, warnings: ['binding changed'], versionNo: 1 },
@@ -103,7 +99,7 @@ test('review local candidates and reopen submissions on the same application', a
     },
   });
   expect(store).toHaveBeenCalledWith(path.join(root, 'leave'), null);
-  expect(await run('import', ['--force'])).toMatchObject({
+  expect(await run('import', [])).toMatchObject({
     status: 'success-noop',
   });
   expect(await run('list', ['--q', 'leave'])).toMatchObject({
@@ -167,13 +163,38 @@ test('review local candidates and reopen submissions on the same application', a
     result: { plan: { inFlight: 1 } },
   });
   await write('other', 'Other');
-  await run('import', ['--force']);
+  await write('middle', 'Invalid');
+  await writeFile(path.join(root, 'middle', 'flow.json'), '{');
+  expect(await run('import', [])).toMatchObject({
+    error: {
+      code: 'APPROVALS_CHECK_FAILED',
+      details: {
+        approvals: [
+          { key: 'leave', status: 'skipped' },
+          { key: 'middle', status: 'invalid' },
+          { key: 'other', status: 'created' },
+        ],
+      },
+    },
+  });
+  await rm(path.join(root, 'middle'), { recursive: true });
   await write('other', 'Other updated');
   await write('leave', 'Leave updated');
-  await run('import', ['--force', '--actor', id]);
+  await run('import', ['--actor', id]);
   expect(await run('enable', ['leave'])).toMatchObject({
     status: 'success-noop',
     result: { next: expect.stringContaining('enable leave 2') },
+  });
+  await write('other', 'Other');
+  expect(await run('import', [path.join(root, 'other')])).toMatchObject({
+    result: {
+      approvals: [
+        {
+          status: 'skipped',
+          next: 'pnpm nocobase approvals enable other 1 --dry-run',
+        },
+      ],
+    },
   });
   expect(await run('enable', ['other', '--force'])).toMatchObject({
     error: { code: 'INVALID_USAGE', details: { versions: [2, 1] } },

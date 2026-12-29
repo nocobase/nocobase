@@ -117,19 +117,19 @@ export class Versions extends ApprovalAppCommand {
 
 const writeFlags: {
   actor: Option;
-  force: Interfaces.BooleanFlag<boolean>;
   'dry-run': Interfaces.BooleanFlag<boolean>;
 } = {
   actor: Flags.string({
     description: 'Existing user ID to record, otherwise no user.',
   }),
-  force: Flags.boolean({ description: 'Apply without prompting.' }),
   'dry-run': Flags.boolean({ description: 'Show the plan without writing.' }),
 };
 const settingsFlags: typeof writeFlags & {
+  force: Interfaces.BooleanFlag<boolean>;
   revision: Interfaces.OptionFlag<number | undefined>;
 } = {
   ...writeFlags,
+  force: Flags.boolean({ description: 'Apply without prompting.' }),
   revision: Flags.integer({
     min: 0,
     description:
@@ -246,6 +246,7 @@ export class Import extends Write {
   static override description =
     'Read one approval or the configured directory. Review and enable each version separately.';
   static override examples: string[] = [
+    'pnpm nocobase approvals import',
     'pnpm nocobase approvals import ./approvals/leave --dry-run',
   ];
   static override args: {
@@ -273,8 +274,7 @@ export class Import extends Write {
       );
       const plan = { directories, actor: flags.actor ?? null };
       if (!directories.length) return { ...this.noop(plan), approvals: [] };
-      if (!(await this.confirm(plan, flags, ['import', ...this.argv])))
-        return { plan };
+      if (flags['dry-run']) return this.noop(plan);
       const approvals = [];
       for (const directory of directories) {
         const pkg = await readApprovalPackage(directory);
@@ -290,21 +290,18 @@ export class Import extends Write {
           locale,
           origin: { cli: 'import' },
         });
-        if (result.status === 'invalid')
-          throw new CommandError('Invalid approval ' + pkg.key, {
-            code: 'APPROVALS_CHECK_FAILED',
-            details: { ...result, warnings },
-            suggestions: [prefix + ' check ' + directory],
-          });
         const next =
-          result.versionNo === undefined
-            ? prefix + ' versions list ' + pkg.key
-            : prefix +
-              ' enable ' +
-              pkg.key +
-              (result.versionNo === 1 ? '' : ' ' + result.versionNo) +
-              ' --dry-run';
-        approvals.push({ ...result, warnings, next });
+          result.status === 'invalid'
+            ? prefix + ' check ' + directory
+            : result.versionNo === undefined
+              ? prefix + ' versions list ' + pkg.key
+              : prefix +
+                ' enable ' +
+                pkg.key +
+                ' ' +
+                result.versionNo +
+                ' --dry-run';
+        approvals.push({ directory, ...result, warnings, next });
         this.log(
           pkg.key +
             ' ' +
@@ -318,6 +315,16 @@ export class Import extends Write {
             }),
         );
       }
+      const failed = approvals.filter((a) => a.status === 'invalid');
+      if (failed.length)
+        throw new CommandError(
+          'Invalid approvals: ' + failed.map((a) => a.key).join(', '),
+          {
+            code: 'APPROVALS_CHECK_FAILED',
+            details: { approvals },
+            suggestions: failed.map((a) => a.next),
+          },
+        );
       if (approvals.every((a) => a.status === 'skipped'))
         this.setStatus('success-noop');
       return { approvals };

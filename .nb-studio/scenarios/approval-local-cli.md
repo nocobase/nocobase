@@ -7,7 +7,12 @@ function: Local approval management
   {
     "key": "approvals.local-import",
     "title": "A developer imports an approval without restarting the application",
-    "expected": "The candidate appears in the version list with any assignment warnings. Submissions remain unchanged and importing the same files again creates no duplicate."
+    "expected": "Import runs without confirmation. The candidate appears in the version list with any assignment warnings. Submissions remain unchanged and importing the same files again creates no duplicate."
+  },
+  {
+    "key": "approvals.local-batch",
+    "title": "A developer imports a batch containing an invalid approval",
+    "expected": "The error lists each directory’s outcome, including valid candidates imported after the invalid one and the version to review for each candidate."
   },
   {
     "key": "approvals.local-enable",
