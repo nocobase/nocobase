@@ -174,6 +174,51 @@ describe('hook event files', () => {
       });
   });
 
+  it('accepts the hooks of the steps a container holds, but not those of the container', async () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('group', {
+      type: 'group',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+      container: {
+        async onChildSettle() {
+          return { kind: 'wait' };
+        },
+      },
+    });
+    const flow = changedFlow((f) => {
+      f.nodes[0] = {
+        key: 'group',
+        type: 'group',
+        name: 'Group',
+        config: { branches: [{ node: f.nodes[0] }] },
+      };
+    });
+    const child = flow.nodes[0].config.branches[0].node.key;
+    const hooks = (key: string) =>
+      Object.fromEntries(
+        NODE_HOOK_PHASES.map((phase) => [
+          `hooks/node.${key}.${phase}.ts`,
+          hook(`node.${key}.${phase}`, 'run() {}'),
+        ]),
+      );
+    const run = (key: string) =>
+      check(
+        { 'flow.json': flow, ...hooks(key) },
+        { ...checkContext, extensions },
+      );
+    expect(await run(child)).toEqual([]);
+    expect((await run('group')).map((p) => [p.file, p.code]).sort()).toEqual(
+      Object.keys(hooks('group'))
+        .sort()
+        .map((file) => [file, 'HOOKS_SHAPE']),
+    );
+  });
+
   it('reports an unknown node at its hook file', async () => {
     const file = 'hooks/node.finance.afterEnter.ts';
     expect(

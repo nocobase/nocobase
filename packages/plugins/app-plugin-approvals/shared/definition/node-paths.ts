@@ -7,8 +7,11 @@ export interface PlacedNode {
   readonly path: NodePath;
   /** The JSON Pointer of the node in flow.json. */
   readonly pointer: string;
+  /** The key of the container step that holds the node as one of its children. */
+  readonly containerKey?: string;
 }
 
+/** The child steps a plugin's container step holds in `config.branches[].node`; none for any other step. */
 export function containerBranches(
   node: unknown,
 ): { node: FlowNode; when?: string; index: number }[] {
@@ -42,6 +45,7 @@ export function* placedNodes(
         node: child.node,
         path: [...here, child.index, 0],
         pointer: `${at}/config/branches/${child.index}/node`,
+        containerKey: node.key,
       };
     if (node.type === 'branch')
       for (const [branchIndex, branch] of entriesOf(node.branches))

@@ -61,7 +61,12 @@ const data = async <T>(promise: Promise<{ data: T }>): Promise<T> =>
   (await promise).data;
 
 export type AttachmentTarget =
-  | { readonly documentId: string; readonly approvalKey?: string }
+  | {
+      readonly documentId: string;
+      readonly approvalKey?: string;
+      /** The viewer's task being filled in, when their tasks belong to several steps. */
+      readonly taskId?: string;
+    }
   | { readonly approvalKey: string };
 
 export interface ApprovalApi {
@@ -110,7 +115,12 @@ export interface ApprovalApi {
   counts(): Promise<TaskCounts>;
   taskGroups(locale?: string): Promise<ApprovalTaskGroups>;
   documents(query: DocumentsQuery): Promise<DocumentPage>;
-  document(documentId: string, locale?: string): Promise<ApprovalDocument>;
+  /** `taskId` narrows the view to what that task's step shows and lets the viewer fill in. */
+  document(
+    documentId: string,
+    locale?: string,
+    taskId?: string,
+  ): Promise<ApprovalDocument>;
   events(
     documentId: string,
     pageToken?: string,
@@ -151,6 +161,7 @@ export interface ApprovalApi {
     bindings?: Readonly<Record<string, unknown>>,
     all?: boolean,
     q?: string,
+    taskId?: string,
   ): Promise<Record<string, unknown>[]>;
   people(
     q?: string,
@@ -177,14 +188,20 @@ function timeZoneHeaders(): Record<string, string> {
 
 export function approvalApi(client: ApiClient): ApprovalApi {
   return {
-    uploadAttachment: (file, query) => {
+    uploadAttachment: (file, target) => {
+      const { approvalKey } = target;
       const form = new FormData();
       form.append('file', file);
       return data(
         client.request<{ data: ApprovalAttachmentRef }>({
           method: 'POST',
           path: 'approvalFlows/attachments',
-          query,
+          query: {
+            ...('documentId' in target
+              ? { documentId: target.documentId }
+              : {}),
+            ...(approvalKey ? { approvalKey } : {}),
+          },
           body: form,
         }),
       );
@@ -268,11 +285,14 @@ export function approvalApi(client: ApiClient): ApprovalApi {
         path: 'approvalFlows/documents',
         query: { pageSize: 20, ...query },
       }),
-    document: (documentId, locale) =>
+    document: (documentId, locale, taskId) =>
       data(
         client.request<{ data: ApprovalDocument }>({
           path: documentPath(documentId),
-          ...(locale ? { query: { locale } } : {}),
+          query: {
+            ...(locale ? { locale } : {}),
+            ...(taskId ? { taskId } : {}),
+          },
         }),
       ),
     events: (documentId, pageToken, locale) =>
@@ -345,13 +365,23 @@ export function approvalApi(client: ApiClient): ApprovalApi {
           json: body,
         }),
       ),
-    relationOptions: (key, field, documentId, targetKey, bindings, all, q) =>
+    relationOptions: (
+      key,
+      field,
+      documentId,
+      targetKey,
+      bindings,
+      all,
+      q,
+      taskId,
+    ) =>
       data(
         client.request<{ data: Record<string, unknown>[] }>({
           path: `approvalFlows/${encodeURIComponent(key)}/relationOptions`,
           query: {
             field,
             ...(documentId ? { documentId } : {}),
+            ...(taskId ? { taskId } : {}),
             ...(targetKey ? { targetKey } : {}),
             ...(q ? { q } : {}),
             ...(bindings && Object.keys(bindings).length

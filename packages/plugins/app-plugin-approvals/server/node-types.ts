@@ -100,7 +100,12 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   ): Promise<void>;
   preview?(
     compiled: T,
-    context: { initiatorId: string; record: Readonly<Record<string, unknown>> },
+    context: {
+      initiatorId: string;
+      record: Readonly<Record<string, unknown>>;
+      /** Container children in entry order, including an empty list when none match. Omitted for other steps. */
+      matchedKeys?: readonly string[];
+    },
   ): Promise<{ outcome?: string; values?: JsonObject; description?: string }>;
   /** What the viewer may see of one visit of the step: `pluginView` of the node and of the events of that visit. */
   view?(run: NodeRunRow, viewer: Viewer): Promise<unknown>;

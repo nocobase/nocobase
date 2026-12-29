@@ -11,7 +11,6 @@ import { Label } from '#components/ui/label';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import {
   assigneeSummary,
-  findFlowNode,
   nodeName,
   scopeSummary,
 } from '../lib/flow-describe.js';
@@ -27,6 +26,7 @@ import type {
 } from '../../shared/definition.js';
 import { allowsDraft } from '../../shared/definition.js';
 import type { ApprovalEnvView } from '../../shared/management-views.js';
+import { containerBranches, findNode, placedNodes } from './flow-model.js';
 import { AccessSegments } from './access-control.js';
 import { accessChoices } from './access.js';
 import type { FlowDescriber, SettingView } from '../extensions/slots.js';
@@ -207,6 +207,22 @@ function StartSettings({
   );
 }
 
+/** When a container's child takes part, for a child that has a condition. */
+function childCondition(flow: Flow, key: string): string | undefined {
+  for (const { node } of placedNodes(flow.nodes))
+    for (const child of containerBranches(node))
+      if (child.node.key === key) return child.when;
+  return undefined;
+}
+
+function Condition({ when }: { readonly when: string }): ReactElement {
+  return (
+    <code className='rounded-md bg-muted px-2 py-1.5 font-mono text-xs break-words'>
+      {when}
+    </code>
+  );
+}
+
 function HandlingSettings({
   node,
   flow,
@@ -218,6 +234,7 @@ function HandlingSettings({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const flowDescribers = useFlowDescribers(fieldTitle);
+  const when = childCondition(flow, node.key);
   const approve = node.type === 'approve';
   const actions = (node.actions ?? {}) as NonNullable<
     HandlingNode['actions']
@@ -253,6 +270,11 @@ function HandlingSettings({
     (settlementMode(node) === 'all' ? 'all' : 'any');
   return (
     <>
+      {when ? (
+        <Section title={t('admin.flowView.details.condition')}>
+          <Condition when={when} />
+        </Section>
+      ) : null}
       <Section
         title={t(
           approve
@@ -420,9 +442,7 @@ function BranchSettings({
             </span>
           </div>
           <Row label={t('admin.flowView.details.condition')}>
-            <code className='rounded-md bg-muted px-2 py-1.5 font-mono text-xs break-words'>
-              {branch.when ?? 'true'}
-            </code>
+            <Condition when={branch.when ?? 'true'} />
           </Row>
         </div>
       ))}
@@ -514,7 +534,7 @@ export function ReadOnlyNodePanel({
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
   const node: FlowNode | undefined =
-    nodeKey === 'start' ? undefined : findFlowNode(flow.nodes, nodeKey);
+    nodeKey === 'start' ? undefined : findNode(flow, nodeKey)?.node;
   const tabs = [
     { value: 'settings' as const, label: t('admin.designerView.tabSettings') },
     { value: 'fields' as const, label: t('admin.designerView.tabFields') },

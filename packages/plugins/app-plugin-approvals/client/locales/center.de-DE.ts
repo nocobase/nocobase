@@ -105,6 +105,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     next: 'Weiter',
     page: 'Seite {{page}} von {{pages}}',
     read: 'Gelesen',
+    step: 'Schritt',
     applicant: 'Antragsteller',
     number: 'Nummer',
     submitted: 'Eingereicht',

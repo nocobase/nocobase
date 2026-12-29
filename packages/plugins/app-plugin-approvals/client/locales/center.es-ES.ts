@@ -104,6 +104,7 @@ const centerEsES: LocaleResource<typeof center> = {
     next: 'Siguiente',
     page: 'Página {{page}} de {{pages}}',
     read: 'Leída',
+    step: 'Paso',
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada',

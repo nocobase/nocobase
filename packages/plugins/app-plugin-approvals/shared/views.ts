@@ -117,7 +117,10 @@ export interface ApprovalPathStepView extends Pick<
   import('./hooks.js').NodeContext<object>['node'],
   'policy' | 'verdict'
 > {
+  /** The key of the container step it belongs to, which precedes it in the path. */
   readonly containerKey?: string;
+  /** For a container: how many of its child steps are left out because their conditions are not met. */
+  readonly skippedChildren?: number;
   readonly nodeKey: string;
   readonly name: string;
   readonly type: string;
@@ -184,13 +187,19 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  /** The visit's id; a step still to come has none. */
   readonly id?: string;
+  /** The `id` of the container visit that entered this step. */
   readonly containerId?: string;
+  /** For a step still to come inside a container: the container's `key`. */
+  readonly containerKey?: string;
   readonly pluginView?: unknown;
   readonly unavailable?: boolean;
   readonly description?: string;
   /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
   readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
+  /** How a container that is `done` ended, when it did not succeed or was skipped. */
+  readonly ended?: 'rejected' | 'returned' | 'cancelled' | 'skipped';
   readonly tasks: readonly ApprovalTaskView[];
   readonly deferred?: boolean;
   /** For a node still to come: the people it would go to now. */
@@ -317,6 +326,8 @@ export interface ApprovalTaskListItem {
     readonly approveNeedsComment?: boolean;
   };
   readonly task: ApprovalTaskView;
+  /** The key of the container step the task's step belongs to. The person can have a task at each of its steps. */
+  readonly containerKey?: string;
   readonly document: ApprovalDocumentSummary;
   readonly ui: { readonly js: string; readonly css: string } | null;
 }

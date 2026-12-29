@@ -103,6 +103,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     next: 'Suivant',
     page: 'Page {{page}} sur {{pages}}',
     read: 'Lu',
+    step: 'Étape',
     applicant: 'Demandeur',
     number: 'Numéro',
     submitted: 'Soumise le',

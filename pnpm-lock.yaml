@@ -405,7 +405,7 @@ overrides:
   fast-uri@>=3.0.0 <3.1.9: ^3.1.9
   brace-expansion@>=5.0.0 <5.0.12: ^5.0.12
   prosemirror-view@>=1.0.0 <1.42.3: ^1.42.3
-  systeminformation@>=5.0.0 <5.33.44: 5.33.44
+  systeminformation@>=5.0.0 <5.33.44: ^5.33.44
   zod@^4.0.0: ^4.6.6
   ollama-ai-provider-v2>@ai-sdk/provider-utils: 5.0.54
 

@@ -247,6 +247,7 @@ export interface Operation {
 /** One step of the path a document is expected to take (api.md section 3, `ApprovalPathStep`). */
 export interface PathStep {
   readonly containerKey?: string;
+  readonly skippedChildren?: number;
   readonly deferred?: boolean;
   readonly verdict?: Verdict;
   readonly policy?: {

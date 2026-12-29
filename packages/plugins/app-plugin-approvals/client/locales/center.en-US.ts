@@ -99,6 +99,7 @@ const messages = {
     next: 'Next',
     page: 'Page {{page}} of {{pages}}',
     read: 'Read',
+    step: 'Step',
     applicant: 'Applicant',
     number: 'Number',
     submitted: 'Submitted',

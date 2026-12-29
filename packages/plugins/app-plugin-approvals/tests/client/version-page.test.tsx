@@ -27,6 +27,8 @@ import {
   useApprovalSlots,
   type FlowDescriber,
 } from '../../client/extensions/slots.js';
+import { readFlow } from '../../client/designer/flow-model.js';
+import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
 import ApprovalAdminListPage from '../../client/pages/admin/list-content.js';
 import VersionPage from '../../client/pages/admin/version-page.js';
@@ -724,6 +726,145 @@ describe('community version page', () => {
     expect(within(list).getByRole('button', { name: /nobody/ })).toBeVisible();
     expect(within(list).queryByRole('button', { name: /back/ })).toBeNull();
     expect(within(list).queryByRole('button', { name: /sent/ })).toBeNull();
+  });
+
+  it('marks errors on the container heading without marking its children', async () => {
+    const node = {
+      key: 'finance',
+      name: 'Finance',
+      type: 'approve',
+      assignee: { type: 'env' },
+    };
+    const group = {
+      type: 'gate',
+      key: 'review',
+      name: 'Joint review',
+      config: { branches: [{ node }] },
+    };
+    const error = {
+      level: 'error',
+      code: 'SCHEMA',
+      file: 'flow.json',
+      message: 'Invalid configuration',
+    } as const;
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <FlowListView
+        flow={readFlow(
+          JSON.stringify({ start: { allUsers: true }, nodes: [group] }),
+        )}
+        env={undefined}
+        text={(value) => value ?? ''}
+        roleTitle={(key) => key}
+        selected={undefined}
+        onSelect={() => {}}
+        problems={new Map([['review', [error]]])}
+      />,
+    );
+    const heading = await screen.findByRole('button', { name: /Joint review/ });
+    expect(within(heading).getByLabelText('Errors')).toBeVisible();
+    expect(
+      within(screen.getByRole('button', { name: /Finance/ })).queryByLabelText(
+        'Errors',
+      ),
+    ).toBeNull();
+  });
+
+  it("shows a container's children in the diagram, the list and the read-only panel", async () => {
+    const child = (key: string, name: string) => ({
+      key,
+      name,
+      type: 'approve',
+      assignee: { type: 'env' },
+    });
+    const found = detail(V1, { nodes: { finance: { users: [ALICE] } } });
+    const server: Server = {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...found,
+          files: {
+            ...found.files,
+            'flow.json': JSON.stringify({
+              start: { allUsers: true },
+              nodes: [
+                {
+                  key: 'review',
+                  type: 'gate',
+                  name: 'Joint review',
+                  config: {
+                    branches: [
+                      {
+                        when: 'amount > 1000',
+                        node: child('finance', 'Finance'),
+                      },
+                      { node: child('legal', 'Legal') },
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
+        },
+      },
+    };
+    function Page(): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            nodeTypes: [
+              {
+                type: 'gate',
+                icon: BadgeCheck,
+                name: 'Gate',
+                description: '',
+                defaultConfig: () => ({ branches: [] }),
+                summary: () => null,
+                Settings: () => <p>Gate settings</p>,
+                container: {
+                  branchLabel: (_, index) => (index ? null : 'Large amounts'),
+                  join: () => 'Everyone finishes',
+                },
+              },
+            ],
+          }}
+        >
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+          </Routes>
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    await open('/settings/approvals/flows/trip/1/flow', server, <Page />);
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    expect(within(diagram).getByText('Large amounts')).toBeVisible();
+    expect(within(diagram).getByText('Legal')).toBeVisible();
+    fireEvent.click(
+      within(diagram).getByRole('button', { name: 'Everyone finishes' }),
+    );
+    expect(await screen.findByText('Gate settings')).toBeVisible();
+    fireEvent.click(within(diagram).getByText('Finance'));
+    // The panel says when a child takes part.
+    expect(await screen.findByText('amount > 1000')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
+    const list = await screen.findByRole('region', { name: 'Flow' });
+    expect(
+      await within(list).findByRole('button', { name: /finance/ }),
+    ).toHaveTextContent(/Large amounts.*Alice/);
+    fireEvent.click(within(list).getByRole('button', { name: /Joint review/ }));
+    expect(await screen.findByText('Gate settings')).toBeVisible();
+    fireEvent.change(within(list).getByRole('textbox'), {
+      target: { value: 'joint' },
+    });
+    expect(within(list).getByRole('button', { name: /legal/ })).toBeVisible();
   });
 
   it('lists the form fields as the designer does, and the notifications, read-only', async () => {

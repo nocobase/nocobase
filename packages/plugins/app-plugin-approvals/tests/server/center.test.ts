@@ -39,6 +39,7 @@ import { describe, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { registerApprovalAction } from '../../server/index.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
+import type { NodeResult } from '../../server/node-types.js';
 import { createApprovalNotifier } from '../../server/notifications/index.js';
 import {
   notificationServiceToken,
@@ -3964,7 +3965,18 @@ test('container visits own their work, task permissions, returns and cancellatio
   testApp,
 }) => {
   const runtime = app.container.resolve(approvalExtensionsToken);
-  const leave = vi.fn();
+  const left: unknown[] = [];
+  let settled: NodeResult = { kind: 'reject' };
+  const leave = vi.fn(async ({ container, nodeRun }, reason) => {
+    left.push([
+      reason,
+      nodeRun.nodeKey,
+      (await container!.children()).map((row: any) => [
+        row.nodeKey,
+        row.status,
+      ]),
+    ]);
+  });
   runtime.nodeTypes.set('group', {
     type: 'group',
     schema: {
@@ -3982,7 +3994,17 @@ test('container visits own their work, task permissions, returns and cancellatio
         },
       },
     },
-    outcomes: ['finished'],
+    outcomes: ['finished', 'rejected', 'skipped'],
+    publishResults: true,
+    resultFields: () => ({ size: 'number' }),
+    async preview(_, { matchedKeys }) {
+      const size = matchedKeys!.length;
+      return {
+        outcome: size ? 'finished' : 'skipped',
+        values: { size },
+        description: matchedKeys!.join(',') || 'none',
+      };
+    },
     compile: () => null,
     leave,
     async enter({ container }) {
@@ -3992,18 +4014,25 @@ test('container visits own their work, task permissions, returns and cancellatio
         (row) => row.status === 'active',
       )
         ? { kind: 'wait' }
-        : { kind: 'complete', outcome: 'finished' };
+        : {
+            kind: 'complete',
+            outcome: keys.length ? 'finished' : 'skipped',
+            values: { size: keys.length },
+          };
     },
     container: {
       returnable: (row) => row.outcome === 'finished',
       async onChildSettle({ container, nodeRun }, child) {
         expect(nodeRun.ext?.['keys']).toContain(child.nodeKey);
-        if (child.outcome === 'rejected') return { kind: 'reject' };
-        return (await container!.children()).some(
-          (row) => row.status === 'active',
-        )
+        if (child.outcome === 'rejected') return settled;
+        const children = await container!.children();
+        return children.some((row) => row.status === 'active')
           ? { kind: 'wait' }
-          : { kind: 'complete', outcome: 'finished', values: { ok: true } };
+          : {
+              kind: 'complete',
+              outcome: 'finished',
+              values: { size: children.length },
+            };
       },
     },
   });
@@ -4037,7 +4066,7 @@ test('container visits own their work, task permissions, returns and cancellatio
           type: 'group',
           config: {
             branches: [
-              { node: work('lead') },
+              { node: work('lead'), when: 'values.days > 0' },
               { node: work('other'), when: 'values.days > 1' },
             ],
           },
@@ -4048,7 +4077,7 @@ test('container visits own their work, task permissions, returns and cancellatio
           branches: [
             {
               key: 'seen',
-              when: 'steps.other.outcome == "approved"',
+              when: '(steps.other.outcome == "approved" and steps.group.values.size == 2) or (steps.group.outcome == "skipped" and steps.group.values.size == 0)',
               nodes: [work('after')],
             },
             { key: 'fallback', else: true, nodes: [] },
@@ -4066,20 +4095,20 @@ test('container visits own their work, task permissions, returns and cancellatio
           other: 'read',
           lead: 'read',
         },
-        days: { start: 'edit', after: 'edit' },
+        days: { start: 'edit', lead: 'edit', after: 'edit' },
         decision: { lead: 'edit' },
         secret: { other: 'edit' },
       },
     },
   });
-  const start = async () =>
+  const start = async (days = 2) =>
     data(
       await staff.session.fetch(
         '/approvalFlows/leave/documents',
         request({
           ...stamp,
           submit: true,
-          values: { reason: 'Trip', days: 2 },
+          values: { reason: 'Trip', days },
           requestId: requestId(),
         }),
       ),
@@ -4100,8 +4129,8 @@ test('container visits own their work, task permissions, returns and cancellatio
         ...extra,
       }),
     );
-  const open = async () => {
-    const { id } = await start();
+  const open = async (days?: number) => {
+    const { id } = await start(days);
     await data(await act(await view(id)));
     return view(id);
   };
@@ -4118,10 +4147,59 @@ test('container visits own their work, task permissions, returns and cancellatio
     ['other', 'group'],
     ['after', undefined],
   ]);
+  for (const [values, matched, last, skipped] of [
+    [{ days: 0 }, 'none', 'after', 2],
+    [{ days: 1 }, 'lead', 'lead', 1],
+    [{}, 'lead,other', 'after', undefined],
+  ] as const) {
+    const steps = await data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/previewPath',
+        request({ values }),
+      ),
+    );
+    expect(steps[1].description).toBe(matched);
+    expect(steps.at(-1).nodeKey).toBe(last);
+    expect(steps[1].skippedChildren).toBe(skipped);
+  }
+  // A result that ends the round there stops the path at the container, which then counts as one step.
+  const engine = app.container.resolve(approvalEngineToken);
+  const cut = await engine.previewPath(
+    await engine.startable('leave', staff.id),
+    { days: 1 },
+    staff.id,
+    undefined,
+    [],
+    false,
+    new Map([['group', { kind: 'reject' }]]),
+  );
+  expect(cut.map((s) => [s.nodeKey, s.skippedChildren])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+  ]);
+  const ahead = await view((await start()).id);
+  expect(
+    ahead.run.nodes.map((n: any) => [n.key, n.status, n.containerKey]),
+  ).toEqual([
+    ['before', 'active', undefined],
+    ['group', 'todo', undefined],
+    ['lead', 'todo', 'group'],
+    ['other', 'todo', 'group'],
+    ['after', 'todo', undefined],
+  ]);
   const doc = await open();
   expect(doc.run.currentNodeKey).toBe('group');
   expect(doc.myTasks).toHaveLength(2);
   expect(doc.actions.extensions).toHaveLength(3);
+  const waiting = (
+    await data(await get(lead.session, '/approvalFlows/tasks?box=pending'))
+  ).filter((item: any) => item.document.id === doc.id);
+  expect(
+    waiting.map((item: any) => [item.task.nodeKey, item.containerKey]).sort(),
+  ).toEqual([
+    ['lead', 'group'],
+    ['other', 'group'],
+  ]);
   expect((await view(doc.id, '99999999')).fields).toEqual(doc.fields);
   for (const task of doc.myTasks) {
     expect(task.returnTargets.map((t: any) => t.target)).toEqual([
@@ -4161,7 +4239,37 @@ test('container visits own their work, task permissions, returns and cancellatio
   const again = await view(doc.id);
   expect(again.myTasks.map((t: any) => t.nodeKey)).toEqual(['lead']);
   await data(await act(again));
-  expect((await view(doc.id)).status).toBe('approved');
+  const approved = await view(doc.id);
+  expect(approved.status).toBe('approved');
+  expect(approved.run.nodes.filter((n: any) => n.ended)).toEqual([]);
+  // What follows an open container comes from the steps it entered, not from the values as they are now.
+  const changed = await open();
+  await data(
+    await act(
+      changed,
+      changed.myTasks.findIndex((t: any) => t.nodeKey === 'lead'),
+      'approve',
+      { values: { days: 1 } },
+    ),
+  );
+  expect(
+    (await view(changed.id)).run.nodes.map((n: any) => [n.key, n.status]),
+  ).toEqual([
+    ['before', 'done'],
+    ['group', 'active'],
+    ['lead', 'done'],
+    ['other', 'active'],
+    ['after', 'todo'],
+  ]);
+  const skipped = await open(0);
+  expect(skipped.run.nodes.map((n: any) => [n.key, n.status, n.ended])).toEqual(
+    [
+      ['before', 'done', undefined],
+      ['group', 'done', 'skipped'],
+      ['choice', 'done', undefined],
+      ['after', 'active', undefined],
+    ],
+  );
   const prior = await open();
   await data(await act(prior, 0, 'return', { target: 'before' }));
   expect((await view(prior.id)).run.currentNodeKey).toBe('before');
@@ -4170,7 +4278,32 @@ test('container visits own their work, task permissions, returns and cancellatio
   expect((await view(back.id)).status).toBe('returned');
   const rejected = await open();
   await data(await act(rejected, 0, 'reject'));
-  expect((await view(rejected.id)).status).toBe('rejected');
+  const ended = await view(rejected.id);
+  expect(ended.status).toBe('rejected');
+  expect(ended.run.nodes.map((n: any) => [n.key, n.ended])).toEqual([
+    ['before', undefined],
+    ['group', 'rejected'],
+    ['lead', undefined],
+    ['other', undefined],
+  ]);
+  settled = { kind: 'return' };
+  const sentBack = await open();
+  await data(await act(sentBack, 0, 'reject'));
+  const revising = await view(sentBack.id);
+  expect(revising.status).toBe('returned');
+  expect(revising.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'returned',
+  });
+  settled = { kind: 'complete', outcome: 'rejected' };
+  const goesOn = await open();
+  await data(await act(goesOn, 0, 'reject'));
+  const passed = await view(goesOn.id);
+  expect(passed.status).toBe('approved');
+  expect(passed.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'rejected',
+  });
   const stopped = await open();
   await data(
     await admin.fetch(
@@ -4181,7 +4314,18 @@ test('container visits own their work, task permissions, returns and cancellatio
   expect(
     (await view(stopped.id)).run.nodes.slice(1).map((n: any) => n.status),
   ).toEqual(['stopped', 'stopped', 'stopped']);
-  expect(
-    leave.mock.calls.filter(([, reason]) => reason === 'cancelled'),
-  ).toHaveLength(3);
+  // Returned to an earlier step, returned to the applicant, terminated: each finds its child steps closed.
+  const closed = [
+    'cancelled',
+    'group',
+    [
+      ['lead', 'cancelled'],
+      ['other', 'cancelled'],
+    ],
+  ];
+  expect(left.filter(([reason]: any) => reason === 'cancelled')).toEqual([
+    closed,
+    closed,
+    closed,
+  ]);
 });

@@ -101,6 +101,7 @@ const centerViVN: LocaleResource<typeof center> = {
     next: 'Tiếp',
     page: 'Trang {{page}}/{{pages}}',
     read: 'Đã đọc',
+    step: 'Bước',
     applicant: 'Người đề nghị',
     number: 'Số',
     submitted: 'Đã gửi',
