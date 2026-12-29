@@ -92,13 +92,17 @@ export class Progression {
       ...(applicant ? { applicant } : {}),
     };
   }
-  private async children(op: Operation, parent: NodeRunRow) {
-    const rows = await op.db
+  /** The visits of `parent`'s child steps, in the order they were entered. */
+  public async children(
+    db: DatabaseConnection,
+    parent: NodeRunRow,
+  ): Promise<NodeRunRow[]> {
+    const rows = await db
       .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
       .findMany({
         filter: (f) =>
           f.and([
-            f.number('runId').eq(op.run.id),
+            f.number('runId').eq(parent.runId),
             f.number('id').gt(parent.id),
           ]),
         sort: (s) => s.field('id').asc(),
@@ -106,7 +110,7 @@ export class Progression {
     return rows.filter((row) => row.ext?.containerRunId === String(parent.id));
   }
   private async cancelChildren(op: Operation, parent: NodeRunRow) {
-    for (const row of await this.children(op, parent)) {
+    for (const row of await this.children(op.db, parent)) {
       if (row.status !== 'active') continue;
       const node = op.model.places.get(row.nodeKey)?.node;
       if (node?.type !== 'approve' && node?.type !== 'handle')
@@ -140,7 +144,7 @@ export class Progression {
     };
     if (container)
       context.container = {
-        children: () => this.children(op, nodeRun),
+        children: () => this.children(op.db, nodeRun),
         matched: async () => {
           const { keys, errors } = matchChildren(
             container.branches,
@@ -173,7 +177,7 @@ export class Progression {
         enterChildren: async (keys, ext) => {
           if (
             new Set(keys).size !== keys.length ||
-            (await this.children(op, nodeRun)).length
+            (await this.children(op.db, nodeRun)).length
           )
             fail('INVALID_ARGUMENT', 'Duplicate child entry.');
           if (ext) {

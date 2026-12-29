@@ -126,9 +126,10 @@ export class Transitions {
         !(transition === 'terminate' && end?.skipHooks) &&
         this.ctx.hooks.hooksEnabled(op.model);
       const rows = runHooks
-        ? await op.db
-            .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-            .findMany({ filter: { runId: op.run.id, status: 'active' } })
+        ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+            filter: { runId: op.run.id, status: 'active' },
+            sort: (s) => s.field('id').asc(),
+          })
         : [];
       await this.firing(String(op.run.documentId), op, () =>
         op.tx.fire(

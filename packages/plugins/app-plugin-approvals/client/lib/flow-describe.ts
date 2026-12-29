@@ -259,22 +259,6 @@ export function stepCounts(
   return { fill, read, hidden };
 }
 
-/** The step with `key` anywhere in the flow, inside branches too. */
-export function findFlowNode(
-  nodes: readonly FlowNode[],
-  key: string,
-): FlowNode | undefined {
-  for (const node of nodes) {
-    if (node.key === key) return node;
-    if (node.type === 'branch')
-      for (const branch of node.branches ?? []) {
-        const found = findFlowNode(branch.nodes, key);
-        if (found) return found;
-      }
-  }
-  return undefined;
-}
-
 function readPermissions(
   text: string | undefined,
 ): FieldPermissions | undefined {

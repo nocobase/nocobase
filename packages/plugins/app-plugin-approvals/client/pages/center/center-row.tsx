@@ -20,6 +20,8 @@ function summaryLine(t: Translate, locale: string, row: CenterRowData): string {
   const add = (label: string, value: string): void => {
     if (value) parts.push(t('center.list.field', { label, value }));
   };
+  // First, because the line is cut off at its end.
+  if (row.step) add(t('center.list.step'), row.step);
   if (!row.mine && document.initiator)
     add(t('center.list.applicant'), formatPeople(t, [document.initiator]).text);
   for (const [name, value] of Object.entries(document.summary)) {

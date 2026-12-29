@@ -38,12 +38,16 @@ import {
 import { useApprovalFlowsTranslation } from '../../lib/i18n.js';
 import { useFlowDescribers } from '../../hooks/use-flow-describers.js';
 import type { PackageText } from '../../lib/package-text.js';
-import type { NodePath } from '../../../shared/definition/node-paths.js';
+import {
+  containerBranches,
+  type NodePath,
+} from '../../../shared/definition/node-paths.js';
 import type {
   Branch,
   BranchNode,
   Flow,
   FlowNode,
+  PluginNode,
 } from '../../../shared/definition/types.js';
 import { allowsDraft } from '../../../shared/definition/types.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
@@ -72,7 +76,11 @@ export interface FlowDiagramDecorations {
   readonly insert?: (list: NodePath, at: number) => ReactNode;
   /** Beside a condition's name, such as adding a branch. */
   readonly branchAction?: (node: BranchNode) => ReactNode;
-  /** Makes a step draggable, such as to move it onto another wire; start and end never are. */
+  /** Beside a container step's name, such as adding a child step. */
+  readonly containerAction?: (node: PluginNode) => ReactNode;
+  /**
+   * Makes a step draggable, such as to move it onto another wire; start, end and a container's children never are.
+   */
   readonly drag?: (key: string) => FlowNodeDrag | undefined;
 }
 
@@ -290,6 +298,7 @@ function Card({
   who,
   people,
   tags = [],
+  child = false,
 }: {
   context: DiagramContext;
   type: StepType;
@@ -298,11 +307,14 @@ function Card({
   who?: ReactNode;
   people?: ReactNode;
   tags?: readonly string[];
+  /** A container's child, which stays where it is. */
+  child?: boolean;
 }): ReactElement {
   const { selected, onSelect, decorations, mobile } = context;
   const isSelected = selected === nodeKey;
   const invalid = decorations.invalid?.(nodeKey) ?? false;
-  const drag = type === 'start' ? undefined : decorations.drag?.(nodeKey);
+  const drag =
+    type === 'start' || child ? undefined : decorations.drag?.(nodeKey);
   return (
     <div
       data-node={nodeKey}
@@ -487,9 +499,11 @@ function StartCard({ context }: { context: DiagramContext }): ReactElement {
 function NodeCard({
   context,
   node,
+  child = false,
 }: {
   context: DiagramContext;
   node: Exclude<FlowNode, { type: 'branch' }>;
+  child?: boolean;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const {
@@ -517,6 +531,7 @@ function NodeCard({
             : node.type
         }
         tags={plugin?.tags?.(config) ?? []}
+        child={child}
       />
     );
   }
@@ -614,6 +629,7 @@ function NodeCard({
       who={who}
       people={people}
       tags={nodeTags(t, node, flow, flowDescribers)}
+      child={child}
     />
   );
 }
@@ -743,72 +759,199 @@ function BranchBlock({
     </div>
   );
   const branches = node.branches ?? [];
-  const columns = branches.map((branch, branchIndex) => {
-    const conditional = branches
-      .slice(0, branchIndex)
-      .filter((other) => !other.else).length;
-    const body = (
-      <>
-        <BranchHead
-          context={context}
-          branch={branch}
-          index={conditional}
-          selected={isSelected}
-          nodeKey={node.key}
-        />
-        <NodeList
-          context={context}
-          nodes={branch.nodes}
-          list={[...list, index, branchIndex]}
-        />
-        {branch.nodes.length === 0 ? (
-          <p className='py-0.5 text-xs text-muted-foreground'>
-            {t('admin.flowView.diagram.emptyBranch')}
-          </p>
-        ) : null}
-      </>
-    );
-    return mobile ? (
-      <div key={branch.key} className='flex flex-col items-center'>
-        {body}
-      </div>
-    ) : (
-      <div
-        key={branch.key}
-        className='relative flex flex-col items-center px-3.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-border after:absolute after:inset-x-0 after:bottom-0 after:border-t after:border-border first:before:left-1/2 first:after:left-1/2 last:before:right-1/2 last:after:right-1/2'
-      >
-        <FlowWire />
-        {body}
-        <FlowWire grow />
-      </div>
-    );
-  });
-  if (mobile)
-    return (
-      <div
-        className={cn(
-          'flex w-full flex-col items-center',
-          drag?.dragged && 'opacity-50',
-        )}
-      >
-        {gate}
-        <FlowWire />
-        <div className='flex w-full flex-col gap-4 rounded-xl border border-dashed border-chart-3/40 p-3'>
-          {columns}
-        </div>
-      </div>
-    );
+  return (
+    <Fork
+      mobile={mobile}
+      gate={gate}
+      dragged={drag?.dragged}
+      className='border-chart-3/40'
+      columns={branches.map((branch, branchIndex) => ({
+        key: branch.key,
+        body: (
+          <>
+            <BranchHead
+              context={context}
+              branch={branch}
+              index={
+                branches.slice(0, branchIndex).filter((other) => !other.else)
+                  .length
+              }
+              selected={isSelected}
+              nodeKey={node.key}
+            />
+            <NodeList
+              context={context}
+              nodes={branch.nodes}
+              list={[...list, index, branchIndex]}
+            />
+            {branch.nodes.length === 0 ? (
+              <p className='py-0.5 text-xs text-muted-foreground'>
+                {t('admin.flowView.diagram.emptyBranch')}
+              </p>
+            ) : null}
+          </>
+        ),
+      }))}
+    />
+  );
+}
+
+/** Columns side by side under one gate, joined by lines; on a phone one below the other in a box. */
+function Fork({
+  mobile,
+  gate,
+  columns,
+  dragged = false,
+  className,
+  children,
+}: {
+  mobile: boolean;
+  gate: ReactNode;
+  columns: readonly { readonly key: string; readonly body: ReactNode }[];
+  dragged?: boolean | undefined;
+  /** Of the box on a phone. */
+  className?: string;
+  /** Where the columns meet again. */
+  children?: ReactNode;
+}): ReactElement {
   return (
     <div
       className={cn(
         'flex flex-col items-center',
-        drag?.dragged && 'opacity-50',
+        mobile && 'w-full',
+        dragged && 'opacity-50',
       )}
     >
       {gate}
       <FlowWire />
-      <div className='flex items-stretch'>{columns}</div>
+      {mobile ? (
+        <div
+          className={cn(
+            'flex w-full flex-col gap-4 rounded-xl border border-dashed p-3',
+            className,
+          )}
+        >
+          {columns.map(({ key, body }) => (
+            <div key={key} className='flex flex-col items-center'>
+              {body}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className='flex items-stretch'>
+          {columns.map(({ key, body }) => (
+            <div
+              key={key}
+              className='relative flex flex-col items-center px-3.5 before:absolute before:inset-x-0 before:top-0 before:border-t before:border-border after:absolute after:inset-x-0 after:bottom-0 after:border-t after:border-border first:before:left-1/2 first:after:left-1/2 last:before:right-1/2 last:after:right-1/2'
+            >
+              <FlowWire />
+              {body}
+              <FlowWire grow />
+            </div>
+          ))}
+        </div>
+      )}
+      {children}
     </div>
+  );
+}
+
+/** A plugin's container step: its name, its child steps side by side, and the bar where they meet again. */
+function ContainerBlock({
+  context,
+  node,
+}: {
+  context: DiagramContext;
+  node: PluginNode;
+}): ReactElement {
+  const { text, selected, onSelect, decorations, mobile } = context;
+  const plugin = useApprovalSlots().nodeTypes.find(
+    (item) => item.type === node.type,
+  );
+  const isSelected = selected === node.key;
+  const invalid = decorations.invalid?.(node.key) ?? false;
+  const drag = decorations.drag?.(node.key);
+  const name = text(node.name) || plugin?.name || node.type;
+  const join = plugin?.container?.join(node.config);
+  const frame = cn(
+    'border border-input bg-card shadow-xs',
+    isSelected && 'border-primary ring-3 ring-primary/20',
+    invalid && !isSelected && 'border-destructive/60',
+  );
+  return (
+    <Fork
+      mobile={mobile}
+      dragged={drag?.dragged}
+      className='border-input'
+      gate={
+        <div
+          data-node={node.key}
+          {...dragProps(drag)}
+          className={cn(
+            'relative inline-flex h-8 max-w-full shrink-0 items-center gap-2 rounded-full pr-1.5 pl-2.5 text-sm font-medium',
+            frame,
+            drag && 'cursor-grab active:cursor-grabbing',
+          )}
+        >
+          <button
+            type='button'
+            aria-pressed={isSelected}
+            className='inline-flex min-w-0 items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+            onClick={() => onSelect(node.key)}
+          >
+            <TypeChip type={node.type} size='sm' />
+            <span className='truncate'>{name}</span>
+          </button>
+          {decorations.badges?.(node.key, 'gate')}
+          {decorations.containerAction?.(node)}
+        </div>
+      }
+      columns={containerBranches(node).map(({ node: child, index }) => {
+        const label = plugin?.container?.branchLabel(node.config, index);
+        return {
+          key: child.key,
+          body: (
+            <>
+              {label ? (
+                <>
+                  <div
+                    className={cn(
+                      'rounded-lg border border-dashed border-input bg-card px-2.5 py-1 text-center text-xs break-words text-muted-foreground',
+                      mobile ? 'max-w-full' : 'max-w-68',
+                    )}
+                  >
+                    {label}
+                  </div>
+                  <FlowWire />
+                </>
+              ) : null}
+              <NodeCard
+                context={context}
+                node={child as Exclude<FlowNode, { type: 'branch' }>}
+                child
+              />
+            </>
+          ),
+        };
+      })}
+    >
+      {join ? (
+        <>
+          <FlowWire />
+          <button
+            type='button'
+            aria-pressed={isSelected}
+            onClick={() => onSelect(node.key)}
+            className={cn(
+              'max-w-full rounded-full px-3 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              frame,
+            )}
+          >
+            {join}
+          </button>
+        </>
+      ) : null}
+    </Fork>
   );
 }
 
@@ -836,6 +979,11 @@ function NodeList({
               node={node}
               list={list}
               index={index}
+            />
+          ) : containerBranches(node).length ? (
+            <ContainerBlock
+              context={context}
+              node={node as unknown as PluginNode}
             />
           ) : (
             <NodeCard context={context} node={node} />

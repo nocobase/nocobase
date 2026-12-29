@@ -102,6 +102,7 @@ const centerIdID: LocaleResource<typeof center> = {
     next: 'Berikutnya',
     page: 'Halaman {{page}} dari {{pages}}',
     read: 'Sudah dibaca',
+    step: 'Langkah',
     applicant: 'Pemohon',
     number: 'Nomor',
     submitted: 'Dikirim',
