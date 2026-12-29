@@ -72,6 +72,11 @@ export {
   widgetsFor,
 } from './field-display.js';
 export {
+  nodeHookPhases,
+  type NodeHookPhase,
+  type NodeHookOutcome,
+} from './definition/node-types.js';
+export {
   appliesToNode,
   START_HOOK_PHASES,
   type HookManifestItem,

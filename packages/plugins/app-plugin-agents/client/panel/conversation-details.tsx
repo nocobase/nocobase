@@ -84,7 +84,7 @@ export function ConversationDetails({
   if (beside)
     return open ? (
       <aside
-        className='flex w-[296px] shrink-0 flex-col border-l bg-background'
+        className='flex w-[296px] shrink-0 flex-col border-s bg-background'
         aria-label={t('chat.detailsTitle')}
         data-testid={testId}
         data-placement='beside'
@@ -145,7 +145,7 @@ function DetailsSheet({
           data-testid={testId}
           data-placement='pane'
         >
-          <PaneSheetHeader className='shrink-0 border-b px-5 py-3 pr-14'>
+          <PaneSheetHeader className='shrink-0 border-b px-5 py-3 pe-14'>
             <PaneSheetTitle className='text-[15px] font-semibold'>
               {title}
             </PaneSheetTitle>

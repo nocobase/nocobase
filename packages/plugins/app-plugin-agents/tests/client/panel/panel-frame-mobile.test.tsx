@@ -63,6 +63,12 @@ const runtime = await createTestI18nRuntime({
   namespaces: { '@nocobase/app-plugin-agents': enUS },
 });
 
+const rightToLeft = await createTestI18nRuntime({
+  locale: 'fa-IR',
+  application: { namespace: '@nocobase/test-app', resources: appResources },
+  namespaces: { '@nocobase/app-plugin-agents': enUS },
+});
+
 function stubPhoneViewport(): void {
   vi.stubGlobal('innerWidth', 390);
   vi.stubGlobal('navigator', { userActivation: { isActive: true } });
@@ -220,6 +226,24 @@ describe('ConversationPanelFrame on mobile', () => {
     expect(panel).toHaveAttribute('data-swipe-direction', 'right');
   });
 
+  it('closes with a swipe to the left in a right-to-left language', async () => {
+    stubPhoneViewport();
+    render(
+      <TestI18nProvider runtime={rightToLeft}>
+        <MemoryRouter initialEntries={['/']}>
+          <NavigationGuardProvider>
+            <Harness initialOpen />
+          </NavigationGuardProvider>
+        </MemoryRouter>
+      </TestI18nProvider>,
+    );
+
+    expect(await screen.findByTestId('chat-panel')).toHaveAttribute(
+      'data-swipe-direction',
+      'left',
+    );
+  });
+
   it('keeps the two-layer Back gesture (conversation -> history -> closed) when no navigation context overrides it', async () => {
     stubPhoneViewport();
     render(
@@ -253,6 +277,56 @@ describe('ConversationPanelFrame on mobile', () => {
       ),
     );
   });
+});
+
+describe('ConversationPanelFrame beside the content', () => {
+  it.each([
+    {
+      direction: 'ltr',
+      inwards: -1,
+      wider: 'ArrowLeft',
+      narrower: 'ArrowRight',
+    },
+    {
+      direction: 'rtl',
+      inwards: 1,
+      wider: 'ArrowRight',
+      narrower: 'ArrowLeft',
+    },
+  ])(
+    'widens as its inner edge moves over the content ($direction)',
+    async ({ direction, inwards, wider, narrower }) => {
+      vi.stubGlobal('innerWidth', 1440);
+      render(
+        <TestI18nProvider runtime={runtime}>
+          <MemoryRouter initialEntries={['/']}>
+            <NavigationGuardProvider>
+              <Harness initialOpen />
+            </NavigationGuardProvider>
+          </MemoryRouter>
+        </TestI18nProvider>,
+      );
+      const handle = await screen.findByRole('separator');
+      // jsdom does not derive `direction` from the document's `dir`.
+      handle.style.direction = direction;
+      handle.setPointerCapture = vi.fn();
+      const width = (): number => Number(handle.getAttribute('aria-valuenow'));
+      const initial = width();
+
+      fireEvent.pointerDown(handle, { button: 0, clientX: 700 });
+      fireEvent.pointerMove(handle, { clientX: 700 + 40 * inwards });
+      expect(width()).toBe(initial + 40);
+      fireEvent.pointerUp(handle, { clientX: 700 + 60 * inwards });
+      expect(width()).toBe(initial + 60);
+
+      fireEvent.keyDown(handle, { key: wider });
+      expect(width()).toBe(initial + 76);
+      fireEvent.keyDown(handle, { key: narrower });
+      expect(width()).toBe(initial + 60);
+      fireEvent.keyDown(handle, { key: 'Home' });
+      expect(width()).toBe(initial);
+    },
+  );
 });
 
 describe('ChatPanel layered navigation on mobile', () => {
