@@ -2981,6 +2981,7 @@ export const fieldLinkageRules = defineAction({
 export const subFormFieldLinkageRules = defineAction({
   name: 'subFormFieldLinkageRules',
   title: tExpr('Field linkage rules'),
+  hideInSettings: true,
   uiMode: 'embed',
   uiSchema(ctx) {
     return {
