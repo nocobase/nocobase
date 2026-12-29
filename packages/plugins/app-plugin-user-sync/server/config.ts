@@ -38,6 +38,11 @@ export interface SourceEntry {
   readonly version?: string;
   /** The sync confirmed last. Only a confirmation writes it, and no API takes or returns it. */
   readonly confirmedRunId?: string;
+  /**
+   * A new random value whenever the connection mode, the authenticator or the connection changes, in the same save. What
+   * was read before stays over even once the old settings are back. No API takes or returns it.
+   */
+  readonly connectionVersion?: string;
 }
 
 export interface UserSyncConfig {
@@ -54,6 +59,7 @@ const COMMON = [
   'createdAt',
   'version',
   'confirmedRunId',
+  'connectionVersion',
 ];
 
 /** The `userSync` section. Sources are added on the settings page and take effect at once. */
@@ -87,6 +93,7 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
       'sources.*.createdAt',
       'sources.*.version',
       'sources.*.confirmedRunId',
+      'sources.*.connectionVersion',
     ],
     secret: ['sources.*.connection', 'sources.*.options'],
     fields: {
@@ -109,6 +116,7 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
       'sources.*.createdAt': { type: 'string' },
       'sources.*.version': { type: 'string' },
       'sources.*.confirmedRunId': { type: 'string' },
+      'sources.*.connectionVersion': { type: 'string' },
     },
     apply: { 'sources.**': 'live' },
   });

@@ -32,6 +32,8 @@ export interface RunSettings {
   readonly identity: Values;
   readonly identityKey: string;
   readonly providerId: string;
+  /** Everything the draft depends on, as a hash. When the source has another one, the draft is over. */
+  readonly sourceKey: string;
   readonly syncUsers: boolean;
   readonly syncDepartments: boolean;
   readonly plan: PlanSettings;
@@ -55,7 +57,8 @@ export interface RunRow {
     readonly code: string;
     readonly text: UserSyncText | string;
   } | null;
-  readonly invalidReason: 'sourceChanged' | null;
+  /** `sourceChanged`, or a hold while a change of the source is being saved. */
+  readonly invalidReason: string | null;
   readonly actorId: string;
   readonly actorName: string;
   readonly settings: RunSettings;

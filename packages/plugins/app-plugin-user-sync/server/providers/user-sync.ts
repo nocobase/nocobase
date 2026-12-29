@@ -16,6 +16,8 @@ import {
   type DepartmentDirectory,
 } from '../sources/departments.js';
 import { SourceCatalog } from '../sources/catalog.js';
+import { errorDetails } from '../sources/connection-test.js';
+import { SourceDrafts } from '../sources/drafts.js';
 import { createSourceService, sourceServiceToken } from '../sources/service.js';
 import { createRunService, runServiceToken } from '../sync/service.js';
 import { NAMESPACE } from '../text.js';
@@ -24,6 +26,18 @@ import { userSyncSourceTypesToken } from '../tokens.js';
 export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = NAMESPACE;
   private departments?: DepartmentDirectory;
+  private drafts!: SourceDrafts;
+
+  private readonly log =
+    (level: 'info' | 'warn') =>
+    (details: object, message: string): void => {
+      const { container } = this.app;
+      if (container.has(loggingToken))
+        container
+          .resolve(loggingToken)
+          .getLogger('user-sync')
+          [level](details, message);
+    };
 
   public override register(): void {
     const { container, config } = this.app;
@@ -38,14 +52,14 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         container.resolve(userSyncSourceTypesToken),
         () => container.resolve(authenticatorTypesToken),
       );
-    const log =
-      (level: 'info' | 'warn') => (details: object, message: string) => {
-        if (container.has(loggingToken))
-          container
-            .resolve(loggingToken)
-            .getLogger('user-sync')
-            [level](details, message);
-      };
+    const log = (level: 'info' | 'warn') => this.log(level);
+    this.drafts = new SourceDrafts({
+      config,
+      catalog: catalog(),
+      connection,
+      warn: log('warn'),
+    });
+    this.drafts.watch();
     container.singleton(sourceServiceToken, () =>
       createSourceService({
         config,
@@ -70,6 +84,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         auth: () => container.resolve(authenticationToken),
         permissionSets: () =>
           container.resolve(authorizationToken).permissionSets,
+        drafts: this.drafts,
         problems: sources.problems,
         configuredIds: sources.configuredIds,
         storeWritable: sources.storeWritable,
@@ -97,7 +112,20 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     this.departments = await connectDepartments(container);
   }
 
+  public override async start(): Promise<void> {
+    // The plugins of the sources registered them while booting.
+    try {
+      await this.drafts.recover();
+    } catch (error) {
+      this.log('warn')(
+        errorDetails(error),
+        'Unfinished user syncs could not be checked at startup.',
+      );
+    }
+  }
+
   public override async shutdown(): Promise<void> {
+    this.drafts.close();
     await this.app.container.resolve(runServiceToken).shutdown();
   }
 }

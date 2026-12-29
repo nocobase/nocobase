@@ -1,6 +1,6 @@
 /** A sync from its start to its history: read, review, preview, confirm, write. The rules are in the package AGENTS.md. */
 import { randomUUID } from 'node:crypto';
-import { setImmediate } from 'node:timers/promises';
+import { setImmediate, setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Auth } from '@nocobase/app-plugin-authentication/server';
@@ -43,10 +43,12 @@ import type {
 import { UserSyncSourceError } from '../source-types.js';
 import { describeFailure, errorDetails } from '../sources/connection-test.js';
 import type { OpenSource, SourceCatalog } from '../sources/catalog.js';
+import type { SourceDrafts } from '../sources/drafts.js';
 import {
   closeDraft,
   hasWritten,
   invalidateDraft,
+  isHeld,
   writingRun,
 } from '../sources/runs.js';
 import { userSettings } from '../sources/settings.js';
@@ -110,6 +112,8 @@ const FINISH_DEADLINE_MS = 10 * MINUTE;
 const START_ATTEMPTS = 3;
 const CONFIRM_ATTEMPTS = 3;
 const PREVIEW_ATTEMPTS = 5;
+/** How often a sync without anything to write looks whether a change of its source is done. */
+const HOLD_POLL_MS = 50;
 
 export interface Actor {
   readonly id: string;
@@ -119,6 +123,7 @@ export interface Actor {
 export interface RunServiceOptions {
   readonly config: AppConfigAccessor;
   readonly catalog: SourceCatalog;
+  readonly drafts: Pick<SourceDrafts, 'settle' | 'onEnded'>;
   readonly connection: () => DatabaseConnection;
   readonly auth: () => Pick<Auth, 'withTransaction'>;
   readonly permissionSets: () => PermissionSetsApi;
@@ -185,12 +190,13 @@ export const runServiceToken: ServiceToken<RunService> =
   createServiceToken<RunService>('@nocobase/app-plugin-user-sync/runs');
 
 export function createRunService(options: RunServiceOptions): RunService {
-  const { config, catalog, log } = options;
+  const { config, catalog, drafts, log } = options;
   const connection = options.connection;
   /** What this process is doing in the background, by sync. */
   const reading = new Map<string, AbortController>();
   const jobs = new Set<Promise<void>>();
   let stopping = false;
+  drafts.onEnded = (runId) => reading.get(runId)?.abort(new SyncStoppedError());
 
   const background = (runId: string, work: () => Promise<void>): void => {
     const job = work()
@@ -244,6 +250,12 @@ export function createRunService(options: RunServiceOptions): RunService {
       reason: 'USER_SYNC_PLAN_OUTDATED',
       text: 'errors.planOutdated',
     });
+  const configBusy = (text: RequestText): ApiError =>
+    userSyncError(text, {
+      status: 'ABORTED',
+      reason: 'USER_SYNC_SOURCE_CHANGED',
+      text: 'errors.configBusy',
+    });
   const writingError = (text: RequestText, sourceName: string): ApiError =>
     userSyncError(text, {
       status: 'ABORTED',
@@ -256,6 +268,7 @@ export function createRunService(options: RunServiceOptions): RunService {
     text: RequestText,
     runId: string,
   ): Promise<RunRow> => {
+    await drafts.settle();
     const run = await readRun(connection(), runId);
     if (!run)
       throw userSyncError(text, {
@@ -277,16 +290,25 @@ export function createRunService(options: RunServiceOptions): RunService {
     return entry;
   };
 
-  /** Whether the source still points at the directory the draft was read from. The newest settings must be loaded. */
-  const sameDirectory = (run: RunRow): boolean => {
+  /** Whether the source still has the settings the draft was read with. The newest ones must be loaded. */
+  const sameSource = (run: RunRow): boolean => {
     const entry = catalog.configured().get(run.sourceId);
-    return !!entry && catalog.identityKey(entry) === run.settings.identityKey;
+    return (
+      !!entry &&
+      catalog.sourceKey(entry, run.sourceId) === run.settings.sourceKey
+    );
   };
 
-  /** Ends the draft and removes what was read for it when the source points at another directory now, or is gone. */
-  const invalidatedByChange = async (run: RunRow): Promise<boolean> => {
+  /** Loads the newest settings, and ends the drafts of sources that changed. */
+  const reload = async (): Promise<void> => {
     await config.reload();
-    if (sameDirectory(run)) return false;
+    await drafts.settle();
+  };
+
+  /** Ends the draft and removes what was read for it when the source has other settings now, or is gone. */
+  const invalidatedByChange = async (run: RunRow): Promise<boolean> => {
+    await reload();
+    if (sameSource(run)) return false;
     await invalidateDraft(connection(), run.id);
     return true;
   };
@@ -297,9 +319,11 @@ export function createRunService(options: RunServiceOptions): RunService {
     runId: string,
     actor: Actor,
   ): Promise<RunRow> => {
+    await drafts.settle();
     const run = await readRun(connection(), runId);
     if (!run || run.actorId !== actor.id || run.status !== 'draft')
       throw await superseded(text);
+    if (isHeld(run.invalidReason)) throw configBusy(text);
     if (run.invalidReason) throw sourceChanged(text, run.sourceId);
     if (run.phase !== 'ready') throw await superseded(text);
     return run;
@@ -665,25 +689,30 @@ export function createRunService(options: RunServiceOptions): RunService {
     const db = connection();
     const until = Date.now() + 2 * MINUTE;
     for (;;) {
-      await config.reload();
+      await reload();
       const revision = config.revisions?.().store;
       await checkpoint('confirm:configRead');
-      if (!sameDirectory(run)) {
+      if (!sameSource(run)) {
         await invalidateDraft(db, run.id);
         return;
       }
       const draft = await readRun(db, run.id);
-      if (!draft || draft.status !== 'draft' || draft.invalidReason) return;
+      if (!draft || draft.status !== 'draft') return;
+      const held = isHeld(draft.invalidReason);
+      if (draft.invalidReason && !held) return;
       await checkpoint('confirm:draftRead');
-      if (
+      if (held) await sleep(HOLD_POLL_MS);
+      else if (
         await registerConfirmation(run.sourceId, run.id, run.actorId, revision)
       ) {
         await checkpoint('confirm:registered');
-        await db.transaction(async (transaction) => {
-          if (await beginWriting(transaction, draft, null))
-            await finishRun(transaction, draft);
+        const done = await db.transaction(async (transaction) => {
+          if (!(await beginWriting(transaction, draft, null))) return false;
+          await finishRun(transaction, draft);
+          return true;
         });
-        return;
+        // Otherwise the source is being changed or was: the next round tells which.
+        if (done) return;
       }
       if (Date.now() > until) throw new UserSyncSourceError('INCOMPLETE');
     }
@@ -798,9 +827,11 @@ export function createRunService(options: RunServiceOptions): RunService {
         }
       : null,
     invalidReason:
-      run.invalidReason && !catalog.configured().has(run.sourceId)
-        ? 'sourceDeleted'
-        : run.invalidReason,
+      !run.invalidReason || isHeld(run.invalidReason)
+        ? null
+        : catalog.configured().has(run.sourceId)
+          ? 'sourceChanged'
+          : 'sourceDeleted',
     result: run.result as RunResult | null,
     counts: countsOf(run),
     planVersion: run.planVersion,
@@ -869,6 +900,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         identity: source.identity.values,
         identityKey: source.identity.key,
         providerId: source.providerId,
+        sourceKey: source.sourceKey,
         syncUsers: true,
         syncDepartments: false,
         plan: {
@@ -953,7 +985,8 @@ export function createRunService(options: RunServiceOptions): RunService {
     async review(text, runId) {
       const run = await requireRun(text, runId);
       if (run.status !== 'draft') throw await superseded(text);
-      if (run.invalidReason) throw sourceChanged(text, run.sourceId);
+      if (run.invalidReason && !isHeld(run.invalidReason))
+        throw sourceChanged(text, run.sourceId);
       if (run.phase !== 'ready' || !run.reviewBase) return { users: [] };
       return {
         users: reviewOf(
@@ -1065,15 +1098,11 @@ export function createRunService(options: RunServiceOptions): RunService {
       const db = connection();
       const first = await requireDraft(text, runId, actor);
       for (let attempt = 1; attempt <= CONFIRM_ATTEMPTS; attempt += 1) {
-        await config.reload();
+        await reload();
         const revision = config.revisions?.().store;
         await checkpoint('confirm:configRead');
-        if (!sameDirectory(first)) {
-          await db.query
-            .deleteFrom('userSyncRuns')
-            .where('id', '=', runId)
-            .where('status', '=', 'draft')
-            .execute();
+        if (!sameSource(first)) {
+          await invalidateDraft(db, runId);
           throw sourceChanged(text, first.sourceId);
         }
         // Only now: the sync registered below must be the only one that can still write.
@@ -1105,11 +1134,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         background(runId, () => write(run));
         return { status: 'writing' };
       }
-      throw userSyncError(text, {
-        status: 'ABORTED',
-        reason: 'USER_SYNC_SOURCE_CHANGED',
-        text: 'errors.configBusy',
-      });
+      throw configBusy(text);
     },
 
     async cancel(text, runId, actor) {

@@ -1348,6 +1348,366 @@ describe('a source that changes during a sync', () => {
     expect((await confirming).status).toBe(409);
   });
 
+  /** With a connection of its own, of which a test changes one part. */
+  const ownConnection = (change: object = {}) => ({
+    connectionMode: 'standalone',
+    authenticator: null,
+    connection: {
+      urls: ['ldaps://one.example.com'],
+      bind: { password: 'first-secret' },
+      idAttribute: 'objectGUID',
+      ...change,
+    },
+  });
+  const save = async (answer: Promise<Answer>) => {
+    const { status, body } = await answer;
+    expect({ status, body }).toMatchObject({ status: 200 });
+  };
+  /** Changes the authenticator on the page of Authentication, which knows nothing about syncs. */
+  const inAuthentication = async (values: object) => {
+    const settings = '/authentication/settings/authenticators';
+    const { meta } = await (await admin.fetch(settings)).json();
+    const response = await admin.fetch(`${settings}/corp`, {
+      method: 'PATCH',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        revision: meta.configuration.revision,
+        values,
+        confirmIdentityChange: true,
+      }),
+    });
+    expect([response.status, await response.json()]).toMatchObject([200, {}]);
+  };
+  /** What an administrator changes, and how the same thing is changed back. */
+  const roundTrips: [
+    string,
+    object,
+    (id: string) => Promise<unknown>,
+    (id: string) => Promise<unknown>,
+  ][] = [
+    [
+      'the authenticator',
+      {},
+      (id) => save(update(id, { authenticator: 'spare' }, eve)),
+      (id) => save(update(id, { authenticator: 'corp' }, eve)),
+    ],
+    [
+      'the external ID attribute of its connection',
+      ownConnection(),
+      (id) =>
+        save(update(id, ownConnection({ idAttribute: 'entryUUID' }), eve)),
+      (id) => save(update(id, ownConnection(), eve)),
+    ],
+    [
+      'the server of its connection',
+      ownConnection(),
+      (id) =>
+        save(
+          update(id, ownConnection({ urls: ['ldaps://two.example.com'] }), eve),
+        ),
+      (id) => save(update(id, ownConnection(), eve)),
+    ],
+    [
+      'the password of its connection',
+      ownConnection(),
+      (id) =>
+        save(update(id, ownConnection({ bind: { password: 'other' } }), eve)),
+      (id) => save(update(id, ownConnection(), eve)),
+    ],
+    [
+      'the way it connects',
+      {},
+      (id) => save(update(id, ownConnection(), eve)),
+      (id) =>
+        save(
+          update(
+            id,
+            { connectionMode: 'authenticator', authenticator: 'corp' },
+            eve,
+          ),
+        ),
+    ],
+    [
+      'the external ID attribute in Authentication',
+      {},
+      () => inAuthentication({ idAttribute: 'entryUUID' }),
+      () => inAuthentication({ idAttribute: 'objectGUID' }),
+    ],
+    [
+      'the external ID attribute by another instance',
+      {},
+      async () => {
+        await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
+        // What the notice of the other instance makes this one do.
+        await testApp.application.config.reload();
+      },
+      async () => {
+        await configure(authenticator('corp'));
+        await testApp.application.config.reload();
+      },
+    ],
+  ];
+
+  describe.each(roundTrips)(
+    'and is changed back (%s)',
+    (_, settings, change, undo) => {
+      it('never goes on with a sync that was waiting', async () => {
+        const source = await addSource(settings);
+        await addUser('Ada');
+        has([person('ada', { name: 'Ada of the directory' }), person('bob')]);
+        const { id, shown } = await ready(source);
+        await change(source.id);
+        // At once, before anybody opens or refreshes the sync.
+        expect(await select('userSyncRunItems')).toEqual([]);
+        await expectCleared(id, 'sourceChanged');
+        await undo(source.id);
+        await expectCleared(id, 'sourceChanged');
+        expect(await confirm(id, shown)).toMatchObject(
+          refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+        );
+        expect(await userOf({ username: 'bob' })).toBeUndefined();
+        expect((await send('GET', '/runs')).body.data).toEqual([]);
+        // Nobody has to clean up before the next one.
+        expect(await sync(source)).toMatchObject({ counts: { created: 1 } });
+      });
+
+      it('never goes on with a sync that was being read', async () => {
+        const source = await addSource(settings);
+        const answer = Promise.withResolvers<{
+          users: UserSyncUser[];
+          issues: [];
+        }>();
+        const asked = Promise.withResolvers<void>();
+        directoryAnswer.read = () => {
+          asked.resolve();
+          return answer.promise;
+        };
+        const id = await start(source);
+        await asked.promise;
+        await change(source.id);
+        await undo(source.id);
+        await expectCleared(id, 'sourceChanged');
+        // The answer that comes late is not stored either.
+        answer.resolve({ users: [person('ada')], issues: [] });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await expectCleared(id, 'sourceChanged');
+        has([person('grace')]);
+        expect(await sync(source)).toMatchObject({ counts: { created: 1 } });
+        expect(await userOf({ username: 'ada' })).toBeUndefined();
+      });
+
+      it('never goes on with a sync that was read and not stored yet', async () => {
+        const source = await addSource(settings);
+        has([person('ada')]);
+        const held = holdAt('read:beforeSave');
+        const id = await start(source);
+        await held.reached;
+        await change(source.id);
+        await undo(source.id);
+        held.release();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await expectCleared(id, 'sourceChanged');
+      });
+
+      it.each<Checkpoint>(['confirm:configRead', 'confirm:draftRead'])(
+        'never writes what is being confirmed (%s)',
+        async (checkpoint) => {
+          const source = await addSource(settings);
+          has([person('ada')]);
+          const { id, shown } = await ready(source);
+          const held = holdAt(checkpoint);
+          const confirming = confirm(id, shown);
+          await held.reached;
+          await change(source.id);
+          await undo(source.id);
+          held.release();
+          expect(await confirming).toMatchObject(
+            refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+          );
+          await expectCleared(id, 'sourceChanged');
+          expect(await userOf({ username: 'ada' })).toBeUndefined();
+          expect(await linksOf(source.id)).toEqual([]);
+        },
+      );
+    },
+  );
+
+  it.each([
+    ['its name', (id: string) => save(update(id, { name: 'Renamed' }))],
+    [
+      'how accounts are linked',
+      (id: string) =>
+        save(
+          update(id, {
+            users: {
+              enabled: true,
+              linkByUsername: false,
+              linkByEmail: false,
+              createAccounts: true,
+            },
+          }),
+        ),
+    ],
+    [
+      'the authenticator, chosen away and back before saving',
+      async (id: string) => {
+        const { body } = await send('GET', `/sources/${id}`);
+        for (const name of ['spare', 'corp'])
+          expect(
+            (
+              await send('POST', '/sourceTypes/directory/previewDefaults', {
+                sourceId: id,
+                authenticator: name,
+              })
+            ).status,
+          ).toBe(200);
+        const { connectionMode, authenticator: same } = body.data;
+        await save(update(id, { connectionMode, authenticator: same }));
+      },
+    ],
+    [
+      'the name of the authenticator',
+      () => inAuthentication({ label: 'Renamed directory' }),
+    ],
+    [
+      'another source, back and forth',
+      async () => {
+        const other = await addSource({ authenticator: 'spare' });
+        await save(update(other.id, ownConnection()));
+        await save(
+          update(other.id, {
+            connectionMode: 'authenticator',
+            authenticator: 'spare',
+          }),
+        );
+        expect((await send('DELETE', `/sources/${other.id}`)).status).toBe(204);
+      },
+    ],
+  ])('goes on when only something else changes: %s', async (_, change) => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    await change(source.id);
+    expect(await get(id)).toMatchObject({
+      phase: 'ready',
+      invalidReason: null,
+      planVersion: shown.planVersion,
+    });
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+  });
+
+  it('goes on when its connection is saved again without a change', async () => {
+    const source = await addSource(ownConnection());
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    // An empty secret means the saved one.
+    await save(
+      update(source.id, ownConnection({ bind: { password: '' } }), eve),
+    );
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+  });
+
+  it.each(['the save fails', 'other saves win every time'])(
+    'goes on when the change was not saved (%s)',
+    async (failure) => {
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      // Registered already, so that the change has to keep it from writing.
+      const remove = stopAt('confirm:registered');
+      expect((await confirm(id, shown)).status).toBe(500);
+      remove();
+      const other = async () => {
+        await configure({ 'app.other': { value: randomUUID() } });
+        store.beforeWrite = other;
+      };
+      store.beforeWrite =
+        failure === 'the save fails'
+          ? () => Promise.reject(new Error('stopped'))
+          : other;
+      expect(
+        (await update(source.id, { authenticator: 'spare' }, eve)).status,
+      ).toBeGreaterThanOrEqual(400);
+      store.beforeWrite = undefined;
+      expect((await confirm(id, shown)).status).toBe(202);
+      expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+    },
+  );
+
+  it('ends a sync being read when its source is deleted, whatever is added after', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const held = holdAt('read:beforeSave');
+    const id = await start(source);
+    await held.reached;
+    expect((await send('DELETE', `/sources/${source.id}`)).status).toBe(204);
+    const again = await addSource();
+    held.release();
+    await expectCleared(id, 'sourceDeleted');
+    expect(await sync(again)).toMatchObject({ counts: { created: 1 } });
+  });
+
+  it('ends the sync later when the database refuses it at first', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    const refused = vi
+      .spyOn(testApp.connection, 'transaction')
+      .mockImplementationOnce(() => Promise.reject(new Error('stopped')));
+    await inAuthentication({ idAttribute: 'entryUUID' });
+    expect(refused).toHaveBeenCalled();
+    refused.mockRestore();
+    await inAuthentication({ idAttribute: 'objectGUID' });
+    expect(await confirm(id, shown)).toMatchObject(
+      refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+    );
+    await expectCleared(id, 'sourceChanged');
+  });
+
+  it.each(['changed', 'being changed', 'as it was'])(
+    'ends at the next start of the application what was left with the source %s',
+    async (state) => {
+      const { SourceDrafts } = await import('../../server/sources/drafts.js');
+      const { SourceCatalog } = await import('../../server/sources/catalog.js');
+      const { config, container } = testApp.application;
+      const source = await addSource();
+      has([person('ada')]);
+      const { id } = await ready(source);
+      if (state === 'being changed')
+        await testApp.connection.query
+          .updateTable('userSyncRuns')
+          .set({ invalidReason: 'changing:0123456789abcdef' })
+          .where('id', '=', id)
+          .execute();
+      const { corp, spare } = config.get<any>('auth.authenticators');
+      const catalog = new SourceCatalog(
+        config,
+        container.resolve(userSyncSourceTypesToken),
+        () => undefined,
+      ).withSection('auth', {
+        authenticators: {
+          spare,
+          corp:
+            state === 'changed' ? { ...corp, idAttribute: 'entryUUID' } : corp,
+        },
+      });
+      await new SourceDrafts({
+        config,
+        catalog,
+        connection: () => testApp.connection,
+        warn: () => {},
+      }).recover();
+      if (state === 'as it was')
+        expect(await get(id)).toMatchObject({ invalidReason: null });
+      else await expectCleared(id, 'sourceChanged');
+    },
+  );
+
   it('leaves the sync of the new directory alone when an old one is read to its end late', async () => {
     const source = await addSource();
     has([person('ada')]);
@@ -1470,7 +1830,7 @@ describe('a source that changes during a sync', () => {
 
   it.each<Checkpoint>([
     'change:configRead',
-    'change:draftInvalidated',
+    'change:draftHeld',
     'change:draftRead',
   ])(
     'never changes the directory of a sync confirmed at %s',
@@ -1536,7 +1896,7 @@ describe('a source that changes during a sync', () => {
     (
       [
         'change:configRead',
-        'change:draftInvalidated',
+        'change:draftHeld',
         'change:draftRead',
         'the save fails',
         'other saves win every time',
@@ -1581,8 +1941,17 @@ describe('a source that changes during a sync', () => {
       expect(
         (await send('GET', `/sources/${source.id}`)).body.data.authenticator,
       ).toBe('corp');
-      if (waiting && stop !== 'change:configRead')
-        await expectCleared(waiting, 'sourceChanged');
+      // Nothing was changed, so the sync that waits is still what it was.
+      if (waiting) {
+        expect(await get(waiting)).toMatchObject({
+          phase: 'ready',
+          invalidReason: null,
+          counts: { created: 1 },
+        });
+        expect(
+          await select('userSyncRunItems', { runId: waiting }),
+        ).not.toEqual([]);
+      }
       // It syncs as before, and still knows who has left.
       has([person('ada')]);
       expect(await sync(source)).toMatchObject({

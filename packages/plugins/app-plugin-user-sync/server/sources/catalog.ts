@@ -34,12 +34,21 @@ export interface SourceIdentity {
   readonly key: string;
 }
 
+/** What a draft depends on. When any of it changes, the draft is over. */
+export interface SourceSettings {
+  /** A hash of everything that is not secret. It is kept with the draft. */
+  readonly key: string;
+  /** Only ever compared in memory: a hash of a password could be guessed. */
+  readonly secrets: Values;
+}
+
 /** A source ready to be read. */
 export interface OpenSource {
   readonly type: UserSyncSourceType;
   readonly connection: Values;
   readonly options: Values;
   readonly identity: SourceIdentity;
+  readonly sourceKey: string;
   /** Accounts are bound under it when people sign in; otherwise it only keeps placeholder emails apart. */
   readonly providerId: string;
   readonly policy: Required<UserSyncAccountPolicy>;
@@ -47,11 +56,29 @@ export interface OpenSource {
 
 export class SourceCatalog {
   public constructor(
-    private readonly config: AppConfigAccessor,
+    private readonly config: Pick<AppConfigAccessor, 'get'>,
     private readonly types: UserSyncSourceTypeRegistry,
     private readonly authenticatorTypes: () =>
       Pick<AuthenticatorTypeRegistry, 'get'> | undefined,
   ) {}
+
+  /** The same catalog, with other values in one section of the configuration. */
+  public withSection(section: string, values: unknown): SourceCatalog {
+    return new SourceCatalog(
+      {
+        get: <T>(key: string) =>
+          (key.startsWith(`${section}.`)
+            ? valueAt(values, key.slice(section.length + 1))
+            : this.config.get(key)) as T | undefined,
+      },
+      this.types,
+      this.authenticatorTypes,
+    );
+  }
+
+  public hasType({ sourceType }: Pick<SourceEntry, 'sourceType'>): boolean {
+    return this.types.get(sourceType) !== undefined;
+  }
 
   public configured(): ReadonlyMap<string, SourceEntry> {
     return new Map(
@@ -127,13 +154,9 @@ export class SourceCatalog {
       connection,
       options,
       identity: identityOf(type, entry, connection),
-      providerId:
-        authenticator && entry.authenticator
-          ? (this.authenticatorTypes()
-              ?.get(authenticator.type)
-              ?.providerId?.(authenticator, entry.authenticator) ??
-            entry.authenticator)
-          : id,
+      sourceKey: this.settingsFrom(id, entry, type, authenticator, connection)
+        .key,
+      providerId: this.providerId(id, entry, authenticator),
       policy: {
         updateName: policy?.updateName ?? true,
         updateEmail: policy?.updateEmail ?? false,
@@ -151,7 +174,75 @@ export class SourceCatalog {
       return undefined;
     }
   }
+
+  /** What a draft of the source depends on now, or `undefined` while that cannot be told. */
+  public settingsOf(
+    entry: SourceEntry,
+    id: string,
+  ): SourceSettings | undefined {
+    try {
+      const { type, authenticator, connection } = this.connect(entry);
+      return this.settingsFrom(id, entry, type, authenticator, connection);
+    } catch {
+      return undefined;
+    }
+  }
+
+  public sourceKey(entry: SourceEntry, id: string): string | undefined {
+    return this.settingsOf(entry, id)?.key;
+  }
+
+  private settingsFrom(
+    id: string,
+    entry: SourceEntry,
+    type: UserSyncSourceType,
+    authenticator: AuthenticatorEntry | undefined,
+    connection: Values,
+  ): SourceSettings {
+    // An authenticator has settings that are none of the connection, such as its name.
+    const fields = (type.connectionFields ?? []).map(
+      ({ path, secret }) =>
+        [path, valueAt(connection, path) ?? null, secret === true] as const,
+    );
+    const values = fields.flatMap(([path, value, secret]) =>
+      secret ? [] : [[path, value]],
+    );
+    return {
+      key: digest([
+        identityOf(type, entry, connection).key,
+        entry.connectionVersion ?? null,
+        this.providerId(id, entry, authenticator),
+        values,
+      ]),
+      // Without fields nothing tells what is secret.
+      secrets: fields.length
+        ? Object.fromEntries(
+            fields.flatMap(([path, value, secret]) =>
+              secret ? [[path, value]] : [],
+            ),
+          )
+        : connection,
+    };
+  }
+
+  private providerId(
+    id: string,
+    { authenticator: name }: SourceEntry,
+    authenticator: AuthenticatorEntry | undefined,
+  ): string {
+    if (!authenticator || !name) return id;
+    return (
+      this.authenticatorTypes()
+        ?.get(authenticator.type)
+        ?.providerId?.(authenticator, name) ?? name
+    );
+  }
 }
+
+const digest = (value: unknown): string =>
+  createHash('sha256')
+    .update(JSON.stringify(value) ?? '')
+    .digest('hex');
 
 export function authenticatorLabel(
   name: string,
@@ -167,10 +258,6 @@ function identityOf(
   entry: SourceEntry,
   connection: Values,
 ): SourceIdentity {
-  const digest = (value: unknown): string =>
-    createHash('sha256')
-      .update(JSON.stringify(value) ?? '')
-      .digest('hex');
   const secrets = new Set(
     type.connectionFields?.filter(({ secret }) => secret).map((f) => f.path),
   );

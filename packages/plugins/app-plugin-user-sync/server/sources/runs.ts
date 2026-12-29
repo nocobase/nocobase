@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import type { DatabaseConnection } from '@nocobase/db';
 
 import {
@@ -6,6 +8,10 @@ import {
   type SourceLastRun,
   type WritingRun,
 } from '../../shared/contracts.js';
+
+const SOURCE_CHANGED = 'sourceChanged';
+/** Before the random part that tells one change being saved from another. */
+const HELD = 'changing:';
 
 /** The finished sync that started last, or `null`. */
 export async function lastRunOf(
@@ -123,13 +129,19 @@ export async function closeDraft(
         errorCount: 0,
         ignoredCount: 0,
         reminderCount: 0,
+        invalidReason: null,
         ...reason,
         updatedAt: new Date(),
       })
       .where('id', '=', runId)
       .where('status', '=', 'draft')
       .where('phase', '!=', 'readFailed')
-      .where('invalidReason', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('invalidReason', 'is', null),
+          eb('invalidReason', '!=', SOURCE_CHANGED),
+        ]),
+      )
       .execute();
     if (!updatedCount) return false;
     await transaction.query
@@ -144,8 +156,71 @@ export async function closeDraft(
 export const invalidateDraft = (
   db: DatabaseConnection,
   runId: string,
-): Promise<boolean> =>
-  closeDraft(db, runId, { invalidReason: 'sourceChanged' });
+): Promise<boolean> => closeDraft(db, runId, { invalidReason: SOURCE_CHANGED });
+
+/**
+ * Keeps a draft from being confirmed while a change of its source is saved, without removing anything yet: the save can
+ * still fail. Returns what `releaseDraft` needs, or `undefined` when there is no draft left to keep.
+ */
+export async function holdDraft(
+  db: DatabaseConnection,
+  runId: string,
+): Promise<string | undefined> {
+  const hold = `${HELD}${randomBytes(8).toString('hex')}`;
+  const { updatedCount } = await db.query
+    .updateTable('userSyncRuns')
+    .set({ invalidReason: hold, updatedAt: new Date() })
+    .where('id', '=', runId)
+    .where('status', '=', 'draft')
+    .where('phase', '!=', 'readFailed')
+    .where('invalidReason', 'is', null)
+    .execute();
+  if (updatedCount) return hold;
+  // Held by another change, which may fail and release it while this one is saved: neither can have it back then.
+  await invalidateDraft(db, runId);
+  return undefined;
+}
+
+/** Lets the draft go on after the change it was held for was not saved. */
+export async function releaseDraft(
+  db: DatabaseConnection,
+  runId: string,
+  hold: string,
+): Promise<void> {
+  await db.query
+    .updateTable('userSyncRuns')
+    .set({ invalidReason: null, updatedAt: new Date() })
+    .where('id', '=', runId)
+    .where('status', '=', 'draft')
+    .where('invalidReason', '=', hold)
+    .execute();
+}
+
+/** Whether a change of the source is being saved, so that it is not known yet whether the draft goes on. */
+export const isHeld = (invalidReason: string | null): boolean =>
+  invalidReason?.startsWith(HELD) === true;
+
+/** The drafts that were not ended. There is one at most, which may be held. */
+export async function openDrafts(db: DatabaseConnection): Promise<
+  readonly {
+    readonly id: string;
+    readonly sourceId: string;
+    readonly invalidReason: string | null;
+    readonly settings: { readonly sourceKey?: string };
+  }[]
+> {
+  const drafts = await db.query
+    .selectFrom('userSyncRuns')
+    .select(['id', 'sourceId', 'invalidReason', 'settings'])
+    .where('status', '=', 'draft')
+    .execute<{
+      id: string;
+      sourceId: string;
+      invalidReason: string | null;
+      settings: { readonly sourceKey?: string };
+    }>();
+  return drafts.filter(({ invalidReason }) => invalidReason !== SOURCE_CHANGED);
+}
 
 /** The departments a source created or took over. */
 export async function departmentsOf(
@@ -179,12 +254,7 @@ export async function forgetSource(
       if (id === sourceId || !configured.has(id))
         await db.query.deleteFrom(table).where('sourceId', '=', id).execute();
   }
-  const drafts = await db.query
-    .selectFrom('userSyncRuns')
-    .select(['id', 'sourceId'])
-    .where('status', '=', 'draft')
-    .execute<{ id: string; sourceId: string }>();
-  for (const draft of drafts)
+  for (const draft of await openDrafts(db))
     if (draft.sourceId === sourceId || !configured.has(draft.sourceId))
       await invalidateDraft(db, draft.id);
 }
