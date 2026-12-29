@@ -5,6 +5,17 @@ function: App Host request routing
 ```json
 [
   {
+    "key": "app-host-routing.upgrade",
+    "title": "A visitor connects to a WebSocket behind an HTTPS proxy",
+    "expected": "Same-origin connections open normally and a different origin cannot connect by changing the request path."
+  },
+  {
+    "key": "app-host-routing.container-unavailable",
+    "title": "A visitor requests an application whose container is unreachable",
+    "expected": "HTTP and WebSocket requests receive a 502 without the container address or connection error.",
+    "requires": ["docker"]
+  },
+  {
     "key": "app-host-routing.errors",
     "title": "A visitor encounters an application or upstream failure",
     "expected": "The gateway shows a generic error without server directories, upstream addresses or exception details."

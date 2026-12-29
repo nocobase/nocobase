@@ -89,6 +89,19 @@ describe('origin proxy', () => {
     );
   });
 
+  it('keeps double-slash paths on the configured upstream', async () => {
+    const upstream = await startHttpStub((req, res) => {
+      res.end(req.url);
+    });
+    const other = await startHttpStub((_req, res) => {
+      res.end('wrong upstream');
+    });
+    const path = `//${new URL(other).host}/ws?v=1`;
+    const proxy = createOriginProxyHandler(new URL(upstream));
+    const response = await proxy(new Request('http://localhost' + path));
+    expect(await response.text()).toBe(path);
+  });
+
   it('restores a public base path and aligns same-origin browser headers', async () => {
     const upstreamUrl = await startHttpStub((request, response) => {
       const chunks: Buffer[] = [];

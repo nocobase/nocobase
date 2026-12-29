@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { createNodeRequestUrl } from '@nocobase/app-websocket';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -24,7 +25,7 @@ export function toFetchRequest(
   req: IncomingMessage,
   runtime: AppRequestTarget,
 ): Request {
-  const url = requestUrl(req);
+  const url = createNodeRequestUrl(req);
   const pathInsideApp = url.pathname.slice(runtime.basePath.length) || '/';
   url.pathname = pathInsideApp.startsWith('/')
     ? pathInsideApp
@@ -118,32 +119,7 @@ export function isClientResponseClose(
 }
 
 export function requestPath(req: IncomingMessage): string {
-  return requestUrl(req).pathname;
-}
-
-function requestUrl(req: IncomingMessage): URL {
-  const host = req.headers.host || 'localhost';
-  const forwardedProto = req.headers['x-forwarded-proto'];
-  const first = (
-    Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto
-  )
-    ?.split(',', 1)[0]
-    ?.trim()
-    .toLowerCase();
-  const protocol =
-    first === 'https' || first === 'http'
-      ? first
-      : 'encrypted' in req.socket && req.socket.encrypted
-        ? 'https'
-        : 'http';
-
-  // Keep even network-path references and backslashes inside the path.
-  const target = req.url ?? '/';
-  const url = new URL(`${protocol}://${host}`);
-  const query = target.indexOf('?');
-  url.pathname = query < 0 ? target : target.slice(0, query);
-  if (query >= 0) url.search = target.slice(query);
-  return url;
+  return createNodeRequestUrl(req).pathname;
 }
 
 function requestAbortSignal(req: IncomingMessage): AbortSignal {

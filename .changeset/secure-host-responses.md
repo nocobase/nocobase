@@ -1,5 +1,7 @@
 ---
 "@nocobase/app-host": patch
+"@nocobase/app-host-docker": patch
+"@nocobase/app-websocket": patch
 "@nocobase/app-server": patch
 "@nocobase/app-cli-distribution": patch
 "@nocobase/app-plugin-agents": patch
