@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/ko-KR.js';
 
 const koKR: AuthLdapResource = {
   method: {
@@ -12,6 +13,56 @@ const koKR: AuthLdapResource = {
       activeDirectory: '이름, 이름@도메인, 도메인\\이름 중 하나',
       openldap: '사용자 ID(uid)',
     },
+    password: '비밀번호',
+    showPassword: '비밀번호 표시',
+    hidePassword: '비밀번호 숨기기',
+    submit: '로그인',
+    usernameRequired: '사용자 이름을 입력하세요.',
+    passwordRequired: '비밀번호를 입력하세요.',
+  },
+  authenticator: {
+    connection: '연결',
+    attributes: '속성',
+    users: '로그인하는 사용자',
+    required: '필수 항목입니다.',
+    choose: '선택…',
+    locked: '배포에서 설정하므로 여기서 변경할 수 없습니다.',
+    server: '서버 {{index}}',
+    serversHint:
+      'ldaps:// 또는 StartTLS로 암호화되는 ldap://을 사용합니다. 서버를 순서대로 시도합니다.',
+    serverInvalid:
+      '호스트와 선택적 포트로 이루어진 ldaps:// 또는 ldap:// 주소를 입력하세요.',
+    addServer: '서버 추가',
+    removeServer: '서버 {{index}} 제거',
+    bindDnHint: '사용자를 검색하는 계정입니다. 비워 두면 익명으로 검색합니다.',
+    keepPassword: '비워 두면 저장된 비밀번호를 유지합니다',
+    passwordRequired: '서비스 계정의 비밀번호를 입력하세요.',
+    caHint:
+      '신뢰할 인증서의 PEM 텍스트입니다. 비워 두면 시스템 인증서를 사용합니다.',
+    externalIdHint:
+      '디렉터리에서 각 사람을 식별합니다. 변경하면 연결된 계정으로 로그인하지 못할 수 있고, 이미 데이터를 기록한 동기화 소스는 더 이상 동기화할 수 없습니다.',
+    filterHint:
+      '{{placeholder}}은(는) 입력한 사용자 이름을 나타냅니다. 비워 두면 디렉터리 유형의 기본 필터를 사용합니다.',
+    autoCreateHint:
+      '끄면 계정이 이미 연결되어 있거나 아래 설정으로 연결되는 사람만 로그인할 수 있습니다.',
+    linkBy: {
+      username: '사용자 이름이 같은 기존 계정 연결',
+      email: '이메일이 같은 기존 계정 연결',
+    },
+    linkWarning:
+      '사용자 이름이나 이메일이 다른 사람에게 다시 할당되면 그 사람이 기존 계정으로 로그인하게 됩니다.',
+    syncEmailHint: '계정 복구에 사용하는 이메일도 바뀝니다.',
+    setsNone: '없음',
+    setsSearch: '권한 세트 검색',
+    setsEmpty: '권한 세트를 찾을 수 없습니다.',
+    setsUnavailable: '변경하려면 역할을 볼 수 있는 권한이 필요합니다.',
+    setHidden: '저장됨(표시할 수 없음)',
+    setMissing: '{{name}}(존재하지 않음)',
+    legacyTitle: '기존 LDAP 로그인의 계정을 그대로 사용합니다',
+    legacyDescription:
+      '애플리케이션에서 이미 {{name}}(이)라는 이름의 LDAP로 로그인하고 있습니다. 같은 이름의 인증 방법은 그곳에 연결된 계정으로 로그인합니다.',
+    legacyConfirm: '이 계정 사용',
+    legacyRequired: '확인하거나 다른 이름을 선택하세요.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 계정으로 로그인하는 기능이 꺼져 있습니다.',
@@ -196,70 +247,7 @@ const koKR: AuthLdapResource = {
       '값을 개인 키로 읽을 수 없습니다. PEM 텍스트 또는 개인 키 파일이 맞는지, 암호(tls.passphrase)가 빠졌거나 틀리지 않았는지 확인하세요.',
     CLIENT_KEY_MISMATCH: '값이 tls.cert 인증서의 개인 키가 아닙니다.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',
-    HOST_NOT_FOUND: '호스트 이름의 주소를 찾지 못했습니다.',
-    HOST_UNREACHABLE: '호스트에 연결할 수 없습니다.',
-    CONNECTION_CLOSED: '서버가 연결을 끊었습니다.',
-    TIMEOUT: '서버가 제한 시간 안에 응답하지 않았습니다.',
-    TLS_FAILED:
-      'TLS 연결을 설정하지 못했습니다. 서버 인증서를 신뢰할 수 없거나 호스트 이름과 일치하지 않습니다.',
-    STARTTLS_FAILED:
-      'StartTLS를 시작하지 못했습니다. 서버가 거부했거나, 인증서를 신뢰할 수 없거나, 인증서가 호스트 이름과 일치하지 않습니다.',
-    SERVICE_BIND_REFUSED:
-      '디렉터리가 서비스 계정(bindDn / bindPassword)의 로그인을 거부했습니다.',
-    BIND_FAILED: '바인드하지 못했습니다(LDAP 결과: {{result}}).',
-    SEARCH_BASE_MISSING: '사용자 검색 기준 DN이 없습니다.',
-    SEARCH_FAILED: '검색하지 못했습니다(LDAP 결과: {{result}}).',
-    GROUPS_FAILED: '사용자의 그룹을 읽지 못했습니다(LDAP 결과: {{result}}).',
-    CA_UNREADABLE: 'CA 인증서 파일을 읽을 수 없습니다.',
-    INSECURE_TRANSPORT:
-      '{{index}}번째 서버는 암호화되어 있지 않고 allowInsecureTransport도 꺼져 있습니다.',
-    NO_SERVER: '사용할 수 있는 서버 URL이 설정되어 있지 않습니다.',
-    DEADLINE_EXCEEDED: '디렉터리 작업이 제한 시간 안에 끝나지 않았습니다.',
-    LDAP_RESULT: '서버 응답: LDAP 결과 {{result}}.',
-    UNKNOWN: '디렉터리를 사용할 수 없습니다.',
-    USER_NOT_FOUND: '필터에 맞는 사용자가 없습니다.',
-    USER_AMBIGUOUS:
-      '필터에 맞는 사용자가 두 명 이상입니다. 한 명만 일치하도록 수정하세요.',
-    USER_DISABLED: '디렉터리에서 비활성화된 사용자입니다.',
-    USER_NO_IDENTIFIER:
-      '이 사용자에게는 사용할 수 있는 {{attribute}} 식별자가 없습니다.',
-    USER_REFUSED: '이 사용자는 로그인할 수 없습니다.',
-    NOT_REACHED: '실행하지 않았습니다.',
-    RESOLVED: '주소를 찾았습니다.',
-    PARTLY_RESOLVED: '일부 주소를 찾았습니다. 찾지 못한 호스트: {{hosts}}.',
-    CONNECTED: '연결했습니다: {{url}}.',
-    CONNECTED_STARTTLS: '연결하고 TLS를 시작했습니다: {{url}}.',
-    SERVICE_BOUND: '서비스 계정으로 로그인했습니다.',
-    ANONYMOUS_BOUND: '익명으로 연결했습니다.',
-    NO_SEARCH_BASE:
-      '사용자 검색 기준 DN이 없습니다. 사용자는 DN 템플릿으로 직접 바인드합니다.',
-    SEARCH_BASE_READABLE: '사용자 검색 기준 DN을 읽을 수 있습니다.',
-    USER_FOUND: '찾았습니다: {{dn}}.',
-    GROUPS_NOT_READ: '그룹을 읽지 않습니다.',
-    GROUPS_COUNTED: '그룹 {{count}}개.',
-    GROUPS_INCOMPLETE:
-      '사용자의 그룹을 모두 읽지 못했습니다. 디렉터리가 일부 목록만 반환했거나 다른 서버를 참조하도록 응답했습니다.',
-    GROUPS_USERNAME_MISSING:
-      '그룹 검색 필터에는 사용자의 {{attribute}} 속성이 필요하지만 디렉터리가 반환하지 않았습니다.',
-    DN_TEMPLATE_NOT_TESTED:
-      '사용자는 DN 템플릿으로 직접 바인드합니다. 사용자 이름을 입력하면 해당 항목을 읽어 확인합니다.',
-    DN_TEMPLATE_UNREADABLE:
-      '다음 항목이 없거나 사용자 비밀번호 없이는 읽을 수 없어 사용자 조회와 그룹은 테스트하지 않았습니다: {{dn}}.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      '“{{group}}” 이름으로 지정한 매핑이 사용자의 그룹 두 개 이상과 일치하므로 이 사용자는 로그인할 수 없습니다. 해당 그룹은 전체 DN으로 매핑하세요.',
-    STRONGER_AUTH_REQUIRED:
-      '디렉터리가 이 연결의 단순 바인드를 거부했습니다(strongerAuthRequired). ldaps:// 또는 startTls를 사용하세요. LDAP 서명이 필수인 도메인 컨트롤러는 암호화되지 않은 LDAP의 단순 바인드를 거부합니다.',
-    CLIENT_CERT_UNREADABLE:
-      '클라이언트 인증서 또는 개인 키(tls.cert, tls.key)를 읽을 수 없습니다.',
-    CLIENT_CERT_REQUIRED:
-      'TLS 연결을 설정하는 중에 서버가 연결을 끊었습니다. 서버에서 클라이언트 인증서를 요구하고 있을 수 있으나 설정된 인증서가 없습니다(tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      '서버가 클라이언트 인증서를 거부했습니다. 신뢰하는 CA에서 발급하지 않았거나, 만료되었거나, 폐기된 인증서입니다.',
-    CLIENT_CERT_MAYBE_REJECTED:
-      '클라이언트 인증서를 제시한 후 모든 서버가 이유를 알리지 않고 연결을 끊었습니다. 인증서가 거부되었거나(신뢰하는 CA에서 발급하지 않음, 만료 또는 폐기) 네트워크 연결이 끊겼을 수 있습니다.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default koKR;

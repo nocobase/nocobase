@@ -128,6 +128,10 @@ const idID: AuditLocaleResource = {
         '{{name}} sedang dipakai: {{labels}}. Pilih metode lain di sana terlebih dahulu.',
       identityChange:
         'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk. Konfirmasikan untuk melanjutkan.',
+      identityChangeUsedBy:
+        'Perubahan ini dapat membuat sumber sinkronisasi yang menggunakan metode ini tidak dapat disinkronkan: {{names}}. Konfirmasikan untuk melanjutkan.',
+      identityChangeLinkedAndUsedBy:
+        'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk dan sumber sinkronisasi yang menggunakan metode ini tidak dapat disinkronkan: {{names}}. Konfirmasikan untuk melanjutkan.',
       lastSignInMethod:
         'Ini adalah cara masuk terakhir. Aktifkan metode masuk lain terlebih dahulu.',
       secretRequired:

@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/zh-TW.js';
 
 const zhTW: AuthLdapResource = {
   method: {
@@ -12,6 +13,54 @@ const zhTW: AuthLdapResource = {
       activeDirectory: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
       openldap: '使用者 ID（uid）',
     },
+    password: '密碼',
+    showPassword: '顯示密碼',
+    hidePassword: '隱藏密碼',
+    submit: '登入',
+    usernameRequired: '請輸入使用者名稱。',
+    passwordRequired: '請輸入密碼。',
+  },
+  authenticator: {
+    connection: '連線',
+    attributes: '屬性',
+    users: '登入的使用者',
+    required: '此項為必填。',
+    choose: '請選擇…',
+    locked: '由部署設定，無法在此修改。',
+    server: '伺服器 {{index}}',
+    serversHint:
+      '使用 ldaps://，或透過 StartTLS 加密的 ldap://。依序嘗試各伺服器。',
+    serverInvalid:
+      '請輸入 ldaps:// 或 ldap:// 位址，只包含主機和選填的連接埠。',
+    addServer: '新增伺服器',
+    removeServer: '移除伺服器 {{index}}',
+    bindDnHint: '用於搜尋使用者的帳號。留空時匿名搜尋。',
+    keepPassword: '留空則保留已儲存的密碼',
+    passwordRequired: '請輸入服務帳號的密碼。',
+    caHint: '要信任的憑證的 PEM 內容。留空時使用系統憑證。',
+    externalIdHint:
+      '用於識別目錄中的每個人。變更後，已綁定的帳號可能無法登入，寫入過資料的同步來源無法再同步。',
+    filterHint:
+      '{{placeholder}} 代表輸入的使用者名稱。留空時使用目錄類型的預設篩選器。',
+    autoCreateHint: '關閉後，只有帳號已綁定，或能依下方設定連結的人可以登入。',
+    linkBy: {
+      username: '連結使用者名稱相同的現有帳號',
+      email: '連結電子郵件相同的現有帳號',
+    },
+    linkWarning:
+      '使用者名稱或電子郵件重新分配給他人後，對方登入時會進入原來的帳號。',
+    syncEmailHint: '同時會取代用於找回帳號的電子郵件。',
+    setsNone: '無',
+    setsSearch: '搜尋權限集',
+    setsEmpty: '找不到權限集。',
+    setsUnavailable: '需要檢視角色的權限才能修改。',
+    setHidden: '已儲存，無法顯示',
+    setMissing: '{{name}}（不存在）',
+    legacyTitle: '將沿用舊 LDAP 登入的帳號',
+    legacyDescription:
+      '應用程式已透過名為 {{name}} 的 LDAP 登入。使用相同名稱的驗證器會登入到那裡綁定的帳號。',
+    legacyConfirm: '沿用這些帳號',
+    legacyRequired: '請確認，或換一個名稱。',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',
@@ -186,65 +235,7 @@ const zhTW: AuthLdapResource = {
       '既不是 PEM 文字，也不是可讀取的私密金鑰檔案，或其密碼（tls.passphrase）缺少或不正確。',
     CLIENT_KEY_MISMATCH: '不是 tls.cert 中憑證的私密金鑰。',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: '伺服器拒絕了連線。',
-    HOST_NOT_FOUND: '無法解析主機名稱。',
-    HOST_UNREACHABLE: '無法連到該主機。',
-    CONNECTION_CLOSED: '伺服器關閉了連線。',
-    TIMEOUT: '伺服器未在時限內回應。',
-    TLS_FAILED: 'TLS 交握失敗：伺服器憑證不受信任或與主機名稱不符。',
-    STARTTLS_FAILED:
-      'StartTLS 失敗：伺服器拒絕了要求，或其憑證不受信任或與主機名稱不符。',
-    SERVICE_BIND_REFUSED: '目錄拒絕了服務帳號（bindDn / bindPassword）。',
-    BIND_FAILED: '綁定失敗，LDAP 結果為 {{result}}。',
-    SEARCH_BASE_MISSING: '使用者搜尋起點不存在。',
-    SEARCH_FAILED: '搜尋失敗，LDAP 結果為 {{result}}。',
-    GROUPS_FAILED: '讀取使用者所屬群組失敗，LDAP 結果為 {{result}}。',
-    CA_UNREADABLE: '無法讀取 CA 憑證檔案。',
-    INSECURE_TRANSPORT:
-      '伺服器 {{index}} 未加密，且 allowInsecureTransport 未開啟。',
-    NO_SERVER: '未設定可用的伺服器 URL。',
-    DEADLINE_EXCEEDED: '目錄未在時限內完成回應。',
-    LDAP_RESULT: '伺服器回傳 LDAP 結果 {{result}}。',
-    UNKNOWN: '無法使用該目錄。',
-    USER_NOT_FOUND: '沒有使用者符合該篩選器。',
-    USER_AMBIGUOUS: '有多位使用者符合該篩選器；請將其改為只符合一個項目。',
-    USER_DISABLED: '該使用者在目錄中已被停用。',
-    USER_NO_IDENTIFIER: '該使用者沒有可用的 {{attribute}} 識別碼。',
-    USER_REFUSED: '該使用者無法登入。',
-    NOT_REACHED: '未執行。',
-    RESOLVED: '已解析。',
-    PARTLY_RESOLVED: '已解析；未解析：{{hosts}}。',
-    CONNECTED: '已連線到 {{url}}。',
-    CONNECTED_STARTTLS: '已連線到 {{url}} 並啟動 TLS。',
-    SERVICE_BOUND: '服務帳號已登入。',
-    ANONYMOUS_BOUND: '已匿名綁定。',
-    NO_SEARCH_BASE: '未設定使用者搜尋起點：使用者透過 DN 範本直接綁定。',
-    SEARCH_BASE_READABLE: '可以讀取使用者搜尋起點。',
-    USER_FOUND: '找到 {{dn}}。',
-    GROUPS_NOT_READ: '未讀取群組。',
-    GROUPS_COUNTED: '{{count}} 個群組。',
-    GROUPS_INCOMPLETE:
-      '無法完整讀取使用者所屬的群組：目錄只傳回了部分清單，或參照了其他伺服器。',
-    GROUPS_USERNAME_MISSING:
-      '群組搜尋篩選條件需要使用者的 {{attribute}} 屬性，但目錄沒有傳回該屬性。',
-    DN_TEMPLATE_NOT_TESTED:
-      '使用者直接依 DN 範本繫結；輸入使用者名稱以讀取其對應的項目。',
-    DN_TEMPLATE_UNREADABLE:
-      '項目 {{dn}} 不存在，或沒有該使用者的密碼無法讀取，因此未測試使用者查找和群組。',
-    GROUPS_MAPPING_AMBIGUOUS:
-      '依名稱的對應 {{group}} 符合該使用者的多個群組，因此該使用者的登入會被拒絕。請改用完整 DN 對應這些群組。',
-    STRONGER_AUTH_REQUIRED:
-      '目錄拒絕在此連線上進行簡單繫結（strongerAuthRequired）：請使用 ldaps:// 或 startTls；要求 LDAP 簽署的網域控制站會拒絕未加密 LDAP 上的簡單繫結。',
-    CLIENT_CERT_UNREADABLE:
-      '無法讀取用戶端憑證或其私密金鑰（tls.cert、tls.key）。',
-    CLIENT_CERT_REQUIRED:
-      '伺服器在 TLS 交握期間關閉了連線：它可能要求用戶端憑證，而目前沒有設定（tls.cert、tls.key）。',
-    CLIENT_CERT_REJECTED:
-      '伺服器拒絕了出示的用戶端憑證：它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷）。',
-    CLIENT_CERT_MAYBE_REJECTED:
-      '出示用戶端憑證後，每台伺服器都關閉了連線且未說明原因：可能是它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷），也可能是網路中斷了連線。',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default zhTW;

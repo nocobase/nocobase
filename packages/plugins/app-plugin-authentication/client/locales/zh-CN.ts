@@ -288,6 +288,8 @@ const zhCN: AuthenticationResource = {
       title: '更改账号的识别方式？',
       description:
         '{{name}} 有 {{total}} 个已绑定账号。更改后，提供商可能以不同的标识识别这些人，他们可能无法再登录。',
+      usedBySync:
+        '“{{names}}”正在使用该认证器。更改后，写入过数据的同步来源不能再同步，需要改回原值，或用新的认证器添加来源。',
       action: '仍然更改',
     },
     actionsFor: '「{{name}}」的操作',

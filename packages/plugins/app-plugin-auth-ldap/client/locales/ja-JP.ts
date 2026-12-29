@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/ja-JP.js';
 
 const jaJP: AuthLdapResource = {
   method: {
@@ -13,6 +14,57 @@ const jaJP: AuthLdapResource = {
         'ユーザー名、ユーザー名@ドメイン、またはドメイン\\ユーザー名',
       openldap: 'ユーザー ID（uid）',
     },
+    password: 'パスワード',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
+    submit: 'サインイン',
+    usernameRequired: 'ユーザー名を入力してください。',
+    passwordRequired: 'パスワードを入力してください。',
+  },
+  authenticator: {
+    connection: '接続',
+    attributes: '属性',
+    users: 'サインインするユーザー',
+    required: 'この項目は必須です。',
+    choose: '選択…',
+    locked: 'デプロイで設定されているため、ここでは変更できません。',
+    server: 'サーバー {{index}}',
+    serversHint:
+      'ldaps://、または StartTLS で暗号化される ldap://。上から順に試します。',
+    serverInvalid:
+      'ホストと任意のポートだけを含む ldaps:// または ldap:// のアドレスを入力してください。',
+    addServer: 'サーバーを追加',
+    removeServer: 'サーバー {{index}} を削除',
+    bindDnHint:
+      'ユーザーの検索に使うアカウントです。空のときは匿名で検索します。',
+    keepPassword: '空のままにすると保存済みのパスワードを使います',
+    passwordRequired: 'サービスアカウントのパスワードを入力してください。',
+    caHint:
+      '信頼する証明書の PEM テキスト。空のときはシステムの証明書を使います。',
+    externalIdHint:
+      'ディレクトリ内の各ユーザーを識別します。変更すると、連携済みのアカウントでサインインできなくなる可能性があり、すでにデータを書き込んだ同期ソースは同期できなくなります。',
+    filterHint:
+      '{{placeholder}} は入力されたユーザー名を表します。空のときはディレクトリの種類の既定のフィルターを使います。',
+    autoCreateHint:
+      'オフにすると、連携済み、または下の設定で連携できるアカウントを持つ人だけがサインインできます。',
+    linkBy: {
+      username: 'ユーザー名が同じ既存のアカウントと連携',
+      email: 'メールアドレスが同じ既存のアカウントと連携',
+    },
+    linkWarning:
+      'ユーザー名やメールアドレスが別の人に割り当てられると、その人は既存のアカウントにサインインします。',
+    syncEmailHint: 'アカウントの復旧に使うメールアドレスも置き換わります。',
+    setsNone: 'なし',
+    setsSearch: '権限セットを検索',
+    setsEmpty: '権限セットが見つかりません。',
+    setsUnavailable: '変更するにはロールを表示する権限が必要です。',
+    setHidden: '保存済み（表示できません）',
+    setMissing: '{{name}}（存在しません）',
+    legacyTitle: '既存の LDAP サインインのアカウントを引き継ぎます',
+    legacyDescription:
+      'アプリケーションではすでに {{name}} という名前の LDAP でサインインしています。同じ名前の認証方法は、そこで連携されたアカウントにサインインします。',
+    legacyConfirm: 'これらのアカウントを使用する',
+    legacyRequired: '確認するか、別の名前を選んでください。',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -202,72 +254,7 @@ const jaJP: AuthLdapResource = {
     CLIENT_KEY_MISMATCH:
       'は、tls.cert の証明書に対応する秘密鍵ではありません。',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',
-    HOST_NOT_FOUND: 'ホスト名からアドレスを取得できませんでした。',
-    HOST_UNREACHABLE: 'ホストに接続できません。',
-    CONNECTION_CLOSED: 'サーバーが接続を切断しました。',
-    TIMEOUT: 'サーバーが時間内に応答しませんでした。',
-    TLS_FAILED:
-      'TLS 接続を確立できませんでした。サーバー証明書が信頼されていないか、ホスト名と一致していません。',
-    STARTTLS_FAILED:
-      'StartTLS を開始できませんでした。サーバーが拒否したか、証明書が信頼されていないか、ホスト名と一致していません。',
-    SERVICE_BIND_REFUSED:
-      'ディレクトリにサービスアカウント（bindDn / bindPassword）でサインインできませんでした。',
-    BIND_FAILED: 'バインドできませんでした（LDAP の結果：{{result}}）。',
-    SEARCH_BASE_MISSING: 'ユーザーの検索ベースが存在しません。',
-    SEARCH_FAILED: '検索できませんでした（LDAP の結果：{{result}}）。',
-    GROUPS_FAILED:
-      'ユーザーのグループを読み取れませんでした（LDAP の結果：{{result}}）。',
-    CA_UNREADABLE: 'CA 証明書ファイルを読み取れません。',
-    INSECURE_TRANSPORT:
-      '{{index}}番目のサーバーは暗号化されていません。また、allowInsecureTransport も無効です。',
-    NO_SERVER: '使えるサーバー URL が設定されていません。',
-    DEADLINE_EXCEEDED: 'ディレクトリの処理が制限時間内に終わりませんでした。',
-    LDAP_RESULT: 'サーバーからの応答：LDAP の結果 {{result}}。',
-    UNKNOWN: 'ディレクトリを使えませんでした。',
-    USER_NOT_FOUND: 'フィルターに一致するユーザーはいません。',
-    USER_AMBIGUOUS:
-      'フィルターに複数のユーザーが一致しています。1人だけに一致するように変更してください。',
-    USER_DISABLED: 'このユーザーはディレクトリで無効になっています。',
-    USER_NO_IDENTIFIER:
-      'このユーザーには、使える {{attribute}} 識別子がありません。',
-    USER_REFUSED: 'このユーザーはサインインできません。',
-    NOT_REACHED: '実行していません。',
-    RESOLVED: 'アドレスを取得しました。',
-    PARTLY_RESOLVED:
-      '一部のアドレスを取得しました。取得できなかったホスト：{{hosts}}。',
-    CONNECTED: '{{url}} に接続しました。',
-    CONNECTED_STARTTLS: '{{url}} に接続し、TLS を開始しました。',
-    SERVICE_BOUND: 'サービスアカウントでサインインしました。',
-    ANONYMOUS_BOUND: '匿名で接続しました。',
-    NO_SEARCH_BASE:
-      'ユーザーの検索ベースは設定されていません。ユーザーは DN テンプレートで直接バインドします。',
-    SEARCH_BASE_READABLE: 'ユーザーの検索ベースを読み取れます。',
-    USER_FOUND: '見つかりました：{{dn}}。',
-    GROUPS_NOT_READ: 'グループは読み取りません。',
-    GROUPS_COUNTED: 'グループ：{{count}}件。',
-    GROUPS_INCOMPLETE:
-      'ユーザーのグループをすべて読み取れませんでした。ディレクトリが一部だけを返したか、別のサーバーを参照するように応答しました。',
-    GROUPS_USERNAME_MISSING:
-      'グループの検索フィルターにはユーザーの {{attribute}} 属性が必要ですが、ディレクトリから返されませんでした。',
-    DN_TEMPLATE_NOT_TESTED:
-      'ユーザーは DN テンプレートで直接バインドします。ユーザー名を入力すると、対応するエントリを読み取って確認します。',
-    DN_TEMPLATE_UNREADABLE:
-      '次のエントリが存在しないか、ユーザーのパスワードがないと読み取れないため、ユーザーの検索とグループは確認していません：{{dn}}。',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'グループ名「{{group}}」によるマッピングが、このユーザーの複数のグループに一致するため、サインインは拒否されます。完全な DN でマッピングしてください。',
-    STRONGER_AUTH_REQUIRED:
-      'この接続では、ディレクトリが単純バインドを拒否します（strongerAuthRequired）。ldaps:// または startTls を使ってください。LDAP 署名が必須のドメインコントローラーは、暗号化されていない LDAP での単純バインドを拒否します。',
-    CLIENT_CERT_UNREADABLE:
-      'クライアント証明書またはその秘密鍵（tls.cert、tls.key）を読み取れません。',
-    CLIENT_CERT_REQUIRED:
-      'TLS 接続の確立中にサーバーが接続を切断しました。サーバーがクライアント証明書を求めている可能性がありますが、設定されていません（tls.cert、tls.key）。',
-    CLIENT_CERT_REJECTED:
-      '提示したクライアント証明書をサーバーが受け付けませんでした。信頼する CA が発行したものではないか、期限切れか、失効しています。',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'クライアント証明書を提示したあと、すべてのサーバーが理由を示さずに接続を切断しました。証明書が受け付けられなかった（信頼する CA が発行したものではない、期限切れ、または失効）か、ネットワークの接続が切れた可能性があります。',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default jaJP;

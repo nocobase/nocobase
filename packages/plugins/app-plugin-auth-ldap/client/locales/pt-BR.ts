@@ -1,4 +1,5 @@
 import type { AuthLdapResource } from './en-US.js';
+import server from '../../locales/pt-BR.js';
 
 const ptBR: AuthLdapResource = {
   method: {
@@ -13,6 +14,57 @@ const ptBR: AuthLdapResource = {
       activeDirectory: 'nome, nome@domínio ou DOMÍNIO\\nome',
       openldap: 'ID de usuário (uid)',
     },
+    password: 'Senha',
+    showPassword: 'Mostrar a senha',
+    hidePassword: 'Ocultar a senha',
+    submit: 'Entrar',
+    usernameRequired: 'Informe seu nome de usuário.',
+    passwordRequired: 'Informe sua senha.',
+  },
+  authenticator: {
+    connection: 'Conexão',
+    attributes: 'Atributos',
+    users: 'Pessoas que entram',
+    required: 'Este campo é obrigatório.',
+    choose: 'Escolher…',
+    locked: 'Definido pela implantação; não pode ser alterado aqui.',
+    server: 'Servidor {{index}}',
+    serversHint:
+      'ldaps://, ou ldap:// criptografado com StartTLS. Os servidores são tentados em ordem.',
+    serverInvalid:
+      'Informe um endereço ldaps:// ou ldap:// formado por um host e uma porta opcional.',
+    addServer: 'Adicionar servidor',
+    removeServer: 'Remover o servidor {{index}}',
+    bindDnHint: 'A conta que busca as pessoas. Sem ela, a busca é anônima.',
+    keepPassword: 'Deixe vazio para manter a senha salva',
+    passwordRequired: 'Informe a senha da conta de serviço.',
+    caHint:
+      'Texto PEM dos certificados confiáveis. Se vazio, são usados os certificados do sistema.',
+    externalIdHint:
+      'Reconhece cada pessoa no diretório. Após uma mudança, as contas vinculadas podem não conseguir entrar, e as fontes de sincronização que já gravaram dados não poderão mais sincronizar.',
+    filterHint:
+      '{{placeholder}} representa o que foi digitado. Se vazio, é usado o filtro do tipo de diretório.',
+    autoCreateHint:
+      'Quando desativado, só entram pessoas cuja conta já está vinculada ou é vinculada pelas configurações abaixo.',
+    linkBy: {
+      username: 'Vincular uma conta existente com o mesmo nome de usuário',
+      email: 'Vincular uma conta existente com o mesmo e-mail',
+    },
+    linkWarning:
+      'Se um nome de usuário ou e-mail for reatribuído, o novo dono entra na conta existente.',
+    syncEmailHint: 'Também substitui o endereço usado para recuperar a conta.',
+    setsNone: 'Nenhum',
+    setsSearch: 'Buscar conjuntos de permissões',
+    setsEmpty: 'Nenhum conjunto de permissões encontrado.',
+    setsUnavailable:
+      'Para alterar, é preciso ter permissão para ver as funções.',
+    setHidden: 'Salvo, não pode ser mostrado',
+    setMissing: '{{name}} (não existe)',
+    legacyTitle: 'Usa as contas do login LDAP existente',
+    legacyDescription:
+      'O aplicativo já autentica pessoas com LDAP sob o nome {{name}}. Um método com o mesmo nome entra nas contas vinculadas lá.',
+    legacyConfirm: 'Usar essas contas',
+    legacyRequired: 'Confirme ou escolha outro nome.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'O login com conta do diretório não está ativado.',
@@ -198,71 +250,7 @@ const ptBR: AuthLdapResource = {
       'não é texto PEM nem um arquivo legível com uma chave privada, ou sua senha (tls.passphrase) está ausente ou errada.',
     CLIENT_KEY_MISMATCH: 'não é a chave privada do certificado em tls.cert.',
   },
-  diagnostics: {
-    CONNECTION_REFUSED: 'O servidor recusou a conexão.',
-    HOST_NOT_FOUND: 'Não foi possível resolver o nome do host.',
-    HOST_UNREACHABLE: 'Não foi possível alcançar o host.',
-    CONNECTION_CLOSED: 'O servidor encerrou a conexão.',
-    TIMEOUT: 'O servidor não respondeu a tempo.',
-    TLS_FAILED:
-      'Falha no handshake TLS: o certificado do servidor não é confiável ou não corresponde ao nome do host.',
-    STARTTLS_FAILED:
-      'Falha no StartTLS: o servidor o recusou, ou o certificado não é confiável ou não corresponde ao nome do host.',
-    SERVICE_BIND_REFUSED:
-      'O diretório recusou a conta de serviço (bindDn / bindPassword).',
-    BIND_FAILED: 'O bind falhou com o resultado LDAP {{result}}.',
-    SEARCH_BASE_MISSING: 'A base de pesquisa de usuários não existe.',
-    SEARCH_FAILED: 'A pesquisa falhou com o resultado LDAP {{result}}.',
-    GROUPS_FAILED:
-      'A leitura dos grupos do usuário falhou com o resultado LDAP {{result}}.',
-    CA_UNREADABLE: 'Não foi possível ler o arquivo do certificado CA.',
-    INSECURE_TRANSPORT:
-      'O servidor {{index}} não é criptografado e allowInsecureTransport está desativado.',
-    NO_SERVER: 'Nenhuma URL de servidor utilizável está configurada.',
-    DEADLINE_EXCEEDED: 'O diretório não concluiu dentro do prazo.',
-    LDAP_RESULT: 'O servidor respondeu com o resultado LDAP {{result}}.',
-    UNKNOWN: 'Não foi possível usar o diretório.',
-    USER_NOT_FOUND: 'Nenhum usuário corresponde ao filtro.',
-    USER_AMBIGUOUS:
-      'Mais de um usuário corresponde ao filtro; faça-o corresponder a uma única entrada.',
-    USER_DISABLED: 'O usuário está desativado no diretório.',
-    USER_NO_IDENTIFIER:
-      'O usuário não tem um identificador {{attribute}} utilizável.',
-    USER_REFUSED: 'O usuário não pode fazer login.',
-    NOT_REACHED: 'Não alcançado.',
-    RESOLVED: 'Resolvido.',
-    PARTLY_RESOLVED: 'Resolvido; não resolvidos: {{hosts}}.',
-    CONNECTED: 'Conectado a {{url}}.',
-    CONNECTED_STARTTLS: 'Conectado a {{url}} e TLS iniciado.',
-    SERVICE_BOUND: 'A conta de serviço fez login.',
-    ANONYMOUS_BOUND: 'Bind anônimo realizado.',
-    NO_SEARCH_BASE:
-      'Sem base de pesquisa de usuários: os usuários fazem bind diretamente pelo modelo de DN.',
-    SEARCH_BASE_READABLE: 'A base de pesquisa de usuários pode ser lida.',
-    USER_FOUND: '{{dn}} encontrado.',
-    GROUPS_NOT_READ: 'Os grupos não são lidos.',
-    GROUPS_COUNTED: '{{count}} grupo(s).',
-    GROUPS_INCOMPLETE:
-      'Não foi possível ler todos os grupos do usuário: o diretório retornou uma lista parcial ou fez referência a outro servidor.',
-    GROUPS_USERNAME_MISSING:
-      'O filtro de busca de grupos precisa do atributo {{attribute}} do usuário, que o diretório não retornou.',
-    DN_TEMPLATE_NOT_TESTED:
-      'Os usuários fazem bind direto pelo modelo de DN; informe um nome de usuário para ler a entrada correspondente.',
-    DN_TEMPLATE_UNREADABLE:
-      'A entrada {{dn}} não existe ou não pode ser lida sem a senha do usuário; a busca e os grupos não foram testados.',
-    GROUPS_MAPPING_AMBIGUOUS:
-      'O mapeamento por nome {{group}} corresponde a mais de um grupo do usuário, então o login dele é recusado. Mapeie esses grupos pelo DN completo.',
-    STRONGER_AUTH_REQUIRED:
-      'O diretório recusa um bind simples nesta conexão (strongerAuthRequired): use ldaps:// ou startTls; um controlador de domínio que exige assinatura LDAP o recusa sobre LDAP sem criptografia.',
-    CLIENT_CERT_UNREADABLE:
-      'Não é possível ler o certificado de cliente ou sua chave (tls.cert, tls.key).',
-    CLIENT_CERT_REQUIRED:
-      'O servidor fechou a conexão durante o handshake TLS: ele pode exigir um certificado de cliente, e nenhum está configurado (tls.cert, tls.key).',
-    CLIENT_CERT_REJECTED:
-      'O servidor recusou o certificado de cliente apresentado: ele não o aceita (não emitido por uma CA confiável, expirado ou revogado).',
-    CLIENT_CERT_MAYBE_REJECTED:
-      'Todos os servidores fecharam a conexão depois que o certificado de cliente foi apresentado, sem dizer por quê: talvez não aceitem esse certificado (não emitido por uma CA confiável, expirado ou revogado), ou a rede derrubou a conexão.',
-  },
+  diagnostics: server.diagnostics,
 };
 
 export default ptBR;

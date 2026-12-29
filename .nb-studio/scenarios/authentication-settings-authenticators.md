@@ -81,8 +81,8 @@ function: Authenticators in Authentication settings
   },
   {
     "key": "authentication-settings.authenticator-identity-change",
-    "title": "An administrator changes the issuer of an authenticator people have linked",
-    "expected": "A dialog says how many linked accounts may no longer sign in. Cancelling keeps the saved settings; confirming saves the change.",
+    "title": "An administrator changes the setting an authenticator recognizes people by, such as the issuer or the external ID attribute",
+    "expected": "A dialog asks first when people have linked accounts, when a user synchronization source uses the authenticator, or both. It gives the number of linked accounts and the names of the sources it applies to. Cancelling keeps the saved settings; confirming saves the change. Without either, the change saves at once.",
     "permission": true
   },
   {

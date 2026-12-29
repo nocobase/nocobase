@@ -131,6 +131,10 @@ const deDE: AuditLocaleResource = {
         '{{name}} wird verwendet: {{labels}}. Wählen Sie dort zuerst eine andere Anmeldemethode.',
       identityChange:
         'Diese Änderung kann {{total}} verknüpfte Konten von der Anmeldung ausschließen. Bestätigen Sie sie, um fortzufahren.',
+      identityChangeUsedBy:
+        'Diese Änderung kann Synchronisierungsquellen, die diese Anmeldemethode verwenden, an der Synchronisierung hindern: {{names}}. Bestätigen Sie sie, um fortzufahren.',
+      identityChangeLinkedAndUsedBy:
+        'Diese Änderung kann {{total}} verknüpfte Konten von der Anmeldung ausschließen und Synchronisierungsquellen, die diese Anmeldemethode verwenden, an der Synchronisierung hindern: {{names}}. Bestätigen Sie sie, um fortzufahren.',
       lastSignInMethod:
         'Dies ist die letzte Anmeldemöglichkeit. Aktivieren Sie zuerst eine andere Anmeldemethode.',
       secretRequired:

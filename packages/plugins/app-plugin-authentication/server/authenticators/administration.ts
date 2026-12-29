@@ -50,6 +50,8 @@ import type {
 } from './types.js';
 
 const GROUP = 'auth.authenticators';
+/** The sources of the user sync plugin, which know people by the same external ids sign-in does. */
+const SYNC_SOURCES = 'userSync.sources';
 /** How often one person may test a connection: each test reaches a system outside the application. */
 const TESTS_PER_MINUTE = 10;
 /** The longest a type's own `test()` may take before the test counts as failed. */
@@ -205,6 +207,18 @@ export function createAuthenticatorAdministration(
           : `${reference.section}: ${owner}`,
       };
     });
+  /** The sync sources that take their connection from an authenticator, by the name an administrator gave them. */
+  const syncSourcesUsing = (name: string): AuthenticatorReferenceView[] =>
+    findConfigReferences(config, GROUP, name)
+      .filter(({ section }) => section === SYNC_SOURCES)
+      .map(({ section, path, name: id = path }) => {
+        const label = config.get(`${section}.${id}.name`);
+        return {
+          section,
+          name: id,
+          label: typeof label === 'string' && label.trim() ? label : id,
+        };
+      });
   const requireWritable = (text: RequestText): void => {
     if (!config.update || !config.layers || !config.isStored)
       throw authenticatorError(text, {
@@ -655,13 +669,21 @@ export function createAuthenticatorAdministration(
         const linkedAccountCount = fields.length
           ? ((await options.linkedAccounts([id])).get(id) ?? 0)
           : 0;
-        if (linkedAccountCount > 0)
+        const usedBy = fields.length ? syncSourcesUsing(name) : [];
+        if (linkedAccountCount > 0 || usedBy.length)
           throw authenticatorError(text, {
             status: 'FAILED_PRECONDITION',
             reason: 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-            key: 'identityChange',
-            params: { total: linkedAccountCount },
-            metadata: { linkedAccountCount, fields },
+            key: !usedBy.length
+              ? 'identityChange'
+              : linkedAccountCount > 0
+                ? 'identityChangeLinkedAndUsedBy'
+                : 'identityChangeUsedBy',
+            params: {
+              total: linkedAccountCount,
+              names: usedBy.map(({ label }) => label).join(', '),
+            },
+            metadata: { linkedAccountCount, fields, usedBy },
           });
       }
       return save(text, name, plan, input.revision, actor);

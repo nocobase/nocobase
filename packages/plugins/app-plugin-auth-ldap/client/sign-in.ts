@@ -1,14 +1,18 @@
 import { useClientApplication } from '@nocobase/app-client';
 import {
   useAuthentication,
-  useAuthenticationErrorResolver,
   type AuthenticationActionError,
   type AuthenticationActionState,
 } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { ldapLabelFor } from '../shared/label.js';
+import {
+  signInWithDirectory,
+  useDirectoryErrorResolver,
+  type LdapLoginInput,
+} from './errors.js';
 import enUS from './locales/en-US.js';
 import { AUTH_LDAP_NAMESPACE } from './namespace.js';
 
@@ -25,13 +29,7 @@ declare module '@nocobase/app-client' {
   }
 }
 
-export interface LdapLoginInput {
-  /** The directory user name: for Active Directory `name`, `name@domain` or `DOMAIN\name`; for OpenLDAP the `uid`. */
-  readonly username: string;
-  readonly password: string;
-  /** `false` ends the session when the browser closes. */
-  readonly rememberMe?: boolean;
-}
+export type { LdapLoginInput };
 
 export interface LdapSignInMethod {
   /** Whether the server has LDAP sign-in on; the sign-in page shows the method only then. */
@@ -90,19 +88,6 @@ export function useLdapSignInMethod(): LdapSignInMethod {
   };
 }
 
-type LdapErrorCode = keyof typeof enUS.errors;
-const LDAP_CODES = new Set<string>(Object.keys(enUS.errors));
-
-function errorCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  const body: unknown = Reflect.get(error, 'error') ?? error;
-  const code: unknown =
-    typeof body === 'object' && body !== null
-      ? Reflect.get(body, 'code')
-      : undefined;
-  return typeof code === 'string' ? code : undefined;
-}
-
 /**
  * Signs in with a directory account through `POST /api/auth/sign-in/ldap`, then refreshes the session, the way
  * `usePasswordLogin` does for local accounts. Errors arrive as a message in the person's language: the directory's
@@ -111,43 +96,18 @@ function errorCode(error: unknown): string | undefined {
  */
 export function useLdapLogin(): AuthenticationActionState<LdapLoginInput> {
   const { client, refresh } = useAuthentication();
-  const resolveAuthenticationError = useAuthenticationErrorResolver();
-  const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
+  const resolveError = useDirectoryErrorResolver();
   const [state, setState] = useState<{
     error?: AuthenticationActionError;
     pending: boolean;
   }>({ pending: false });
-  const resolveError = useCallback(
-    (error: unknown): AuthenticationActionError | undefined => {
-      const code = errorCode(error);
-      if (code && LDAP_CODES.has(code))
-        return {
-          code,
-          message: t(`errors.${code}`, {
-            defaultValue: enUS.errors[code as LdapErrorCode],
-          }),
-        };
-      return resolveAuthenticationError(error);
-    },
-    [resolveAuthenticationError, t],
-  );
   return {
     error: state.error,
     isPending: state.pending,
     submit: async (input) => {
       setState({ pending: true });
       try {
-        await client.$fetch('/sign-in/ldap', {
-          method: 'POST',
-          body: {
-            username: input.username,
-            password: input.password,
-            ...(input.rememberMe === undefined
-              ? {}
-              : { rememberMe: input.rememberMe }),
-          },
-          throw: true,
-        });
+        await signInWithDirectory(client, '/sign-in/ldap', input);
         await refresh();
         setState({ pending: false });
       } catch (error) {

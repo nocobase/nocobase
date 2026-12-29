@@ -16,7 +16,7 @@ import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { Spinner } from '../components/ui/spinner.js';
 import {
-  identityChangeAccounts,
+  identityChangeImpact,
   refusalMessage,
   showChange,
   useAuthenticatorApi,
@@ -25,6 +25,7 @@ import {
   type AuthenticatorListMeta,
   type AuthenticatorTypeView,
   type AuthenticatorView,
+  type IdentityChangeImpact,
 } from '../settings/authenticators.js';
 import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { FieldPair, FormField, SettingField } from './authenticator-fields.js';
@@ -132,7 +133,7 @@ export function AuthenticatorForm({
   /** The authenticator that was added, which leaves the form. */
   const [added, setAdded] = useState<string>();
   /** How many linked accounts the change to confirm affects. */
-  const [confirming, setConfirming] = useState<number>();
+  const [confirming, setConfirming] = useState<IdentityChangeImpact>();
 
   // A social provider returns to its own address, whatever the authenticator is called.
   const provider =
@@ -275,8 +276,8 @@ export function AuthenticatorForm({
       if (creating) setAdded(name);
       else onSaved({ name, type: type.type });
     } catch (cause) {
-      const accounts = identityChangeAccounts(cause);
-      if (accounts !== undefined) setConfirming(accounts);
+      const impact = identityChangeImpact(cause);
+      if (impact) setConfirming(impact);
       else {
         const reason = refusalMessage(
           cause,
@@ -508,10 +509,25 @@ export function AuthenticatorForm({
       <ConfirmDialog
         open={confirming !== undefined}
         title={t('authenticatorUi.identityChange.title')}
-        description={t('authenticatorUi.identityChange.description', {
-          name: shownName,
-          total: confirming ?? 0,
-        })}
+        description={
+          <>
+            {confirming?.linkedAccountCount ? (
+              <span className='block'>
+                {t('authenticatorUi.identityChange.description', {
+                  name: shownName,
+                  total: confirming.linkedAccountCount,
+                })}
+              </span>
+            ) : null}
+            {confirming?.syncSources.length ? (
+              <span className='block not-first:mt-2'>
+                {t('authenticatorUi.identityChange.usedBySync', {
+                  names: confirming.syncSources.join(', '),
+                })}
+              </span>
+            ) : null}
+          </>
+        }
         action={t('authenticatorUi.identityChange.action')}
         onCancel={() => setConfirming(undefined)}
         onConfirm={() => {

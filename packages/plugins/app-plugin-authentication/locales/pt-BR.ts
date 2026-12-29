@@ -127,6 +127,10 @@ const ptBR: AuditLocaleResource = {
         '{{name}} está em uso: {{labels}}. Escolha outro método lá primeiro.',
       identityChange:
         'Esta alteração pode impedir o acesso de {{total}} contas vinculadas. Confirme para continuar.',
+      identityChangeUsedBy:
+        'Esta alteração pode impedir a sincronização das fontes que usam este método: {{names}}. Confirme para continuar.',
+      identityChangeLinkedAndUsedBy:
+        'Esta alteração pode impedir o acesso de {{total}} contas vinculadas e a sincronização das fontes que usam este método: {{names}}. Confirme para continuar.',
       lastSignInMethod:
         'Esta é a última forma de entrar. Ative antes outro método de login.',
       secretRequired:

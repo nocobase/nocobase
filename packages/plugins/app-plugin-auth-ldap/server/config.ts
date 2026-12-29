@@ -15,6 +15,7 @@ import {
 } from '@nocobase/app-server/config';
 
 export { ldapLabelFor } from '../shared/label.js';
+import { ATTRIBUTE_DEFAULTS } from '../shared/directory-defaults.js';
 import { dnKey, trimDn } from './directory/dn.js';
 import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
 import { parseLdapUrl } from './directory/url.js';
@@ -229,33 +230,26 @@ interface DirectoryDefaults {
   readonly groupFilter: string;
 }
 
+function attributeDefaults(
+  directoryType: LdapDirectoryType,
+): LdapSettings['attributes'] {
+  const { id, username, email, name } = ATTRIBUTE_DEFAULTS[directoryType];
+  return { id, username, email, name, phone: 'telephoneNumber' };
+}
+
 /** What each directory type assumes when a setting is left out. */
 export const DIRECTORY_DEFAULTS: Readonly<
   Record<LdapDirectoryType, DirectoryDefaults>
 > = {
   activeDirectory: {
-    // Person accounts only (not computers), by pre-Windows 2000 name or by user principal name (user@domain).
-    userFilter:
-      '(&(objectCategory=person)(objectClass=user)(|(sAMAccountName={{username}})(userPrincipalName={{username}})))',
-    attributes: {
-      id: 'objectGUID',
-      username: 'sAMAccountName',
-      email: 'mail',
-      name: 'displayName',
-      phone: 'telephoneNumber',
-    },
+    userFilter: ATTRIBUTE_DEFAULTS.activeDirectory.userFilter,
+    attributes: attributeDefaults('activeDirectory'),
     groupMode: 'memberOf',
     groupFilter: `(&(objectClass=group)(member={{dn}}))`,
   },
   openldap: {
-    userFilter: '(&(objectClass=inetOrgPerson)(uid={{username}}))',
-    attributes: {
-      id: 'entryUUID',
-      username: 'uid',
-      email: 'mail',
-      name: 'cn',
-      phone: 'telephoneNumber',
-    },
+    userFilter: ATTRIBUTE_DEFAULTS.openldap.userFilter,
+    attributes: attributeDefaults('openldap'),
     groupMode: 'search',
     groupFilter: '(&(objectClass=groupOfNames)(member={{dn}}))',
   },
@@ -605,6 +599,8 @@ export interface LdapConfigContext {
   readonly authorizationAvailable?: boolean;
   /** The account provider ids other sign-in methods use, with the method, when the authentication section is known. */
   readonly providerIdsInUse?: ReadonlyMap<string, string>;
+  /** `startTls` applies to the `ldap://` servers of a list that may name `ldaps://` ones too, as an authenticator's does. */
+  readonly startTlsWhereNeeded?: boolean;
 }
 
 const isObject = (value: unknown): value is object =>
@@ -840,7 +836,7 @@ export function ldapConfigIssues(
   endpoints.forEach((parsed, index) =>
     error('endpoint' in parsed, 'url', 'URL_INVALID', { index: index + 1 }),
   );
-  if (config.startTls === true)
+  if (config.startTls === true && !context.startTlsWhereNeeded)
     error(
       endpoints.every(
         (parsed) => !('endpoint' in parsed) || !parsed.endpoint.secure,
@@ -1057,6 +1053,15 @@ export function ldapConfigIssues(
   if (settings.groups.matchByName && settings.groups.mappings.length)
     issues.push(issue('warning', 'groups.matchByName', 'MATCH_BY_NAME'));
   return issues;
+}
+
+/** Whether a text is a user search filter sign-in can use: one parenthesized filter naming what was typed. */
+export function isUserFilter(filter: string): boolean {
+  return (
+    balancedFilter(filter) &&
+    usesPlaceholder(filter, ['username']) &&
+    unknownPlaceholders(filter, 'userFilter').length === 0
+  );
 }
 
 function balancedFilter(filter: string): boolean {
