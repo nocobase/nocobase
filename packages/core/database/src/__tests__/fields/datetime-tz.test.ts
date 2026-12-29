@@ -8,6 +8,7 @@
  */
 
 import { Database, Repository, createMockDatabase } from '@nocobase/database';
+import { QueryTypes } from 'sequelize';
 
 describe('timezone', () => {
   let db: Database;
@@ -38,6 +39,25 @@ describe('timezone', () => {
     const date1 = instance.get('date1');
     expect(date1.toISOString()).toEqual('2023-03-23T12:00:00.000Z');
   });
+
+  it.runIf(process.env.DB_DIALECT === 'mariadb')(
+    'reads winter and summer TIMESTAMP values in the session time zone',
+    async () => {
+      const collection = db.collection({
+        name: 'events',
+        timestamps: false,
+        fields: [{ name: 'stamp', type: 'datetimeTz' }],
+      });
+      await db.sync();
+      // External tables can use TIMESTAMP instead of Sequelize's default DATETIME.
+      await db.sequelize.query(`ALTER TABLE ${collection.quotedTableName()} MODIFY stamp TIMESTAMP(3) NULL`);
+
+      const stamps = [new Date('2026-01-20T09:25:22.123Z'), new Date('2026-07-20T09:25:22.123Z'), null];
+      await collection.model.bulkCreate(stamps.map((stamp) => ({ stamp })));
+      const rows = await collection.model.findAll({ order: [['id', 'ASC']] });
+      expect(rows.map((row) => row.get('stamp'))).toEqual(stamps);
+    },
+  );
 
   it('should create field with default value', async () => {
     db.collection({
@@ -111,6 +131,51 @@ describe('timezone', () => {
     });
   });
 });
+
+it.runIf(process.env.DB_DIALECT === 'mariadb')(
+  'uses the session offset of each MariaDB connection across DST',
+  async () => {
+    const db = await createMockDatabase({ timezone: 'America/New_York', pool: { max: 2 } });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-01-15T12:00:00Z'));
+    try {
+      const events = db.collection({
+        name: 'events',
+        timestamps: false,
+        fields: [
+          { name: 'stamp', type: 'datetimeTz' },
+          { name: 'wall', type: 'datetimeNoTz' },
+        ],
+      });
+      const table = events.quotedTableName();
+      const createTable = `CREATE TEMPORARY TABLE ${table} (id INT AUTO_INCREMENT PRIMARY KEY, wall DATETIME, stamp TIMESTAMP(3) NULL)`;
+      await db.sequelize.transaction(async (winter) => {
+        await db.sequelize.query(createTable, { transaction: winter });
+        const writeWall = () => events.model.create({ wall: '2026-07-20 12:34:56' }, { transaction: winter });
+        await writeWall();
+        now.mockReturnValue(Date.parse('2026-07-15T12:00:00Z'));
+        await writeWall();
+        const walls = await db.sequelize.query<{ value: string }>(`SELECT CAST(wall AS CHAR) AS value FROM ${table}`, {
+          type: QueryTypes.SELECT,
+          transaction: winter,
+        });
+        expect(walls).toHaveLength(2);
+        expect.soft(walls[1].value).toBe(walls[0].value);
+
+        // Keep the winter connection checked out so the pool must open a summer connection.
+        await db.sequelize.transaction(async (summer) => {
+          await db.sequelize.query(createTable, { transaction: summer });
+          const stamp = new Date('2026-07-20T09:25:22.123Z');
+          const event = await events.model.create({ stamp }, { transaction: summer });
+          await event.reload({ transaction: summer });
+          expect(event.get('stamp')).toEqual(stamp);
+        });
+      });
+    } finally {
+      now.mockRestore();
+      await db.close();
+    }
+  },
+);
 
 describe('date-field', () => {
   let db: Database;
