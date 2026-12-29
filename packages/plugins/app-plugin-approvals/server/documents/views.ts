@@ -112,6 +112,7 @@ export class ApprovalViews {
     bindings?: Readonly<Record<string, unknown>>,
     all?: boolean,
     q?: string,
+    taskId?: string,
   ): Promise<import('@nocobase/lifecycle').JsonObject[]> {
     return startRelationOptions(
       this.context,
@@ -123,6 +124,7 @@ export class ApprovalViews {
       bindings,
       all,
       q,
+      taskId,
     );
   }
 
@@ -147,8 +149,9 @@ export class ApprovalViews {
   public document(
     documentId: string,
     viewer: Viewer,
+    taskId?: string,
   ): Promise<ApprovalDocument> {
-    return documentDetail(this.context, documentId, viewer);
+    return documentDetail(this.context, documentId, viewer, taskId);
   }
 
   /**

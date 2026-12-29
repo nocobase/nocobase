@@ -172,11 +172,12 @@ export async function startRelationOptions(
   bindings?: Readonly<Record<string, unknown>>,
   all?: boolean,
   q?: string,
+  taskId?: string,
 ): Promise<import('@nocobase/lifecycle').JsonObject[]> {
   const top = field.split('.')[0];
   let model: FlowModel | undefined;
   if (documentId) {
-    const document = await documentDetail(ctx, documentId, viewer);
+    const document = await documentDetail(ctx, documentId, viewer, taskId);
     if (
       document.approvalKey !== key ||
       !document.fields.some(

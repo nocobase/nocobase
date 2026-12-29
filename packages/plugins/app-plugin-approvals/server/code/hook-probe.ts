@@ -1,3 +1,4 @@
+import { containerBranches } from '../../shared/definition/node-paths.js';
 import type {
   ApproveNode,
   HandleNode,
@@ -93,6 +94,8 @@ export function hookSites(nodes: readonly FlowNode[] | undefined): HookSite[] {
         previous = last;
       } else {
         sites.push({ node, previous });
+        for (const child of containerBranches(node))
+          walk([child.node], previous);
         if (node.type === 'approve' || node.type === 'handle')
           previous = node.key;
       }

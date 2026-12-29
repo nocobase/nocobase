@@ -19,6 +19,7 @@ import {
 import {
   approvalDefinitionsServiceToken,
   approvalEngineToken,
+  approvalExtensionsToken,
 } from '../../server/tokens.js';
 import { Transitions } from '../../server/engine/transitions.js';
 import { COLLECTIONS } from '../../shared/names.js';
@@ -206,7 +207,13 @@ async function setup(app: Application, testApp: Parameters<typeof signIn>[0]) {
     });
     return result;
   };
-  const start = (values = { reason: 'leave', amount: 2 }, submit = true) =>
+  const start = (
+    values: { reason: string; amount: number | null } = {
+      reason: 'leave',
+      amount: 2,
+    },
+    submit = true,
+  ) =>
     engine.start({
       actor: applicant,
       key: 'hooks',
@@ -1278,4 +1285,108 @@ test('one handler sees reference changes and retains its event key on retry', as
   expect(seen.every((call) => call.host === call.sandbox)).toBe(true);
   expect(seen[0].host).toBe(seen[1].host);
   expect(seen.slice(0, 2)).toEqual(seen.slice(2));
+});
+
+test('container entry is atomic and every active child leaves once on interruption', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  const settle = vi.fn(async () => ({
+    kind: 'complete' as const,
+    outcome: 'ok',
+  }));
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    async enter({ container }) {
+      await container!.enterChildren(await container!.matched());
+      return (await container!.children()).some(
+        (row) => row.status === 'active',
+      )
+        ? { kind: 'wait' }
+        : { kind: 'complete', outcome: 'ok' };
+    },
+    container: { onChildSettle: settle },
+  });
+  const group = (when?: string) => [
+    {
+      type: 'group',
+      key: 'group',
+      config: {
+        branches: [
+          { node: node('lead'), when },
+          { node: node('fin'), when },
+        ],
+      },
+    },
+  ];
+  const source = hooks(
+    Object.fromEntries(
+      ['lead', 'fin'].map((key) => [
+        'node.' + key + '.afterLeave',
+        `async run(ctx){ ${trace("ctx.event + ':' + ctx.outcome")} }`,
+      ]),
+    ),
+  );
+  await f.publish(source, group());
+  const first = await f.start();
+  await f.engine.withdraw({
+    actor: f.applicant,
+    documentId: first.documentId,
+    requestId: randomUUID(),
+  });
+  const second = await f.start();
+  await f.engine.terminate({
+    actor: { id: f.lead.id, admin: true },
+    documentId: second.documentId,
+    requestId: randomUUID(),
+    reason: 'Stopped',
+  });
+  expect((await f.trail()).sort()).toEqual([
+    'node.fin.afterLeave:cancelled',
+    'node.fin.afterLeave:cancelled',
+    'node.lead.afterLeave:cancelled',
+    'node.lead.afterLeave:cancelled',
+  ]);
+  await f.publish('', group('values.amount > 3'));
+  expect((await f.start()).status).toBe('approved');
+  const uncertain = await f.start({ reason: 'Empty', amount: null });
+  expect(await f.tasks(uncertain.runId!)).toHaveLength(2);
+  const auto = group();
+  auto[0].config.branches[0].node = node('lead', 'approve', {
+    assignee: { type: 'applicant' },
+  });
+  await f.publish(
+    '',
+    auto,
+    { fin: [f.finance.id] },
+    { onApplicant: 'autoApprove' },
+  );
+  const partial = await f.start();
+  expect((await f.tasks(partial.runId!)).map((t) => t.status).sort()).toEqual([
+    'approved',
+    'pending',
+  ]);
+  auto[0].config.branches[1].node = node('fin', 'approve', {
+    assignee: { type: 'applicant' },
+  });
+  await f.publish('', auto, {}, { onApplicant: 'autoApprove' });
+  expect((await f.start()).status).toBe('approved');
+  expect(settle).not.toHaveBeenCalled();
+  const empty = group();
+  empty[0].config.branches[1].node = node('fin', 'approve', {
+    assignee: { type: 'role', params: { roles: ['vacant'] } },
+  });
+  await f.admin.fetch(
+    '/authorization/permissionSets',
+    request({ key: 'vacant', title: 'Vacant', grants: [] }),
+  );
+  await f.publish('', empty, { lead: [f.lead.id] });
+  const count = () => f.db.repository(COLLECTIONS.tasks).count({});
+  const before = await count();
+  await expect(f.start()).rejects.toMatchObject({ code: 'NO_ASSIGNEE' });
+  expect(await count()).toBe(before);
 });

@@ -1,3 +1,4 @@
+import { placedNodes } from '../../shared/definition/node-paths.js';
 import type { Flow, FlowNode } from '../../shared/definition/types.js';
 import { flattenMessages } from '../../shared/definition/locale.js';
 
@@ -13,11 +14,7 @@ export function parse<T>(text: string | undefined): T | undefined {
 }
 
 function* walk(nodes: readonly FlowNode[]): Generator<FlowNode> {
-  for (const node of nodes) {
-    yield node;
-    if (node.type === 'branch')
-      for (const branch of node.branches ?? []) yield* walk(branch.nodes ?? []);
-  }
+  for (const { node } of placedNodes(nodes)) yield node;
 }
 
 export function flowNodes(files: Readonly<Record<string, string>>): FlowNode[] {

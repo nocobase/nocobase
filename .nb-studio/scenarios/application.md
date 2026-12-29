@@ -139,7 +139,8 @@ function: Application shell and plugin inventory
   {
     "key": "application.optional-pages-hidden",
     "title": "An administrator of a new Default application finds Agent conversations and Inbox out of the sidebar while Mail appears by default",
-    "expected": "With no appMenu configured, the main sidebar lists the application's own pages and Mail (when permitted), but not Agent conversations or Inbox; opening /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell and Agent button still lead there."
+    "expected": "With no appMenu configured, the main sidebar lists the application's own pages and Mail (when permitted), but not Agent conversations or Inbox; opening /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell and Agent button still lead there.",
+    "permission": true
   },
   {
     "key": "application.app-menu-composition",
@@ -195,7 +196,8 @@ function: Application shell and plugin inventory
   {
     "key": "application.route-sidebar-enter",
     "title": "A user enters a module that has its own sidebar",
-    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu: the sidebar header shows a back arrow with the module's title instead of the full logo, followed by the module's full-width primary action, when it has one the user may use, and its footer shortcuts, with no empty row or extra line without a primary action; the page header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
+    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu: the sidebar header shows a back arrow with the module's title instead of the full logo, followed by the module's full-width primary action, when it has one the user may use, and its footer shortcuts, with no empty row or extra line without a primary action; the page header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone.",
+    "permission": true
   },
   {
     "key": "application.route-sidebar-back",

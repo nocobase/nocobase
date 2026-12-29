@@ -1,3 +1,4 @@
+import { placedNodes } from '../../shared/definition/node-paths.js';
 import {
   modelFieldAt,
   parseDocumentModel,
@@ -150,11 +151,7 @@ export function listFields(
 }
 
 function* walk(nodes: readonly FlowNode[]): Generator<FlowNode> {
-  for (const node of nodes) {
-    yield node;
-    if (node.type === 'branch')
-      for (const branch of node.branches ?? []) yield* walk(branch.nodes);
-  }
+  for (const { node } of placedNodes(nodes)) yield node;
 }
 
 /** Only referenced slots participate in inheritance, delivery identity and the designer.
