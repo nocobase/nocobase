@@ -228,6 +228,7 @@ ignoredOptionalDependencies:
 strictDepBuilds: false
 
 minimumReleaseAgeExclude:
+  - systeminformation@5.33.44
   - '@publint/pack@0.1.7'
   - publint@0.3.24
   - eslint-plugin-react-refresh@0.5.6
