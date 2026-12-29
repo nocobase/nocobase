@@ -4,6 +4,10 @@ const frFR: UserSyncClientLocale = {
   title: 'Synchronisation des utilisateurs',
   description:
     'Synchronisez les utilisateurs et les services depuis des annuaires externes.',
+  tabs: {
+    sources: 'Sources',
+    records: 'Historique',
+  },
   permission: {
     title: 'Synchronisation des utilisateurs',
     manage: 'Gérer la synchronisation des utilisateurs',
@@ -12,6 +16,11 @@ const frFR: UserSyncClientLocale = {
   },
   sources: {
     add: 'Ajouter une source',
+    start: 'Démarrer la synchronisation',
+    writingElsewhere:
+      '« {{name}} » est en cours d’écriture. Vous pourrez démarrer ensuite.',
+    usersOff:
+      'Activez « Synchroniser les utilisateurs » dans les paramètres pour démarrer.',
     list: 'Sources de synchronisation',
     total: 'Total : {{count}}',
     columns: {
@@ -69,6 +78,8 @@ const frFR: UserSyncClientLocale = {
     departmentPluginOff:
       'Le plugin des services n’est pas activé. Vous pouvez désactiver « Synchroniser les services » dans les paramètres.',
     departmentPluginOffOnly: 'Le plugin des services n’est pas activé',
+    identityChanged:
+      'L’attribut d’ID externe a été modifié. Rétablissez-le ou ajoutez une source avec une nouvelle méthode de connexion.',
   },
   form: {
     addTitle: 'Ajouter une source de synchronisation',
@@ -118,6 +129,8 @@ const frFR: UserSyncClientLocale = {
     createDepartmentNeedsParent: 'Choisissez d’abord un service parent.',
     departmentName: 'Nom du service',
     save: 'Enregistrer',
+    saveOnly: 'Enregistrer seulement',
+    saveAndStart: 'Enregistrer et synchroniser',
     saving: 'Enregistrement',
     saved: '« {{name}} » enregistrée',
     added: '« {{name}} » ajoutée',
@@ -155,12 +168,289 @@ const frFR: UserSyncClientLocale = {
       'Seuls les paramètres et les associations sont supprimés. Les utilisateurs, les services et l’historique sont conservés.',
     done: '« {{name}} » supprimée',
   },
+  ignored: {
+    title: 'Toujours ignorés',
+    hint: 'Ignorés sans question à chaque synchronisation de cette source. Une fois rétablis, ils sont de nouveau vérifiés à la prochaine synchronisation.',
+    setBy: 'Défini par',
+    by: '{{name}}, {{time}}',
+    restore: 'Rétablir',
+    restoreOne: 'Rétablir « {{name}} »',
+    restored: '« {{name}} » rétabli',
+  },
+  step: {
+    label: 'Étapes de la synchronisation',
+    of: 'Étape {{step}} sur {{total}}',
+    completed: 'Terminée',
+    read: 'Lire les données',
+    users: 'Vérifier les utilisateurs',
+    usersNone: 'Vérifier les utilisateurs (aucun)',
+    preview: 'Aperçu des modifications',
+    done: 'Terminé',
+  },
+  sync: {
+    title: 'Synchronisation en cours',
+    description:
+      'Source : {{name}} ({{type}}, {{scope}}). Rien n’est modifié avant votre confirmation.',
+    descriptionConfirmed: 'Source : {{name}} ({{type}}, {{scope}}).',
+    blocked: 'La synchronisation ne peut pas démarrer',
+    reading: 'Lecture de « {{name}} »',
+    readHint:
+      'L’étape suivante s’ouvre automatiquement. Quitter cette page annule la synchronisation.',
+    longRead: 'Les données sont nombreuses. Gardez cette page ouverte.',
+    disconnected:
+      'Impossible de charger la progression. Nouvelle tentative en cours.',
+    readFailed: 'Impossible de lire « {{name}} »',
+    readFailedHint: 'Rien n’a été modifié.',
+    readStopped: 'La lecture s’est arrêtée. Relancez la synchronisation.',
+    openSettings: 'Ouvrir les paramètres de la source',
+    backToList: 'Retour à la synchronisation',
+    partialRead:
+      'Certains éléments n’ont pas pu être lus ; les utilisateurs absents ne sont donc pas vérifiés cette fois',
+    partialItems: 'Non lus : {{items}}',
+    partialItemsMore: 'Non lus : {{items}} et d’autres',
+    next: 'Suivant',
+    back: 'Retour',
+    confirm: 'Confirmer et écrire',
+    confirmNoWrite: 'Confirmer',
+    submitting: 'Envoi en cours',
+    configBusy:
+      'D’autres paramètres sont en cours d’enregistrement. Cliquez de nouveau sur « Confirmer et écrire ».',
+    write: 'Écrire les modifications',
+    writeHint: 'Vous pouvez quitter cette page. L’écriture continue.',
+    writing: 'Écriture des modifications de « {{name}} »',
+    cancel: 'Annuler la synchronisation',
+    continue: 'Continuer la synchronisation',
+    cancelTitle: 'Annuler cette synchronisation ?',
+    cancelDescription:
+      'Rien n’a été modifié. Vos choix ne seront pas conservés.',
+    cancelled: 'Synchronisation annulée. Rien n’a été modifié.',
+    superseded:
+      '{{name}} a démarré une nouvelle synchronisation, celle-ci n’est donc plus valide',
+    supersededUnknown: 'Cette synchronisation n’est plus valide',
+    sourceChanged:
+      'La source a été modifiée, cette synchronisation n’est donc plus valide',
+    sourceDeleted:
+      'La source a été supprimée, cette synchronisation n’est donc plus valide',
+    nothingChanged: 'Rien n’a été modifié. Relancez la synchronisation.',
+    interruptedTitle: 'L’écriture de « {{name}} » a été interrompue',
+    interruptedDescription:
+      'Utilisateurs écrits : {{value}}. Ils sont conservés et ne seront pas créés deux fois. Relancez une synchronisation depuis la liste des sources si nécessaire.',
+    toastFinished: 'Synchronisation de « {{name}} » terminée',
+    toastErrors: 'Synchronisation de « {{name}} » terminée avec des erreurs',
+    viewDetails: 'Voir les détails',
+  },
+  review: {
+    description:
+      'Utilisateurs en double : {{value}}. Choisissez une action pour chacun ; par défaut, ils sont ignorés cette fois.',
+    bulkHint:
+      '« Associer en lot » s’applique uniquement aux comptes ayant la même adresse e-mail.',
+    namesHint:
+      'Vérifiez les utilisateurs dont le nom diffère avant de les associer en lot.',
+    source: 'Données de la source',
+    existing: 'Données existantes',
+    reason: 'Raison',
+    action: 'Action',
+    noName: 'Aucun nom dans la source',
+    noNameReason:
+      'La source ne fournit pas de nom confirmant qu’il s’agit de la même personne',
+    nameDiffers:
+      'Les noms diffèrent. Vérifiez qu’il s’agit de la même personne.',
+    shared: 'Plusieurs utilisateurs de la source correspondent à ce compte',
+    disabled: 'Désactivé',
+    match: {
+      username: 'Même nom d’utilisateur',
+      email: 'Même adresse e-mail',
+      both: 'Même nom d’utilisateur et même adresse e-mail',
+      split:
+        'Le nom d’utilisateur et l’adresse e-mail correspondent à deux comptes différents',
+    },
+    blocked: {
+      deleted: 'Un compte supprimé ne peut pas être associé',
+      service: 'Un compte de service ne peut pas être associé',
+      unrestricted:
+        'Un compte d’administrateur système ne peut pas être associé',
+      linkedOther: 'Déjà associé à un autre utilisateur de cette source',
+    },
+    filter: {
+      label: 'Filtrer les doublons',
+      all: 'Tous les doublons',
+      manual: 'Choix individuel requis',
+      chosen: 'Action choisie',
+    },
+    linkInBulk: 'Associer en lot',
+    linkedInBulk: 'Utilisateurs à associer : {{value}}',
+    ignoreAll: 'Toujours tout ignorer',
+    ignoredAll: 'Utilisateurs à toujours ignorer : {{value}}',
+  },
+  action: {
+    of: 'Action pour « {{name}} »',
+    link: 'Associer à un compte existant',
+    linkBy: {
+      username: 'Associer par nom d’utilisateur',
+      email: 'Associer par adresse e-mail',
+      both: 'Associer par nom d’utilisateur et adresse e-mail',
+    },
+    linkTaken: 'Déjà choisi pour un autre utilisateur',
+    linkDisabled:
+      'Reste désactivé. Activez-le pour permettre la connexion et la mise à jour.',
+    linkKept: 'Le nom et l’adresse e-mail restent mis à jour par « {{name}} »',
+    linkTakenOver:
+      'Le nom et l’adresse e-mail seront mis à jour par « {{name}} »',
+    create: 'Créer un compte',
+    createWithoutUsername:
+      'Le nom d’utilisateur est déjà pris, le nouveau compte n’en aura donc pas',
+    createWithoutEmail:
+      'L’adresse e-mail est déjà prise ; le nouveau compte reçoit une adresse provisoire qui ne peut pas recevoir de messages',
+    createWithoutBoth:
+      'Le nom d’utilisateur et l’adresse e-mail sont déjà pris. Le nom d’utilisateur reste vide et l’adresse est provisoire.',
+    ignoreOnce: 'Ignorer cette fois',
+    ignoreOnceNote:
+      'Non écrit maintenant. La prochaine synchronisation redemandera.',
+    ignoreAlways: 'Toujours ignorer',
+    ignoreAlwaysNote: 'Les synchronisations suivantes l’ignorent sans demander',
+  },
+  preview: {
+    willWrite: 'Éléments à écrire : {{value}} ({{summary}}).',
+    willSkip: 'Éléments non écrits : {{value}} ({{summary}}).',
+    onlyAlways:
+      'Rien à écrire. Confirmez pour enregistrer les éléments toujours ignorés.',
+    nothing: 'Rien à écrire. Confirmez pour terminer cette synchronisation.',
+    outdated:
+      'L’aperçu a été mis à jour dans un autre onglet. Vérifiez-le de nouveau.',
+  },
+  done: {
+    finished: 'Synchronisation terminée',
+    withErrors: 'Synchronisation terminée. Éléments en erreur : {{value}}',
+    upToDate: 'Tout est à jour',
+    onlyReminders: 'Rien à écrire. Rappels : {{value}}',
+    written: 'Les modifications de « {{name}} » ont été écrites.',
+    same: 'Ce système correspond à « {{name}} ».',
+    nothingWritten: 'Rien n’a été écrit.',
+    savedAlways:
+      'Rien n’a été écrit. Les éléments toujours ignorés ont été enregistrés.',
+    errorsHint:
+      'Ces éléments n’ont pas été écrits. Corrigez-les selon les remarques, puis synchronisez de nouveau.',
+    ignoredHint:
+      'Ignorés cette fois. La prochaine synchronisation redemandera.',
+    remindersHint:
+      'Non modifiés par cette synchronisation. Vérifiez s’il faut les désactiver, les activer ou les supprimer.',
+    more: 'Autres éléments dans « Voir les détails » : {{value}}',
+  },
+  records: {
+    columns: {
+      time: 'Date',
+      source: 'Source',
+      result: 'Résultat',
+      outcome: 'Bilan',
+      actor: 'Lancée par',
+    },
+    moreOf: 'Actions pour la synchronisation du {{time}}',
+    allSources: 'Toutes les sources',
+    unknownSource: 'Source inconnue',
+    allResults: 'Tous les résultats',
+    deleted: 'Supprimée',
+    unchanged: 'Aucune modification',
+    nothingWritten: 'Rien n’a été écrit',
+    incomplete: 'L’écriture n’est pas terminée',
+    incompleteHint:
+      'Ce qui a été écrit est conservé et ne sera pas créé deux fois.',
+    emptyTitle: 'Aucune synchronisation',
+    emptyDescription:
+      'Les synchronisations lancées depuis « Sources » sont répertoriées ici.',
+    noMatch: 'Aucune synchronisation correspondante',
+    noMatchHint: 'Essayez une autre source ou un autre résultat.',
+  },
+  record: {
+    title: 'Détails de la synchronisation',
+    finished: 'Terminée le',
+    read: 'Lus',
+    usersRead: 'Utilisateurs : {{value}}',
+    departmentsRead: 'Services : {{value}}',
+    gone: 'Cette synchronisation n’existe plus.',
+    failed: 'La synchronisation n’a pas pu être chargée.',
+  },
+  item: {
+    name: 'Nom',
+    outcome: 'Action effectuée',
+    expected: 'Action prévue',
+    notes: 'Remarques',
+    users: 'Utilisateurs',
+    total: 'Total : {{count}}',
+    search: 'Rechercher un nom, un nom d’utilisateur ou une adresse e-mail',
+    empty: 'Aucune modification',
+    noMatch: 'Aucun résultat',
+    noMatchHint: 'Essayez un autre mot-clé ou filtre.',
+  },
+  outcome: {
+    all: 'Toutes les actions',
+    create: 'Créé',
+    link: 'Associé',
+    update: 'Mis à jour',
+    error: 'Erreur',
+    ignore: 'Ignoré',
+    reminder: 'Rappel',
+    count: '{{outcome}} {{value}}',
+    option: '{{outcome}} ({{value}})',
+    separator: ', ',
+  },
+  change: {
+    account: 'Associé au compte « {{to}} »',
+    name: 'Nom : {{from}} → {{to}}',
+    email: 'Adresse e-mail : {{from}} → {{to}}',
+    none: 'vide',
+    placeholder: 'adresse provisoire',
+  },
+  note: {
+    PERMISSION_SET_MISSING:
+      'L’ensemble d’autorisations des nouveaux comptes n’existe pas. Modifiez-le dans Authentification.',
+    CHANGED_SINCE_REVIEW:
+      'Modifié après la vérification. La prochaine synchronisation le traitera de nouveau.',
+    WRITE_FAILED: 'L’écriture a échoué. Synchronisez de nouveau.',
+    IGNORED_ONCE:
+      'Ignoré cette fois. La prochaine synchronisation redemandera.',
+    IGNORED_ALWAYS:
+      'Toujours ignoré. Rétablissez-le dans les paramètres de la source.',
+    CREATE_DISABLED:
+      '« Créer des comptes pour les nouveaux utilisateurs » est désactivé pour cette source',
+    SOURCE_DISABLED:
+      'Désactivé dans la source, mais peut toujours se connecter à ce système',
+    SOURCE_MISSING: 'Introuvable dans la source. Conservé dans ce système.',
+    LOCAL_DISABLED: 'Désactivé dans ce système. Non mis à jour.',
+    LOCAL_DELETED: 'Supprimé dans ce système. Non recréé.',
+    LINKED_AUTO: {
+      both: 'Associé automatiquement : même nom d’utilisateur et même adresse e-mail',
+      email: 'Associé automatiquement : même adresse e-mail',
+      username: 'Associé automatiquement : même nom d’utilisateur',
+    },
+    LINKED_DISABLED:
+      'Ce compte est désactivé. Activez-le pour permettre la connexion et la mise à jour du profil.',
+    PROFILE_KEPT:
+      'Le nom et l’adresse e-mail restent mis à jour par « {{sourceName}} »',
+    PROFILE_TAKEN:
+      'Le nom et l’adresse e-mail sont désormais mis à jour par « {{sourceName}} »',
+    USERNAME_EMPTY: {
+      taken: 'Nom d’utilisateur laissé vide : déjà pris',
+      shared:
+        'Nom d’utilisateur laissé vide : identique à celui d’un autre nouvel utilisateur',
+      invalid: 'Nom d’utilisateur laissé vide : non conforme aux règles',
+    },
+    EMAIL_MISSING:
+      'La source ne fournit pas d’adresse e-mail. Une adresse provisoire est utilisée.',
+    EMAIL_TAKEN:
+      'L’adresse e-mail est déjà prise. Une adresse provisoire est utilisée.',
+    EMAIL_SHARED:
+      'Même adresse e-mail que « {{names}} » dans la source. Une adresse provisoire est utilisée.',
+    EMAIL_KEPT:
+      'La nouvelle adresse e-mail est utilisée par un autre compte. L’adresse actuelle est conservée.',
+  },
   errors: {
     failed: 'Une erreur s’est produite. Réessayez.',
     denied:
       'Vous n’avez pas l’autorisation de gérer la synchronisation des utilisateurs.',
     invalid:
       'Certains paramètres ne sont pas valides. Vérifiez-les et réessayez.',
+    tooLarge:
+      'La requête dépasse la taille autorisée par le serveur. Demandez à un administrateur d’augmenter la limite ou réduisez l’étendue.',
   },
   actions: {
     close: 'Fermer',

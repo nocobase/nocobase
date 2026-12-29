@@ -4,6 +4,10 @@ const esES: UserSyncClientLocale = {
   title: 'Sincronización de usuarios',
   description:
     'Sincroniza usuarios y departamentos desde directorios externos.',
+  tabs: {
+    sources: 'Orígenes',
+    records: 'Historial',
+  },
   permission: {
     title: 'Sincronización de usuarios',
     manage: 'Administrar la sincronización de usuarios',
@@ -12,6 +16,10 @@ const esES: UserSyncClientLocale = {
   },
   sources: {
     add: 'Añadir origen',
+    start: 'Iniciar sincronización',
+    writingElsewhere:
+      'Se está escribiendo «{{name}}». Podrás iniciar cuando termine.',
+    usersOff: 'Activa «Sincronizar usuarios» en los ajustes para iniciar.',
     list: 'Orígenes de sincronización',
     total: 'Total: {{count}}',
     columns: {
@@ -69,6 +77,8 @@ const esES: UserSyncClientLocale = {
     departmentPluginOff:
       'El plugin de departamentos no está activado. Puedes desactivar «Sincronizar departamentos» en los ajustes.',
     departmentPluginOffOnly: 'El plugin de departamentos no está activado',
+    identityChanged:
+      'El atributo del ID externo ha cambiado. Restáuralo o añade un origen con un método de acceso nuevo.',
   },
   form: {
     addTitle: 'Añadir origen de sincronización',
@@ -118,6 +128,8 @@ const esES: UserSyncClientLocale = {
     createDepartmentNeedsParent: 'Elige primero un departamento superior.',
     departmentName: 'Nombre del departamento',
     save: 'Guardar',
+    saveOnly: 'Solo guardar',
+    saveAndStart: 'Guardar y sincronizar',
     saving: 'Guardando',
     saved: '«{{name}}» guardado',
     added: '«{{name}}» añadido',
@@ -155,10 +167,278 @@ const esES: UserSyncClientLocale = {
       'Solo se eliminan los ajustes y los vínculos. Se conservan los usuarios, los departamentos y el historial.',
     done: '«{{name}}» eliminado',
   },
+  ignored: {
+    title: 'Ignorados siempre',
+    hint: 'Se omiten sin preguntar en cada sincronización de este origen. Al restaurarlos, se revisan de nuevo en la siguiente.',
+    setBy: 'Definido por',
+    by: '{{name}}, {{time}}',
+    restore: 'Restaurar',
+    restoreOne: 'Restaurar «{{name}}»',
+    restored: '«{{name}}» restaurado',
+  },
+  step: {
+    label: 'Pasos de la sincronización',
+    of: 'Paso {{step}} de {{total}}',
+    completed: 'Completado',
+    read: 'Leer datos',
+    users: 'Revisar usuarios',
+    usersNone: 'Revisar usuarios (ninguno)',
+    preview: 'Vista previa de cambios',
+    done: 'Listo',
+  },
+  sync: {
+    title: 'Sincronización actual',
+    description:
+      'Origen: {{name}} ({{type}}, {{scope}}). Nada cambia hasta que confirmes.',
+    descriptionConfirmed: 'Origen: {{name}} ({{type}}, {{scope}}).',
+    blocked: 'No se puede iniciar la sincronización',
+    reading: 'Leyendo «{{name}}»',
+    readHint:
+      'El siguiente paso se abre solo. Si sales de esta página, se cancela la sincronización.',
+    longRead: 'Hay muchos datos. Mantén esta página abierta.',
+    disconnected: 'No se pudo cargar el progreso. Reintentando.',
+    readFailed: 'No se pudo leer «{{name}}»',
+    readFailedHint: 'No se ha cambiado nada.',
+    readStopped: 'La lectura se detuvo. Inicia la sincronización de nuevo.',
+    openSettings: 'Abrir ajustes del origen',
+    backToList: 'Volver a Sincronización de usuarios',
+    partialRead:
+      'Algunos elementos no se pudieron leer, así que esta vez no se comprueban los usuarios que faltan',
+    partialItems: 'No leídos: {{items}}',
+    partialItemsMore: 'No leídos: {{items}} y otros',
+    next: 'Siguiente',
+    back: 'Atrás',
+    confirm: 'Confirmar y escribir',
+    confirmNoWrite: 'Confirmar',
+    submitting: 'Enviando',
+    configBusy:
+      'Se están guardando otros ajustes. Haz clic de nuevo en «Confirmar y escribir».',
+    write: 'Escribir cambios',
+    writeHint: 'Puedes salir de esta página. La escritura continúa.',
+    writing: 'Escribiendo los cambios de «{{name}}»',
+    cancel: 'Cancelar sincronización',
+    continue: 'Continuar sincronización',
+    cancelTitle: '¿Cancelar esta sincronización?',
+    cancelDescription:
+      'No se ha cambiado nada. Tus elecciones no se guardarán.',
+    cancelled: 'Sincronización cancelada. No se ha cambiado nada.',
+    superseded:
+      '{{name}} ha iniciado una sincronización nueva, así que esta ya no es válida',
+    supersededUnknown: 'Esta sincronización ya no es válida',
+    sourceChanged:
+      'El origen ha cambiado, así que esta sincronización ya no es válida',
+    sourceDeleted:
+      'El origen se ha eliminado, así que esta sincronización ya no es válida',
+    nothingChanged:
+      'No se ha cambiado nada. Inicia la sincronización de nuevo.',
+    interruptedTitle: 'Se interrumpió la escritura de «{{name}}»',
+    interruptedDescription:
+      'Usuarios escritos: {{value}}. Se conservan y no se crean dos veces. Si hace falta, inicia otra sincronización desde la lista de orígenes.',
+    toastFinished: 'Sincronización de «{{name}}» finalizada',
+    toastErrors: 'Sincronización de «{{name}}» finalizada con errores',
+    viewDetails: 'Ver detalles',
+  },
+  review: {
+    description:
+      'Usuarios duplicados: {{value}}. Elige qué hacer con cada uno; por defecto se ignoran esta vez.',
+    bulkHint:
+      '«Vincular en lote» solo se aplica a cuentas con el mismo correo.',
+    namesHint:
+      'Comprueba los usuarios con nombres distintos antes de vincularlos en lote.',
+    source: 'Datos del origen',
+    existing: 'Datos existentes',
+    reason: 'Motivo',
+    action: 'Acción',
+    noName: 'Sin nombre en el origen',
+    noNameReason:
+      'El origen no tiene un nombre que confirme que es la misma persona',
+    nameDiffers:
+      'Los nombres son distintos. Comprueba que sea la misma persona.',
+    shared: 'Varios usuarios del origen coinciden con esta cuenta',
+    disabled: 'Desactivada',
+    match: {
+      username: 'Mismo nombre de usuario',
+      email: 'Mismo correo',
+      both: 'Mismo nombre de usuario y correo',
+      split:
+        'El nombre de usuario y el correo coinciden con dos cuentas distintas',
+    },
+    blocked: {
+      deleted: 'No se puede vincular una cuenta eliminada',
+      service: 'No se puede vincular una cuenta de servicio',
+      unrestricted:
+        'No se puede vincular una cuenta de administrador del sistema',
+      linkedOther: 'Ya vinculada a otro usuario de este origen',
+    },
+    filter: {
+      label: 'Filtrar duplicados',
+      all: 'Todos los duplicados',
+      manual: 'Requiere elección manual',
+      chosen: 'Acción elegida',
+    },
+    linkInBulk: 'Vincular en lote',
+    linkedInBulk: 'Usuarios que se vincularán: {{value}}',
+    ignoreAll: 'Ignorar siempre todos',
+    ignoredAll: 'Usuarios que se ignorarán siempre: {{value}}',
+  },
+  action: {
+    of: 'Acción para «{{name}}»',
+    link: 'Vincular a una cuenta existente',
+    linkBy: {
+      username: 'Vincular por nombre de usuario',
+      email: 'Vincular por correo',
+      both: 'Vincular por nombre de usuario y correo',
+    },
+    linkTaken: 'Ya elegida para otro usuario',
+    linkDisabled:
+      'Sigue desactivada. Actívala para que pueda iniciar sesión y actualizarse.',
+    linkKept: '«{{name}}» sigue actualizando el nombre y el correo',
+    linkTakenOver: '«{{name}}» pasará a actualizar el nombre y el correo',
+    create: 'Crear cuenta',
+    createWithoutUsername:
+      'El nombre de usuario está en uso, así que la cuenta nueva no tendrá',
+    createWithoutEmail:
+      'El correo está en uso, así que la cuenta nueva tendrá uno provisional que no recibe mensajes',
+    createWithoutBoth:
+      'El nombre de usuario y el correo están en uso. El nombre queda vacío y el correo es provisional.',
+    ignoreOnce: 'Ignorar esta vez',
+    ignoreOnceNote:
+      'No se escribe ahora. La próxima sincronización vuelve a preguntar.',
+    ignoreAlways: 'Ignorar siempre',
+    ignoreAlwaysNote: 'Las siguientes sincronizaciones lo omiten sin preguntar',
+  },
+  preview: {
+    willWrite: 'Elementos por escribir: {{value}} ({{summary}}).',
+    willSkip: 'Elementos que no se escriben: {{value}} ({{summary}}).',
+    onlyAlways:
+      'Nada que escribir. Confirma para guardar lo que se ignora siempre.',
+    nothing: 'Nada que escribir. Confirma para terminar esta sincronización.',
+    outdated:
+      'La vista previa se actualizó en otra pestaña. Revísala de nuevo.',
+  },
+  done: {
+    finished: 'Sincronización finalizada',
+    withErrors: 'Sincronización finalizada. Elementos con errores: {{value}}',
+    upToDate: 'Todo está al día',
+    onlyReminders: 'Nada que escribir. Avisos: {{value}}',
+    written: 'Se escribieron los cambios de «{{name}}».',
+    same: 'Este sistema coincide con «{{name}}».',
+    nothingWritten: 'No se escribió nada.',
+    savedAlways: 'No se escribió nada. Se guardó lo que se ignora siempre.',
+    errorsHint:
+      'No se escribieron. Resuélvelos según las notas y sincroniza de nuevo.',
+    ignoredHint:
+      'Ignorados esta vez. La próxima sincronización vuelve a preguntar.',
+    remindersHint:
+      'Esta sincronización no los ha cambiado. Comprueba si hay que desactivarlos, activarlos o eliminarlos.',
+    more: 'Más elementos en «Ver detalles»: {{value}}',
+  },
+  records: {
+    columns: {
+      time: 'Fecha',
+      source: 'Origen',
+      result: 'Estado',
+      outcome: 'Resultado',
+      actor: 'Realizada por',
+    },
+    moreOf: 'Acciones de la sincronización de {{time}}',
+    allSources: 'Todos los orígenes',
+    unknownSource: 'Origen desconocido',
+    allResults: 'Todos los estados',
+    deleted: 'Eliminado',
+    unchanged: 'Sin cambios',
+    nothingWritten: 'No se escribió nada',
+    incomplete: 'La escritura no terminó',
+    incompleteHint:
+      'Lo escrito se conserva y la próxima sincronización no lo crea dos veces.',
+    emptyTitle: 'Aún no hay sincronizaciones',
+    emptyDescription:
+      'Aquí aparecen las sincronizaciones que inicies desde «Orígenes».',
+    noMatch: 'No hay sincronizaciones que coincidan',
+    noMatchHint: 'Prueba con otro origen o estado.',
+  },
+  record: {
+    title: 'Detalles de la sincronización',
+    finished: 'Finalizada',
+    read: 'Leídos',
+    usersRead: 'Usuarios: {{value}}',
+    departmentsRead: 'Departamentos: {{value}}',
+    gone: 'Esta sincronización ya no existe.',
+    failed: 'No se pudo cargar la sincronización.',
+  },
+  item: {
+    name: 'Nombre',
+    outcome: 'Resultado',
+    expected: 'Resultado previsto',
+    notes: 'Notas',
+    users: 'Usuarios',
+    total: 'Total: {{count}}',
+    search: 'Buscar nombres, nombres de usuario o correos',
+    empty: 'Sin cambios',
+    noMatch: 'Sin coincidencias',
+    noMatchHint: 'Prueba con otra palabra clave u otro filtro.',
+  },
+  outcome: {
+    all: 'Todos los resultados',
+    create: 'Creado',
+    link: 'Vinculado',
+    update: 'Actualizado',
+    error: 'Error',
+    ignore: 'Ignorado',
+    reminder: 'Aviso',
+    count: '{{outcome}} {{value}}',
+    option: '{{outcome}} ({{value}})',
+    separator: ', ',
+  },
+  change: {
+    account: 'Vinculado a la cuenta «{{to}}»',
+    name: 'Nombre: {{from}} → {{to}}',
+    email: 'Correo: {{from}} → {{to}}',
+    none: 'vacío',
+    placeholder: 'provisional',
+  },
+  note: {
+    PERMISSION_SET_MISSING:
+      'El conjunto de permisos para cuentas nuevas no existe. Cámbialo en Autenticación.',
+    CHANGED_SINCE_REVIEW:
+      'Cambió después de la revisión. La próxima sincronización lo procesa de nuevo.',
+    WRITE_FAILED: 'Error al escribir. Sincroniza de nuevo.',
+    IGNORED_ONCE:
+      'Ignorado esta vez. La próxima sincronización vuelve a preguntar.',
+    IGNORED_ALWAYS: 'Ignorado siempre. Restáuralo en los ajustes del origen.',
+    CREATE_DISABLED:
+      '«Crear cuentas para usuarios nuevos» está desactivado en este origen',
+    SOURCE_DISABLED:
+      'Desactivado en el origen, pero aún puede iniciar sesión en este sistema',
+    SOURCE_MISSING: 'No está en el origen. Se conserva en este sistema.',
+    LOCAL_DISABLED: 'Desactivado en este sistema. No se actualiza.',
+    LOCAL_DELETED: 'Eliminado en este sistema. No se vuelve a crear.',
+    LINKED_AUTO: {
+      both: 'Vinculado automáticamente: mismo nombre de usuario y correo',
+      email: 'Vinculado automáticamente: mismo correo',
+      username: 'Vinculado automáticamente: mismo nombre de usuario',
+    },
+    LINKED_DISABLED:
+      'Esta cuenta está desactivada. Actívala para que pueda iniciar sesión y actualizar su perfil.',
+    PROFILE_KEPT: '«{{sourceName}}» sigue actualizando el nombre y el correo',
+    PROFILE_TAKEN: '«{{sourceName}}» actualiza ahora el nombre y el correo',
+    USERNAME_EMPTY: {
+      taken: 'Nombre de usuario vacío: ya está en uso',
+      shared: 'Nombre de usuario vacío: igual que el de otro usuario nuevo',
+      invalid: 'Nombre de usuario vacío: no cumple las reglas',
+    },
+    EMAIL_MISSING: 'El origen no tiene correo. Se usa uno provisional.',
+    EMAIL_TAKEN: 'El correo ya está en uso. Se usa uno provisional.',
+    EMAIL_SHARED:
+      'Mismo correo que «{{names}}» en el origen. Se usa uno provisional.',
+    EMAIL_KEPT: 'Otra cuenta usa el correo nuevo. Se conserva el actual.',
+  },
   errors: {
     failed: 'Algo salió mal. Inténtalo de nuevo.',
     denied: 'No tienes permiso para gestionar la sincronización de usuarios.',
     invalid: 'Algunos ajustes no son válidos. Revísalos e inténtalo de nuevo.',
+    tooLarge:
+      'La solicitud supera el tamaño que permite el servidor. Pide a un administrador que aumente el límite o reduce el alcance.',
   },
   actions: {
     close: 'Cerrar',

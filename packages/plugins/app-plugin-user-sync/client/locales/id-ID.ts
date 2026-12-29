@@ -3,6 +3,10 @@ import type { UserSyncClientLocale } from './en-US.js';
 const idID: UserSyncClientLocale = {
   title: 'Sinkronisasi pengguna',
   description: 'Sinkronkan pengguna dan departemen dari direktori eksternal.',
+  tabs: {
+    sources: 'Sumber',
+    records: 'Riwayat',
+  },
   permission: {
     title: 'Sinkronisasi pengguna',
     manage: 'Kelola sinkronisasi pengguna',
@@ -11,6 +15,10 @@ const idID: UserSyncClientLocale = {
   },
   sources: {
     add: 'Tambah sumber',
+    start: 'Mulai sinkronisasi',
+    writingElsewhere:
+      '"{{name}}" sedang ditulis. Anda dapat memulai setelah selesai.',
+    usersOff: 'Aktifkan "Sinkronkan pengguna" di pengaturan untuk memulai.',
     list: 'Sumber sinkronisasi',
     total: 'Total: {{count}}',
     columns: {
@@ -68,6 +76,8 @@ const idID: UserSyncClientLocale = {
     departmentPluginOff:
       'Plugin departemen tidak aktif. Anda dapat mematikan "Sinkronkan departemen" di pengaturan.',
     departmentPluginOffOnly: 'Plugin departemen tidak aktif',
+    identityChanged:
+      'Atribut ID eksternal telah diubah. Kembalikan, atau tambahkan sumber dengan metode masuk baru.',
   },
   form: {
     addTitle: 'Tambah sumber sinkronisasi',
@@ -114,6 +124,8 @@ const idID: UserSyncClientLocale = {
     createDepartmentNeedsParent: 'Pilih departemen induk terlebih dahulu.',
     departmentName: 'Nama departemen',
     save: 'Simpan',
+    saveOnly: 'Simpan saja',
+    saveAndStart: 'Simpan dan mulai sinkronisasi',
     saving: 'Menyimpan',
     saved: '"{{name}}" disimpan',
     added: '"{{name}}" ditambahkan',
@@ -151,10 +163,274 @@ const idID: UserSyncClientLocale = {
       'Hanya pengaturan dan tautan yang dihapus. Pengguna, departemen, dan riwayat tetap disimpan.',
     done: '"{{name}}" dihapus',
   },
+  ignored: {
+    title: 'Selalu diabaikan',
+    hint: 'Dilewati tanpa bertanya di setiap sinkronisasi sumber ini. Setelah dipulihkan, akan ditinjau lagi pada sinkronisasi berikutnya.',
+    setBy: 'Ditetapkan oleh',
+    by: '{{name}}, {{time}}',
+    restore: 'Pulihkan',
+    restoreOne: 'Pulihkan "{{name}}"',
+    restored: '"{{name}}" dipulihkan',
+  },
+  step: {
+    label: 'Langkah sinkronisasi',
+    of: 'Langkah {{step}} dari {{total}}',
+    completed: 'Selesai',
+    read: 'Baca data',
+    users: 'Tinjau pengguna',
+    usersNone: 'Tinjau pengguna (tidak ada)',
+    preview: 'Pratinjau perubahan',
+    done: 'Selesai',
+  },
+  sync: {
+    title: 'Sinkronisasi saat ini',
+    description:
+      'Sumber: {{name}} ({{type}}, {{scope}}). Tidak ada yang berubah sebelum Anda mengonfirmasi.',
+    descriptionConfirmed: 'Sumber: {{name}} ({{type}}, {{scope}}).',
+    blocked: 'Sinkronisasi tidak dapat dimulai',
+    reading: 'Membaca "{{name}}"',
+    readHint:
+      'Langkah berikutnya terbuka otomatis. Meninggalkan halaman ini membatalkan sinkronisasi.',
+    longRead: 'Datanya banyak. Biarkan halaman ini tetap terbuka.',
+    disconnected: 'Kemajuan tidak dapat dimuat. Mencoba lagi.',
+    readFailed: 'Tidak dapat membaca "{{name}}"',
+    readFailedHint: 'Tidak ada yang diubah.',
+    readStopped: 'Pembacaan berhenti. Mulai sinkronisasi lagi.',
+    openSettings: 'Buka pengaturan sumber',
+    backToList: 'Kembali ke Sinkronisasi pengguna',
+    partialRead:
+      'Beberapa item tidak dapat dibaca, sehingga pengguna yang hilang tidak diperiksa kali ini',
+    partialItems: 'Tidak terbaca: {{items}}',
+    partialItemsMore: 'Tidak terbaca: {{items}} dan lainnya',
+    next: 'Berikutnya',
+    back: 'Kembali',
+    confirm: 'Konfirmasi dan tulis',
+    confirmNoWrite: 'Konfirmasi',
+    submitting: 'Mengirim',
+    configBusy:
+      'Pengaturan lain sedang disimpan. Klik "Konfirmasi dan tulis" lagi.',
+    write: 'Tulis perubahan',
+    writeHint: 'Anda dapat meninggalkan halaman ini. Penulisan tetap berjalan.',
+    writing: 'Menulis perubahan dari "{{name}}"',
+    cancel: 'Batalkan sinkronisasi',
+    continue: 'Lanjutkan sinkronisasi',
+    cancelTitle: 'Batalkan sinkronisasi ini?',
+    cancelDescription:
+      'Tidak ada yang diubah. Pilihan Anda tidak akan disimpan.',
+    cancelled: 'Sinkronisasi dibatalkan. Tidak ada yang diubah.',
+    superseded:
+      '{{name}} memulai sinkronisasi baru, sehingga yang ini tidak berlaku lagi',
+    supersededUnknown: 'Sinkronisasi ini tidak berlaku lagi',
+    sourceChanged:
+      'Sumber berubah, sehingga sinkronisasi ini tidak berlaku lagi',
+    sourceDeleted:
+      'Sumber dihapus, sehingga sinkronisasi ini tidak berlaku lagi',
+    nothingChanged: 'Tidak ada yang diubah. Mulai sinkronisasi lagi.',
+    interruptedTitle: 'Penulisan dari "{{name}}" terputus',
+    interruptedDescription:
+      'Pengguna yang ditulis: {{value}}. Data ini dipertahankan dan tidak dibuat dua kali. Jika perlu, mulai sinkronisasi baru dari daftar sumber.',
+    toastFinished: 'Sinkronisasi "{{name}}" selesai',
+    toastErrors: 'Sinkronisasi "{{name}}" selesai dengan kesalahan',
+    viewDetails: 'Lihat detail',
+  },
+  review: {
+    description:
+      'Pengguna duplikat: {{value}}. Pilih tindakan untuk masing-masing; secara bawaan diabaikan kali ini.',
+    bulkHint:
+      '"Tautkan massal" hanya berlaku untuk akun dengan email yang sama.',
+    namesHint:
+      'Periksa pengguna dengan nama berbeda sebelum menautkan secara massal.',
+    source: 'Data sumber',
+    existing: 'Data yang ada',
+    reason: 'Alasan',
+    action: 'Tindakan',
+    noName: 'Tidak ada nama di sumber',
+    noNameReason:
+      'Sumber tidak memiliki nama untuk memastikan bahwa ini orang yang sama',
+    nameDiffers: 'Namanya berbeda. Pastikan ini orang yang sama.',
+    shared: 'Beberapa pengguna di sumber cocok dengan akun ini',
+    disabled: 'Dinonaktifkan',
+    match: {
+      username: 'Nama pengguna sama',
+      email: 'Email sama',
+      both: 'Nama pengguna dan email sama',
+      split: 'Nama pengguna dan email cocok dengan dua akun berbeda',
+    },
+    blocked: {
+      deleted: 'Akun yang dihapus tidak dapat ditautkan',
+      service: 'Akun layanan tidak dapat ditautkan',
+      unrestricted: 'Akun administrator sistem tidak dapat ditautkan',
+      linkedOther: 'Sudah ditautkan ke pengguna lain dari sumber ini',
+    },
+    filter: {
+      label: 'Filter duplikat',
+      all: 'Semua duplikat',
+      manual: 'Perlu dipilih manual',
+      chosen: 'Tindakan dipilih',
+    },
+    linkInBulk: 'Tautkan massal',
+    linkedInBulk: 'Pengguna yang akan ditautkan: {{value}}',
+    ignoreAll: 'Selalu abaikan semua',
+    ignoredAll: 'Pengguna yang akan selalu diabaikan: {{value}}',
+  },
+  action: {
+    of: 'Tindakan untuk "{{name}}"',
+    link: 'Tautkan ke akun yang ada',
+    linkBy: {
+      username: 'Tautkan berdasarkan nama pengguna',
+      email: 'Tautkan berdasarkan email',
+      both: 'Tautkan berdasarkan nama pengguna dan email',
+    },
+    linkTaken: 'Sudah dipilih untuk pengguna lain',
+    linkDisabled: 'Tetap nonaktif. Aktifkan agar dapat masuk dan diperbarui.',
+    linkKept: 'Nama dan email tetap diperbarui oleh "{{name}}"',
+    linkTakenOver: 'Nama dan email akan diperbarui oleh "{{name}}"',
+    create: 'Buat akun',
+    createWithoutUsername:
+      'Nama pengguna sudah dipakai, sehingga akun baru tidak memilikinya',
+    createWithoutEmail:
+      'Email sudah dipakai, sehingga akun baru mendapat email sementara yang tidak dapat menerima pesan',
+    createWithoutBoth:
+      'Nama pengguna dan email sudah dipakai. Nama pengguna dikosongkan dan email memakai alamat sementara.',
+    ignoreOnce: 'Abaikan kali ini',
+    ignoreOnceNote:
+      'Tidak ditulis sekarang. Sinkronisasi berikutnya akan bertanya lagi.',
+    ignoreAlways: 'Selalu abaikan',
+    ignoreAlwaysNote: 'Sinkronisasi berikutnya melewatinya tanpa bertanya',
+  },
+  preview: {
+    willWrite: 'Item yang akan ditulis: {{value}} ({{summary}}).',
+    willSkip: 'Item yang tidak ditulis: {{value}} ({{summary}}).',
+    onlyAlways:
+      'Tidak ada yang perlu ditulis. Konfirmasi untuk menyimpan yang selalu diabaikan.',
+    nothing:
+      'Tidak ada yang perlu ditulis. Konfirmasi untuk menyelesaikan sinkronisasi ini.',
+    outdated: 'Pratinjau diperbarui di tab lain. Tinjau kembali.',
+  },
+  done: {
+    finished: 'Sinkronisasi selesai',
+    withErrors: 'Sinkronisasi selesai. Item dengan kesalahan: {{value}}',
+    upToDate: 'Semuanya sudah terbaru',
+    onlyReminders: 'Tidak ada yang perlu ditulis. Pengingat: {{value}}',
+    written: 'Perubahan dari "{{name}}" telah ditulis.',
+    same: 'Sistem ini sesuai dengan "{{name}}".',
+    nothingWritten: 'Tidak ada yang ditulis.',
+    savedAlways:
+      'Tidak ada yang ditulis. Yang selalu diabaikan telah disimpan.',
+    errorsHint:
+      'Item ini tidak ditulis. Atasi sesuai catatan, lalu sinkronkan lagi.',
+    ignoredHint:
+      'Diabaikan kali ini. Sinkronisasi berikutnya akan bertanya lagi.',
+    remindersHint:
+      'Tidak diubah oleh sinkronisasi ini. Periksa apakah perlu dinonaktifkan, diaktifkan, atau dihapus.',
+    more: 'Item lainnya di "Lihat detail": {{value}}',
+  },
+  records: {
+    columns: {
+      time: 'Waktu',
+      source: 'Sumber',
+      result: 'Status',
+      outcome: 'Hasil',
+      actor: 'Dijalankan oleh',
+    },
+    moreOf: 'Tindakan untuk sinkronisasi pada {{time}}',
+    allSources: 'Semua sumber',
+    unknownSource: 'Sumber tidak dikenal',
+    allResults: 'Semua status',
+    deleted: 'Dihapus',
+    unchanged: 'Tidak ada perubahan',
+    nothingWritten: 'Tidak ada yang ditulis',
+    incomplete: 'Penulisan tidak selesai',
+    incompleteHint:
+      'Yang sudah ditulis dipertahankan, dan sinkronisasi berikutnya tidak membuatnya dua kali.',
+    emptyTitle: 'Belum ada sinkronisasi',
+    emptyDescription:
+      'Sinkronisasi yang dimulai dari "Sumber" tercantum di sini.',
+    noMatch: 'Tidak ada sinkronisasi yang cocok',
+    noMatchHint: 'Coba sumber atau status lain.',
+  },
+  record: {
+    title: 'Detail sinkronisasi',
+    finished: 'Selesai pada',
+    read: 'Dibaca',
+    usersRead: 'Pengguna: {{value}}',
+    departmentsRead: 'Departemen: {{value}}',
+    gone: 'Sinkronisasi ini sudah tidak ada.',
+    failed: 'Sinkronisasi tidak dapat dimuat.',
+  },
+  item: {
+    name: 'Nama',
+    outcome: 'Hasil',
+    expected: 'Hasil yang diharapkan',
+    notes: 'Catatan',
+    users: 'Pengguna',
+    total: 'Total: {{count}}',
+    search: 'Cari nama, nama pengguna, atau email',
+    empty: 'Tidak ada perubahan',
+    noMatch: 'Tidak ada yang cocok',
+    noMatchHint: 'Coba kata kunci atau filter lain.',
+  },
+  outcome: {
+    all: 'Semua hasil',
+    create: 'Dibuat',
+    link: 'Ditautkan',
+    update: 'Diperbarui',
+    error: 'Kesalahan',
+    ignore: 'Diabaikan',
+    reminder: 'Pengingat',
+    count: '{{outcome}} {{value}}',
+    option: '{{outcome}} ({{value}})',
+    separator: ', ',
+  },
+  change: {
+    account: 'Ditautkan ke akun "{{to}}"',
+    name: 'Nama: {{from}} → {{to}}',
+    email: 'Email: {{from}} → {{to}}',
+    none: 'kosong',
+    placeholder: 'sementara',
+  },
+  note: {
+    PERMISSION_SET_MISSING:
+      'Set izin untuk akun baru tidak ada. Ubah di Autentikasi.',
+    CHANGED_SINCE_REVIEW:
+      'Berubah setelah ditinjau. Sinkronisasi berikutnya akan memprosesnya lagi.',
+    WRITE_FAILED: 'Gagal menulis. Sinkronkan lagi.',
+    IGNORED_ONCE:
+      'Diabaikan kali ini. Sinkronisasi berikutnya akan bertanya lagi.',
+    IGNORED_ALWAYS: 'Selalu diabaikan. Pulihkan di pengaturan sumber.',
+    CREATE_DISABLED:
+      '"Buat akun untuk pengguna baru" nonaktif untuk sumber ini',
+    SOURCE_DISABLED:
+      'Dinonaktifkan di sumber, tetapi masih dapat masuk ke sistem ini',
+    SOURCE_MISSING: 'Tidak ditemukan di sumber. Dipertahankan di sistem ini.',
+    LOCAL_DISABLED: 'Dinonaktifkan di sistem ini. Tidak diperbarui.',
+    LOCAL_DELETED: 'Dihapus di sistem ini. Tidak dibuat lagi.',
+    LINKED_AUTO: {
+      both: 'Ditautkan otomatis: nama pengguna dan email sama',
+      email: 'Ditautkan otomatis: email sama',
+      username: 'Ditautkan otomatis: nama pengguna sama',
+    },
+    LINKED_DISABLED:
+      'Akun ini nonaktif. Aktifkan agar dapat masuk dan profilnya diperbarui.',
+    PROFILE_KEPT: 'Nama dan email tetap diperbarui oleh "{{sourceName}}"',
+    PROFILE_TAKEN: 'Nama dan email kini diperbarui oleh "{{sourceName}}"',
+    USERNAME_EMPTY: {
+      taken: 'Nama pengguna dikosongkan: sudah dipakai',
+      shared: 'Nama pengguna dikosongkan: sama dengan pengguna baru lain',
+      invalid: 'Nama pengguna dikosongkan: tidak memenuhi aturan',
+    },
+    EMAIL_MISSING: 'Sumber tidak memiliki email. Email sementara digunakan.',
+    EMAIL_TAKEN: 'Email sudah dipakai. Email sementara digunakan.',
+    EMAIL_SHARED:
+      'Email sama dengan "{{names}}" di sumber. Email sementara digunakan.',
+    EMAIL_KEPT: 'Email baru dipakai akun lain. Email saat ini dipertahankan.',
+  },
   errors: {
     failed: 'Terjadi kesalahan. Coba lagi.',
     denied: 'Anda tidak memiliki izin untuk mengelola sinkronisasi pengguna.',
     invalid: 'Beberapa pengaturan tidak valid. Periksa dan coba lagi.',
+    tooLarge:
+      'Permintaan melebihi ukuran yang diizinkan server. Minta administrator menaikkan batasnya, atau persempit cakupan sinkronisasi.',
   },
   actions: {
     close: 'Tutup',

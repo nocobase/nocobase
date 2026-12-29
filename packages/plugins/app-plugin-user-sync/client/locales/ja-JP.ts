@@ -3,6 +3,10 @@ import type { UserSyncClientLocale } from './en-US.js';
 const jaJP: UserSyncClientLocale = {
   title: 'ユーザー同期',
   description: '外部ディレクトリからユーザーと部署を同期します。',
+  tabs: {
+    sources: '同期元',
+    records: '履歴',
+  },
   permission: {
     title: 'ユーザー同期',
     manage: 'ユーザー同期の管理',
@@ -11,6 +15,10 @@ const jaJP: UserSyncClientLocale = {
   },
   sources: {
     add: '同期元を追加',
+    start: '同期を開始',
+    writingElsewhere: '「{{name}}」を書き込み中です。完了後に開始できます。',
+    usersOff:
+      '同期を開始するには、設定で「ユーザーを同期」をオンにしてください。',
     list: '同期元',
     total: '合計 {{count}} 件',
     columns: {
@@ -66,6 +74,8 @@ const jaJP: UserSyncClientLocale = {
     departmentPluginOff:
       '部署プラグインが有効ではありません。設定で「部署を同期」をオフにできます。',
     departmentPluginOffOnly: '部署プラグインが有効ではありません',
+    identityChanged:
+      '外部 ID 属性が変更されました。元に戻すか、新しい認証方法で同期元を追加してください。',
   },
   form: {
     addTitle: '同期元を追加',
@@ -111,6 +121,8 @@ const jaJP: UserSyncClientLocale = {
     createDepartmentNeedsParent: '先に上位部署を選択してください。',
     departmentName: '部署名',
     save: '保存',
+    saveOnly: '保存のみ',
+    saveAndStart: '保存して同期を開始',
     saving: '保存中',
     saved: '「{{name}}」を保存しました',
     added: '「{{name}}」を追加しました',
@@ -147,10 +159,270 @@ const jaJP: UserSyncClientLocale = {
       '削除されるのは設定と紐付けだけです。同期済みのユーザー、部署、履歴は残ります。',
     done: '「{{name}}」を削除しました',
   },
+  ignored: {
+    title: '常に無視',
+    hint: 'この同期元の同期では、確認せずに毎回スキップします。解除すると、次回の同期で再び確認します。',
+    setBy: '設定者',
+    by: '{{name}}、{{time}}',
+    restore: '解除',
+    restoreOne: '「{{name}}」の無視を解除',
+    restored: '「{{name}}」の無視を解除しました',
+  },
+  step: {
+    label: '同期の手順',
+    of: 'ステップ {{step}} / {{total}}',
+    completed: '完了済み',
+    read: 'データの読み取り',
+    users: 'ユーザーの確認',
+    usersNone: 'ユーザーの確認（対象なし）',
+    preview: '変更のプレビュー',
+    done: '完了',
+  },
+  sync: {
+    title: '今回の同期',
+    description:
+      '同期元：{{name}}（{{type}}、{{scope}}）。確定するまで何も変更されません。',
+    descriptionConfirmed: '同期元：{{name}}（{{type}}、{{scope}}）。',
+    blocked: '同期を開始できません',
+    reading: '「{{name}}」を読み取り中',
+    readHint:
+      '読み取りが終わると自動で次に進みます。このページを離れると同期はキャンセルされます。',
+    longRead:
+      'データが多いため時間がかかっています。このページを開いたままにしてください。',
+    disconnected: '進行状況を取得できませんでした。再試行しています。',
+    readFailed: '「{{name}}」を読み取れませんでした',
+    readFailedHint: '何も変更されていません。',
+    readStopped: '読み取りが停止しました。同期をやり直してください。',
+    openSettings: '同期元の設定を開く',
+    backToList: 'ユーザー同期に戻る',
+    partialRead:
+      '読み取れない項目があったため、今回は「同期元に見つからない」ユーザーを確認しません',
+    partialItems: '未読み取り：{{items}}',
+    partialItemsMore: '未読み取り：{{items}} など',
+    next: '次へ',
+    back: '戻る',
+    confirm: '確定して書き込む',
+    confirmNoWrite: '確定',
+    submitting: '送信中',
+    configBusy:
+      'ほかの設定を保存中です。もう一度「確定して書き込む」を押してください。',
+    write: '変更の書き込み',
+    writeHint: 'このページを離れても書き込みは続きます。',
+    writing: '「{{name}}」の変更を書き込み中',
+    cancel: '同期をキャンセル',
+    continue: '同期を続ける',
+    cancelTitle: 'この同期をキャンセルしますか？',
+    cancelDescription: '何も変更されていません。選択した内容は保存されません。',
+    cancelled: '同期をキャンセルしました。何も変更されていません。',
+    superseded:
+      '{{name}} が新しい同期を開始したため、この同期は無効になりました',
+    supersededUnknown: 'この同期は無効になりました',
+    sourceChanged: '同期元が変更されたため、この同期は無効になりました',
+    sourceDeleted: '同期元が削除されたため、この同期は無効になりました',
+    nothingChanged: '何も変更されていません。同期をやり直してください。',
+    interruptedTitle: '「{{name}}」の書き込みが中断されました',
+    interruptedDescription:
+      '書き込み済みのユーザー：{{value}}。これらは保持され、重複して作成されません。必要に応じて、同期元の一覧からもう一度同期してください。',
+    toastFinished: '「{{name}}」の同期が完了しました',
+    toastErrors: '「{{name}}」の同期が完了しました（エラーあり）',
+    viewDetails: '詳細を見る',
+  },
+  review: {
+    description:
+      '重複ユーザー：{{value}}。それぞれの処理を選択してください。既定では今回は無視します。',
+    bulkHint:
+      '「一括で紐付け」はメールアドレスが同じアカウントだけに適用されます。',
+    namesHint: '氏名が異なるユーザーは、一括で紐付ける前に確認してください。',
+    source: '同期元のデータ',
+    existing: '既存のデータ',
+    reason: '理由',
+    action: '処理',
+    noName: '同期元に氏名がありません',
+    noNameReason: '同期元に氏名がないため、同じ人か確認できません',
+    nameDiffers: '氏名が異なります。同じ人か確認してください。',
+    shared: '同期元の複数のユーザーがこのアカウントに一致します',
+    disabled: '無効',
+    match: {
+      username: 'ユーザー名が同じ',
+      email: 'メールアドレスが同じ',
+      both: 'ユーザー名とメールアドレスが同じ',
+      split: 'ユーザー名とメールアドレスが別々のアカウントに一致',
+    },
+    blocked: {
+      deleted: '削除済みのアカウントは紐付けできません',
+      service: 'サービスアカウントは紐付けできません',
+      unrestricted: 'システム管理者のアカウントは紐付けできません',
+      linkedOther: 'この同期元の別のユーザーに紐付け済みです',
+    },
+    filter: {
+      label: '重複を絞り込む',
+      all: 'すべての重複',
+      manual: '個別の選択が必要',
+      chosen: '処理を選択済み',
+    },
+    linkInBulk: '一括で紐付け',
+    linkedInBulk: '紐付けに設定したユーザー：{{value}}',
+    ignoreAll: 'すべて常に無視',
+    ignoredAll: '常に無視に設定したユーザー：{{value}}',
+  },
+  action: {
+    of: '「{{name}}」の処理',
+    link: '既存のアカウントに紐付け',
+    linkBy: {
+      username: 'ユーザー名で紐付け',
+      email: 'メールアドレスで紐付け',
+      both: 'ユーザー名とメールアドレスで紐付け',
+    },
+    linkTaken: '別のユーザーで選択済み',
+    linkDisabled: '無効のままです。サインインと更新には有効化が必要です。',
+    linkKept: '氏名とメールアドレスは引き続き「{{name}}」が更新します',
+    linkTakenOver: '氏名とメールアドレスは「{{name}}」が更新するようになります',
+    create: 'アカウントを作成',
+    createWithoutUsername:
+      'ユーザー名は使用済みのため、新しいアカウントでは空になります',
+    createWithoutEmail:
+      'メールアドレスは使用済みのため、受信できない仮のアドレスになります',
+    createWithoutBoth:
+      'ユーザー名とメールアドレスは使用済みです。ユーザー名は空、メールアドレスは仮のアドレスになります。',
+    ignoreOnce: '今回は無視',
+    ignoreOnceNote: '今回は書き込みません。次回の同期で再び確認します。',
+    ignoreAlways: '常に無視',
+    ignoreAlwaysNote: '以後の同期では確認せずにスキップします',
+  },
+  preview: {
+    willWrite: '書き込む項目：{{value}}（{{summary}}）。',
+    willSkip: '書き込まない項目：{{value}}（{{summary}}）。',
+    onlyAlways:
+      '書き込む内容はありません。確定すると「常に無視」の設定を保存します。',
+    nothing: '書き込む内容はありません。確定するとこの同期を終了します。',
+    outdated:
+      'プレビューが別のタブで更新されました。もう一度確認してください。',
+  },
+  done: {
+    finished: '同期が完了しました',
+    withErrors: '同期が完了しました。エラーの項目：{{value}}',
+    upToDate: '最新の状態です',
+    onlyReminders: '書き込む内容はありません。注意：{{value}}',
+    written: '「{{name}}」の変更を書き込みました。',
+    same: 'このシステムは「{{name}}」と一致しています。',
+    nothingWritten: '何も書き込まれませんでした。',
+    savedAlways:
+      '何も書き込まれませんでした。「常に無視」の設定は保存しました。',
+    errorsHint:
+      '次の項目は書き込まれませんでした。説明に従って対処し、もう一度同期してください。',
+    ignoredHint: '今回は無視しました。次回の同期で再び確認します。',
+    remindersHint:
+      '今回の同期では変更していません。無効化、有効化、削除が必要か確認してください。',
+    more: '「詳細を見る」に表示されるほかの項目：{{value}}',
+  },
+  records: {
+    columns: {
+      time: '日時',
+      source: '同期元',
+      result: '結果',
+      outcome: '処理内容',
+      actor: '実行者',
+    },
+    moreOf: '{{time}} の同期の操作',
+    allSources: 'すべての同期元',
+    unknownSource: '不明な同期元',
+    allResults: 'すべての結果',
+    deleted: '削除済み',
+    unchanged: '変更なし',
+    nothingWritten: '何も書き込まれませんでした',
+    incomplete: '書き込みが完了しませんでした',
+    incompleteHint:
+      '書き込み済みの内容は保持され、次回の同期で重複して作成されません。',
+    emptyTitle: '同期の履歴はまだありません',
+    emptyDescription: '「同期元」から開始した同期がここに表示されます。',
+    noMatch: '一致する同期はありません',
+    noMatchHint: '別の同期元または結果を試してください。',
+  },
+  record: {
+    title: '同期の詳細',
+    finished: '完了日時',
+    read: '読み取り数',
+    usersRead: 'ユーザー：{{value}}',
+    departmentsRead: '部署：{{value}}',
+    gone: 'この同期はもう存在しません。',
+    failed: '同期を読み込めませんでした。',
+  },
+  item: {
+    name: '名前',
+    outcome: '処理内容',
+    expected: '予定の処理',
+    notes: '備考',
+    users: 'ユーザー',
+    total: '合計：{{count}}',
+    search: '氏名、ユーザー名、メールアドレスを検索',
+    empty: '変更なし',
+    noMatch: '一致する項目はありません',
+    noMatchHint: '別のキーワードまたは条件を試してください。',
+  },
+  outcome: {
+    all: 'すべての処理内容',
+    create: '作成',
+    link: '紐付け',
+    update: '更新',
+    error: 'エラー',
+    ignore: '無視',
+    reminder: '注意',
+    count: '{{outcome}} {{value}}',
+    option: '{{outcome}}（{{value}}）',
+    separator: '、',
+  },
+  change: {
+    account: 'アカウント「{{to}}」に紐付け',
+    name: '氏名：{{from}} → {{to}}',
+    email: 'メールアドレス：{{from}} → {{to}}',
+    none: '空',
+    placeholder: '仮のアドレス',
+  },
+  note: {
+    PERMISSION_SET_MISSING:
+      '新しいアカウントの権限セットが存在しません。「認証」で変更してください。',
+    CHANGED_SINCE_REVIEW:
+      '確認後に変更されました。次回の同期で改めて処理します。',
+    WRITE_FAILED: '書き込みに失敗しました。もう一度同期してください。',
+    IGNORED_ONCE: '今回は無視しました。次回の同期で再び確認します。',
+    IGNORED_ALWAYS: '常に無視します。同期元の設定で解除できます。',
+    CREATE_DISABLED:
+      'この同期元では「新しいユーザーのアカウントを作成」がオフです',
+    SOURCE_DISABLED:
+      '同期元では無効ですが、このシステムには引き続きサインインできます',
+    SOURCE_MISSING: '同期元に見つかりません。このシステムには残っています。',
+    LOCAL_DISABLED: 'このシステムで無効のため、更新しません。',
+    LOCAL_DELETED: 'このシステムで削除済みのため、再作成しません。',
+    LINKED_AUTO: {
+      both: 'ユーザー名とメールアドレスが同じため自動で紐付け',
+      email: 'メールアドレスが同じため自動で紐付け',
+      username: 'ユーザー名が同じため自動で紐付け',
+    },
+    LINKED_DISABLED:
+      'このアカウントは無効です。サインインとプロフィールの更新には有効化が必要です。',
+    PROFILE_KEPT:
+      '氏名とメールアドレスは引き続き「{{sourceName}}」が更新します',
+    PROFILE_TAKEN:
+      '氏名とメールアドレスは「{{sourceName}}」が更新するようになりました',
+    USERNAME_EMPTY: {
+      taken: 'ユーザー名は空です：使用済み',
+      shared: 'ユーザー名は空です：別の新しいユーザーと同じ',
+      invalid: 'ユーザー名は空です：規則に合いません',
+    },
+    EMAIL_MISSING:
+      '同期元にメールアドレスがないため、仮のアドレスを使用します。',
+    EMAIL_TAKEN: 'メールアドレスは使用済みのため、仮のアドレスを使用します。',
+    EMAIL_SHARED:
+      '同期元の「{{names}}」とメールアドレスが同じため、仮のアドレスを使用します。',
+    EMAIL_KEPT:
+      '新しいメールアドレスは別のアカウントで使用中のため、現在のものを維持します。',
+  },
   errors: {
     failed: '処理に失敗しました。もう一度お試しください。',
     denied: 'ユーザー同期を管理する権限がありません。',
     invalid: '無効な設定があります。確認してもう一度お試しください。',
+    tooLarge:
+      '送信内容がサーバーの上限を超えています。管理者に上限の引き上げを依頼するか、同期範囲を狭めてください。',
   },
   actions: {
     close: '閉じる',
