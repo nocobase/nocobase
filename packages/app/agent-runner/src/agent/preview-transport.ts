@@ -11,15 +11,17 @@ export class PreviewTransport {
   private readonly client: ApiClient;
   private readonly runId: string;
   private readonly onResponse?: (body: unknown) => void;
+  private readonly signal?: () => AbortSignal;
   constructor(
     client: ApiClient,
     runId: string,
     onResponse?: (body: unknown) => void,
-    private readonly signal?: () => AbortSignal,
+    signal?: () => AbortSignal,
   ) {
     this.client = client;
     this.runId = runId;
     this.onResponse = onResponse;
+    this.signal = signal;
   }
   send(event: SpoolEvent): void {
     if (this.failed || this.queued >= 64) {
