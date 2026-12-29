@@ -13,6 +13,56 @@ const enUS = {
       activeDirectory: 'name, name@domain or DOMAIN\\name',
       openldap: 'user ID (uid)',
     },
+    password: 'Password',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    submit: 'Sign in',
+    usernameRequired: 'Enter your user name.',
+    passwordRequired: 'Enter your password.',
+  },
+  authenticator: {
+    connection: 'Connection',
+    attributes: 'Attributes',
+    users: 'People who sign in',
+    required: 'This field is required.',
+    choose: 'Choose…',
+    locked: 'Set by the deployment, so it cannot be changed here.',
+    server: 'Server {{index}}',
+    serversHint:
+      'ldaps://, or ldap:// upgraded with StartTLS. The servers are tried in order.',
+    serverInvalid:
+      'Enter an ldaps:// or ldap:// address with a host and an optional port.',
+    addServer: 'Add server',
+    removeServer: 'Remove server {{index}}',
+    bindDnHint:
+      'The account that searches for people. Without one, the directory is searched anonymously.',
+    keepPassword: 'Leave empty to keep the saved password',
+    passwordRequired: 'Enter the password of the service account.',
+    caHint:
+      'PEM text of the certificates to trust. When empty, the certificates of the system are used.',
+    externalIdHint:
+      'Recognizes each person in the directory. After a change, linked accounts may no longer sign in and sync sources that have written data can no longer sync.',
+    filterHint:
+      '{{placeholder}} stands for what was typed. When empty, the filter of the directory type is used.',
+    autoCreateHint:
+      'When off, only people whose account is already linked, or is linked by the settings below, can sign in.',
+    linkBy: {
+      username: 'Link an existing account with the same username',
+      email: 'Link an existing account with the same email',
+    },
+    linkWarning:
+      'If a username or email is reassigned, its new owner signs in to the existing account.',
+    syncEmailHint: 'Also replaces the address used to recover the account.',
+    setsNone: 'None',
+    setsSearch: 'Search permission sets',
+    setsEmpty: 'No permission sets found.',
+    setsUnavailable: 'You need permission to view roles to change this.',
+    setMissing: '{{name}} (does not exist)',
+    legacyTitle: 'Uses the accounts of the existing LDAP sign-in',
+    legacyDescription:
+      'The application already signs people in with LDAP under the name {{name}}. An authenticator with the same name signs in to the accounts linked there.',
+    legacyConfirm: 'Use these accounts',
+    legacyRequired: 'Confirm this, or choose another name.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Directory sign-in is not enabled.',

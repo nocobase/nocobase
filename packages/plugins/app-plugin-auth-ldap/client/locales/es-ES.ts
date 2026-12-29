@@ -14,6 +14,57 @@ const esES: AuthLdapResource = {
       activeDirectory: 'nombre, nombre@dominio o DOMINIO\\nombre',
       openldap: 'ID de usuario (uid)',
     },
+    password: 'Contraseña',
+    showPassword: 'Mostrar la contraseña',
+    hidePassword: 'Ocultar la contraseña',
+    submit: 'Iniciar sesión',
+    usernameRequired: 'Introduzca su nombre de usuario.',
+    passwordRequired: 'Introduzca su contraseña.',
+  },
+  authenticator: {
+    connection: 'Conexión',
+    attributes: 'Atributos',
+    users: 'Personas que inician sesión',
+    required: 'Este campo es obligatorio.',
+    choose: 'Elegir…',
+    locked: 'Lo define el despliegue y no se puede cambiar aquí.',
+    server: 'Servidor {{index}}',
+    serversHint:
+      'ldaps://, o ldap:// cifrado con StartTLS. Los servidores se prueban en orden.',
+    serverInvalid:
+      'Introduzca una dirección ldaps:// o ldap:// formada por un host y un puerto opcional.',
+    addServer: 'Añadir servidor',
+    removeServer: 'Quitar el servidor {{index}}',
+    bindDnHint:
+      'La cuenta que busca a las personas. Sin ella, la búsqueda es anónima.',
+    keepPassword: 'Déjelo vacío para conservar la contraseña guardada',
+    passwordRequired: 'Introduzca la contraseña de la cuenta de servicio.',
+    caHint:
+      'Texto PEM de los certificados de confianza. Si está vacío, se usan los certificados del sistema.',
+    externalIdHint:
+      'Reconoce a cada persona del directorio. Tras un cambio, es posible que las cuentas vinculadas no puedan iniciar sesión, y los orígenes de sincronización que ya hayan escrito datos no podrán volver a sincronizar.',
+    filterHint:
+      '{{placeholder}} representa lo que se ha escrito. Si está vacío, se usa el filtro del tipo de directorio.',
+    autoCreateHint:
+      'Si está desactivado, solo pueden iniciar sesión las personas cuya cuenta ya está vinculada o se vincula con los ajustes de abajo.',
+    linkBy: {
+      username: 'Vincular una cuenta existente con el mismo nombre de usuario',
+      email: 'Vincular una cuenta existente con el mismo correo electrónico',
+    },
+    linkWarning:
+      'Si un nombre de usuario o un correo se reasigna, su nuevo titular inicia sesión en la cuenta existente.',
+    syncEmailHint:
+      'También sustituye la dirección usada para recuperar la cuenta.',
+    setsNone: 'Ninguno',
+    setsSearch: 'Buscar conjuntos de permisos',
+    setsEmpty: 'No se encontraron conjuntos de permisos.',
+    setsUnavailable: 'Para cambiarlo necesita permiso para ver los roles.',
+    setMissing: '{{name}} (no existe)',
+    legacyTitle: 'Usa las cuentas del inicio de sesión LDAP existente',
+    legacyDescription:
+      'La aplicación ya inicia sesión con LDAP con el nombre {{name}}. Un método con el mismo nombre inicia sesión en las cuentas vinculadas allí.',
+    legacyConfirm: 'Usar estas cuentas',
+    legacyRequired: 'Confírmelo o elija otro nombre.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

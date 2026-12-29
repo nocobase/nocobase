@@ -14,6 +14,56 @@ const viVN: AuthLdapResource = {
       activeDirectory: 'tên, tên@miền hoặc MIỀN\\tên',
       openldap: 'ID người dùng (uid)',
     },
+    password: 'Mật khẩu',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
+    submit: 'Đăng nhập',
+    usernameRequired: 'Nhập tên người dùng của bạn.',
+    passwordRequired: 'Nhập mật khẩu của bạn.',
+  },
+  authenticator: {
+    connection: 'Kết nối',
+    attributes: 'Thuộc tính',
+    users: 'Người đăng nhập',
+    required: 'Trường này là bắt buộc.',
+    choose: 'Chọn…',
+    locked: 'Do bản triển khai thiết lập nên không thể thay đổi tại đây.',
+    server: 'Máy chủ {{index}}',
+    serversHint:
+      'ldaps://, hoặc ldap:// được mã hóa bằng StartTLS. Các máy chủ được thử theo thứ tự.',
+    serverInvalid:
+      'Nhập địa chỉ ldaps:// hoặc ldap:// gồm máy chủ và cổng tùy chọn.',
+    addServer: 'Thêm máy chủ',
+    removeServer: 'Xóa máy chủ {{index}}',
+    bindDnHint:
+      'Tài khoản dùng để tìm người dùng. Nếu không có, việc tìm kiếm là ẩn danh.',
+    keepPassword: 'Để trống để giữ mật khẩu đã lưu',
+    passwordRequired: 'Nhập mật khẩu của tài khoản dịch vụ.',
+    caHint:
+      'Nội dung PEM của các chứng chỉ cần tin cậy. Nếu để trống, chứng chỉ của hệ thống được dùng.',
+    externalIdHint:
+      'Nhận diện từng người trong thư mục. Sau khi thay đổi, các tài khoản đã liên kết có thể không đăng nhập được nữa và các nguồn đồng bộ đã ghi dữ liệu không thể đồng bộ nữa.',
+    filterHint:
+      '{{placeholder}} đại diện cho nội dung đã nhập. Nếu để trống, bộ lọc của loại thư mục được dùng.',
+    autoCreateHint:
+      'Khi tắt, chỉ những người có tài khoản đã liên kết, hoặc được liên kết theo các thiết lập bên dưới, mới đăng nhập được.',
+    linkBy: {
+      username: 'Liên kết tài khoản hiện có trùng tên người dùng',
+      email: 'Liên kết tài khoản hiện có trùng email',
+    },
+    linkWarning:
+      'Nếu tên người dùng hoặc email được cấp lại cho người khác, người đó sẽ đăng nhập vào tài khoản hiện có.',
+    syncEmailHint: 'Đồng thời thay thế địa chỉ dùng để khôi phục tài khoản.',
+    setsNone: 'Không có',
+    setsSearch: 'Tìm bộ quyền',
+    setsEmpty: 'Không tìm thấy bộ quyền nào.',
+    setsUnavailable: 'Để thay đổi, bạn cần có quyền xem vai trò.',
+    setMissing: '{{name}} (không tồn tại)',
+    legacyTitle: 'Dùng các tài khoản của cách đăng nhập LDAP hiện có',
+    legacyDescription:
+      'Ứng dụng đã đăng nhập bằng LDAP với tên {{name}}. Phương thức trùng tên sẽ đăng nhập vào các tài khoản đã liên kết ở đó.',
+    legacyConfirm: 'Dùng các tài khoản này',
+    legacyRequired: 'Hãy xác nhận, hoặc chọn tên khác.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',

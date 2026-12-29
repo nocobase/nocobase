@@ -13,8 +13,8 @@ import { AUTH_LDAP_NAMESPACE } from './namespace.js';
 /** The connection-test permission, declared once with the server's (`shared/access.ts`). */
 export { LDAP_CONNECTION_TEST_PERMISSION } from '../shared/access.js';
 
-/** Loads `GET /api/authLdap/settings`, with a `refetch` for a retry. */
-export function useLdapSettings(): {
+/** Loads `GET /api/authLdap/settings`, with a `refetch` for a retry; `enabled: false` loads nothing. */
+export function useLdapSettings(enabled = true): {
   readonly data?: LdapSettingsView;
   readonly error?: unknown;
   readonly isPending: boolean;
@@ -28,6 +28,7 @@ export function useLdapSettings(): {
     readonly isPending: boolean;
   }>({ isPending: true });
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     api
       .request<{ readonly data: LdapSettingsView }>({
@@ -44,7 +45,7 @@ export function useLdapSettings(): {
     return () => {
       active = false;
     };
-  }, [api, attempt]);
+  }, [api, attempt, enabled]);
   const refetch = useCallback(() => setAttempt((value) => value + 1), []);
   return { ...state, refetch };
 }

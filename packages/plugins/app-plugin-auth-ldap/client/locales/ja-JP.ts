@@ -14,6 +14,56 @@ const jaJP: AuthLdapResource = {
         'ユーザー名、ユーザー名@ドメイン、またはドメイン\\ユーザー名',
       openldap: 'ユーザー ID（uid）',
     },
+    password: 'パスワード',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
+    submit: 'サインイン',
+    usernameRequired: 'ユーザー名を入力してください。',
+    passwordRequired: 'パスワードを入力してください。',
+  },
+  authenticator: {
+    connection: '接続',
+    attributes: '属性',
+    users: 'サインインするユーザー',
+    required: 'この項目は必須です。',
+    choose: '選択…',
+    locked: 'デプロイで設定されているため、ここでは変更できません。',
+    server: 'サーバー {{index}}',
+    serversHint:
+      'ldaps://、または StartTLS で暗号化される ldap://。上から順に試します。',
+    serverInvalid:
+      'ホストと任意のポートだけを含む ldaps:// または ldap:// のアドレスを入力してください。',
+    addServer: 'サーバーを追加',
+    removeServer: 'サーバー {{index}} を削除',
+    bindDnHint:
+      'ユーザーの検索に使うアカウントです。空のときは匿名で検索します。',
+    keepPassword: '空のままにすると保存済みのパスワードを使います',
+    passwordRequired: 'サービスアカウントのパスワードを入力してください。',
+    caHint:
+      '信頼する証明書の PEM テキスト。空のときはシステムの証明書を使います。',
+    externalIdHint:
+      'ディレクトリ内の各ユーザーを識別します。変更すると、連携済みのアカウントでサインインできなくなる可能性があり、すでにデータを書き込んだ同期ソースは同期できなくなります。',
+    filterHint:
+      '{{placeholder}} は入力されたユーザー名を表します。空のときはディレクトリの種類の既定のフィルターを使います。',
+    autoCreateHint:
+      'オフにすると、連携済み、または下の設定で連携できるアカウントを持つ人だけがサインインできます。',
+    linkBy: {
+      username: 'ユーザー名が同じ既存のアカウントと連携',
+      email: 'メールアドレスが同じ既存のアカウントと連携',
+    },
+    linkWarning:
+      'ユーザー名やメールアドレスが別の人に割り当てられると、その人は既存のアカウントにサインインします。',
+    syncEmailHint: 'アカウントの復旧に使うメールアドレスも置き換わります。',
+    setsNone: 'なし',
+    setsSearch: '権限セットを検索',
+    setsEmpty: '権限セットが見つかりません。',
+    setsUnavailable: '変更するにはロールを表示する権限が必要です。',
+    setMissing: '{{name}}（存在しません）',
+    legacyTitle: '既存の LDAP サインインのアカウントを引き継ぎます',
+    legacyDescription:
+      'アプリケーションではすでに {{name}} という名前の LDAP でサインインしています。同じ名前の認証方法は、そこで連携されたアカウントにサインインします。',
+    legacyConfirm: 'これらのアカウントを使用する',
+    legacyRequired: '確認するか、別の名前を選んでください。',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

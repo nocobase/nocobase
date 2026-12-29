@@ -79,7 +79,7 @@ function userOutput(
 }
 
 /** What signing in reads from and does with the request of a Better Auth endpoint. */
-type SignInContext = Parameters<typeof setSessionCookie>[0] & {
+type SignInContext = Omit<Parameters<typeof setSessionCookie>[0], 'body'> & {
   readonly body: z.infer<typeof bodySchema>;
 };
 

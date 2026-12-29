@@ -14,6 +14,58 @@ const frFR: AuthLdapResource = {
       activeDirectory: 'nom, nom@domaine ou DOMAINE\\nom',
       openldap: 'identifiant (uid)',
     },
+    password: 'Mot de passe',
+    showPassword: 'Afficher le mot de passe',
+    hidePassword: 'Masquer le mot de passe',
+    submit: 'Se connecter',
+    usernameRequired: 'Saisissez votre nom d’utilisateur.',
+    passwordRequired: 'Saisissez votre mot de passe.',
+  },
+  authenticator: {
+    connection: 'Connexion',
+    attributes: 'Attributs',
+    users: 'Personnes qui se connectent',
+    required: 'Ce champ est obligatoire.',
+    choose: 'Choisir…',
+    locked: 'Défini par le déploiement, non modifiable ici.',
+    server: 'Serveur {{index}}',
+    serversHint:
+      'ldaps://, ou ldap:// chiffré avec StartTLS. Les serveurs sont essayés dans l’ordre.',
+    serverInvalid:
+      'Saisissez une adresse ldaps:// ou ldap:// composée d’un hôte et d’un port facultatif.',
+    addServer: 'Ajouter un serveur',
+    removeServer: 'Retirer le serveur {{index}}',
+    bindDnHint:
+      'Le compte qui recherche les personnes. Sans compte, la recherche est anonyme.',
+    keepPassword: 'Laisser vide pour conserver le mot de passe enregistré',
+    passwordRequired: 'Saisissez le mot de passe du compte de service.',
+    caHint:
+      'Texte PEM des certificats de confiance. Si ce champ est vide, les certificats du système sont utilisés.',
+    externalIdHint:
+      'Identifie chaque personne dans l’annuaire. Après un changement, les comptes liés risquent de ne plus pouvoir se connecter et les sources de synchronisation qui ont déjà écrit des données ne pourront plus se synchroniser.',
+    filterHint:
+      '{{placeholder}} représente ce qui a été saisi. Si ce champ est vide, le filtre du type d’annuaire est utilisé.',
+    autoCreateHint:
+      'Si cette option est désactivée, seules les personnes dont le compte est déjà lié, ou l’est par les réglages ci-dessous, peuvent se connecter.',
+    linkBy: {
+      username: 'Lier un compte existant ayant le même nom d’utilisateur',
+      email: 'Lier un compte existant ayant la même adresse e-mail',
+    },
+    linkWarning:
+      'Si un nom d’utilisateur ou une adresse e-mail est réattribué, son nouveau titulaire se connecte au compte existant.',
+    syncEmailHint:
+      'Remplace aussi l’adresse utilisée pour récupérer le compte.',
+    setsNone: 'Aucun',
+    setsSearch: 'Rechercher des ensembles d’autorisations',
+    setsEmpty: 'Aucun ensemble d’autorisations trouvé.',
+    setsUnavailable:
+      'Pour modifier ce champ, vous devez pouvoir consulter les rôles.',
+    setMissing: '{{name}} (n’existe pas)',
+    legacyTitle: 'Utilise les comptes de la connexion LDAP existante',
+    legacyDescription:
+      'L’application connecte déjà des personnes avec LDAP sous le nom {{name}}. Une méthode du même nom se connecte aux comptes qui y sont liés.',
+    legacyConfirm: 'Utiliser ces comptes',
+    legacyRequired: 'Confirmez ce choix ou choisissez un autre nom.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

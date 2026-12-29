@@ -14,6 +14,57 @@ const idID: AuthLdapResource = {
       activeDirectory: 'nama, nama@domain, atau DOMAIN\\nama',
       openldap: 'ID pengguna (uid)',
     },
+    password: 'Kata sandi',
+    showPassword: 'Tampilkan kata sandi',
+    hidePassword: 'Sembunyikan kata sandi',
+    submit: 'Masuk',
+    usernameRequired: 'Masukkan nama pengguna Anda.',
+    passwordRequired: 'Masukkan kata sandi Anda.',
+  },
+  authenticator: {
+    connection: 'Koneksi',
+    attributes: 'Atribut',
+    users: 'Orang yang masuk',
+    required: 'Kolom ini wajib diisi.',
+    choose: 'Pilih…',
+    locked: 'Ditetapkan oleh deployment, jadi tidak dapat diubah di sini.',
+    server: 'Server {{index}}',
+    serversHint:
+      'ldaps://, atau ldap:// yang dienkripsi dengan StartTLS. Server dicoba secara berurutan.',
+    serverInvalid:
+      'Masukkan alamat ldaps:// atau ldap:// yang terdiri dari host dan port opsional.',
+    addServer: 'Tambah server',
+    removeServer: 'Hapus server {{index}}',
+    bindDnHint:
+      'Akun yang mencari pengguna. Tanpa akun, pencarian dilakukan secara anonim.',
+    keepPassword: 'Kosongkan untuk mempertahankan kata sandi tersimpan',
+    passwordRequired: 'Masukkan kata sandi akun layanan.',
+    caHint:
+      'Teks PEM sertifikat yang dipercaya. Jika kosong, sertifikat sistem digunakan.',
+    externalIdHint:
+      'Mengenali setiap orang di direktori. Setelah perubahan, akun tertaut mungkin tidak dapat masuk lagi dan sumber sinkronisasi yang sudah menulis data tidak dapat disinkronkan lagi.',
+    filterHint:
+      '{{placeholder}} mewakili yang diketik. Jika kosong, filter jenis direktori digunakan.',
+    autoCreateHint:
+      'Jika nonaktif, hanya orang yang akunnya sudah tertaut, atau ditautkan oleh pengaturan di bawah, yang dapat masuk.',
+    linkBy: {
+      username: 'Tautkan akun yang ada dengan nama pengguna yang sama',
+      email: 'Tautkan akun yang ada dengan email yang sama',
+    },
+    linkWarning:
+      'Jika nama pengguna atau email diberikan kepada orang lain, pemilik barunya akan masuk ke akun yang ada.',
+    syncEmailHint:
+      'Juga mengganti alamat yang digunakan untuk memulihkan akun.',
+    setsNone: 'Tidak ada',
+    setsSearch: 'Cari set izin',
+    setsEmpty: 'Tidak ada set izin yang ditemukan.',
+    setsUnavailable: 'Untuk mengubahnya, Anda memerlukan izin melihat peran.',
+    setMissing: '{{name}} (tidak ada)',
+    legacyTitle: 'Menggunakan akun dari login LDAP yang ada',
+    legacyDescription:
+      'Aplikasi sudah memasukkan orang dengan LDAP bernama {{name}}. Metode dengan nama yang sama akan masuk ke akun yang tertaut di sana.',
+    legacyConfirm: 'Gunakan akun ini',
+    legacyRequired: 'Konfirmasikan, atau pilih nama lain.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',

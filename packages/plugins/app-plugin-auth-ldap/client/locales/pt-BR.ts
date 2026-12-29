@@ -14,6 +14,56 @@ const ptBR: AuthLdapResource = {
       activeDirectory: 'nome, nome@domínio ou DOMÍNIO\\nome',
       openldap: 'ID de usuário (uid)',
     },
+    password: 'Senha',
+    showPassword: 'Mostrar a senha',
+    hidePassword: 'Ocultar a senha',
+    submit: 'Entrar',
+    usernameRequired: 'Informe seu nome de usuário.',
+    passwordRequired: 'Informe sua senha.',
+  },
+  authenticator: {
+    connection: 'Conexão',
+    attributes: 'Atributos',
+    users: 'Pessoas que entram',
+    required: 'Este campo é obrigatório.',
+    choose: 'Escolher…',
+    locked: 'Definido pela implantação; não pode ser alterado aqui.',
+    server: 'Servidor {{index}}',
+    serversHint:
+      'ldaps://, ou ldap:// criptografado com StartTLS. Os servidores são tentados em ordem.',
+    serverInvalid:
+      'Informe um endereço ldaps:// ou ldap:// formado por um host e uma porta opcional.',
+    addServer: 'Adicionar servidor',
+    removeServer: 'Remover o servidor {{index}}',
+    bindDnHint: 'A conta que busca as pessoas. Sem ela, a busca é anônima.',
+    keepPassword: 'Deixe vazio para manter a senha salva',
+    passwordRequired: 'Informe a senha da conta de serviço.',
+    caHint:
+      'Texto PEM dos certificados confiáveis. Se vazio, são usados os certificados do sistema.',
+    externalIdHint:
+      'Reconhece cada pessoa no diretório. Após uma mudança, as contas vinculadas podem não conseguir entrar, e as fontes de sincronização que já gravaram dados não poderão mais sincronizar.',
+    filterHint:
+      '{{placeholder}} representa o que foi digitado. Se vazio, é usado o filtro do tipo de diretório.',
+    autoCreateHint:
+      'Quando desativado, só entram pessoas cuja conta já está vinculada ou é vinculada pelas configurações abaixo.',
+    linkBy: {
+      username: 'Vincular uma conta existente com o mesmo nome de usuário',
+      email: 'Vincular uma conta existente com o mesmo e-mail',
+    },
+    linkWarning:
+      'Se um nome de usuário ou e-mail for reatribuído, o novo dono entra na conta existente.',
+    syncEmailHint: 'Também substitui o endereço usado para recuperar a conta.',
+    setsNone: 'Nenhum',
+    setsSearch: 'Buscar conjuntos de permissões',
+    setsEmpty: 'Nenhum conjunto de permissões encontrado.',
+    setsUnavailable:
+      'Para alterar, é preciso ter permissão para ver as funções.',
+    setMissing: '{{name}} (não existe)',
+    legacyTitle: 'Usa as contas do login LDAP existente',
+    legacyDescription:
+      'O aplicativo já autentica pessoas com LDAP sob o nome {{name}}. Um método com o mesmo nome entra nas contas vinculadas lá.',
+    legacyConfirm: 'Usar essas contas',
+    legacyRequired: 'Confirme ou escolha outro nome.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'O login com conta do diretório não está ativado.',

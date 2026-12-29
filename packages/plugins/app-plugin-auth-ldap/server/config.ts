@@ -15,6 +15,7 @@ import {
 } from '@nocobase/app-server/config';
 
 export { ldapLabelFor } from '../shared/label.js';
+import { ATTRIBUTE_DEFAULTS } from '../shared/directory-defaults.js';
 import { dnKey, trimDn } from './directory/dn.js';
 import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
 import { parseLdapUrl } from './directory/url.js';
@@ -229,33 +230,26 @@ interface DirectoryDefaults {
   readonly groupFilter: string;
 }
 
+function attributeDefaults(
+  directoryType: LdapDirectoryType,
+): LdapSettings['attributes'] {
+  const { id, username, email, name } = ATTRIBUTE_DEFAULTS[directoryType];
+  return { id, username, email, name, phone: 'telephoneNumber' };
+}
+
 /** What each directory type assumes when a setting is left out. */
 export const DIRECTORY_DEFAULTS: Readonly<
   Record<LdapDirectoryType, DirectoryDefaults>
 > = {
   activeDirectory: {
-    // Person accounts only (not computers), by pre-Windows 2000 name or by user principal name (user@domain).
-    userFilter:
-      '(&(objectCategory=person)(objectClass=user)(|(sAMAccountName={{username}})(userPrincipalName={{username}})))',
-    attributes: {
-      id: 'objectGUID',
-      username: 'sAMAccountName',
-      email: 'mail',
-      name: 'displayName',
-      phone: 'telephoneNumber',
-    },
+    userFilter: ATTRIBUTE_DEFAULTS.activeDirectory.userFilter,
+    attributes: attributeDefaults('activeDirectory'),
     groupMode: 'memberOf',
     groupFilter: `(&(objectClass=group)(member={{dn}}))`,
   },
   openldap: {
-    userFilter: '(&(objectClass=inetOrgPerson)(uid={{username}}))',
-    attributes: {
-      id: 'entryUUID',
-      username: 'uid',
-      email: 'mail',
-      name: 'cn',
-      phone: 'telephoneNumber',
-    },
+    userFilter: ATTRIBUTE_DEFAULTS.openldap.userFilter,
+    attributes: attributeDefaults('openldap'),
     groupMode: 'search',
     groupFilter: '(&(objectClass=groupOfNames)(member={{dn}}))',
   },

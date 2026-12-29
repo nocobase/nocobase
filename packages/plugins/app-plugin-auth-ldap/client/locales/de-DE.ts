@@ -14,6 +14,57 @@ const deDE: AuthLdapResource = {
       activeDirectory: 'Name, Name@Domäne oder DOMÄNE\\Name',
       openldap: 'Benutzer-ID (uid)',
     },
+    password: 'Passwort',
+    showPassword: 'Passwort anzeigen',
+    hidePassword: 'Passwort ausblenden',
+    submit: 'Anmelden',
+    usernameRequired: 'Geben Sie Ihren Benutzernamen ein.',
+    passwordRequired: 'Geben Sie Ihr Passwort ein.',
+  },
+  authenticator: {
+    connection: 'Verbindung',
+    attributes: 'Attribute',
+    users: 'Personen, die sich anmelden',
+    required: 'Dieses Feld ist erforderlich.',
+    choose: 'Auswählen…',
+    locked: 'Durch die Bereitstellung festgelegt und hier nicht änderbar.',
+    server: 'Server {{index}}',
+    serversHint:
+      'ldaps:// oder ldap:// mit StartTLS. Die Server werden der Reihe nach versucht.',
+    serverInvalid:
+      'Geben Sie eine Adresse mit ldaps:// oder ldap:// an, die nur aus einem Host und einem optionalen Port besteht.',
+    addServer: 'Server hinzufügen',
+    removeServer: 'Server {{index}} entfernen',
+    bindDnHint:
+      'Das Konto, mit dem nach Personen gesucht wird. Ohne Angabe wird anonym gesucht.',
+    keepPassword: 'Leer lassen, um das gespeicherte Passwort zu behalten',
+    passwordRequired: 'Geben Sie das Passwort des Dienstkontos ein.',
+    caHint:
+      'PEM-Text der vertrauenswürdigen Zertifikate. Ohne Angabe werden die Zertifikate des Systems verwendet.',
+    externalIdHint:
+      'Erkennt jede Person im Verzeichnis. Nach einer Änderung können sich verknüpfte Konten möglicherweise nicht mehr anmelden, und Synchronisierungsquellen, die bereits Daten geschrieben haben, können nicht mehr synchronisieren.',
+    filterHint:
+      '{{placeholder}} steht für die Eingabe. Ohne Angabe wird der Filter des Verzeichnistyps verwendet.',
+    autoCreateHint:
+      'Wenn ausgeschaltet, können sich nur Personen anmelden, deren Konto bereits verknüpft ist oder über die Einstellungen unten verknüpft wird.',
+    linkBy: {
+      username: 'Vorhandenes Konto mit demselben Benutzernamen verknüpfen',
+      email: 'Vorhandenes Konto mit derselben E-Mail-Adresse verknüpfen',
+    },
+    linkWarning:
+      'Wird ein Benutzername oder eine E-Mail-Adresse neu vergeben, meldet sich die neue Person beim vorhandenen Konto an.',
+    syncEmailHint: 'Ersetzt auch die Adresse zur Wiederherstellung des Kontos.',
+    setsNone: 'Keine',
+    setsSearch: 'Berechtigungssätze suchen',
+    setsEmpty: 'Keine Berechtigungssätze gefunden.',
+    setsUnavailable:
+      'Zum Ändern benötigen Sie die Berechtigung, Rollen anzuzeigen.',
+    setMissing: '{{name}} (nicht vorhanden)',
+    legacyTitle: 'Verwendet die Konten der bestehenden LDAP-Anmeldung',
+    legacyDescription:
+      'Die Anwendung meldet Personen bereits per LDAP unter dem Namen {{name}} an. Eine Anmeldemethode mit demselben Namen meldet sie bei den dort verknüpften Konten an.',
+    legacyConfirm: 'Diese Konten verwenden',
+    legacyRequired: 'Bestätigen Sie dies oder wählen Sie einen anderen Namen.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

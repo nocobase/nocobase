@@ -13,6 +13,55 @@ const koKR: AuthLdapResource = {
       activeDirectory: '이름, 이름@도메인, 도메인\\이름 중 하나',
       openldap: '사용자 ID(uid)',
     },
+    password: '비밀번호',
+    showPassword: '비밀번호 표시',
+    hidePassword: '비밀번호 숨기기',
+    submit: '로그인',
+    usernameRequired: '사용자 이름을 입력하세요.',
+    passwordRequired: '비밀번호를 입력하세요.',
+  },
+  authenticator: {
+    connection: '연결',
+    attributes: '속성',
+    users: '로그인하는 사용자',
+    required: '필수 항목입니다.',
+    choose: '선택…',
+    locked: '배포에서 설정하므로 여기서 변경할 수 없습니다.',
+    server: '서버 {{index}}',
+    serversHint:
+      'ldaps:// 또는 StartTLS로 암호화되는 ldap://을 사용합니다. 서버를 순서대로 시도합니다.',
+    serverInvalid:
+      '호스트와 선택적 포트로 이루어진 ldaps:// 또는 ldap:// 주소를 입력하세요.',
+    addServer: '서버 추가',
+    removeServer: '서버 {{index}} 제거',
+    bindDnHint: '사용자를 검색하는 계정입니다. 비워 두면 익명으로 검색합니다.',
+    keepPassword: '비워 두면 저장된 비밀번호를 유지합니다',
+    passwordRequired: '서비스 계정의 비밀번호를 입력하세요.',
+    caHint:
+      '신뢰할 인증서의 PEM 텍스트입니다. 비워 두면 시스템 인증서를 사용합니다.',
+    externalIdHint:
+      '디렉터리에서 각 사람을 식별합니다. 변경하면 연결된 계정으로 로그인하지 못할 수 있고, 이미 데이터를 기록한 동기화 소스는 더 이상 동기화할 수 없습니다.',
+    filterHint:
+      '{{placeholder}}은(는) 입력한 사용자 이름을 나타냅니다. 비워 두면 디렉터리 유형의 기본 필터를 사용합니다.',
+    autoCreateHint:
+      '끄면 계정이 이미 연결되어 있거나 아래 설정으로 연결되는 사람만 로그인할 수 있습니다.',
+    linkBy: {
+      username: '사용자 이름이 같은 기존 계정 연결',
+      email: '이메일이 같은 기존 계정 연결',
+    },
+    linkWarning:
+      '사용자 이름이나 이메일이 다른 사람에게 다시 할당되면 그 사람이 기존 계정으로 로그인하게 됩니다.',
+    syncEmailHint: '계정 복구에 사용하는 이메일도 바뀝니다.',
+    setsNone: '없음',
+    setsSearch: '권한 세트 검색',
+    setsEmpty: '권한 세트를 찾을 수 없습니다.',
+    setsUnavailable: '변경하려면 역할을 볼 수 있는 권한이 필요합니다.',
+    setMissing: '{{name}}(존재하지 않음)',
+    legacyTitle: '기존 LDAP 로그인의 계정을 그대로 사용합니다',
+    legacyDescription:
+      '애플리케이션에서 이미 {{name}}(이)라는 이름의 LDAP로 로그인하고 있습니다. 같은 이름의 인증 방법은 그곳에 연결된 계정으로 로그인합니다.',
+    legacyConfirm: '이 계정 사용',
+    legacyRequired: '확인하거나 다른 이름을 선택하세요.',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 계정으로 로그인하는 기능이 꺼져 있습니다.',

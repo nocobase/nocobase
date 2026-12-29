@@ -13,6 +13,53 @@ const zhTW: AuthLdapResource = {
       activeDirectory: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
       openldap: '使用者 ID（uid）',
     },
+    password: '密碼',
+    showPassword: '顯示密碼',
+    hidePassword: '隱藏密碼',
+    submit: '登入',
+    usernameRequired: '請輸入使用者名稱。',
+    passwordRequired: '請輸入密碼。',
+  },
+  authenticator: {
+    connection: '連線',
+    attributes: '屬性',
+    users: '登入的使用者',
+    required: '此項為必填。',
+    choose: '請選擇…',
+    locked: '由部署設定，無法在此修改。',
+    server: '伺服器 {{index}}',
+    serversHint:
+      '使用 ldaps://，或透過 StartTLS 加密的 ldap://。依序嘗試各伺服器。',
+    serverInvalid:
+      '請輸入 ldaps:// 或 ldap:// 位址，只包含主機和選填的連接埠。',
+    addServer: '新增伺服器',
+    removeServer: '移除伺服器 {{index}}',
+    bindDnHint: '用於搜尋使用者的帳號。留空時匿名搜尋。',
+    keepPassword: '留空則保留已儲存的密碼',
+    passwordRequired: '請輸入服務帳號的密碼。',
+    caHint: '要信任的憑證的 PEM 內容。留空時使用系統憑證。',
+    externalIdHint:
+      '用於識別目錄中的每個人。變更後，已綁定的帳號可能無法登入，寫入過資料的同步來源無法再同步。',
+    filterHint:
+      '{{placeholder}} 代表輸入的使用者名稱。留空時使用目錄類型的預設篩選器。',
+    autoCreateHint: '關閉後，只有帳號已綁定，或能依下方設定連結的人可以登入。',
+    linkBy: {
+      username: '連結使用者名稱相同的現有帳號',
+      email: '連結電子郵件相同的現有帳號',
+    },
+    linkWarning:
+      '使用者名稱或電子郵件重新分配給他人後，對方登入時會進入原來的帳號。',
+    syncEmailHint: '同時會取代用於找回帳號的電子郵件。',
+    setsNone: '無',
+    setsSearch: '搜尋權限集',
+    setsEmpty: '找不到權限集。',
+    setsUnavailable: '需要檢視角色的權限才能修改。',
+    setMissing: '{{name}}（不存在）',
+    legacyTitle: '將沿用舊 LDAP 登入的帳號',
+    legacyDescription:
+      '應用程式已透過名為 {{name}} 的 LDAP 登入。使用相同名稱的驗證器會登入到那裡綁定的帳號。',
+    legacyConfirm: '沿用這些帳號',
+    legacyRequired: '請確認，或換一個名稱。',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',
