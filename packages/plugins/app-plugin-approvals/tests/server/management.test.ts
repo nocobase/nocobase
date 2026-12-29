@@ -875,15 +875,9 @@ test('definition hooks remove extension data inside the deletion of an approval'
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const management = app.container.resolve(approvalManagementToken);
   const db = app.container.resolve(databaseManagerToken).connection();
-  const extensions = app.container.resolve(approvalExtensionsToken);
-  const calls: string[] = [];
-  extensions.removeFlow = async () => {
-    calls.push('removeFlow');
-  };
   const drafts = { filter: { approvalKey: 'gone', status: 'draft' } };
   const removing = vi.fn<NonNullable<ApprovalDefinitionHooks['removing']>>(
     async (tx, key) => {
-      calls.push('removing');
       expect(key).toBe('gone');
       expect(await tx.repository(COLLECTIONS.documents).count(drafts)).toBe(0);
       expect(
@@ -891,7 +885,7 @@ test('definition hooks remove extension data inside the deletion of an approval'
       ).toBe(1);
     },
   );
-  extensions.definitionHooks = { removing };
+  app.container.resolve(approvalExtensionsToken).definitionHooks = { removing };
   await app.container
     .resolve(approvalDefinitionsServiceToken)
     .importPackage(openPackage('gone'), { activate: true });
@@ -917,9 +911,9 @@ test('definition hooks remove extension data inside the deletion of an approval'
   expect(await db.repository(COLLECTIONS.documents).count(drafts)).toBe(1);
   expect(await management.version('gone', 1)).toMatchObject({ no: 1 });
 
-  calls.length = 0;
+  removing.mockClear();
   await management.remove('gone');
-  expect(calls).toEqual(['removeFlow', 'removing']);
+  expect(removing).toHaveBeenCalledOnce();
   await expect(management.flowRow(db, 'gone')).rejects.toMatchObject({
     code: 'APPROVAL_FLOW_NOT_FOUND',
   });

@@ -50,6 +50,14 @@ export function isDeviceApprovalPath(path: string): boolean {
 }
 
 /**
+ * Whether a Better Auth endpoint path manages or uses passkeys. A passkey signs its owner in for good, so a leaked key
+ * must not add one.
+ */
+export function isPasskeyPath(path: string): boolean {
+  return path.startsWith('/passkey/');
+}
+
+/**
  * Refuses a request whose session came from an API key with 403 `API_KEY_SESSION_FORBIDDEN`. Install after
  * `auth.required()` on every route that manages keys, a service account's included.
  */
