@@ -23,7 +23,6 @@ import type {
   ApprovalVersionView,
   EnvPatch,
 } from '../../shared/management-views.js';
-import { type ApprovalTestSummary } from '../../shared/management-views.js';
 import { type ApprovalPackage } from './check.js';
 import { type FileMeta } from './version-files.js';
 import { type ApprovalFilesChange } from './hooks.js';
@@ -71,52 +70,34 @@ export {
 
 /**
  * Approval definitions: reading, checking, saving, activating and deleting them. Extensions change its behaviour with
- * `ApprovalExtensionRegistry.definitionHooks` and call it through `approvalManagementToken`. Subclassing it through
- * the registry's `management` slot is deprecated.
+ * `ApprovalExtensionRegistry.definitionHooks` and call it through `approvalManagementToken`.
  */
 export class ApprovalManagement {
   /** Whether a condition type keeps its people in the environment. */
   public readonly usesScope: UsesScope;
-  protected readonly clock: () => Date;
   private readonly context: ManagementContext;
 
-  public constructor(protected readonly options: ManagementOptions) {
+  public constructor(private readonly options: ManagementOptions) {
     this.usesScope = scopeLookup(options.extensions?.checks());
-    this.clock = options.clock ?? (() => new Date());
-
-    // Resolve on the instance at call time so a subclass's deprecated overrides stay active.
     this.context = {
       options: this.options,
       usesScope: this.usesScope,
-      clock: () => this.clock(),
+      clock: options.clock ?? (() => new Date()),
       db: () => this.db(),
-      editable: () => this.editable,
       selectedVersion: (...args) => this.selectedVersion(...args),
       flowRow: (...args) => this.flowRow(...args),
       versionRow: (...args) => this.versionRow(...args),
       editorView: (...args) => this.editorView(...args),
       saveVersion: (...args) => this.saveVersion(...args),
       applyEnvPatch: (...args) => this.applyEnvPatch(...args),
-      writtenFiles: (...args) => this.writtenFiles(...args),
-      review: (...args) => this.review(...args),
-      activated: (...args) => this.activated(...args),
+      fileMeta: (...args) => this.fileMeta(...args),
       settings: (...args) => this.settings(...args),
       version: (...args) => this.version(...args),
     };
   }
 
-  protected db(): DatabaseConnection {
+  private db(): DatabaseConnection {
     return this.options.database.connection();
-  }
-
-  /**
-   * Whether definitions can change online. The community plugin has no editor for them, so they change by import only
-   * unless an extension's `definitionHooks.editable` says otherwise; permissions decide who may.
-   *
-   * @deprecated Set `ApprovalExtensionRegistry.definitionHooks.editable` instead of overriding this.
-   */
-  protected get editable(): boolean {
-    return this.options.extensions?.definitionHooks?.editable ?? false;
   }
 
   /** Approval management's list (ui.md 5.1), filtered by category and by a search over the key and the name. */
@@ -223,18 +204,6 @@ export class ApprovalManagement {
     );
   }
 
-  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.writtenFiles` instead of overriding this. */
-  protected writtenFiles(
-    actor: ManagementActor,
-    before: Readonly<Record<string, string>>,
-    files: Readonly<Record<string, string>>,
-    previous: FileMeta | null,
-    paths: readonly string[],
-    now: Date,
-  ): FileMeta {
-    return this.fileMeta({ actor, before, files, previous, paths, now });
-  }
-
   /** Who wrote each file of a version after `change`, as `definitionHooks.writtenFiles` completes it. */
   public fileMeta(change: ApprovalFilesChange): FileMeta {
     const { actor, previous, paths, now } = change;
@@ -301,28 +270,11 @@ export class ApprovalManagement {
     return versionsOps.version(this.context, key, no);
   }
 
-  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.review` instead of overriding this. */
-  protected async review(
-    db: DatabaseConnection,
-    version: VersionRow,
-  ): Promise<ApprovalTestSummary | undefined> {
-    return this.options.extensions?.definitionHooks?.review?.(db, version);
-  }
-
   public versionDetail(
     key: string,
     no: number,
   ): Promise<ApprovalVersionDetail> {
     return versionsOps.versionDetail(this.context, key, no);
-  }
-
-  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.activated` instead of overriding this. */
-  protected activated(
-    key: string,
-    files: Readonly<Record<string, string>>,
-    id: string | number,
-  ): void {
-    this.options.extensions?.definitionHooks?.activated?.(key, files, id);
   }
 
   /** Activates a version after validating its people and revision. */
