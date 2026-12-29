@@ -8,11 +8,27 @@
   "nocobase": {
     "title": {
       "en-US": "User sync example",
-      "zh-CN": "用户同步示例"
+      "zh-CN": "用户同步示例",
+      "zh-TW": "使用者同步範例",
+      "ja-JP": "ユーザー同期のサンプル",
+      "es-ES": "Ejemplo de sincronización de usuarios",
+      "pt-BR": "Exemplo de sincronização de usuários",
+      "fr-FR": "Exemple de synchronisation des utilisateurs",
+      "de-DE": "Beispiel für die Benutzersynchronisierung",
+      "vi-VN": "Ví dụ đồng bộ người dùng",
+      "id-ID": "Contoh sinkronisasi pengguna"
     },
     "description": {
       "en-US": "Add an HR system as a source of users and departments.",
-      "zh-CN": "将 HR 系统作为用户和部门的同步来源。"
+      "zh-CN": "将 HR 系统作为用户和部门的同步来源。",
+      "zh-TW": "以 HR 系統作為同步來源的範例",
+      "ja-JP": "人事システムを同期元として追加するサンプル",
+      "es-ES": "Añade un sistema de RR. HH. como origen de sincronización",
+      "pt-BR": "Adiciona um sistema de RH como origem de sincronização",
+      "fr-FR": "Ajoute un système RH comme source de synchronisation",
+      "de-DE": "Fügt ein HR-System als Synchronisierungsquelle hinzu",
+      "vi-VN": "Thêm hệ thống nhân sự làm nguồn đồng bộ",
+      "id-ID": "Menambahkan sistem HR sebagai sumber sinkronisasi"
     }
   },
   "prettier": "@nocobase/dev-config/prettier",

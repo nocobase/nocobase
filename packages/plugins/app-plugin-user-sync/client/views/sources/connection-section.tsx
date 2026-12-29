@@ -82,7 +82,7 @@ export function ConnectionSection({
           value={values.name}
           maxLength={100}
           autoComplete='off'
-          required
+          aria-required
           disabled={disabled}
           aria-invalid={problems.name ? true : undefined}
           onChange={(event) => onChange({ name: event.target.value }, 'name')}

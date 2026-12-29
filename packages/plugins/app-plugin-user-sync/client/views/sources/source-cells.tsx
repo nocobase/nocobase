@@ -52,7 +52,7 @@ function Problems({
           <Button
             variant='ghost'
             size='icon-xs'
-            className='shrink-0 text-destructive hover:text-destructive'
+            className='shrink-0 text-destructive hover:text-destructive aria-expanded:text-destructive'
             aria-label={t('problem.of', { name: source.name })}
           />
         }

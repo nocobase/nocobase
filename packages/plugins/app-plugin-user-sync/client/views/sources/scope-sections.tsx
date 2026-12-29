@@ -256,7 +256,7 @@ export function DepartmentsSection({
                       value={departments.departmentName ?? ''}
                       maxLength={100}
                       autoComplete='off'
-                      required
+                      aria-required
                       disabled={fixed}
                       aria-invalid={nameProblem ? true : undefined}
                       onChange={(event) =>

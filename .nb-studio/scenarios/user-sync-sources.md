@@ -1,0 +1,74 @@
+---
+function: User sync sources
+---
+
+```json
+[
+  {
+    "key": "user-sync-sources.no-source-plugin",
+    "title": "An administrator opens User sync while no enabled plugin provides a source",
+    "expected": "The page says that no sync source is available and which kind of plugin to enable. It links to the plugins page and to the documentation, which opens in a new tab, and has no add button.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.add-standalone",
+    "title": "An administrator adds a source with its own connection",
+    "expected": "The form is made from the fields of the chosen source type. A wrong key or address makes the connection test show the reason of the source plugin, and correct settings show that it succeeded. After saving, the source is listed as never synced, and nobody was added or changed.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.add-authenticator",
+    "title": "An administrator links a source to an authenticator",
+    "expected": "Only authenticators of the matching type that no other source uses can be chosen, including ones that are turned off, marked as disabled. The scope starts with the defaults of the authenticator, and changing its connection leads to Authentication in a new tab.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.secret-kept",
+    "title": "An administrator edits a source without entering its password again",
+    "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds."
+  },
+  {
+    "key": "user-sync-sources.server-changed",
+    "title": "An administrator changes the server address of a source",
+    "expected": "Saving and testing both ask for the password again beside its field, nothing is saved, and the new server is not contacted until it is entered. Removing one of several servers asks for nothing."
+  },
+  {
+    "key": "user-sync-sources.identity-locked",
+    "title": "An administrator edits a source whose data was already written",
+    "expected": "Connection mode, authenticator and the setting that decides the external ID cannot be changed and say why. Server addresses, scope, linking and department settings still can."
+  },
+  {
+    "key": "user-sync-sources.delete",
+    "title": "An administrator deletes a source",
+    "expected": "A confirmation says that only settings and links are deleted. Afterwards the accounts, departments and history of earlier syncs are still there, and its authenticator can be chosen for another source.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.linking-off",
+    "title": "An administrator turns off both ways of linking existing users",
+    "expected": "Creating accounts for new users is turned on and cannot be turned off until one of the two is on again."
+  },
+  {
+    "key": "user-sync-sources.problems",
+    "title": "Something a source depends on is gone",
+    "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the parent department was deleted, or the department plugin is not enabled. The warning is gone once it is back. An authenticator that is only turned off is no problem."
+  },
+  {
+    "key": "user-sync-sources.authenticator-reference",
+    "title": "An administrator looks at an authenticator a source uses",
+    "expected": "Authentication shows that it is used by User sync, with the name of the source, and does not let it be deleted.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.list",
+    "title": "An administrator sorts and pages through many sources",
+    "expected": "Sources are listed newest first until sorted by name or last sync. Those never synced come last when sorted by last sync. On a phone the list shows cards with the same details and actions.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.access",
+    "title": "Someone without the permission to manage user sync tries to reach it",
+    "expected": "User sync is not in System settings, its address shows that access is denied, and every request is refused before its content is checked."
+  }
+]
+```

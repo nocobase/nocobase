@@ -4,10 +4,8 @@ import { CircleAlertIcon } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useRef,
   useState,
-  type FormEvent,
   type ReactElement,
 } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -184,8 +182,7 @@ function SourceEditor({
   const navigate = useNavigate();
   const location = useLocation();
   const { reload, storeWritable } = useSourcesContext();
-  const formId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
 
   const [saved, setSaved] = useState(() =>
     source
@@ -303,11 +300,10 @@ function SourceEditor({
           />
           {storeWritable ? (
             <PendingButton
-              type='submit'
-              form={formId}
               busy={pending}
               pendingLabel={t('form.saving')}
               disabled={!!source && !dirty}
+              onClick={() => void save()}
             >
               {t('form.save')}
             </PendingButton>
@@ -315,16 +311,7 @@ function SourceEditor({
         </>
       }
     >
-      <form
-        id={formId}
-        ref={formRef}
-        noValidate
-        className='space-y-4'
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          if (!pending && storeWritable && (dirty || !source)) void save();
-        }}
-      >
+      <div ref={formRef} className='space-y-4'>
         {error ? (
           <Alert variant='destructive'>
             <CircleAlertIcon />
@@ -366,7 +353,7 @@ function SourceEditor({
           {...section}
           available={types.meta.departmentsAvailable}
         />
-      </form>
+      </div>
       {guard.element}
     </RouteDrawer>
   );

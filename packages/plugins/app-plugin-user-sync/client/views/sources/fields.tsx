@@ -158,6 +158,7 @@ export function ChoiceSelect({
   readonly placeholder?: string;
   readonly disabled?: boolean;
   readonly onChange: (value: string) => void;
+  readonly 'aria-required'?: boolean;
   readonly 'aria-invalid'?: true;
   readonly 'aria-describedby'?: string;
 }): ReactElement {
@@ -230,6 +231,7 @@ export function SettingField({
   const common = {
     id,
     disabled,
+    'aria-required': field.required,
     'aria-invalid': problem ? (true as const) : undefined,
     'aria-describedby': hint ? `${id}-hint` : undefined,
   };
@@ -274,7 +276,8 @@ export function SettingField({
           }
           autoComplete={field.secret ? 'new-password' : 'off'}
           placeholder={
-            field.secret && secretSaved
+            // A refused secret cannot be kept, such as after the server address changed.
+            field.secret && secretSaved && !problem
               ? t('form.secretKept')
               : field.placeholder
           }

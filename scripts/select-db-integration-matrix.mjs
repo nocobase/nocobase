@@ -61,6 +61,16 @@ export const packageSuites = [
     filter: '@nocobase/app-plugin-auth-passkey',
     tests: ['tests/migration.test.ts'],
   })),
+  ...['postgres', 'mysql', 'oracle', 'mssql'].map((dialect) => ({
+    // One unfinished sync and one owner per account, both through a unique index that allows any number of nulls.
+    paths: [
+      'packages/plugins/app-plugin-user-sync/database/',
+      'packages/plugins/app-plugin-user-sync/tests/database/migrations.test.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-user-sync',
+    tests: ['tests/database/migrations.test.ts'],
+  })),
   ...['postgres', 'mysql'].map((dialect) => ({
     paths: ['packages/libs/backup/'],
     dialect,

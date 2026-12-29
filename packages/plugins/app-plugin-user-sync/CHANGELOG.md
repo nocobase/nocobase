@@ -2,6 +2,6 @@
 
 ## 3.0.0-beta.0
 
-### Patch Changes
+### Minor Changes
 
-- Add the initial plugin scaffold.
+- Initial package version.
