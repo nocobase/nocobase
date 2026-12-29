@@ -1,3 +1,4 @@
+import { checkDelegation } from '../../grant-ceiling.js';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -10,6 +11,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  notFound,
   PERMISSION_SETS_SETTINGS,
   settingsRouteError,
   setsCollection,
@@ -101,6 +103,15 @@ const authorizationAssignPermissionSet: AppApiRouteContribution<AppPluginApplica
           permissionSet: key,
         };
         api.assertWritable(key, 'assign');
+        const set = await api.get(key);
+        if (!set) throw notFound(key);
+        await checkDelegation(
+          host,
+          context.var.authz,
+          set.grants,
+          [],
+          api.protection(key)?.unrestricted,
+        );
         return context.json({ data: await api.assign(input) }, 201);
       },
     );

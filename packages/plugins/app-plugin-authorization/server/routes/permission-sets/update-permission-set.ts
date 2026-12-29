@@ -1,3 +1,4 @@
+import { checkDelegation } from '../../grant-ceiling.js';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -142,6 +143,12 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
                     'update',
                   );
               }
+            await checkDelegation(
+              host,
+              context.var.authz,
+              input.grants,
+              existing.grants,
+            );
             return summarize(
               bound,
               await bound.update(key, input, changes.expectedRevision),

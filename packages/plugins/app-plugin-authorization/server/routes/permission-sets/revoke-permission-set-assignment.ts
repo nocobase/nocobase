@@ -1,3 +1,4 @@
+import { checkDelegation } from '../../grant-ceiling.js';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -87,6 +88,13 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
             message: `Assignment ${assignmentId} of Permission Set ${key} was not found.`,
           });
         api.assertWritable(key, 'revoke');
+        await checkDelegation(
+          host,
+          context.var.authz,
+          [],
+          [],
+          api.protection(key)?.unrestricted,
+        );
         await api.revoke(assignmentId);
         return context.body(null, 204);
       },

@@ -517,11 +517,14 @@ export function subjectDirectory(
 /** Lists the records shown by a rule editor's record picker. */
 export async function ruleRecords(
   host: AuthorizationExtensionHost,
+  context: AuthorizationContext,
   collection: string,
   options: { page: number; pageSize: number },
 ): Promise<{ items: readonly { id: string; label: string }[]; total: number }> {
   const database = databaseHost(host.database);
   const administration = createAuthorizationAdministration({
+    database: host.database,
+    context,
     ...(database?.connection ? { connection: database.connection } : {}),
     resolveCollection: async (name) => database?.describe(name),
   });

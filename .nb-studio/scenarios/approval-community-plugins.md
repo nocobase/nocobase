@@ -5,6 +5,12 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.visible-roles",
+    "title": "A flow designer chooses an approval role",
+    "expected": "The list offers ordinary roles and excludes hidden system key roles.",
+    "permission": true
+  },
+  {
     "key": "approvals.container-task",
     "title": "A participant selects one of their pending tasks on a document",
     "expected": "The document shows the selected step's form and editable fields. Selecting someone else's task does not grant access to their fields.",

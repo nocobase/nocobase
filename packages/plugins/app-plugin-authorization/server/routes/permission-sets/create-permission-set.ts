@@ -1,3 +1,4 @@
+import { checkDelegation } from '../../grant-ceiling.js';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -102,6 +103,7 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
         validateGrants(host, input);
         await validateWriteGrants(host, input.grants);
         api.assertWritable(input.key, 'create');
+        await checkDelegation(host, context.var.authz, input.grants);
         const data = await submitSettingsMutation(
           input,
           async (transaction) => {

@@ -5,6 +5,12 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-assignees",
+    "title": "A member chooses someone to receive a task notification",
+    "expected": "The task example offers active people as assignees and excludes service accounts.",
+    "permission": true
+  },
+  {
     "key": "notifications.inbox",
     "title": "A recipient opens the in-app inbox",
     "expected": "A notification sent to that recipient appears in their inbox with its title and body.",
