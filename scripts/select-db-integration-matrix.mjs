@@ -61,9 +61,8 @@ export const packageSuites = [
     filter: '@nocobase/app-plugin-auth-passkey',
     tests: ['tests/migration.test.ts'],
   })),
-  ...['postgres', 'mysql', 'mssql'].map((dialect) => ({
-    // One unfinished sync and one owner per account, both through a unique index that allows any number of nulls. Not on Oracle, whose
-    // driver binds no JSON value as large as the plan of a sync.
+  ...['postgres', 'mysql', 'oracle', 'mssql'].map((dialect) => ({
+    // One unfinished sync and one owner per account, both through a unique index that allows any number of nulls.
     paths: [
       'packages/plugins/app-plugin-user-sync/database/',
       'packages/plugins/app-plugin-user-sync/tests/database/migrations.test.ts',
