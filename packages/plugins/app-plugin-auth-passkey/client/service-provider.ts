@@ -8,7 +8,7 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { AUTH_PASSKEY_NAMESPACE } from './namespace.js';
-import { settingPlaceholders, signInWithPasskey } from './passkeys.js';
+import { signInWithPasskey } from './passkeys.js';
 
 /** Adds the authenticator type `passkey` to the browser. */
 export class AuthPasskeyServiceProvider extends ServiceProvider<ClientApplication> {
@@ -38,7 +38,6 @@ export class AuthPasskeyServiceProvider extends ServiceProvider<ClientApplicatio
         },
         icon: PasskeyIcon,
         clientPlugin: () => passkeyClient(),
-        settingPlaceholders,
         onSignInClick: async ({ client, onSuccess }) => {
           await signInWithPasskey(client);
           onSuccess();

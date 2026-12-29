@@ -6,17 +6,6 @@ const enUS = {
     rpName: 'Name shown by the browser',
     rpNameHint:
       'What people see when they add or use a passkey. The application’s name when empty.',
-    rpID: 'Domain',
-    rpIDHint:
-      'The domain passkeys belong to. The sign-in address’s domain when empty. Changing it makes every passkey already added unusable.',
-    origin: 'Sign-in address',
-    originHint:
-      'The address people open. The public address when empty. Passkeys need HTTPS, except on localhost.',
-  },
-  problems: {
-    rpID: '{{label}} must be a domain such as example.com, without https:// or a port.',
-    origin:
-      '{{label}} must be an https address without a path, such as https://app.example.com. http works only on localhost.',
   },
 };
 

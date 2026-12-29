@@ -37,8 +37,7 @@ vi.mock('@nocobase/app-client', async (original) => ({
 
 const { default: PasskeysPanel } =
   await import('../client/components/passkeys-panel.js');
-const { settingPlaceholders, signInWithPasskey } =
-  await import('../client/passkeys.js');
+const { signInWithPasskey } = await import('../client/passkeys.js');
 
 const laptop = {
   id: 'p1',
@@ -130,15 +129,6 @@ describe('signing in with a passkey', () => {
     });
     expect(client.signIn.passkey).not.toHaveBeenCalled();
   });
-});
-
-it.each([
-  ['', {}],
-  [' https://id.example.com ', { rpID: 'id.example.com' }],
-  // Nothing rather than the domain of another address.
-  ['id.example', { rpID: '' }],
-])('shows the domain that follows from the address %j', (origin, expected) => {
-  expect(settingPlaceholders({ origin })).toEqual(expected);
 });
 
 describe('the passkeys of Account and security', () => {

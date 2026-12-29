@@ -30,7 +30,7 @@ import {
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { betterAuth } from 'better-auth';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   passkeyAuthenticator,
@@ -87,33 +87,17 @@ describe('the settings of the passkey authenticator', () => {
   it.each([
     [
       { name: 'crm', publicOrigin: 'https://app.example.com:8443/' },
-      {
-        rpName: 'crm',
-        rpID: 'app.example.com',
-        origin: 'https://app.example.com:8443',
-      },
+      { rpName: 'crm', rpID: 'app.example.com' },
     ],
     // Only the request tells the address here.
-    [
-      { name: 'main' },
-      { rpName: 'NocoBase', rpID: undefined, origin: undefined },
-    ],
-  ])('shows what is in effect while %j is all it knows', async (app, shown) => {
+    [{ name: 'main' }, { rpName: 'NocoBase', rpID: 'elsewhere.example' }],
+  ])('needs no setting while %j is all it knows', async (app, expected) => {
     const context = { publicBasePath: '/', ...app };
-    const fields = passkeyAuthenticator.fields!;
+    const [{ path, placeholder }, ...others] = passkeyAuthenticator.fields!;
+    expect([path, others]).toEqual(['rpName', []]);
     expect(
-      Object.fromEntries(
-        fields.map(({ path, placeholder }) => [
-          path,
-          typeof placeholder === 'function'
-            ? placeholder(context)
-            : placeholder,
-        ]),
-      ),
-    ).toEqual(shown);
-    expect(
-      fields.filter(({ advanced }) => advanced).map(({ path }) => path),
-    ).toEqual(['rpID', 'origin']);
+      typeof placeholder === 'function' ? placeholder(context) : placeholder,
+    ).toBe(expected.rpName);
 
     const { plugins } = passkeyAuthenticator.build(
       { type: 'passkey' },
@@ -131,7 +115,7 @@ describe('the settings of the passkey authenticator', () => {
       ),
     );
     expect(await response.json()).toMatchObject({
-      rpId: shown.rpID ?? 'elsewhere.example',
+      rpId: expected.rpID,
     });
   });
 
@@ -200,36 +184,92 @@ describe('the settings of the passkey authenticator', () => {
 
 type ConfigStore = NonNullable<Parameters<AppConfig['attachStore']>[0]>;
 
+type Entries = Awaited<ReturnType<ConfigStore['read']>>['entries'];
+
 /** Keeps saved settings in memory. */
+function memoryStore(saved: Entries = {}): ConfigStore {
+  let snapshot = { revision: '1', entries: saved };
+  return {
+    name: 'memory',
+    shared: false,
+    supportsSecrets: true,
+    read: () => Promise.resolve(snapshot),
+    write: (changes) => {
+      const entries = { ...snapshot.entries };
+      for (const change of changes)
+        if (change.op === 'set') entries[change.path] = change.value;
+        else delete entries[change.path];
+      snapshot = { revision: String(Number(snapshot.revision) + 1), entries };
+      return Promise.resolve(snapshot);
+    },
+  };
+}
+
 class MemoryStoreProvider extends ServiceProvider<Application> {
   public readonly name = 'memory-config-store';
 
   public override register(): void {
-    let snapshot: Awaited<ReturnType<ConfigStore['read']>> = {
-      revision: '1',
-      entries: {},
-    };
     this.app.container
       .resolve(configStoreRegistryToken)
-      .register('memory', () => ({
-        name: 'memory',
-        shared: false,
-        supportsSecrets: true,
-        read: () => Promise.resolve(snapshot),
-        write: (changes) => {
-          const entries = { ...snapshot.entries };
-          for (const change of changes)
-            if (change.op === 'set') entries[change.path] = change.value;
-            else delete entries[change.path];
-          snapshot = {
-            revision: String(Number(snapshot.revision) + 1),
-            entries,
-          };
-          return Promise.resolve(snapshot);
-        },
-      }));
+      .register('memory', () => memoryStore());
   }
 }
+
+it.each([
+  ['the address of the application', undefined],
+  [
+    'what the deployment sets',
+    { rpID: 'example.com', origin: 'https://id.example.com' },
+  ],
+])(
+  'uses %s in place of a domain and an address saved in the settings before',
+  async (_, deployed) => {
+    const root = 'auth.authenticators.passkey';
+    const config = new AppConfig();
+    await config.loadAll();
+    const defaults = defaultAppConfigs({
+      auth: defineAuthConfig({
+        defaults: {
+          authenticators: deployed
+            ? { passkey: { type: 'passkey', ...deployed } }
+            : {},
+        },
+      }),
+    });
+    config.mergeDefaults(defaults({} as never));
+    config.defineSections(defaults.sections!);
+    config.registerConfigVariants([passkeyVariant]);
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    await config.attachStore(
+      memoryStore({
+        [`${root}.type`]: 'passkey',
+        [`${root}.enabled`]: true,
+        [`${root}.rpName`]: 'Acme',
+        [`${root}.rpID`]: 'old.example',
+        [`${root}.origin`]: 'https://old.example',
+      }),
+    );
+    warn.mockRestore();
+    expect(config.get(root)).toEqual({
+      type: 'passkey',
+      enabled: true,
+      rpName: 'Acme',
+      ...deployed,
+    });
+    expect(
+      build(config.get(root)!, { name: 'main', publicOrigin: ORIGIN }),
+    ).toEqual({
+      rpName: 'Acme',
+      ...(deployed ?? { rpID: 'app.example.com' }),
+    });
+    // Deleting the authenticator removes the ignored values as well.
+    await config.update([{ op: 'unset', path: root }], {
+      expectedRevision: '1',
+      actor: 'test',
+    });
+    expect(config.storePaths()).toEqual([]);
+  },
+);
 
 describe('passkeys in a running application', () => {
   let directory: string;
@@ -430,12 +470,9 @@ describe('passkeys in a running application', () => {
     expect(
       (await register(new SoftwareAuthenticator(ORIGIN), ada)).status,
     ).toBe(404);
-    const refused = await add({ rpID: 'https://example.com' });
-    expect(refused).toMatchObject({ status: 400 });
-    expect(JSON.stringify(refused.body)).toContain(
-      'Domain must be a domain such as example.com',
-    );
-    expect(await add({ rpID: 'example.org' })).toMatchObject({ status: 400 });
+    // Only the deployment sets these.
+    expect(await add({ rpID: 'example.com' })).toMatchObject({ status: 400 });
+    expect(await add({ origin: ORIGIN })).toMatchObject({ status: 400 });
     expect(await signInEntries()).toEqual([]);
 
     expect(await add()).toMatchObject({
@@ -460,11 +497,7 @@ describe('passkeys in a running application', () => {
       meta.authenticatorTypes.find(({ type }) => type === 'passkey'),
     ).toMatchObject({
       addable: false,
-      fields: [
-        { path: 'rpName', placeholder: 'NocoBase' },
-        { path: 'rpID', placeholder: 'app.example.com', advanced: true },
-        { path: 'origin', placeholder: ORIGIN, advanced: true },
-      ],
+      fields: [{ path: 'rpName', placeholder: 'NocoBase' }],
     });
     // What the form shows for an empty setting is not saved.
     expect(data.find(({ name }) => name === 'passkey')!.values).toEqual({});
@@ -540,7 +573,7 @@ describe('passkeys in a running application', () => {
     });
   });
 
-  it('applies a changed name and domain at once, and keeps passkeys while it is off', async () => {
+  it('applies a changed name at once, but no other domain, and keeps passkeys while it is off', async () => {
     const phone = new SoftwareAuthenticator(ORIGIN);
     await register(phone, ada, 'Phone');
     expect(
@@ -555,6 +588,10 @@ describe('passkeys in a running application', () => {
         })
       ).body,
     ).toMatchObject({ rp: { name: 'Acme', id: 'app.example.com' } });
+
+    expect(
+      await write('PATCH', 'passkey', { values: { rpID: 'example.com' } }),
+    ).toMatchObject({ status: 400 });
 
     await write('PATCH', 'passkey', { enabled: false });
     expect((await signIn(phone)).status).toBe(404);

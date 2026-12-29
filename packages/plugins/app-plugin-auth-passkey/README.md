@@ -15,12 +15,12 @@ The application template preinstalls the plugin without registering it. Until it
    ```
 
 2. Restart the application. The migration that creates the `passkey` table runs at startup in development; where the deployment runs migrations separately, run `pnpm nocobase db apply`.
-3. Open System settings › Authentication, choose `+`, then Passkey, check the settings and save. The sign-in page now shows "Sign in with a passkey".
+3. Open System settings › Authentication, choose `+`, then Passkey, and add it. Nothing has to be filled in. The sign-in page now shows "Sign in with a passkey".
 4. Everyone adds their own passkeys on Account and security (`/me/security`). Nobody can add one for another person.
 
 ## Settings
 
-There is one passkey authenticator. Its settings apply without a restart. `rpID` and `origin` are under Advanced settings, where an empty field shows the value in effect; while `app.publicOrigin` is not set they follow the address of the request, and an empty field shows nothing.
+There is one passkey authenticator. System settings › Authentication has its switch and `rpName`, which apply without a restart. The domain and the sign-in address follow from `app.publicOrigin`, or from the address of the request while that is not set. Only the deployment can set them otherwise, with `rpID` and `origin`; neither the page nor the settings API changes them.
 
 | Setting  | Meaning                                                                                                                                         | When empty                        |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -28,9 +28,9 @@ There is one passkey authenticator. Its settings apply without a restart. `rpID`
 | `rpID`   | The domain passkeys belong to, such as `example.com`, without a scheme or port. It is the sign-in address's own domain or a parent domain of it | The domain of the sign-in address |
 | `origin` | The address people sign in at, such as `https://app.example.com`                                                                                | `app.publicOrigin`                |
 
-**Settle `rpID` before people add passkeys.** A passkey works only for the domain it was made for: after `rpID` changes, every passkey added before stops working, and people have to add new ones. Set it to the parent domain when the application may move between subdomains.
+**Settle the domain before people add passkeys.** A passkey works only for the domain it was made for: after `rpID`, or the address it follows from, changes to another domain, every passkey added before stops working, and people have to add new ones. Set `rpID` to the parent domain when the application may move between subdomains.
 
-The same settings can be deployed instead, under `auth.authenticators` in `config.yml` or `server/config/auth.ts`:
+All three can be deployed, under `auth.authenticators` in `config.yml` or `server/config/auth.ts`:
 
 ```yaml
 auth:
@@ -54,15 +54,15 @@ auth:
 
 ## Troubleshooting
 
-| What you see                                                   | What to do                                                                                                                                                                     |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Choosing Passkey still shows the command                       | Restart the application, and check that `server/plugins.ts` and `client/plugins.ts` both list `authPasskey`                                                                    |
-| "Passkeys do not work at this address"                         | Browsers offer passkeys only over HTTPS, or HTTP on `localhost`, and never on an IP address. Open the application at the domain in `rpID`, or at a subdomain of it             |
-| Adding or using a passkey fails with a verification error      | `origin`, or `app.publicOrigin` when it is empty, has to be the address in the browser, scheme and port included. Behind a proxy, set `app.publicOrigin` to the public address |
-| Saving fails because `rpID` does not cover the sign-in address | Set `rpID` to the domain of the sign-in address or a parent domain of it                                                                                                       |
-| "This browser cannot use passkeys here"                        | Use a current version of Chrome, Edge, Safari or Firefox. A browser inside another application often has no passkeys                                                           |
-| Passkeys added before are not offered                          | The `rpID` or the domain has changed, or the passkey is on another device. Add a new one after signing in another way                                                          |
-| Requests fail with a missing `passkey` table                   | Run `pnpm nocobase db apply`                                                                                                                                                   |
+| What you see                                                                  | What to do                                                                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Choosing Passkey still shows the command                                      | Restart the application, and check that `server/plugins.ts` and `client/plugins.ts` both list `authPasskey`                                                                    |
+| "Passkeys do not work at this address"                                        | Browsers offer passkeys only over HTTPS, or HTTP on `localhost`, and never on an IP address. Open the application at the domain in `rpID`, or at a subdomain of it             |
+| Adding or using a passkey fails with a verification error                     | `origin`, or `app.publicOrigin` when it is empty, has to be the address in the browser, scheme and port included. Behind a proxy, set `app.publicOrigin` to the public address |
+| `config check` or the log says that `rpID` does not cover the sign-in address | Set `rpID` to the domain of the sign-in address or a parent domain of it                                                                                                       |
+| "This browser cannot use passkeys here"                                       | Use a current version of Chrome, Edge, Safari or Firefox. A browser inside another application often has no passkeys                                                           |
+| Passkeys added before are not offered                                         | The `rpID` or the domain has changed, or the passkey is on another device. Add a new one after signing in another way                                                          |
+| Requests fail with a missing `passkey` table                                  | Run `pnpm nocobase db apply`                                                                                                                                                   |
 
 ## Remove it
 

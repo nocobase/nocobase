@@ -90,12 +90,3 @@ export async function addPasskey(
   assertSupported();
   await unwrap(client.passkey.addPasskey({ name }));
 }
-
-/** An empty domain follows a sign-in address of its own, before that is saved too. */
-export function settingPlaceholders({
-  origin,
-}: Readonly<Record<string, unknown>>): Readonly<Record<string, string>> {
-  const address = typeof origin === 'string' ? origin.trim() : '';
-  if (!address) return {};
-  return { rpID: URL.canParse(address) ? new URL(address).hostname : '' };
-}

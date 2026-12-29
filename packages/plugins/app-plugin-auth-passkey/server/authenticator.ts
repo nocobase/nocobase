@@ -3,7 +3,6 @@ import {
   defineAuthenticatorVariant,
   type AuthenticatorBuildContext,
   type AuthenticatorEntry,
-  type AuthenticatorSettingField,
   type AuthenticatorType,
   type SignInMethodText,
 } from '@nocobase/app-plugin-authentication/server';
@@ -103,15 +102,14 @@ export const passkeyVariant: NormalizedConfigVariant =
         description:
           "The name the browser shows; the application's name when empty.",
       },
+      // Only the deployment sets these two: the right values follow from the application's address.
       rpID: {
         type: 'string',
-        writable: true,
         description:
           'The domain passkeys belong to; that of app.publicOrigin when empty. Changing it makes existing passkeys unusable.',
       },
       origin: {
         type: 'string',
-        writable: true,
         description:
           'The address people sign in at; app.publicOrigin when empty.',
       },
@@ -137,37 +135,11 @@ const publicUrl = ({ publicOrigin }: App): URL | undefined => {
   return address && URL.canParse(address) ? new URL(address) : undefined;
 };
 
-/** What is in effect while a setting is empty; `undefined` without `app.publicOrigin`: Better Auth then takes the address of the request. */
-const DEFAULTS = {
-  rpName: ({ name }) => {
-    const appName = settingOf(name);
-    return appName && appName !== UNNAMED_APP ? appName : DEFAULT_RP_NAME;
-  },
-  rpID: (app) => publicUrl(app)?.hostname,
-  origin: (app) => publicUrl(app)?.origin,
-} as const satisfies Record<
-  (typeof FIELDS)[number],
-  (app: App) => string | undefined
->;
-
-function field(path: (typeof FIELDS)[number]): AuthenticatorSettingField {
-  return {
-    path,
-    type: 'string',
-    label: text(`fields.${path}`, enUS.fields[path]),
-    description: text(`fields.${path}Hint`, enUS.fields[`${path}Hint`]),
-    placeholder: DEFAULTS[path],
-    ...(path === 'rpName'
-      ? {}
-      : {
-          advanced: true,
-          validate: (value: unknown) =>
-            problemOf(path, value)
-              ? text(`problems.${path}`, enUS.problems[path])
-              : null,
-        }),
-  };
-}
+/** The name the browser shows while none is set. */
+const defaultName = ({ name }: App): string => {
+  const appName = settingOf(name);
+  return appName && appName !== UNNAMED_APP ? appName : DEFAULT_RP_NAME;
+};
 
 /** The settings as Better Auth takes them. Throws when a browser could use no passkey with them. */
 function relyingParty(entry: PasskeyEntry, app: App) {
@@ -185,7 +157,7 @@ function relyingParty(entry: PasskeyEntry, app: App) {
   const uncovered = coverageProblem(rpID, hostname);
   if (uncovered) throw new Error(`rpID ${uncovered}`);
   return {
-    rpName: settingOf(entry.rpName) ?? DEFAULTS.rpName(app),
+    rpName: settingOf(entry.rpName) ?? defaultName(app),
     ...(rpID ? { rpID } : {}),
     // Without one Better Auth takes `app.publicOrigin`, or on a local application the address of the request.
     ...(origin ? { origin } : {}),
@@ -196,7 +168,15 @@ export const passkeyAuthenticator: AuthenticatorType<PasskeyEntry> = {
   type: PASSKEY_TYPE,
   multiple: false,
   label: text('type', enUS.type),
-  fields: FIELDS.map(field),
+  fields: [
+    {
+      path: 'rpName',
+      type: 'string',
+      label: text('fields.rpName', enUS.fields.rpName),
+      description: text('fields.rpNameHint', enUS.fields.rpNameHint),
+      placeholder: defaultName,
+    },
+  ],
   build: (entry, { app }) => ({
     plugins: [
       passkey({
