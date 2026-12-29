@@ -315,13 +315,6 @@
   "ai.tools.getCollectionNames.about": "Retrieve names and titles map of all collections",
   "ai.tools.getCollectionMetadata.title": "Get collection metadata",
   "ai.tools.getCollectionMetadata.about": "Retrieve metadata for specified collections and their fields",
-  "ai.tools.defineCollections.title": "Define collections",
-  "ai.tools.defineCollections.about": "Create or edit collections",
-  "ai.tools.defineCollections.fields.id": "ID",
-  "ai.tools.defineCollections.fields.createdAt": "Created at",
-  "ai.tools.defineCollections.fields.updatedAt": "Last updated at",
-  "ai.tools.intentRouter.title": "Intent Router",
-  "ai.tools.intentRouter.about": "Route intents to appropriate workflow",
   "ai.tools.searchFieldMetadata.title": "Search field metadata",
   "ai.tools.searchFieldMetadata.about": "Search fields in data models by keyword (english first). Returns either search results or a suggested query.",
   "ai.tools.dataSourceQuery.title": "Get records",
@@ -339,8 +332,6 @@
   "ai.tools.dataQuery.args.limit": "Maximum number of records to be queried",
   "ai.skills.dataQuery.title": "Data query",
   "ai.skills.dataQuery.about": "Use tools to inspect metadata, query records, and run aggregate analysis on specified data sources",
-  "ai.skills.dataModeling.title": "Data modeling",
-  "ai.skills.dataModeling.about": "helps translate business scenarios into normalized database schemas with table declarations and relationship diagrams.",
   "ai.skills.dataMetadata.title": "Data metadata",
   "ai.skills.dataMetadata.about": "helps get collection metadata (data model, like database table definition, RESTful API definition), like collection definition, field metadata"
 }

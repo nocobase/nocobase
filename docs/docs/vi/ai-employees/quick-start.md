@@ -76,7 +76,6 @@ Bạn chỉ cần:
 | **Lexi**        | Trợ lý dịch thuật                | Dịch đa ngôn ngữ, hỗ trợ giao tiếp                                                                              |
 | **Vera**        | Chuyên gia nghiên cứu            | Tìm kiếm trên web, tổng hợp thông tin, nghiên cứu chuyên sâu                                                    |
 | **Ellis**       | Chuyên gia email                 | Soạn email, tạo tóm tắt, đề xuất phản hồi                                                                       |
-| **Orin**        | Chuyên gia mô hình hóa dữ liệu   | Hỗ trợ thiết kế cấu trúc bảng dữ liệu, đề xuất Field                                                            |
 | **Nathan**      | Kỹ sư front-end                  | Hỗ trợ viết đoạn mã front-end, điều chỉnh styles                                                                |
 | **Dara**        | Chuyên gia trực quan hóa dữ liệu | Cấu hình biểu đồ                                                                                                |
 
@@ -84,6 +83,5 @@ Bạn chỉ cần:
 
 Một số AI Employee tích hợp sẵn có tình huống làm việc chuyên dụng:
 
-- Orin: Trang mô hình hóa dữ liệu.
 - Dara: Block cấu hình biểu đồ.
 - Nathan: Trình soạn thảo mã như JS Block.

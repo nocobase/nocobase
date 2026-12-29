@@ -26,8 +26,6 @@ import { vizRunQueryTool, vizSwitchModesTool } from './data-visualization';
 import { BusinessReportCard } from './BusinessReportCard';
 import { ChartGeneratorCard } from './ChartGeneratorCard';
 import { CodeToolCard } from './CodeToolCard';
-import { DataModelingCard } from './DataModelingCard';
-import { registerDataModelingRefreshHandler, useDataModelingOnOk } from './data-modeling/runtime';
 import { SubAgentDispatchCard } from './SubAgentDispatchCard';
 import { SuggestionsOptionsCard } from './SuggestionsOptionsCard';
 import { WorkflowTaskOutputCard } from './WorkflowTaskOutputCard';
@@ -38,8 +36,6 @@ export { SubAgentDispatchCard } from './SubAgentDispatchCard';
 export { SuggestionsOptionsCard } from './SuggestionsOptionsCard';
 export { BusinessReportCard } from './BusinessReportCard';
 export { CodeToolCard } from './CodeToolCard';
-export { DataModelingCard } from './DataModelingCard';
-export { registerDataModelingRefreshHandler, useDataModelingOnOk } from './data-modeling/runtime';
 export { WorkflowTaskOutputCard } from './WorkflowTaskOutputCard';
 
 type ToolModalOptions = NonNullable<NonNullable<ToolsOptions['ui']>['modal']>;
@@ -60,11 +56,6 @@ const LazyBusinessReportModalFooter = React.lazy(async () => {
   return { default: BusinessReportModalFooter as React.ComponentType<ToolModalFooterProps> };
 });
 
-const LazyDataModelingModal = React.lazy(async () => {
-  const { DataModelingModal } = await import('./DataModelingModal');
-  return { default: DataModelingModal as React.ComponentType<ToolModalComponentProps> };
-});
-
 export const BusinessReportModal: ToolModalComponent = (props) =>
   React.createElement(React.Suspense, { fallback: lazyFallback }, React.createElement(LazyBusinessReportModal, props));
 
@@ -75,12 +66,8 @@ export const BusinessReportModalFooter: ToolModalFooter = (props) =>
     React.createElement(LazyBusinessReportModalFooter, props),
   );
 
-export const DataModelingModal: ToolModalComponent = (props) =>
-  React.createElement(React.Suspense, { fallback: lazyFallback }, React.createElement(LazyDataModelingModal, props));
-
 BusinessReportModal.displayName = 'LazyBusinessReportModal';
 BusinessReportModalFooter.displayName = 'LazyBusinessReportModalFooter';
-DataModelingModal.displayName = 'LazyDataModelingModal';
 
 export const chartGeneratorTool: [string, ToolsOptions] = [
   'chartGenerator',
@@ -136,24 +123,6 @@ export const dispatchSubAgentTaskTool: [string, ToolsOptions] = [
   },
 ];
 
-export const defineCollectionsTool: [string, ToolsOptions] = [
-  'defineCollections',
-  {
-    ui: {
-      card: DataModelingCard,
-      modal: {
-        title: 'Data modeling',
-        okText: 'Finish review and apply',
-        props: {
-          width: '90%',
-        },
-        useOnOk: useDataModelingOnOk,
-        Component: DataModelingModal,
-      },
-    },
-  },
-];
-
 export const aiEmployeeWorkflowTaskOutputTool: [string, ToolsOptions] = [
   'aiEmployeeWorkflowTaskOutput',
   {
@@ -176,7 +145,6 @@ patchJSCodeTool[1].ui = {
 export const pluginAIClientV2BuiltinTools: Array<[string, ToolsOptions]> = [
   vizSwitchModesTool,
   vizRunQueryTool,
-  defineCollectionsTool,
   formFillerTool,
   chartGeneratorTool,
   businessReportGeneratorTool,

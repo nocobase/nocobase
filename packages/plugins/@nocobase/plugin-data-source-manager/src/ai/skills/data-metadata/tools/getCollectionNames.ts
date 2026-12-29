@@ -51,7 +51,6 @@ export default defineTools({
       ctx.log.error(err, {
         module: 'ai',
         subModule: 'toolCalling',
-        groupName: 'dataModeling',
         toolName: 'getCollectionNames',
       });
       return {

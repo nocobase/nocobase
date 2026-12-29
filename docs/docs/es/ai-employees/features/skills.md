@@ -35,5 +35,4 @@ La página de Skills se divide en dos categorías:
 
 | Nombre de la Skill | Descripción de la funcionalidad                       | AI Employee asociado |
 | ------------------ | ----------------------------------------------------- | -------------------- |
-| Data modeling      | Skill de modelado de datos: comprende y construye modelos de datos del negocio | Orin                 |
 | Frontend developer | Escribe y prueba código JS para bloques del frontend  | Nathan               |

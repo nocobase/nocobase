@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import type { BaseApplication } from '@nocobase/client-v2';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
@@ -19,7 +20,6 @@ import {
 const V1_REGISTERED_TOOL_NAMES = [
   'switchModes',
   'runQuery',
-  'defineCollections',
   'formFiller',
   'chartGenerator',
   'businessReportGenerator',
@@ -63,7 +63,7 @@ describe('plugin-ai client-v2 tools registration', () => {
       pm: {
         get: () => ({ aiManager: { frontendTools: { getManifest, execute } } }),
       },
-    };
+    } as unknown as BaseApplication;
     const tools = new Map(pluginAIClientV2BuiltinTools);
 
     await expect(tools.get('loadFrontendTool')?.invoke?.(app, { toolId: 'block-1:read_dashboard' })).resolves.toEqual({
@@ -81,8 +81,7 @@ describe('plugin-ai client-v2 tools registration', () => {
   it('registers v2 UI for tools with v1 custom cards or modals', () => {
     const tools = new Map(pluginAIClientV2BuiltinTools);
 
-    expect(tools.get('defineCollections')?.ui?.card).toBeTruthy();
-    expect(tools.get('defineCollections')?.ui?.modal?.Component).toBeTruthy();
+    expect(tools.has('defineCollections')).toBe(false);
     expect(tools.get('aiEmployeeWorkflowTaskOutput')?.ui?.card).toBeTruthy();
     expect(tools.get('writeJSCode')?.ui?.card).toBeTruthy();
     expect(tools.get('patchJSCode')?.ui?.card).toBeTruthy();
@@ -106,6 +105,5 @@ describe('plugin-ai client-v2 tools registration', () => {
     );
 
     expect(source).not.toMatch(/from ['"]\.\/BusinessReportModal['"]/);
-    expect(source).not.toMatch(/from ['"]\.\/DataModelingModal['"]/);
   });
 });
