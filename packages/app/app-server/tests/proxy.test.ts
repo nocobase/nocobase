@@ -30,6 +30,16 @@ afterEach(async () => {
 });
 
 describe('HTTP proxy', () => {
+  it('hides upstream details when a connection fails', async () => {
+    const response = await proxyRequest(
+      new Request('https://app.example'),
+      new URL('http://127.0.0.1:1'),
+      { unavailableMessage: 'Unavailable' },
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: 'Unavailable' });
+  });
+
   it('strips compressed upstream response headers before returning proxied responses', async () => {
     const payload = JSON.stringify({ ok: true });
     const compressedPayload = gzipSync(payload);

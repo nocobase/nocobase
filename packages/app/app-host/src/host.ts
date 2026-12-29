@@ -212,7 +212,6 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
         mode,
         manager,
         registry,
-        deploymentCatalog,
         artifactResolver,
       );
       if (managementResponse) {
@@ -664,7 +663,6 @@ async function managementApi(
   mode: AppHostMode,
   manager: HostManager,
   registry: AppRuntimeRegistry,
-  deploymentCatalog: DeploymentCatalog,
   artifactResolver: ArtifactResolver,
 ): Promise<Response | null> {
   const method = req.method ?? 'GET';
@@ -704,12 +702,8 @@ async function managementApi(
       mode,
       packages: {
         appHost: '@nocobase/app-host',
-        appRevisionsDir: deploymentCatalog.deploymentsDir,
-        appVolumesDir: deploymentCatalog.volumesDir,
       },
       examples: [
-        'add storage/apps/revisions/acme/dist/server/embedded.js, then call POST /__apps/rescan',
-        'put hashed static files under storage/apps/revisions/acme/dist/client/assets for /acme/assets/*',
         'curl -X POST http://localhost:3000/__apps/rescan',
         'curl -X POST http://localhost:3000/__apps/acme/activate',
         'curl -X POST http://localhost:3000/__apps/acme/deploy',
@@ -1005,7 +999,10 @@ async function handleError(
 
   const response = jsonResponse(
     {
-      error: error instanceof Error ? error.message : String(error),
+      error:
+        error instanceof AppRegistryError && error.status < 500
+          ? error.message
+          : 'Internal server error',
       code:
         error instanceof AppRegistryError
           ? error.code

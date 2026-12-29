@@ -124,11 +124,24 @@ export function requestPath(req: IncomingMessage): string {
 function requestUrl(req: IncomingMessage): URL {
   const host = req.headers.host ?? 'localhost';
   const forwardedProto = req.headers['x-forwarded-proto'];
-  const protocol = Array.isArray(forwardedProto)
-    ? (forwardedProto[0] ?? 'http')
-    : (forwardedProto ?? 'http');
+  const first = (
+    Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto
+  )
+    ?.split(',', 1)[0]
+    ?.trim()
+    .toLowerCase();
+  const protocol =
+    first === 'https' || first === 'http'
+      ? first
+      : 'encrypted' in req.socket && req.socket.encrypted
+        ? 'https'
+        : 'http';
 
-  return new URL(req.url ?? '/', `${protocol}://${host}`);
+  // Keep even network-path references and backslashes inside the path.
+  const target = req.url ?? '/';
+  return new URL(
+    `${protocol}://${host}${target.startsWith('/') ? target : '/' + target}`,
+  );
 }
 
 function requestAbortSignal(req: IncomingMessage): AbortSignal {
