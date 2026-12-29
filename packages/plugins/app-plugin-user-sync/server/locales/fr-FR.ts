@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const frFR: UserSyncServerResource = {
-  permission: {
-    title: 'Synchronisation des utilisateurs',
-    manage: 'Gérer la synchronisation des utilisateurs',
-    manageDescription:
-      'Permet de créer et d’associer des comptes et de modifier tous les services.',
-  },
   errors: {
     sourceNotFound: 'Cette source de synchronisation n’existe plus.',
     nameTaken: 'Une autre source porte déjà ce nom.',

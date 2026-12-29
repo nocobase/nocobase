@@ -3,6 +3,11 @@ import type { UserSyncClientLocale } from './en-US.js';
 const koKR: UserSyncClientLocale = {
   title: '사용자 동기화',
   description: '외부 디렉터리에서 사용자와 부서를 동기화합니다.',
+  permission: {
+    title: '사용자 동기화',
+    manage: '사용자 동기화 관리',
+    manageDescription: '계정을 만들고 연결하며 모든 부서를 변경할 수 있습니다.',
+  },
   sources: {
     add: '소스 추가',
     list: '동기화 소스',

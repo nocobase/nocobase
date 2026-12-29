@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const ptBR: UserSyncServerResource = {
-  permission: {
-    title: 'Sincronização de usuários',
-    manage: 'Gerenciar a sincronização de usuários',
-    manageDescription:
-      'Pode criar e vincular contas e alterar todos os departamentos.',
-  },
   errors: {
     sourceNotFound: 'Esta origem de sincronização não existe mais.',
     nameTaken: 'Já existe outra origem com este nome.',

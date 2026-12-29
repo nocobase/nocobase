@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const ruRU: UserSyncServerResource = {
-  permission: {
-    title: 'Синхронизация пользователей',
-    manage: 'Управление синхронизацией пользователей',
-    manageDescription:
-      'Позволяет создавать и связывать учётные записи и изменять все отделы.',
-  },
   errors: {
     sourceNotFound: 'Этот источник синхронизации больше не существует.',
     nameTaken: 'Источник с таким названием уже есть.',

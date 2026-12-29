@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const jaJP: UserSyncServerResource = {
-  permission: {
-    title: 'ユーザー同期',
-    manage: 'ユーザー同期の管理',
-    manageDescription:
-      'アカウントの作成と関連付け、すべての部署の変更ができます。',
-  },
   errors: {
     sourceNotFound: 'この同期元は存在しません。',
     nameTaken: '同じ名前の同期元がすでにあります。',

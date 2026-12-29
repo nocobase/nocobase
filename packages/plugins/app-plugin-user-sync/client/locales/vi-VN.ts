@@ -3,6 +3,12 @@ import type { UserSyncClientLocale } from './en-US.js';
 const viVN: UserSyncClientLocale = {
   title: 'Đồng bộ người dùng',
   description: 'Đồng bộ người dùng và phòng ban từ thư mục bên ngoài.',
+  permission: {
+    title: 'Đồng bộ người dùng',
+    manage: 'Quản lý đồng bộ người dùng',
+    manageDescription:
+      'Có thể tạo và liên kết tài khoản, thay đổi mọi phòng ban.',
+  },
   sources: {
     add: 'Thêm nguồn',
     list: 'Nguồn đồng bộ',

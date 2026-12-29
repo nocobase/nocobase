@@ -3,6 +3,12 @@ import type { LocaleResource } from '@nocobase/i18n';
 const enUS = {
   title: 'User sync',
   description: 'Sync users and departments from external directories.',
+  permission: {
+    title: 'User sync',
+    manage: 'Manage user sync',
+    manageDescription:
+      'Can create and link accounts and change every department.',
+  },
   sources: {
     add: 'Add source',
     list: 'Sync sources',

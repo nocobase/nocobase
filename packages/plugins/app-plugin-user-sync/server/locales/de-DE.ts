@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const deDE: UserSyncServerResource = {
-  permission: {
-    title: 'Benutzersynchronisierung',
-    manage: 'Benutzersynchronisierung verwalten',
-    manageDescription:
-      'Kann Konten erstellen und verknüpfen und alle Abteilungen ändern.',
-  },
   errors: {
     sourceNotFound: 'Diese Synchronisierungsquelle ist nicht mehr vorhanden.',
     nameTaken: 'Eine andere Quelle hat bereits diesen Namen.',

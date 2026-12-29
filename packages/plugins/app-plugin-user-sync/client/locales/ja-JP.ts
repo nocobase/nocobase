@@ -3,6 +3,12 @@ import type { UserSyncClientLocale } from './en-US.js';
 const jaJP: UserSyncClientLocale = {
   title: 'ユーザー同期',
   description: '外部ディレクトリからユーザーと部署を同期します。',
+  permission: {
+    title: 'ユーザー同期',
+    manage: 'ユーザー同期の管理',
+    manageDescription:
+      'アカウントの作成と関連付け、すべての部署の変更ができます。',
+  },
   sources: {
     add: '同期元を追加',
     list: '同期元',

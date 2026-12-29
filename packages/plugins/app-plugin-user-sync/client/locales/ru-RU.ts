@@ -3,6 +3,12 @@ import type { UserSyncClientLocale } from './en-US.js';
 const ruRU: UserSyncClientLocale = {
   title: 'Синхронизация пользователей',
   description: 'Синхронизация пользователей и отделов из внешних каталогов.',
+  permission: {
+    title: 'Синхронизация пользователей',
+    manage: 'Управление синхронизацией пользователей',
+    manageDescription:
+      'Позволяет создавать и связывать учётные записи и изменять все отделы.',
+  },
   sources: {
     add: 'Добавить источник',
     list: 'Источники синхронизации',

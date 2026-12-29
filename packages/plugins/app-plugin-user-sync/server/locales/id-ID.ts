@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const idID: UserSyncServerResource = {
-  permission: {
-    title: 'Sinkronisasi pengguna',
-    manage: 'Kelola sinkronisasi pengguna',
-    manageDescription:
-      'Dapat membuat dan menautkan akun serta mengubah semua departemen.',
-  },
   errors: {
     sourceNotFound: 'Sumber sinkronisasi ini sudah tidak ada.',
     nameTaken: 'Sumber lain sudah memakai nama ini.',

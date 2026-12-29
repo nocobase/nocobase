@@ -4,6 +4,12 @@ const esES: UserSyncClientLocale = {
   title: 'Sincronización de usuarios',
   description:
     'Sincroniza usuarios y departamentos desde directorios externos.',
+  permission: {
+    title: 'Sincronización de usuarios',
+    manage: 'Administrar la sincronización de usuarios',
+    manageDescription:
+      'Puede crear y vincular cuentas y cambiar todos los departamentos.',
+  },
   sources: {
     add: 'Añadir origen',
     list: 'Orígenes de sincronización',

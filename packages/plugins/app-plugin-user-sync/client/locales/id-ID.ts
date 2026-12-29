@@ -3,6 +3,12 @@ import type { UserSyncClientLocale } from './en-US.js';
 const idID: UserSyncClientLocale = {
   title: 'Sinkronisasi pengguna',
   description: 'Sinkronkan pengguna dan departemen dari direktori eksternal.',
+  permission: {
+    title: 'Sinkronisasi pengguna',
+    manage: 'Kelola sinkronisasi pengguna',
+    manageDescription:
+      'Dapat membuat dan menautkan akun serta mengubah semua departemen.',
+  },
   sources: {
     add: 'Tambah sumber',
     list: 'Sumber sinkronisasi',

@@ -1,12 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const viVN: UserSyncServerResource = {
-  permission: {
-    title: 'Đồng bộ người dùng',
-    manage: 'Quản lý đồng bộ người dùng',
-    manageDescription:
-      'Có thể tạo và liên kết tài khoản, thay đổi mọi phòng ban.',
-  },
   errors: {
     sourceNotFound: 'Nguồn đồng bộ này không còn tồn tại.',
     nameTaken: 'Đã có nguồn khác dùng tên này.',

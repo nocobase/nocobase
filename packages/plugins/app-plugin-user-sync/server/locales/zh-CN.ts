@@ -1,11 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const zhCN: UserSyncServerResource = {
-  permission: {
-    title: '用户同步',
-    manage: '管理用户同步',
-    manageDescription: '可以新建和关联账号、调整全部部门。',
-  },
   errors: {
     sourceNotFound: '该同步来源已不存在。',
     nameTaken: '已有同名的来源。',

@@ -3,6 +3,11 @@ import type { UserSyncClientLocale } from './en-US.js';
 const zhTW: UserSyncClientLocale = {
   title: '使用者同步',
   description: '從外部目錄同步使用者和部門。',
+  permission: {
+    title: '使用者同步',
+    manage: '管理使用者同步',
+    manageDescription: '可以新增和關聯帳號、調整所有部門。',
+  },
   sources: {
     add: '新增來源',
     list: '同步來源',

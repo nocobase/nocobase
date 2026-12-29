@@ -1,11 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const koKR: UserSyncServerResource = {
-  permission: {
-    title: '사용자 동기화',
-    manage: '사용자 동기화 관리',
-    manageDescription: '계정을 만들고 연결하며 모든 부서를 변경할 수 있습니다.',
-  },
   errors: {
     sourceNotFound: '이 동기화 소스가 더 이상 존재하지 않습니다.',
     nameTaken: '이미 같은 이름의 소스가 있습니다.',

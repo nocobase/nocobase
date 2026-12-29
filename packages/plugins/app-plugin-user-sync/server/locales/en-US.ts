@@ -1,12 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
-  permission: {
-    title: 'User sync',
-    manage: 'Manage user sync',
-    manageDescription:
-      'Can create and link accounts and change every department.',
-  },
   errors: {
     sourceNotFound: 'This sync source no longer exists.',
     nameTaken: 'Another source already has this name.',

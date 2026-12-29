@@ -1,11 +1,6 @@
 import type { UserSyncServerResource } from './en-US.js';
 
 const zhTW: UserSyncServerResource = {
-  permission: {
-    title: '使用者同步',
-    manage: '管理使用者同步',
-    manageDescription: '可以新增和關聯帳號、調整所有部門。',
-  },
   errors: {
     sourceNotFound: '此同步來源已不存在。',
     nameTaken: '已有同名的來源。',

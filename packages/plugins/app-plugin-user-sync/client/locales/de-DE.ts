@@ -4,6 +4,12 @@ const deDE: UserSyncClientLocale = {
   title: 'Benutzersynchronisierung',
   description:
     'Benutzer und Abteilungen aus externen Verzeichnissen synchronisieren.',
+  permission: {
+    title: 'Benutzersynchronisierung',
+    manage: 'Benutzersynchronisierung verwalten',
+    manageDescription:
+      'Kann Konten erstellen und verknüpfen und alle Abteilungen ändern.',
+  },
   sources: {
     add: 'Quelle hinzufügen',
     list: 'Synchronisierungsquellen',

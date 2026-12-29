@@ -4,6 +4,12 @@ const frFR: UserSyncClientLocale = {
   title: 'Synchronisation des utilisateurs',
   description:
     'Synchronisez les utilisateurs et les services depuis des annuaires externes.',
+  permission: {
+    title: 'Synchronisation des utilisateurs',
+    manage: 'Gérer la synchronisation des utilisateurs',
+    manageDescription:
+      'Permet de créer et d’associer des comptes et de modifier tous les services.',
+  },
   sources: {
     add: 'Ajouter une source',
     list: 'Sources de synchronisation',

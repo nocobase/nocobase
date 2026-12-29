@@ -3,6 +3,12 @@ import type { UserSyncClientLocale } from './en-US.js';
 const ptBR: UserSyncClientLocale = {
   title: 'Sincronização de usuários',
   description: 'Sincronize usuários e departamentos de diretórios externos.',
+  permission: {
+    title: 'Sincronização de usuários',
+    manage: 'Gerenciar a sincronização de usuários',
+    manageDescription:
+      'Pode criar e vincular contas e alterar todos os departamentos.',
+  },
   sources: {
     add: 'Adicionar origem',
     list: 'Origens de sincronização',
