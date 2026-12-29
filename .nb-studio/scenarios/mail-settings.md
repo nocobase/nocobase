@@ -117,7 +117,8 @@ function: Mail settings and operations
   {
     "key": "mail-settings.provider-config",
     "title": "An administrator changes a Provider written in config.yml",
-    "expected": "Its row offers Edit and Disable like any other, without Delete. A change is saved over the file and applies at once; saving the original value again, or clearing an optional field, returns to the one in config.yml. Fields the deployment locks or an environment variable sets cannot be typed in. Without the Mailbox configuration permission the row offers only View, with secrets shown as Set or Not set."
+    "expected": "Its row offers Edit and Disable like any other, without Delete. A change is saved over the file and applies at once; saving the original value again, or clearing an optional field, returns to the one in config.yml. Fields the deployment locks or an environment variable sets cannot be typed in. Without the Mailbox configuration permission the row offers only View, with secrets shown as Set or Not set.",
+    "permission": true
   },
   {
     "key": "mail-settings.provider-edit",

@@ -320,6 +320,22 @@ export function renderNotes({ entries }, language) {
   return `${blocks.length ? blocks.join('\n\n') : EMPTY[language]}\n`;
 }
 
+const PULL_REQUEST_LINK = String.raw`\[#\d+\]\(https://github\.com/[\w.-]+/[\w.-]+/pull/\d+\)`;
+const PULL_REQUEST_LINKS = new RegExp(
+  String.raw`[ \t]*\(${PULL_REQUEST_LINK}(?:,[ \t]*${PULL_REQUEST_LINK})*\)`,
+  'gu',
+);
+
+/**
+ * Drops the pull request links `renderNotes` ends each entry with. The root changelogs keep them, so every entry can be
+ * traced; the GitHub Release and the website list changes only.
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function stripPullRequestLinks(markdown) {
+  return markdown.replace(PULL_REQUEST_LINKS, '');
+}
+
 /**
  * Prepends a release section to a changelog's content, creating the file's header when there is no content yet. New
  * sections go before the first `## ` heading, so whatever header the file already has stays on top.

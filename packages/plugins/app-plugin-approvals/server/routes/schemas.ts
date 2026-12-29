@@ -620,6 +620,10 @@ const completionFields = {
 export const PathStepSchema: z.ZodType<ApprovalPathStepView> = z
   .object({
     containerKey: z.string().optional(),
+    skippedChildren: z.number().int().optional().meta({
+      description:
+        'For a step that holds other steps: how many of them are left out because their conditions are not met.',
+    }),
     nodeKey: z.string(),
     name: z.string(),
     type: z.string(),
@@ -1151,6 +1155,13 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     name: z.string(),
     type: z.string(),
     status: z.enum(['done', 'active', 'todo', 'skipped', 'stopped']),
+    ended: z
+      .enum(['rejected', 'returned', 'cancelled', 'skipped'])
+      .optional()
+      .meta({
+        description:
+          'How a finished step that holds other steps ended, when it did not succeed or was skipped.',
+      }),
     tasks: z.array(TaskViewSchema),
     assignees: z.array(UserRefSchema).optional(),
   });
@@ -1269,6 +1280,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
         'The person this task was transferred to.',
       ),
       task: TaskViewSchema,
+      containerKey: z.string().optional().meta({
+        description:
+          'The key of the step that holds the task’s step, when another step does.',
+      }),
       copy: CopySchema.optional(),
       batch: z
         .object({

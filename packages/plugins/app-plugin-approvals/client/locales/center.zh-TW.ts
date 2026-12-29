@@ -100,6 +100,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     next: '下一頁',
     page: '第 {{page}} / {{pages}} 頁',
     read: '已讀',
+    step: '關卡',
     applicant: '申請人',
     number: '編號',
     submitted: '提交時間',

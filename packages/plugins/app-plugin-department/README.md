@@ -36,7 +36,7 @@ See the [integration guide](skills/nocobase-app-plugin-department/SKILL.md) for 
 
 ## Installation
 
-Enable Authentication, Authorization, Concurrency and Users before Departments. Disable Organization and Organization Pro first. Their data remains in place. This plugin creates four tables in the main database, with no initial job titles or automatic account updates. For multiple server processes configure a shared concurrency backend. After first activation, review and apply primary department reconciliation before relying on account department fields.
+Enable Authentication, Authorization, Concurrency and Users before Departments. Disable Organization and Organization Pro first. Their data remains in place. This plugin creates five tables in the main database, with no initial job titles or automatic account updates. For multiple server processes configure a shared concurrency backend. After first activation, review and apply primary department reconciliation before relying on account department fields.
 
 ## Management API
 
@@ -67,7 +67,7 @@ The CLI command is `department users sync-primary`. The people picker is hidden 
 
 ## Transaction contract
 
-Use `departmentExtensionsToken.mutate(actorId, callback)` for extension writes. Edit the maps in the callback using root-to-parent ancestor IDs. Use its connection for all extension writes. The application lock is `department:directory` with a ten-second acquisition timeout. A user removal uses the existing account transaction. The graph compares typed edges before and after the plan. An added edge within a strongly connected component rejects the transaction with `REPORTING_CYCLE`. Existing cycles can be repaired.
+Use `departmentExtensionsToken.mutate(actorId, callback)` for extension writes. Edit the maps in the callback using root-to-parent ancestor IDs. Use its connection for all extension writes. The application lock is `department:directory` with a ten-second acquisition timeout. `departmentDirectoryState` holds one row with the directory's `revision`. Every write reads it before the directory and advances it before writing. If another process saved in between, for example after the lock expired in a paused process, the whole transaction rolls back with `LOCK_TIMEOUT` and can be retried. Never write that table yourself. A user removal uses the existing account transaction. The graph compares typed edges before and after the plan. An added edge within a strongly connected component rejects the transaction with `REPORTING_CYCLE`. Existing cycles can be repaired.
 
 Read active assignments with `endedAt IS NULL`. The only active primary is mirrored to the account. Ended rows retain their job title and lose both flags. Read `departmentScopeEntries` on the main connection using an active ancestor ID. Mode `self` includes transferred records resolving to that department. Add `below` for descendants. Archived and broken transfer chains yield no entries. Recheck permissions on each request and deny access on lookup failure. Transactional permission notifications refresh open clients after commit.
 

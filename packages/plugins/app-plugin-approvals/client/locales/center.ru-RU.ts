@@ -103,6 +103,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     next: 'Далее',
     page: 'Страница {{page}} из {{pages}}',
     read: 'Прочитано',
+    step: 'Этап',
     applicant: 'Инициатор',
     number: 'Номер',
     submitted: 'Дата подачи',
