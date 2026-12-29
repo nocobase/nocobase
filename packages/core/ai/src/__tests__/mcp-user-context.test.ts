@@ -152,27 +152,52 @@ describe('user-bound MCP clients', () => {
     expect(repository).not.toHaveBeenCalled();
   });
 
-  it('keeps deployment Stdio process settings literal without reading environment or request variables', async () => {
+  it('renders only $env in deployed Stdio commands, arguments and environment values on test and rebuild', async () => {
     const app = createApp();
-    const variables = vi.spyOn(app.environment, 'getVariables');
     const manager = new DefaultMCPManager(app);
+    const ctx = createCtx(1);
+    const bearerToken = vi.spyOn(ctx, 'getBearerToken');
+    const users = vi.spyOn(ctx.db, 'getRepository');
     const options = {
       transport: 'stdio' as const,
       fromFile: true,
-      command: '{{ $env.MCP_HOST }}',
-      args: ['{{ request.token }}'],
-      env: { VALUE: '{{ $env.API_TOKEN }}' },
-      restart: { value: '{{ currentUser.id }}' },
+      command: '/opt/{{ $env.MCP_HOST }}/server',
+      args: ['--host={{$env.MCP_HOST}}', '{{ request.token }}', '{{ currentUser.team }}'],
+      env: { VALUE: '{{ $env.API_TOKEN }}', '{{ $env.MCP_HOST }}': '{{ ctx.currentUser.id }}' },
+      restart: { value: '{{ $env.API_TOKEN }}' },
     };
-    expect(await manager.testConnection(options, createCtx(1))).toMatchObject({ success: true });
-    expect(variables).not.toHaveBeenCalled();
-    expect(mcpClientMock.instances[0].connections['test-server']).toEqual({
+    const expected = {
       transport: 'stdio',
-      command: options.command,
-      args: options.args,
-      env: options.env,
+      command: '/opt/mcp.example.test/server',
+      args: ['--host=mcp.example.test', '{{ request.token }}', '{{ currentUser.team }}'],
+      env: { VALUE: 'env-token', '{{ $env.MCP_HOST }}': '{{ ctx.currentUser.id }}' },
       restart: options.restart,
+    };
+    expect(await manager.testConnection(options, ctx)).toMatchObject({ success: true });
+    expect(mcpClientMock.instances[0].connections['test-server']).toEqual(expected);
+    vi.spyOn(manager, 'listMCP').mockResolvedValue([{ name: 'local', enabled: true, ...options }]);
+    await manager.rebuildClient();
+    expect(mcpClientMock.instances[1].connections.local).toEqual(expected);
+    expect(options.env.VALUE).toBe('{{ $env.API_TOKEN }}');
+    expect(bearerToken).not.toHaveBeenCalled();
+    expect(users).not.toHaveBeenCalled();
+  });
+
+  it('skips a deployed server with a missing environment variable without dropping other connections', async () => {
+    const app = createApp();
+    const manager = new DefaultMCPManager(app);
+    const local = { transport: 'stdio' as const, fromFile: true, command: '{{ $env.MISSING }}' };
+    expect(await manager.testConnection(local)).toMatchObject({ success: false });
+    vi.spyOn(manager, 'listMCP').mockResolvedValue([
+      { ...local, name: 'local', enabled: true },
+      { name: 'remote', transport: 'http', enabled: true, url: 'https://{{ $env.MCP_HOST }}/mcp' },
+    ]);
+    await manager.rebuildClient();
+    expect(mcpClientMock.instances).toHaveLength(1);
+    expect(mcpClientMock.instances[0].connections).toEqual({
+      remote: { transport: 'http', url: 'https://mcp.example.test/mcp' },
     });
+    expect(app.log.warn).toHaveBeenCalledWith('Skipping invalid MCP configuration', 'local');
   });
 
   it('closes failed test clients without returning adapter messages or stacks', async () => {

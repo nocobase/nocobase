@@ -177,6 +177,36 @@ export const aiMcpClients: ResourceOptions = {
       ctx.body = await plugin.ai.mcpManager.listMCPTools(ctx);
       await next();
     },
+    listSavedTools: async (ctx: Context, next: Next) => {
+      const { filterByTk } = ctx.action.params;
+      if (typeof filterByTk !== 'string' || !filterByTk) {
+        return ctx.throw(400, ctx.t('Invalid MCP configuration', { ns: namespace }));
+      }
+      const server = await ctx.db.getRepository('aiMcpClients').findOne({
+        filterByTk,
+        fields: ['name', 'transport', 'fromFile'],
+      });
+      if (!server || !needsMigration(server)) {
+        return ctx.throw(404, ctx.t('MCP server not found', { ns: namespace }));
+      }
+
+      // Only saved overrides survive a restart. Do not connect to a legacy server to discover tools.
+      const serverName = server.get('name');
+      const records = await ctx.db.getModel('aiMcpToolPermissions').findAll({
+        where: { serverName },
+        attributes: ['toolName', 'permission'],
+        order: [['toolName', 'ASC']],
+      });
+      ctx.body = {
+        [serverName]: records.map((record) => ({
+          name: record.get('toolName'),
+          title: record.get('toolName'),
+          permission: record.get('permission'),
+          serverName,
+        })),
+      };
+      await next();
+    },
     updateToolPermission: async (ctx, next) => {
       const values: unknown = ctx.action.params.values;
       if (

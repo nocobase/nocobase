@@ -8,7 +8,7 @@
  */
 
 export const stdioMigrationMessage =
-  'Legacy Stdio servers are unavailable. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Previously enabled servers may start immediately.';
+  'Legacy Stdio servers are disabled. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Enable the server manually after migration.';
 
 export const requiresStdioMigration = (transport: unknown, fromFile: unknown): boolean =>
   transport === 'stdio' && fromFile !== true;

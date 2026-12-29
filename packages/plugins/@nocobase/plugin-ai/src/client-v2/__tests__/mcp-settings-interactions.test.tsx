@@ -71,6 +71,7 @@ function renderSettings(records = initialRecords()) {
         data: { local: [{ name: 'getWeather', title: 'Get weather', serverName: 'local', permission: 'ASK' }] },
       },
     }),
+    listSavedTools: vi.fn().mockResolvedValue({ data: { data: { legacy: [] } } }),
     updateToolPermission: vi.fn().mockResolvedValue({}),
   };
   mocks.resource.mockReturnValue(actions);
@@ -162,15 +163,22 @@ describe('MCP settings real form interactions', () => {
   it('requires migration even for enabled legacy Stdio and restores controls only after deployment', async () => {
     const records: MCPRecord[] = [{ name: 'legacy', transport: 'stdio', enabled: true }];
     const { actions } = renderSettings(records);
-    const dialog = await openEdit('legacy');
+    await screen.findByText('legacy', { selector: 'td' });
     const row = rowFor('legacy');
+    await act(async () => {
+      fireEvent.click(row.getByRole('button', { name: 'View configuration' }));
+    });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: 'View configuration' })).toBeInTheDocument();
+    expect(dialog.getByLabelText('Title')).toBeDisabled();
     expect(row.getByText('Migration required')).toBeInTheDocument();
     expect(row.getByRole('switch')).toBeDisabled();
     expect(row.getByRole('switch')).not.toBeChecked();
     expect(row.getByRole('checkbox')).toBeDisabled();
     expect(row.getByRole('button', { name: 'Delete: legacy' })).toBeDisabled();
-    expect(row.getByRole('button', { name: 'View' })).toBeDisabled();
+    expect(row.getByRole('button', { name: 'View tools' })).toBeEnabled();
     expect(dialog.getByText(/same name, and restart NocoBase/)).toBeInTheDocument();
+    expect(dialog.getByText(/Enable the server manually/)).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
     expect(dialog.getByRole('button', { name: /Test flight/ })).toBeDisabled();
     await act(async () => {
@@ -181,21 +189,54 @@ describe('MCP settings real form interactions', () => {
     expect(actions.update).not.toHaveBeenCalled();
     expect(screen.getByText(/storage\/ai\/mcp\/servers.json/)).toBeInTheDocument();
 
-    records[0] = { ...records[0], fromFile: true };
+    records[0] = { ...records[0], fromFile: true, enabled: false };
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     });
     await waitFor(() => expect(screen.queryByText('Migration required')).not.toBeInTheDocument());
     expect(rowFor('legacy').getByRole('switch')).toBeEnabled();
-    expect(rowFor('legacy').getByRole('switch')).toBeChecked();
+    expect(rowFor('legacy').getByRole('switch')).not.toBeChecked();
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('switch'));
+    });
+    expect(actions.update).toHaveBeenCalledWith({ filterByTk: 'legacy', values: { enabled: true } });
+  });
+
+  it('shows saved legacy tool permissions as read-only without requesting live tools', async () => {
+    const { actions } = renderSettings([{ name: 'legacy', transport: 'stdio', enabled: false }]);
+    actions.listSavedTools.mockResolvedValue({
+      data: {
+        data: { legacy: [{ name: 'get-items', title: 'get-items', serverName: 'legacy', permission: 'ASK' }] },
+      },
+    });
+    await screen.findByText('legacy', { selector: 'td' });
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('button', { name: 'View tools' }));
+    });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByText('get-items')).toBeInTheDocument();
+    expect(dialog.getByText(/list may be incomplete/)).toBeInTheDocument();
+    expect(dialog.getByText('Ask')).toBeInTheDocument();
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+    expect(dialog.queryByText('Allow')).not.toBeInTheDocument();
+    expect(actions.listSavedTools).toHaveBeenCalledWith({ filterByTk: 'legacy' });
+    expect(actions.listTools).not.toHaveBeenCalled();
+    expect(actions.testConnection).not.toHaveBeenCalled();
+    expect(actions.updateToolPermission).not.toHaveBeenCalled();
   });
 
   it('explains mandatory migration in Chinese for disabled legacy Stdio', async () => {
     mocks.language = 'zh-CN';
-    renderSettings([{ name: 'legacy', transport: 'stdio', fromFile: false, enabled: false }]);
+    const { actions } = renderSettings([{ name: 'legacy', transport: 'stdio', fromFile: false, enabled: false }]);
     await screen.findByText('legacy', { selector: 'td' });
     expect(rowFor('legacy').getByText('需要迁移')).toBeInTheDocument();
     expect(screen.getByText(/必须迁移.*重启 NocoBase/)).toBeInTheDocument();
+    expect(rowFor('legacy').getByRole('button', { name: '查看配置' })).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(rowFor('legacy').getByRole('button', { name: '查看工具' }));
+    });
+    expect(await screen.findByText(/暂无已保存的工具权限记录/)).toBeInTheDocument();
+    expect(actions.listTools).not.toHaveBeenCalled();
   });
 
   it.each(['local', 'managed'])(

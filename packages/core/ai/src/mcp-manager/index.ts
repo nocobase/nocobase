@@ -373,8 +373,11 @@ export class DefaultMCPManager implements MCPManager {
     await this.sequelize.transaction(async (transaction) => {
       const existed = await this.aiMcpClientsModel.findOne({ where: { name: normalizedEntry.name }, transaction });
       if (existed) {
+        // A same-name deployment can arrive on the first start, before the legacy row has been disabled.
+        const legacyStdio = existed.get('transport') === 'stdio' && existed.get('fromFile') !== true;
         await existed.update(
           {
+            ...(legacyStdio && { enabled: false }),
             transport: normalizedEntry.transport,
             command: normalizedEntry.command ?? null,
             args: normalizedEntry.args,

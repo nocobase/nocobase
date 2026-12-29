@@ -336,8 +336,14 @@ export async function rebuildMCPClient(apiClient: APIClientLike) {
   await callResourceAction(apiClient, 'aiMcpClients', 'rebuildClient');
 }
 
-export async function listMCPTools(apiClient: APIClientLike, serverName: string): Promise<MCPToolEntry[]> {
-  const response = await callResourceAction(apiClient, 'aiMcpClients', 'listTools');
+export async function listMCPTools(
+  apiClient: APIClientLike,
+  serverName: string,
+  savedOnly = false,
+): Promise<MCPToolEntry[]> {
+  const response = savedOnly
+    ? await callResourceAction(apiClient, 'aiMcpClients', 'listSavedTools', { filterByTk: serverName })
+    : await callResourceAction(apiClient, 'aiMcpClients', 'listTools');
   const data = readResponseData(response);
   return isRecord(data) ? getMCPToolsByServer(data as Record<string, MCPToolEntry[]>, serverName) : [];
 }
@@ -670,6 +676,7 @@ const TestConnectionResult: React.FC<{ result: MCPTestResultData | null; loading
 const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ record, rebuilding }) => {
   const app = useApp();
   const t = useT();
+  const savedOnly = needsMigration(record);
   const { message } = App.useApp();
   const [tools, setTools] = useState<MCPToolEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -685,7 +692,7 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     const loadTools = async () => {
       setLoading(true);
       try {
-        const nextTools = await listMCPTools(app.apiClient, record.name);
+        const nextTools = await listMCPTools(app.apiClient, record.name, savedOnly);
         if (!ignore) {
           setTools(nextTools);
         }
@@ -706,10 +713,10 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     return () => {
       ignore = true;
     };
-  }, [app.apiClient, record.name]);
+  }, [app.apiClient, record.name, savedOnly]);
 
   const handlePermissionChange = async (toolName: string, permission: MCPToolPermission) => {
-    if (updatingToolNames.has(toolName)) return;
+    if (savedOnly || updatingToolNames.has(toolName)) return;
     const previousPermission = tools.find((tool) => tool.name === toolName)?.permission;
     setUpdatingToolNames((current) => new Set(current).add(toolName));
     setTools((currentTools) => currentTools.map((tool) => (tool.name === toolName ? { ...tool, permission } : tool)));
@@ -741,11 +748,27 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
     );
   }
   if (!tools.length) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('No data')} />;
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={
+          savedOnly ? t('No saved tool permissions. Migrate and enable this server to see all tools.') : t('No data')
+        }
+      />
+    );
   }
   return (
     <List
       itemLayout="vertical"
+      header={
+        savedOnly && (
+          <Alert
+            type="info"
+            showIcon
+            message={t('Only tools with saved permissions are shown. The list may be incomplete.')}
+          />
+        )
+      }
       dataSource={tools}
       pagination={{
         pageSize: 10,
@@ -759,17 +782,21 @@ const MCPToolsList: React.FC<{ record: MCPRecord; rebuilding: boolean }> = ({ re
           extra={
             <Space>
               <Typography.Text type="secondary">{t('Permission')}</Typography.Text>
-              <Segmented
-                size="small"
-                name={tool.name}
-                options={[
-                  { label: t('Ask'), value: 'ASK' },
-                  { label: t('Allow'), value: 'ALLOW' },
-                ]}
-                value={tool.permission}
-                disabled={rebuilding || updatingToolNames.has(tool.name)}
-                onChange={(value) => handlePermissionChange(tool.name, value as MCPToolPermission)}
-              />
+              {savedOnly ? (
+                <Typography.Text>{tool.permission === 'ALLOW' ? t('Allow') : t('Ask')}</Typography.Text>
+              ) : (
+                <Segmented
+                  size="small"
+                  name={tool.name}
+                  options={[
+                    { label: t('Ask'), value: 'ASK' },
+                    { label: t('Allow'), value: 'ALLOW' },
+                  ]}
+                  value={tool.permission}
+                  disabled={rebuilding || updatingToolNames.has(tool.name)}
+                  onChange={(value) => handlePermissionChange(tool.name, value as MCPToolPermission)}
+                />
+              )}
             </Space>
           }
         >
@@ -955,7 +982,6 @@ export const MCPSettingsPage: React.FC = () => {
           <Button
             type="link"
             style={actionLinkStyle}
-            disabled={needsMigration(record)}
             onClick={() => {
               ctx.viewer.open({
                 type: 'drawer',
@@ -965,10 +991,10 @@ export const MCPSettingsPage: React.FC = () => {
               });
             }}
           >
-            {t('View')}
+            {needsMigration(record) ? t('View tools') : t('View')}
           </Button>
           <Button type="link" style={actionLinkStyle} onClick={() => openEditDrawer(record)}>
-            {t('Edit')}
+            {needsMigration(record) ? t('View configuration') : t('Edit')}
           </Button>
           <Popconfirm
             disabled={isProtectedMCP(record)}
@@ -1171,7 +1197,7 @@ const MCPSettingsDrawerContent: React.FC<{
 
   return (
     <>
-      <Header title={record ? t('Edit record') : t('Add new')} />
+      <Header title={needsMigration(record) ? t('View configuration') : record ? t('Edit record') : t('Add new')} />
       <Spin spinning={saving}>
         <Form<MCPFormValues>
           form={form}

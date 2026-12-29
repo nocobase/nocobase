@@ -67,6 +67,7 @@ describe('MCP security through authenticated resource requests', () => {
       .resource('aiMcpClients')
       .update({ filterByTk: 'ordinary', values: { title: 'not-allowed' } });
     expect(response.status).toBe(403);
+    expect((await unprivileged.resource('aiMcpClients').listSavedTools({ filterByTk: 'local' })).status).toBe(403);
     expect((await get('ordinary')).title).not.toBe('not-allowed');
   });
 
@@ -146,6 +147,7 @@ describe('MCP security through authenticated resource requests', () => {
     expect(result.body.errors[0].message).toContain('必须迁移');
     expect(result.body.errors[0].message).toContain('storage/ai/mcp/servers.json');
     expect(result.body.errors[0].message).toContain('重启 NocoBase');
+    expect(result.body.errors[0].message).toContain('手动启用');
     expect(result.body.errors[0].message).not.toContain('fixture');
     expect((await resource().testConnection({ filterByTk: 'legacy', values: { fromFile: true } })).status).toBe(403);
     expect(test).not.toHaveBeenCalled();
@@ -156,6 +158,40 @@ describe('MCP security through authenticated resource requests', () => {
     }
     expect((await resource().destroy({ filterByTk: 'legacy' })).status).toBe(403);
     expect(await get('legacy')).toMatchObject({ enabled: true, fromFile: false, command: 'fixture' });
+  });
+
+  it('reads saved tools for one legacy server without discovery or permission changes', async () => {
+    await app.db.getRepository('aiMcpClients').create({
+      values: { name: 'legacy', transport: 'stdio', enabled: false, command: 'fixture' },
+    });
+    const manager = app.aiManager.mcpManager;
+    const discover = vi.spyOn(manager, 'listMCPTools');
+    const connect = vi.spyOn(manager, 'testConnection');
+    const rebuild = vi.spyOn(manager, 'rebuildClient');
+    const permissions = app.db.getRepository('aiMcpToolPermissions');
+    const saved = { serverName: 'legacy', toolName: 'get-items', permission: 'ASK' };
+    const query = { filterByTk: 'legacy' };
+    expect((await resource().listSavedTools(query)).body.data).toEqual({ legacy: [] });
+    await permissions.create({
+      values: [saved, { serverName: 'local', toolName: 'other', permission: 'ALLOW' }],
+    });
+    const response = await resource().listSavedTools(query);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({
+      legacy: [{ name: 'get-items', title: 'get-items', serverName: 'legacy', permission: 'ASK' }],
+    });
+    expect((await resource().listSavedTools()).status).toBe(400);
+    expect((await resource().listSavedTools({ filterByTk: 'local' })).status).toBe(404);
+    expect((await resource().listSavedTools({ filterByTk: 'missing' })).status).toBe(404);
+    expect(discover).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
+    expect(rebuild).not.toHaveBeenCalled();
+    expect((await resource().listTools()).body.data).toEqual({});
+    const change = await resource().updateToolPermission({
+      values: { toolName: 'mcp-legacy-get-items', permission: 'ALLOW' },
+    });
+    expect(change.status).toBe(400);
+    expect((await permissions.findOne({ filter: { serverName: 'legacy' } })).toJSON()).toMatchObject(saved);
   });
 
   it('accepts empty process placeholders and forwards only remote connection fields', async () => {

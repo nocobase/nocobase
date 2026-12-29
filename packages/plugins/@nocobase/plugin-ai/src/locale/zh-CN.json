@@ -1,7 +1,11 @@
 {
   "Stdio MCP servers can only be configured in storage/ai/mcp/servers.json.": "Stdio MCP 服务只能通过 storage/ai/mcp/servers.json 配置。",
   "This MCP server is managed by deployment configuration. Only its enabled state can be changed.": "此 MCP 服务由部署配置管理，仅可切换启用状态。",
-  "Legacy Stdio servers are unavailable. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Previously enabled servers may start immediately.": "历史 Stdio 服务必须迁移后才能使用。请部署管理员审核配置，沿用原来的 name 将服务写入 storage/ai/mcp/servers.json，然后重启 NocoBase。原先已启用的服务可能会立即运行。",
+  "Legacy Stdio servers are disabled. A deployment administrator must review each configuration, add it to storage/ai/mcp/servers.json with the same name, and restart NocoBase. Enable the server manually after migration.": "历史 Stdio 服务已停用，必须迁移后才能使用。请部署管理员审核配置，沿用原来的 name 将服务写入 storage/ai/mcp/servers.json，然后重启 NocoBase。迁移后请手动启用服务。",
+  "View configuration": "查看配置",
+  "View tools": "查看工具",
+  "Only tools with saved permissions are shown. The list may be incomplete.": "仅显示已保存权限设置的工具，列表可能不完整。",
+  "No saved tool permissions. Migrate and enable this server to see all tools.": "暂无已保存的工具权限记录。完成迁移并启用服务后可查看完整工具列表。",
   "Migration required": "需要迁移",
   "Transport must be either http or sse.": "传输方式必须是字面量 http 或 sse。",
   "URL is required for HTTP/SSE transport": "HTTP/SSE 传输必须配置 URL",

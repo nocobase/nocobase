@@ -121,9 +121,30 @@ export async function renderMCPOptions(
   app: { environment?: { getVariables?: () => Record<string, unknown> } },
   ctx?: Context,
 ): Promise<MCPOptions> {
-  // Process settings and control fields are always literal. Never parse an object, including its keys.
-  if (!isRemoteMCPTransport(options.transport)) {
+  if (!isAllowedMCPTransport(options)) {
     return normalizeMCPOptions(options);
+  }
+
+  if (options.transport === 'stdio') {
+    // Only substitute deployment variables in process values. Keep keys and other templates literal.
+    const $env = app.environment?.getVariables?.() ?? {};
+    const renderEnv = (value: string) =>
+      value.replace(/{{\s*\$env\.([^{}]+)}}/g, (template, path: string) => {
+        if (hasUnsafePathSegment(path.split(':')[0].trim())) {
+          throw new Error('Invalid MCP configuration');
+        }
+        const rendered: unknown = parse(template)({ $env });
+        if (typeof rendered !== 'string' && typeof rendered !== 'number' && typeof rendered !== 'boolean') {
+          throw new Error('Invalid MCP configuration');
+        }
+        return String(rendered);
+      });
+    return normalizeMCPOptions({
+      ...options,
+      command: options.command == null ? undefined : renderEnv(options.command),
+      args: options.args?.map(renderEnv),
+      env: Object.fromEntries(Object.entries(options.env ?? {}).map(([key, value]) => [key, renderEnv(value)])),
+    });
   }
 
   const headers = Object.entries(options.headers ?? {});
