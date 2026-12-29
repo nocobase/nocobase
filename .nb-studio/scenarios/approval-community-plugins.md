@@ -15,6 +15,21 @@ function: Community approval plugin steps
     "expected": "The new document opens on the linked task with that task's editable fields."
   },
   {
+    "key": "approvals.plugin-hook-resume",
+    "title": "A workflow author checks the record written by a hook after a plugin resumes an approval",
+    "expected": "The record identifies the system as the actor and lists the fields the plugin changed. Without a save, the record shows no changes."
+  },
+  {
+    "key": "approvals.plugin-hook-submit",
+    "title": "An applicant submits a request that a plugin completes immediately",
+    "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin. For a field changed twice, it shows the original and final values and omits the field if the plugin restored its original value."
+  },
+  {
+    "key": "approvals.plugin-hook-terminate",
+    "title": "A workflow author checks who stopped an approval",
+    "expected": "Records written by the step exit and approval completion hooks identify the system when a plugin stopped the approval and the administrator when a person stopped it."
+  },
+  {
     "key": "approvals.container-task",
     "title": "A participant selects one of their pending tasks on a document",
     "expected": "The document shows the selected step's form and editable fields, and the tabs name the steps. What the person typed at each task is still there after switching back, and a switch that fails keeps the current task and its input. Selecting someone else's task does not grant access to their fields.",
@@ -55,6 +70,11 @@ function: Community approval plugin steps
     "key": "approvals.container-path-count",
     "title": "A designer reads how many steps a simulated request goes through",
     "expected": "The total under the path counts the steps inside a group instead of the group, and those whose conditions are not met are counted as skipped."
+  },
+  {
+    "key": "approvals.plugin-hook-check",
+    "title": "An author checks an approval that assigns a hook to a plugin step",
+    "expected": "Activation is blocked. Each unsupported hook file has one error naming the step and suggesting afterEnter on the next approval or handling step or afterEnd on the entire approval."
   },
   {
     "key": "approvals.plugin-settings",

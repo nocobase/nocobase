@@ -1,5 +1,6 @@
 import type { MenuNode } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
+import { applyDocumentLocale } from '@nocobase/i18n/client';
 import {
   createTestI18nRuntime,
   TestI18nProvider,
@@ -28,7 +29,10 @@ import '../../client/styles.css';
 
 // The settings search over the menu, long labels beside counts and expand buttons, a long settings category name beside
 // its fold arrow, and a three-level menu, in the real sidebar and application stylesheet. No backend or authentication is needed for this fixture.
-const runtime = await createTestI18nRuntime({ strict: false });
+// `?locale=fa-IR` shows it in a right-to-left language.
+const locale = new URLSearchParams(location.search).get('locale') ?? 'en-US';
+const runtime = await createTestI18nRuntime({ strict: false, locale });
+applyDocumentLocale(runtime);
 
 function page(
   name: string,

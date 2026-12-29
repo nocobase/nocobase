@@ -79,7 +79,7 @@ export function SettingsBack({
               'size-8 shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent',
             )}
           >
-            <ArrowLeft className='size-4' aria-hidden />
+            <ArrowLeft className='size-4 rtl:rotate-180' aria-hidden />
           </TooltipTrigger>
           <TooltipContent role='tooltip' side='right' sideOffset={8}>
             {label}
@@ -93,13 +93,13 @@ export function SettingsBack({
         aria-label={label}
         data-slot='sidebar-back-header'
         className={cn(
-          'group/back inline-flex min-w-0 items-center gap-1.5 rounded-md py-1.5 pl-1 pr-0.5 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          'group/back inline-flex min-w-0 items-center gap-1.5 rounded-md py-1.5 ps-1 pe-0.5 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
           isMobile && 'min-h-[44px]',
         )}
       >
         <ArrowLeft
           aria-hidden
-          className='size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-sidebar-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0'
+          className='size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/back:-translate-x-0.5 rtl:rotate-180 rtl:motion-safe:group-hover/back:translate-x-0.5 group-hover/back:text-sidebar-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0'
         />
         <span
           className='truncate text-sm font-semibold tracking-tight'
@@ -129,7 +129,7 @@ export function SettingsBack({
       >
         <ArrowLeft
           className={cn(
-            'size-4 transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0',
+            'size-4 transition-[color,transform] group-hover/back:-translate-x-0.5 rtl:rotate-180 rtl:motion-safe:group-hover/back:translate-x-0.5 group-hover/back:text-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0',
             iconClassName,
           )}
           aria-hidden
@@ -143,7 +143,7 @@ export function SettingsBack({
           render={link}
           tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
         >
-          <ArrowLeft />
+          <ArrowLeft className='rtl:rotate-180' />
           <span>{label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>

@@ -7,7 +7,8 @@ function: User management
   {
     "key": "users.large-role",
     "title": "An administrator filters the directory by a role with more than 1,000 members",
-    "expected": "The last page shows the remaining members in the selected order and the total includes all visible members of that role."
+    "expected": "The last page shows the remaining members in the selected order and the total includes all visible members of that role.",
+    "permission": true
   },
   {
     "key": "users.reserved-email",
@@ -116,6 +117,7 @@ function: User management
     "key": "users.enable-reset-links",
     "title": "A re-enabled user resets a forgotten password",
     "expected": "A password reset link the user received before the account was disabled, including before an upgrade, shows that the link is invalid and leaves the password unchanged. A link requested after the account was re-enabled sets the new password, and only the new password signs in.",
+    "permission": true,
     "requires": ["mail"]
   },
   {
@@ -168,7 +170,8 @@ function: User management
   {
     "key": "users.delete-unavailable",
     "title": "An administrator looks for Delete where user deletion is not configured",
-    "expected": "In an application without user deletion configured, no user's actions menu offers Delete, and in one with it configured every account but the administrator's own offers it."
+    "expected": "In an application without user deletion configured, no user's actions menu offers Delete, and in one with it configured every account but the administrator's own offers it.",
+    "permission": true
   },
   {
     "key": "users.create-needs-assign-role",

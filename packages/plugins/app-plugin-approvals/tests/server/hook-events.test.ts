@@ -1,3 +1,4 @@
+import { appliesToNode, nodeHookPhases } from '../../shared/definition.js';
 import { ApprovalExtensionRegistry } from '../../server/spi.js';
 import { describe, expect, it } from 'vitest';
 import { approvalPackage, checkContext } from '../fixtures/approval-package.js';
@@ -372,4 +373,85 @@ it("checks the conditions and calls of an extension's task actions only with the
       params: { moment: 'node.fin.beforeAct', hookId: 'back' },
     }),
   ]);
+});
+
+it('distinguishes unsupported branches and cc phases from missing nodes in incomplete flows', async () => {
+  const pkg = approvalPackage({
+    'flow.json': {
+      nodes: [
+        null,
+        {
+          key: 'path',
+          type: 'branch',
+          branches: [
+            null,
+            { nodes: {} },
+            { nodes: [{ key: 'copy', type: 'cc' }] },
+          ],
+        },
+      ],
+    },
+    'hooks/node.path.afterEnter.ts': '',
+    'hooks/node.copy.beforeAct.ts': '',
+    'hooks/node.copy.afterAct.ts': '',
+    'hooks/node.missing.afterLeave.ts': '',
+  });
+  const problems = await checkApprovalHooks(pkg, checkContext);
+  expect(problems).toHaveLength(4);
+  expect(problems).toContainEqual(
+    expect.objectContaining({
+      code: 'HOOKS_SHAPE',
+      message: expect.stringMatching(/path.*branch.*does not support/),
+    }),
+  );
+  for (const phase of ['beforeAct', 'afterAct'])
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        code: 'HOOKS_SHAPE',
+        file: `hooks/node.copy.${phase}.ts`,
+        message: expect.stringMatching(/copy.*afterEnter.*afterLeave/),
+      }),
+    );
+  expect(problems).toContainEqual(
+    expect.objectContaining({
+      code: 'HOOKS_UNKNOWN_NODE',
+      file: 'hooks/node.missing.afterLeave.ts',
+    }),
+  );
+});
+
+it('keeps plugin keys in the environment and matches only supported node events', async () => {
+  const pkg = approvalPackage({
+    'flow.json': {
+      nodes: [
+        { key: 'seal', type: 'verification' },
+        { key: 'copy', type: 'cc' },
+      ],
+    },
+    'hooks/node.copy.afterLeave.ts':
+      "import type {NodeKey} from '../approval-env';\n" +
+      eventFile(
+        'node.copy.afterLeave',
+        "when:{outcome:['approved']},run(){const key:NodeKey='seal';void key}",
+      ),
+  });
+  expect(await checkApprovalHooks(pkg, checkContext)).toEqual([]);
+  const [item] = await hookManifest(pkg.files);
+  expect(nodeHookPhases('verification')).toEqual([]);
+  for (const type of ['approve', 'handle', 'cc'])
+    expect(appliesToNode(item, type)).toBe(true);
+  expect(appliesToNode({ ...item, when: undefined }, 'verification')).toBe(
+    false,
+  );
+  const action = {
+    ...item,
+    moment: 'node.review.afterAct',
+    when: { action: ['done'] },
+  };
+  expect(appliesToNode(action, 'handle')).toBe(true);
+  expect(appliesToNode(action, 'approve')).toBe(false);
+  expect(appliesToNode({ ...action, when: undefined }, 'cc')).toBe(false);
+  expect(
+    appliesToNode({ ...action, when: { action: ['autoApprove'] } }, 'approve'),
+  ).toBe(true);
 });

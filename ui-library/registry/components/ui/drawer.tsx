@@ -1,17 +1,40 @@
 import { Drawer as Primitive } from '@base-ui/react/drawer';
 import { useOverlayBackDismiss } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, ReactElement } from 'react';
 import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 
+/**
+ * `left` and `right`, in `swipeDirection` and the content's `side`, name the start and end edges: in a right-to-left
+ * language the drawer opens from the opposite edge, and a swipe towards that edge closes it.
+ */
 export function Drawer({
   backDismiss,
+  swipeDirection,
   ...props
 }: Primitive.Root.Props & { backDismiss?: boolean }): ReactElement {
   const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
-  return <Primitive.Root {...props} {...dismiss} />;
+  const { locale, locales } = useLocale();
+  const rtl =
+    locales.find((item) => item.locale === locale)?.direction === 'rtl';
+  return (
+    <Primitive.Root
+      {...props}
+      swipeDirection={rtl ? mirrored(swipeDirection) : swipeDirection}
+      {...dismiss}
+    />
+  );
+}
+
+/** Base UI reads swipes in physical directions. */
+function mirrored(
+  direction: Primitive.Root.Props['swipeDirection'],
+): Primitive.Root.Props['swipeDirection'] {
+  if (direction === 'left') return 'right';
+  if (direction === 'right') return 'left';
+  return direction;
 }
 
 export const DrawerTrigger: typeof Primitive.Trigger = Primitive.Trigger;
@@ -75,9 +98,9 @@ export function DrawerContent({
               ? 'w-full rounded-t-xl border-t [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]'
               : 'h-full w-3/4 [transform:translateX(var(--drawer-swipe-movement-x,0px))]',
             side === 'left' &&
-              'border-r data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]',
+              'border-e data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)] rtl:data-ending-style:[transform:translateX(100%)] rtl:data-starting-style:[transform:translateX(100%)]',
             side === 'right' &&
-              'border-l data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]',
+              'border-s data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)] rtl:data-ending-style:[transform:translateX(-100%)] rtl:data-starting-style:[transform:translateX(-100%)]',
             className,
           )}
           {...props}
@@ -96,7 +119,7 @@ export function DrawerContent({
                 <Button
                   variant='ghost'
                   size='icon-sm'
-                  className='absolute top-3 right-3 max-sm:top-1 max-sm:right-1 max-sm:size-[44px]'
+                  className='absolute top-3 end-3 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                 />
               }
             >
