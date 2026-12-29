@@ -32,25 +32,29 @@ Jalankan uji ketersediaan untuk memeriksa koneksi. Jika layanan bergantung pada 
 
 ## Menyiapkan dan memigrasikan layanan Stdio
 
-:::warning
-Setelah pembaruan, layanan Stdio lama bertanda **Migration required** hanya dapat dilihat. Sebelum migrasi selesai, Anda tidak dapat menguji atau mengaktifkannya dan karyawan AI tidak dapat menggunakan alatnya.
+:::warning Migrasi diperlukan
+
+Setelah pembaruan, layanan Stdio lama bertanda **Migration required** dinonaktifkan. Sebelum migrasi, hanya **View configuration** dan **View tools** yang tersedia. Daftar alat ditampilkan tanpa menghubungi layanan dan hanya memuat alat yang izinnya sudah disimpan. Daftar ini bisa kosong atau tidak lengkap. Anda tidak dapat menguji, mengaktifkan, mengedit, atau menghapus layanan maupun mengubah izin alat. Karyawan AI juga tidak dapat menggunakan alatnya.
+
 :::
 
-Minta administrator yang mengelola instalasi untuk meninjau perintah, argumen, dan variabel lingkungan, lalu menambahkan layanan ke `storage/ai/mcp/servers.json`. Jika `STORAGE_PATH` sudah ditetapkan, gunakan `$STORAGE_PATH/ai/mcp/servers.json`. Berkas berisi array JSON. Contoh ini mengasumsikan layanan sudah terpasang di `/opt/mcp/catalog` dalam lingkungan tempat NocoBase berjalan.
+Minta administrator yang mengelola instalasi untuk meninjau perintah, argumen, dan variabel lingkungan, lalu menambahkan layanan ke `storage/ai/mcp/servers.json`. Jika `STORAGE_PATH` sudah ditetapkan, gunakan `$STORAGE_PATH/ai/mcp/servers.json`. Berkas berisi array JSON. Atur variabel lingkungan `CATALOG_PATH` di NocoBase ke lokasi program yang akan dijalankan, misalnya `/opt/mcp/catalog`.
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-Setiap layanan memerlukan `name` yang unik. Saat migrasi, pertahankan `name` asli. Kolom `command` wajib diisi, sedangkan `args` dan `env` bersifat opsional. NocoBase menggunakan nilai ini apa adanya tanpa memproses templat. Jangan sertakan `enabled` atau `fromFile`.
+Setiap layanan memerlukan `name` yang unik. Saat migrasi, pertahankan `name` asli. Kolom `command` wajib diisi, sedangkan `args` dan `env` bersifat opsional. Jangan sertakan `enabled` atau `fromFile`.
 
-Simpan berkas lalu mulai ulang NocoBase. Menyegarkan halaman atau membangun ulang koneksi tidak memuat ulang berkas. Pastikan tanda **Migration required** sudah hilang di pengaturan MCP. Layanan bernama sama mempertahankan status aktif sebelumnya. Layanan yang sebelumnya aktif dapat langsung berjalan saat NocoBase dimulai ulang.
+Saat menguji atau membuka koneksi, NocoBase hanya mengganti variabel `$env` dalam `command`, setiap elemen `args`, dan nilai `env`. Nama kunci `env` dan nilai `transport` tetap sama. Stdio tidak mendukung variabel pengguna saat ini atau variabel permintaan. Jika variabel tidak ditemukan dan tidak memiliki nilai bawaan, koneksi ke layanan tersebut akan gagal.
+
+Simpan berkas lalu mulai ulang NocoBase. Menyegarkan halaman atau membangun ulang koneksi tidak memuat ulang berkas. Pastikan tanda **Migration required** sudah hilang di pengaturan MCP. Layanan yang dimigrasikan tetap nonaktif. Aktifkan secara manual untuk melihat semua alat. Layanan yang sudah dikelola melalui berkas mempertahankan status aktif atau nonaktif sebelumnya.
 
 Anda dapat menguji, mengaktifkan, dan menonaktifkan layanan ini di antarmuka. Untuk mengubah koneksi, edit berkas dan mulai ulang NocoBase. Menghapus entri dari berkas tetap menyisakan layanan yang tersimpan. Jika ingin menghentikannya, nonaktifkan dahulu di antarmuka.
 

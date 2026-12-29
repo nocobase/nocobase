@@ -32,25 +32,29 @@ Chạy kiểm tra tính khả dụng để xác minh kết nối. Nếu dịch v
 
 ## Triển khai và di chuyển dịch vụ Stdio
 
-:::warning
-Sau khi nâng cấp, các dịch vụ Stdio cũ có nhãn **Migration required** chỉ cho phép xem. Trước khi hoàn tất di chuyển, bạn không thể kiểm tra hay bật dịch vụ và nhân viên AI không thể gọi các công cụ của dịch vụ đó.
+:::warning Cần di chuyển
+
+Sau khi nâng cấp, các dịch vụ Stdio cũ có nhãn **Migration required** sẽ bị tắt. Trước khi di chuyển, bạn chỉ có thể chọn **View configuration** và **View tools**. Danh sách công cụ được hiển thị mà không kết nối đến dịch vụ và chỉ bao gồm các công cụ có quyền đã lưu. Vì vậy, danh sách có thể trống hoặc không đầy đủ. Bạn không thể kiểm tra, bật, chỉnh sửa, xóa dịch vụ hay thay đổi quyền của công cụ. Nhân viên AI cũng không thể gọi các công cụ này.
+
 :::
 
-Hãy nhờ quản trị viên phụ trách triển khai kiểm tra lệnh, đối số và biến môi trường rồi thêm dịch vụ vào `storage/ai/mcp/servers.json`. Nếu đã đặt `STORAGE_PATH`, hãy dùng đường dẫn `$STORAGE_PATH/ai/mcp/servers.json`. Tệp chứa một mảng JSON. Ví dụ này giả định dịch vụ đã được cài đặt tại `/opt/mcp/catalog` trong môi trường chạy NocoBase.
+Hãy nhờ quản trị viên phụ trách triển khai kiểm tra lệnh, đối số và biến môi trường rồi thêm dịch vụ vào `storage/ai/mcp/servers.json`. Nếu đã đặt `STORAGE_PATH`, hãy dùng đường dẫn `$STORAGE_PATH/ai/mcp/servers.json`. Tệp chứa một mảng JSON. Đặt biến môi trường `CATALOG_PATH` của NocoBase thành đường dẫn đến tệp thực thi, ví dụ `/opt/mcp/catalog`.
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-Mỗi dịch vụ cần một `name` duy nhất. Khi di chuyển, hãy giữ nguyên `name` ban đầu. Trường `command` là bắt buộc, còn `args` và `env` là tùy chọn. NocoBase sử dụng nguyên văn các giá trị này và không thay thế biến trong mẫu. Không ghi `enabled` hoặc `fromFile` vào tệp.
+Mỗi dịch vụ cần một `name` duy nhất. Khi di chuyển, hãy giữ nguyên `name` ban đầu. Trường `command` là bắt buộc, còn `args` và `env` là tùy chọn. Không ghi `enabled` hoặc `fromFile` vào tệp.
 
-Lưu tệp rồi khởi động lại NocoBase. Thao tác làm mới trang hoặc tạo lại kết nối không tải lại tệp. Kiểm tra xem nhãn **Migration required** đã biến mất trong phần cấu hình MCP chưa. Dịch vụ trùng tên giữ nguyên trạng thái bật hoặc tắt trước đó. Dịch vụ đã bật có thể chạy ngay khi NocoBase khởi động lại.
+Khi kiểm tra hoặc thiết lập kết nối, NocoBase chỉ thay thế các biến `$env` trong `command`, từng phần tử của `args` và các giá trị của `env`. Các khóa của `env` và giá trị `transport` được giữ nguyên. Stdio không hỗ trợ biến của người dùng hiện tại hoặc của yêu cầu. Nếu thiếu một biến và biến đó không có giá trị mặc định, kết nối đến dịch vụ sẽ thất bại.
+
+Lưu tệp rồi khởi động lại NocoBase. Thao tác làm mới trang hoặc tạo lại kết nối không tải lại tệp. Kiểm tra xem nhãn **Migration required** đã biến mất trong phần cấu hình MCP chưa. Dịch vụ vẫn ở trạng thái tắt sau khi di chuyển. Hãy bật dịch vụ theo cách thủ công để xem tất cả công cụ. Các dịch vụ vốn được quản lý qua tệp vẫn giữ trạng thái bật hoặc tắt trước đó.
 
 Bạn có thể kiểm tra, bật và tắt các dịch vụ này trên giao diện. Để thay đổi kết nối, hãy chỉnh sửa tệp rồi khởi động lại NocoBase. Xóa mục khỏi tệp vẫn giữ lại dịch vụ đã lưu. Nếu muốn ngừng sử dụng, hãy tắt dịch vụ trên giao diện trước.
 

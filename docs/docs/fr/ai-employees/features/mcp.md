@@ -32,25 +32,29 @@ Lancez le test de disponibilité pour vérifier la connexion. Si le service dép
 
 ## Déployer et migrer des services Stdio
 
-:::warning
-Après la mise à niveau, les anciens services Stdio portant la mention **Migration required** sont en lecture seule. Tant que la migration reste à faire, vous ne pouvez ni les tester ni les activer et les employés IA ne peuvent pas appeler leurs outils.
+:::warning Migration requise
+
+La mise à niveau désactive les anciens services Stdio portant la mention **Migration required**. Seules les actions **View configuration** et **View tools** sont disponibles avant la migration. La liste des outils s’affiche sans connexion au service et ne contient que les outils dont les autorisations ont été enregistrées. Elle peut donc être vide ou incomplète. Vous ne pouvez ni tester, activer, modifier ou supprimer le service, ni changer les autorisations. Les employés IA ne peuvent pas appeler ses outils.
+
 :::
 
-Demandez à l’administrateur du déploiement de vérifier la commande, les arguments et les variables d’environnement, puis d’ajouter le service à `storage/ai/mcp/servers.json`. Si `STORAGE_PATH` est défini, utilisez `$STORAGE_PATH/ai/mcp/servers.json`. Le fichier contient un tableau JSON. Dans cet exemple, le service est installé dans `/opt/mcp/catalog` dans l’environnement d’exécution de NocoBase.
+Demandez à l’administrateur du déploiement de vérifier la commande, les arguments et les variables d’environnement, puis d’ajouter le service à `storage/ai/mcp/servers.json`. Si `STORAGE_PATH` est défini, utilisez `$STORAGE_PATH/ai/mcp/servers.json`. Le fichier contient un tableau JSON. Définissez la variable d’environnement `CATALOG_PATH` de NocoBase sur le chemin de l’exécutable, par exemple `/opt/mcp/catalog`.
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-Attribuez un `name` unique à chaque service. Pour une migration, conservez le `name` d’origine. Le champ `command` est obligatoire, `args` et `env` sont facultatifs. NocoBase utilise ces valeurs telles quelles, sans interpréter les modèles. Omettez `enabled` et `fromFile`.
+Attribuez un `name` unique à chaque service. Pour une migration, conservez le `name` d’origine. Le champ `command` est obligatoire, `args` et `env` sont facultatifs. Omettez `enabled` et `fromFile`.
 
-Enregistrez le fichier et redémarrez NocoBase. Actualiser la page ou recréer les connexions ne recharge pas le fichier. Vérifiez que la mention **Migration required** a disparu de la configuration MCP. Un service portant le même nom conserve son état d’activation et peut donc démarrer dès le redémarrage s’il était activé.
+Lors du test ou de l’établissement de la connexion, NocoBase remplace les variables `$env` uniquement dans `command`, dans chaque élément de `args` et dans les valeurs de `env`. Les clés de `env` et la valeur de `transport` restent inchangées. Stdio ne prend pas en charge les variables de l’utilisateur actuel ou de la requête. Si une variable manque et n’a pas de valeur par défaut, la connexion au service échoue.
+
+Enregistrez le fichier et redémarrez NocoBase. Actualiser la page ou recréer les connexions ne recharge pas le fichier. Vérifiez que la mention **Migration required** a disparu de la configuration MCP. Le service migré reste désactivé. Activez-le manuellement pour voir tous les outils. Les services déjà gérés par le fichier conservent leur état d’activation.
 
 Vous pouvez tester, activer et désactiver ces services dans l’interface. Pour modifier la connexion, adaptez le fichier et redémarrez NocoBase. Supprimer une entrée du fichier laisse le service enregistré. Pour l’arrêter, désactivez-le d’abord dans l’interface.
 

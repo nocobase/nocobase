@@ -32,25 +32,29 @@ Prüfen Sie die Verbindung mit dem Verfügbarkeitstest. Bei benutzerabhängigen 
 
 ## Stdio-Dienste bereitstellen und migrieren
 
-:::warning
-Nach dem Upgrade sind ältere Stdio-Dienste mit der Kennzeichnung **Migration required** schreibgeschützt. Bis zur Migration können Sie diese Dienste weder testen noch aktivieren. KI-Mitarbeiter können ihre Werkzeuge nicht aufrufen.
+:::warning Migration erforderlich
+
+Beim Upgrade werden ältere Stdio-Dienste mit der Kennzeichnung **Migration required** deaktiviert. Bis zur Migration sind nur **View configuration** und **View tools** verfügbar. Die Werkzeugliste zeigt ohne Verbindung zum Dienst nur Werkzeuge mit gespeicherten Berechtigungen. Sie kann deshalb leer oder unvollständig sein. Sie können den Dienst weder testen, aktivieren, bearbeiten noch löschen und auch keine Berechtigungen ändern. KI-Mitarbeiter können die Werkzeuge nicht aufrufen.
+
 :::
 
-Bitten Sie den für die Bereitstellung zuständigen Administrator, Befehl, Argumente und Umgebungsvariablen zu prüfen und den Dienst in `storage/ai/mcp/servers.json` einzutragen. Ist `STORAGE_PATH` gesetzt, gilt der Pfad `$STORAGE_PATH/ai/mcp/servers.json`. Die Datei enthält ein JSON-Array. Im Beispiel ist der Dienst in der NocoBase-Laufzeitumgebung unter `/opt/mcp/catalog` installiert.
+Bitten Sie den für die Bereitstellung zuständigen Administrator, Befehl, Argumente und Umgebungsvariablen zu prüfen und den Dienst in `storage/ai/mcp/servers.json` einzutragen. Ist `STORAGE_PATH` gesetzt, gilt der Pfad `$STORAGE_PATH/ai/mcp/servers.json`. Die Datei enthält ein JSON-Array. Setzen Sie für dieses Beispiel die NocoBase-Umgebungsvariable `CATALOG_PATH` auf den Installationspfad des Dienstes, etwa `/opt/mcp/catalog`.
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-Jeder Dienst braucht einen eindeutigen `name`. Behalten Sie bei der Migration den ursprünglichen `name` bei. `command` ist erforderlich, `args` und `env` sind optional. NocoBase verwendet die Werte unverändert und wertet keine Vorlagen aus. Lassen Sie `enabled` und `fromFile` weg.
+Jeder Dienst braucht einen eindeutigen `name`. Behalten Sie bei der Migration den ursprünglichen `name` bei. `command` ist erforderlich, `args` und `env` sind optional. Lassen Sie `enabled` und `fromFile` weg.
 
-Speichern Sie die Datei und starten Sie NocoBase neu. Beim Aktualisieren der Seite oder beim Neuaufbau der Verbindungen wird die Datei nicht erneut eingelesen. Prüfen Sie, ob **Migration required** in den MCP-Einstellungen verschwunden ist. Gleichnamige Dienste behalten ihren Aktivierungsstatus. Zuvor aktivierte Dienste können sofort nach dem Neustart anlaufen.
+Beim Testen und Herstellen einer Verbindung ersetzt NocoBase `$env`-Variablen nur in `command`, in den einzelnen Einträgen von `args` und in den Werten von `env`. Die Schlüssel von `env` und der Wert von `transport` bleiben unverändert. Stdio unterstützt keine Variablen des aktuellen Benutzers oder der Anfrage. Fehlt eine Variable ohne Standardwert, wird die Verbindung zu diesem Dienst nicht hergestellt.
+
+Speichern Sie die Datei und starten Sie NocoBase neu. Beim Aktualisieren der Seite oder beim Neuaufbau der Verbindungen wird die Datei nicht erneut eingelesen. Prüfen Sie, ob **Migration required** in den MCP-Einstellungen verschwunden ist. Der migrierte Dienst bleibt deaktiviert. Aktivieren Sie ihn manuell, um alle Werkzeuge zu sehen. Bereits über die Datei verwaltete Dienste behalten ihren Aktivierungsstatus.
 
 Sie können diese Dienste in der Oberfläche testen, aktivieren und deaktivieren. Für Änderungen an der Verbindung bearbeiten Sie die Datei und starten NocoBase neu. Wenn Sie einen Eintrag aus der Datei entfernen, bleibt der gespeicherte Dienst erhalten. Deaktivieren Sie ihn daher zuerst in der Oberfläche, wenn Sie ihn außer Betrieb nehmen möchten.
 

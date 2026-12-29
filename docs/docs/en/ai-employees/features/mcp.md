@@ -31,25 +31,29 @@ Click **Test flight** to check the connection. If **Depends on current user** is
 
 ## Deploy and migrate Stdio services
 
-:::warning
-After an upgrade, legacy Stdio services marked **Migration required** are read-only. Until you migrate them, you cannot test or enable them, and AI Employees cannot call their tools.
+:::warning Migration required
+
+Upgrading disables legacy Stdio services marked **Migration required**. Only **View configuration** and **View tools** are available. Viewing tools does not connect to the service. It shows only tools with saved permissions, so the list may be empty or incomplete. You cannot test, enable, edit or delete the service or change tool permissions. AI Employees cannot call its tools.
+
 :::
 
-Ask a deployment administrator to review the command, arguments and environment variables and add the service to `storage/ai/mcp/servers.json`. If you set `STORAGE_PATH`, use `$STORAGE_PATH/ai/mcp/servers.json`. The file contains a JSON array. This example assumes the service is installed at `/opt/mcp/catalog` in the NocoBase runtime.
+Ask a deployment administrator to review the command, arguments and environment variables and add the service to `storage/ai/mcp/servers.json`. If you set `STORAGE_PATH`, use `$STORAGE_PATH/ai/mcp/servers.json`. The file contains a JSON array. Set the NocoBase environment variable `CATALOG_PATH` to the executable path, such as `/opt/mcp/catalog`.
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-Give each service a unique `name`. Keep the original `name` when migrating. Supply `command` and, optionally, `args` and `env`. NocoBase uses these values literally without expanding templates. Omit `enabled` and `fromFile`.
+Give each service a unique `name`. Keep the original `name` when migrating. Supply `command` and, optionally, `args` and `env`. Omit `enabled` and `fromFile`.
 
-Save the file and restart NocoBase. Refreshing the page or rebuilding connections does not reload the file. Check that **Migration required** disappears in **MCP settings**. A service with the same name keeps its previous enabled state, so a previously enabled service can start immediately after the restart.
+When testing or opening a connection, NocoBase expands `$env` variables only in `command`, individual `args` entries and `env` values. It leaves `env` keys and `transport` unchanged. Stdio does not support current user or request variables. If a variable is missing and has no default, the service cannot connect.
+
+Save the file and restart NocoBase. Refreshing the page or rebuilding connections does not reload the file. Check that **Migration required** disappears in **MCP settings**. The migrated service stays disabled. Enable it manually to see the full tool list. Services already managed by the file keep their previous enabled state.
 
 You can test, enable and disable file-managed services in the UI. To change their connection settings, edit the file and restart. Removing an entry from the file leaves the saved service in place. Disable it in the UI first if you want it to stop running.
 

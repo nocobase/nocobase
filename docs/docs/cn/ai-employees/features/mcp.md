@@ -32,25 +32,29 @@ AI 员工可以接入遵循 Model Context Protocol (MCP) 协议的 MCP 服务，
 
 ## 部署和迁移 Stdio 服务
 
-:::warning
-升级后，标记为「需要迁移」的历史 Stdio 服务只能查看。迁移前无法测试或启用，AI 员工也不能调用这些服务的工具。
+:::warning 注意
+
+升级后，标记为「需要迁移」的历史 Stdio 服务会自动停用。迁移前只能「查看配置」和「查看工具」。查看工具时不会连接服务，只显示已保存权限设置的工具，列表可能为空或不完整。你无法测试连接、启用、编辑或删除服务，也无法修改工具权限。AI 员工无法调用这些工具。
+
 :::
 
-请部署管理员审核命令、参数和环境变量，将服务配置写入 `storage/ai/mcp/servers.json`。如果设置了 `STORAGE_PATH`，文件位置是 `$STORAGE_PATH/ai/mcp/servers.json`。文件内容是一个 JSON 数组。下面的示例假设服务已安装在 NocoBase 运行环境的 `/opt/mcp/catalog`。
+请部署管理员审核命令、参数和环境变量，将服务配置写入 `storage/ai/mcp/servers.json`。如果设置了 `STORAGE_PATH`，文件位置是 `$STORAGE_PATH/ai/mcp/servers.json`。文件内容是一个 JSON 数组。比如，服务安装在 `/opt/mcp/catalog`，请先在 NocoBase 中将环境变量 `CATALOG_PATH` 设为这个路径。
 
 ```json
 [
   {
     "name": "catalog",
     "transport": "stdio",
-    "command": "/opt/mcp/catalog"
+    "command": "{{ $env.CATALOG_PATH }}"
   }
 ]
 ```
 
-每个服务的 `name` 必须唯一。迁移时沿用原来的 `name`。`command` 必填，`args` 和 `env` 可选，均按原值使用，不展开模板。文件中不要填写 `enabled` 或 `fromFile`。
+每个服务的 `name` 必须唯一。迁移时沿用原来的 `name`。`command` 必填，`args` 和 `env` 可选。文件中不要填写 `enabled` 或 `fromFile`。
 
-保存文件后重启 NocoBase。刷新页面或重建连接不会重新读取文件。回到「MCP 配置」，确认「需要迁移」标记已消失。同名服务会保留原来的启用状态，迁移前已启用的服务可能在重启后立即运行。
+NocoBase 在测试或建立连接时，仅在 `command`、`args` 的每一项和 `env` 的值中展开 `$env` 变量。`env` 的键名和 `transport` 保持原值。Stdio 不支持当前用户和请求变量。如果引用的变量不存在且未指定默认值，该服务将无法连接。
+
+保存文件后重启 NocoBase。刷新页面或重建连接不会重新读取文件。回到「MCP 配置」，确认「需要迁移」标记已消失。迁移后的服务仍处于停用状态，请手动启用，再查看完整的工具列表。原本由文件管理的服务保留原来的启用状态。
 
 文件管理的服务可以在页面中测试、启用或停用。修改连接配置需要更新文件并重启。移除文件中的条目不会删除已保存的服务，停止使用时请先在页面中停用。
 
