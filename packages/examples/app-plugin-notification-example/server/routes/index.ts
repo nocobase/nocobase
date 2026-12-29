@@ -202,11 +202,22 @@ export const apiRoutes: AppApiRouteContribution<NotificationExampleApplication> 
 
         const task = (await findTask(database, id))!;
         await announce([userId, assigneeId]);
-        await sendTaskNotification(notifications, task, assigneeId, 'assigned');
-        return context.json(
-          { data: (await toTaskViews(database, [task]))[0] },
-          201,
-        );
+        const [view] = await toTaskViews(database, [task]);
+        try {
+          await sendTaskNotification(
+            notifications,
+            task,
+            assigneeId,
+            'assigned',
+          );
+        } catch {
+          // Creation has committed. Retrying the request would create a duplicate.
+          return context.json(
+            { data: { ...view, notificationFailed: true } },
+            201,
+          );
+        }
+        return context.json({ data: view }, 201);
       },
     );
 

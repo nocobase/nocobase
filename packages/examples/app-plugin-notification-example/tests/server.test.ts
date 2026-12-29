@@ -129,6 +129,24 @@ it('includes the task link only in email when a public URL is available', async 
   }
 });
 
+it('reports a saved task when notification delivery fails', async () => {
+  const router = await createRouter(await createFixture(), async () => {
+    throw new Error('Unavailable');
+  });
+  const response = await request(router, 'POST', 'u1', '/tasks', {
+    title: 'Saved',
+    description: 'Once',
+    assigneeId: 'u2',
+  });
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({
+    data: { title: 'Saved', notificationFailed: true },
+  });
+  expect(
+    await (await request(router, 'GET', 'u2', '/tasks')).json(),
+  ).toMatchObject({ data: [{ title: 'Saved' }] });
+});
+
 it('sends task summaries to the related people', async () => {
   const database = await createFixture();
   const sent = vi.fn(async (_kind: string, _input: unknown) => undefined);

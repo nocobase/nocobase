@@ -97,34 +97,31 @@ export function resolutionEnv(resolution: DistResolution): string {
     : artifactEnv(resolution);
 }
 
+// Defer the atomic platform claim until validation and artifact lookup have succeeded.
+const tokenClaims = new WeakMap<
+  Context,
+  (target?: string, download?: boolean) => Promise<void>
+>();
+
 /** A token authorizes before file lookup, then binds/counts the actual artifact's platform. */
 export function downloadTokenAdmission(
   tokens: DownloadTokenService,
-  artifacts: DistService,
+  _artifacts: DistService,
 ): Admission {
   /** What a download token is asked for on this request: the manifest, a platform, or a tarball (which counts). */
   return async (context) => {
     const token = context.req.header(HEADERS.downloadToken);
     if (!token) return false;
-    const { product, target, version, file } = context.req.param() as Partial<
-      Record<'product' | 'target' | 'version' | 'file', string>
-    >;
-    if (version !== undefined && file !== undefined && product !== undefined) {
-      // Checked before the file is looked up, so an invalid token learns nothing about which files there are.
-      await tokens.admit(token, { product });
-      const found = await artifacts.file(product, version, file);
-      // The universal tarball serves every platform, so it downloads under whichever one the token is bound to.
-      await tokens.admit(token, {
-        product,
-        ...(found.target === UNIVERSAL_TARGET ? {} : { target: found.target }),
-        download: true,
-      });
-      return true;
-    }
-    await tokens.admit(token, {
-      ...(product === undefined ? {} : { product }),
-      ...(target === undefined ? {} : { target }),
-    });
+    const product = context.req.param('product');
+    const scope = product === undefined ? {} : { product };
+    await tokens.admit(token, scope);
+    tokenClaims.set(context, (target, download = false) =>
+      tokens.admit(token, {
+        ...scope,
+        ...(target === undefined ? {} : { target }),
+        download,
+      }),
+    );
     return true;
   };
 }
@@ -251,6 +248,12 @@ export function createDistributionResolveRoute(
           : null;
       const resolution: DistResolution =
         npm ?? (await artifacts.resolve(product, target));
+      const claim = tokenClaims.get(context);
+      if (claim && !isDistNpmPackage(resolution)) {
+        const name = decodeURIComponent(resolution.url.split('/').at(-1)!);
+        await artifacts.file(product, resolution.version, name);
+        await claim(target);
+      }
       if (query.format === 'env')
         return context.text(resolutionEnv(resolution), 200, {
           'cache-control': 'no-store',
@@ -301,6 +304,10 @@ export function createDistributionFileRoute(
     async (context) => {
       const { product, version, file: name } = context.req.valid('param');
       const file = await artifacts.file(product, version, name);
+      await tokenClaims.get(context)?.(
+        file.target === UNIVERSAL_TARGET ? undefined : file.target,
+        true,
+      );
       const stream = Readable.toWeb(file.open()) as ReadableStream<Uint8Array>;
       return context.body(stream, 200, {
         'content-type': 'application/gzip',

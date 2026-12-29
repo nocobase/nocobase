@@ -5,6 +5,11 @@ function: Personal and system API keys
 ```json
 [
   {
+    "key": "api-keys.literal-search",
+    "title": "An administrator finds member and system keys by exact punctuation",
+    "expected": "Searching either key list for an underscore or percent sign returns only names containing that character."
+  },
+  {
     "key": "api-keys.list",
     "title": "A user reviews their personal keys",
     "expected": "The personal key list shows keys belonging to the signed-in user.",

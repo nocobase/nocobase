@@ -444,8 +444,14 @@ export function createKnowledgeIndexing(
     const cutoff = new Date(new Date(now()).getTime() - 300000).toISOString();
     const pending = await tx(async (conn, settings) => {
       const generations: string[] = [];
+      let stopped: string | undefined;
       if (settings.buildingGenerationId) {
         const g = await current(conn, settings, settings.buildingGenerationId);
+        if (
+          g?.state === 'failed' &&
+          targetOf(g).lifecycle.errorRetryable === false
+        )
+          stopped = g.id;
         if (g && canScan(g)) {
           const life = targetOf(g).lifecycle;
           if (
@@ -459,6 +465,7 @@ export function createKnowledgeIndexing(
       const work = await workRepo(conn).findMany({
         filter: (f) =>
           f.and([
+            ...(stopped ? [f.string('generationId').ne(stopped)] : []),
             f.string('state').eq('pending'),
             f.or([
               f.date('lastDispatchedAt').empty(),
@@ -858,11 +865,26 @@ export function createKnowledgeIndexing(
             updatedAt: now(),
           },
         });
-        if (!failure.retryable && settings.buildingGenerationId === g.id)
+        const data = targetOf(g);
+        if (
+          !failure.retryable &&
+          settings.buildingGenerationId === g.id &&
+          data.lifecycle.errorRetryable !== false &&
+          failure.reason !== 'INDEXING_MODEL_INPUT_TOO_LONG' &&
+          failure.reason !== 'INDEXING_MODEL_INPUT_REJECTED'
+        )
           await generationsRepo(conn).updateMany({
             filter: { id: g.id },
             values: {
               state: 'failed',
+              target: {
+                ...data,
+                lifecycle: {
+                  ...data.lifecycle,
+                  lastActivityAt: now(),
+                  errorRetryable: false,
+                },
+              },
               errorReason: failure.reason,
               errorMessage: 'Knowledge indexing failed.',
               updatedAt: now(),
@@ -1106,7 +1128,7 @@ export function createKnowledgeIndexing(
       const failure = indexingFailure(error);
       await tx(async (conn, settings) => {
         const g = await current(conn, settings, payload.generationId);
-        if (!g || g.scanComplete) return;
+        if (!g || !canScan(g)) return;
         const data = targetOf(g);
         await generationsRepo(conn).updateMany({
           filter: { id: g.id },

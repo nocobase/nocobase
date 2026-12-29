@@ -3,7 +3,11 @@ import { indexingFailure } from '../server/indexing/failures.js';
 import { withinSignal } from '../server/indexing/budget.js';
 import { invalid } from '../server/errors.js';
 import { indexingFixture, type IndexingFixture } from './indexing-fixture.js';
-import { workRepo } from '../server/indexing/store.js';
+import {
+  generationsRepo,
+  targetOf,
+  workRepo,
+} from '../server/indexing/store.js';
 import { indexingFailureKey } from '../client/indexing/failures.js';
 import enUS from '../client/locales/en-US.js';
 
@@ -104,28 +108,64 @@ describe('safe Knowledge execution failure boundaries', () => {
       message: 'Knowledge indexing failed.',
     });
   });
-  it('persists the model authentication reason through a real host job and exposes only safe status data', async () => {
+  it('keeps the generation running after a document exceeds the model limit', async () => {
     const f = (fixture = await indexingFixture());
     const doc = await f.create();
-    f.embed.mockRejectedValue(
-      Object.assign(new Error(privateMessage), { code: 'auth' }),
+    f.embed.mockRejectedValueOnce(
+      Object.assign(new Error('Long'), { code: 'contextOverflow' }),
     );
     const receipt = await f.enable();
+    const conn = f.h.database.connection();
     await expect
       .poll(
         async () =>
-          (
-            await workRepo(f.h.database.connection()).findOne({
-              filter: { generationId: receipt.generationId!, docId: doc.id },
-            })
-          )?.errorReason,
+          (await workRepo(conn).findOne({ filter: { docId: doc.id } }))
+            ?.errorReason,
       )
-      .toBe('INDEXING_MODEL_AUTH_FAILED');
-    const status = await f.runtime.service.status(f.context);
-    expect(status.target?.error).toEqual({
-      reason: 'INDEXING_MODEL_AUTH_FAILED',
-      message: 'Knowledge indexing failed.',
-    });
-    expect(JSON.stringify(status)).not.toContain(privateMessage);
+      .toBe('INDEXING_MODEL_INPUT_TOO_LONG');
+    expect(
+      (
+        await generationsRepo(conn).findOne({
+          filter: { id: receipt.generationId! },
+        })
+      )?.state,
+    ).not.toBe('failed');
+    await f.settled((await f.create('Short')).id);
   });
+  it.each([
+    ['auth', 'INDEXING_MODEL_AUTH_FAILED'],
+    ['quota', 'INDEXING_MODEL_QUOTA_EXCEEDED'],
+    ['28P01', 'INDEXING_STORAGE_AUTH_FAILED'],
+  ])(
+    'stops the rebuild on %s and exposes only safe status data',
+    async (code, reason) => {
+      const f = (fixture = await indexingFixture());
+      const doc = await f.create();
+      f.embed.mockRejectedValue(
+        Object.assign(new Error(privateMessage), { code }),
+      );
+      const receipt = await f.enable();
+      await expect
+        .poll(
+          async () =>
+            (
+              await workRepo(f.h.database.connection()).findOne({
+                filter: { generationId: receipt.generationId!, docId: doc.id },
+              })
+            )?.errorReason,
+        )
+        .toBe(reason);
+      await f.tick();
+      const generation = await generationsRepo(
+        f.h.database.connection(),
+      ).findOne({ filter: { id: receipt.generationId! } });
+      expect(targetOf(generation!).lifecycle.errorRetryable).toBe(false);
+      const status = await f.runtime.service.status(f.context);
+      expect(status.target?.error).toEqual({
+        reason,
+        message: 'Knowledge indexing failed.',
+      });
+      expect(JSON.stringify(status)).not.toContain(privateMessage);
+    },
+  );
 });

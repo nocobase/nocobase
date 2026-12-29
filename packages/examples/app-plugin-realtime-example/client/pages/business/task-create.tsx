@@ -138,8 +138,10 @@ function TaskForm({
             pendingRef.current = false;
             question.allow();
             toast.show({
-              type: 'success',
-              title: t('business.created', { title: title.trim() }),
+              type: response.data.notificationFailed ? 'warning' : 'success',
+              title: response.data.notificationFailed
+                ? t('business.createdWithoutNotification')
+                : t('business.created', { title: title.trim() }),
             });
             await close();
           })
