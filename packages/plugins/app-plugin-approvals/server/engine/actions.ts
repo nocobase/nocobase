@@ -16,7 +16,13 @@ import { approvalActionsToken } from '../tokens.js';
 import { ApprovalNoticeExtensions } from '../notifications/extensions.js';
 import type { EngineActor } from './engine.js';
 import { activeUserIds } from './people.js';
-import type { EventRow, RunRow, RunStatus, TaskRow } from './rows.js';
+import type {
+  NodeRunRow,
+  EventRow,
+  RunRow,
+  RunStatus,
+  TaskRow,
+} from './rows.js';
 
 type ActionTask = Pick<
   TaskRow,
@@ -125,25 +131,41 @@ export async function matchActions(
   const node = run.currentNodeKey
     ? model.places.get(run.currentNodeKey)?.node
     : undefined;
-  if (
-    !registry ||
-    !run.latest ||
-    !node ||
-    (node.type !== 'approve' && node.type !== 'handle') ||
-    !node.actions.extensions
-  )
-    return [];
-  const enabled = [...registry.entries.values()].filter(
-    (a) =>
-      (!input || input.key === a.key) &&
-      a.nodes.includes(node.type) &&
-      a.statuses.includes(run.status) &&
-      registry.entries.has(a.switchKey ?? a.key) &&
-      node.actions.extensions?.[a.switchKey ?? a.key] === true,
-  );
+  if (!registry?.entries.size || !run.latest || !node) return [];
+  const candidates =
+    node.type === 'plugin' && node.container
+      ? (
+          await db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+            filter: { runId: run.id, status: 'active' },
+            sort: (s) => s.field('id').asc(),
+          })
+        ).flatMap((row) => {
+          const place = model.places.get(row.nodeKey);
+          return place?.container && place.parent?.node === node.key
+            ? [place.node]
+            : [];
+        })
+      : [node];
+  const enabled = candidates.flatMap((step) => {
+    if (
+      (step.type !== 'approve' && step.type !== 'handle') ||
+      !step.actions.extensions
+    )
+      return [];
+    return [...registry.entries.values()]
+      .filter(
+        (a) =>
+          (!input || input.key === a.key) &&
+          a.nodes.includes(step.type) &&
+          a.statuses.includes(run.status) &&
+          registry.entries.has(a.switchKey ?? a.key) &&
+          step.actions.extensions?.[a.switchKey ?? a.key] === true,
+      )
+      .map((action) => ({ action, node: { key: step.key, type: step.type } }));
+  });
   if (!enabled.length) return [];
   const mine = tasks.filter((t) => t.assigneeId === actor.id);
-  const allowed = enabled.filter((a) =>
+  const allowed = enabled.filter(({ action: a }) =>
     a.roles.some((role) => {
       switch (role) {
         case 'admin':
@@ -175,7 +197,7 @@ export async function matchActions(
     filter: { runId: run.id, action: 'extension' },
     sort: (s) => s.field('id').asc(),
   });
-  const base: ApprovalActionContext = {
+  const base: Omit<ApprovalActionContext, 'node'> = {
     actorId: actor.id,
     document: {
       id: String(run.documentId),
@@ -184,7 +206,6 @@ export async function matchActions(
       status: run.status,
       approvalKey: run.approvalKey,
     },
-    node: { key: node.key, type: node.type },
     participants,
     tasks: tasks.map(({ id, nodeKey, kind, status, auto, assigneeId }) => ({
       id: String(id),
@@ -202,7 +223,12 @@ export async function matchActions(
     })),
   };
   const matches: ActionMatch[] = [];
-  for (const action of allowed) {
+  for (const { action, node } of allowed) {
+    if (
+      action.target !== 'task' &&
+      matches.some((m) => m.view.key === action.key)
+    )
+      continue;
     const targets =
       action.target === 'task'
         ? base.tasks.filter(
@@ -214,7 +240,7 @@ export async function matchActions(
         : [undefined];
     for (const task of targets) {
       if (input && input.taskId !== task?.id) continue;
-      const context = task ? { ...base, task } : base;
+      const context = { ...base, node, ...(task ? { task } : {}) };
       const choices = action.available?.(context) ?? true;
       if (choices === false || (choices !== true && !choices.length)) continue;
       matches.push({
