@@ -268,6 +268,140 @@ async function setup(app: Application, testApp: Parameters<typeof signIn>[0]) {
 
 const trace = (label: string) =>
   `await ctx.db.repository('hookLedger').createOne({ values: { entry: ${label} } });`;
+const recordContext = `async run(ctx) { ${trace('JSON.stringify([ctx.event, ctx.actor, ctx.changes])')} }`;
+
+test('hook context carries plugin saves through resume and synchronous submission', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  let waiting = true;
+  let nodeRunId = '';
+  const result = {
+    kind: 'complete' as const,
+    outcome: 'ok',
+    save: { decision: 'checked' },
+  };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('audit', {
+    type: 'audit',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    async enter({ nodeRun }) {
+      nodeRunId = String(nodeRun.id);
+      return waiting
+        ? { kind: 'wait' }
+        : { ...result, save: { ...result.save, amount: 5 } };
+    },
+  });
+  const audit = { key: 'verify', type: 'audit', name: 'Verify', config: {} };
+  const resume = (save = true) =>
+    f.engine.kernel.resumeNode({
+      nodeRunId,
+      requestId: randomUUID(),
+      result: save ? result : { kind: 'complete', outcome: 'ok' },
+    });
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const changes = { decision: { from: null, to: 'checked' } };
+  const system = { system: true };
+  await f.publish(hooks({ afterEnd: recordContext }), [audit]);
+  await f.start();
+  await resume();
+  expect.soft(await trail()).toEqual([['afterEnd', system, changes]]);
+  await f.start();
+  await resume(false);
+  expect.soft((await trail()).at(-1)).toEqual(['afterEnd', system, {}]);
+  waiting = false;
+  await f.start();
+  expect.soft((await trail()).at(-1)).toEqual([
+    'afterEnd',
+    expect.objectContaining({ id: f.applicant.id }),
+    {
+      reason: { from: null, to: 'leave' },
+      amount: { from: null, to: 5 },
+      ...changes,
+    },
+  ]);
+  const draft = await f.start({ reason: 'leave', amount: 5 }, false);
+  await f.engine.submit({
+    documentId: draft.documentId,
+    actor: f.applicant,
+    requestId: randomUUID(),
+    values: { amount: 2 },
+  });
+  expect
+    .soft((await trail()).at(-1))
+    .toEqual([
+      'afterEnd',
+      expect.objectContaining({ id: f.applicant.id }),
+      changes,
+    ]);
+  waiting = true;
+  for (const next of [
+    node('lead'),
+    node('lead', 'handle'),
+    { key: 'copy', type: 'cc', name: 'Copy', to: [{ type: 'applicant' }] },
+  ]) {
+    const event = `node.${next.key}.afterEnter`;
+    await f.publish(hooks({ [event]: recordContext }), [audit, next]);
+    const before = (await trail()).length;
+    await f.start();
+    await resume();
+    expect
+      .soft((await trail()).slice(before))
+      .toEqual([[event, system, changes]]);
+  }
+});
+
+test('hook context distinguishes plugin termination from human actions', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  await f.publish(
+    hooks({ 'node.lead.afterLeave': recordContext, afterEnd: recordContext }),
+    [node('lead')],
+    undefined,
+    { withdraw: 'beforeEnd' },
+  );
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const ending = (actor: object, changes: object = {}) => [
+    ['node.lead.afterLeave', actor, changes],
+    ['afterEnd', actor, changes],
+  ];
+  const stop = async () => ({
+    documentId: (await f.start()).documentId,
+    reason: 'Stopped',
+    requestId: randomUUID(),
+  });
+  await f.engine.kernel.terminateDocument({
+    ...(await stop()),
+    source: 'audit',
+  });
+  expect.soft(await trail()).toEqual(ending({ system: true }));
+  const lead = expect.objectContaining({ id: f.lead.id });
+  await f.engine.terminate({
+    ...(await stop()),
+    actor: { ...f.lead, admin: true },
+  });
+  expect((await trail()).slice(-2)).toEqual(ending(lead));
+  await f.act((await f.start()).runId!, f.lead, 'approve', {
+    values: { decision: 'yes' },
+  });
+  expect((await trail()).slice(-2)).toEqual(
+    ending(lead, { decision: { from: null, to: 'yes' } }),
+  );
+  await f.engine.withdraw({
+    documentId: (await f.start()).documentId,
+    actor: f.applicant,
+    requestId: randomUUID(),
+  });
+  expect((await trail()).at(-1)).toEqual([
+    'node.lead.afterLeave',
+    expect.objectContaining({ id: f.applicant.id }),
+    {},
+  ]);
+});
 
 test('hooks.start.reject and hooks.precheck: HTTP fields, rollback and computed preview', async ({
   app,
