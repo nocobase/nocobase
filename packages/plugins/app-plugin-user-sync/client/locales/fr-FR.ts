@@ -249,7 +249,7 @@ const frFR: UserSyncClientLocale = {
     source: 'Données de la source',
     existing: 'Données existantes',
     reason: 'Raison',
-    action: 'Action',
+    action: 'Traitement',
     noName: 'Aucun nom dans la source',
     noNameReason:
       'La source ne fournit pas de nom confirmant qu’il s’agit de la même personne',

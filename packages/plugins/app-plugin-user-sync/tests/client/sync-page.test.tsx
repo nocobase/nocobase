@@ -1,0 +1,514 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createRunWatcher } from '../../client/lib/run-watcher.js';
+import RecordsPage from '../../client/pages/records/index.js';
+import RecordPage from '../../client/pages/records/record.js';
+import SourcesPage from '../../client/pages/sources/index.js';
+import SyncPage from '../../client/pages/sources/sync.js';
+import userSync from '../../client/plugin.js';
+import { filterReview } from '../../client/views/sync/choices.js';
+import type {
+  ReviewAccount,
+  ReviewUser,
+  RunCounts,
+  RunItem,
+  RunSummary,
+  RunView,
+} from '../../shared/runs.js';
+
+const BASE = '/settings/user-sync';
+const SYNC = `${BASE}/sources/s1/sync`;
+
+const counts = (more: Partial<RunCounts> = {}): RunCounts => ({
+  created: 0,
+  linked: 0,
+  updated: 0,
+  errors: 0,
+  ignored: 0,
+  reminders: 0,
+  ...more,
+});
+
+const run = (more: Partial<RunView> = {}): RunView => ({
+  id: 'r1',
+  sourceId: 's1',
+  sourceName: 'Staff',
+  sourceTypeLabel: 'HR system',
+  connectionMode: 'standalone',
+  actorName: 'Root',
+  status: 'draft',
+  phase: 'ready',
+  error: null,
+  invalidReason: null,
+  result: null,
+  counts: counts(),
+  planVersion: null,
+  hasWrites: true,
+  reviewCount: 0,
+  usersRead: 2,
+  departmentsRead: null,
+  complete: true,
+  issues: [],
+  overdue: false,
+  syncUsers: true,
+  syncDepartments: false,
+  startedAt: '2026-01-01T00:00:00.000Z',
+  finishedAt: null,
+  ...more,
+});
+const finished = (more: Partial<RunView> = {}): RunView =>
+  run({ status: 'finished', phase: null, result: 'success', ...more });
+
+const account = (
+  id: string,
+  match: ReviewAccount['match'],
+  more: Partial<ReviewAccount> = {},
+): ReviewAccount => ({
+  id,
+  name: `Account ${id}`,
+  username: id,
+  email: `${id}@example.com`,
+  disabled: false,
+  match,
+  blocked: null,
+  owner: null,
+  ...more,
+});
+const duplicate = (
+  position: number,
+  name: string,
+  candidates: readonly ReviewAccount[],
+  more: Partial<ReviewUser> = {},
+): ReviewUser => ({
+  position,
+  externalId: `e-${position}`,
+  name,
+  username: name.toLowerCase(),
+  email: null,
+  candidates,
+  nameDiffers: false,
+  shared: false,
+  actions: ['link', 'create', 'ignoreOnce', 'ignoreAlways'],
+  bulkLinkable: false,
+  preset: null,
+  ...more,
+});
+/** Ann matches two accounts, Bob one by email, and Cy one that cannot be linked. */
+const duplicates = [
+  duplicate(0, 'Ann', [account('a1', 'username'), account('a2', 'email')]),
+  duplicate(1, 'Bob', [account('b1', 'email')], { bulkLinkable: true }),
+  duplicate(2, 'Cy', [account('c1', 'username', { blocked: 'service' })]),
+];
+
+const item = (more: Partial<RunItem> = {}): RunItem => ({
+  externalId: 'e-9',
+  kind: 'user',
+  name: 'Dee',
+  username: 'dee',
+  email: null,
+  result: 'create',
+  notes: [{ code: 'EMAIL_MISSING' }],
+  changes: [],
+  ...more,
+});
+
+const refuse = (
+  status: number,
+  reason: string,
+  metadata: Record<string, unknown> = {},
+): Response =>
+  Response.json(
+    {
+      error: {
+        code: status,
+        status: 'ABORTED',
+        reason,
+        domain: 'userSync',
+        message: 'Refused by the server.',
+        metadata,
+        requestId: 'q1',
+      },
+    },
+    { status },
+  );
+
+interface Answers {
+  /** The sync, read again on every request. */
+  readonly run?: () => RunView;
+  readonly users?: readonly ReviewUser[];
+  readonly runs?: readonly RunSummary[];
+  /** Answers a call before the defaults do. */
+  readonly answer?: (call: ApiCall) => unknown;
+}
+
+async function open(
+  route: string,
+  { run: read = () => run(), users = [], runs = [], answer }: Answers = {},
+) {
+  const calls: ApiCall[] = [];
+  const page = (data: readonly unknown[], meta = {}) => ({
+    data,
+    meta: { total: data.length, page: 1, pageSize: 20, ...meta },
+  });
+  const rendered = await renderWithApp(
+    <Routes>
+      <Route path={`${BASE}/sources`} element={<SourcesPage />}>
+        <Route path=':sourceId/sync' element={<SyncPage />} />
+      </Route>
+      <Route path={`${BASE}/records`} element={<RecordsPage />}>
+        <Route path=':runId' element={<RecordPage />} />
+      </Route>
+    </Routes>,
+    {
+      plugins: [userSync()],
+      namespace: '@nocobase/app-plugin-user-sync',
+      route,
+      fetch: answerApi((call) => {
+        calls.push(call);
+        const custom = answer?.(call);
+        if (custom !== undefined) return custom;
+        switch (`${call.method} ${call.path.replace('userSync/', '')}`) {
+          case 'GET sources':
+            return page([], {
+              writing: null,
+              storeWritable: true,
+              hasSourceTypes: true,
+            });
+          case 'POST sources/s1/startSync':
+            return { data: { runId: 'r1' } };
+          case 'GET runs/r1/review':
+            return { data: { users } };
+          case 'POST runs/r1/preview':
+            return {
+              data: {
+                planVersion: 'p1',
+                counts: counts({ created: 1 }),
+                hasWrites: true,
+              },
+            };
+          case 'GET runs/r1/items':
+            return page([item()], {
+              results: { create: 1 },
+              planVersion: 'p1',
+            });
+          case 'GET runs':
+            return page(runs);
+          case 'GET runSources':
+            return {
+              data: [{ sourceId: 's1', sourceName: 'Staff', deleted: false }],
+            };
+          case 'POST runs/r1/cancel':
+          case 'POST runs/r1/confirm':
+            return new Response(null, { status: 204 });
+          default:
+            return { data: read() };
+        }
+      }),
+    },
+  );
+  return {
+    ...rendered,
+    calls,
+    sent: (path: string) =>
+      calls
+        .filter(
+          (call) => call.method === 'POST' && call.path === `userSync/${path}`,
+        )
+        .map((call) => call.json),
+  };
+}
+
+const click = async (name: string | RegExp) =>
+  userEvent.click(await screen.findByRole('button', { name }));
+const act = async (user: string, option: RegExp) => {
+  await userEvent.click(
+    await screen.findByRole('combobox', { name: `Action for "${user}"` }),
+  );
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+
+describe('Current sync', () => {
+  it('sends the choices, keeps them on the way back and writes the preview that was shown', async () => {
+    let view = run({ reviewCount: 3 });
+    const { sent } = await open(SYNC, {
+      run: () => view,
+      users: duplicates,
+      answer: ({ path }) => {
+        if (path.endsWith('/confirm'))
+          view = finished({ counts: counts({ created: 1, linked: 2 }) });
+        return undefined;
+      },
+    });
+    await screen.findByRole('heading', { name: 'Review users' });
+    await click('Link in bulk');
+    await act('Ann', /^Link by email/u);
+    // An account that cannot be linked is not offered.
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Action for "Cy"' }),
+    );
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.firstChild?.firstChild?.textContent,
+      ),
+    ).not.toContain('Link to existing account');
+    await userEvent.click(
+      screen.getByRole('option', { name: /^Always ignore/u }),
+    );
+    await click('Next');
+    await screen.findByText('Dee');
+    expect(sent('runs/r1/preview')).toEqual([
+      {
+        users: [
+          { item: 0, action: 'link', targetId: 'a2' },
+          { item: 1, action: 'link' },
+          { item: 2, action: 'ignoreAlways' },
+        ],
+      },
+    ]);
+
+    await click('Back');
+    expect(
+      await screen.findByRole('combobox', { name: 'Action for "Ann"' }),
+    ).toHaveTextContent('Link by email');
+    await click('Next');
+    expect(sent('runs/r1/confirm')).toEqual([]);
+    await click('Confirm and write');
+    await screen.findByRole('heading', { name: 'Sync finished' });
+    expect(sent('runs/r1/confirm')).toEqual([{ planVersion: 'p1' }]);
+  });
+
+  it('shows which users need another choice, and goes on once they have one', async () => {
+    const { sent } = await open(SYNC, {
+      run: () => run({ reviewCount: 3 }),
+      users: duplicates,
+      answer: ({ path, json }) =>
+        path.endsWith('/preview') && JSON.stringify(json).includes('"item":1')
+          ? refuse(400, 'USER_SYNC_CHOICE_INVALID', { items: [1] })
+          : undefined,
+    });
+    await act('Bob', /^Link to existing/u);
+    await click('Next');
+    await screen.findByText('Refused by the server.');
+    const bob = screen.getByRole('combobox', { name: 'Action for "Bob"' });
+    expect(bob).toHaveAttribute('aria-invalid', 'true');
+    await act('Bob', /^Ignore this time/u);
+    expect(screen.queryByText('Refused by the server.')).toBeNull();
+    await click('Next');
+    await screen.findByText('Dee');
+    expect(sent('runs/r1/preview')).toHaveLength(2);
+  });
+
+  it('shows the preview of another tab before it can be confirmed', async () => {
+    let view = run();
+    const { sent } = await open(SYNC, {
+      run: () => view,
+      answer: ({ path, json }) => {
+        if (!path.endsWith('/confirm') || JSON.stringify(json).includes('p2'))
+          return undefined;
+        view = run({ planVersion: 'p2', counts: counts({ linked: 5 }) });
+        return refuse(409, 'USER_SYNC_PLAN_OUTDATED');
+      },
+    });
+    await click('Confirm and write');
+    await screen.findByText(/The preview was updated in another tab/u);
+    expect(screen.getByText(/Linked 5/u)).toBeInTheDocument();
+    await click('Confirm and write');
+    expect(sent('runs/r1/confirm')).toEqual([
+      { planVersion: 'p1' },
+      { planVersion: 'p2' },
+    ]);
+  });
+
+  it('goes on when only the answer to the confirmation was lost', async () => {
+    let view = run();
+    await open(SYNC, {
+      run: () => view,
+      answer: ({ path }) => {
+        if (!path.endsWith('/confirm')) return undefined;
+        view = finished({ counts: counts({ created: 1 }) });
+        return refuse(503, 'UNAVAILABLE');
+      },
+    });
+    await click('Confirm and write');
+    await screen.findByRole('heading', { name: 'Sync finished' });
+  });
+
+  it('cancels when it is left, and asks first when that loses choices', async () => {
+    const { sent } = await open(SYNC, {
+      run: () => run({ reviewCount: 3 }),
+      users: duplicates,
+    });
+    await act('Ann', /^Create account/u);
+    await click('Cancel sync');
+    await screen.findByRole('alertdialog', { name: 'Cancel this sync?' });
+    await click('Continue sync');
+    expect(sent('runs/r1/cancel')).toHaveLength(0);
+    await click('Cancel sync');
+    await screen.findByRole('alertdialog');
+    await click('Cancel sync');
+    await screen.findByText('Sync cancelled. Nothing was changed.');
+    await waitFor(() => expect(sent('runs/r1/cancel')).toHaveLength(1));
+  });
+
+  it.each<[string, Partial<RunView> | Response, RegExp]>([
+    [
+      'the source could not be read',
+      {
+        phase: 'readFailed',
+        error: { code: 'ACCESS_DENIED', message: 'The key was refused.' },
+      },
+      /^The key was refused\. Nothing was changed\.$/u,
+    ],
+    [
+      'reading stopped with the server',
+      { phase: 'reading', overdue: true },
+      /^Reading stopped/u,
+    ],
+    [
+      'the source changed',
+      { invalidReason: 'sourceChanged' },
+      /^The source changed, so/u,
+    ],
+    [
+      'the source was deleted',
+      refuse(409, 'USER_SYNC_RUN_SOURCE_CHANGED', { sourceDeleted: true }),
+      /^The source was deleted, so/u,
+    ],
+    [
+      'somebody else started one',
+      refuse(409, 'USER_SYNC_RUN_SUPERSEDED', { actorName: 'Eve' }),
+      /^Eve started a new sync/u,
+    ],
+    [
+      'writing was interrupted',
+      {
+        status: 'finished',
+        phase: null,
+        result: 'failed',
+        counts: counts({ created: 7 }),
+      },
+      /^Users written: 7\./u,
+    ],
+  ])('ends when %s', async (_, answer, message) => {
+    await open(SYNC, {
+      run: () => run(answer instanceof Response ? {} : answer),
+      answer: ({ method, path }) =>
+        answer instanceof Response &&
+        method === 'GET' &&
+        path === 'userSync/runs/r1'
+          ? answer.clone()
+          : undefined,
+    });
+    await screen.findByText(message);
+    expect(screen.queryByRole('button', { name: /^Confirm/u })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Back to User sync' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says why it could not start', async () => {
+    await open(SYNC, {
+      answer: ({ path }) =>
+        path.endsWith('/startSync')
+          ? refuse(409, 'USER_SYNC_WRITING')
+          : undefined,
+    });
+    await screen.findByText('The sync cannot start');
+    expect(screen.getByText('Refused by the server.')).toBeInTheDocument();
+  });
+
+  it('shows a confirmed sync again instead of starting another one', async () => {
+    const { sent } = await open(`${SYNC}?run=r1`, { run: () => finished() });
+    await screen.findByRole('heading', { name: 'Everything is up to date' });
+    expect(sent('sources/s1/startSync')).toEqual([]);
+  });
+});
+
+it('finds duplicates by either side, and by what is still to be chosen', () => {
+  const chosen = new Map([[0, { action: 'create' as const }]]);
+  const found = (search: string, filter: 'all' | 'manual' | 'chosen') =>
+    filterReview(duplicates, chosen, search, filter).map(({ name }) => name);
+  expect(found(' B1@EXAMPLE ', 'all')).toEqual(['Bob']);
+  expect(found('', 'manual')).toEqual(['Ann', 'Cy']);
+  expect(found('', 'chosen')).toEqual(['Ann']);
+});
+
+describe('Following a sync that was left', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reports once when it finishes, and never after it was opened again', async () => {
+    vi.useFakeTimers();
+    const watcher = createRunWatcher();
+    const reported: string[] = [];
+    let view = run({ status: 'writing' });
+    const watch = (runId: string) =>
+      watcher.watch({
+        runId,
+        read: () => Promise.resolve(view),
+        onFinished: () => reported.push(runId),
+      });
+    watch('r1');
+    watch('r2');
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(reported).toEqual([]);
+    watcher.forget('r2');
+    view = finished();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(reported).toEqual(['r1']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('History', () => {
+  const record = (more: Partial<RunSummary>): RunSummary => ({
+    id: 'r1',
+    sourceId: 's1',
+    sourceName: 'Staff',
+    sourceDeleted: false,
+    result: 'success',
+    counts: counts(),
+    actorName: 'Root',
+    startedAt: '2026-01-01T00:00:00.000Z',
+    finishedAt: '2026-01-01T00:01:00.000Z',
+    ...more,
+  });
+
+  it('says what each sync did, and filters by source and result', async () => {
+    const { calls } = await open(`${BASE}/records?result=failed,partial`, {
+      runs: [
+        record({ id: 'r1', counts: counts({ created: 2, errors: 1 }) }),
+        record({ id: 'r2', sourceDeleted: true }),
+        record({ id: 'r3', result: 'failed', counts: counts({ errors: 3 }) }),
+        record({ id: 'r4', result: 'failed', counts: counts({ linked: 4 }) }),
+      ],
+    });
+    await screen.findByText('Created 2, Error 1');
+    for (const text of ['No changes', 'Deleted', /Nothing was written/u])
+      expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(/Writing did not finish/u)).toBeInTheDocument();
+    expect(
+      calls.find(({ path }) => path === 'userSync/runs')?.query,
+    ).toMatchObject({ result: 'partial,failed' });
+  });
+
+  it('opens one with its users, where they can be searched', async () => {
+    const { calls } = await open(`${BASE}/records/r1`, {
+      run: () => finished({ counts: counts({ created: 1 }) }),
+    });
+    await screen.findByText('The source has no email. A placeholder is used.');
+    await userEvent.type(screen.getByRole('searchbox'), 'dee');
+    await waitFor(() =>
+      expect(
+        calls.filter(({ path }) => path.endsWith('/items')).at(-1)?.query,
+      ).toMatchObject({ q: 'dee', kind: 'user' }),
+    );
+  });
+});

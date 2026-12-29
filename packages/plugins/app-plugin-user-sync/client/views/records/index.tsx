@@ -304,22 +304,31 @@ export function RecordSource({
   );
 }
 
-/** "Created 5, Linked 1"; says so first when nothing was written. */
+/** "Created 5, Linked 1", after what a number alone does not say. */
 export function RecordOutcome({
-  run: { result, counts },
+  run,
 }: {
   readonly run: Pick<RunSummary, 'result' | 'counts'>;
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
-  const tally = text.tally(counts);
-  const parts = writtenCount(counts)
-    ? [tally]
-    : [
-        t(result === 'failed' ? 'records.nothingWritten' : 'records.unchanged'),
-        ...(tally ? [tally] : []),
-      ];
-  return <>{parts.join(t('outcome.separator'))}</>;
+  const { result, counts } = run;
+  const written = writtenCount(counts) > 0;
+  const state =
+    result === 'failed'
+      ? written
+        ? 'records.incomplete'
+        : 'records.nothingWritten'
+      : written
+        ? undefined
+        : 'records.unchanged';
+  return (
+    <>
+      {[state && t(state), text.tally(counts)]
+        .filter(Boolean)
+        .join(t('outcome.separator'))}
+    </>
+  );
 }
 
 /** Kept between renders: a new cell function would mount every cell again and close the open menu in it. */

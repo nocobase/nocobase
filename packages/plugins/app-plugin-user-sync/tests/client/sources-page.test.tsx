@@ -90,6 +90,7 @@ const detail = (more: Partial<SourceDetail> = {}): SourceDetail => ({
   identityLocked: false,
   version: 'v1',
   problems: [],
+  ignoredCount: 0,
   ...more,
 });
 
@@ -285,6 +286,42 @@ describe('Source list', () => {
     },
   );
 
+  it.each<[string, Answers, string]>([
+    [
+      'a problem of the source',
+      { sources: [summary({ problems: ['identityChanged'] })] },
+      'The external ID attribute was changed',
+    ],
+    [
+      'users that are not synced',
+      { sources: [summary({ syncUsers: false, syncDepartments: true })] },
+      'Turn on "Sync users"',
+    ],
+    [
+      'another source being written',
+      {
+        sources: [summary()],
+        meta: {
+          writing: {
+            runId: 'r1',
+            sourceId: 's2',
+            sourceName: 'Partners',
+            overdue: false,
+          },
+        },
+      },
+      '"Partners" is being written',
+    ],
+  ])('says why a sync cannot start: %s', async (_, answers, reason) => {
+    await open(LIST, answers);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Staff' }),
+    );
+    const start = await screen.findByRole('menuitem', { name: /^Start sync/u });
+    expect(start).toHaveAttribute('aria-disabled', 'true');
+    expect(start).toHaveTextContent(reason);
+  });
+
   it('offers no change while the application cannot save settings', async () => {
     await open(LIST, {
       sources: [summary()],
@@ -305,7 +342,7 @@ describe('Source form', () => {
           : undefined,
     });
     const form = await openForm('Add sync source');
-    const save = within(form).getByRole('button', { name: 'Save' });
+    const save = within(form).getByRole('button', { name: 'Save only' });
     await userEvent.click(save);
     // Nothing is sent while a setting is missing, and the first one is where to go on.
     await waitFor(() =>
@@ -379,7 +416,7 @@ describe('Source form', () => {
       screen.getByRole('switch', { name: 'Create a department' }),
     );
     expect(screen.getByLabelText(/^Department name/u)).toHaveValue('Corp');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save only' }));
     await waitFor(() =>
       expect(sent('POST', 'sources')).toMatchObject([
         {
@@ -557,6 +594,47 @@ describe('Source form', () => {
     expect(
       screen.getByText(/the department plugin is not enabled/u),
     ).toBeInTheDocument();
+  });
+
+  it('restores a user that is always ignored, without saving the form', async () => {
+    let ignored = true;
+    const { sent } = await open(`${LIST}/s1`, {
+      answer: ({ method, path }) => {
+        if (path.endsWith('/ignoredItems'))
+          return {
+            data: ignored
+              ? [
+                  {
+                    kind: 'user',
+                    externalId: 'e-1',
+                    name: 'Ann',
+                    actorName: 'Root',
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                  },
+                ]
+              : [],
+            meta: { total: ignored ? 1 : 0, page: 1, pageSize: 10 },
+          };
+        if (path.endsWith('/restoreIgnored')) {
+          ignored = false;
+          return new Response(null, { status: 204 });
+        }
+        return method === 'GET' && path === 'userSync/sources/s1'
+          ? { data: detail({ ignoredCount: ignored ? 1 : 0 }) }
+          : undefined;
+      },
+    });
+    await openForm('Edit sync source');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Restore "Ann"' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Restore/u })).toBeNull(),
+    );
+    expect(sent('POST', 'sources/s1/restoreIgnored')).toEqual([
+      { kind: 'user', externalIds: ['e-1'] },
+    ]);
+    expect(sent('PATCH', 'sources/s1')).toEqual([]);
   });
 
   it('only says so when the plugin of the source is not enabled', async () => {
