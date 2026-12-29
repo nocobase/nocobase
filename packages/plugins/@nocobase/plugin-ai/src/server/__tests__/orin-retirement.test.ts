@@ -8,26 +8,18 @@
  */
 
 import type { Context } from '@nocobase/actions';
+import type { BelongsToManyRepository } from '@nocobase/database';
 import { createMockServer, type MockServer } from '@nocobase/test';
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AIEmployee } from '../ai-employees/ai-employee';
-import RemoveOrin from '../migrations/20261229000000-remove-orin';
 
 describe('Orin retirement', () => {
   let app: MockServer;
-  let migration: RemoveOrin;
 
   beforeAll(async () => {
     app = await createMockServer({ plugins: ['nocobase'] });
     await app.pm.enable('ai');
-    const { db } = app;
-    migration = new RemoveOrin({ db, sequelize: db.sequelize, queryInterface: db.sequelize.getQueryInterface() });
-  });
-
-  afterEach(async () => {
-    await app.db.getRepository('aiEmployees').destroy({ filter: { username: 'orin' } });
-    await app.db.getRepository('aiSkills').destroy({ filter: { name: 'data-modeling' } });
   });
 
   afterAll(async () => {
@@ -79,17 +71,15 @@ describe('Orin retirement', () => {
     expect(activated).not.toContain('getCollectionMetadata');
   });
 
-  it('removes the deprecated built-in employee and its persisted skill on upgrade, including repeated runs', async () => {
-    const employees = app.db.getRepository('aiEmployees');
-    await employees.create({ values: { username: 'orin', builtIn: true, deprecated: true } });
-    const roles = app.db.getRepository('rolesAiEmployees');
-    const userConfigs = app.db.getRepository('usersAiEmployees');
-    const orin = { filter: { aiEmployee: 'orin' } };
+  it('preserves existing records on upgrade without registering the retired modeling tools', async () => {
+    await app.db.getRepository('aiEmployees').create({ values: { username: 'orin', builtIn: true, deprecated: true } });
     await app.db.getRepository('roles').create({ values: { name: 'test-orin-role' } });
+    await app.db.getRepository<BelongsToManyRepository>('aiEmployees.roles', 'orin').add({ tk: 'test-orin-role' });
     const user = await app.db.getRepository('users').create({ values: { nickname: 'Test user' } });
-    await userConfigs.create({ values: { aiEmployee: 'orin', userId: user.id } });
-    expect(await roles.count(orin)).toBeGreaterThan(0);
-    expect(await userConfigs.count(orin)).toBe(1);
+    const config = { aiEmployee: 'orin', userId: user.id, prompt: 'Existing prompt' };
+    await app.db.getRepository('usersAiEmployees').create({ values: config });
+    const role = { filter: { aiEmployee: 'orin', roleName: 'test-orin-role' } };
+    expect(await app.db.getRepository('rolesAiEmployees').count(role)).toBe(1);
     await app.aiManager.skillsManager.registerSkills({
       scope: 'SPECIFIED',
       name: 'data-modeling',
@@ -98,34 +88,14 @@ describe('Orin retirement', () => {
       content: 'Legacy skill',
       tools: ['defineCollections', 'intentRouter'],
     });
-    expect(await app.aiManager.skillsManager.getSkills(['data-modeling'])).toHaveLength(1);
 
-    await migration.up();
-    await migration.up();
+    await app.upgrade();
 
-    expect(await employees.count({ filter: { username: 'orin' } })).toBe(0);
-    expect(await employees.count({ filter: { username: 'dex' } })).toBe(1);
-    expect(await roles.count(orin)).toBe(0);
-    expect(await userConfigs.count(orin)).toBe(0);
-    expect(await app.aiManager.skillsManager.getSkills(['data-modeling'])).toEqual([]);
-    expect(await app.aiManager.skillsManager.getSkills(['data-query'])).toHaveLength(1);
-  });
-
-  it('leaves a custom employee and another plugin’s skill with the same names intact', async () => {
-    const employees = app.db.getRepository('aiEmployees');
-    await employees.create({ values: { username: 'orin', builtIn: false } });
-    await app.aiManager.skillsManager.registerSkills({
-      scope: 'SPECIFIED',
-      name: 'data-modeling',
-      introduction: { title: 'Third-party skill' },
-      description: 'Third-party description',
-      content: 'Third-party content',
-      tools: ['thirdPartyTool'],
-    });
-
-    await migration.up();
-
-    expect(await employees.count({ filter: { username: 'orin' } })).toBe(1);
-    expect(await app.aiManager.skillsManager.getSkills('data-modeling')).toMatchObject({ tools: ['thirdPartyTool'] });
+    expect(await app.db.getRepository('aiEmployees').count({ filter: { username: 'orin', deprecated: true } })).toBe(1);
+    expect(await app.db.getRepository('rolesAiEmployees').count(role)).toBe(1);
+    expect(await app.db.getRepository('usersAiEmployees').count({ filter: config })).toBe(1);
+    expect(await app.aiManager.skillsManager.getSkills('data-modeling')).toMatchObject({ content: 'Legacy skill' });
+    expect(app.aiManager.toolsManager.isToolsExisted('defineCollections')).toBe(false);
+    expect(app.aiManager.toolsManager.isToolsExisted('intentRouter')).toBe(false);
   });
 });
