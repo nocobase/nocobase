@@ -718,7 +718,9 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
   const flowSettingsSyncRef = useRef(0);
   const desiredFlowSettingsEnabledRef = useRef(false);
   const preferredFlowSettingsEnabled =
-    allowConfigUI && (flowSettingsPreference.hasStoredPreference ? flowSettingsPreference.enabled : isMobileMenuEmpty);
+    isDesktopPreview &&
+    allowConfigUI &&
+    (flowSettingsPreference.hasStoredPreference ? flowSettingsPreference.enabled : isMobileMenuEmpty);
   const className = useMemo(
     () => css`
       width: 100%;
