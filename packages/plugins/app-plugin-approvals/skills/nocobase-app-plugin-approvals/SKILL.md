@@ -20,6 +20,7 @@ Each approval lives in `approvals/<key>/`:
 - `permissions.json`: per-node field permission matrix.
 - `env.json`: environment-specific user bindings (`start.users`, `nodes.<key>.users`).
 - `locales/*.json`: localized names and labels.
+- `hooks/*.ts`: code that runs at a moment of the flow, on the main database; see [hooks](references/hooks.md).
 - `tests/**/*.test.json`: offline package tests executed via `nocobase approvals test`.
 
 When updating an existing flow, leave its extensions unchanged.
@@ -28,9 +29,10 @@ When updating an existing flow, leave its extensions unchanged.
 
 Community definitions come from imports. Online design requires Pro. Remote CLI discovery and execution use the caller’s permissions intersected with the credential’s grants. Check `/api/cli/manifest`. Give users and Agents only the actions they need under System settings. All flow actions require `flows/view`. Grant sensitive `flows/manage` for design, simulation, testing and importing candidates without code. Add high-risk `flows/code` for writing or importing hooks and custom pages. Hooks have system-level database access. Grant `flows/configure` for personnel, `flows/delete` for deletion and high-risk `flows/publish` for publication. On upgrade only existing roles with manage gain code and publish. Existing Agent and restricted API key grants stay unchanged.
 
-When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
+When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts` and people conditions from its registered server plugins, such as Department's `department.leaders`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
 
 - Community supports sequential review (`mode: "all"` with `sequential: true`, or legacy `mode: "seq"`), all return targets (`applicant`, `previous`, `visited`), and `onEmpty: "fail"`.
+- Community supports hooks on the main database (`ctx.db.repository`) and synchronous functions (`ctx.fn`), written in the package. Approvals Pro adds other databases, `HookOutbox`, `ctx.enqueue`, and adding or changing events online or with the online Agent.
 - Approvals Pro provides voting thresholds, deduplication, `onEmpty` values `admin` and `autoApprove`, environment scope selection, task transfers, delegation, added signers and notification overrides. It also handles custom step pages, external connections and named environment files. See [file formats](references/files.md) for the exact keys.
 - Use installed selection types. Run `approvals check` and resolve any unsupported type at the reported path.
 - Pro-only config keys: `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
@@ -59,4 +61,4 @@ Review changes and assignees before publishing. With `approvalFlows.flows/view` 
 
 Start with [shared files](references/recipes.md), then choose [room booking](references/room.md), [purchase receiving](references/purchase.md), [annual leave](references/leave.md) or [department budgets](references/budget.md).
 
-See the detailed references in `references/` for [repository workflow](references/repository.md), [file formats](references/files.md), [defaults](references/defaults.md), [delivery](references/delivery.md), [actions](references/actions.md), [tests](references/tests.md), and [errors](references/errors.md).
+See the detailed references in `references/` for [repository workflow](references/repository.md), [file formats](references/files.md), [defaults](references/defaults.md), [delivery](references/delivery.md), [actions](references/actions.md), [hooks](references/hooks.md), [tests](references/tests.md), and [errors](references/errors.md).
