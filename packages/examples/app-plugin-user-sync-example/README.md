@@ -13,3 +13,6 @@ Adds an HR system as a source of [User sync](../../plugins/app-plugin-user-sync/
 2. Open System settings › User sync, choose **Add source** and the source type **HR system**.
 3. Enter the application's own address followed by `/api/userSyncExample` as the API URL, such as `http://localhost:13000/main/api/userSyncExample`, and `demo-hr-key` as the API key.
 4. Choose **Test connection**. Another key shows why the connection failed.
+5. Choose **Save and start sync**, look through the preview and choose **Confirm and write**.
+
+The demo people show what a sync has to deal with: somebody without an email address, two people who share one, a username an account cannot have, and somebody who has left. Create a user with the username `emma.wilson` or the email `liam.chen@example.com` first, under another name, to see step **Review users**. Sync a second time to see that nothing is written twice.

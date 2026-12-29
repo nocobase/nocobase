@@ -17,7 +17,7 @@ metadata:
 
 A source plugin only reads an external system and returns everything in one format. User sync owns the settings pages, the saved settings, matching accounts and writing. Never write users or departments from a source plugin.
 
-In this version a source can be added, edited and tested. `read()` is part of the interface, and nothing calls it yet; test it in the plugin's own tests.
+In this version only users are synced: `read()` is called with `includeUsers: true` and `includeDepartments: false`. Support both flags anyway, and test `includeDepartments` in the plugin's own tests.
 
 ## Workflow
 
@@ -123,9 +123,10 @@ The complete plugin, with its request, error handling and tests, is `packages/ex
 - `id` is the external ID: not empty, unique, at most 320 characters, and never different for the same person or department. Names, emails and account names change, so they are no ID.
 - `parentId` is `null` for a top-level department. Otherwise it is a department of the same snapshot, and departments form no loop.
 - With `includeDepartments`, every user has `departments`, an empty array when they belong to none. Each one is in `departments` of the snapshot, and `primaryDepartmentId` is required and one of them unless the array is empty.
+- Break one of these rules and the whole snapshot is refused as `INVALID_DATA`. So is a snapshot with `departments` nobody asked for.
 - Leave out a `name` the system does not have. Do not repeat the username: names decide whether an existing account is linked automatically.
 - Return people who are disabled in the system with `disabled: true` instead of leaving them out.
-- Put an entry that cannot be read into `issues`, with `MISSING_ID` or `UNREADABLE`, and return the others.
+- Put an entry that cannot be read into `issues`, with `MISSING_ID` or `UNREADABLE`, and return the others. The administrator sees them, and that sync does not report anybody as missing from the source.
 
 ## Errors
 
@@ -146,4 +147,5 @@ Any other error is written to the server log and shown to the administrator only
 - In the plugin's tests, start an HTTP server and check: a right and a wrong key, a server that does not answer, an answer in another format, `includeUsers` and `includeDepartments` on their own, and an aborted `signal`.
 - In the application, System settings › User sync › Add source offers the type. A wrong key shows your text, and the right one shows "Connection succeeded".
 - Save the source and open it again: the secret is empty and says that it is set. Change the address to another server: saving and testing both ask for the secret again.
+- Choose **Start sync** in the menu of the source. The preview lists every user of the system who needs an account or a change, and nothing is written before **Confirm and write**. Syncing again right away says that everything is up to date.
 - The person needs the permission to manage user sync. Without it the page and the routes are refused.
