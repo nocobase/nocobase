@@ -68,7 +68,7 @@ export default class ApprovalFlowsCheck extends AppCommand {
     offline: Flags.boolean({
       default: false,
       description:
-        'Check the package and its form fields without the application. Application roles and custom applicant fields require the application.',
+        'Check the package and its form fields without starting the application or opening its database. Application roles and custom applicant fields require an online check. A condition another plugin provides, such as department leaders, is checked against what the application registers.',
     }),
     env: Flags.string({
       helpValue: 'name',
@@ -91,7 +91,8 @@ export default class ApprovalFlowsCheck extends AppCommand {
         exit: 2,
       });
 
-    const { approvalExtensions } = await import('./extensions.ts');
+    const { approvalExtensions, readRegistrations, usesPluginScopes } =
+      await import('./extensions.ts');
     const extensions = flags.offline
       ? await approvalExtensions(this.rootDir)
       : [];
@@ -145,17 +146,24 @@ export default class ApprovalFlowsCheck extends AppCommand {
     const envFile = flags.env;
     const offline = async () => {
       const defaultLocale = await appDefaultLocale(this.rootDir);
+      let userScopes: import('./extensions.ts').ApprovalRegistrations['userScopes'];
       return check(
         path.resolve(args.dir!),
         pageExtension?.checkPages
           ? (pkg) => pageExtension.checkPages!(pkg, this.rootDir)
           : undefined,
-        (pkg) =>
-          checkApprovalPackageFully(pkg, {
+        async (pkg) => {
+          if (!userScopes && (await usesPluginScopes(pkg, extensions)))
+            ({ userScopes } = await this.withApp(({ app }) =>
+              readRegistrations(app),
+            ));
+          return checkApprovalPackageFully(pkg, {
             ...(defaultLocale ? { defaultLocale } : {}),
             ...(envFile === undefined ? {} : { envFile }),
+            ...(userScopes ? { userScopes } : {}),
             extensions,
-          }),
+          });
+        },
       );
     };
     const approvals = flags.offline

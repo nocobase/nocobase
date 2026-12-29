@@ -7,7 +7,7 @@ import {
 } from '@nocobase/service-provider';
 import { registerDirectory } from '../directory/register.js';
 import { departmentRules } from '../directory/record-access.js';
-import { registerPeople } from '../directory/people.js';
+import { declarePeople, registerPeople } from '../directory/people.js';
 import {
   departmentQueryServiceToken,
   departmentScopeServiceToken,
@@ -20,6 +20,7 @@ export class DirectoryProvider extends ServiceProvider<{
   private dispose?: () => void;
   public override register(): void {
     registerDirectory(this.app.container);
+    declarePeople(this.app.container);
   }
   public override async boot(): Promise<void> {
     const { container } = this.app;
