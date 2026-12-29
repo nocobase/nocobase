@@ -59,7 +59,19 @@
         "userSyncTestConnection": "server/routes/test-connection.ts",
         "userSyncListSourceTypes": "server/routes/list-source-types.ts",
         "userSyncPreviewDefaults": "server/routes/preview-defaults.ts",
-        "userSyncListParentDepartments": "server/routes/list-parent-departments.ts"
+        "userSyncListParentDepartments": "server/routes/list-parent-departments.ts",
+        "userSyncListIgnoredItems": "server/routes/list-ignored-items.ts",
+        "userSyncRestoreIgnored": "server/routes/restore-ignored.ts",
+        "userSyncStartSync": "server/routes/start-sync.ts",
+        "userSyncGetRun": "server/routes/get-run.ts",
+        "userSyncGetReview": "server/routes/get-review.ts",
+        "userSyncPreviewRun": "server/routes/preview-run.ts",
+        "userSyncListRunItems": "server/routes/list-run-items.ts",
+        "userSyncConfirmRun": "server/routes/confirm-run.ts",
+        "userSyncCancelRun": "server/routes/cancel-run.ts",
+        "userSyncSettleInterrupted": "server/routes/settle-interrupted.ts",
+        "userSyncListRuns": "server/routes/list-runs.ts",
+        "userSyncListRunSources": "server/routes/list-run-sources.ts"
       }
     }
   },

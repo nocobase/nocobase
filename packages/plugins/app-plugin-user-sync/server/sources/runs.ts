@@ -77,6 +77,42 @@ export async function hasWritten(
   return row !== undefined;
 }
 
+/** The directory a source last wrote data from, or `undefined` when it never did. */
+export async function writtenIdentity(
+  db: DatabaseConnection,
+  sourceId: string,
+): Promise<string | undefined> {
+  const row = await db.query
+    .selectFrom('userSyncRuns')
+    .select('settings')
+    .where('sourceId', '=', sourceId)
+    .where('status', '=', 'finished')
+    .where((eb) =>
+      eb.or([
+        eb('createdCount', '>', 0),
+        eb('linkedCount', '>', 0),
+        eb('updatedCount', '>', 0),
+      ]),
+    )
+    .orderBy('startedAt', 'desc')
+    .limit(1)
+    .executeTakeFirst<{ settings: { readonly identityKey?: string } }>();
+  return row?.settings.identityKey;
+}
+
+/** Keeps one sync from being confirmed. Nothing happens unless it is a draft. */
+export async function invalidateDraft(
+  db: DatabaseConnection,
+  runId: string,
+): Promise<void> {
+  await db.query
+    .updateTable('userSyncRuns')
+    .set({ invalidReason: 'sourceChanged', updatedAt: new Date() })
+    .where('id', '=', runId)
+    .where('status', '=', 'draft')
+    .execute();
+}
+
 /** The departments a source created or took over. */
 export async function departmentsOf(
   db: DatabaseConnection,

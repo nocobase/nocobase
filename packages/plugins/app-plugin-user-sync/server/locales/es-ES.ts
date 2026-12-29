@@ -39,8 +39,22 @@ const esES: UserSyncServerResource = {
     fieldRequired: 'Introduce {{label}}.',
     fieldInvalid: '{{label}} no es válido.',
     fieldUnknown: 'El tipo de fuente no tiene la opción «{{field}}».',
+    runSuperseded: 'Esta sincronización ya no es válida.',
+    runSourceChanged:
+      'El origen cambió, por lo que esta sincronización ya no es válida.',
+    planOutdated:
+      'La vista previa se actualizó en otra pestaña. Revísela de nuevo.',
+    runNotFound: 'Esta sincronización ya no existe.',
+    sourceUnavailable:
+      'Este origen tiene un problema y no se puede sincronizar. Compruebe su configuración.',
+    usersOff:
+      'Los usuarios de este origen no se sincronizan. Active «Sincronizar usuarios» en su configuración.',
+    configBusy: 'Se están guardando otros ajustes. Inténtelo de nuevo.',
+    choiceInvalid: 'Algunas opciones ya no son posibles. Elija de nuevo.',
   },
   connection: {
+    tooManyUsers:
+      'El origen tiene más de 20 000 usuarios. Divídalo en varios orígenes.',
     CONFIG_INVALID:
       'La configuración de la fuente está incompleta o no se puede usar. Revísala.',
     UNREACHABLE:

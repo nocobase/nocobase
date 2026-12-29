@@ -6,6 +6,7 @@ export type ConnectionMode = 'authenticator' | 'standalone';
 export const SOURCE_PROBLEMS = [
   'pluginDisabled',
   'authenticatorMissing',
+  'identityChanged',
   'parentMissing',
   'departmentPluginOff',
   'departmentPluginOffOnly',
@@ -99,6 +100,8 @@ export interface SourceDetail {
   readonly identityLocked: boolean;
   readonly version: string;
   readonly problems: readonly SourceProblem[];
+  /** People and departments that are always ignored. */
+  readonly ignoredCount: number;
 }
 
 export interface SourceInput {

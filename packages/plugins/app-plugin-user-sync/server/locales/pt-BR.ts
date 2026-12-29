@@ -37,8 +37,22 @@ const ptBR: UserSyncServerResource = {
     fieldRequired: 'Preencha {{label}}.',
     fieldInvalid: '{{label}} não é válido.',
     fieldUnknown: 'O tipo de origem não tem a configuração "{{field}}".',
+    runSuperseded: 'Esta sincronização não é mais válida.',
+    runSourceChanged:
+      'A origem mudou, portanto esta sincronização não é mais válida.',
+    planOutdated: 'A prévia foi atualizada em outra aba. Revise-a novamente.',
+    runNotFound: 'Esta sincronização não existe mais.',
+    sourceUnavailable:
+      'Esta origem tem um problema e não pode ser sincronizada. Verifique as configurações.',
+    usersOff:
+      'Os usuários desta origem não são sincronizados. Ative "Sincronizar usuários" nas configurações.',
+    configBusy: 'Outras configurações estão sendo salvas. Tente novamente.',
+    choiceInvalid:
+      'Algumas escolhas não são mais possíveis. Escolha novamente.',
   },
   connection: {
+    tooManyUsers:
+      'A origem tem mais de 20.000 usuários. Divida-a em várias origens.',
     CONFIG_INVALID:
       'As configurações da origem estão incompletas ou não podem ser usadas. Verifique-as.',
     UNREACHABLE:

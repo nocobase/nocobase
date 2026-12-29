@@ -198,6 +198,7 @@ export const SourceDetailSchema: z.ZodType<SourceDetail> = z.object({
     .describe('Data was written, so the source keeps its directory.'),
   version: z.string(),
   problems,
+  ignoredCount: z.number().int(),
 });
 
 const field: z.ZodType<SettingFieldView> = z.object({

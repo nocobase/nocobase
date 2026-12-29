@@ -1,7 +1,9 @@
 /** Reading, checking and showing the values a source plugin's fields describe. */
 import type {
+  DepartmentSettings,
   SettingFieldView,
   SettingValues,
+  UserSettings,
 } from '../../shared/contracts.js';
 import {
   isEmpty,
@@ -10,6 +12,7 @@ import {
   withValue,
   type Values,
 } from '../../shared/values.js';
+import type { SourceEntry } from '../config.js';
 import type { UserSyncField } from '../source-types.js';
 import { invalidSetting, type RequestText } from '../text.js';
 
@@ -180,4 +183,24 @@ function leafPaths(values: Values, prefix = ''): string[] {
 function belowField(leaf: string, paths: ReadonlySet<string>): boolean {
   // `{ set: true }` in place of a saved secret.
   return leaf.endsWith('.set') && paths.has(leaf.slice(0, -'.set'.length));
+}
+
+export function userSettings(entry: SourceEntry): UserSettings {
+  const { users = {} } = entry;
+  return {
+    enabled: users.enabled !== false,
+    linkByUsername: users.linkByUsername !== false,
+    linkByEmail: users.linkByEmail !== false,
+    createAccounts: users.createAccounts !== false,
+  };
+}
+
+export function departmentSettings(entry: SourceEntry): DepartmentSettings {
+  const { departments = {} } = entry;
+  return {
+    enabled: departments.enabled === true,
+    parentId: departments.parentId || null,
+    createDepartment: departments.createDepartment === true,
+    departmentName: departments.departmentName || null,
+  };
 }

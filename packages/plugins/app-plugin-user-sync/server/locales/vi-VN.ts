@@ -33,8 +33,20 @@ const viVN: UserSyncServerResource = {
     fieldRequired: 'Hãy nhập {{label}}.',
     fieldInvalid: '{{label}} không hợp lệ.',
     fieldUnknown: 'Loại nguồn này không có cài đặt "{{field}}".',
+    runSuperseded: 'Lần đồng bộ này không còn hiệu lực.',
+    runSourceChanged:
+      'Nguồn đã thay đổi nên lần đồng bộ này không còn hiệu lực.',
+    planOutdated: 'Bản xem trước đã được cập nhật ở thẻ khác. Hãy xem lại.',
+    runNotFound: 'Lần đồng bộ này không còn tồn tại.',
+    sourceUnavailable:
+      'Nguồn này có sự cố nên không thể đồng bộ. Hãy kiểm tra cài đặt.',
+    usersOff:
+      'Người dùng của nguồn này không được đồng bộ. Hãy bật "Đồng bộ người dùng" trong cài đặt.',
+    configBusy: 'Đang lưu các cài đặt khác. Hãy thử lại.',
+    choiceInvalid: 'Một số lựa chọn không còn khả dụng. Hãy chọn lại.',
   },
   connection: {
+    tooManyUsers: 'Nguồn có hơn 20.000 người dùng. Hãy chia thành nhiều nguồn.',
     CONFIG_INVALID:
       'Cài đặt nguồn chưa đầy đủ hoặc không dùng được. Hãy kiểm tra lại.',
     UNREACHABLE: 'Không thể kết nối tới nguồn. Hãy kiểm tra địa chỉ và mạng.',
