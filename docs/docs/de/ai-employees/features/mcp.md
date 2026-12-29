@@ -16,44 +16,43 @@ Im MCP-Konfigurationsmodul können Sie neue MCP-Dienste hinzufügen und bereits 
 
 ![20260323095943](https://static-docs.nocobase.com/20260323095943.png)
 
+## Einen entfernten MCP-Dienst hinzufügen
 
-## MCP-Dienst hinzufügen
+Klicken Sie in den MCP-Einstellungen auf **Hinzufügen**. Geben Sie einen eindeutigen Namen, einen Anzeigetitel und bei Bedarf eine Beschreibung ein. Wählen Sie HTTP (Streamable) oder SSE, geben Sie die URL des Dienstes ein und ergänzen Sie die erforderlichen Header. Die Oberfläche und die API akzeptieren für `transport` nur die festen Werte `http` und `sse`.
 
-Klicken Sie oben rechts in der MCP-Dienstliste auf die Schaltfläche `Hinzufügen` und geben Sie im Dialogfenster die MCP-Dienst-Verbindungsinformationen ein, um den MCP-Dienst hinzuzufügen.
-
-Es werden die beiden MCP-Dienst-Übertragungsprotokolle Stdio und HTTP (Streamable / SSE) unterstützt.
-
-![20260323100904](https://static-docs.nocobase.com/20260323100904.png)
-
-Beim Hinzufügen eines MCP-Dienstes müssen Sie `Name`, `Titel` und `Beschreibung` eingeben. Der `Name` ist die eindeutige Kennung des MCP-Dienstes; der `Titel` ist der Name, unter dem der MCP-Dienst im System angezeigt wird; die `Beschreibung` ist optional und dient zur kurzen Beschreibung der vom MCP-Dienst bereitgestellten Funktionen.
-
-![20260323101635](https://static-docs.nocobase.com/20260323101635.png)
-
-### Stdio
-
-Beim Hinzufügen eines MCP-Dienstes, der das Stdio-Übertragungsprotokoll unterstützt, müssen Sie den `Befehl` zum Ausführen des MCP-Dienstes sowie die `Befehlsargumente` eingeben. Bei Bedarf können Sie `Umgebungsvariablen` hinzufügen, die für den Befehl zum Ausführen des MCP-Dienstes erforderlich sind.
-
-:::warning Hinweis
-Befehle zum Ausführen von MCP-Diensten wie node, npx, uvx, go usw. erfordern, dass die Server-Umgebung, auf der NocoBase bereitgestellt wird, diese unterstützt.
-
-Das Docker-Image von NocoBase unterstützt nur Node.js-Umgebungsbefehle wie node und npx.
-:::
-
-![20260323103511](https://static-docs.nocobase.com/20260323103511.png)
-
-### HTTP
-
-Beim Hinzufügen eines MCP-Dienstes, der das HTTP-Übertragungsprotokoll unterstützt, müssen Sie die `URL`-Adresse des MCP-Dienstes eingeben. Bei Bedarf können `Request-Header` hinzugefügt werden.
-
-Das HTTP-Übertragungsprotokoll unterstützt zwei Übertragungsarten: Streamable und SSE. Streamable ist die neu hinzugefügte Übertragungsart im MCP-Standard, die SSE-Übertragungsart wird demnächst eingestellt. Wählen Sie die konkrete Übertragungsart gemäß der Dokumentation des verwendeten MCP-Dienstes.
+Nur die URL und die Header-Werte unterstützen Variablen. Sie können Umgebungsvariablen verwenden. Wenn Sie die Abhängigkeit vom aktuellen Benutzer aktivieren, stehen auch Variablen des aktuellen Benutzers und der NocoBase-Anfrage zur Verfügung. Header-Namen und Transportart müssen fest vorgegeben sein.
 
 ![20260323103906](https://static-docs.nocobase.com/20260323103906.png)
 
 ### Verfügbarkeitstest
 
-Beim Hinzufügen und Bearbeiten von MCP-Diensten können Sie nach Eingabe der MCP-Konfigurationsinformationen einen Verfügbarkeitstest für den MCP-Dienst durchführen. Wenn die MCP-Konfigurationsinformationen vollständig und korrekt sind und der MCP-Dienst verfügbar ist, wird eine Erfolgsmeldung des Verfügbarkeitstests zurückgegeben.
+Prüfen Sie die Verbindung mit dem Verfügbarkeitstest. Bei benutzerabhängigen Diensten verwendet der Test Ihr Konto und die aktuelle Anfrage.
 
 ![20260323105608](https://static-docs.nocobase.com/20260323105608.png)
+
+## Stdio-Dienste bereitstellen und migrieren
+
+:::warning
+Nach dem Upgrade sind ältere Stdio-Dienste mit der Kennzeichnung **Migration required** schreibgeschützt. Bis zur Migration können Sie diese Dienste weder testen noch aktivieren. KI-Mitarbeiter können ihre Werkzeuge nicht aufrufen.
+:::
+
+Bitten Sie den für die Bereitstellung zuständigen Administrator, Befehl, Argumente und Umgebungsvariablen zu prüfen und den Dienst in `storage/ai/mcp/servers.json` einzutragen. Ist `STORAGE_PATH` gesetzt, gilt der Pfad `$STORAGE_PATH/ai/mcp/servers.json`. Die Datei enthält ein JSON-Array. Im Beispiel ist der Dienst in der NocoBase-Laufzeitumgebung unter `/opt/mcp/catalog` installiert.
+
+```json
+[
+  {
+    "name": "catalog",
+    "transport": "stdio",
+    "command": "/opt/mcp/catalog"
+  }
+]
+```
+
+Jeder Dienst braucht einen eindeutigen `name`. Behalten Sie bei der Migration den ursprünglichen `name` bei. `command` ist erforderlich, `args` und `env` sind optional. NocoBase verwendet die Werte unverändert und wertet keine Vorlagen aus. Lassen Sie `enabled` und `fromFile` weg.
+
+Speichern Sie die Datei und starten Sie NocoBase neu. Beim Aktualisieren der Seite oder beim Neuaufbau der Verbindungen wird die Datei nicht erneut eingelesen. Prüfen Sie, ob **Migration required** in den MCP-Einstellungen verschwunden ist. Gleichnamige Dienste behalten ihren Aktivierungsstatus. Zuvor aktivierte Dienste können sofort nach dem Neustart anlaufen.
+
+Sie können diese Dienste in der Oberfläche testen, aktivieren und deaktivieren. Für Änderungen an der Verbindung bearbeiten Sie die Datei und starten NocoBase neu. Wenn Sie einen Eintrag aus der Datei entfernen, bleibt der gespeicherte Dienst erhalten. Deaktivieren Sie ihn daher zuerst in der Oberfläche, wenn Sie ihn außer Betrieb nehmen möchten.
 
 ## MCP-Dienst anzeigen
 

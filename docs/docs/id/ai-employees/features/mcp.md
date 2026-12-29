@@ -16,44 +16,43 @@ Masuk ke modul konfigurasi MCP, di sini dapat menambahkan layanan MCP baru, meme
 
 ![20260323095943](https://static-docs.nocobase.com/20260323095943.png)
 
+## Menambahkan layanan MCP jarak jauh
 
-## Menambahkan Layanan MCP
+Di pengaturan MCP, klik **Tambah**. Masukkan nama unik, judul tampilan, dan deskripsi jika perlu. Pilih HTTP (Streamable) atau SSE, masukkan URL layanan, lalu tambahkan header yang diperlukan. Antarmuka dan API hanya menerima nilai tetap `http` dan `sse` untuk `transport`.
 
-Klik tombol `Tambah` di pojok kanan atas daftar layanan MCP, masukkan informasi integrasi layanan MCP di popup untuk menyelesaikan penambahan layanan MCP.
-
-Mendukung dua protokol transport layanan MCP: Stdio dan HTTP (Streamable / SSE).
-
-![20260323100904](https://static-docs.nocobase.com/20260323100904.png)
-
-Saat menambahkan layanan MCP, perlu memasukkan `nama`, `judul`, `deskripsi`. `nama` adalah identifier unik layanan MCP; `judul` adalah nama yang ditampilkan layanan MCP di sistem; `deskripsi` opsional, digunakan untuk mendeskripsikan secara singkat fungsi yang disediakan layanan MCP.
-
-![20260323101635](https://static-docs.nocobase.com/20260323101635.png)
-
-### Stdio
-
-Saat menambahkan layanan MCP yang mendukung protokol transport stdio, perlu memasukkan `perintah` dan `parameter perintah` untuk menjalankan layanan MCP, sesuai kebutuhan dapat menambahkan `variabel lingkungan` yang dibutuhkan untuk menjalankan perintah layanan MCP.
-
-:::warning
-Perintah untuk menjalankan layanan MCP seperti node, npx, uvx, go, dll memerlukan dukungan lingkungan server tempat NocoBase di-deploy untuk dapat digunakan.
-
-Image Docker NocoBase hanya mendukung perintah lingkungan Nodejs seperti node, npx, dll.
-:::
-
-![20260323103511](https://static-docs.nocobase.com/20260323103511.png)
-
-### HTTP
-
-Saat menambahkan layanan MCP yang mendukung protokol transport http, perlu memasukkan alamat `URL` layanan MCP, sesuai kebutuhan dapat menambahkan `request header`.
-
-Protokol transport http mendukung dua cara transport: Streamable dan SSE, Streamable adalah cara transport baru yang ditambahkan dalam standar MCP, cara transport SSE akan segera dihapus, harap pilih cara transport spesifik berdasarkan dokumentasi layanan MCP yang digunakan.
+Hanya URL dan nilai header yang mendukung variabel. Anda dapat menggunakan variabel lingkungan. Jika Anda mengaktifkan opsi ketergantungan pada pengguna saat ini, Anda juga dapat menggunakan variabel pengguna tersebut dan permintaan NocoBase. Nama header dan jenis transport harus tetap.
 
 ![20260323103906](https://static-docs.nocobase.com/20260323103906.png)
 
 ### Test Ketersediaan
 
-Saat menambahkan dan mengedit layanan MCP, setelah memasukkan informasi konfigurasi MCP dapat melakukan test ketersediaan terhadap layanan MCP, saat informasi konfigurasi MCP lengkap dan benar serta layanan MCP tersedia, akan mengembalikan informasi test ketersediaan layanan MCP berhasil.
+Jalankan uji ketersediaan untuk memeriksa koneksi. Jika layanan bergantung pada pengguna saat ini, pengujian menggunakan akun Anda dan permintaan saat ini.
 
 ![20260323105608](https://static-docs.nocobase.com/20260323105608.png)
+
+## Menyiapkan dan memigrasikan layanan Stdio
+
+:::warning
+Setelah pembaruan, layanan Stdio lama bertanda **Migration required** hanya dapat dilihat. Sebelum migrasi selesai, Anda tidak dapat menguji atau mengaktifkannya dan karyawan AI tidak dapat menggunakan alatnya.
+:::
+
+Minta administrator yang mengelola instalasi untuk meninjau perintah, argumen, dan variabel lingkungan, lalu menambahkan layanan ke `storage/ai/mcp/servers.json`. Jika `STORAGE_PATH` sudah ditetapkan, gunakan `$STORAGE_PATH/ai/mcp/servers.json`. Berkas berisi array JSON. Contoh ini mengasumsikan layanan sudah terpasang di `/opt/mcp/catalog` dalam lingkungan tempat NocoBase berjalan.
+
+```json
+[
+  {
+    "name": "catalog",
+    "transport": "stdio",
+    "command": "/opt/mcp/catalog"
+  }
+]
+```
+
+Setiap layanan memerlukan `name` yang unik. Saat migrasi, pertahankan `name` asli. Kolom `command` wajib diisi, sedangkan `args` dan `env` bersifat opsional. NocoBase menggunakan nilai ini apa adanya tanpa memproses templat. Jangan sertakan `enabled` atau `fromFile`.
+
+Simpan berkas lalu mulai ulang NocoBase. Menyegarkan halaman atau membangun ulang koneksi tidak memuat ulang berkas. Pastikan tanda **Migration required** sudah hilang di pengaturan MCP. Layanan bernama sama mempertahankan status aktif sebelumnya. Layanan yang sebelumnya aktif dapat langsung berjalan saat NocoBase dimulai ulang.
+
+Anda dapat menguji, mengaktifkan, dan menonaktifkan layanan ini di antarmuka. Untuk mengubah koneksi, edit berkas dan mulai ulang NocoBase. Menghapus entri dari berkas tetap menyisakan layanan yang tersimpan. Jika ingin menghentikannya, nonaktifkan dahulu di antarmuka.
 
 ## Melihat Layanan MCP
 
