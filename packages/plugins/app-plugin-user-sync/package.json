@@ -1,0 +1,209 @@
+{
+  "name": "@nocobase/app-plugin-user-sync",
+  "displayName": "User Sync",
+  "description": "Sync users and departments from external directories",
+  "version": "3.0.0-beta.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocobase/nocobase.git",
+    "directory": "packages/plugins/app-plugin-user-sync"
+  },
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "do-not-preinstall",
+    "title": {
+      "en-US": "User sync",
+      "zh-CN": "用户同步",
+      "zh-TW": "使用者同步",
+      "ja-JP": "ユーザー同期",
+      "ko-KR": "사용자 동기화",
+      "ru-RU": "Синхронизация пользователей",
+      "de-DE": "Benutzersynchronisierung",
+      "es-ES": "Sincronización de usuarios",
+      "fr-FR": "Synchronisation des utilisateurs",
+      "pt-BR": "Sincronização de usuários",
+      "id-ID": "Sinkronisasi pengguna",
+      "vi-VN": "Đồng bộ người dùng"
+    },
+    "description": {
+      "en-US": "Sync users and departments from external directories",
+      "zh-CN": "从外部目录同步用户和部门",
+      "zh-TW": "從外部目錄同步使用者和部門",
+      "ja-JP": "外部ディレクトリからユーザーと部署を同期",
+      "ko-KR": "외부 디렉터리에서 사용자와 부서를 동기화",
+      "ru-RU": "Синхронизация пользователей и отделов из внешних каталогов",
+      "de-DE": "Benutzer und Abteilungen aus externen Verzeichnissen synchronisieren",
+      "es-ES": "Sincroniza usuarios y departamentos desde directorios externos",
+      "fr-FR": "Synchroniser les utilisateurs et les services depuis des annuaires externes",
+      "pt-BR": "Sincronize usuários e departamentos de diretórios externos",
+      "id-ID": "Sinkronkan pengguna dan departemen dari direktori eksternal",
+      "vi-VN": "Đồng bộ người dùng và phòng ban từ thư mục bên ngoài"
+    },
+    "ejectable": {
+      "client": {
+        "userSyncSources": "client/pages/sources/index.tsx",
+        "userSyncSourceCreate": "client/pages/sources/source-form.tsx",
+        "userSyncSourceEdit": "client/pages/sources/source-form.tsx"
+      },
+      "server": {
+        "userSyncListSources": "server/routes/list-sources.ts",
+        "userSyncCreateSource": "server/routes/create-source.ts",
+        "userSyncGetSource": "server/routes/get-source.ts",
+        "userSyncUpdateSource": "server/routes/update-source.ts",
+        "userSyncDeleteSource": "server/routes/delete-source.ts",
+        "userSyncTestConnection": "server/routes/test-connection.ts",
+        "userSyncListSourceTypes": "server/routes/list-source-types.ts",
+        "userSyncPreviewDefaults": "server/routes/preview-defaults.ts",
+        "userSyncListParentDepartments": "server/routes/list-parent-departments.ts"
+      }
+    }
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./server/tokens": {
+      "types": "./server/tokens.ts",
+      "import": "./server/tokens.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client": {
+      "types": "./client/index.ts",
+      "import": "./client/index.ts"
+    },
+    "./client/plugin": {
+      "types": "./client/plugin.ts",
+      "import": "./client/plugin.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js",
+    "#hooks/*": "./client/hooks/*.js",
+    "#lib/*": "./client/lib/*.js",
+    "#extensions/*": "./client/extensions/*.js"
+  },
+  "files": [
+    "client",
+    "shared",
+    "dist",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "README.md",
+    "skills"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./server/tokens": {
+        "types": "./dist/server/tokens.d.ts",
+        "import": "./dist/server/tokens.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "import": "./client/index.ts"
+      },
+      "./client/plugin": {
+        "types": "./dist/client/plugin.d.ts",
+        "import": "./client/plugin.ts"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
+      },
+      "./package.json": "./package.json"
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js",
+      "#hooks/*": "./client/hooks/*.js",
+      "#lib/*": "./client/lib/*.js",
+      "#extensions/*": "./client/extensions/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings && node ./node_modules/@nocobase/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@base-ui/react": "catalog:",
+    "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-department": "workspace:^",
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
+    "@nocobase/authorization": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "@tanstack/react-table": "catalog:",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "^19.0.0",
+    "react-dom": "catalog:",
+    "react-router": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@nocobase/app-plugin-department": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@nocobase/app-plugin-concurrency": "workspace:*",
+    "@nocobase/app-plugin-users": "workspace:*",
+    "@nocobase/app-skills": "workspace:*",
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/config": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

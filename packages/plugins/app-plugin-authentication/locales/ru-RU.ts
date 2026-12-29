@@ -93,6 +93,7 @@ const ruRU: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Канал уведомлений: {{name}}',
+      userSync: 'Синхронизация пользователей: {{name}}',
     },
     test: {
       connected: 'Соединение работает.',

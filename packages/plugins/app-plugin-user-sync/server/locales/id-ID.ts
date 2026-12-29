@@ -1,0 +1,58 @@
+import type { UserSyncServerResource } from './en-US.js';
+
+const idID: UserSyncServerResource = {
+  permission: {
+    title: 'Sinkronisasi pengguna',
+    manage: 'Kelola sinkronisasi pengguna',
+    manageDescription:
+      'Dapat membuat dan menautkan akun serta mengubah semua departemen.',
+  },
+  errors: {
+    sourceNotFound: 'Sumber sinkronisasi ini sudah tidak ada.',
+    nameTaken: 'Sumber lain sudah memakai nama ini.',
+    authenticatorTaken: 'Sumber lain sudah memakai metode masuk ini.',
+    sourceChanged:
+      'Pengaturan diubah oleh orang lain. Buka kembali dan coba lagi.',
+    writing: '"{{name}}" sedang ditulis. Coba lagi setelah selesai.',
+    identityLocked:
+      'Data sudah ditulis, jadi mode koneksi, metode masuk, dan pengaturan ID eksternal tidak dapat diubah.',
+    secretRequired: 'Alamat server berubah. Masukkan kembali kata sandi.',
+    readOnly: 'Aplikasi ini tidak dapat menyimpan pengaturan.',
+    inDeployment:
+      'Sumber ini ditentukan oleh deployment dan hanya dapat dihapus di sana.',
+    testLimit: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',
+    testUnsupported: 'Jenis sumber ini tidak mendukung uji koneksi.',
+    typeUnknown: 'Plugin untuk jenis sumber ini belum diaktifkan.',
+    modeUnsupported: 'Jenis sumber ini tidak mendukung mode koneksi ini.',
+    authenticatorRequired: 'Pilih metode masuk.',
+    authenticatorMissing: 'Metode masuk ini sudah tidak ada.',
+    nothingToSync:
+      'Aktifkan "Sinkronkan pengguna" atau "Sinkronkan departemen".',
+    createAccountsRequired:
+      '"Buat akun untuk pengguna baru" harus aktif selama kedua cara penautan nonaktif.',
+    departmentsUnavailable:
+      'Departemen tidak dapat disinkronkan karena plugin departemen belum diaktifkan.',
+    parentMissing: 'Departemen induk telah dihapus. Pilih yang lain.',
+    parentOwn:
+      'Departemen induk tidak boleh departemen yang disinkronkan sumber ini atau di bawahnya.',
+    parentRequired: 'Pilih departemen induk untuk membuat departemen.',
+    departmentNameInvalid:
+      'Masukkan nama departemen maksimal 100 karakter tanpa "/".',
+    fieldRequired: 'Isi {{label}}.',
+    fieldInvalid: '{{label}} tidak valid.',
+    fieldUnknown: 'Jenis sumber ini tidak memiliki pengaturan "{{field}}".',
+  },
+  connection: {
+    CONFIG_INVALID:
+      'Pengaturan sumber tidak lengkap atau tidak dapat dipakai. Periksa kembali.',
+    UNREACHABLE: 'Sumber tidak dapat dijangkau. Periksa alamat dan jaringan.',
+    ACCESS_DENIED: 'Kredensial salah atau tidak memiliki izin baca.',
+    INCOMPLETE:
+      'Data tidak dapat dibaca seluruhnya. Coba lagi nanti atau persempit cakupan.',
+    INVALID_DATA:
+      'Sumber mengembalikan data yang tidak valid. Hubungi penyedia plugin sumber.',
+    UNKNOWN: 'Koneksi gagal. Lihat log layanan.',
+  },
+};
+
+export default idID;

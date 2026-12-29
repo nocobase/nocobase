@@ -95,6 +95,7 @@ const deDE: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Benachrichtigungskanal: {{name}}',
+      userSync: 'Benutzersynchronisierung: {{name}}',
     },
     test: {
       connected: 'Die Verbindung funktioniert.',

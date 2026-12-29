@@ -86,6 +86,7 @@ const zhTW: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: '通知管道：{{name}}',
+      userSync: '使用者同步：{{name}}',
     },
     test: {
       connected: '連線正常。',

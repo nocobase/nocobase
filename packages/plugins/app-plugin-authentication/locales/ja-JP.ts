@@ -92,6 +92,7 @@ const jaJP: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: '通知チャネル：{{name}}',
+      userSync: 'ユーザー同期：{{name}}',
     },
     test: {
       connected: '接続できました。',

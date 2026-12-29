@@ -95,6 +95,7 @@ const frFR: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: 'Canal de notification : {{name}}',
+      userSync: 'Synchronisation des utilisateurs : {{name}}',
     },
     test: {
       connected: 'La connexion fonctionne.',
