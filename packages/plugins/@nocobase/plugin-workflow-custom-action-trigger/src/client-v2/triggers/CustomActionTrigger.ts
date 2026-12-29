@@ -18,7 +18,7 @@ import {
   type VariableOption,
 } from '@nocobase/plugin-workflow/client-v2';
 import { CONTEXT_TYPE, EVENT_TYPE } from '../../common/constants';
-import { NAMESPACE, useT } from '../locale';
+import { NAMESPACE, translateConfigLabel, useT } from '../locale';
 
 type CustomActionTriggerConfig = {
   type?: number | null;
@@ -36,6 +36,7 @@ function getParsedCollection(collection?: string): { dataSourceKey: string; coll
 function useVariables(config: CustomActionTriggerConfig, options?: UseVariableOptions): VariableOption[] {
   const flowEngine = useFlowEngine();
   const t = useT();
+  const compile = (label: string) => translateConfigLabel(label, t);
   const { dataSourceKey, collectionName } = getParsedCollection(config.collection);
   const mainCollectionManager = getCollectionManagerAdapter(flowEngine.context.dataSourceManager, 'main');
   const collectionManager = getCollectionManagerAdapter(flowEngine.context.dataSourceManager, dataSourceKey);
@@ -53,7 +54,7 @@ function useVariables(config: CustomActionTriggerConfig, options?: UseVariableOp
         },
       },
     ],
-    compile: t,
+    compile,
     collectionManager: mainCollectionManager,
   });
 
@@ -86,7 +87,7 @@ function useVariables(config: CustomActionTriggerConfig, options?: UseVariableOp
           },
         },
       ],
-      compile: t,
+      compile,
       collectionManager,
     }),
     ...userFields,
