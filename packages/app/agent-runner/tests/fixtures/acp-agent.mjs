@@ -268,6 +268,14 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       if (variant === 'crash') return error(-32603);
       return result({ stopReason: variant });
     }
+    if (process.env.ACP_FIXTURE_UPDATES) {
+      for (const update of JSON.parse(process.env.ACP_FIXTURE_UPDATES))
+        send({
+          method: 'session/update',
+          params: { sessionId: 'fixture-session', update },
+        });
+      return result({ stopReason: 'end_turn' });
+    }
     if (variant === 'chunky') {
       for (let i = 0; i < 30; i++) update(`chunk-${i} `);
       return result({ stopReason: 'end_turn' });
