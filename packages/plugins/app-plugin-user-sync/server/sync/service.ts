@@ -1,5 +1,6 @@
 /** A sync from its start to its history: read, review, preview, confirm, write. The rules are in the package AGENTS.md. */
 import { randomUUID } from 'node:crypto';
+import { setImmediate } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Auth } from '@nocobase/app-plugin-authentication/server';
@@ -748,6 +749,8 @@ export function createRunService(options: RunServiceOptions): RunService {
         .execute<ItemRow>();
       if (items.length === 0) break;
       for (const item of items) {
+        // A synchronous database driver would otherwise keep every other request waiting until the end.
+        await setImmediate();
         if (stopping) return;
         if (!(await renew(run.id, USER_DEADLINE_MS))) return;
         await checkpoint('write:beforeUser');

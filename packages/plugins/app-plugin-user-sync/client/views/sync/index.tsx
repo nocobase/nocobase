@@ -71,7 +71,11 @@ export function SyncView(): ReactElement {
     headingRef.current?.focus();
   }, [title]);
 
-  const reviewed = run && run.phase !== 'reading' && run.reviewCount === 0;
+  const reviewed =
+    run &&
+    run.phase !== 'reading' &&
+    run.phase !== 'readFailed' &&
+    run.reviewCount === 0;
   return (
     <RouteChildPage>
       <PageContainer>
@@ -270,7 +274,7 @@ function useStep(sync: SyncProcess): StepContent {
       ...doneText,
       content: <DoneContent run={run} />,
       footer: (
-        <>
+        <span className='ms-auto flex flex-wrap justify-end gap-2'>
           <Button
             variant='outline'
             nativeButton={false}
@@ -284,7 +288,7 @@ function useStep(sync: SyncProcess): StepContent {
           >
             {t('actions.done')}
           </Button>
-        </>
+        </span>
       ),
     };
   }
