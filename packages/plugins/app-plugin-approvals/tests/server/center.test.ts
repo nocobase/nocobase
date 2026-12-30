@@ -3940,7 +3940,7 @@ test('an unrestricted administrator cannot read reserved relations from an exist
         }),
       ),
     ]) {
-      expect(response.status, name).toBe(400);
+      expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({
         error: {
           fieldViolations: [
