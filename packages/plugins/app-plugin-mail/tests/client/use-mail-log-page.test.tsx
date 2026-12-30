@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { useMailCursorLogPage } from '../../client/hooks/use-mail-log-page.js';
+import {
+  useMailCursorLogPage,
+  useMailLogPage,
+} from '../../client/hooks/use-mail-log-page.js';
 import type { MailPage } from '../../client/mail-client.js';
 
 /** A newest-first log of numbered rows, paged by the last row's number as the settings logs page by time and id. */
@@ -25,6 +28,48 @@ function log(count: number) {
     },
   };
 }
+
+describe('numbered list hook', () => {
+  it.each([
+    { name: 'goes back a page when the last one empties', left: 100, page: 2 },
+    { name: 'skips every emptied page', left: 50, page: 1 },
+    { name: 'stays while later rows fill the page', left: 101, page: 3 },
+    { name: 'shows an empty list once nothing is left', left: 0, page: 1 },
+  ])('$name', async ({ left, page }) => {
+    let count = 120;
+    const load = async (number: number, pageSize: number) => {
+      const start = (number - 1) * pageSize;
+      const length = Math.max(0, Math.min(pageSize, count - start));
+      return {
+        items: Array.from({ length }, (_, at) => start + at + 1),
+        total: count,
+      };
+    };
+    const shown: string[] = [];
+    const { result } = renderHook(() => {
+      const list = useMailLogPage(load);
+      shown.push(`${list.items.length} of ${list.total}`);
+      return list;
+    });
+    act(() => result.current.setPageSize(50));
+    act(() => result.current.setPage(3));
+    await waitFor(() => expect(result.current.items[0]).toBe(101));
+
+    count = left;
+    shown.length = 0;
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.total).toBe(left));
+    const start = (page - 1) * 50;
+    expect(result.current).toMatchObject({
+      page,
+      pageSize: 50,
+      loading: false,
+    });
+    expect(result.current.items).toHaveLength(Math.min(50, left - start));
+    // The emptied page is never shown on the way.
+    if (left > 0) expect(shown).not.toContain(`0 of ${left}`);
+  });
+});
 
 describe('cursor-paged log hook', () => {
   it('drops the later pages a changed token derived from, and reaches them again in order', async () => {
