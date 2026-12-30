@@ -264,7 +264,7 @@ export async function recordPaths(
       data?.department ? [[externalId, data.department.path] as const] : [],
     ),
   );
-  const changed: { readonly id: string }[] = [];
+  const changed: { readonly id: string; readonly path: string | null }[] = [];
   for (const batch of batches([...paths.keys()]))
     for (const row of await db.query
       .selectFrom('userSyncDepartments')
