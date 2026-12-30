@@ -119,6 +119,13 @@ const SHELF = driver('shelf', 'Shelf', [
     secret: true,
     when: { field: 'access.kind', equals: 'pin' },
   }),
+  field('finish', {
+    label: 'Finish',
+    options: [
+      { value: '', label: 'Plain' },
+      { value: 'oak', label: 'Oak' },
+    ],
+  }),
   field('dusty', { label: 'Dusty', type: 'boolean', advanced: true }),
   field('rows', {
     label: 'Rows',
@@ -825,6 +832,9 @@ describe('disk settings', () => {
     const api = settingsServer(configurable);
     await renderPage('/', api.fetch);
     await addDisk('Shelf');
+    // A field fixed later is marked as required now, and an unset choice reads as the option it stands for.
+    expect(screen.getByText('Shelf name')).toHaveTextContent('*');
+    expect(screen.getByLabelText('Finish')).toHaveTextContent('Plain');
     press('Add');
     // Nothing is sent while a required value is missing, and the first one gets the focus.
     expect(await screen.findAllByText('Enter a value.')).toHaveLength(2);
@@ -914,8 +924,14 @@ describe('disk settings', () => {
   });
 
   it('keeps the dialog open with the failed step, or the message under its field', async () => {
+    const check = checkResult('attic', false);
+    const steps = check.steps.map((step) =>
+      step.step === 'write'
+        ? { ...step, status: 'failed', reason: 'WRITE_FAILED' }
+        : step,
+    );
     let answer = refused('DISK_CHECK_FAILED', {
-      metadata: { check: checkResult('attic', false) },
+      metadata: { check: { ...check, steps } },
     });
     const api = settingsServer(configurable, () => answer);
     await renderPage('/', api.fetch);
@@ -929,6 +945,8 @@ describe('disk settings', () => {
       'Not saved: the storage did not pass the check.',
     );
     expect(within(alert).getByText(/Deleting failed/)).toBeTruthy();
+    // Nothing was written, so there is nothing to remove by hand.
+    expect(within(alert).queryByText(/still on the disk/)).toBeNull();
     // Folded away again, the field a refusal names is brought back.
     press('Advanced settings');
     await waitFor(() => expect(screen.queryByLabelText('Rows')).toBeNull());

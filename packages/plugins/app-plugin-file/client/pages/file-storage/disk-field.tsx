@@ -85,12 +85,10 @@ export function DiskField({
     );
   const text = value === null ? '' : String(value);
   const kept = field.secret && secretSet;
+  const chosen = field.options?.find((option) => option.value === text);
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel
-        htmlFor={id}
-        required={field.required && !kept && !field.immutable}
-      >
+      <FieldLabel htmlFor={id} required={field.required && !kept && !note}>
         {field.label}
       </FieldLabel>
       {field.options ? (
@@ -106,7 +104,10 @@ export function DiskField({
             {...control}
             className='w-full font-normal data-placeholder:text-foreground'
           >
-            <SelectValue placeholder={t('storage.form.choose')} />
+            {/* An empty value is a choice too, which the select itself would show as nothing chosen. */}
+            <SelectValue placeholder={t('storage.form.choose')}>
+              {chosen?.label}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {field.options.map((option) => (

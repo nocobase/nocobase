@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { useService } from '@nocobase/app-client';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
 import {
   lazy,
   Suspense,
@@ -418,7 +418,10 @@ export function DiskFormDialog({
                 </Field>
                 {driver?.hint ? (
                   <Alert role='note'>
-                    <DriverIcon driver={driver.driver} />
+                    <Info
+                      aria-hidden='true'
+                      className='text-muted-foreground'
+                    />
                     <AlertDescription className='wrap-anywhere'>
                       {driver.hint.replaceAll(
                         '{{name}}',

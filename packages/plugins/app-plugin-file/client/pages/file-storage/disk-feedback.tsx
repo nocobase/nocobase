@@ -31,12 +31,17 @@ export function DiskFeedback({
     >
       <Icon
         aria-hidden='true'
-        className={ok ? 'text-(--status-success)' : undefined}
+        className={ok ? 'text-(--status-success)!' : undefined}
       />
       <AlertTitle className='wrap-anywhere'>{title}</AlertTitle>
       {check ? (
-        <AlertDescription className='pt-2 text-foreground'>
-          <CheckSteps result={check} t={t} locale={locale} />
+        <AlertDescription className='pt-2'>
+          <CheckSteps
+            result={check}
+            className='text-foreground'
+            t={t}
+            locale={locale}
+          />
         </AlertDescription>
       ) : null}
     </Alert>

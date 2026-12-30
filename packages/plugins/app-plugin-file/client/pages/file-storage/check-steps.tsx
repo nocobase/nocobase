@@ -21,6 +21,10 @@ export function CheckSteps({
   readonly t: Translate;
   readonly locale: string;
 }): ReactElement {
+  const write = result.steps.find((step) => step.step === 'write');
+  // A refused write stored nothing, while one that timed out may still have landed.
+  const mayRemain =
+    write?.status === 'passed' || write?.errorName === 'TimeoutError';
   return (
     <ol className={cn('grid gap-x-6 gap-y-3', className)}>
       {result.steps.map((step) => (
@@ -31,7 +35,7 @@ export function CheckSteps({
             <div
               className={`text-xs wrap-anywhere ${step.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}
             >
-              {stepDetail(step, messages, t, locale)}
+              {stepDetail(step, mayRemain, messages, t, locale)}
             </div>
           </div>
         </li>
@@ -83,6 +87,7 @@ function StepIcon({
 
 function stepDetail(
   step: CheckResult['steps'][number],
+  mayRemain: boolean,
   messages: Readonly<Record<string, string>>,
   t: Translate,
   locale: string,
@@ -99,7 +104,7 @@ function stepDetail(
     });
     const summary = step.errorName ? `${text} (${step.errorName})` : text;
     // A failed delete leaves the temporary file behind; its key lets the operator remove it by hand.
-    if (reason === 'DELETE_FAILED' && step.detail)
+    if (reason === 'DELETE_FAILED' && step.detail && mayRemain)
       return (
         <>
           {summary}
