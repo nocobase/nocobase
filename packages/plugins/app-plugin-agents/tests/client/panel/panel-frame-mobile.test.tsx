@@ -495,6 +495,14 @@ describe('an unsent message', () => {
         >
           Open chat
         </button>
+        <button
+          type='button'
+          onClick={() =>
+            openChat({ pin: { kind: 'order', id: '7', label: 'Order 7' } })
+          }
+        >
+          Ask about order
+        </button>
         <button type='button' onClick={() => openChat()}>
           Reopen chat
         </button>
@@ -707,6 +715,12 @@ describe('an unsent message', () => {
       renderDraftShell(false);
       fireEvent.click(screen.getByText('Open chat'));
       await write({ text, file });
+      fireEvent.click(screen.getByText('Ask about order'));
+      const carried = (): string[] =>
+        [...composer().querySelectorAll('[data-chip]')].map(
+          (chip) => chip.textContent ?? '',
+        );
+      expect(carried()).toEqual(['Order 7']);
       for (let round = 0; round < 2; round += 1) {
         fireEvent.click(screen.getByTestId('chat-open-page'));
         await screen.findByTestId('chat-page-dock');
@@ -716,7 +730,14 @@ describe('an unsent message', () => {
         await screen.findByText('Other page');
         await settle();
         await expectDraft(text, names);
+        expect(carried()).toEqual(['Order 7']);
       }
+      fireEvent.click(
+        within(composer()).getByLabelText(/Order 7$/u, {
+          selector: 'button[aria-label^="Remove"]',
+        }),
+      );
+      expect(carried()).toEqual([]);
     },
   );
 });
