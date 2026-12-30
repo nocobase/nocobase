@@ -1,7 +1,7 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
 
 const migration: MigrationDefinition = defineMigration({
-  name: '202612300001_notification_templates',
+  name: '202702010002_notification_templates',
   async up({ builder }) {
     await builder.createCollection('notificationTemplates', (table) => {
       table.string('id', { length: 36 }).primary();

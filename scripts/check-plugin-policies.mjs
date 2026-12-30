@@ -21,15 +21,11 @@ const expectedSection = new Map([
 ]);
 
 const scheduler = '@nocobase/app-plugin-scheduler';
-// Remove each exception when the plugin migrates its server imports.
+// Remove the three legacy registerProvider bridges in phase 4C.
 const notificationAllowlist = new Set([
-  'app-plugin-api-keys',
-  'app-plugin-approvals',
-  'app-plugin-notification-in-app',
-  'app-plugin-notification-providers',
-  'app-plugin-notification-web-push',
-  'app-plugin-users',
-  'app-plugin-verification',
+  'plugins/app-plugin-notification-in-app/server/compatibility.ts',
+  'plugins/app-plugin-notification-providers/server/compatibility.ts',
+  'plugins/app-plugin-notification-web-push/server/compatibility.ts',
 ]);
 const pluginExports = new Set([
   'default',
@@ -39,9 +35,9 @@ const pluginExports = new Set([
   'notificationAccess',
   'NOTIFICATION_ACCESS',
 ]);
-export function importsLegacyNotification(source, plugin) {
+export function importsLegacyNotification(source, path) {
   if (
-    notificationAllowlist.has(plugin) ||
+    notificationAllowlist.has(path) ||
     !source.includes('@nocobase/app-plugin-notification')
   )
     return false;
@@ -325,6 +321,24 @@ if (process.argv[1] === import.meta.filename) {
     return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   };
 
+  for (const file of globSync(
+    '{plugins,examples}/*/server/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}',
+    {
+      cwd: root,
+      exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
+    },
+  )) {
+    const path = file.replaceAll('\\', '/');
+    if (
+      importsLegacyNotification(readFileSync(join(root, file), 'utf8'), path)
+    ) {
+      console.error(
+        `packages/${path}: import notification services and contracts from @nocobase/notification`,
+      );
+      process.exitCode = 1;
+    }
+  }
+
   for (const entry of readdirSync(join(root, 'plugins'), {
     withFileTypes: true,
   })) {
@@ -346,16 +360,6 @@ if (process.argv[1] === import.meta.filename) {
     })) {
       const source = readFileSync(join(cwd, file), 'utf8');
       if (file.startsWith('server/') && !/(?:^|\/)tests\//u.test(file)) {
-        if (importsLegacyNotification(source, entry.name)) {
-          console.error(
-            'packages/plugins/' +
-              entry.name +
-              '/' +
-              file +
-              ': import notification services and contracts from @nocobase/notification',
-          );
-          process.exitCode = 1;
-        }
         required.push(...requiredConfigSections(source));
         declaredConfigSections.push(...declaredPluginConfigSections(source));
       }

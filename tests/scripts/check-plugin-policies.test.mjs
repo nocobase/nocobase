@@ -244,29 +244,64 @@ test('a plugin only takes over a section the other plugin declares', () => {
     [],
   );
 });
-test('blocks new legacy server imports but permits plugin installation and existing consumers', () => {
+test('blocks new legacy server imports but permits plugin installation and exact compatibility bridges', () => {
   const source =
     "import { notificationServiceToken as service } from '@nocobase/app-plugin-notification/server'";
   assert.equal(
     importsLegacyNotification(
       "declare module '@nocobase/app-plugin-notification' { interface NotificationChannelSchemas {} }",
-      'app-plugin-new',
+      'plugins/app-plugin-new/server/index.ts',
     ),
     true,
   );
-  assert.equal(importsLegacyNotification(source, 'app-plugin-new'), true);
-  assert.equal(importsLegacyNotification(source, 'app-plugin-users'), false);
+  assert.equal(
+    importsLegacyNotification(source, 'plugins/app-plugin-new/server/index.ts'),
+    true,
+  );
+  for (const channel of ['providers', 'in-app', 'web-push']) {
+    const dir = `plugins/app-plugin-notification-${channel}/server`;
+    assert.equal(
+      importsLegacyNotification(source, `${dir}/compatibility.ts`),
+      false,
+    );
+    assert.equal(
+      importsLegacyNotification(source, `${dir}/nested/compatibility.ts`),
+      true,
+    );
+  }
+  for (const name of [
+    'users',
+    'authentication',
+    'api-keys',
+    'verification',
+    'approvals',
+  ]) {
+    assert.equal(
+      importsLegacyNotification(
+        source,
+        `plugins/app-plugin-${name}/server/compatibility.ts`,
+      ),
+      true,
+    );
+  }
+  assert.equal(
+    importsLegacyNotification(
+      source,
+      'examples/app-plugin-notification-example/server/index.ts',
+    ),
+    true,
+  );
   assert.equal(
     importsLegacyNotification(
       "export type { NotificationChannelSchemas } from '@nocobase/app-plugin-notification'",
-      'app-plugin-new',
+      'plugins/app-plugin-new/server/index.ts',
     ),
     true,
   );
   assert.equal(
     importsLegacyNotification(
       "import notification from '@nocobase/app-plugin-notification/server'",
-      'app-plugin-new',
+      'plugins/app-plugin-new/server/index.ts',
     ),
     false,
   );

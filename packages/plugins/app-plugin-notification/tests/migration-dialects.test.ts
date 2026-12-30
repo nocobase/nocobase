@@ -20,7 +20,7 @@ import singleProviderMigration from '../database/migrations/202609200003_notific
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
 import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
-import templatesMigration from '../database/migrations/202612300001_notification_templates.js';
+import templatesMigration from '../database/migrations/202702010002_notification_templates.js';
 import sourceLabelsMigration from '../database/migrations/202612210001_notification_source_labels.js';
 
 interface DispatchRow extends Row {
