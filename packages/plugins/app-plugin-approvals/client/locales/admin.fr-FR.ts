@@ -342,6 +342,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
       off: 'Non défini. Les demandes affichent leur ID.',
       sequence: 'Numéro séquentiel',
       date: { YYYY: 'Année', YYYYMM: 'Année et mois', YYYYMMDD: 'Date' },
+      dateHint:
+        'Les dates peuvent combiner YYYY ou YY, MM et DD dans n’importe quel ordre, par exemple {{date}}.',
       reset: {
         year: 'Le numéro séquentiel repart à 1 chaque année.',
         month: 'Le numéro séquentiel repart à 1 chaque mois.',
@@ -501,10 +503,14 @@ const adminFrFR: LocaleResource<typeof admin> = {
           'Ajoutez un numéro séquentiel, par exemple {{sequence}}.',
         sequenceMultiple:
           'Caractère {{position}} : « {{token}} » est un deuxième numéro séquentiel. N’en gardez qu’un.',
-        dateMultiple:
-          'Caractère {{position}} : « {{token}} » est une deuxième date. Gardez-en une au maximum.',
+        yearMissing:
+          'Caractère {{position}} : il manque l’année à « {{token}} ». Ajoutez YYYY ou YY.',
+        monthMissing:
+          'Caractère {{position}} : « {{token}} » contient un jour sans mois. Ajoutez MM.',
+        yearMonthMissing:
+          'Caractère {{position}} : « {{token}} » contient un jour sans année ni mois. Ajoutez YYYY ou YY, ainsi que MM.',
         placeholder:
-          'Caractère {{position}} : « {{token}} » n’est pas pris en charge. Utilisez un numéro séquentiel comme {{sequence}}, ou l’un de {{dates}}.',
+          'Caractère {{position}} : « {{token}} » n’est pas pris en charge. Utilisez un numéro séquentiel comme {{sequence}}, ou une date composée de YYYY, YY, MM et DD, par exemple {{date}}.',
         tooLong: 'Le format peut contenir au maximum {{max}} caractères.',
       },
       summaryTooMany:

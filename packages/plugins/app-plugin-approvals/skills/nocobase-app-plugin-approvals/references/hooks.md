@@ -1,6 +1,6 @@
 # Hooks on the main database
 
-An approval can run code when someone submits, an assignee acts, a step starts or ends, or the approval ends. The code ships with the approval package, in `approvals/<key>/hooks/`. Write one file per moment, check it, build the application and let a manager put the new version into use. The version page shows each event read-only on its **Events** tab and in a step's details.
+An approval can run code when someone submits, an assignee acts, a step starts or ends, or the approval ends. The code ships with the approval package, in `approvals/<key>/hooks/`. Write one file per moment, check it, build the application and let a manager put the new version into use. The version page shows each event read-only under **Flow design → Events** and in a step's details.
 
 | Capability                                                        | Edition   |
 | ----------------------------------------------------------------- | --------- |

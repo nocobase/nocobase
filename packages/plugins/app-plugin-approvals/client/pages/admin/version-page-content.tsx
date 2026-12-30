@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
+  Navigate,
   useLocation,
   useNavigate,
   useParams,
@@ -65,7 +66,6 @@ import type { ApprovalVersionView } from '../../../shared/management-views.js';
 import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
-import { VersionEventsTab } from './version-events-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
 import { VersionHistoryDrawer } from './version-history-drawer.js';
 
@@ -75,7 +75,6 @@ const TABS = [
   'fields',
   'flow',
   'notifications',
-  'events',
   'items',
 ] as const satisfies readonly DesignerTab[];
 type Tab = (typeof TABS)[number];
@@ -220,11 +219,16 @@ function CommunityVersionViewer({
   const editedStep = search.get('node');
   const guard = useLeaveGuard(
     dirty,
-    // The other view of the flow keeps the same step beside it.
+    // The other view of the flow keeps the same step beside it; the events have no step beside them.
     useCallback(
-      (destination: { pathname?: string; search?: string }) =>
-        destination.pathname === editedPath &&
-        new URLSearchParams(destination.search).get('node') === editedStep,
+      (destination: { pathname?: string; search?: string }) => {
+        const params = new URLSearchParams(destination.search);
+        return (
+          destination.pathname === editedPath &&
+          params.get('view') !== 'events' &&
+          params.get('node') === editedStep
+        );
+      },
       [editedPath, editedStep],
     ),
   );
@@ -248,7 +252,25 @@ function CommunityVersionViewer({
   const currentTab: Tab = TABS.includes(tabParam as Tab)
     ? (tabParam as Tab)
     : 'flow';
+  const onEvents = currentTab === 'flow' && search.get('view') === 'events';
+  /** The page of another version, on what this one shows. */
+  const versionPath = (no: number): string =>
+    `${designerPath(flowKey, no, currentTab)}${onEvents ? '?view=events' : ''}`;
 
+  // Events used to be a tab of their own; their links open the view of the flow.
+  if (tabParam === 'events' && validTarget) {
+    const params = new URLSearchParams(search);
+    params.set('view', 'events');
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: designerPath(flowKey, targetNo, 'flow'),
+          search: params.toString(),
+        }}
+      />
+    );
+  }
   if (overviewQuery.error)
     return (
       <PageMessage
@@ -346,7 +368,9 @@ function CommunityVersionViewer({
         title: t('admin.environmentPeople.adjusted', { no: copy.no }),
       });
       const tab = currentTab === 'basic' ? 'basic' : 'flow';
-      const params = currentTab === 'flow' ? `?${search.toString()}` : '';
+      // People are changed beside a step, which the events do not show.
+      const params =
+        currentTab === 'flow' && !onEvents ? `?${search.toString()}` : '';
       await navigate(designerPath(flowKey, copy.no, tab) + params, {
         ...(step && access.configure
           ? { state: { people: step, edit: true } satisfies PeopleLinkState }
@@ -410,9 +434,7 @@ function CommunityVersionViewer({
                 versionNo={version.no}
                 frozen={Boolean(version.frozen || version.firstUsedAt)}
                 approvalEnabled={overview.enabled}
-                onSelect={(no) =>
-                  void navigate(designerPath(flowKey, no, currentTab))
-                }
+                onSelect={(no) => void navigate(versionPath(no))}
               />
               {showPrimaryAction ? (
                 <Button
@@ -527,7 +549,7 @@ function CommunityVersionViewer({
               onAdjust(
                 currentTab === 'basic'
                   ? 'start'
-                  : currentTab === 'flow'
+                  : currentTab === 'flow' && !onEvents
                     ? (search.get('node') ?? 'start')
                     : undefined,
               ))
@@ -586,17 +608,6 @@ function CommunityVersionViewer({
               functionTitle={functionTitle}
               hooks={hooks}
             />
-          ) : currentTab === 'events' ? (
-            <VersionEventsTab
-              key={version.id}
-              flow={parsedFlow}
-              env={version.env}
-              items={hooks}
-              files={version.files}
-              text={text}
-              fieldTitle={fieldTitle}
-              functionTitle={functionTitle}
-            />
           ) : currentTab === 'notifications' ? (
             <NotificationsOverview
               approvalKey={flowKey}
@@ -627,7 +638,7 @@ function CommunityVersionViewer({
             });
           }
         }}
-        onView={(no) => void navigate(designerPath(flowKey, no, currentTab))}
+        onView={(no) => void navigate(versionPath(no))}
         onActivate={confirmation.ask}
       />
       {access.remove ? (

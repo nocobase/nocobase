@@ -323,6 +323,8 @@ const adminViVN: LocaleResource<typeof admin> = {
       off: 'Chưa đặt. Đơn hiển thị ID.',
       sequence: 'Số thứ tự',
       date: { YYYY: 'Năm', YYYYMM: 'Năm và tháng', YYYYMMDD: 'Ngày' },
+      dateHint:
+        'Ngày có thể kết hợp YYYY hoặc YY, MM và DD theo thứ tự bất kỳ, chẳng hạn {{date}}.',
       reset: {
         year: 'Số thứ tự bắt đầu lại từ 1 mỗi năm.',
         month: 'Số thứ tự bắt đầu lại từ 1 mỗi tháng.',
@@ -471,10 +473,14 @@ const adminViVN: LocaleResource<typeof admin> = {
         sequenceMissing: 'Thêm một số thứ tự, chẳng hạn {{sequence}}.',
         sequenceMultiple:
           'Ký tự {{position}}: “{{token}}” là số thứ tự thứ hai. Chỉ giữ lại một.',
-        dateMultiple:
-          'Ký tự {{position}}: “{{token}}” là ngày thứ hai. Chỉ giữ lại tối đa một.',
+        yearMissing:
+          'Ký tự {{position}}: “{{token}}” thiếu năm. Hãy thêm YYYY hoặc YY.',
+        monthMissing:
+          'Ký tự {{position}}: “{{token}}” có ngày nhưng thiếu tháng. Hãy thêm MM.',
+        yearMonthMissing:
+          'Ký tự {{position}}: “{{token}}” có ngày nhưng thiếu năm và tháng. Hãy thêm YYYY hoặc YY, và MM.',
         placeholder:
-          'Ký tự {{position}}: “{{token}}” không được hỗ trợ. Hãy dùng số thứ tự như {{sequence}} hoặc một trong {{dates}}.',
+          'Ký tự {{position}}: “{{token}}” không được hỗ trợ. Hãy dùng số thứ tự như {{sequence}} hoặc ngày gồm YYYY, YY, MM và DD, chẳng hạn {{date}}.',
         tooLong: 'Định dạng có thể có tối đa {{max}} ký tự.',
       },
       summaryTooMany:

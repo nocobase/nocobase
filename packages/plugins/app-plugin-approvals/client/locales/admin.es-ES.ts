@@ -340,6 +340,8 @@ const adminEsES: LocaleResource<typeof admin> = {
       off: 'Sin definir. Las solicitudes muestran su ID.',
       sequence: 'Número secuencial',
       date: { YYYY: 'Año', YYYYMM: 'Año y mes', YYYYMMDD: 'Fecha' },
+      dateHint:
+        'Las fechas pueden combinar YYYY o YY, MM y DD en cualquier orden, como {{date}}.',
       reset: {
         year: 'El número secuencial vuelve a 1 cada año.',
         month: 'El número secuencial vuelve a 1 cada mes.',
@@ -497,10 +499,14 @@ const adminEsES: LocaleResource<typeof admin> = {
         sequenceMissing: 'Añada un número secuencial, como {{sequence}}.',
         sequenceMultiple:
           'Carácter {{position}}: «{{token}}» es un segundo número secuencial. Deje solo uno.',
-        dateMultiple:
-          'Carácter {{position}}: «{{token}}» es una segunda fecha. Deje una como máximo.',
+        yearMissing:
+          'Carácter {{position}}: a «{{token}}» le falta el año. Añada YYYY o YY.',
+        monthMissing:
+          'Carácter {{position}}: «{{token}}» tiene día, pero falta el mes. Añada MM.',
+        yearMonthMissing:
+          'Carácter {{position}}: «{{token}}» tiene día, pero faltan el año y el mes. Añada YYYY o YY, y MM.',
         placeholder:
-          'Carácter {{position}}: «{{token}}» no es compatible. Use un número secuencial como {{sequence}}, o uno de {{dates}}.',
+          'Carácter {{position}}: «{{token}}» no es compatible. Use un número secuencial como {{sequence}}, o una fecha formada por YYYY, YY, MM y DD, como {{date}}.',
         tooLong: 'El formato puede tener {{max}} caracteres como máximo.',
       },
       summaryTooMany:

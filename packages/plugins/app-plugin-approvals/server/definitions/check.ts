@@ -598,10 +598,14 @@ function numberingMessage({
       return 'numbering has no sequence; add one, such as {{0000}}';
     case 'sequenceMultiple':
       return `${at} is a second sequence; keep exactly one`;
-    case 'dateMultiple':
-      return `${at} is a second date; keep at most one`;
+    case 'yearMissing':
+      return `${at} needs a year; add YYYY or YY`;
+    case 'monthMissing':
+      return `${at} has a day without a month; add MM`;
+    case 'yearMonthMissing':
+      return `${at} has a day without a year and a month; add YYYY or YY, and MM`;
     case 'placeholder':
-      return `${at} is not supported; use a sequence such as {{0000}}, {{YYYY}}, {{YYYYMM}} or {{YYYYMMDD}}`;
+      return `${at} is not supported; use a sequence such as {{0000}}, or a date made of YYYY, YY, MM and DD, such as {{YYYY-MM}}`;
     case 'tooLong':
       return `numbering is longer than ${MAX_NUMBERING_LENGTH} characters`;
   }

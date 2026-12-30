@@ -347,6 +347,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
       off: 'Не задано. Для заявок отображается ID.',
       sequence: 'Порядковый номер',
       date: { YYYY: 'Год', YYYYMM: 'Год и месяц', YYYYMMDD: 'Дата' },
+      dateHint:
+        'В датах можно в любом порядке сочетать YYYY или YY, MM и DD, например {{date}}.',
       reset: {
         year: 'Порядковый номер каждый год снова начинается с 1.',
         month: 'Порядковый номер каждый месяц снова начинается с 1.',
@@ -508,10 +510,14 @@ const adminRuRU: LocaleResource<typeof admin> = {
         sequenceMissing: 'Добавьте порядковый номер, например {{sequence}}.',
         sequenceMultiple:
           'Символ {{position}}: «{{token}}» — второй порядковый номер. Оставьте только один.',
-        dateMultiple:
-          'Символ {{position}}: «{{token}}» — вторая дата. Допускается не более одной.',
+        yearMissing:
+          'Символ {{position}}: для «{{token}}» нужен год. Добавьте YYYY или YY.',
+        monthMissing:
+          'Символ {{position}}: в «{{token}}» указан день без месяца. Добавьте MM.',
+        yearMonthMissing:
+          'Символ {{position}}: в «{{token}}» указан день без года и месяца. Добавьте YYYY или YY, а также MM.',
         placeholder:
-          'Символ {{position}}: «{{token}}» не поддерживается. Используйте порядковый номер, например {{sequence}}, или один из вариантов {{dates}}.',
+          'Символ {{position}}: «{{token}}» не поддерживается. Используйте порядковый номер, например {{sequence}}, или дату из YYYY, YY, MM и DD, например {{date}}.',
         tooLong: 'Максимальная длина формата: {{max}} симв.',
       },
       summaryTooMany:

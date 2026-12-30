@@ -7,12 +7,12 @@ function: Community approval events and plugin conditions
   {
     "key": "approvals.community-events",
     "title": "An administrator reviews the events of a repository-managed approval",
-    "expected": "The Events tab lists the moments of the applicant, each step and the end in flow order, marks which have an event and which can block, and can show only the defined ones. Choosing a moment says when it runs; its event shows the name, kind, description, whether it blocks, what it reads, writes, calls or sets, and its code, closed until opened. On the Flow design tab each step shows its number of events, and a step's Events tab and the End show the same details. Nothing adds, edits or asks the Agent to change an event."
+    "expected": "Flow design switches between the diagram, the node list and Events, and the page has no Events tab of its own. Events takes the whole width, without a step's details beside it, and lists the moments of the applicant, each step and the end in flow order, marks which have an event and which can block, and can show only the defined ones. Choosing a moment says when it runs; its event shows the name, kind, description, whether it blocks, what it reads, writes, calls or sets, and its code, closed until opened. In the diagram and the node list each step shows its number of events, and a step's Events tab and the End show the same details. Nothing adds, edits or asks the Agent to change an event."
   },
   {
     "key": "approvals.community-events-empty",
-    "title": "An administrator opens the Events tab of an approval without events",
-    "expected": "The tab shows No events yet with one sentence saying when events run, without an empty list or an add button."
+    "title": "An administrator opens the events of an approval without events",
+    "expected": "Events in Flow design shows No events yet with one sentence saying when events run, without an empty list or an add button."
   },
   {
     "key": "approvals.community-event-write",

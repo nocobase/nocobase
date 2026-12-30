@@ -312,6 +312,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
       off: '未設定，單據顯示 ID。',
       sequence: '流水號',
       date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint: '日期可用 YYYY 或 YY、MM、DD 自由組合，例如 {{date}}。',
       reset: {
         year: '流水號每年從 1 重新開始。',
         month: '流水號每月從 1 重新開始。',
@@ -443,10 +444,14 @@ const adminZhTW: LocaleResource<typeof admin> = {
         sequenceMissing: '請加入流水號，例如 {{sequence}}。',
         sequenceMultiple:
           '第 {{position}} 個字元：「{{token}}」是第二個流水號，只能保留一個。',
-        dateMultiple:
-          '第 {{position}} 個字元：「{{token}}」是第二個日期，最多保留一個。',
+        yearMissing:
+          '第 {{position}} 個字元：「{{token}}」缺少年，請加入 YYYY 或 YY。',
+        monthMissing:
+          '第 {{position}} 個字元：「{{token}}」有日但缺少月，請加入 MM。',
+        yearMonthMissing:
+          '第 {{position}} 個字元：「{{token}}」有日但缺少年和月，請加入 YYYY（或 YY）和 MM。',
         placeholder:
-          '第 {{position}} 個字元：不支援「{{token}}」。請使用流水號（例如 {{sequence}}）或 {{dates}}。',
+          '第 {{position}} 個字元：不支援「{{token}}」。請使用流水號（例如 {{sequence}}），或由 YYYY、YY、MM、DD 組成的日期（例如 {{date}}）。',
         tooLong: '格式最多 {{max}} 個字元。',
       },
       summaryTooMany:

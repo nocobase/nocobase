@@ -334,6 +334,8 @@ const adminDeDE: LocaleResource<typeof admin> = {
       off: 'Nicht festgelegt. Anträge zeigen ihre ID.',
       sequence: 'Laufende Nummer',
       date: { YYYY: 'Jahr', YYYYMM: 'Jahr und Monat', YYYYMMDD: 'Datum' },
+      dateHint:
+        'Datumsangaben können YYYY oder YY, MM und DD beliebig kombinieren, z. B. {{date}}.',
       reset: {
         year: 'Die laufende Nummer beginnt jedes Jahr wieder bei 1.',
         month: 'Die laufende Nummer beginnt jeden Monat wieder bei 1.',
@@ -485,10 +487,14 @@ const adminDeDE: LocaleResource<typeof admin> = {
           'Fügen Sie eine laufende Nummer hinzu, z. B. {{sequence}}.',
         sequenceMultiple:
           'Zeichen {{position}}: „{{token}}“ ist eine zweite laufende Nummer. Nur eine ist erlaubt.',
-        dateMultiple:
-          'Zeichen {{position}}: „{{token}}“ ist ein zweites Datum. Höchstens eines ist erlaubt.',
+        yearMissing:
+          'Zeichen {{position}}: Zu „{{token}}“ fehlt das Jahr. Fügen Sie YYYY oder YY hinzu.',
+        monthMissing:
+          'Zeichen {{position}}: „{{token}}“ enthält einen Tag ohne Monat. Fügen Sie MM hinzu.',
+        yearMonthMissing:
+          'Zeichen {{position}}: „{{token}}“ enthält einen Tag ohne Jahr und Monat. Fügen Sie YYYY oder YY sowie MM hinzu.',
         placeholder:
-          'Zeichen {{position}}: „{{token}}“ wird nicht unterstützt. Verwenden Sie eine laufende Nummer wie {{sequence}} oder eines von {{dates}}.',
+          'Zeichen {{position}}: „{{token}}“ wird nicht unterstützt. Verwenden Sie eine laufende Nummer wie {{sequence}} oder ein Datum aus YYYY, YY, MM und DD, z. B. {{date}}.',
         tooLong: 'Das Format darf höchstens {{max}} Zeichen lang sein.',
       },
       summaryTooMany:

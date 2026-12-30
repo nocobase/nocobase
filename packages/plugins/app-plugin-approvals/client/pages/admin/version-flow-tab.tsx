@@ -1,10 +1,10 @@
 /**
  * The flow tab of the community version page (ui.md 5.4–5.5): the designer's workspace with the diagram and the node
- * list, and the chosen node's settings beside them. Only people can be changed here: a step's in its panel, and one
- * person at every step from the node list. The node and the view are kept in the link (`?node=`, `?view=list`) the way
- * the designer keeps them.
+ * list, the chosen node's settings beside them, and the events of the whole flow, read-only. Only people can be changed
+ * here: a step's in its panel, and one person at every step from the node list. The node and the view are kept in the
+ * link (`?node=`, `?view=list`, `?view=events`) the way the designer keeps them.
  */
-import { Info, List, Repeat, Workflow } from 'lucide-react';
+import { Info, List, Repeat, Workflow, Zap } from 'lucide-react';
 import { useContext, useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -22,6 +22,7 @@ import {
   FlowListView,
   FlowWorkspace,
   HookCount,
+  HookEvents,
   ModifiedBadge,
   namedPeople,
   PeopleEditingContext,
@@ -35,7 +36,7 @@ import { ReadOnlyNodePanel } from '../../designer/read-only-node-panel.js';
 import type { Flow, HookManifestItem } from '../../../shared/definition.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 
-type View = 'graph' | 'list';
+type View = 'graph' | 'list' | 'events';
 
 export function VersionFlowTab({
   flow,
@@ -61,7 +62,9 @@ export function VersionFlowTab({
   const mobile = useIsMobile();
   const { workspace, narrow } = useDesignerWorkspace(mobile);
   const [search, setSearch] = useSearchParams();
-  const view: View = search.get('view') === 'list' ? 'list' : 'graph';
+  const viewParam = search.get('view');
+  const view: View =
+    viewParam === 'list' || viewParam === 'events' ? viewParam : 'graph';
   const requested = search.get('node') ?? undefined;
   const placed = requested && flow ? findNode(flow, requested) : undefined;
   // A branch and the end have no row of their own in the list, so the list falls back to the start the way the designer does.
@@ -88,8 +91,10 @@ export function VersionFlowTab({
     });
   const showView = (next: View): void =>
     update((params) => {
-      if (next === 'list') params.set('view', 'list');
-      else params.delete('view');
+      if (next === 'graph') params.delete('view');
+      else params.set('view', next);
+      // The events cover the whole flow, without a step beside them.
+      if (next === 'events') params.delete('node');
     });
 
   const counts = useMemo(() => {
@@ -133,17 +138,24 @@ export function VersionFlowTab({
           icon: <List aria-hidden />,
           label: t('admin.designerView.list'),
         },
+        {
+          value: 'events',
+          icon: <Zap aria-hidden />,
+          label: t('admin.tabs.events'),
+        },
       ]}
       view={view}
       onView={showView}
       hint={
         view === 'graph'
           ? t('admin.designerView.counts', counts)
-          : t('admin.designerView.listHint')
+          : view === 'list'
+            ? t('admin.designerView.listHint')
+            : null
       }
       beside={!narrow}
       panel={
-        flow ? (
+        flow && view !== 'events' ? (
           <ReadOnlyNodePanel
             key={selected}
             flow={flow}
@@ -160,7 +172,17 @@ export function VersionFlowTab({
         ) : undefined
       }
     >
-      {!flow ? (
+      {view === 'events' ? (
+        <HookEvents
+          flow={flow}
+          env={env}
+          items={hooks}
+          files={files}
+          text={text}
+          fieldTitle={fieldTitle}
+          functionTitle={functionTitle}
+        />
+      ) : !flow ? (
         <p className='p-6 text-sm text-destructive'>
           {t('admin.designerView.unreadable')}
         </p>

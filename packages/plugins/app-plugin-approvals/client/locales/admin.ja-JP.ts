@@ -324,6 +324,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
       off: '未設定です。申請 ID を表示します。',
       sequence: '連番',
       date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint:
+        '日付は YYYY または YY、MM、DD を自由に組み合わせられます（例：{{date}}）。',
       reset: {
         year: '連番は毎年 1 から始まります。',
         month: '連番は毎月 1 から始まります。',
@@ -469,10 +471,14 @@ const adminJaJP: LocaleResource<typeof admin> = {
         sequenceMissing: '{{sequence}} のような連番を追加してください。',
         sequenceMultiple:
           '{{position}} 文字目：「{{token}}」は 2 つ目の連番です。1 つだけにしてください。',
-        dateMultiple:
-          '{{position}} 文字目：「{{token}}」は 2 つ目の日付です。日付は 1 つまでです。',
+        yearMissing:
+          '{{position}} 文字目：「{{token}}」には年が必要です。YYYY または YY を追加してください。',
+        monthMissing:
+          '{{position}} 文字目：「{{token}}」には日がありますが、月がありません。MM を追加してください。',
+        yearMonthMissing:
+          '{{position}} 文字目：「{{token}}」には日がありますが、年と月がありません。YYYY（または YY）と MM を追加してください。',
         placeholder:
-          '{{position}} 文字目：「{{token}}」は使用できません。{{sequence}} のような連番か、{{dates}} のいずれかを使用してください。',
+          '{{position}} 文字目：「{{token}}」は使用できません。{{sequence}} のような連番か、YYYY、YY、MM、DD を組み合わせた日付（例：{{date}}）を使用してください。',
         tooLong: '形式は {{max}} 文字以内にしてください。',
       },
       summaryTooMany:

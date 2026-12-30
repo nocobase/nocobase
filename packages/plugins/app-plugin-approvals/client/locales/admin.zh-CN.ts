@@ -309,6 +309,7 @@ const adminZhCN: typeof admin = {
       off: '未设置，单据显示 ID。',
       sequence: '流水号',
       date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint: '日期可用 YYYY 或 YY、MM、DD 自由组合，例如 {{date}}。',
       reset: {
         year: '流水号每年从 1 重新开始。',
         month: '流水号每月从 1 重新开始。',
@@ -439,10 +440,14 @@ const adminZhCN: typeof admin = {
         sequenceMissing: '请加入流水号，例如 {{sequence}}。',
         sequenceMultiple:
           '第 {{position}} 个字符：「{{token}}」是第二个流水号，只能保留一个。',
-        dateMultiple:
-          '第 {{position}} 个字符：「{{token}}」是第二个日期，最多保留一个。',
+        yearMissing:
+          '第 {{position}} 个字符：「{{token}}」缺少年，请加入 YYYY 或 YY。',
+        monthMissing:
+          '第 {{position}} 个字符：「{{token}}」有日但缺少月，请加入 MM。',
+        yearMonthMissing:
+          '第 {{position}} 个字符：「{{token}}」有日但缺少年和月，请加入 YYYY（或 YY）和 MM。',
         placeholder:
-          '第 {{position}} 个字符：不支持「{{token}}」。请使用流水号（例如 {{sequence}}）或 {{dates}}。',
+          '第 {{position}} 个字符：不支持「{{token}}」。请使用流水号（例如 {{sequence}}），或由 YYYY、YY、MM、DD 组成的日期（例如 {{date}}）。',
         tooLong: '格式最多 {{max}} 个字符。',
       },
       summaryTooMany:
