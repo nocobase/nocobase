@@ -5,6 +5,11 @@ function: Personal and system API keys
 ```json
 [
   {
+    "key": "api-keys.literal-search",
+    "title": "An administrator finds member and system keys by exact punctuation",
+    "expected": "Searching either key list for an underscore or percent sign returns only names containing that character."
+  },
+  {
     "key": "api-keys.account-management",
     "title": "A key holder checks which account details an API key can read",
     "expected": "The key identifies its owner through get-session. Listing sessions and changing the profile are denied even with Same as me.",

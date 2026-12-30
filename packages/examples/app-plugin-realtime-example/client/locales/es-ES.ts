@@ -25,6 +25,8 @@ const esES: LocaleResource<typeof enUS> = {
     close: 'Cerrar',
     cancel: 'Cancelar',
     create: 'Crear',
+    createdWithoutNotification:
+      'Se creó la tarea, pero no se pudo enviar la notificación.',
     created: 'Tarea creada "{{title}}"',
     status: {
       open: 'Para hacer',

@@ -25,6 +25,8 @@ const viVN: LocaleResource<typeof enUS> = {
     close: 'Đóng',
     cancel: 'Hủy',
     create: 'Tạo',
+    createdWithoutNotification:
+      'Đã tạo nhiệm vụ nhưng không gửi được thông báo.',
     created: 'Đã tạo nhiệm vụ "{{title}}"',
     status: {
       open: 'Để làm',
