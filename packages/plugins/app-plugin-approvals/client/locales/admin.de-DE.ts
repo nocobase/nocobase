@@ -326,6 +326,20 @@ const adminDeDE: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Noch keine Zusammenfassungsfelder',
     notifyTitle: 'Neue Genehmigung: {{name}}',
+    numbering: {
+      title: 'Antragsnummer',
+      hint: 'Jede Genehmigung nummeriert ihre Anträge beim ersten Einreichen. Bleibt das Format leer, wird die Antrags-ID angezeigt.',
+      off: 'Nicht festgelegt. Anträge zeigen ihre ID.',
+      sequence: 'Laufende Nummer',
+      date: { YYYY: 'Jahr', YYYYMM: 'Jahr und Monat', YYYYMMDD: 'Datum' },
+      reset: {
+        year: 'Die laufende Nummer beginnt jedes Jahr wieder bei 1.',
+        month: 'Die laufende Nummer beginnt jeden Monat wieder bei 1.',
+        day: 'Die laufende Nummer beginnt jeden Tag wieder bei 1.',
+        never: 'Die laufende Nummer beginnt nie neu.',
+      },
+      timeZone: 'Datumsangaben verwenden die Zeitzone {{timeZone}}.',
+    },
     originalTitle: 'Ursprünglicher Titel',
     pending: 'Wartet',
     preview: 'Vorschau der Aufgabenliste',
@@ -464,6 +478,17 @@ const adminDeDE: LocaleResource<typeof admin> = {
     switch: 'Version wechseln',
     conflictBadge: 'Migrierte Konflikte prüfen',
     problemReason: {
+      numbering: {
+        sequenceMissing:
+          'Fügen Sie eine laufende Nummer hinzu, z. B. {{sequence}}.',
+        sequenceMultiple:
+          'Zeichen {{position}}: „{{token}}“ ist eine zweite laufende Nummer. Nur eine ist erlaubt.',
+        dateMultiple:
+          'Zeichen {{position}}: „{{token}}“ ist ein zweites Datum. Höchstens eines ist erlaubt.',
+        placeholder:
+          'Zeichen {{position}}: „{{token}}“ wird nicht unterstützt. Verwenden Sie eine laufende Nummer wie {{sequence}} oder eines von {{dates}}.',
+        tooLong: 'Das Format darf höchstens {{max}} Zeichen lang sein.',
+      },
       summaryTooMany:
         'Die Zusammenfassung enthält {{count}} Felder; eine Genehmigungskarte zeigt nur die ersten {{max}}.',
     },
@@ -570,6 +595,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
       document: {
         url: 'Genehmigungslink',
         id: 'Genehmigungs-ID',
+        documentNo: 'Antragsnummer',
         title: 'Titel der Genehmigung',
         refKey: 'Referenzschlüssel',
         status: 'Status der Genehmigung',

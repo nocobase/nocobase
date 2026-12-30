@@ -310,7 +310,9 @@ export function compileVersion(
     env,
     approval,
     sharedFields,
-    unsafeReferences: unsafeDocumentReferences(approval, sharedFields),
+    unsafeReferences: unsafeDocumentReferences(approval, sharedFields, (name) =>
+      Object.hasOwn(documentModel.properties, name),
+    ),
     documentModel,
     notifications: readNoticeConfig(files[NOTIFICATIONS_FILE]) ?? {},
     start: {

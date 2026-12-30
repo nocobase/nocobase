@@ -671,6 +671,10 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
   .object({
     id: z.string(),
     refKey: z.string().nullable(),
+    documentNo: z.string().nullable().optional().meta({
+      description:
+        'The number its approval gave it on its first submission; null while it has none. Use `id` to address the document.',
+    }),
     approvalKey: z.string(),
     name: z.string(),
     icon: z.string(),
@@ -1186,6 +1190,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
           }),
         )
         .optional(),
+      documentNo: z.string().nullable().optional().meta({
+        description:
+          'The number its approval gave it on its first submission; null while it has none. Use `id` to address the document.',
+      }),
       refKey: z
         .string()
         .nullable()

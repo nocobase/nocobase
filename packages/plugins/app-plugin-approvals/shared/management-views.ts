@@ -100,6 +100,8 @@ export interface ApprovalFlowOverview {
   readonly uiBroken: unknown;
   /** Running and returned documents of every version. */
   readonly inFlight: number;
+  /** The zone the dates in document numbers are worked out in (`approvals.timeZone`). */
+  readonly timeZone?: string;
   /** Whether the collection can still change: no version was activated yet. */
 }
 

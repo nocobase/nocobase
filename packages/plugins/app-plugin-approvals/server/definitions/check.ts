@@ -13,11 +13,17 @@ import { flowCondition, type UsesScope } from '../../shared/user-scope.js';
 import {
   sharedDocumentFields,
   unsafeDocumentReferences,
+  isDocumentNo,
 } from './document-templates.js';
 import {
   containerBranches,
   placedNodes,
 } from '../../shared/definition/node-paths.js';
+import {
+  MAX_NUMBERING_LENGTH,
+  parseNumbering,
+  type NumberingProblem,
+} from '../../shared/definition/numbering.js';
 import { checkNotifications } from './check-notifications.js';
 import { flattenMessages } from '../../shared/definition/locale.js';
 import {
@@ -516,6 +522,7 @@ export function checkApprovalPackage(
     for (const [member, field] of unsafeDocumentReferences(
       approval,
       sharedDocumentFields(flow.nodes, permissions),
+      (name) => fields.has(name),
     )) {
       // Unknown references already have a more specific diagnostic.
       if (
@@ -566,6 +573,26 @@ export function checkApprovalPackage(
   return problems.items;
 }
 
+function numberingMessage({
+  reason,
+  position,
+  token,
+}: NumberingProblem): string {
+  const at = `"${token}" at position ${position} of numbering`;
+  switch (reason) {
+    case 'sequenceMissing':
+      return 'numbering has no sequence; add one, such as {{0000}}';
+    case 'sequenceMultiple':
+      return `${at} is a second sequence; keep exactly one`;
+    case 'dateMultiple':
+      return `${at} is a second date; keep at most one`;
+    case 'placeholder':
+      return `${at} is not supported; use a sequence such as {{0000}}, {{YYYY}}, {{YYYYMM}} or {{YYYYMMDD}}`;
+    case 'tooLong':
+      return `numbering is longer than ${MAX_NUMBERING_LENGTH} characters`;
+  }
+}
+
 function checkApprovalInfo(
   approval: ApprovalInfo,
   fields: ModelFieldTypes,
@@ -589,7 +616,9 @@ function checkApprovalInfo(
       const known = applicant
         ? (context.applicantFields?.has(reference.slice('applicant.'.length)) ??
           true)
-        : fields.has(reference);
+        : fields.has(reference) ||
+          (member !== 'refKey' &&
+            isDocumentNo(reference, approval, (name) => fields.has(name)));
       if (!known)
         problems.add(
           'error',
@@ -600,6 +629,18 @@ function checkApprovalInfo(
         );
     }
   }
+  const numbering =
+    approval.numbering === undefined
+      ? undefined
+      : parseNumbering(approval.numbering).problem;
+  if (numbering)
+    problems.add(
+      'error',
+      'NUMBERING_INVALID',
+      'approval.json',
+      numberingMessage(numbering),
+      { path: '/numbering', params: { ...numbering } },
+    );
   if ((approval.summary?.length ?? 0) > MAX_SUMMARY_FIELDS)
     problems.add(
       'warning',

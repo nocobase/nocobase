@@ -28,6 +28,7 @@ import {
 } from './rows.js';
 
 import { fail } from './errors.js';
+import { documentNumberKey, takeDocumentNumber } from './numbering.js';
 import { templateReference, titleSnapshots } from './titles.js';
 import { type EngineActor, type Prepared } from './types.js';
 
@@ -53,7 +54,10 @@ export class RunningLifecycle {
     db: DatabaseConnection,
     model: FlowModel,
   ): Promise<void> {
-    if (!model.frozen) return lockFlow(db, model.key);
+    // Submissions of an approval that numbers its documents take turns from the start. Taking the shared lock first and
+    // the counter's row later would let two first submissions of a period deadlock.
+    if (!model.frozen || model.approval.numbering !== undefined)
+      return lockFlow(db, model.key);
     // Concurrent starts share the pointer lock. An activation or deletion waits for the readers.
     if (db.dialect === 'sqlite') return;
     if (db.dialect !== 'postgres' && db.dialect !== 'mysql')
@@ -189,12 +193,24 @@ export class RunningLifecycle {
         filter: { documentId },
         values: { latest: false },
       });
+    // Only the first submission takes a number; the document keeps it through every later round.
+    const documentNo =
+      resubmit || model.approval.numbering === undefined
+        ? (document.documentNo ?? null)
+        : await takeDocumentNumber(
+            db,
+            approvalKey,
+            model.approval.numbering,
+            context.now,
+            this.ctx.options.timeZone,
+          );
     const titles = titleSnapshots(
       model,
       record,
       applicant,
       documentId,
       this.ctx.options.defaultLocale,
+      documentNo,
     );
     const large = Buffer.byteLength(document.data) > 4000;
     const { record: created } = await runs.createOne({
@@ -209,6 +225,7 @@ export class RunningLifecycle {
         status: 'running',
         cursor: [],
         currentNodeKey: null,
+        documentNo,
         ...titles,
         initialData: large ? '{}' : document.data,
         // Approval parameters are not part of the first phase's flow format; the snapshot stays empty.
@@ -230,6 +247,12 @@ export class RunningLifecycle {
         versionId,
         runId: String(run.id),
         refKey,
+        ...(documentNo
+          ? {
+              documentNo,
+              documentNoKey: documentNumberKey(approvalKey, documentNo),
+            }
+          : {}),
         ...titles,
         updatedAt: context.now,
       },
@@ -250,6 +273,7 @@ export class RunningLifecycle {
       ...document,
       versionId,
       refKey,
+      documentNo,
       ...titles,
       runId: String(run.id),
     };

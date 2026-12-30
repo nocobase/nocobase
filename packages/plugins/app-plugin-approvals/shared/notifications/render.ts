@@ -26,6 +26,7 @@ export interface NoticeFact {
     url?: string | undefined;
     title: string;
     refKey: string | null;
+    documentNo: string | null;
     status: DisplayStatus;
   };
   readonly approval: { key: string; name: string };
@@ -66,6 +67,8 @@ export function createMessageRenderer(
     ...extraValues,
     'document.url': fact.document.url,
     'document.id': fact.document.id,
+    // A template may show the number without knowing which approvals have one.
+    'document.documentNo': fact.document.documentNo ?? `#${fact.document.id}`,
     'document.refKey': fact.document.refKey,
     'document.title': fact.document.title,
     'document.status': labels.status[fact.document.status],

@@ -301,6 +301,20 @@ const adminZhCN: typeof admin = {
     meta: '{{step}}，{{applicant}}',
     noSummary: '还没有摘要字段',
     notifyTitle: '新的审批：{{name}}',
+    numbering: {
+      title: '单据编号',
+      hint: '每个审批单独编号，单据首次提交时取号。留空则显示单据 ID。',
+      off: '未设置，单据显示 ID。',
+      sequence: '流水号',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      reset: {
+        year: '流水号每年从 1 重新开始。',
+        month: '流水号每月从 1 重新开始。',
+        day: '流水号每天从 1 重新开始。',
+        never: '流水号不重置。',
+      },
+      timeZone: '日期按 {{timeZone}} 时区计算。',
+    },
     originalTitle: '原始标题',
     pending: '待处理',
     preview: '待办列表预览',
@@ -419,6 +433,16 @@ const adminZhCN: typeof admin = {
     switch: '切换版本',
     conflictBadge: '有迁移冲突待确认',
     problemReason: {
+      numbering: {
+        sequenceMissing: '请加入流水号，例如 {{sequence}}。',
+        sequenceMultiple:
+          '第 {{position}} 个字符：「{{token}}」是第二个流水号，只能保留一个。',
+        dateMultiple:
+          '第 {{position}} 个字符：「{{token}}」是第二个日期，最多保留一个。',
+        placeholder:
+          '第 {{position}} 个字符：不支持「{{token}}」。请使用流水号（例如 {{sequence}}）或 {{dates}}。',
+        tooLong: '格式最多 {{max}} 个字符。',
+      },
       summaryTooMany:
         '摘要列了 {{count}} 个字段，审批卡片只显示前 {{max}} 个。',
     },
@@ -519,6 +543,7 @@ const adminZhCN: typeof admin = {
       document: {
         url: '审批链接',
         id: '审批 ID',
+        documentNo: '单据编号',
         title: '审批标题',
         refKey: '业务编号',
         status: '审批状态',

@@ -316,6 +316,20 @@ const adminJaJP: LocaleResource<typeof admin> = {
     meta: '{{step}}、{{applicant}}',
     noSummary: '概要の項目はまだありません',
     notifyTitle: '新しい申請：{{name}}',
+    numbering: {
+      title: '申請番号',
+      hint: '承認フローごとに、申請が最初に提出されたときに番号を付けます。空欄の場合は申請 ID を表示します。',
+      off: '未設定です。申請 ID を表示します。',
+      sequence: '連番',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      reset: {
+        year: '連番は毎年 1 から始まります。',
+        month: '連番は毎月 1 から始まります。',
+        day: '連番は毎日 1 から始まります。',
+        never: '連番はリセットされません。',
+      },
+      timeZone: '日付には {{timeZone}} のタイムゾーンを使用します。',
+    },
     originalTitle: '元のタイトル',
     pending: '対応待ち',
     preview: 'タスク一覧のプレビュー',
@@ -449,6 +463,16 @@ const adminJaJP: LocaleResource<typeof admin> = {
     switch: 'バージョンを切り替え',
     conflictBadge: '移行時の競合を確認',
     problemReason: {
+      numbering: {
+        sequenceMissing: '{{sequence}} のような連番を追加してください。',
+        sequenceMultiple:
+          '{{position}} 文字目：「{{token}}」は 2 つ目の連番です。1 つだけにしてください。',
+        dateMultiple:
+          '{{position}} 文字目：「{{token}}」は 2 つ目の日付です。日付は 1 つまでです。',
+        placeholder:
+          '{{position}} 文字目：「{{token}}」は使用できません。{{sequence}} のような連番か、{{dates}} のいずれかを使用してください。',
+        tooLong: '形式は {{max}} 文字以内にしてください。',
+      },
       summaryTooMany:
         '概要に{{count}}個の項目が設定されていますが、申請のカードに表示されるのは最初の{{max}}個だけです。',
     },
@@ -551,6 +575,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
       document: {
         url: '申請のリンク',
         id: '申請 ID',
+        documentNo: '申請番号',
         title: '申請のタイトル',
         refKey: '参照番号',
         status: '申請の状態',

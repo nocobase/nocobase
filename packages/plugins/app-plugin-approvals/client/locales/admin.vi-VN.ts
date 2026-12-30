@@ -315,6 +315,20 @@ const adminViVN: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Chưa có trường tóm tắt',
     notifyTitle: 'Phê duyệt mới: {{name}}',
+    numbering: {
+      title: 'Số đơn',
+      hint: 'Mỗi quy trình phê duyệt đánh số đơn khi đơn được gửi lần đầu. Để trống định dạng để hiển thị ID của đơn.',
+      off: 'Chưa đặt. Đơn hiển thị ID.',
+      sequence: 'Số thứ tự',
+      date: { YYYY: 'Năm', YYYYMM: 'Năm và tháng', YYYYMMDD: 'Ngày' },
+      reset: {
+        year: 'Số thứ tự bắt đầu lại từ 1 mỗi năm.',
+        month: 'Số thứ tự bắt đầu lại từ 1 mỗi tháng.',
+        day: 'Số thứ tự bắt đầu lại từ 1 mỗi ngày.',
+        never: 'Số thứ tự không bao giờ bắt đầu lại.',
+      },
+      timeZone: 'Ngày tháng dùng múi giờ {{timeZone}}.',
+    },
     originalTitle: 'Tiêu đề gốc',
     pending: 'Đang chờ',
     preview: 'Xem trước danh sách việc cần xử lý',
@@ -451,6 +465,16 @@ const adminViVN: LocaleResource<typeof admin> = {
     switch: 'Chuyển phiên bản',
     conflictBadge: 'Xem lại xung đột di trú dữ liệu',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Thêm một số thứ tự, chẳng hạn {{sequence}}.',
+        sequenceMultiple:
+          'Ký tự {{position}}: “{{token}}” là số thứ tự thứ hai. Chỉ giữ lại một.',
+        dateMultiple:
+          'Ký tự {{position}}: “{{token}}” là ngày thứ hai. Chỉ giữ lại tối đa một.',
+        placeholder:
+          'Ký tự {{position}}: “{{token}}” không được hỗ trợ. Hãy dùng số thứ tự như {{sequence}} hoặc một trong {{dates}}.',
+        tooLong: 'Định dạng có thể có tối đa {{max}} ký tự.',
+      },
       summaryTooMany:
         'Phần tóm tắt có {{count}} trường; thẻ phê duyệt chỉ hiển thị {{max}} trường đầu tiên.',
     },
@@ -553,6 +577,7 @@ const adminViVN: LocaleResource<typeof admin> = {
       document: {
         url: 'Liên kết phê duyệt',
         id: 'ID phê duyệt',
+        documentNo: 'Số đơn',
         title: 'Tiêu đề phê duyệt',
         refKey: 'Mã tham chiếu',
         status: 'Trạng thái phê duyệt',

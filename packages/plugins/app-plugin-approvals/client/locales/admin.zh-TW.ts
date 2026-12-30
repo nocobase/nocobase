@@ -304,6 +304,20 @@ const adminZhTW: LocaleResource<typeof admin> = {
     meta: '{{step}}，{{applicant}}',
     noSummary: '尚未設定摘要欄位',
     notifyTitle: '新的簽核：{{name}}',
+    numbering: {
+      title: '單據編號',
+      hint: '每個審批單獨編號，單據首次提交時取號。留空則顯示單據 ID。',
+      off: '未設定，單據顯示 ID。',
+      sequence: '流水號',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      reset: {
+        year: '流水號每年從 1 重新開始。',
+        month: '流水號每月從 1 重新開始。',
+        day: '流水號每天從 1 重新開始。',
+        never: '流水號不重置。',
+      },
+      timeZone: '日期按 {{timeZone}} 時區計算。',
+    },
     originalTitle: '原始標題',
     pending: '待處理',
     preview: '待辦清單預覽',
@@ -423,6 +437,16 @@ const adminZhTW: LocaleResource<typeof admin> = {
     switch: '切換版本',
     conflictBadge: '有遷移衝突待確認',
     problemReason: {
+      numbering: {
+        sequenceMissing: '請加入流水號，例如 {{sequence}}。',
+        sequenceMultiple:
+          '第 {{position}} 個字元：「{{token}}」是第二個流水號，只能保留一個。',
+        dateMultiple:
+          '第 {{position}} 個字元：「{{token}}」是第二個日期，最多保留一個。',
+        placeholder:
+          '第 {{position}} 個字元：不支援「{{token}}」。請使用流水號（例如 {{sequence}}）或 {{dates}}。',
+        tooLong: '格式最多 {{max}} 個字元。',
+      },
       summaryTooMany:
         '摘要列了 {{count}} 個欄位，簽核卡片只顯示前 {{max}} 個。',
     },
@@ -523,6 +547,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
       document: {
         url: '簽核連結',
         id: '簽核 ID',
+        documentNo: '單據編號',
         title: '簽核標題',
         refKey: '業務編號',
         status: '簽核狀態',

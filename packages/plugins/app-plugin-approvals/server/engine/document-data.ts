@@ -311,6 +311,7 @@ export class DocumentData {
       applicant,
       String(document.id),
       this.ctx.options.defaultLocale,
+      document.documentNo,
     );
     await db.repository<DocumentFields>(COLLECTIONS.documents).updateMany({
       filter: { id: document.id },

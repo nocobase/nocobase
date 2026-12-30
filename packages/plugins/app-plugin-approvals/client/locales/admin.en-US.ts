@@ -604,6 +604,20 @@ const admin = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'No summary fields yet',
     notifyTitle: 'New approval: {{name}}',
+    numbering: {
+      title: 'Document number',
+      hint: 'Each approval numbers its documents on their first submission. Leave the format blank to show document IDs.',
+      off: 'Not set. Documents show their ID.',
+      sequence: 'Sequence',
+      date: { YYYY: 'Year', YYYYMM: 'Year and month', YYYYMMDD: 'Date' },
+      reset: {
+        year: 'The sequence restarts at 1 each year.',
+        month: 'The sequence restarts at 1 each month.',
+        day: 'The sequence restarts at 1 each day.',
+        never: 'The sequence never restarts.',
+      },
+      timeZone: 'Dates use the {{timeZone}} time zone.',
+    },
     originalTitle: 'Original title',
     pending: 'Waiting',
     preview: 'To-do list preview',
@@ -738,6 +752,16 @@ const admin = {
     switch: 'Switch version',
     conflictBadge: 'Review migrated conflicts',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Add a sequence, such as {{sequence}}.',
+        sequenceMultiple:
+          'Character {{position}}: “{{token}}” is a second sequence. Keep only one.',
+        dateMultiple:
+          'Character {{position}}: “{{token}}” is a second date. Keep at most one.',
+        placeholder:
+          'Character {{position}}: “{{token}}” is not supported. Use a sequence such as {{sequence}}, or one of {{dates}}.',
+        tooLong: 'The format can have at most {{max}} characters.',
+      },
       summaryTooMany:
         'The summary lists {{count}} fields; an approval card shows only the first {{max}}.',
     },
@@ -839,6 +863,7 @@ const admin = {
       document: {
         url: 'Approval link',
         id: 'Approval ID',
+        documentNo: 'Document number',
         title: 'Approval title',
         refKey: 'Reference key',
         status: 'Approval status',

@@ -428,6 +428,7 @@ function CommunityVersionViewer({
             flowKey={flowKey}
             version={version}
             info={info}
+            timeZone={overview.timeZone}
             flow={parsedFlow}
             fallbackName={overview.name}
             text={text}
