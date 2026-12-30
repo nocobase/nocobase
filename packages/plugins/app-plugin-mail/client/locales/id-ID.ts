@@ -298,6 +298,8 @@ const idID: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Tambahkan catatan pribadi…',
     more: 'Lebih banyak tindakan',
     saveNote: 'Simpan catatan',
+    savingNote: 'Menyimpan…',
+    noteSaved: 'Catatan disimpan',
     todo: 'Yang harus dilakukan',
     hasAttachments: 'Memiliki lampiran',
     hasNote: 'Memiliki catatan',

@@ -294,6 +294,8 @@ const ownEnUS = {
     notePlaceholder: 'Add a private note…',
     more: 'More actions',
     saveNote: 'Save note',
+    savingNote: 'Saving…',
+    noteSaved: 'Note saved',
     todo: 'To do',
     hasAttachments: 'Has attachments',
     hasNote: 'Has note',

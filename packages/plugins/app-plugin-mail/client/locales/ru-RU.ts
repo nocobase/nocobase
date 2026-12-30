@@ -304,6 +304,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Добавьте личную заметку…',
     more: 'Другие действия',
     saveNote: 'Сохранить заметку',
+    savingNote: 'Сохранение…',
+    noteSaved: 'Заметка сохранена',
     todo: 'К выполнению',
     hasAttachments: 'С вложениями',
     hasNote: 'С заметкой',

@@ -282,6 +282,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     notePlaceholder: '新增私人註釋...',
     more: '更多操作',
     saveNote: '儲存備註',
+    savingNote: '正在儲存…',
+    noteSaved: '備註已儲存',
     todo: '待辦事項',
     hasAttachments: '有附件',
     hasNote: '有備註',

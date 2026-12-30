@@ -304,6 +304,8 @@ const deDE: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Eine private Notiz hinzufügen…',
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
+    savingNote: 'Speichern…',
+    noteSaved: 'Notiz gespeichert',
     todo: 'Zu tun',
     hasAttachments: 'Hat Anhänge',
     hasNote: 'Hat eine Notiz',

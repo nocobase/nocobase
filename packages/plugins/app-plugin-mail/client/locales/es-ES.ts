@@ -303,6 +303,8 @@ const esES: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Añadir una nota privada...',
     more: 'Más acciones',
     saveNote: 'Guardar nota',
+    savingNote: 'Guardando…',
+    noteSaved: 'Nota guardada',
     todo: 'Para hacer',
     hasAttachments: 'Tiene archivos adjuntos',
     hasNote: 'Tiene nota',

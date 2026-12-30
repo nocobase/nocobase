@@ -304,6 +304,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Adicione uma nota privada…',
     more: 'Mais ações',
     saveNote: 'Salvar nota',
+    savingNote: 'Salvando…',
+    noteSaved: 'Nota salva',
     todo: 'Fazer',
     hasAttachments: 'Tem anexos',
     hasNote: 'Tem nota',

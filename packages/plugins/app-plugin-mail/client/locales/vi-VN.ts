@@ -295,6 +295,8 @@ const viVN: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Thêm ghi chú riêng tư…',
     more: 'Thêm hành động',
     saveNote: 'Lưu ghi chú',
+    savingNote: 'Đang lưu…',
+    noteSaved: 'Đã lưu ghi chú',
     todo: 'Để làm',
     hasAttachments: 'Có tệp đính kèm',
     hasNote: 'Có ghi chú',

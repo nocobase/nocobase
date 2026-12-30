@@ -1400,6 +1400,258 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ).toBeVisible();
   });
 
+  describe('private note', () => {
+    const openMessage = async (note?: string) => {
+      const message = {
+        ...createUnreadMessage('Note mail'),
+        read: true,
+        ...(note ? { note } : {}),
+      };
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
+      mail.getMessage.mockResolvedValue(message);
+      return message;
+    };
+    const openNote = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: 'More actions' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: /^(Edit note|Note)$/ }),
+      );
+      return screen.findByRole('dialog', { name: 'Note' });
+    };
+    const noteDialog = () => screen.queryByRole('dialog', { name: 'Note' });
+    const noteField = () => screen.getByRole('textbox', { name: 'Note' });
+    const question = () =>
+      screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
+    const answer = async (name: 'Keep editing' | 'Discard changes') => {
+      await user.click(within(await question()).getByRole('button', { name }));
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+    };
+    const readMessage = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: /Note mail/ }),
+      );
+      await screen.findByText('Body Note mail');
+    };
+
+    it.each([
+      [
+        'Cancel',
+        () => user.click(screen.getByRole('button', { name: 'Cancel' })),
+      ],
+      [
+        'the close button',
+        () => user.click(screen.getByRole('button', { name: 'Close' })),
+      ],
+      ['Escape', () => user.keyboard('{Escape}')],
+    ])('asks before %s drops an edited note', async (_name, leave) => {
+      await openMessage('Saved note');
+      await renderPage(<MailWorkspacePage />);
+      await readMessage();
+
+      await openNote();
+      await leave();
+      await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+      await openNote();
+      await setFormValue(noteField(), 'Edited note');
+      await leave();
+      await answer('Keep editing');
+      expect(noteField()).toHaveValue('Edited note');
+
+      await leave();
+      await answer('Discard changes');
+      await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+      await openNote();
+      expect(noteField()).toHaveValue('Saved note');
+      expect(mail.updateMessage).not.toHaveBeenCalled();
+    });
+
+    /** Opens a new note from a page before Mail; `back` is the browser's Back and `tapped` whether a tap still counts. */
+    const writeNoteAt = async (width: number) => {
+      const activation = { isActive: true };
+      vi.stubGlobal('innerWidth', width);
+      Object.defineProperty(navigator, 'userActivation', {
+        configurable: true,
+        value: activation,
+      });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+        Reflect.deleteProperty(navigator, 'userActivation');
+      });
+      let goBack!: () => void;
+      function Pages() {
+        const navigate = useNavigate();
+        useEffect(() => {
+          goBack = () => void navigate(-1);
+        });
+        return (
+          <Routes>
+            <Route path='/mail' element={<MailWorkspacePage />} />
+            <Route
+              path='/'
+              element={
+                <button onClick={() => void navigate('/mail')}>
+                  Open Mail
+                </button>
+              }
+            />
+          </Routes>
+        );
+      }
+      const message = await openMessage();
+      await renderPage(<Pages />, '/');
+      await user.click(screen.getByRole('button', { name: 'Open Mail' }));
+      await readMessage();
+      await openNote();
+      await setFormValue(noteField(), 'Call the finance team');
+      return {
+        message,
+        activation,
+        back: () => act(async () => goBack()),
+      };
+    };
+
+    it.each([
+      ['a phone', 390],
+      ['a desktop', 1440],
+    ])(
+      'asks every time Back would drop an unsaved note on %s',
+      async (_name, width) => {
+        const { back } = await writeNoteAt(width);
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          await back();
+          await answer('Keep editing');
+          expect(noteField()).toHaveValue('Call the finance team');
+          expect(screen.getByText('Body Note mail')).toBeInTheDocument();
+        }
+        await back();
+        await answer('Discard changes');
+        await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+        // On a phone Back only closes the note; on a desktop it was leaving the page.
+        if (width === 390) {
+          expect(screen.getByText('Body Note mail')).toBeInTheDocument();
+          // The note left no history entry behind: the next Back returns to the list and the one after leaves Mail.
+          await back();
+          await waitFor(() =>
+            expect(
+              screen.queryByText('Body Note mail'),
+            ).not.toBeInTheDocument(),
+          );
+          expect(
+            screen.queryByRole('button', { name: 'Open Mail' }),
+          ).not.toBeInTheDocument();
+          await back();
+        }
+        expect(
+          await screen.findByRole('button', { name: 'Open Mail' }),
+        ).toBeVisible();
+      },
+    );
+
+    it.each([
+      ['repeatedly right after the tap', true, 5],
+      ['once a slow save outlived the tap', false, 1],
+    ])(
+      'keeps the message open when a phone goes back %s while saving, and asks after a failure',
+      async (_name, isActive, presses) => {
+        const { activation, back } = await writeNoteAt(390);
+        let fail!: (cause: Error) => void;
+        mail.updateMessage.mockReturnValueOnce(
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Save note' }));
+        activation.isActive = isActive;
+        for (let press = 0; press < presses; press += 1) {
+          await back();
+          expect(screen.getByText('Body Note mail')).toBeInTheDocument();
+          expect(noteDialog()).toBeInTheDocument();
+          expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        }
+        activation.isActive = false;
+        await act(async () => fail(new Error('The mailbox is offline.')));
+        await screen.findByText('The mailbox is offline.');
+
+        await back();
+        expect(await question()).toBeVisible();
+        activation.isActive = true;
+        await answer('Discard changes');
+        await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+        expect(screen.getByText('Body Note mail')).toBeInTheDocument();
+        await back();
+        await waitFor(() =>
+          expect(screen.queryByText('Body Note mail')).not.toBeInTheDocument(),
+        );
+        expect(
+          screen.queryByRole('button', { name: 'Open Mail' }),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it('stays open while saving and keeps the text when saving fails, until a retry succeeds', async () => {
+      const message = await openMessage();
+      await renderPage(<MailWorkspacePage />);
+      await readMessage();
+      await openNote();
+      await setFormValue(noteField(), 'Call the finance team');
+      let fail!: (cause: Error) => void;
+      mail.updateMessage.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(noteDialog()).toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+      await act(async () => fail(new Error('The mailbox is offline.')));
+      expect(within(noteDialog()!).getByRole('alert')).toHaveTextContent(
+        'The mailbox is offline.',
+      );
+      expect(noteField()).toHaveValue('Call the finance team');
+      expect(toasts).not.toHaveBeenCalled();
+
+      mail.updateMessage.mockResolvedValueOnce({
+        ...message,
+        note: 'Call the finance team',
+      });
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Call the finance team')).toBeVisible();
+      expect(toasts).toHaveBeenCalledWith({
+        type: 'success',
+        title: 'Note saved',
+      });
+    });
+
+    it('removes the note when it is saved empty', async () => {
+      const message = await openMessage('Saved note');
+      mail.updateMessage.mockResolvedValue({ ...message, note: undefined });
+      await renderPage(<MailWorkspacePage />);
+      await readMessage();
+      await openNote();
+      await setFormValue(noteField(), '');
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      await waitFor(() => expect(noteDialog()).not.toBeInTheDocument());
+      expect(mail.updateMessage).toHaveBeenCalledWith({
+        accountId: message.accountId,
+        messageId: message.id,
+        note: null,
+      });
+      expect(screen.queryByText('Saved note')).not.toBeInTheDocument();
+    });
+  });
+
   it('closes an open drawer when CSS hides its trigger and focuses the live search control', async () => {
     await renderPage(<MailWorkspacePage />);
     await waitFor(() =>
