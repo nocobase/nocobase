@@ -1,5 +1,13 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 454b686: Separate approval design, executable code, and publishing permissions for users and delegated credentials.
+- Updated dependencies [0e2d7ef]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+
 ## 3.0.0-beta.6
 
 ### Minor Changes

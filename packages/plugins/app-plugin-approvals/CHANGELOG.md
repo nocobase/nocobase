@@ -1,5 +1,39 @@
 # @nocobase/app-plugin-approvals
 
+## 3.0.0-beta.7
+
+### Minor Changes
+
+- 019d249: Show the events of an approval version read-only in the community edition, on the version page's Events tab and in each step's details, and export the event components for extensions. `approvals check --offline`, `build`, `verify` and `test` now accept people conditions that other plugins declare, such as department leaders. `ExtensionAccessFlag` no longer includes `remove`; deleting approvals has its own permission.
+- 707b225: Allow approval extensions to manage child steps and let participants select the task that determines their form permissions.
+- ef14580: Show the child steps of an approval extension's container step in the flow diagram, the node list, the expected path, the progress and the activity, and let a person with pending tasks at several steps switch between them without losing what they typed.
+- 3edb8bc: Let approval extensions offer `afterEnter` and `afterLeave` hooks on the steps they add. A step type declares them with `hooks`, and approvals can then write `hooks/node.<key>.afterEnter.ts` and `hooks/node.<key>.afterLeave.ts` for the step. Hooks of a phase the type does not declare still fail the check.
+
+### Patch Changes
+
+- 885be9a: Enforce approval field permissions when uploading, downloading, and reusing attachments.
+- ef14580: Show in the progress when a container step was rejected, returned or skipped, name the step of each task a container opened in the approval lists, and count a container's child steps under the expected path.
+- ef14580: Pass matched child steps to approval previews, mark group errors in the node list, and open the linked task when switching documents.
+- f52561b: Identify system actions in approval hooks and include fields saved by plugin steps alongside changes made on submission.
+- dbf95cb: Reject unsupported approval node hooks before activation and explain which hooks can run instead.
+- 454b686: Separate approval design, executable code, and publishing permissions for users and delegated credentials.
+- d848c6b: Remove the deprecated extension interfaces. **Upgrade `@nocobase/app-plugin-approvals` and `@nocobase/app-plugin-approvals-pro` together**: an Approvals Pro release that still subclasses the management service does not start with this version, and the package manager does not prevent that combination.
+
+  If you wrote your own approval extension:
+
+  - Replace the registry's `management` slot and `removeFlow` with `definitionHooks`. `ApprovalManagement` is exported as a type only; call the service through `approvalManagementToken`.
+  - `/server` no longer re-exports `/server/spi`: import engine and extension contracts from `/server/spi`. Configuration, functions, actions, notifications and the node type contracts stay in `/server`.
+  - `/server/spi` no longer exports the names marked `@deprecated`: import shared types and functions such as `Flow` and `MODEL_FILE` from `/definition`, and route schemas such as `VersionParams` from `/server/route-kit`.
+  - `/client/designer` exports a fixed list of designer components and helpers instead of everything in its modules.
+
+- b793a3d: Require document view permission for scoped API keys to read approval documents, timelines and attachments, and prevent them from acting as participants.
+- Updated dependencies [454b686]
+- Updated dependencies [019d249]
+- Updated dependencies [0e2d7ef]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/app-plugin-users@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+
 ## 3.0.0-beta.6
 
 ### Patch Changes
