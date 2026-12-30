@@ -579,7 +579,22 @@ describe('departments of a source', () => {
       'R&D/Web',
     ]);
     expect(await departmentsOf('ada')).toEqual(['*R&D/Web', 'R&D (old)/Web']);
-    expect(codes(run.users.ada)).toContain('MEMBERSHIP_KEPT');
+    // By the names they have now, not the one both had.
+    expect(run.users.ada).toMatchObject({
+      changes: [
+        {
+          field: 'primaryDepartment',
+          from: 'R&D (old) / Web',
+          to: 'R&D / Web',
+        },
+      ],
+      notes: expect.arrayContaining([
+        {
+          code: 'MEMBERSHIP_KEPT',
+          params: { departments: 'R&D (old) / Web' },
+        },
+      ]),
+    });
   });
 
   it('swap their names, are renamed and moved, and keep who they are', async () => {

@@ -102,7 +102,7 @@ export function planMembership(
     before &&
     before.departmentId !== primary &&
     manual.includes(before) &&
-    departments.after.get(before.departmentId);
+    departments.names.to(before.departmentId);
   return {
     plan: {
       changes: changes.length > 0,
@@ -116,7 +116,7 @@ export function planMembership(
       ? [
           {
             code: 'MEMBERSHIP_KEPT',
-            params: { departments: keptPrimary.name },
+            params: { departments: keptPrimary },
           },
         ]
       : [],
@@ -165,19 +165,20 @@ function changesOf(
     readonly removed: readonly AccountAssignment[];
   },
 ): ItemChange[] {
-  const { from, to } = departments!.names;
+  // As the departments are called after the sync: one may have given its name away.
+  const { to } = departments!.names;
   const changes: ItemChange[] = [];
   if (before !== primary)
     changes.push({
       field: 'primaryDepartment',
-      from: from(before),
+      from: to(before),
       to: to(primary),
     });
   for (const { departmentId } of removed)
     if (departmentId !== before)
       changes.push({
         field: 'department',
-        from: from(departmentId),
+        from: to(departmentId),
         to: null,
       });
   for (const key of add)

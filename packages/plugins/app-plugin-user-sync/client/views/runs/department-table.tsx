@@ -171,16 +171,20 @@ export function DepartmentTable<T extends TreeItem>({
                       key={columns[index + 1]}
                       className={cn(
                         'align-top whitespace-normal max-md:block',
-                        nested && 'max-md:ps-10',
                         cell === null && 'max-md:hidden',
                       )}
                     >
-                      {labelsOnPhone ? (
-                        <span className='mb-1 block text-xs text-muted-foreground md:hidden'>
-                          {columns[index + 1]}
-                        </span>
-                      ) : null}
-                      {cell ?? <span className='text-muted-foreground'>—</span>}
+                      {/* Below the name, beside the button that folds it; the theme sets the padding of the cell itself. */}
+                      <div className={cn(nested && 'max-md:ps-8')}>
+                        {labelsOnPhone ? (
+                          <span className='mb-1 block text-xs text-muted-foreground md:hidden'>
+                            {columns[index + 1]}
+                          </span>
+                        ) : null}
+                        {cell ?? (
+                          <span className='text-muted-foreground'>—</span>
+                        )}
+                      </div>
                     </TableCell>
                   ))}
                 </TableRow>
