@@ -110,6 +110,11 @@ function: Agent skills
     "key": "agent-skills.create-failure",
     "title": "An administrator's new skill cannot be saved",
     "expected": "When creating fails, for example because the server is unreachable, the reason stays above the editor in the interface language and the draft is kept; Create tries again and clears it."
+  },
+  {
+    "key": "agent-skills.disk-change",
+    "title": "An administrator changes the default storage disk after adding files to a skill",
+    "expected": "The files the skill had before still open and download with the same content, and a file added afterwards opens as well."
   }
 ]
 ```

@@ -13,7 +13,10 @@ import {
   type ScopedRepository,
 } from '@nocobase/db';
 import type { driveManagerToken } from '@nocobase/app-server/drive';
-import { signedUrlsForceDisposition } from '@nocobase/drive';
+import {
+  signedUrlsForceDisposition,
+  type NocoBaseDriveDisk,
+} from '@nocobase/drive';
 import type { ServiceToken } from '@nocobase/service-provider';
 import type {
   FileRecord,
@@ -321,8 +324,8 @@ export class ServerFileRepositoryManager {
   }
 
   /**
-   * Counts a declared feature's file records and sums their sizes per disk, in one grouped query. `files` and `bytes`
-   * cover `usage.disk` when it is given and the whole Collection otherwise.
+   * Counts a declared feature's file records and sums their sizes per disk, in one grouped query, from its Collection's
+   * `disk` and `size` columns. Records without a disk are left out. `files` and `bytes` cover `usage.disk` when it is given and the whole Collection otherwise.
    */
   async usageStats(
     usage: Pick<FileUsageDefinition, 'collection' | 'connection'> & {
@@ -336,6 +339,7 @@ export class ServerFileRepositoryManager {
         aggregate: (a) => ({ files: a.count(), bytes: a.sum('size') }),
       });
     const disks = groups
+      .filter((group) => group.disk !== null)
       .map((group) => ({
         disk: String(group.disk),
         files: toCount(group.files),
@@ -474,8 +478,13 @@ export class ServerFileRepositoryManager {
     };
     const getUrl = (record: Pick<FileRecord, 'id' | 'ext'>): string =>
       `${accessPath}/${encodeURIComponent(record.id)}${record.ext ? `.${encodeURIComponent(record.ext)}` : ''}`;
-    const store = async (file: File, owned: string[]): Promise<FileRecord> => {
-      const disk = this.drive.use(options.disk);
+    // An upload keeps the disk it started with, so a configuration change meanwhile neither cuts it off nor sends its
+    // cleanup to another storage.
+    const store = async (
+      disk: NocoBaseDriveDisk,
+      file: File,
+      owned: string[],
+    ): Promise<FileRecord> => {
       const id = randomUUID();
       const filename = sanitizeFilename(file.name);
       const suffix =
@@ -527,6 +536,7 @@ export class ServerFileRepositoryManager {
       };
     };
     const compensate = async (
+      disk: NocoBaseDriveDisk | undefined,
       keys: string[],
       cause: unknown,
       databaseAttempted: boolean,
@@ -551,7 +561,7 @@ export class ServerFileRepositoryManager {
         }
       }
       const results = await Promise.allSettled(
-        keys.map((key) => this.drive.use(options.disk).delete(key)),
+        keys.map((key) => disk!.delete(key)),
       );
       const failures = results.filter((result) => result.status === 'rejected');
       if (failures.length)
@@ -568,6 +578,7 @@ export class ServerFileRepositoryManager {
       throw cause;
     };
     const cleanAfterRollback = async (
+      disk: NocoBaseDriveDisk | undefined,
       owned: readonly string[],
     ): Promise<void> => {
       // Verify through the root connection: a lost commit acknowledgement must retain committed objects.
@@ -581,7 +592,7 @@ export class ServerFileRepositoryManager {
           if (
             !(await committed.exists({ filter: { key, disk: options.disk } }))
           )
-            await this.drive.use(options.disk).delete(key);
+            await disk!.delete(key);
         }),
       );
       const failures = results.flatMap((result) =>
@@ -598,7 +609,7 @@ export class ServerFileRepositoryManager {
       validateCollection,
       getUrl,
       getStorageUrl: async (record) => {
-        const disk = this.drive.use(record.disk);
+        const disk = await this.drive.useRecorded(record.disk);
         return storageUrl(async () =>
           (await disk.getVisibility(record.key)) === 'public'
             ? disk.getUrl(record.key)
@@ -606,7 +617,7 @@ export class ServerFileRepositoryManager {
         );
       },
       getDownloadUrl: async (record) => {
-        const disk = this.drive.use(record.disk);
+        const disk = await this.drive.useRecorded(record.disk);
         if (!signedUrlsForceDisposition(disk.driver)) return null;
         // A signed request works whatever the object's ACL, so no visibility lookup is needed, and objects stored
         // before their disposition was, or by another writer, still download.
@@ -626,17 +637,19 @@ export class ServerFileRepositoryManager {
             'Exactly one File is required.',
           );
         const owned: string[] = [];
+        let disk: NocoBaseDriveDisk | undefined;
         options.transaction?.afterRollback(async () => {
-          await cleanAfterRollback(owned);
+          await cleanAfterRollback(disk, owned);
         });
         let result: UploadOneResult;
         let databaseAttempted = false;
         try {
-          const values = await store(file, owned);
+          disk = this.drive.use(options.disk);
+          const values = await store(disk, file, owned);
           databaseAttempted = true;
           result = await writable.createOne({ values });
         } catch (cause) {
-          return compensate(owned, cause, databaseAttempted);
+          return compensate(disk, owned, cause, databaseAttempted);
         }
         return {
           ...result,
@@ -658,21 +671,23 @@ export class ServerFileRepositoryManager {
             'At least one File is required.',
           );
         const owned: string[] = [];
+        let disk: NocoBaseDriveDisk | undefined;
         options.transaction?.afterRollback(async () => {
-          await cleanAfterRollback(owned);
+          await cleanAfterRollback(disk, owned);
         });
         let result: UploadManyResult;
         let databaseAttempted = false;
         try {
+          disk = this.drive.use(options.disk);
           const values: FileRecord[] = [];
-          for (const file of files) values.push(await store(file, owned));
+          for (const file of files) values.push(await store(disk, file, owned));
           databaseAttempted = true;
           result = await writable.createMany({
             values: values as [FileRecord, ...FileRecord[]],
             select: (s) => s.fields(...FILE_COLUMNS),
           });
         } catch (cause) {
-          return compensate(owned, cause, databaseAttempted);
+          return compensate(disk, owned, cause, databaseAttempted);
         }
         return {
           ...result,

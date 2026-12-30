@@ -4,6 +4,7 @@ import pagesZhCN from '../../shared/locales/pages.zh-CN.js';
 
 const zhCN: MailResource = {
   ...pagesZhCN,
+  fileUsage: '邮件附件',
   content: {
     memberSyncPending: '正文尚未下载完成，成员下次同步后可查看。',
     tooLarge: '正文超过 16 MiB 查看上限，请在原邮箱查看。附件仍可下载。',

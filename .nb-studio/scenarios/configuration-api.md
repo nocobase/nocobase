@@ -12,7 +12,7 @@ function: Runtime configuration and local CLI commands
   {
     "key": "configuration-api.default-disk",
     "title": "An administrator makes a new upload disk the default",
-    "expected": "The preview leaves the current disk unchanged. After saving and restarting, new files go to the selected disk under storage/uploads."
+    "expected": "The preview leaves the current disk unchanged. After saving, new files go to the selected disk under storage/uploads without a restart, and files stored before still open."
   },
   {
     "key": "configuration-api.disk-boundary",
@@ -27,12 +27,12 @@ function: Runtime configuration and local CLI commands
   {
     "key": "configuration-api.role-disk",
     "title": "An administrator changes an S3 disk using IAM to Alibaba Cloud OSS using an ECS RAM role",
-    "expected": "The new disk settings can be saved without application secrets keys and only the OSS settings remain after restart."
+    "expected": "The new disk settings can be saved without application secrets keys and only the OSS settings remain, in use without a restart."
   },
   {
     "key": "configuration-api.remove-disk",
     "title": "An administrator removes a disk added through runtime configuration",
-    "expected": "After the administrator selects another default and restarts, the removed disk no longer appears in the disk list."
+    "expected": "After the administrator selects another default and removes the disk, it no longer appears in the disk list, without a restart."
   },
   {
     "key": "configuration-api.named-entries",

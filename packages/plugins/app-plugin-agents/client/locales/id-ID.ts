@@ -41,6 +41,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Percakapan saya',
   fileUsage: 'Lampiran obrolan',
+  skillFileUsage: 'Berkas keterampilan',
   modelSuggestions: {
     design:
       'Penalaran terkuat: usulan, arsitektur, penyelidikan rumit dan peninjauan perubahan penting; juga implementasi rutin dan perubahan lintas paket.',
