@@ -1,5 +1,7 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
 
+const UNIQUE_KEY = 'approval_flow_documents_no_key_uq';
+
 /**
  * Document numbers (`numbering` in approval.json): the number of a document, kept on its runs as well because lists and
  * searches read those, and the last sequence taken in each period of each approval.
@@ -20,7 +22,8 @@ const migration: MigrationDefinition = defineMigration({
     });
     await builder.alterCollection('approvalFlowDocuments', (table) => {
       table.string('documentNo', { length: 128 });
-      table.string('documentNoKey', { length: 200 }).unique();
+      table.string('documentNoKey', { length: 200 });
+      table.unique('documentNoKey', { name: UNIQUE_KEY });
     });
     await builder.alterCollection('approvalFlowRuns', (table) => {
       table.string('documentNo', { length: 128 });
@@ -30,6 +33,8 @@ const migration: MigrationDefinition = defineMigration({
     await builder.alterCollection('approvalFlowRuns', (table) => {
       table.dropField('documentNo');
     });
+    // SQL Server refuses to drop a column its unique index still uses.
+    await builder.dropConstraint('approvalFlowDocuments', UNIQUE_KEY);
     await builder.alterCollection('approvalFlowDocuments', (table) => {
       table.dropField('documentNoKey');
       table.dropField('documentNo');
