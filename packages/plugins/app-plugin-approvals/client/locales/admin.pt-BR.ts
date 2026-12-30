@@ -768,6 +768,9 @@ const adminPtBR: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Todos os eventos configurados',
     nodeSummaryGoToPage: 'Abrir aba Notificações',
     nodeSummaryEdit: 'Editar',
+    nodeSummaryView: 'Ver',
+    discardHint:
+      'Se você sair sem salvar, as alterações desta regra serão perdidas.',
     nodeSummaryChannels: 'Canais: {{channels}}',
     nodeSummaryCustomCopy: 'Texto personalizado',
     nodeSummaryFollowDefault: 'Segue padrões',

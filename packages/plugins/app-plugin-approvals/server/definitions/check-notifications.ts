@@ -15,6 +15,7 @@ import {
   type NoticeExtension,
   noticeVariables,
   type EventOverrides,
+  overrideChannels,
   renderNotice,
   type NoticeConfig,
   type Messages,
@@ -27,6 +28,9 @@ type Report = (
   message: string,
   params: Record<string, string>,
 ) => void;
+
+const nodeOverrides = (node: FlowNode): EventOverrides | undefined =>
+  node.notifications;
 
 export function checkNotifications(
   config: NoticeConfig,
@@ -85,11 +89,16 @@ export function checkNotifications(
                     sortNoticeChannels([
                       ...NOTICE_CHANNEL_ORDER,
                       ...(config.channels ?? []),
-                      ...Object.keys(rule),
+                      ...overrideChannels(rule),
+                      // A step may add a channel of its own that still uses this shared copy.
+                      ...(owner
+                        ? []
+                        : nodes.flatMap((node) =>
+                            overrideChannels(nodeOverrides(node)?.[event]),
+                          )),
                     ])
                       .filter(
                         (type) =>
-                          type !== DEFAULT_TEMPLATE_CHANNEL &&
                           channelOptions(rule, type)[part] === undefined,
                       )
                       .flatMap((type) =>

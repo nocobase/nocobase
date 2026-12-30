@@ -774,6 +774,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Todos los eventos configurados',
     nodeSummaryGoToPage: 'Abrir pestaña Notificaciones',
     nodeSummaryEdit: 'Editar',
+    nodeSummaryView: 'Ver',
+    discardHint: 'Si sales sin guardar, se perderán los cambios de esta regla.',
     nodeSummaryChannels: 'Canales: {{channels}}',
     nodeSummaryCustomCopy: 'Texto personalizado',
     nodeSummaryFollowDefault: 'Sigue valores predeterminados',

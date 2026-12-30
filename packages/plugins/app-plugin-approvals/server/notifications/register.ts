@@ -259,6 +259,7 @@ function registerEvent(
         name,
         group,
         description: label('admin.notice.variables.' + name, name),
+        ...(name === 'document.url' ? { appendedTo: ['email'] } : {}),
       };
       variables.set(name, variable);
     }

@@ -784,6 +784,9 @@ const adminRuRU: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Все события настроены',
     nodeSummaryGoToPage: 'Открыть вкладку «Уведомления»',
     nodeSummaryEdit: 'Изменить',
+    nodeSummaryView: 'Просмотреть',
+    discardHint:
+      'Если выйти без сохранения, изменения этого правила будут потеряны.',
     nodeSummaryChannels: 'Каналы: {{channels}}',
     nodeSummaryCustomCopy: 'Свой текст',
     nodeSummaryFollowDefault: 'По умолчанию',

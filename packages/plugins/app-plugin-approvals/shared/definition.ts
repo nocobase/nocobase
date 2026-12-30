@@ -129,6 +129,7 @@ export {
 export { createMessageRenderer } from './notifications/render.js';
 export {
   DEFAULT_TEMPLATE_CHANNEL,
+  EVENT_ENABLED_KEY,
   NOTIFICATIONS_FILE,
   isNodeEvent,
   nodeEvents,
@@ -137,6 +138,7 @@ export {
   eventContext,
   deliveryChannels,
   channelOptions,
+  overrideChannels,
   noticeLocales,
   defaultNoticeChannels,
   NOTICE_CHANNEL_ORDER,

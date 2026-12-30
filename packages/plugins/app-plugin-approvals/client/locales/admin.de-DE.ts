@@ -765,6 +765,9 @@ const adminDeDE: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Alle Ereignisse konfiguriert',
     nodeSummaryGoToPage: 'Tab Benachrichtigungen öffnen',
     nodeSummaryEdit: 'Bearbeiten',
+    nodeSummaryView: 'Ansehen',
+    discardHint:
+      'Wenn Sie ohne Speichern fortfahren, gehen die Änderungen an dieser Regel verloren.',
     nodeSummaryChannels: 'Kanäle: {{channels}}',
     nodeSummaryCustomCopy: 'Benutzerdefinierter Text',
     nodeSummaryFollowDefault: 'Folgt Standards',

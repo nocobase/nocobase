@@ -114,6 +114,10 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
         name: z.string(),
         description: templateTextSchema,
         group: templateTextSchema.optional(),
+        appendedTo: z.array(z.string()).optional().meta({
+          description:
+            'Channel types whose message gets this variable added at the end when the shared body leaves it out.',
+        }),
       }),
     ),
     channels: z.array(

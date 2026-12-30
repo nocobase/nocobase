@@ -10,6 +10,8 @@ export const noticeOverrideSchema: JsonSchema = {
         pattern: '^(?!channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
       },
       properties: {
+        // Stops the event on every channel while keeping its copy.
+        enabled: { const: false },
         default: {
           type: 'object',
           additionalProperties: false,
@@ -68,7 +70,7 @@ export function notificationSchemaFor(extra: readonly string[]): JsonSchema {
         items: {
           type: 'string',
           pattern:
-            '^(?!default$|channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
+            '^(?!default$|enabled$|channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
         },
       },
       events: { $ref: '#/$defs/events' },

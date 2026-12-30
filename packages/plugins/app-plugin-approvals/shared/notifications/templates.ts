@@ -19,6 +19,8 @@ export interface ChannelOptions extends TemplateParts {
   sharedBody?: boolean;
 }
 export type ChannelRule = boolean | ChannelOptions;
+/** Reserved key in an override. `false` stops the event on every channel, present and future, while keeping its copy. */
+export const EVENT_ENABLED_KEY = 'enabled';
 export type NoticeOverride = false | Record<string, ChannelRule>;
 export interface NoticeRule {
   channels: string[];
@@ -31,7 +33,19 @@ export function channelOptions(
 ): ChannelOptions {
   if (rule === false) return { enabled: false };
   const value = rule && Object.hasOwn(rule, type) ? rule[type] : undefined;
-  return typeof value === 'boolean' ? { enabled: value } : (value ?? {});
+  const options =
+    typeof value === 'boolean' ? { enabled: value } : (value ?? {});
+  return rule?.[EVENT_ENABLED_KEY] === false &&
+    type !== DEFAULT_TEMPLATE_CHANNEL
+    ? { ...options, enabled: false }
+    : options;
+}
+
+/** The channel types an override names, without the reserved keys. */
+export function overrideChannels(rule: NoticeOverride | undefined): string[] {
+  return Object.keys(rule || {}).filter(
+    (key) => key !== DEFAULT_TEMPLATE_CHANNEL && key !== EVENT_ENABLED_KEY,
+  );
 }
 export type EventOverrides<E extends string = string> = Partial<
   Record<E, NoticeOverride>

@@ -97,10 +97,10 @@ const zhCN: NotificationResource = {
     channelOverrideRemoved: '已移除渠道专属模板，恢复跟随通用模板。',
     channelOverrideHint:
       '仅覆盖「{{channel}}」渠道文案，移除后恢复跟随通用模板。',
-    policySummary: '默认策略说明（修改此处会自动同步给所有继承全局模板的审批）',
+    policySummary: '默认策略说明（修改此处会自动同步给所有继承全局模板的通知）',
     showDetails: '展开',
     hideDetails: '收起',
-    emailAutoLinkHint: '邮件正文未包含单据链接变量时，发送时自动追加链接。',
+    emailAutoLinkHint: '正文未包含链接变量时，发送时会自动在末尾追加链接。',
   },
   logs: {
     deliveryOperations: '投递操作',

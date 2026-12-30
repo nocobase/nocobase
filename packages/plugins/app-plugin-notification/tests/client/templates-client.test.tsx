@@ -554,7 +554,10 @@ describe('notification template directory', () => {
       name: 'Approval: New task',
       category: 'Approvals',
       contributorLabel: 'Approvals',
-      variables: [{ name: 'document.title', description: 'Document title' }],
+      variables: [
+        { name: 'document.title', description: 'Document title' },
+        { name: 'document.url', description: 'Link', appendedTo: ['email'] },
+      ],
       channelOverrides: true,
       channels: [
         { name: 'inbox', type: 'in-app', configured: true, enabled: true },
@@ -667,6 +670,18 @@ describe('notification template directory', () => {
       expanded: false,
     });
     expect(policyToggle).toBeVisible();
+
+    // The email preview explains the added link, unless the text already has it.
+    const appended = /automatically append the link/u;
+    const preview = drawer.getByRole('region', { name: 'Preview' });
+    expect(drawer.queryByText(appended)).toBeNull();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Email' }));
+    expect(await drawer.findByText(appended)).toBeVisible();
+    fireEvent.change(drawer.getByLabelText('Body'), {
+      target: { value: 'See {{document.url}}' },
+    });
+    await waitFor(() => expect(drawer.queryByText(appended)).toBeNull());
+    fireEvent.change(drawer.getByLabelText('Body'), { target: { value: '' } });
 
     // Dirtying shared default then cancelling adding a channel override does not leave a ghost tab
     fireEvent.change(await drawer.findByLabelText('Title'), {

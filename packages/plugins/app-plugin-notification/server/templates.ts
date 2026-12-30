@@ -405,11 +405,14 @@ export class NotificationTemplateRegistry {
       locales: [...definition.locales],
       localeMode: definition.localeMode ?? 'separate',
       languagePolicy: text(definition.languagePolicy),
-      variables: definition.variables.map(({ name, description, group }) => ({
-        name,
-        description: text(description),
-        ...optionalText('group', group),
-      })),
+      variables: definition.variables.map(
+        ({ name, description, group, appendedTo }) => ({
+          name,
+          description: text(description),
+          ...optionalText('group', group),
+          ...(appendedTo ? { appendedTo: [...appendedTo] } : {}),
+        }),
+      ),
       channels: channels.map(
         ({ name, type, label, typeLabel, configured, enabled }) => ({
           name,

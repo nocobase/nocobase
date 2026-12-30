@@ -738,6 +738,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'すべてのイベントを設定済み',
     nodeSummaryGoToPage: '通知タブを開く',
     nodeSummaryEdit: '編集',
+    nodeSummaryView: '表示',
+    discardHint: '保存せずに離れると、このルールへの変更は失われます。',
     nodeSummaryChannels: 'チャネル：{{channels}}',
     nodeSummaryCustomCopy: 'カスタム文面',
     nodeSummaryFollowDefault: '既定を継承',

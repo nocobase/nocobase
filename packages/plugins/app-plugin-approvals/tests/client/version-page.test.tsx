@@ -27,7 +27,7 @@ import {
 import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -38,6 +38,10 @@ import {
 } from '../../client/extensions/slots.js';
 import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
+import {
+  NoticeTable,
+  type NoticeTableEditor,
+} from '../../client/designer/notice-table.js';
 import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
 import ApprovalAdminListPage from '../../client/pages/admin/list-content.js';
@@ -1029,7 +1033,7 @@ describe('community version page', () => {
       }),
     ).toBeChecked();
     for (const radio of within(policySection).getAllByRole('radio'))
-      expect(radio).toBeDisabled();
+      expect(radio).toHaveAttribute('aria-disabled', 'true');
     for (const box of within(policySection).getAllByRole('checkbox'))
       expect(box).toHaveAttribute('aria-disabled', 'true');
     expect(
@@ -1070,6 +1074,124 @@ describe('community version page', () => {
         name: /customize|insert variable|restore|copy to/i,
       }),
     ).toBeNull();
+  });
+
+  describe('notification rules', () => {
+    const files = {
+      'flow.json': JSON.stringify({
+        ...flow,
+        nodes: [
+          { ...flow.nodes[0], notifications: { todo: { email: false } } },
+          { key: 'copy', type: 'cc' },
+        ],
+      }),
+      'notifications.json': JSON.stringify({
+        events: { todo: { enabled: false, default: { title: 'kept' } } },
+      }),
+      'locales/en-US.json': JSON.stringify({ kept: 'Saved title' }),
+    };
+    const saveRule = vi.fn<NoticeTableEditor['saveRule']>();
+
+    function Rules(): ReactElement {
+      const [versionNo, setVersionNo] = useState(1);
+      return (
+        <>
+          <button onClick={() => setVersionNo(2)}>Next version</button>
+          <NoticeTable
+            approvalKey='trip'
+            approvalName='Business trip'
+            editor={{ saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }}
+            files={files}
+            flow={readFlow(files['flow.json'])}
+            language='en-US'
+            permissions={undefined}
+            // The approval mutes the new task; its first step sends it again, in the app only.
+            rules={(_config, _event, overrides) => ({
+              channels: overrides ? ['in-app'] : [],
+              byChannel: {},
+            })}
+            text={(value) => value}
+            versionNo={versionNo}
+          />
+        </>
+      );
+    }
+    const show = async (scope: string | RegExp) => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText(scope));
+      return within(await screen.findByRole('dialog'));
+    };
+
+    it('hides the text of a rule that is not sent, and keeps only what was saved', async () => {
+      const drawer = await show('Entire approval');
+      expect(drawer.queryByLabelText('Title')).toBeNull();
+      expect(drawer.queryByText('Channel preview')).toBeNull();
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Typed {{bad' },
+      });
+      fireEvent.click(drawer.getByRole('radio', { name: /Do not send/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          customCopy: true,
+          defaultCopy: { 'en-US': { title: 'Saved title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('asks before losing changes, whichever way the drawer closes', async () => {
+      const drawer = await show('Entire approval');
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Keep editing',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+      fireEvent.keyDown(drawer.getByRole('button', { name: 'Cancel' }), {
+        key: 'Escape',
+      });
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(saveRule).not.toHaveBeenCalled();
+      // Without a change it closes at once.
+      fireEvent.click(await screen.findByText('Entire approval'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('moves a step’s rule to the whole approval when the step does not produce the chosen event', async () => {
+      const drawer = await show(/^Node: /);
+      fireEvent.click(drawer.getByRole('combobox', { name: 'Event' }));
+      const choice = await screen.findByRole('option', { name: /^Copy/ });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
+      fireEvent.click(choice);
+      await waitFor(() =>
+        expect(
+          drawer.getByRole('combobox', { name: 'Scope' }),
+        ).toHaveTextContent('Entire approval'),
+      );
+    });
+
+    it('closes the drawer when another version is shown', async () => {
+      await show('Entire approval');
+      fireEvent.click(screen.getByText('Next version'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
   });
 
   it('shows the events a version defines in flow order, with nothing to change', async () => {

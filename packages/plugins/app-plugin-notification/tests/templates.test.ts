@@ -458,7 +458,10 @@ describe('kind routes own their permission boundary', () => {
       businessRule: 'Selected by approval administrator',
       locales: ['en-US', 'zh-CN'],
       languagePolicy: 'Recipient language',
-      variables: [{ name: 'document.title', description: 'Title' }],
+      variables: [
+        { name: 'document.title', description: 'Title' },
+        { name: 'document.url', description: 'Link', appendedTo: ['email'] },
+      ],
       channelSelection: 'sender',
       channels: ['in-app', 'email', 'web-push'],
       content: () => ({ title: 'Built-in', body: 'Built-in body' }),

@@ -84,10 +84,14 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js';
+import { Tabs, TabsList, TabsTrigger } from './ui/tabs.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** Cell spacing of the settings page's tables, as in `DataTable`. */
 const CELL = 'px-3 py-2.5 whitespace-normal';
+
+/** The tab of the text every channel shares; the other tabs are named after their channel type. */
+const SHARED_TAB = 'default';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
@@ -1203,48 +1207,37 @@ function KindDetail({
                 </div>
               </div>
               {usesChannelOverrides ? (
-                <div className='flex flex-wrap items-center gap-3 border-b'>
-                  <div
-                    role='tablist'
-                    aria-label={t('templates.channel')}
-                    className='flex flex-wrap items-center gap-4'
+                <div className='flex flex-wrap items-center gap-3 border-b pb-1'>
+                  <Tabs
+                    value={channelType ?? SHARED_TAB}
+                    onValueChange={(value) =>
+                      switchTemplate({
+                        channelType:
+                          value === SHARED_TAB ? undefined : String(value),
+                      })
+                    }
                   >
-                    <button
-                      type='button'
-                      role='tab'
-                      aria-selected={channelType === undefined}
-                      disabled={saving}
-                      onClick={() => switchTemplate({ channelType: undefined })}
-                      className={cn(
-                        '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                        channelType === undefined
-                          ? 'border-foreground font-semibold text-foreground'
-                          : 'border-transparent text-muted-foreground hover:text-foreground',
-                      )}
+                    <TabsList
+                      variant='line'
+                      aria-label={t('templates.channel')}
+                      className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
                     >
-                      {t('templates.sharedDefaultTab')}
-                    </button>
-                    {activeOverrideTabs.map((type) => (
-                      <button
-                        key={type}
-                        type='button'
-                        role='tab'
-                        aria-selected={channelType === type}
-                        disabled={saving}
-                        onClick={() => switchTemplate({ channelType: type })}
-                        className={cn(
-                          '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                          channelType === type
-                            ? 'border-foreground font-semibold text-foreground'
-                            : 'border-transparent text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {display.familyName(type)}
-                      </button>
-                    ))}
-                  </div>
+                      {[SHARED_TAB, ...activeOverrideTabs].map((type) => (
+                        <TabsTrigger
+                          key={type}
+                          value={type}
+                          disabled={saving}
+                          className='h-7 flex-none'
+                        >
+                          {type === SHARED_TAB
+                            ? t('templates.sharedDefaultTab')
+                            : display.familyName(type)}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                   {editable && remainingOverrideChannels.length > 0 ? (
-                    <div className='ml-auto pb-1.5'>
+                    <div className='ml-auto'>
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           disabled={saving}

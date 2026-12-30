@@ -701,6 +701,8 @@ const adminZhCN: typeof admin = {
     nodeSummaryAllConfigured: '全部事件已配置',
     nodeSummaryGoToPage: '前往通知页',
     nodeSummaryEdit: '编辑',
+    nodeSummaryView: '查看',
+    discardHint: '不保存就离开，对此规则的修改会丢失。',
     nodeSummaryChannels: '渠道：{{channels}}',
     nodeSummaryCustomCopy: '自定义文案',
     nodeSummaryFollowDefault: '沿用默认',

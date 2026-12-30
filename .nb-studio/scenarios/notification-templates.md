@@ -10,6 +10,11 @@ function: Notification message templates
     "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel with a warning icon beside its one-line column name whose tooltip, on hover and keyboard focus, says that no channel is set up and points to the Channels tab, and a disabled channel adds no column of its own."
   },
   {
+    "key": "notifications.kinds-customized",
+    "title": "An administrator finds the notification kinds with changed text",
+    "expected": "A kind with changed text is marked Modified. The Template column says Shared across channels, or Shared default with the channels that have their own text. The status filter narrows the list to modified kinds or to kinds with a channel template, and Clear filters shows every kind again."
+  },
+  {
     "key": "notifications.preview",
     "title": "An administrator previews a message template",
     "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable is reported in the preview while the rest of the drawer stays.",
@@ -20,6 +25,11 @@ function: Notification message templates
     "title": "An administrator changes the text of a notification kind",
     "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data.",
     "permission": true
+  },
+  {
+    "key": "notifications.shared-template-preview",
+    "title": "An administrator previews shared text on each channel",
+    "expected": "On the Shared (default) tab, choosing another channel above the preview shows the unsaved text as that channel sends it, and changes no saved text. For an approval notification whose text leaves out the document link, the email preview ends with the link and says it was added; once the text contains the link variable, that note is gone. Kinds that add no link never show the note."
   },
   {
     "key": "notifications.kind-text-discard",
@@ -38,14 +48,14 @@ function: Notification message templates
   },
   {
     "key": "notifications.channel-template",
-    "title": "An administrator customizes the English email for a notification kind",
-    "expected": "The saved email preview shows the edited text with sample values. The in-app message and emails in other languages keep their original text.",
+    "title": "An administrator gives a notification kind its own email text",
+    "expected": "Add channel template adds an Email tab next to Shared (default). After its text is saved, the email preview shows it with sample values and the list shows Shared default with +Email. In-app messages and emails in other languages keep following the shared text.",
     "permission": true
   },
   {
     "key": "notifications.channel-restore",
-    "title": "An administrator restores one channel’s default message",
-    "expected": "The selected channel and language show the built-in text again. Other custom versions remain available."
+    "title": "An administrator removes a channel's own template",
+    "expected": "After confirming Remove channel override, the tab disappears and that channel follows the shared text again in the selected language. Other channels' and languages' own texts stay. Closing the confirmation changes nothing."
   },
   {
     "key": "notifications.channel-conflict",

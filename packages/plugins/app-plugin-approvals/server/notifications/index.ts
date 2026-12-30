@@ -9,6 +9,7 @@ import {
   isNodeEvent,
   noticeColumns,
   defaultNoticeRule,
+  deliveryChannels,
   hasBuiltinDefaults,
   type ApplicationNoticeTemplates,
   type RegisteredNoticeDefaults,
@@ -346,7 +347,9 @@ export function createApprovalNotifier(
                   : undefined,
                 type,
               );
-              notice = { ...notice, rule };
+              const channelTypes = deliveryChannels(rule, notice.channelTypes);
+              if (!channelTypes.length) continue;
+              notice = { ...notice, rule, channelTypes };
             }
           }
           // A vacant seat also notifies its owner, who may name the handler.

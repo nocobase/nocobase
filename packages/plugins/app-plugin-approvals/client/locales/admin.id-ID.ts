@@ -745,6 +745,9 @@ const adminIdID: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Semua peristiwa dikonfigurasi',
     nodeSummaryGoToPage: 'Buka tab Notifikasi',
     nodeSummaryEdit: 'Edit',
+    nodeSummaryView: 'Lihat',
+    discardHint:
+      'Jika Anda keluar tanpa menyimpan, perubahan pada aturan ini akan hilang.',
     nodeSummaryChannels: 'Saluran: {{channels}}',
     nodeSummaryCustomCopy: 'Teks khusus',
     nodeSummaryFollowDefault: 'Mengikuti bawaan',

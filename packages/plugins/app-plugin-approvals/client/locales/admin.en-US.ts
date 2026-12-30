@@ -1085,6 +1085,9 @@ const admin = {
     nodeSummaryAllConfigured: 'All events configured',
     nodeSummaryGoToPage: 'Open Notifications tab',
     nodeSummaryEdit: 'Edit',
+    nodeSummaryView: 'View',
+    discardHint:
+      'The changes to this rule are lost if you leave without saving.',
     nodeSummaryChannels: 'Channels: {{channels}}',
     nodeSummaryCustomCopy: 'Custom text',
     nodeSummaryFollowDefault: 'Follows defaults',

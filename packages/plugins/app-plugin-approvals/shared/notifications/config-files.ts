@@ -1,5 +1,6 @@
 import {
   DEFAULT_TEMPLATE_CHANNEL,
+  EVENT_ENABLED_KEY,
   type NoticeConfig,
   type EventOverrides,
 } from './templates.js';
@@ -18,6 +19,7 @@ export const validNoticeEvents = (
       (record(rule) &&
         Object.entries(rule).every(([type, channel]) => {
           if (!CHANNEL_NAME.test(type)) return false;
+          if (type === EVENT_ENABLED_KEY) return channel === false;
           if (type === DEFAULT_TEMPLATE_CHANNEL) {
             return (
               record(channel) &&
@@ -50,6 +52,7 @@ const validChannelList = (channels: unknown): channels is string[] =>
     (type): type is string =>
       typeof type === 'string' &&
       type !== DEFAULT_TEMPLATE_CHANNEL &&
+      type !== EVENT_ENABLED_KEY &&
       CHANNEL_NAME.test(type),
   ) &&
   new Set(channels).size === channels.length;

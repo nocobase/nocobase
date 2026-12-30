@@ -2458,6 +2458,22 @@ test('notice.delivery: preparation failures identify affected recipients without
     path: '/approvals/' + created.id,
   });
   expect(await inbox(app, outsider.id, 0)).toEqual([]);
+  // A send without the engine's rule follows the version's own: its channels, or none for a muted event.
+  const extensions = app.container.resolve(approvalExtensionsToken);
+  const { noticeResolver } = extensions;
+  send.mockClear();
+  for (const allowed of [['email'], []]) {
+    extensions.noticeResolver = () => ({ channels: allowed, byChannel: {} });
+    await notifier.send([
+      { ...notice, channelTypes: ['in-app', 'email'], key: requestId() },
+    ]);
+  }
+  extensions.noticeResolver = noticeResolver;
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(
+    'approvalFlows.todo',
+    expect.objectContaining({ channelTypes: ['email'] }),
+  );
   // A plugin words why its step ended the document for each recipient.
   await notifier.send([
     {

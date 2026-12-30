@@ -1349,6 +1349,9 @@ describe('notice.permission', () => {
     { events: { bad: {} } },
     { events: { todo: { title: ' ' } } },
     { events: { todo: { default: false } } },
+    { events: { todo: { enabled: true } } },
+    { events: { todo: { enabled: { title: 'x' } } } },
+    { channels: ['enabled'] },
     { events: { todo: { default: { enabled: true } } } },
     { events: { todo: { email: { enabled: 'false' } } } },
     { events: { todo: { channels: { email: true } } } },
@@ -1359,6 +1362,27 @@ describe('notice.permission', () => {
     { channels: {} },
   ])('rejects incompatible notification configuration %j', (config) => {
     expect(hasErrors(check({ 'notifications.json': config }))).toBe(true);
+  });
+
+  it('checks shared approval text against a step that only sends through a channel of its own', () => {
+    // `values.note` is hidden from `mgr`, the only step that sends this event, and only through `team-chat`.
+    const input = {
+      'flow.json': changedFlow((f) => {
+        f.nodes[0].notifications = { todo: { 'team-chat': true } };
+      }),
+      'notifications.json': {
+        events: { todo: { enabled: false, default: { body: 'notice.fin' } } },
+      },
+      'locales/fr-FR.json': template,
+    };
+    expect(check(input)).toContainEqual(
+      expect.objectContaining({
+        path: '/events/todo/default/body',
+        params: expect.objectContaining({ affectedNode: 'mgr' }),
+      }),
+    );
+    // Without that step the event is not sent on any channel, so its kept text reaches nobody.
+    expect(check({ ...input, 'flow.json': changedFlow(() => {}) })).toEqual([]);
   });
 
   it('respects node default-slot overrides and per-channel overrides when checking field visibility', () => {

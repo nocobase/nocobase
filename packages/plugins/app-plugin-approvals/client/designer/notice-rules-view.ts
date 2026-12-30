@@ -1,5 +1,6 @@
 import {
   DEFAULT_TEMPLATE_CHANNEL,
+  EVENT_ENABLED_KEY,
   channelOptions,
   defaultNoticeChannels,
   eventContext,
@@ -7,6 +8,7 @@ import {
   nodeEvents,
   placedNodes,
   sortNoticeChannels,
+  overrideChannels as channelsOf,
   type EventOverrides,
   type Flow,
   type FlowNode,
@@ -126,18 +128,45 @@ export function inheritedEventChannels(
   );
 }
 
+/** The custom texts a draft would save, as `[channel, locale, part, text]`; empty when it keeps the inherited text. */
+function copyEntries(
+  draft: Pick<CustomRuleDraft, 'customCopy' | 'defaultCopy' | 'channelCopy'>,
+): string[][] {
+  if (!draft.customCopy) return [];
+  return Object.entries({
+    ...draft.channelCopy,
+    [DEFAULT_TEMPLATE_CHANNEL]: draft.defaultCopy,
+  }).flatMap(([channel, localized]) =>
+    Object.entries(localized).flatMap(([locale, parts]) =>
+      (['title', 'body'] as const).flatMap((part) =>
+        parts[part]?.trim() ? [[channel, locale, part, parts[part]]] : [],
+      ),
+    ),
+  );
+}
+
 export function hasCustomCopyContent(
   draft: Pick<CustomRuleDraft, 'customCopy' | 'defaultCopy' | 'channelCopy'>,
 ): boolean {
-  if (!draft.customCopy) return false;
-  const hasAny = (localized: Readonly<Record<string, TemplateParts>>) =>
-    Object.values(localized).some((parts) =>
-      Boolean(parts.title?.trim() || parts.body?.trim()),
-    );
-  if (hasAny(draft.defaultCopy)) return true;
-  return Object.values(draft.channelCopy).some((localized) =>
-    hasAny(localized),
-  );
+  return copyEntries(draft).length > 0;
+}
+
+/** Whether closing the drawer would lose a change made to the rule. */
+export function ruleDraftChanged(
+  draft: CustomRuleDraft,
+  initial: CustomRuleDraft,
+): boolean {
+  const saved = (value: CustomRuleDraft) =>
+    JSON.stringify([
+      value.event,
+      value.scope,
+      value.deliveryMode,
+      value.deliveryMode === 'custom' ? value.channels : [],
+      copyEntries(value)
+        .map((entry) => JSON.stringify(entry))
+        .sort(),
+    ]);
+  return saved(draft) !== saved(initial);
 }
 
 function readLocalizedParts(
@@ -161,10 +190,12 @@ function readLocalizedParts(
 
 function hasExplicitChannelToggle(override: NoticeOverride): boolean {
   if (override === false) return false;
-  return Object.entries(override).some(([type, entry]) => {
-    if (type === DEFAULT_TEMPLATE_CHANNEL) return false;
-    return typeof entry === 'boolean' || entry.enabled !== undefined;
-  });
+  return (
+    override[EVENT_ENABLED_KEY] === false ||
+    channelsOf(override).some(
+      (type) => channelOptions(override, type).enabled !== undefined,
+    )
+  );
 }
 
 function parseOverrideRow(
@@ -213,9 +244,8 @@ function parseOverrideRow(
 
   const channelCopy: Record<string, Record<string, TemplateParts>> = {};
   const overrideChannels: string[] = [];
-  for (const [type, entry] of Object.entries(override)) {
-    if (type === DEFAULT_TEMPLATE_CHANNEL || typeof entry === 'boolean')
-      continue;
+  for (const type of channelsOf(override)) {
+    const entry = channelOptions(override, type);
     if (entry.title || entry.body) {
       overrideChannels.push(type);
       channelCopy[type] = readLocalizedParts(entry, messages);

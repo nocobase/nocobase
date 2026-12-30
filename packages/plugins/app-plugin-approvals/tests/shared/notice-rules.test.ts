@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   builtinTemplate,
+  channelOptions,
   defaultNoticeRule,
   hasBuiltinDefaults,
   noticeTemplate,
+  overrideChannels,
   sortNoticeChannels,
 } from '../../shared/notifications/templates.js';
 
@@ -85,6 +87,21 @@ describe('notice channels', () => {
         'pager',
       ]),
     ).toEqual(['in-app', 'email', 'web-push', 'pager', 'team']);
+  });
+
+  it('keeps the text of an event turned off, on channels it never named too', () => {
+    const rule = {
+      enabled: false as const,
+      default: { title: 'shared' },
+      email: { enabled: true, title: 'mail' },
+    };
+    expect(overrideChannels(rule)).toEqual(['email']);
+    expect(channelOptions(rule, 'added-later')).toEqual({ enabled: false });
+    expect(channelOptions(rule, 'email')).toEqual({
+      enabled: false,
+      title: 'mail',
+    });
+    expect(channelOptions(rule, 'default')).toEqual({ title: 'shared' });
   });
 
   it('falls back from channel override to shared default application template with email auto-link', () => {

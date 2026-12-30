@@ -11,6 +11,7 @@ import {
 import {
   defaultNoticeRule,
   channelOptions,
+  overrideChannels,
 } from '../../shared/notifications/templates.js';
 // The purchase approval of docs/approval/spec/flow.example.json and env.example.json as an approval package, with an
 // application that has its collection, fields and roles: the base the definition tests break one thing at a time.
@@ -201,11 +202,13 @@ export function exampleChecks(): ApprovalCheckExtension[] {
     const rule = defaultNoticeRule(context);
     return {
       ...rule,
-      channels: rule.channels.filter(
+      channels: [
+        ...new Set([...rule.channels, ...overrideChannels(overrides?.[event])]),
+      ].filter(
         (type) =>
           channelOptions(overrides?.[event], type).enabled ??
           channelOptions(config.events?.[event], type).enabled ??
-          true,
+          rule.channels.includes(type),
       ),
     };
   };

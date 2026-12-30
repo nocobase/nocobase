@@ -780,6 +780,9 @@ const adminFrFR: LocaleResource<typeof admin> = {
     nodeSummaryAllConfigured: 'Tous les événements configurés',
     nodeSummaryGoToPage: 'Ouvrir l’onglet Notifications',
     nodeSummaryEdit: 'Modifier',
+    nodeSummaryView: 'Afficher',
+    discardHint:
+      'Si vous quittez sans enregistrer, les modifications de cette règle seront perdues.',
     nodeSummaryChannels: 'Canaux : {{channels}}',
     nodeSummaryCustomCopy: 'Texte personnalisé',
     nodeSummaryFollowDefault: 'Suit les valeurs par défaut',

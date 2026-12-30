@@ -179,6 +179,16 @@ export function TemplateEditor({
         displayChannel={displayChannel}
         savedPreview={savedPreview}
         draft={draft}
+        appendsLink={
+          !channelType &&
+          variables.some(
+            ({ name, appendedTo }) =>
+              appendedTo?.includes(previewChannelType ?? '') &&
+              !(
+                draft.body.trim() ? draft.body : edition.defaults.body
+              ).includes(`{{${name}}}`),
+          )
+        }
         unknown={unknown}
       />
     </div>
@@ -196,6 +206,7 @@ function DraftPreview({
   displayChannel,
   savedPreview,
   draft,
+  appendsLink,
   unknown,
 }: {
   readonly id: string;
@@ -207,6 +218,7 @@ function DraftPreview({
   readonly displayChannel?: (channel: string) => string;
   readonly savedPreview?: NotificationTemplatePreview;
   readonly draft: TemplateDraft;
+  readonly appendsLink: boolean;
   readonly unknown: readonly string[];
 }): ReactElement {
   const api = useSettingsApi();
@@ -310,7 +322,7 @@ function DraftPreview({
         >
           <p className='font-semibold break-words'>{content.title}</p>
           <p className='break-words whitespace-pre-wrap'>{content.body}</p>
-          {!channelType && activePreviewChannel === 'email' ? (
+          {appendsLink ? (
             <p className='pt-1 text-xs text-muted-foreground'>
               {t('templates.emailAutoLinkHint')}
             </p>

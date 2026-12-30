@@ -18,6 +18,16 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -32,6 +42,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -56,6 +67,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { errorStatus } from '../lib/errors.js';
 import { nodeName } from '../lib/flow-describe.js';
@@ -112,6 +124,7 @@ import {
   extractCustomRules,
   hasCustomCopyContent,
   inheritedEventChannels,
+  ruleDraftChanged,
   ruleKey,
   scopeNodeKey,
   type ApprovalChannelMode,
@@ -154,6 +167,8 @@ type DrawerState =
         readonly scope: CustomRuleScope;
       };
       readonly draft: CustomRuleDraft;
+      /** The draft as the drawer opened it, to tell whether closing loses anything. */
+      readonly initial: CustomRuleDraft;
       readonly language: string;
       /** `'default'` for the shared all-channel tab, or a specific channel key. */
       readonly copyTab: string;
@@ -401,7 +416,17 @@ export interface NoticeTableProps {
  * 2) Custom rules flat overview table (event x scope, decoupled channels & copy, inline enable switch)
  * 3) Right-hand Sheet drawer for quick default preview or decoupled custom rule editing with dynamic channel tabs.
  */
-export function NoticeTable({
+export function NoticeTable(props: NoticeTableProps): ReactElement {
+  // Drawers, rows kept after switching on and remembered channels belong to one version of one approval.
+  return (
+    <NoticeTableView
+      key={`${props.approvalKey}/${props.versionNo}`}
+      {...props}
+    />
+  );
+}
+
+function NoticeTableView({
   approvalKey,
   approvalName,
   versionNo,
@@ -657,6 +682,10 @@ export function NoticeTable({
   };
 
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  // What to do once the administrator agrees to lose the changes in the rule drawer.
+  const [pendingDiscard, setPendingDiscard] = useState<{
+    readonly proceed: () => void;
+  } | null>(null);
   const fieldRefs = useRef<Partial<Record<TemplatePart, FieldElement | null>>>(
     {},
   );
@@ -698,6 +727,16 @@ export function NoticeTable({
     clearUrlParams();
   };
 
+  const leaveDrawer = (proceed: () => void) => {
+    if (
+      canDesign &&
+      drawer?.kind === 'rule' &&
+      ruleDraftChanged(drawer.draft, drawer.initial)
+    )
+      setPendingDiscard({ proceed });
+    else proceed();
+  };
+
   const openPreviewDrawer = (event: string, lang = language0) => {
     const basis = eventContext(event, extensions);
     const chs = approvalBaseChannels(config, basis);
@@ -728,19 +767,21 @@ export function NoticeTable({
       row.overrideChannels.length > 0
         ? row.overrideChannels[0]
         : DEFAULT_TEMPLATE_CHANNEL);
+    const draft: CustomRuleDraft = {
+      event: row.event,
+      scope: row.scope,
+      deliveryMode: row.deliveryMode,
+      channels: chs.length ? [...chs] : ['in-app'],
+      customCopy: row.customCopy,
+      defaultCopy: row.defaultCopy,
+      channelCopy: row.channelCopy,
+    };
     setDrawer({
       kind: 'rule',
       mode: 'edit',
       original: { event: row.event, scope: row.scope },
-      draft: {
-        event: row.event,
-        scope: row.scope,
-        deliveryMode: row.deliveryMode,
-        channels: chs.length ? [...chs] : ['in-app'],
-        customCopy: row.customCopy,
-        defaultCopy: structuredClone(row.defaultCopy),
-        channelCopy: structuredClone(row.channelCopy),
-      },
+      draft,
+      initial: draft,
       language: opts?.language ?? language0,
       copyTab: defaultTab,
       previewChannel: chs[0] ?? 'in-app',
@@ -775,18 +816,20 @@ export function NoticeTable({
       basis,
       resolveRule,
     );
+    const draft: CustomRuleDraft = {
+      event: defaultEv,
+      scope: defaultScope,
+      deliveryMode: 'inherit',
+      channels: baseCh.length ? [...baseCh] : ['in-app'],
+      customCopy: false,
+      defaultCopy: {},
+      channelCopy: {},
+    };
     setDrawer({
       kind: 'rule',
       mode: 'add',
-      draft: {
-        event: defaultEv,
-        scope: defaultScope,
-        deliveryMode: 'inherit',
-        channels: baseCh.length ? [...baseCh] : ['in-app'],
-        customCopy: false,
-        defaultCopy: {},
-        channelCopy: {},
-      },
+      draft,
+      initial: draft,
       language: preset?.language ?? language0,
       copyTab: DEFAULT_TEMPLATE_CHANNEL,
       previewChannel: baseCh[0] ?? 'in-app',
@@ -1329,10 +1372,14 @@ export function NoticeTable({
         <div className='overflow-hidden rounded-lg border bg-card'>
           <div className='grid gap-3 p-4'>
             {/* 3-choice radio cards */}
-            <div
-              role='radiogroup'
+            <RadioGroup
               aria-label={t('admin.notice.policySection')}
-              className='grid grid-cols-1 gap-2 sm:grid-cols-3'
+              value={mode}
+              disabled={!canDesign}
+              onValueChange={(value) =>
+                handleModeChange(value as ApprovalChannelMode)
+              }
+              className='grid-cols-1 sm:grid-cols-3'
             >
               {(
                 [
@@ -1372,18 +1419,10 @@ export function NoticeTable({
                         'border-primary bg-primary/5',
                       checked &&
                         option.danger &&
-                        'border-amber-500/60 bg-amber-500/10',
+                        'border-(--status-warning)/60 bg-(--status-warning-background)',
                     )}
                   >
-                    <input
-                      type='radio'
-                      name='approvalNoticeChannelMode'
-                      value={option.value}
-                      checked={checked}
-                      disabled={!canDesign}
-                      onChange={() => handleModeChange(option.value)}
-                      className='mt-0.5 size-3.5 shrink-0 accent-primary'
-                    />
+                    <RadioGroupItem value={option.value} className='mt-0.5' />
                     <span className='grid gap-0.5'>
                       <span className='text-sm leading-5 font-semibold text-foreground'>
                         {option.title}
@@ -1395,7 +1434,7 @@ export function NoticeTable({
                   </label>
                 );
               })}
-            </div>
+            </RadioGroup>
 
             {/* Layer 2: Consistent Channel Checkbox Bar or Mute Banner */}
             {!isMuted ? (
@@ -1458,11 +1497,11 @@ export function NoticeTable({
             ) : (
               <div
                 role='status'
-                className='flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200'
+                className='flex items-start gap-2.5 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3.5 py-2.5 text-sm text-(--status-warning)'
               >
                 <Ban
                   aria-hidden
-                  className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+                  className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
                 />
                 <div className='grid gap-0.5'>
                   <span>{t('admin.notice.muteBanner')}</span>
@@ -1655,7 +1694,7 @@ export function NoticeTable({
                               <div className='flex flex-wrap items-center gap-2 text-xs'>
                                 <Badge
                                   variant='outline'
-                                  className='border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                                  className='border-(--status-warning)/40 bg-(--status-warning-background) text-(--status-warning)'
                                 >
                                   {t('admin.notice.redundantBadge')}
                                 </Badge>
@@ -1663,16 +1702,18 @@ export function NoticeTable({
                                   {t('admin.notice.redundantHint')}
                                 </span>
                                 {canDesign ? (
-                                  <button
+                                  <Button
                                     type='button'
+                                    variant='link'
+                                    size='xs'
+                                    className='h-auto p-0'
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleRemoveRedundant(row);
                                     }}
-                                    className='font-medium text-primary hover:underline'
                                   >
                                     {t('admin.notice.removeRule')}
-                                  </button>
+                                  </Button>
                                 ) : null}
                               </div>
                             </TableCell>
@@ -1685,7 +1726,7 @@ export function NoticeTable({
                                 )}
                               >
                                 {!isEnabled ? (
-                                  <span className='text-sm font-medium text-amber-700 dark:text-amber-400'>
+                                  <span className='text-sm font-medium text-(--status-warning)'>
                                     {t('admin.notice.deliveryOff')}
                                   </span>
                                 ) : row.deliveryMode === 'custom' ? (
@@ -1784,7 +1825,7 @@ export function NoticeTable({
       <Sheet
         open={drawer !== null}
         onOpenChange={(open) => {
-          if (!open) closeDrawer();
+          if (!open) leaveDrawer(closeDrawer);
         }}
       >
         <SheetContent
@@ -1907,7 +1948,6 @@ export function NoticeTable({
                         <Button
                           type='button'
                           variant='outline'
-                          size='sm'
                           onClick={closeDrawer}
                         >
                           {t('admin.notice.closeDrawer')}
@@ -1915,7 +1955,6 @@ export function NoticeTable({
                         {canDesign ? (
                           <Button
                             type='button'
-                            size='sm'
                             onClick={() =>
                               openAddRuleDrawer({
                                 event: drawer.event,
@@ -2273,12 +2312,16 @@ export function NoticeTable({
 
                   const handleSaveCurrentRule = () => {
                     if (!canDesign || duplicateRow || isNoOp) return;
-                    const keepCopy = hasCustomCopyContent(draft);
+                    const off = draft.deliveryMode === 'off';
+                    // An event that is not sent hides its text, so only the text saved before is kept, not unseen edits.
+                    const copy = off ? drawer.initial : draft;
+                    const keepCopy = hasCustomCopyContent(copy);
                     const cleaned: CustomRuleDraft = {
                       ...draft,
-                      ...(draft.deliveryMode === 'off' ? { channels: [] } : {}),
+                      channels: off ? [] : draft.channels,
                       customCopy: keepCopy,
-                      ...(keepCopy ? {} : { defaultCopy: {}, channelCopy: {} }),
+                      defaultCopy: keepCopy ? copy.defaultCopy : {},
+                      channelCopy: keepCopy ? copy.channelCopy : {},
                     };
                     const newKey = ruleKey(cleaned.event, cleaned.scope);
                     setRedundantKeys((prev) =>
@@ -2334,7 +2377,7 @@ export function NoticeTable({
                           size='icon-sm'
                           className='absolute top-3 right-3'
                           aria-label={t('admin.notice.closeDrawer')}
-                          onClick={closeDrawer}
+                          onClick={() => leaveDrawer(closeDrawer)}
                         >
                           <X className='size-4' />
                         </Button>
@@ -2356,11 +2399,18 @@ export function NoticeTable({
                                   nextEv,
                                   extensions,
                                 );
+                                const scopedNode = nodes.find(
+                                  (n) => n.key === scopeNodeKey(draft.scope),
+                                );
                                 updateDraft({
                                   event: nextEv,
-                                  scope: isNodeEvent(nextBasis)
-                                    ? draft.scope
-                                    : 'flow',
+                                  scope:
+                                    scopedNode &&
+                                    nodeEvents(scopedNode.type).includes(
+                                      nextBasis,
+                                    )
+                                      ? draft.scope
+                                      : 'flow',
                                 });
                               }}
                             >
@@ -2440,7 +2490,7 @@ export function NoticeTable({
                         {duplicateRow ? (
                           <div
                             role='alert'
-                            className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200'
+                            className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'
                           >
                             <span>
                               {t('admin.notice.duplicateRuleWarning', {
@@ -2452,7 +2502,11 @@ export function NoticeTable({
                               type='button'
                               variant='outline'
                               size='xs'
-                              onClick={() => openEditRuleDrawer(duplicateRow)}
+                              onClick={() =>
+                                leaveDrawer(() =>
+                                  openEditRuleDrawer(duplicateRow),
+                                )
+                              }
                             >
                               {t('admin.notice.openExistingRule')}
                             </Button>
@@ -2464,10 +2518,24 @@ export function NoticeTable({
                           <h3 className='text-sm font-medium text-foreground'>
                             {t('admin.notice.channels')}
                           </h3>
-                          <div
-                            role='radiogroup'
+                          <RadioGroup
                             aria-label={t('admin.notice.channels')}
-                            className='grid grid-cols-1 gap-2 sm:grid-cols-3'
+                            value={draft.deliveryMode}
+                            disabled={!canDesign}
+                            onValueChange={(value) => {
+                              const deliveryMode = value as RuleDeliveryMode;
+                              updateDraft({
+                                deliveryMode,
+                                channels:
+                                  deliveryMode === 'custom' &&
+                                  draft.channels.length === 0
+                                    ? baseCh.length
+                                      ? [...baseCh]
+                                      : ['in-app']
+                                    : draft.channels,
+                              });
+                            }}
+                            className='grid-cols-1 sm:grid-cols-3'
                           >
                             {(
                               [
@@ -2511,29 +2579,12 @@ export function NoticeTable({
                                       'border-primary bg-primary/5',
                                     checked &&
                                       option.danger &&
-                                      'border-amber-500/60 bg-amber-500/10',
+                                      'border-(--status-warning)/60 bg-(--status-warning-background)',
                                   )}
                                 >
-                                  <input
-                                    type='radio'
-                                    name='ruleDeliveryMode'
+                                  <RadioGroupItem
                                     value={option.value}
-                                    checked={checked}
-                                    disabled={!canDesign}
-                                    onChange={() => {
-                                      const nextChannels =
-                                        option.value === 'custom' &&
-                                        draft.channels.length === 0
-                                          ? baseCh.length
-                                            ? [...baseCh]
-                                            : ['in-app']
-                                          : draft.channels;
-                                      updateDraft({
-                                        deliveryMode: option.value,
-                                        channels: nextChannels,
-                                      });
-                                    }}
-                                    className='mt-0.5 size-3.5 shrink-0 accent-primary'
+                                    className='mt-0.5'
                                   />
                                   <span className='grid min-w-0 gap-0.5'>
                                     <span className='text-sm leading-5 font-medium text-foreground'>
@@ -2546,7 +2597,7 @@ export function NoticeTable({
                                 </label>
                               );
                             })}
-                          </div>
+                          </RadioGroup>
 
                           {draft.deliveryMode === 'custom' ? (
                             <div className='rounded-lg bg-muted/60 px-3 py-2.5'>
@@ -2603,359 +2654,371 @@ export function NoticeTable({
                               </div>
                             </div>
                           ) : draft.deliveryMode === 'off' ? (
-                            <div className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200'>
+                            <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'>
                               {offHintFor(draft.event)}
                             </div>
                           ) : null}
                         </div>
 
-                        {/* 3. Decoupled Message Text */}
-                        <div className='space-y-3 border-t pt-4'>
-                          <div className='flex flex-wrap items-center justify-between gap-2'>
-                            <div className='flex flex-wrap items-center gap-1.5'>
-                              <label className='inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground select-none'>
-                                <Checkbox
-                                  checked={draft.customCopy}
-                                  disabled={!canDesign}
-                                  onCheckedChange={(val) => {
-                                    updateDraft(
-                                      { customCopy: Boolean(val) },
-                                      { copyTab: DEFAULT_TEMPLATE_CHANNEL },
-                                    );
-                                  }}
-                                />
-                                <span>
-                                  {t('admin.notice.customCopyToggle')}
-                                </span>
-                              </label>
-                              <span className='text-xs font-normal text-muted-foreground'>
-                                (
-                                {isNodeScope
-                                  ? t('admin.notice.customCopyFollowApproval')
-                                  : t('admin.notice.customCopyFollowGlobal')}
-                                )
-                              </span>
-                            </div>
-                            <Select
-                              value={language}
-                              onValueChange={(next) => {
-                                if (next)
-                                  setDrawer({ ...drawer, language: next });
-                              }}
-                            >
-                              <SelectTrigger
-                                size='sm'
-                                aria-label={t('admin.notice.language')}
-                                className='w-auto'
+                        {invalidLocale ? (
+                          <div
+                            role='alert'
+                            className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive'
+                          >
+                            <span>
+                              {t('admin.notice.invalid', {
+                                file: localeFile(language),
+                              })}
+                            </span>
+                            {fileLink ? (
+                              <Link
+                                to={fileLink(localeFile(language))}
+                                className='font-medium underline'
                               >
-                                <SelectValue>
-                                  {getLocaleDisplayName(language, language0)}
-                                </SelectValue>
-                              </SelectTrigger>
-                              <SelectContent>
-                                {languages.map((lang) => (
-                                  <SelectItem key={lang} value={lang}>
-                                    {getLocaleDisplayName(lang, language0)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                                {localeFile(language)}
+                              </Link>
+                            ) : null}
                           </div>
+                        ) : null}
 
-                          {invalidLocale ? (
-                            <div
-                              role='alert'
-                              className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive'
-                            >
-                              <span>
-                                {t('admin.notice.invalid', {
-                                  file: localeFile(language),
-                                })}
-                              </span>
-                              {fileLink ? (
-                                <Link
-                                  to={fileLink(localeFile(language))}
-                                  className='font-medium underline'
-                                >
-                                  {localeFile(language)}
-                                </Link>
-                              ) : null}
-                            </div>
-                          ) : null}
-
-                          {!draft.customCopy ? (
-                            <NoticePreviewCard
-                              eventName={evName}
-                              recipientRole={recipient}
-                              channel={previewCh}
-                              channelLabel={channelLabel}
-                              availableChannels={availPrevChannels}
-                              onSelectChannel={(next) =>
-                                setDrawer({ ...drawer, previewChannel: next })
-                              }
-                              language={language}
-                              preview={rendered.preview}
-                              samplePerson={sampleText('samplePerson')}
-                              sampleNodeName={rendered.sampleNodeName}
-                              loading={sampleLoading}
-                            />
-                          ) : (
-                            <div className='space-y-3'>
-                              {/* Dynamic Channel Tabs */}
-                              <div className='flex flex-wrap items-center gap-3 border-b'>
-                                <div
-                                  role='tablist'
-                                  aria-label={t('admin.notice.copyColumn')}
-                                  className='flex flex-wrap items-center gap-4'
-                                >
-                                  <button
-                                    type='button'
-                                    role='tab'
-                                    aria-selected={
-                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                    }
-                                    onClick={() =>
-                                      setDrawer({
-                                        ...drawer,
-                                        copyTab: DEFAULT_TEMPLATE_CHANNEL,
-                                      })
-                                    }
-                                    className={cn(
-                                      '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                        ? 'border-foreground font-semibold text-foreground'
-                                        : 'border-transparent text-muted-foreground hover:text-foreground',
-                                    )}
-                                  >
-                                    {t('admin.notice.sharedCopyTab')}
-                                  </button>
-                                  {channelTabs.map((ch) => (
-                                    <button
-                                      key={ch}
-                                      type='button'
-                                      role='tab'
-                                      aria-selected={activeCopyTab === ch}
-                                      onClick={() =>
-                                        setDrawer({
-                                          ...drawer,
-                                          copyTab: ch,
-                                        })
-                                      }
-                                      className={cn(
-                                        '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                                        activeCopyTab === ch
-                                          ? 'border-foreground font-semibold text-foreground'
-                                          : 'border-transparent text-muted-foreground hover:text-foreground',
-                                      )}
-                                    >
-                                      {channelLabel(ch)}
-                                    </button>
-                                  ))}
-                                </div>
-                                {canDesign &&
-                                remainingCopyChannels.length > 0 ? (
-                                  <div className='ml-auto pb-1.5'>
-                                    <DropdownMenu>
-                                      <DropdownMenuTrigger
-                                        render={
-                                          <Button
-                                            type='button'
-                                            variant='outline'
-                                            size='xs'
-                                            className='border-dashed text-muted-foreground'
-                                          />
-                                        }
-                                      >
-                                        <Plus aria-hidden className='size-3' />
-                                        {t('admin.notice.addChannelCopy')}
-                                        <ChevronDown
-                                          aria-hidden
-                                          className='size-3'
-                                        />
-                                      </DropdownMenuTrigger>
-                                      <DropdownMenuContent align='end'>
-                                        {remainingCopyChannels.map((ch) => (
-                                          <DropdownMenuItem
-                                            key={ch}
-                                            onClick={() => {
-                                              updateDraft(
-                                                {
-                                                  channelCopy: {
-                                                    ...draft.channelCopy,
-                                                    [ch]: {},
-                                                  },
-                                                },
-                                                { copyTab: ch },
-                                              );
-                                            }}
-                                          >
-                                            {channelLabel(ch)}
-                                          </DropdownMenuItem>
-                                        ))}
-                                      </DropdownMenuContent>
-                                    </DropdownMenu>
-                                  </div>
-                                ) : null}
-                              </div>
-
-                              {activeCopyTab !== DEFAULT_TEMPLATE_CHANNEL ? (
-                                <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                        {/* 3. Decoupled Message Text, only for an event that is sent */}
+                        {draft.deliveryMode !== 'off' ? (
+                          <div className='space-y-3 border-t pt-4'>
+                            <div className='flex flex-wrap items-center justify-between gap-2'>
+                              <div className='flex flex-wrap items-center gap-1.5'>
+                                <label className='inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground select-none'>
+                                  <Checkbox
+                                    checked={draft.customCopy}
+                                    disabled={!canDesign}
+                                    onCheckedChange={(val) => {
+                                      updateDraft(
+                                        { customCopy: Boolean(val) },
+                                        { copyTab: DEFAULT_TEMPLATE_CHANNEL },
+                                      );
+                                    }}
+                                  />
                                   <span>
-                                    {t('admin.notice.channelCopyHint', {
-                                      channel: channelLabel(activeCopyTab),
-                                    })}
+                                    {t('admin.notice.customCopyToggle')}
                                   </span>
-                                  {canDesign ? (
-                                    <button
-                                      type='button'
-                                      onClick={() => {
-                                        const nextCopy = {
-                                          ...draft.channelCopy,
-                                        };
-                                        delete nextCopy[activeCopyTab];
-                                        updateDraft(
-                                          { channelCopy: nextCopy },
-                                          {
-                                            copyTab: DEFAULT_TEMPLATE_CHANNEL,
-                                          },
-                                        );
-                                      }}
-                                      className='font-medium text-destructive hover:underline'
-                                    >
-                                      {t('admin.notice.removeChannelCopy')}
-                                    </button>
-                                  ) : null}
-                                </div>
-                              ) : null}
-
-                              <div className='grid gap-1.5'>
-                                <div className='flex flex-wrap items-center justify-between gap-2'>
-                                  <Label htmlFor='rule-copy-title'>
-                                    {t('admin.notice.title')}
-                                  </Label>
-                                  {renderVariableMenu(
-                                    'title',
-                                    currentSlotParts.title ?? '',
-                                  )}
-                                </div>
-                                <Input
-                                  id='rule-copy-title'
-                                  ref={(el) => focusDiagnosedField('title', el)}
-                                  value={currentSlotParts.title ?? ''}
-                                  disabled={!canDesign || invalidLocale}
-                                  placeholder={rendered.inherited.title}
-                                  onSelect={(e) =>
-                                    recordSelection('title', e.currentTarget)
-                                  }
-                                  onKeyUp={(e) =>
-                                    recordSelection('title', e.currentTarget)
-                                  }
-                                  onChange={(e) =>
-                                    handleCopyInput('title', e.target.value)
-                                  }
-                                />
+                                </label>
+                                <span className='text-xs font-normal text-muted-foreground'>
+                                  (
+                                  {isNodeScope
+                                    ? t('admin.notice.customCopyFollowApproval')
+                                    : t('admin.notice.customCopyFollowGlobal')}
+                                  )
+                                </span>
                               </div>
+                              <Select
+                                value={language}
+                                onValueChange={(next) => {
+                                  if (next)
+                                    setDrawer({ ...drawer, language: next });
+                                }}
+                              >
+                                <SelectTrigger
+                                  size='sm'
+                                  aria-label={t('admin.notice.language')}
+                                  className='w-auto'
+                                >
+                                  <SelectValue>
+                                    {getLocaleDisplayName(language, language0)}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {languages.map((lang) => (
+                                    <SelectItem key={lang} value={lang}>
+                                      {getLocaleDisplayName(lang, language0)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
 
-                              <div className='grid gap-1.5'>
-                                <div className='flex flex-wrap items-center justify-between gap-2'>
-                                  <Label htmlFor='rule-copy-body'>
-                                    {t('admin.notice.body')}
-                                  </Label>
-                                  {renderVariableMenu(
-                                    'body',
-                                    currentSlotParts.body ?? '',
-                                  )}
-                                </div>
-                                <Textarea
-                                  id='rule-copy-body'
-                                  ref={(el) => focusDiagnosedField('body', el)}
-                                  rows={4}
-                                  value={currentSlotParts.body ?? ''}
-                                  disabled={!canDesign || invalidLocale}
-                                  placeholder={rendered.inherited.body}
-                                  onSelect={(e) =>
-                                    recordSelection('body', e.currentTarget)
-                                  }
-                                  onKeyUp={(e) =>
-                                    recordSelection('body', e.currentTarget)
-                                  }
-                                  onChange={(e) =>
-                                    handleCopyInput('body', e.target.value)
-                                  }
-                                />
-                              </div>
-
-                              {missingCurrentLocale && otherLocaleWithText ? (
-                                <div className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200'>
-                                  {t('admin.notice.missingTranslation', {
-                                    language: getLocaleDisplayName(
-                                      language,
-                                      language0,
-                                    ),
-                                    source: getLocaleDisplayName(
-                                      otherLocaleWithText,
-                                      language0,
-                                    ),
-                                  })}
-                                </div>
-                              ) : null}
-
+                            {!draft.customCopy ? (
                               <NoticePreviewCard
                                 eventName={evName}
                                 recipientRole={recipient}
                                 channel={previewCh}
                                 channelLabel={channelLabel}
-                                availableChannels={
-                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                    ? availPrevChannels
-                                    : undefined
-                                }
-                                onSelectChannel={
-                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                    ? (next) =>
-                                        setDrawer({
-                                          ...drawer,
-                                          previewChannel: next,
-                                        })
-                                    : undefined
+                                availableChannels={availPrevChannels}
+                                onSelectChannel={(next) =>
+                                  setDrawer({ ...drawer, previewChannel: next })
                                 }
                                 language={language}
                                 preview={rendered.preview}
                                 samplePerson={sampleText('samplePerson')}
                                 sampleNodeName={rendered.sampleNodeName}
                                 loading={sampleLoading}
-                                noteText={
-                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL &&
-                                  channelTabs.includes(previewCh)
-                                    ? t('admin.notice.channelCopyPreviewNote', {
-                                        channel: channelLabel(previewCh),
-                                      })
-                                    : undefined
-                                }
-                                showEmailAutoLink={
-                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL &&
-                                  previewCh === 'email' &&
-                                  !channelTabs.includes('email') &&
-                                  Boolean(effectiveSharedParts?.body?.trim()) &&
-                                  !effectiveSharedParts!.body!.includes(
-                                    '{{document.url}}',
-                                  )
-                                }
                               />
-                            </div>
-                          )}
-                        </div>
+                            ) : (
+                              <Tabs
+                                value={activeCopyTab}
+                                onValueChange={(value) =>
+                                  setDrawer({
+                                    ...drawer,
+                                    copyTab: String(value),
+                                  })
+                                }
+                                className='gap-3'
+                              >
+                                {/* Dynamic Channel Tabs */}
+                                <div className='flex flex-wrap items-center gap-3 border-b pb-1'>
+                                  <TabsList
+                                    variant='line'
+                                    aria-label={t('admin.notice.copyColumn')}
+                                    className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
+                                  >
+                                    {[
+                                      DEFAULT_TEMPLATE_CHANNEL,
+                                      ...channelTabs,
+                                    ].map((ch) => (
+                                      <TabsTrigger
+                                        key={ch}
+                                        value={ch}
+                                        className='h-7 flex-none'
+                                      >
+                                        {ch === DEFAULT_TEMPLATE_CHANNEL
+                                          ? t('admin.notice.sharedCopyTab')
+                                          : channelLabel(ch)}
+                                      </TabsTrigger>
+                                    ))}
+                                  </TabsList>
+                                  {canDesign &&
+                                  remainingCopyChannels.length > 0 ? (
+                                    <div className='ml-auto'>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                          render={
+                                            <Button
+                                              type='button'
+                                              variant='outline'
+                                              size='xs'
+                                              className='border-dashed text-muted-foreground'
+                                            />
+                                          }
+                                        >
+                                          <Plus
+                                            aria-hidden
+                                            className='size-3'
+                                          />
+                                          {t('admin.notice.addChannelCopy')}
+                                          <ChevronDown
+                                            aria-hidden
+                                            className='size-3'
+                                          />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align='end'>
+                                          {remainingCopyChannels.map((ch) => (
+                                            <DropdownMenuItem
+                                              key={ch}
+                                              onClick={() => {
+                                                updateDraft(
+                                                  {
+                                                    channelCopy: {
+                                                      ...draft.channelCopy,
+                                                      [ch]: {},
+                                                    },
+                                                  },
+                                                  { copyTab: ch },
+                                                );
+                                              }}
+                                            >
+                                              {channelLabel(ch)}
+                                            </DropdownMenuItem>
+                                          ))}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <TabsContent
+                                  value={activeCopyTab}
+                                  className='space-y-3'
+                                >
+                                  {activeCopyTab !==
+                                  DEFAULT_TEMPLATE_CHANNEL ? (
+                                    <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                                      <span>
+                                        {t('admin.notice.channelCopyHint', {
+                                          channel: channelLabel(activeCopyTab),
+                                        })}
+                                      </span>
+                                      {canDesign ? (
+                                        <Button
+                                          type='button'
+                                          variant='link'
+                                          size='xs'
+                                          className='h-auto p-0 text-destructive'
+                                          onClick={() => {
+                                            const nextCopy = {
+                                              ...draft.channelCopy,
+                                            };
+                                            delete nextCopy[activeCopyTab];
+                                            updateDraft(
+                                              { channelCopy: nextCopy },
+                                              {
+                                                copyTab:
+                                                  DEFAULT_TEMPLATE_CHANNEL,
+                                              },
+                                            );
+                                          }}
+                                        >
+                                          {t('admin.notice.removeChannelCopy')}
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+
+                                  <div className='grid gap-1.5'>
+                                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                                      <Label htmlFor='rule-copy-title'>
+                                        {t('admin.notice.title')}
+                                      </Label>
+                                      {renderVariableMenu(
+                                        'title',
+                                        currentSlotParts.title ?? '',
+                                      )}
+                                    </div>
+                                    <Input
+                                      id='rule-copy-title'
+                                      ref={(el) =>
+                                        focusDiagnosedField('title', el)
+                                      }
+                                      value={currentSlotParts.title ?? ''}
+                                      disabled={!canDesign || invalidLocale}
+                                      placeholder={rendered.inherited.title}
+                                      onSelect={(e) =>
+                                        recordSelection(
+                                          'title',
+                                          e.currentTarget,
+                                        )
+                                      }
+                                      onKeyUp={(e) =>
+                                        recordSelection(
+                                          'title',
+                                          e.currentTarget,
+                                        )
+                                      }
+                                      onChange={(e) =>
+                                        handleCopyInput('title', e.target.value)
+                                      }
+                                    />
+                                  </div>
+
+                                  <div className='grid gap-1.5'>
+                                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                                      <Label htmlFor='rule-copy-body'>
+                                        {t('admin.notice.body')}
+                                      </Label>
+                                      {renderVariableMenu(
+                                        'body',
+                                        currentSlotParts.body ?? '',
+                                      )}
+                                    </div>
+                                    <Textarea
+                                      id='rule-copy-body'
+                                      ref={(el) =>
+                                        focusDiagnosedField('body', el)
+                                      }
+                                      rows={4}
+                                      value={currentSlotParts.body ?? ''}
+                                      disabled={!canDesign || invalidLocale}
+                                      placeholder={rendered.inherited.body}
+                                      onSelect={(e) =>
+                                        recordSelection('body', e.currentTarget)
+                                      }
+                                      onKeyUp={(e) =>
+                                        recordSelection('body', e.currentTarget)
+                                      }
+                                      onChange={(e) =>
+                                        handleCopyInput('body', e.target.value)
+                                      }
+                                    />
+                                  </div>
+
+                                  {missingCurrentLocale &&
+                                  otherLocaleWithText ? (
+                                    <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2 text-xs text-(--status-warning)'>
+                                      {t('admin.notice.missingTranslation', {
+                                        language: getLocaleDisplayName(
+                                          language,
+                                          language0,
+                                        ),
+                                        source: getLocaleDisplayName(
+                                          otherLocaleWithText,
+                                          language0,
+                                        ),
+                                      })}
+                                    </div>
+                                  ) : null}
+
+                                  <NoticePreviewCard
+                                    eventName={evName}
+                                    recipientRole={recipient}
+                                    channel={previewCh}
+                                    channelLabel={channelLabel}
+                                    availableChannels={
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                        ? availPrevChannels
+                                        : undefined
+                                    }
+                                    onSelectChannel={
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                        ? (next) =>
+                                            setDrawer({
+                                              ...drawer,
+                                              previewChannel: next,
+                                            })
+                                        : undefined
+                                    }
+                                    language={language}
+                                    preview={rendered.preview}
+                                    samplePerson={sampleText('samplePerson')}
+                                    sampleNodeName={rendered.sampleNodeName}
+                                    loading={sampleLoading}
+                                    noteText={
+                                      activeCopyTab ===
+                                        DEFAULT_TEMPLATE_CHANNEL &&
+                                      channelTabs.includes(previewCh)
+                                        ? t(
+                                            'admin.notice.channelCopyPreviewNote',
+                                            {
+                                              channel: channelLabel(previewCh),
+                                            },
+                                          )
+                                        : undefined
+                                    }
+                                    showEmailAutoLink={
+                                      activeCopyTab ===
+                                        DEFAULT_TEMPLATE_CHANNEL &&
+                                      previewCh === 'email' &&
+                                      !channelTabs.includes('email') &&
+                                      Boolean(
+                                        effectiveSharedParts?.body?.trim(),
+                                      ) &&
+                                      !effectiveSharedParts!.body!.includes(
+                                        '{{document.url}}',
+                                      )
+                                    }
+                                  />
+                                </TabsContent>
+                              </Tabs>
+                            )}
+                          </div>
+                        ) : null}
 
                         {/* No-op Warning Banner (shown only when all dimensions are still at default) */}
                         {isAllDefault && !duplicateRow && !invalidLocale ? (
                           <div
                             role='alert'
-                            className='flex flex-wrap items-start justify-between gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200'
+                            className='flex flex-wrap items-start justify-between gap-2.5 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'
                           >
                             <div className='flex min-w-0 flex-1 items-start gap-2'>
                               <TriangleAlert
                                 aria-hidden
-                                className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+                                className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
                               />
                               <span>
                                 {dMode === 'edit'
@@ -2979,13 +3042,14 @@ export function NoticeTable({
 
                       <div className='flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-5'>
                         {dMode === 'edit' && canDesign ? (
-                          <button
+                          <Button
                             type='button'
+                            variant='link'
+                            className='px-0 text-destructive'
                             onClick={handleDeleteCurrentRule}
-                            className='text-sm font-medium text-destructive hover:underline'
                           >
                             {t('admin.notice.deleteRule')}
-                          </button>
+                          </Button>
                         ) : (
                           <span />
                         )}
@@ -2993,15 +3057,13 @@ export function NoticeTable({
                           <Button
                             type='button'
                             variant='outline'
-                            size='sm'
-                            onClick={closeDrawer}
+                            onClick={() => leaveDrawer(closeDrawer)}
                           >
                             {t('admin.notice.cancel')}
                           </Button>
                           {canDesign ? (
                             <Button
                               type='button'
-                              size='sm'
                               disabled={
                                 Boolean(duplicateRow) || isNoOp || invalidLocale
                               }
@@ -3018,6 +3080,37 @@ export function NoticeTable({
               : null}
         </SheetContent>
       </Sheet>
+      <AlertDialog
+        open={pendingDiscard !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDiscard(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('admin.environmentPeople.discardTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('admin.notice.discardHint')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('admin.environmentPeople.keepEditing')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                setPendingDiscard(null);
+                pendingDiscard?.proceed();
+              }}
+            >
+              {t('admin.environmentPeople.discard')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
