@@ -222,7 +222,7 @@ export class Progression {
       op.action = {
         type: result.kind,
         comment: result.cause ? null : op.conclusionComment,
-        actorId: null,
+        actorId: result.actorId ?? null,
       };
     }
     let changes: JsonObject | undefined;
