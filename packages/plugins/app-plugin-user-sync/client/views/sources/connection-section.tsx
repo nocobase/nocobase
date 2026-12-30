@@ -453,8 +453,9 @@ function ConnectionTest({
     }
   };
   return (
+    // On a phone a result too long for the space beside the button goes below it.
     <div
-      className='grid justify-items-start gap-2'
+      className='flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap'
       ref={(node) => {
         mounted.current = node !== null;
       }}
@@ -469,14 +470,14 @@ function ConnectionTest({
       >
         {t('test.action')}
       </PendingButton>
-      <div role='status' className='text-sm wrap-anywhere'>
+      <div role='status' className='min-w-0 text-sm wrap-anywhere'>
         {!result ? null : result.error ? (
           <span className='flex items-start gap-1.5 text-destructive'>
             <CircleAlertIcon
               aria-hidden='true'
               className='mt-0.5 size-4 shrink-0'
             />
-            {result.error}
+            <span className='min-w-0'>{result.error}</span>
           </span>
         ) : (
           <span className='flex items-start gap-1.5 text-(--status-success)'>

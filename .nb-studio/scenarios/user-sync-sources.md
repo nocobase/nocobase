@@ -13,7 +13,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.add-standalone",
     "title": "An administrator adds a source with its own connection",
-    "expected": "The form is made from the fields of the chosen source type. A wrong key or address makes the connection test show the reason of the source plugin, and correct settings show that it succeeded. After saving, the source is listed as never synced, and nobody was added or changed.",
+    "expected": "The form is made from the fields of the chosen source type. A wrong key or address makes the connection test show the reason of the source plugin beside its button, and correct settings show that it succeeded in the same place. After saving, the source is listed as never synced, and nobody was added or changed.",
     "permission": true
   },
   {

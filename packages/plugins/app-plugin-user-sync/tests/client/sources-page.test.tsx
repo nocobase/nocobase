@@ -518,6 +518,9 @@ describe('Source form', () => {
     const test = screen.getByRole('button', { name: 'Test connection' });
     await userEvent.click(test);
     await screen.findByText('The key was refused.');
+    // Beside the button, where it is also announced.
+    expect(test.nextElementSibling).toHaveAttribute('role', 'status');
+    expect(test.nextElementSibling).toHaveTextContent('The key was refused.');
     await userEvent.clear(key);
     expect(screen.queryByText('The key was refused.')).toBeNull();
     await userEvent.type(key, 'right');
