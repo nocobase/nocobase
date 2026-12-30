@@ -3,7 +3,7 @@
 `@nocobase/app-plugin-file` provides file repositories, multipart uploads, stable content URLs. Server services reuse the application's Database and Drive managers; Client services reuse its API Client.
 
 - Register `./server` and the `./client` factory to provide the two Repository managers.
-- To omit the storage overview and disk check endpoints, register `createFileServerPlugin({ storageManagementRoutes: false })` from `@nocobase/app-plugin-file/server`. File repositories and application-owned attachment routes remain available. The default export enables both management endpoints.
+- To omit the storage management endpoints, register `createFileServerPlugin({ storageManagementRoutes: false })` from `@nocobase/app-plugin-file/server`. File repositories and application-owned attachment routes remain available. The default export enables them.
 - Declare business collections and expose their operations with `defineFileRepositoryApiRoutes()`.
 - Install the `@nocobase/file-component-ui` UI Library block for editable upload, list, thumbnail, and preview UI.
 - Declare each feature that stores files with `registerUsage()` so the file storage settings page lists it.
@@ -71,16 +71,23 @@ This is static, trusted server configuration, never an upload body or query para
 
 ## File storage settings and file usages
 
-The plugin adds **System settings › Data and files › File storage** at `/settings/file-storage`. It shows the disks the application's `drive` configuration declares (type, a location summary, visibility, max file size, whether it is the default, whether its configuration is complete, and where each setting comes from), the features that store files with how many files each holds, and a check that writes, reads, links and deletes a temporary file under the disk's `nocobase-check/` directory. The page is read-only apart from the check: storage is configured in `drive` and takes effect after redeploying, existing files are never moved, and there is no global file browser. The tab and the open disk live in the query string (`?tab=usages`, `?disk=local`), so an application replaces the whole page with one `routeComponentOverrides` entry for the `fileStorage` route.
+The plugin adds **System settings › Data and files › File storage** at `/settings/file-storage`. It shows the disks the application's `drive` configuration declares (type, a location summary, visibility, max file size, whether it is the default, whether its configuration is complete, and where each setting comes from), the features that store files with how many files each holds, and a check that writes, reads, links and deletes a temporary file under the disk's `nocobase-check/` directory. With the `configure` grant and a writable configuration store, the page also adds, changes, restores and deletes disks and chooses the default one; a change takes effect at once and is saved only after the storage passed the check with it. Existing files are never moved, and there is no global file browser. The tab and the open disk live in the query string (`?tab=usages`, `?disk=local`), so an application replaces the whole page with one `routeComponentOverrides` entry for the `fileStorage` route.
 
-`page:settings.fileStorage/access` opens the page. Grant `fileStorage/read` to view storage and `fileStorage/check` to run checks. Each API requires only its own operation. Without the authentication and authorization plugins the routes are not registered.
+`page:settings.fileStorage/access` opens the page. Grant `fileStorage/read` to view storage, `fileStorage/check` to run checks and the sensitive `fileStorage/configure` to change disks. Each API requires only its own operation. Without the authentication and authorization plugins the routes are not registered.
 
-| Route                               | Grant                        | Answer                                                                          |
-| ----------------------------------- | ---------------------------- | ------------------------------------------------------------------------------- |
-| `GET /api/file/storage`             | `resource:fileStorage/read`  | `{ defaultDisk, canCheck, disks, usages }`                                      |
-| `POST /api/file/disks/{disk}/check` | `resource:fileStorage/check` | `{ disk, ok, checkedAt, steps: [{ step, status, detail, reason, errorName }] }` |
+| Route                                     | Grant                            | Answer                                                                          |
+| ----------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/file/storage`                   | `resource:fileStorage/read`      | `{ defaultDisk, configuration, canCheck, disks, usages }`                       |
+| `POST /api/file/disks/{disk}/check`       | `resource:fileStorage/check`     | `{ disk, ok, checkedAt, steps: [{ step, status, detail, reason, errorName }] }` |
+| `POST /api/file/disks/check`              | `resource:fileStorage/configure` | The same check, of settings that are not saved                                  |
+| `POST /api/file/disks`                    | `resource:fileStorage/configure` | `{ disk, revision, check, takesEffect }`                                        |
+| `PATCH /api/file/disks/{disk}`            | `resource:fileStorage/configure` | The same; `{ restore: true }` returns to the deployment's settings              |
+| `PUT /api/file/storage/default`           | `resource:fileStorage/configure` | The same                                                                        |
+| `DELETE /api/file/disks/{disk}?revision=` | `resource:fileStorage/configure` | `204`                                                                           |
 
-Responses are built field by field: they never contain credentials, secrets, endpoint user information or an absolute path on the server; a local directory is shown relative to the application directory, and one outside it is only flagged. A failed step reports a fixed `reason` (`CONFIG_INCOMPLETE`, `WRITE_FAILED`, `READ_FAILED`, `CONTENT_MISMATCH`, `URL_FAILED`, `DELETE_FAILED`, `DISK_UNAVAILABLE`) and the error's own name or code, never its message; the raw error goes to the server log. A disk whose configuration is incomplete, such as an `s3` disk without a bucket, is not contacted. Each step fails with `TimeoutError` after 15 seconds; a check of a disk that is already being checked on the instance waits for that check instead of starting another; every check is recorded in the audit log with the disk as its target; and a `DELETE_FAILED` step names the temporary key left behind. Both responses carry `Cache-Control: private, no-store`. Each setting's `sources` entry, including `sources.urls` for how files are downloaded, is `config` for a value from config.yml, the configuration store, a deployment file or the environment, `code` for the application's code, and `default` for Drive's own default. A feature's `stats` count the records on the disk it uses now, and `stats.disks` breaks the Collection down by every disk its records name, so files left on a previous default disk stay visible. The latest check of each disk is kept in memory on the instance that ran it and is forgotten on restart; with several instances only the instance that answered is checked.
+Every change carries the `configuration.revision` it was made from and answers `409 CONFIG_REVISION_CONFLICT` when someone saved first. A disk's `driver` and the fields its driver lists as immutable (`location` and `visibility` for `fs`; `bucket`, `region` and `visibility` for `s3` and `oss`) cannot change. A local disk added here is kept in `storage/uploads/<name>`, which may not overlap another disk's directory. Changing a disk that holds files also reads one of them, and only a private disk can be the default. A disk cannot be deleted while it is built in, comes from the application's code or `config.yml`, is the default, is named by another setting, or a feature stores files on it; `management` in the answer of `GET /api/file/storage` says what each disk allows and why not. Secrets are only ever answered as whether they are set.
+
+Responses are built field by field: they never contain credentials, secrets, endpoint user information or an absolute path on the server; a local directory is shown relative to the application directory, and one outside it is only flagged. A failed step reports a fixed `reason` (`CONFIG_INCOMPLETE`, `WRITE_FAILED`, `READ_FAILED`, `CONTENT_MISMATCH`, `URL_FAILED`, `DELETE_FAILED`, `DISK_UNAVAILABLE`) and the error's own name or code, never its message; the raw error goes to the server log. A disk whose configuration is incomplete, such as an `s3` disk without a bucket, is not contacted. Each step fails with `TimeoutError` after 15 seconds; a check of a disk that is already being checked on the instance waits for that check instead of starting another; every check is recorded in the audit log with the disk as its target; and a `DELETE_FAILED` step names the temporary key left behind. Every response carries `Cache-Control: private, no-store`. Each setting's `sources` entry, including `sources.urls` for how files are downloaded, is `store` for a value saved on the settings page, `config` for one from config.yml, a deployment file or the environment, `code` for the application's code, and `default` for Drive's own default. A feature's `stats` count the records on the disk it uses now, and `stats.disks` breaks the Collection down by every disk its records name, so files left on a previous default disk stay visible. The latest check of each disk is kept in memory on the instance that ran it and is forgotten on restart and when the disk's settings change, on whichever instance; with several instances only the instance that answered is checked.
 
 A plugin or application declares each feature that stores files from a service provider's `boot()`:
 
@@ -104,7 +111,51 @@ if (this.app.container.has(serverFileRepositoryManagerToken))
 
 `disk` is the disk new files go to: a fixed name, the default disk (`drive.default`), or the disk a configuration key names, falling back to the default disk when the key is empty. It is resolved on every read, so changing `drive.default` moves the features that follow it at once. `download` is `authenticated` when files are served only through the plugin's own routes that check permission, and `public` when anyone holding the URL can download them. Every exposure of `defineFileRepositoryApiRoutes()` registers itself, named after the exposure, with its fixed disk and `download: 'public'`. Registering an id again for the same Collection replaces it; an id already registered for another Collection throws. The page counts each feature's records and sums their `size` with one aggregate query per feature, in parallel; a feature whose count fails shows no figures without affecting the others.
 
+A feature whose records keep the object's key elsewhere than in `key` declares `objectKey: { field, prefix }`, so changed disk settings can be tried on its files.
+
 `manager.describeUsages()` returns every registered feature with its resolved disk, for checks such as a cluster readiness check looking for features that keep files on a local disk; when it returns none, new files go to `drive.default`.
+
+### Storage types from plugins
+
+A plugin adds a type of storage without changing this package or `@nocobase/drive`. It describes the driver once, declares its configuration, and registers the driver when it starts:
+
+```ts
+import {
+  defineDriveDriverVariant,
+  driveDriversToken,
+  type DriveDriverDefinition,
+} from '@nocobase/app-server/drive';
+
+export const webdav: DriveDriverDefinition<WebdavDisk> = {
+  driver: 'webdav',
+  label: { ns: '@acme/app-plugin-webdav', key: 'label', defaultValue: 'WebDAV' },
+  parse: parseWebdavDisk, // throws DriveDiskConfigError naming the field
+  createDriver: (disk) => new WebdavDriver(disk), // a Flydrive driver
+  immutableFields: ['url'],
+  describeLocation: (disk) => ({ summary: hostOf(disk.url) }),
+  fields: [
+    { path: 'url', type: 'string', label: 'Address', required: true },
+    { path: 'password', type: 'string', label: 'Password', secret: true },
+  ],
+};
+
+// server plugin
+defineServerPlugin({
+  // ...
+  requiredConfigSections: ['drive'],
+  configVariants: [defineDriveDriverVariant(webdav)],
+});
+
+// server provider
+boot() {
+  this.remove = this.app.container.resolve(driveDriversToken).register(webdav);
+}
+shutdown() {
+  this.remove?.();
+}
+```
+
+The page builds the form from `fields`. To show an icon or a form of its own, the plugin's client provider registers `{ driver, icon, settingsForm }` with `clientDriveDriversToken` from `@nocobase/app-plugin-file/client`; `settingsForm` loads a component with `DiskSettingsFormProps`, and the dialog keeps validating, testing and saving.
 
 ## Local disk usage
 

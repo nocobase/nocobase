@@ -33,7 +33,7 @@ const viVN: LocaleResource<typeof enUS> = {
       region: 'Khu vực',
       regionHelp:
         'Dịch vụ tương thích không có khu vực thường dùng us-east-1 hoặc auto.',
-      endpoint: 'Endpoint',
+      endpoint: 'Điểm cuối',
       endpointHelp:
         'Chỉ dành cho dịch vụ tương thích. Để trống khi dùng Amazon S3.',
       serverCredentials:

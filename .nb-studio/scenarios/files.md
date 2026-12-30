@@ -35,7 +35,7 @@ function: File upload and storage
   {
     "key": "files.storage",
     "title": "An administrator checks file storage usage",
-    "expected": "File Storage lists the configured disks and the use of the selected disk.",
+    "expected": "File Storage lists the configured disks with the files stored on each, including files left on a disk that is no longer the default, and the use of the selected disk.",
     "permission": true
   },
   {
@@ -63,12 +63,12 @@ function: File upload and storage
   {
     "key": "files.storage-refresh-failed",
     "title": "An administrator refreshes File storage while the server cannot answer",
-    "expected": "Refresh is the last icon button in the page header, with a \"Refresh\" tooltip on hover and keyboard focus, to the right of Check all disks, which is offered only on the Storage tab; while the refresh runs its icon spins and further presses do nothing. When it fails, the storages and features loaded before stay on the page with a message saying the refresh failed and the last loaded data is shown, and Refresh can be pressed again."
+    "expected": "Refresh is the last icon button in the page header, with a \"Refresh\" tooltip on hover and keyboard focus, to the right of Check all disks and Add storage, which are offered only on the Storage tab; while the refresh runs its icon spins and further presses do nothing. When it fails, the storages and features loaded before stay on the page with a message saying the refresh failed and the last loaded data is shown, and Refresh can be pressed again."
   },
   {
     "key": "files.storage-copy-config",
-    "title": "An administrator copies the configuration example of a storage",
-    "expected": "How to change in the storage's details opens a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
+    "title": "An administrator copies the configuration example of a storage that cannot be edited on the page",
+    "expected": "How to change is offered only in the details of a storage that cannot be edited here, such as the built-in local disk. It opens a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
   },
   {
     "key": "file-storage.view-vs-check",
@@ -80,6 +80,62 @@ function: File upload and storage
     "key": "files.storage-load-failed",
     "title": "An administrator opens File storage while the disks cannot be loaded",
     "expected": "The page says the storage could not be loaded and offers Retry, without a zero count or the text for no disks. Retry keeps the message until the disks appear."
+  },
+  {
+    "key": "files.storage-add-local",
+    "title": "An administrator adds a local disk",
+    "expected": "Add storage shows that files are kept in storage/uploads followed by the typed name and asks for no path; after saving, the disk is listed at once with status OK, and nothing has to be restarted."
+  },
+  {
+    "key": "files.storage-add-object",
+    "title": "An administrator adds an object storage disk",
+    "expected": "The form asks for the fields of the chosen type, with rarely needed ones under Advanced settings; after saving, the disk is listed with its bucket and region and status OK, and neither the page nor its responses show the secret key."
+  },
+  {
+    "key": "files.storage-add-plugin-type",
+    "title": "An administrator adds a disk of a storage type provided by a plugin",
+    "expected": "The type is offered beside the built-in ones with its own fields, and the added disk is listed with the plugin's name for the type and status OK."
+  },
+  {
+    "key": "files.storage-test-connection",
+    "title": "An administrator tests a connection before saving a disk",
+    "expected": "The dialog lists the result of writing, reading, linking and deleting a temporary file, and nothing is saved."
+  },
+  {
+    "key": "files.storage-save-refused",
+    "title": "An administrator saves a disk whose storage refuses the connection",
+    "expected": "The dialog stays open with the failed step and its reason and keeps what was typed; the disk is not added, or keeps the settings it had."
+  },
+  {
+    "key": "files.storage-edit",
+    "title": "An administrator changes a disk without entering its keys again",
+    "expected": "The type and the fields fixed at creation cannot be changed, a saved key reads as set, and after saving with the key left empty the disk still passes its check."
+  },
+  {
+    "key": "files.storage-default",
+    "title": "An administrator chooses another default disk",
+    "expected": "The chosen private disk carries the Default badge and new uploads that follow the default are stored on it, while files uploaded before still open. A public disk cannot be chosen, and its menu says why."
+  },
+  {
+    "key": "files.storage-restore",
+    "title": "An administrator restores the deployment settings of a disk changed on the page",
+    "expected": "The disk shows the values of config.yml again. Restore deployment settings is offered only for a disk whose deployment settings were changed on the page."
+  },
+  {
+    "key": "files.storage-delete",
+    "title": "An administrator deletes a disk nothing uses",
+    "expected": "The disk disappears from the list. A disk that is built in, comes from the deployment, is the default, is named by a setting or still holds files cannot be deleted, and its menu says why."
+  },
+  {
+    "key": "files.storage-conflict",
+    "title": "Two administrators change file storage at the same time",
+    "expected": "The one who saves second is told that someone else changed the settings, keeps what they typed, and can save after checking the latest settings."
+  },
+  {
+    "key": "files.storage-configure-grant",
+    "title": "Changing file storage needs its own permission",
+    "expected": "A member without File storage · Configure sees the disks but no Add storage and no way to edit, restore, delete or choose the default; with it, all of them are offered.",
+    "permission": true
   }
 ]
 ```
