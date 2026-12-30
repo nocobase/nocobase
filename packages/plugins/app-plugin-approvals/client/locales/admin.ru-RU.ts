@@ -3,15 +3,14 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ru-RU.js';
 import flowView from './flow-view.ru-RU.js';
+import hookEvents from './hook-events.ru-RU.js';
 import versionPage from './version-page.ru-RU.js';
 
 const adminRuRU: LocaleResource<typeof admin> = {
   flowView,
   designerView,
   versionPage,
-  events: {
-    refKey: 'Указать номер документа',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Включено',
     disabled: 'Отключено',

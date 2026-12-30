@@ -100,7 +100,7 @@ export async function checkApprovalPackageFully(
   problems.push(...errors);
   // The users service validates all parameters before resolving, then filters active accounts in batches.
   const entries = [...pending.values()];
-  for (let start = 0; service && start < entries.length;) {
+  for (let start = 0; service?.resolve && start < entries.length;) {
     try {
       await service.resolve(
         entries.slice(start).map(({ condition }) => condition),

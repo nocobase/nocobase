@@ -19,7 +19,10 @@ import {
 import type { ApprovalFunctions } from '../code/functions.js';
 import { precheckSchemas } from '../routes/schemas.js';
 import { COLLECTIONS } from '../../shared/names.js';
-import type { ApprovalPackage } from '../definitions/check.js';
+import type {
+  ApprovalCheckContext,
+  ApprovalPackage,
+} from '../definitions/check.js';
 import type { DocumentFields } from '../documents/lifecycle.js';
 import type { TaskActionInput } from '../engine/engine.js';
 import type { RunRow, TaskRow } from '../engine/rows.js';
@@ -53,6 +56,8 @@ export type {
 } from '../../shared/test-report.js';
 
 export interface RunTestsOptions {
+  /** The condition types other plugins provide, so that a flow using one passes the import checks of a case. */
+  readonly userScopes?: ApprovalCheckContext['userScopes'];
   readonly actions?: import('../engine/actions.js').ApprovalActions | undefined;
   readonly functions?: ApprovalFunctions | undefined;
   /** Only the case with this id. */
@@ -1053,6 +1058,7 @@ async function runCase(
       stubs: suite.functions,
       actions: options.actions,
       functions: options.functions,
+      userScopes: options.userScopes,
       extensions: options.extensions,
     });
   } catch (error) {

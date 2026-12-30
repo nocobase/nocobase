@@ -1,15 +1,14 @@
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-CN.js';
 import flowView from './flow-view.zh-CN.js';
+import hookEvents from './hook-events.zh-CN.js';
 import versionPage from './version-page.zh-CN.js';
 
 const adminZhCN: typeof admin = {
   versionPage,
   flowView,
   designerView,
-  events: {
-    refKey: '设置业务编号',
-  },
+  events: hookEvents,
   status: {
     enabled: '已启用',
     disabled: '已停用',
