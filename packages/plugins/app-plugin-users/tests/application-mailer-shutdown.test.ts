@@ -189,6 +189,16 @@ it('drains real Auth, invitation bookkeeping and Notification Jobs, each closing
     expect(events).not.toContain('users:stopped');
     expect(events).not.toContain('database:stopping');
     expect(events).toContain('users:transport:closing');
+    // A send admitted before shutdown may still need to resolve its template.
+    const render = (template: string) =>
+      notifications.templates.render({
+        template,
+        locale: 'en-US',
+        data: { app: 'Workspace' },
+      });
+    await expect(render('users.invitation')).resolves.toMatchObject({
+      title: expect.stringContaining('Workspace'),
+    });
     await expect(
       users.invite({ emails: ['late@example.test'], invitedBy: user.id }),
     ).rejects.toThrow(/stopping/u);
@@ -199,11 +209,21 @@ it('drains real Auth, invitation bookkeeping and Notification Jobs, each closing
     await vi.advanceTimersByTimeAsync(5001);
     expect(events).not.toContain('auth:stopped');
     expect(events).toContain('auth:transport:closing');
+    expect(notifications.templates.get('users.invitation')).toBeUndefined();
+    for (const id of ['auth.password-reset', 'auth.email-verification']) {
+      await expect(render(id)).resolves.toMatchObject({
+        title: expect.stringContaining('Workspace'),
+      });
+    }
     expect(events.indexOf('users:transport:closing')).toBeLessThan(
       events.indexOf('completed:users'),
     );
     gates.auth.resolve();
     await shutdown;
+    expect(notifications.templates.get('auth.password-reset')).toBeUndefined();
+    expect(
+      notifications.templates.get('auth.email-verification'),
+    ).toBeUndefined();
     expect(events.indexOf('invitation:recorded')).toBeLessThan(
       events.indexOf('database:stopping'),
     );

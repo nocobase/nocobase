@@ -80,7 +80,7 @@ it('previews the real invitation builder in the selected language without select
       locale,
     });
     expect(result?.content.title).toEqual(expected.subject);
-    expect(result?.content.body).toContain('Sample member role');
+    expect(result?.content.body).toBe(expected.text);
     expect(result?.definition.body).toContain('{{date}}');
     expect(result?.content.body).not.toContain('{{');
     expect(JSON.stringify(result)).not.toContain('unused@example.invalid');

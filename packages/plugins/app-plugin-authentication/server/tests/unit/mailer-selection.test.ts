@@ -139,3 +139,23 @@ it('rejects mismatched legacy aliases instead of selecting a referenced default 
   );
   expect(sender).toBeUndefined();
 });
+
+it('rejects a mailer and a legacy channel in the same passwordReset configuration', async () => {
+  const config = new AppConfig();
+  await config.loadAll();
+  const sections = defaultAppConfigs({
+    mailers: defineMailersConfig({ defaults: { main: smtp } }),
+    auth: defineAuthConfig({
+      defaults: { passwordReset: { mailer: 'main', emailChannel: 'legacy' } },
+    }),
+  });
+  config.mergeDefaults(sections({} as never));
+  config.defineSections(sections.sections!);
+  expect(await config.validate()).toContainEqual(
+    expect.objectContaining({
+      level: 'error',
+      path: 'auth.passwordReset.mailer',
+      message: expect.stringContaining('mutually exclusive'),
+    }),
+  );
+});

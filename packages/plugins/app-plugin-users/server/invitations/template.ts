@@ -1,4 +1,7 @@
-import { notificationServiceToken } from '@nocobase/notification';
+import {
+  notificationServiceToken,
+  renderTemplateText,
+} from '@nocobase/notification';
 import type { UsersResource } from '../locales/en-US.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { MailersConfig } from '@nocobase/app-server/mailers';
@@ -24,12 +27,24 @@ export async function registerInvitationTemplate(
   app: AppPluginApplication,
 ): Promise<(() => void) | undefined> {
   if (!app.container.has(notificationServiceToken)) return;
+  const sample = {
+    app: 'Sample workspace',
+    inviter: 'Sample administrator',
+    items: '{{items}}',
+    date: '{{date}}',
+    url: 'https://example.invalid/invitation/synthetic',
+  };
+  const examples: Record<string, { items: string; date: string }> = {};
   const defaults = Object.fromEntries(
     await Promise.all(
       Object.entries(locales).map(async ([locale, load]) => {
-        const { subject, intro, validity } = (
+        const { subject, intro, validity, summary } = (
           (await load()) as { default: UsersResource }
         ).default.invitationEmail;
+        examples[locale] = {
+          items: renderTemplateText(summary, { items: 'Sample member role' }),
+          date: formatInvitationDate(new Date('2030-01-02T12:00:00Z'), locale),
+        };
         return [
           locale,
           {
@@ -43,12 +58,14 @@ export async function registerInvitationTemplate(
   return app.container.resolve(notificationServiceToken).templates.register({
     deliveryMode: 'direct-only',
     defaults,
-    sample: {
-      app: 'Sample workspace',
-      inviter: 'Sample administrator',
-      items: 'Sample member role',
-      date: formatInvitationDate(new Date('2030-01-02T12:00:00Z'), 'en-US'),
-      url: 'https://example.invalid/invitation/synthetic',
+    sample,
+    content: ({ locale, data, template }) => {
+      // Only the synthetic preview needs localized values. Never expand placeholders in a sender's data.
+      if (data !== sample) return template!;
+      return {
+        title: renderTemplateText(template!.title, examples[locale]),
+        body: renderTemplateText(template!.body, examples[locale]),
+      };
     },
     id: 'users.invitation',
     contributor: '@nocobase/app-plugin-users',

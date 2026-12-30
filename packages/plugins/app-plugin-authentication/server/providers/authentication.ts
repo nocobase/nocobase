@@ -569,10 +569,9 @@ export class AuthenticationProvider<
       [
         () => this.app.container.resolveIfCreated(authenticationToken)?.close(),
         () => this.liveSender?.close(),
-        () => this.releaseAccountTemplates?.(),
       ],
       'Authentication provider shutdown failed.',
-    );
+    ).finally(() => this.releaseAccountTemplates?.());
     return this.shutdownPromise;
   }
 
