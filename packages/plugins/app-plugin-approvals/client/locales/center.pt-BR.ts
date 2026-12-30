@@ -307,6 +307,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     forbidden: 'Você não tem permissão para ver esta solicitação',
     notFound: 'A solicitação não existe ou foi excluída',
     refresh: 'Atualizar',
+    updated:
+      'A solicitação foi atualizada. Atualizar mostra a versão mais recente e pode apagar o que você preencheu.',
     handle: 'Sua ação',
     handleHint:
       'Você é a pessoa designada em “{{node}}”. Os campos editáveis são os que esta etapa preenche ou altera.',

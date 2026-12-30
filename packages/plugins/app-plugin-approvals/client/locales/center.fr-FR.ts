@@ -310,6 +310,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     forbidden: 'Vous n’avez pas l’autorisation de voir cette demande',
     notFound: 'La demande n’existe pas ou a été supprimée',
     refresh: 'Actualiser',
+    updated:
+      'La demande a été mise à jour. L’actualisation affiche la dernière version et peut effacer votre saisie.',
     handle: 'Votre intervention',
     handleHint:
       'Vous intervenez à l’étape « {{node}} ». Les champs modifiables sont ceux à remplir ou à modifier à cette étape.',

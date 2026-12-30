@@ -10,7 +10,8 @@ import type { ApprovalTaskGroups } from '../../../shared/views.js';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import type { useTaskCounts } from '#hooks/use-task-counts';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
-import { MINE_QUERY_KEY, TASKS_QUERY_KEY } from './shared.js';
+import { refreshApprovals } from '#lib/query-keys';
+import { TASKS_QUERY_KEY } from './shared.js';
 
 export const PAGE_SIZE = 20;
 
@@ -34,8 +35,8 @@ const seenCounts = new WeakMap<QueryClient, string>();
 
 /**
  * The header counts are how a new task, copy, vacant seat or handled task announces itself (polled, and at
- * once on an in-app notification). When they change, the navigation and the open list are read again with their
- * filters, the loaded pages included.
+ * once on an in-app notification). When they change, the navigation, the open list and the open document are read
+ * again, the list with its filters and the loaded pages included.
  */
 export function useRefreshOnCounts(
   counts: ReturnType<typeof useTaskCounts>,
@@ -47,8 +48,7 @@ export function useRefreshOnCounts(
     const previous = seenCounts.get(queryClient);
     seenCounts.set(queryClient, revision);
     if (previous === undefined || previous === revision) return;
-    void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-    void queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY });
+    refreshApprovals(queryClient);
   }, [revision, queryClient]);
 }
 

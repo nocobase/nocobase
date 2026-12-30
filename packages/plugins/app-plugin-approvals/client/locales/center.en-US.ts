@@ -295,6 +295,8 @@ const messages = {
     forbidden: 'You do not have permission to view this approval',
     notFound: 'The approval does not exist or has been deleted',
     refresh: 'Refresh',
+    updated:
+      'This approval has been updated. Refreshing shows the latest version and may clear what you entered.',
     handle: 'Your action',
     handleHint:
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
