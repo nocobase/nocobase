@@ -17,6 +17,7 @@ import {
   type AppConfigAccessor,
   type AppPaths,
   type ConfigValidator,
+  type NormalizedConfigVariant,
 } from '../config/index.js';
 export type { AppDriveConfig, DriveUploadLimit } from '@nocobase/drive';
 
@@ -99,8 +100,13 @@ export function defineDriveConfig(
   });
 }
 
+/**
+ * Checks the disks the store holds. A plugin's driver is checked by the variant that declares it, which also runs where
+ * no plugin has booted, such as `config check`; a driver nobody declares is refused.
+ */
 function validateStoredDisks(
   storageDir: string,
+  declaredDrivers: ReadonlySet<string>,
 ): ConfigValidator<AppDriveConfig> {
   return async (value, context) => {
     if (
@@ -113,9 +119,12 @@ function validateStoredDisks(
     for (const [name, entry] of Object.entries(value.disks ?? {})) {
       const path = 'disks.' + name;
       if (!context.isStored?.(path)) continue;
+      if (typeof entry !== 'function' && declaredDrivers.has(entry?.driver))
+        continue;
       try {
         const disk = parseDriveDiskConfig(entry);
-        if (disk.driver === 'fs')
+        // Only a location saved here is bound to the upload directory; the deployment chooses its own freely.
+        if (disk.driver === 'fs' && context.isStored(path + '.location'))
           await validateStoredUploadLocation(storageDir, disk.location);
       } catch (error) {
         if (!(error instanceof DriveDiskConfigError)) throw error;
@@ -132,13 +141,22 @@ function validateStoredDisks(
 export function registerDriveConfig(
   config: AppConfig,
   storageDir = 'storage',
+  pluginVariants: readonly NormalizedConfigVariant[] = [],
 ): void {
+  const declaredDrivers = new Set(
+    pluginVariants.flatMap(({ section, group, variant }) =>
+      section === 'drive' && group === 'disks.*' ? [variant] : [],
+    ),
+  );
   config.defineSections(
     new Map([
       [
         'drive',
         {
-          validators: [validateDriveConfig, validateStoredDisks(storageDir)],
+          validators: [
+            validateDriveConfig,
+            validateStoredDisks(storageDir, declaredDrivers),
+          ],
           public: [],
           secret: [
             'disks.*.**.accessKey',
@@ -157,7 +175,7 @@ export function registerDriveConfig(
 
 /** The Drive presented to the application and its maintenance commands. */
 export function resolveAppDriveConfig(
-  config: AppConfigAccessor,
+  config: Pick<AppConfigAccessor, 'get' | 'isStored'>,
   paths?: Pick<AppPaths, 'storageDir'>,
 ): AppDriveConfig | undefined {
   const configured = config.get<AppDriveConfig>('drive');
@@ -165,15 +183,22 @@ export function resolveAppDriveConfig(
   const drive = { ...configured, disks: { ...configured.disks } };
   if (paths) {
     for (const [name, disk] of Object.entries(drive.disks)) {
+      const entry = 'drive.disks.' + name;
       if (
-        typeof disk !== 'function' &&
-        disk.driver === 'fs' &&
-        config.isStored?.('drive.disks.' + name)
+        typeof disk === 'function' ||
+        disk.driver !== 'fs' ||
+        !config.isStored?.(entry)
       )
+        continue;
+      try {
         drive.disks[name] = {
           ...disk,
           location: storedUploadLocation(paths.storageDir, disk.location),
         };
+      } catch (error) {
+        // The deployment may keep a disk anywhere; saving its other settings at runtime does not move it.
+        if (config.isStored(entry + '.location')) throw error;
+      }
     }
   }
   const s3 = drive.disks.s3;

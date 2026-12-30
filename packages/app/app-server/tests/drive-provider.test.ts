@@ -8,15 +8,29 @@ import {
   type ConfigChange,
   type ConfigStoreSnapshot,
   type ConfigStoreValue,
+  type ConfigValue,
 } from '@nocobase/config';
-import { createDriveManager, type AppDriveConfig } from '@nocobase/drive';
+import {
+  createDriveDriverRegistry,
+  createDriveManager,
+  DriveDiskConfigError,
+  type AppDriveConfig,
+  type DriveDiskSettings,
+  type DriveDriverDefinition,
+} from '@nocobase/drive';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { AppConfig, createAppPaths } from '../src/config/index.js';
+import {
+  AppConfig,
+  createAppPaths,
+  type NormalizedConfigVariant,
+} from '../src/config/index.js';
 import {
   defineDriveConfig,
+  defineDriveDriverVariant,
+  driveDriversToken,
   DriveProvider,
   driveManagerToken,
   registerDriveConfig,
@@ -212,6 +226,87 @@ it('applies disks added, changed, removed and made default without a restart', a
   }
 });
 
+it('keeps the deployment directory of a disk whose other settings are changed at runtime', async () => {
+  const location = path.join(root, 'elsewhere');
+  const { app, config, provider } = await runtimeManaged({
+    disks: {
+      local: { driver: 'fs', visibility: 'private', location: root },
+      archive: { driver: 'fs', visibility: 'private', location },
+    },
+  });
+  try {
+    const manager = app.container.resolve(driveManagerToken);
+    await config.update(
+      [{ op: 'set', path: 'drive.disks.archive.maxFileSizeMb', value: 7 }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(manager.getUploadLimit('archive')).toEqual({ maxFileSizeMb: 7 });
+    await manager.use('archive').put('kept.txt', 'kept');
+    expect(existsSync(path.join(location, 'kept.txt'))).toBe(true);
+  } finally {
+    await provider.shutdown();
+  }
+});
+
+it('checks, seals and applies the disks of a driver a plugin adds', async () => {
+  const shelf: DriveDriverDefinition = {
+    driver: 'shelf',
+    fields: [
+      { path: 'shelf', type: 'string', label: 'Shelf', required: true },
+      { path: 'access.pin', type: 'string', label: 'PIN', secret: true },
+    ],
+    parse(entry) {
+      if (String(entry.shelf).includes('/'))
+        throw new DriveDiskConfigError('shelf', 'Name a shelf, not a path.');
+      return entry as unknown as DriveDiskSettings;
+    },
+    createDriver: (disk) =>
+      createDriveDriverRegistry()
+        .get('fs')!
+        .createDriver({
+          ...disk,
+          driver: 'fs',
+          location: path.join(root, 'shelves', Reflect.get(disk, 'shelf')),
+        } as DriveDiskSettings),
+  };
+  const { app, config, provider } = await runtimeManaged({}, [
+    defineDriveDriverVariant(shelf),
+  ]);
+  const add = (value: object) =>
+    config.update(
+      [{ op: 'set', path: 'drive.disks.attic', value: value as ConfigValue }],
+      { expectedRevision: config.status().revision },
+    );
+  const attic = {
+    driver: 'shelf',
+    visibility: 'private',
+    shelf: 'attic',
+    access: { pin: 'fixture-pin' },
+  };
+  try {
+    const remove = app.container.resolve(driveDriversToken).register(shelf);
+    for (const [invalid, message] of [
+      [{ ...attic, shelf: '../attic' }, 'Name a shelf, not a path.'],
+      [{ ...attic, shelf: '' }, 'is required.'],
+      [{ ...attic, visibility: 'open' }, 'must be an allowed value.'],
+      [{ ...attic, driver: 'cupboard' }, 'a supported discriminator'],
+    ] as const)
+      await expect(add(structuredClone(invalid))).rejects.toThrow(message);
+
+    expect(await add(attic)).toMatchObject({ takesEffect: 'now' });
+    expect(config.isSensitive('drive.disks.attic.access.pin')).toBe(true);
+    const manager = app.container.resolve(driveManagerToken);
+    await manager.use('attic').put('a.txt', 'a');
+    expect(existsSync(path.join(root, 'shelves/attic/a.txt'))).toBe(true);
+    remove();
+    expect(app.container.resolve(driveDriversToken).get('shelf')).toBe(
+      undefined,
+    );
+  } finally {
+    await provider.shutdown();
+  }
+});
+
 it('recovers from an unusable default disk once a usable one is chosen', async () => {
   const { app, config, provider } = await runtimeManaged({ default: 's3' });
   try {
@@ -250,7 +345,10 @@ const photos = {
 };
 
 /** A booted Drive over a shared store another instance can write behind this one's back. */
-async function runtimeManaged(overrides: Partial<AppDriveConfig> = {}) {
+async function runtimeManaged(
+  overrides: Partial<AppDriveConfig> = {},
+  variants: readonly NormalizedConfigVariant[] = [],
+) {
   const drive: AppDriveConfig = {
     default: 'local',
     disks: {
@@ -266,8 +364,9 @@ async function runtimeManaged(overrides: Partial<AppDriveConfig> = {}) {
   };
   const app = await application(drive);
   const config = app.config as AppConfig;
-  registerDriveConfig(config, app.paths.storageDir);
+  registerDriveConfig(config, app.paths.storageDir, variants);
   config.defineSections(new Map([['drive', defineDriveConfig(drive).rules!]]));
+  config.registerConfigVariants(variants);
   let snapshot: ConfigStoreSnapshot = { revision: '1', entries: {} };
   const commit = (entries: ConfigStoreSnapshot['entries']) =>
     (snapshot = { revision: String(Number(snapshot.revision) + 1), entries });
