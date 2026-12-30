@@ -208,6 +208,18 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.accept-invite-verify-email",
+    "title": "An invited user joins while email verification is required",
+    "expected": "After creating the account, the page says that it was created and which address the verification email went to, and offers Resend verification email. Exactly one verification email arrives; after opening its link, the user signs in.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "users.create-verify-email",
+    "title": "A user an administrator created signs in for the first time while email verification is required",
+    "expected": "One verification email arrives at the address the administrator entered, and the user signs in after opening its link. An account created while verification is not required gets no email and signs in directly.",
+    "requires": ["mail"]
+  },
+  {
     "key": "users.accept-invite-username",
     "title": "An invited user picks a username that breaks the username rules",
     "expected": "The invitation page shows the username rule under Username. Entering zhang-san explains the reason under the field and sends nothing, a request sent directly is refused with 400 naming the username field, and the invitation stays open; a corrected username creates the account."

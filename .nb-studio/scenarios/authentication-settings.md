@@ -17,6 +17,12 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.verify-email-sign-in",
+    "title": "A member with an unverified email address signs in while email verification is required",
+    "expected": "With the right password, by email or username, the sign-in page says that a verification email was sent and offers Resend verification email; after opening the link in it, the member signs in, also after an administrator changed their address. A wrong password sends nothing and shows the usual message, and sending too often shows Too many attempts. An invalid or expired link returns to the sign-in page, which says how to get a new one.",
+    "requires": ["mail"]
+  },
+  {
     "key": "authentication-settings.configure-sessions",
     "title": "An administrator changes session lifetime and sign-in rate limiting in place",
     "expected": "After saving on Sessions & security, new sign-ins stay signed in for the saved lifetime, and with rate limiting on, sign-in attempts beyond the saved number within the window are refused until it ends.",
