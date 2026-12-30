@@ -29,9 +29,10 @@ export default defineConfig({
               // Keep the fixture, application and plugin clients in the same React/router context.
               // Server and shared modules stay external to preserve their service identities.
               inline: [
-                // Client libraries can import a plugin's TypeScript entry transitively.
-                /@nocobase\/[^/]+\/(?:dist\/)?(?:src\/)?client(?:\/|$)/u,
+                /@nocobase\/app-testing\/(?:dist\/)?src\/client\//u,
                 /@nocobase\/app-client\//u,
+                // The IM placeholders import the authentication plugin's TypeScript client.
+                /@nocobase\/im-platform\/(?:dist\/)?client(?:\/|$)/u,
                 /@[^/]+\/app-(?:plugin|portal)-[^/]+\/(?:dist\/)?client(?:\/|$)/u,
               ],
             },
