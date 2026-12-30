@@ -45,7 +45,7 @@ const approvalFlowsDownloadAttachment: AppApiRouteContribution<AppPluginApplicat
         ...operation('approvalFlowsDownloadAttachment'),
         summary: 'Download an approval attachment',
         description:
-          'The caller must have permission to view the document. The file must belong to that document.',
+          'The file must belong to a visible field of the document or its history.',
         responses: {
           200: {
             description: 'The original file as a download.',
@@ -65,12 +65,15 @@ const approvalFlowsDownloadAttachment: AppApiRouteContribution<AppPluginApplicat
       apiValidator('param', AttachmentParams),
       async (c) => {
         const { id, fileId } = c.req.valid('param');
-        await views().requireVisibleDocument(id, await viewerOf(c));
-        const file = await container
-          .resolve(databaseManagerToken)
-          .connection()
-          .repository<AttachmentRow>(ATTACHMENT_COLLECTION)
-          .findOne({ filter: { id: fileId, documentId: id } });
+        const context = await views().attachmentAccess(id, await viewerOf(c));
+        const file =
+          context &&
+          (await context.ids()).has(fileId) &&
+          (await container
+            .resolve(databaseManagerToken)
+            .connection()
+            .repository<AttachmentRow>(ATTACHMENT_COLLECTION)
+            .findOne({ filter: { id: fileId, documentId: id } }));
         if (!file)
           throw new ApiError({
             status: 'NOT_FOUND',

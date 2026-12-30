@@ -4,7 +4,12 @@ import { COLLECTIONS } from '../../../shared/names.js';
 import type { DocumentRow, DocumentState } from '../lifecycle.js';
 import type { FlowModel } from '../../compiler/index.js';
 import { ApprovalFlowsError } from '../../errors.js';
-import { type RunRow, type TaskRow } from '../../engine/rows.js';
+import {
+  PARTICIPANT_EVENTS,
+  type EventRow,
+  type RunRow,
+  type TaskRow,
+} from '../../engine/rows.js';
 import { allColumns, fieldAccess, type VisibleAccess } from '../fields.js';
 import {
   type Id,
@@ -17,78 +22,110 @@ import {
   type Identity,
 } from './shared.js';
 
-export class ViewContext {
-  public constructor(public readonly options: ApprovalViewsOptions) {}
+import type { ApprovalExtensionRegistry } from '../../spi.js';
+import { collectAttachments } from '../attachments.js';
+import { compatibleDraft } from '../relations.js';
+import type { JsonObject } from '@nocobase/lifecycle';
 
-  /** The statuses of a task its assignee handled, with those an extension's actions close a task with. */
-  public acted(): readonly string[] {
-    return [
-      ...ACTED,
-      ...[...(this.options.extensions?.taskActions.values() ?? [])].flatMap(
-        ({ hookActions }) =>
-          Object.values(hookActions ?? {}).filter(
-            (status): status is string => !!status,
-          ),
-      ),
-    ];
-  }
+export interface AttachmentAccess {
+  model: FlowModel;
+  access: ReadonlyMap<string, VisibleAccess>;
+  ids: () => Promise<ReadonlySet<string>>;
+}
+export class DocumentAccess<
+  T extends { readonly extensions?: ApprovalExtensionRegistry | undefined },
+> {
+  public constructor(public readonly options: T) {}
 
-  public db(): DatabaseConnection {
-    return this.options.database.connection();
-  }
-
-  /** Groups include closed flows. Only the start page requires submissions to be enabled. */
-  public async currentModels(
-    selection: 'enabled' | ReadonlySet<string>,
-  ): Promise<Map<string, FlowModel>> {
-    const result = new Map<string, FlowModel>();
-    if (selection !== 'enabled' && !selection.size) return result;
-    const current = this.db()
-      .query.selectFrom(COLLECTIONS.flows + ' as f')
-      .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
-      .where('v.state', '=', 'ready')
-      .select(['f.key as key', 'v.id as versionId']);
-    // Bound both key and version predicates on dialects with small parameter limits.
-    const batches =
-      selection === 'enabled' ? [undefined] : chunked([...selection]);
-    for (const keys of batches) {
-      const query = keys
-        ? current.where('f.key', 'in', keys)
-        : current
-            .innerJoin(COLLECTIONS.settings + ' as s', 's.key', 'f.key')
-            .where('s.enabled', '=', true)
-            .orderBy('f.key', 'asc');
-      const rows = await query.execute<{ key: string; versionId: Id }>();
-      for (const batch of chunked(rows)) {
-        const models = await this.options.definitions.models(
-          batch.map((row) => row.versionId),
-        );
-        for (const row of batch) {
-          const model = models.get(String(row.versionId));
-          if (model) result.set(row.key, model);
-        }
-      }
-    }
-    return result;
-  }
-
-  public async visibleDocument(
+  public async visibleEvents(
     db: DatabaseConnection,
-    documentId: string,
+    runs: readonly RunRow[],
     viewer: Viewer,
-  ): Promise<DocumentRow> {
-    try {
-      return await this.options.engine.documentRow(db, documentId);
-    } catch (error) {
-      if (
-        error instanceof ApprovalFlowsError &&
-        error.code === 'DOCUMENT_NOT_FOUND' &&
-        viewer.canView !== true &&
-        viewer.canManage !== true
-      )
-        fail('NOT_PARTICIPANT', 'You do not take part in this document.');
-      throw error;
+    after?: Id,
+    limit?: number,
+  ): Promise<readonly EventRow[]> {
+    const events = this.options.extensions?.events;
+    // Removed extensions may have written manager-only events. Filter before pagination.
+    const visible = new Set<string>(PARTICIPANT_EVENTS);
+    visible.add('resolve');
+    for (const [name, policy] of events ?? []) {
+      if (policy.managersOnly) visible.delete(name);
+      else visible.add(name);
     }
+    return db.repository<EventRow>(COLLECTIONS.events).findMany({
+      filter: (f) =>
+        f.and([
+          f.or(runs.map((run) => f.number('runId').eq(run.id))),
+          ...(viewer.canManage
+            ? []
+            : [
+                f.or(
+                  Array.from(visible, (action) =>
+                    f.string('action').eq(action),
+                  ),
+                ),
+              ]),
+          // A database may still contain external effects after the plugin has been removed.
+          ...(events?.has('hook_outbox')
+            ? []
+            : [f.string('action').ne('hook_outbox')]),
+          ...(after ? [f.number('id').gt(after)] : []),
+        ]),
+      sort: (s) => s.field('id').asc(),
+      ...(limit ? { limit } : {}),
+    });
+  }
+
+  public async attachmentAccess(
+    db: DatabaseConnection,
+    document: DocumentRow,
+    viewer: Viewer,
+    model: FlowModel | undefined,
+  ): Promise<AttachmentAccess | undefined> {
+    const runs = await this.runsOf(db, String(document.id));
+    const identity = await this.identity(document, runs, viewer, db);
+    if (!model) return;
+    const pending = identity.tasks.filter(
+      (task) =>
+        String(task.runId) === String(document.runId) &&
+        task.assigneeId === viewer.id &&
+        task.status === 'pending',
+    );
+    const access = this.access(model, document.status, identity, pending);
+    // Parallel decisions can give the same person more than one editable node.
+    if (document.status === 'running' && pending.length > 1)
+      for (const task of pending)
+        if (task.kind === 'main' || task.completionMode === 'decision')
+          for (const [name, mode] of fieldAccess(model, [], task.nodeKey))
+            if (mode !== 'read') access.set(name, mode);
+    return {
+      model,
+      access,
+      ids: async () => {
+        const ids = new Set<string>();
+        const stored = JSON.parse(document.data) as JsonObject;
+        const current =
+          document.status === 'draft'
+            ? compatibleDraft(model, stored).values
+            : stored;
+        collectAttachments(ids, model, access, current);
+        for (const run of runs)
+          collectAttachments(
+            ids,
+            model,
+            access,
+            JSON.parse(run.initialData) as JsonObject,
+          );
+        if (runs.length)
+          for (const event of await this.visibleEvents(db, runs, viewer)) {
+            const { changes } = JSON.parse(event.data) as {
+              changes?: JsonObject;
+            };
+            if (changes) collectAttachments(ids, model, access, changes, true);
+          }
+        return ids;
+      },
+    };
   }
 
   public async identity(
@@ -189,5 +226,78 @@ export class ViewContext {
       .orderBy('t.id', 'asc')
       .execute<TaskRow>();
     return this.enrichTasks(db, rows);
+  }
+}
+
+export class ViewContext extends DocumentAccess<ApprovalViewsOptions> {
+  /** The statuses of a task its assignee handled, with those an extension's actions close a task with. */
+  public acted(): readonly string[] {
+    return [
+      ...ACTED,
+      ...[...(this.options.extensions?.taskActions.values() ?? [])].flatMap(
+        ({ hookActions }) =>
+          Object.values(hookActions ?? {}).filter(
+            (status): status is string => !!status,
+          ),
+      ),
+    ];
+  }
+
+  public db(): DatabaseConnection {
+    return this.options.database.connection();
+  }
+
+  /** Groups include closed flows. Only the start page requires submissions to be enabled. */
+  public async currentModels(
+    selection: 'enabled' | ReadonlySet<string>,
+  ): Promise<Map<string, FlowModel>> {
+    const result = new Map<string, FlowModel>();
+    if (selection !== 'enabled' && !selection.size) return result;
+    const current = this.db()
+      .query.selectFrom(COLLECTIONS.flows + ' as f')
+      .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+      .where('v.state', '=', 'ready')
+      .select(['f.key as key', 'v.id as versionId']);
+    // Bound both key and version predicates on dialects with small parameter limits.
+    const batches =
+      selection === 'enabled' ? [undefined] : chunked([...selection]);
+    for (const keys of batches) {
+      const query = keys
+        ? current.where('f.key', 'in', keys)
+        : current
+            .innerJoin(COLLECTIONS.settings + ' as s', 's.key', 'f.key')
+            .where('s.enabled', '=', true)
+            .orderBy('f.key', 'asc');
+      const rows = await query.execute<{ key: string; versionId: Id }>();
+      for (const batch of chunked(rows)) {
+        const models = await this.options.definitions.models(
+          batch.map((row) => row.versionId),
+        );
+        for (const row of batch) {
+          const model = models.get(String(row.versionId));
+          if (model) result.set(row.key, model);
+        }
+      }
+    }
+    return result;
+  }
+
+  public async visibleDocument(
+    db: DatabaseConnection,
+    documentId: string,
+    viewer: Viewer,
+  ): Promise<DocumentRow> {
+    try {
+      return await this.options.engine.documentRow(db, documentId);
+    } catch (error) {
+      if (
+        error instanceof ApprovalFlowsError &&
+        error.code === 'DOCUMENT_NOT_FOUND' &&
+        viewer.canView !== true &&
+        viewer.canManage !== true
+      )
+        fail('NOT_PARTICIPANT', 'You do not take part in this document.');
+      throw error;
+    }
   }
 }

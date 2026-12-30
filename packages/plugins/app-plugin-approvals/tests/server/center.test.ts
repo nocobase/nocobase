@@ -3009,6 +3009,203 @@ test('deleting an unused flow removes draft files and extension data atomically'
   expect(await disk.exists(file!.key)).toBe(false);
 });
 
+const upload = (session: Session, query = '?approvalKey=leave') => {
+  const body = new FormData();
+  body.set(
+    'file',
+    new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
+  );
+  return session.fetch('/approvalFlows/attachments' + query, {
+    method: 'POST',
+    headers: { Origin: 'http://localhost' },
+    body,
+  });
+};
+
+for (const mode of ['read', 'hide', 'absent'])
+  test(
+    'start disallows attachment upload: ' + mode,
+    async ({ app, testApp }) => {
+      const { staff } = await setUp(app, testApp, {
+        'approval.json': { name: 'Leave' },
+        ...(mode === 'absent'
+          ? { 'model.json': { fields: [{ name: 'reason', type: 'string' }] } }
+          : {}),
+        'permissions.json': {
+          fields: {
+            reason: { start: 'req', lead: 'read' },
+            ...(mode === 'absent'
+              ? {}
+              : { attachment: { start: mode, lead: 'read' } }),
+          },
+        },
+      });
+      expect((await upload(staff.session)).status).toBe(403);
+    },
+  );
+
+test('a read-only reviewer can download nested files but cannot upload, even after returning the request', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        {
+          name: 'group',
+          type: 'hasOne',
+          fields: [{ name: 'file', type: 'belongsTo', target: 'files' }],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'edit' },
+        group: { start: 'edit', lead: 'read', resubmit: 'read' },
+      },
+    },
+  });
+  const file = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', group: { file } },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(lead.session, path + '/files/' + file.fileId)).status).toBe(
+    200,
+  );
+  const view = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/return',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        target: 'applicant',
+        comment: 'Revise',
+      }),
+    ),
+  );
+  expect((await upload(staff.session, query)).status).toBe(403);
+  expect(
+    (await get(staff.session, path + '/files/' + file.fileId)).status,
+  ).toBe(200);
+});
+
+test('only visible attachments can be reused across fields and rounds', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp, auditor } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        { name: 'privateFile', type: 'belongsTo', target: 'files' },
+        { name: 'proofs', type: 'hasMany', target: 'files' },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'read' },
+        privateFile: { start: 'req' },
+        proofs: { lead: 'edit', resubmit: 'req' },
+      },
+    },
+  });
+  const privateFile = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', privateFile },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const hidden = path + '/files/' + privateFile.fileId;
+  expect((await get(staff.session, hidden)).status).toBe(200);
+  expect((await get(auditor.session, hidden)).status).toBe(200);
+  const denied = await get(lead.session, hidden);
+  expect(denied.status).toBe(404);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'ATTACHMENT_NOT_FOUND' },
+  });
+  const view = await data(await get(lead.session, path));
+  const task = '/approvalFlows/tasks/' + view.myTasks[0].id;
+  const decide = (action: string, proof: unknown) =>
+    lead.session.fetch(
+      task + '/' + action,
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { proofs: [proof] },
+        ...(action === 'return'
+          ? { target: 'applicant', comment: 'Please revise' }
+          : {}),
+      }),
+    );
+  const refused = await decide('approve', privateFile);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'INVALID_ARGUMENT' },
+  });
+  const proof = await data(await upload(lead.session, query), 201);
+  await data(await decide('return', proof));
+  expect((await get(lead.session, hidden)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(staff.session, hidden)).status).toBe(404);
+  const returned = await data(await get(staff.session, path));
+  const replacement = await data(await upload(staff.session, query), 201);
+  await data(
+    await staff.session.fetch(
+      path + '/resubmit',
+      request({
+        requestId: requestId(),
+        runId: returned.run.id,
+        revision: returned.run.revision,
+        values: { proofs: [replacement] },
+      }),
+    ),
+  );
+  for (const ref of [proof, replacement])
+    expect(
+      (await get(lead.session, path + '/files/' + ref.fileId)).status,
+    ).toBe(200);
+
+  const second = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + second.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: second.run.revision,
+        values: { proofs: [proof] },
+      }),
+    ),
+  );
+  expect(
+    (await get(staff.session, path + '/files/' + proof.fileId)).status,
+  ).toBe(404);
+});
+
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
   app,
   testApp,
@@ -3040,18 +3237,6 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
     },
   );
   const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
-  const upload = (session: Session, query = '?approvalKey=leave') => {
-    const body = new FormData();
-    body.set(
-      'file',
-      new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
-    );
-    return session.fetch('/approvalFlows/attachments' + query, {
-      method: 'POST',
-      headers: { Origin: 'http://localhost' },
-      body,
-    });
-  };
   expect((await upload(staff.session, '')).status).toBe(400);
   expect((await upload(outsider.session)).status).toBe(403);
   const attachment = await data(await upload(staff.session), 201);
@@ -3081,7 +3266,11 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   expect((await data(await get(copy, path))).values).not.toHaveProperty(
     'attachment',
   );
-  expect(await (await get(copy, download)).text()).toBe('quoted price');
+  expect((await get(copy, download)).status).toBe(404);
+  const query = '?documentId=' + started.id;
+  for (const session of [copy, staff.session, auditor.session])
+    expect((await upload(session, query)).status).toBe(403);
+  expect((await upload(lead.session, query)).status).toBe(201);
   const leadView = await data(await get(lead.session, path));
   await data(
     await lead.session.fetch(
@@ -3120,7 +3309,9 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
     (await get(staff.session, draftPath + '/files/' + attachment.fileId))
       .status,
   ).toBe(404);
-  for (const session of [copy, auditor.session]) {
+  expect((await get(copy, download)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  for (const session of [lead.session, auditor.session]) {
     expect(await (await get(session, download)).text()).toBe('quoted price');
   }
   const rows = connection(app).repository<{

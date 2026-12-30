@@ -163,6 +163,80 @@ export function snapshotFileEdits(
   return Array.isArray(edits) ? edits.map(resolve) : resolve(edits);
 }
 
+function hasFile(field: ModelField | undefined): boolean {
+  if (!field || field.readOnly) return false;
+  return (
+    field['x-widget'] === 'file' ||
+    field['x-widget'] === 'files' ||
+    hasFile(field.items) ||
+    Object.values(field.properties ?? {}).some(hasFile) ||
+    (typeof field.additionalProperties === 'object' &&
+      hasFile(field.additionalProperties))
+  );
+}
+
+export function canUpload(
+  model: FlowModel,
+  access: ReadonlyMap<string, string>,
+): boolean {
+  for (const [key, mode] of access)
+    if (
+      (mode === 'edit' || mode === 'req') &&
+      hasFile(model.documentModel.properties[key])
+    )
+      return true;
+  return false;
+}
+
+/** Only schema-declared file controls grant access. Arbitrary JSON may also contain fileId keys. */
+export function collectAttachments(
+  ids: Set<string>,
+  model: FlowModel,
+  access: ReadonlyMap<string, string>,
+  values: Record<string, unknown>,
+  changes = false,
+): void {
+  function add(value: unknown) {
+    if (
+      value &&
+      typeof value === 'object' &&
+      'fileId' in value &&
+      typeof value.fileId === 'string'
+    )
+      ids.add(value.fileId);
+  }
+  function visit(field: ModelField | undefined, value: unknown) {
+    if (!field || !value || typeof value !== 'object') return;
+    if (field['x-widget'] === 'file') return add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (field['x-widget'] === 'files') add(item);
+        else visit(field.items, item);
+      }
+      return;
+    }
+    for (const [name, entry] of Object.entries(value))
+      visit(childField(field, name), entry);
+  }
+  for (const name of access.keys()) {
+    const field = model.documentModel.properties[name];
+    const value = values[name];
+    if (!changes) visit(field, value);
+    else if (value && typeof value === 'object') {
+      if ('from' in value) visit(field, value.from);
+      if ('to' in value) visit(field, value.to);
+    }
+  }
+}
+
+function childField(field: ModelField, name: string): ModelField | undefined {
+  return field.properties && Object.hasOwn(field.properties, name)
+    ? field.properties[name]
+    : typeof field.additionalProperties === 'object'
+      ? field.additionalProperties
+      : undefined;
+}
+
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 /** D23: bind new uploads inside the document write and keep only canonical metadata in its JSON. */
@@ -172,9 +246,11 @@ export async function bindAttachments(
   documentId: string,
   actorId: string,
   values: JsonObject,
+  visibleIds: () => Promise<ReadonlySet<string>>,
   trusted = false,
 ): Promise<JsonObject> {
   const files = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+  let visible: ReadonlySet<string> | undefined;
   const refs = new Map<string, ApprovalAttachmentRef>();
 
   async function bind(
@@ -229,7 +305,10 @@ export async function bindAttachments(
     if (known) return { ...known };
     const row = await files.findOne({ filter: { id } });
     if (!row) return invalid();
-    if (String(row.documentId) !== documentId) {
+    if (String(row.documentId) === documentId) {
+      visible ??= await visibleIds();
+      if (!visible.has(row.id)) return invalid();
+    } else {
       if (trusted && row.documentId !== null) {
         const now = new Date();
         const { record } = await files.createOne({
@@ -287,12 +366,7 @@ export async function bindAttachments(
     if (typeof value !== 'object') return value;
     const result: [string, JsonObject[string]][] = [];
     for (const [name, entry] of Object.entries(value)) {
-      const property =
-        field.properties && Object.hasOwn(field.properties, name)
-          ? field.properties[name]
-          : typeof field.additionalProperties === 'object'
-            ? field.additionalProperties
-            : undefined;
+      const property = childField(field, name);
       result.push([name, await normalize(entry, property, `${path}.${name}`)]);
     }
     return Object.fromEntries(result);

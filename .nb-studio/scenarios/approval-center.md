@@ -228,9 +228,21 @@ function: Approval requests and tasks
     "expected": "The earlier reviewer receives a new task and the previous decision remains in the history."
   },
   {
+    "key": "approvals.attachment-upload",
+    "title": "A participant uploads supporting files for the current step",
+    "expected": "Only applicants or pending reviewers with an editable attachment field can add files, including when revising a returned request.",
+    "permission": true
+  },
+  {
+    "key": "approvals.attachment-reuse",
+    "title": "A reviewer reuses an existing file in another field",
+    "expected": "A visible file can be saved in an editable field. Reusing a hidden file is refused without revealing its details.",
+    "permission": true
+  },
+  {
     "key": "approvals.attachment",
     "title": "A participant opens a file attached to a request",
-    "expected": "A participant with access can read the original file. An unrelated user cannot download it.",
+    "expected": "Participants can download files from visible fields, including replaced files in the history. Hidden files appear unavailable, even to copy recipients and past reviewers.",
     "permission": true
   }
 ]
