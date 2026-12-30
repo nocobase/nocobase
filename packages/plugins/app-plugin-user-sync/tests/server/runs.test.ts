@@ -1535,6 +1535,165 @@ describe('a source that changes during a sync', () => {
     },
   );
 
+  /**
+   * Saves the way `config set`, `config unset`, `config store import` and `config store clear` do: with an application
+   * of its own that never boots, so that no plugin has registered its types. The running one is not told.
+   */
+  const byCommand = async (
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<void> => {
+    const server = await userSyncServer(store, { command: true })({
+      rootDir: import.meta.dirname,
+      configPath: testApp.config.path,
+      env: {
+        APP_STORAGE_DIR: `${testApp.config.directory}/command-${randomUUID()}`,
+      },
+    });
+    try {
+      const { config } = server.application;
+      await config.update!(
+        Object.entries(values).map(([path, value]) =>
+          value === undefined
+            ? { op: 'unset' as const, path }
+            : { op: 'set' as const, path, value: value as string },
+        ),
+        { expectedRevision: config.status!().revision, actor: 'cli' },
+      );
+    } finally {
+      await server.close();
+    }
+  };
+  const corp = 'auth.authenticators.corp';
+  const sourcePath = (id: string) => `userSync.sources.${id}`;
+
+  it.each<
+    [string, object, (id: string) => object, ((id: string) => object) | null]
+  >([
+    [
+      'the external ID attribute of the authenticator',
+      {},
+      () => ({ [`${corp}.idAttribute`]: 'entryUUID' }),
+      () => ({ [`${corp}.idAttribute`]: 'objectGUID' }),
+    ],
+    [
+      'several settings at once, one of them the external ID attribute',
+      {},
+      () => ({
+        [`${corp}.label`]: 'Renamed',
+        [`${corp}.idAttribute`]: 'entryUUID',
+      }),
+      () => ({
+        [`${corp}.label`]: 'Directory corp',
+        [`${corp}.idAttribute`]: 'objectGUID',
+      }),
+    ],
+    [
+      'a removed setting of the authenticator',
+      {},
+      () => ({ [`${corp}.idAttribute`]: undefined }),
+      () => ({ [`${corp}.idAttribute`]: 'objectGUID' }),
+    ],
+    [
+      'the authenticator',
+      {},
+      (id) => ({ [`${sourcePath(id)}.authenticator`]: 'spare' }),
+      (id) => ({ [`${sourcePath(id)}.authenticator`]: 'corp' }),
+    ],
+    [
+      'the server of its connection',
+      ownConnection(),
+      (id) => ({
+        [`${sourcePath(id)}.connection.urls`]: ['ldaps://two.example.com'],
+      }),
+      (id) => ({
+        [`${sourcePath(id)}.connection.urls`]: ['ldaps://one.example.com'],
+      }),
+    ],
+    [
+      'the password of its connection',
+      ownConnection(),
+      (id) => ({ [`${sourcePath(id)}.connection.bind.password`]: 'other' }),
+      (id) => ({
+        [`${sourcePath(id)}.connection.bind.password`]: 'first-secret',
+      }),
+    ],
+    [
+      'the source, which is removed',
+      {},
+      (id) => ({ [sourcePath(id)]: undefined }),
+      null,
+    ],
+  ])(
+    'never goes on once a command changed %s, also when it is changed back',
+    async (_, settings, change, undo) => {
+      const source = await addSource(settings);
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      await byCommand(change(source.id) as Record<string, unknown>);
+      // Before the running application has read the change.
+      expect(await select('userSyncRunItems')).toEqual([]);
+      if (undo) await byCommand(undo(source.id) as Record<string, unknown>);
+      else await testApp.application.config.reload();
+      await expectCleared(id, undo ? 'sourceChanged' : 'sourceDeleted');
+      expect(await confirm(id, shown)).toMatchObject(
+        refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+      );
+      expect(await userOf({ username: 'ada' })).toBeUndefined();
+      if (undo)
+        expect(await sync(source)).toMatchObject({ counts: { created: 1 } });
+    },
+  );
+
+  it('never stores what is being read once a command changed the source and changed it back', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const held = holdAt('read:beforeSave');
+    const id = await start(source);
+    await held.reached;
+    await byCommand({ [`${corp}.idAttribute`]: 'entryUUID' });
+    await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
+    held.release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expectCleared(id, 'sourceChanged');
+  });
+
+  it('leaves a sync alone that started with what a command saved, before the command goes on', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const old = await start(source);
+    await read(old);
+    let next: Awaited<ReturnType<typeof ready>> | undefined;
+    const write = store.write.bind(store);
+    const saving = vi
+      .spyOn(store, 'write')
+      .mockImplementationOnce(async (...change) => {
+        const saved = await write(...change);
+        next = await ready(source);
+        return saved;
+      });
+    await byCommand({ [`${corp}.idAttribute`]: 'entryUUID' });
+    saving.mockRestore();
+    expect((await confirm(next!.id, next!.shown)).status).toBe(202);
+    expect(await finished(next!.id)).toMatchObject({ counts: { created: 1 } });
+  });
+
+  it('goes on when a command changes only something else', async () => {
+    const other = await addSource({ authenticator: 'spare' });
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    await byCommand({
+      [`${corp}.label`]: 'Renamed directory',
+      [`${corp}.enabled`]: false,
+      'auth.authenticators.spare.idAttribute': 'entryUUID',
+      [`${sourcePath(source.id)}.name`]: 'Renamed',
+      [`${sourcePath(source.id)}.users.linkByEmail`]: false,
+      [`${sourcePath(other.id)}.name`]: 'Other',
+    });
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+  });
+
   it.each([
     ['its name', (id: string) => save(update(id, { name: 'Renamed' }))],
     [

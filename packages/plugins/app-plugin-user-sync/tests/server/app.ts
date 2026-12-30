@@ -208,7 +208,11 @@ export function memoryStore(): ConfigStore & {
 
 export function userSyncServer(
   store: ConfigStore,
-  options: { readonly departments?: boolean } = {},
+  options: {
+    readonly departments?: boolean;
+    /** Only registers the providers and attaches the store, as the `config` commands do. Nothing boots or starts. */
+    readonly command?: boolean;
+  } = {},
 ): TestAppServerFactory {
   class TestSources extends ServiceProvider<AppPluginApplication> {
     public readonly name: string = 'test-sources';
@@ -350,6 +354,12 @@ export function userSyncServer(
         nodeEnv: 'development',
       });
       app.addRuntimeContributions(runtime);
+      if (options.command) {
+        scope.registerDisposer('application', () => app.shutdown());
+        app.registerProviders();
+        await app.attachConfigStore({ allowInvalid: true });
+        return app;
+      }
       return startApplicationInScope(scope, app);
     },
   }).create;

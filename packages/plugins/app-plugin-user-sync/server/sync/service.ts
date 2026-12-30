@@ -872,8 +872,10 @@ export function createRunService(options: RunServiceOptions): RunService {
           text: 'errors.usersOff',
         });
       let source: OpenSource;
+      let configRevision: string | undefined;
       try {
         source = catalog.open(sourceId, entry);
+        configRevision = config.revisions?.().store;
       } catch (error) {
         const failure = describeFailure(error);
         if (failure.unexpected !== undefined)
@@ -901,6 +903,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         identityKey: source.identity.key,
         providerId: source.providerId,
         sourceKey: source.sourceKey,
+        configRevision,
         syncUsers: true,
         syncDepartments: false,
         plan: {

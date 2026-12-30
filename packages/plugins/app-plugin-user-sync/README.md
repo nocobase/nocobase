@@ -28,7 +28,7 @@ Departments can be chosen in the settings of a source, but are not read or writt
 
 A person who is missing from the source or disabled there is only reported. A sync never disables or deletes an account.
 
-A sync that was not confirmed ends when the authenticator, the external ID or the connection of its source is changed, or when the source is deleted. What was read is removed at once, and changing the settings back does not bring it back: start the sync again. Renaming the source, its sync options or its linking rules have no such effect.
+A sync that was not confirmed ends when the authenticator, the external ID or the connection of its source is changed, or when the source is deleted. What was read is removed at once, and changing the settings back does not bring it back: start the sync again. Renaming the source or its authenticator, its sync options or its linking rules have no such effect. The same holds for changes saved with `nocobase config set`, `config unset`, `config store import` and `config store clear`, except that a command ends the sync for any setting of the authenticator other than its name and whether it is enabled, because it cannot tell which of them belong to the connection.
 
 Only one source is written at a time in an application. Starting a sync replaces one of the same source that was not confirmed yet. When the server stops while writing, what was written stays, and the sync is closed as failed once its deadline has passed and somebody opens the list or starts another one.
 

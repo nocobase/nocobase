@@ -200,25 +200,25 @@ export async function releaseDraft(
 export const isHeld = (invalidReason: string | null): boolean =>
   invalidReason?.startsWith(HELD) === true;
 
+export interface OpenDraft {
+  readonly id: string;
+  readonly sourceId: string;
+  readonly invalidReason: string | null;
+  readonly settings: {
+    readonly sourceKey?: string;
+    readonly configRevision?: string;
+  };
+}
+
 /** The drafts that were not ended. There is one at most, which may be held. */
-export async function openDrafts(db: DatabaseConnection): Promise<
-  readonly {
-    readonly id: string;
-    readonly sourceId: string;
-    readonly invalidReason: string | null;
-    readonly settings: { readonly sourceKey?: string };
-  }[]
-> {
+export async function openDrafts(
+  db: DatabaseConnection,
+): Promise<readonly OpenDraft[]> {
   const drafts = await db.query
     .selectFrom('userSyncRuns')
     .select(['id', 'sourceId', 'invalidReason', 'settings'])
     .where('status', '=', 'draft')
-    .execute<{
-      id: string;
-      sourceId: string;
-      invalidReason: string | null;
-      settings: { readonly sourceKey?: string };
-    }>();
+    .execute<OpenDraft>();
   return drafts.filter(({ invalidReason }) => invalidReason !== SOURCE_CHANGED);
 }
 

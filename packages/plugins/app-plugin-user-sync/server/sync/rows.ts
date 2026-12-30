@@ -34,6 +34,8 @@ export interface RunSettings {
   readonly providerId: string;
   /** Everything the draft depends on, as a hash. When the source has another one, the draft is over. */
   readonly sourceKey: string;
+  /** The revision of the configuration store the source was opened with. */
+  readonly configRevision?: string;
   readonly syncUsers: boolean;
   readonly syncDepartments: boolean;
   readonly plan: PlanSettings;

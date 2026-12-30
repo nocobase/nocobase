@@ -1,6 +1,7 @@
 /**
  * Ends the draft of a sync for good once a change of its source was saved, wherever that was done: in the settings of
- * the source, in Authentication or by another instance. Changing the settings back does not bring the draft back.
+ * the source, in Authentication, by another instance or by a `config` command. Changing the settings back does not
+ * bring the draft back.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -9,7 +10,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { errorDetails } from './connection-test.js';
 import type { SourceCatalog } from './catalog.js';
-import { invalidateDraft, openDrafts } from './runs.js';
+import { invalidateDraft, openDrafts, type OpenDraft } from './runs.js';
 
 export interface SourceDraftsOptions {
   readonly config: AppConfigAccessor;
@@ -18,8 +19,8 @@ export interface SourceDraftsOptions {
   readonly warn: (details: object, message: string) => void;
 }
 
-/** The sources one change of the configuration moved on, with the `sourceKey` their drafts were read with. */
-type Ended = ReadonlyMap<string, string>;
+/** For each source one change of the configuration moved on, which drafts it left behind. */
+type Ended = ReadonlyMap<string, (draft: OpenDraft) => boolean>;
 
 export class SourceDrafts {
   /** Changes whose drafts are still to be ended, oldest first. One stays until the database took it. */
@@ -40,15 +41,29 @@ export class SourceDrafts {
     this.unsubscribe = ['userSync', 'auth'].map((section) =>
       config.subscribe<unknown>(section, async ({ previous }) => {
         const before = catalog.withSection(section, previous);
-        const ended = new Map<string, string>();
+        const revision = config.revisions?.().store;
+        const ended = new Map<string, (draft: OpenDraft) => boolean>();
         for (const [id, entry] of before.configured()) {
-          const old = before.settingsOf(entry, id);
           const now = catalog.configured().get(id);
-          if (
-            old &&
-            !isDeepStrictEqual(old, now && catalog.settingsOf(now, id))
+          if (before.understands(entry) && (!now || catalog.understands(now))) {
+            const old = before.settingsOf(entry, id);
+            if (
+              old &&
+              !isDeepStrictEqual(old, now && catalog.settingsOf(now, id))
+            )
+              ended.set(id, ({ settings }) => settings.sourceKey === old.key);
+          } else if (
+            !isDeepStrictEqual(
+              before.rawSettingsOf(entry),
+              now && catalog.rawSettingsOf(now),
+            )
           )
-            ended.set(id, old.key);
+            // The key cannot be worked out here, but a draft that started after the change knows its revision.
+            ended.set(
+              id,
+              ({ settings }) =>
+                revision === undefined || settings.configRevision !== revision,
+            );
         }
         if (!ended.size) return;
         this.pending.push(ended);
@@ -69,11 +84,9 @@ export class SourceDrafts {
   public settle(): Promise<void> {
     const next = this.work.then(async () => {
       for (let ended = this.pending[0]; ended; ended = this.pending[0]) {
-        for (const { id, sourceId, settings } of await openDrafts(
-          this.options.connection(),
-        ))
+        for (const draft of await openDrafts(this.options.connection()))
           // Only drafts of the settings that were replaced: one of the new settings may have started already.
-          if (ended.get(sourceId) === settings.sourceKey) await this.end(id);
+          if (ended.get(draft.sourceId)?.(draft)) await this.end(draft.id);
         this.pending.shift();
       }
     });

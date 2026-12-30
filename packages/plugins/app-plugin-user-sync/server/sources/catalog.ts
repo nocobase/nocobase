@@ -188,6 +188,46 @@ export class SourceCatalog {
     }
   }
 
+  /**
+   * Whether the plugins behind a source are there to tell what its settings mean. They register while booting, which
+   * the `config` commands never do, and a plugin can be off.
+   */
+  public understands(entry: SourceEntry): boolean {
+    if (!this.hasType(entry)) return false;
+    const authenticator =
+      entry.connectionMode === 'authenticator'
+        ? this.linkedAuthenticator(entry)
+        : undefined;
+    return (
+      !authenticator ||
+      this.authenticatorTypes()?.get(authenticator.type) !== undefined
+    );
+  }
+
+  /**
+   * Everything a draft can depend on, for when nothing tells which of it matters: all settings of the authenticator
+   * but its name and whether people may sign in with it. Only ever compared in memory, as it holds secrets.
+   */
+  public rawSettingsOf(entry: SourceEntry): unknown {
+    const { sourceType, connectionMode, connection, connectionVersion } = entry;
+    const linked = connectionMode === 'authenticator';
+    const name = linked ? entry.authenticator : undefined;
+    const found = this.authenticators().find(([other]) => other === name)?.[1];
+    const {
+      label: _label,
+      enabled: _enabled,
+      ...settings
+    }: Partial<AuthenticatorEntry> = found ?? {};
+    return {
+      sourceType,
+      connectionMode,
+      connectionVersion,
+      connection: linked ? undefined : connection,
+      authenticator: name,
+      settings,
+    };
+  }
+
   public sourceKey(entry: SourceEntry, id: string): string | undefined {
     return this.settingsOf(entry, id)?.key;
   }
