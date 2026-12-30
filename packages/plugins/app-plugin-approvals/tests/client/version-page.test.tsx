@@ -28,7 +28,7 @@ import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -1101,8 +1101,11 @@ describe('community version page', () => {
 
     function Rules(): ReactElement {
       const [versionNo, setVersionNo] = useState(1);
+      const navigate = useNavigate();
       return (
         <>
+          <button onClick={() => void navigate('/?tab=rules')}>Go on</button>
+          <button onClick={() => void navigate(-1)}>Back</button>
           <button onClick={() => setVersionNo(2)}>Next version</button>
           <NoticeTable
             approvalKey='trip'
@@ -1199,6 +1202,28 @@ describe('community version page', () => {
           name: 'Cancel',
         }),
       );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('asks on every Back instead of leaving the page with changes', async () => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText('Go on'));
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      for (const answer of ['Keep editing', 'Keep editing', 'Discard']) {
+        expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+        fireEvent.click(screen.getByText('Back'));
+        fireEvent.click(
+          within(await screen.findByRole('alertdialog')).getByRole('button', {
+            name: answer,
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+      }
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 

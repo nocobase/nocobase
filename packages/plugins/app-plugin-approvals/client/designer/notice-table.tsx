@@ -1,6 +1,7 @@
 import {
   useApiClient,
   useClientApplication,
+  useNavigationGuard,
   useToaster,
 } from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
@@ -727,15 +728,21 @@ function NoticeTableView({
     clearUrlParams();
   };
 
+  const drawerDirty =
+    canDesign &&
+    drawer?.kind === 'rule' &&
+    ruleDraftChanged(drawer.draft, drawer.initial);
   const leaveDrawer = (proceed: () => void) => {
-    if (
-      canDesign &&
-      drawer?.kind === 'rule' &&
-      ruleDraftChanged(drawer.draft, drawer.initial)
-    )
-      setPendingDiscard({ proceed });
+    if (drawerDirty) setPendingDiscard({ proceed });
     else proceed();
   };
+  // Back closes the drawer on a phone. It would leave the page on a wide screen, or once Keep editing has used up the
+  // drawer's own history entry, so it asks about the drawer instead.
+  useNavigationGuard(({ action }) => {
+    if (action !== 'pop' || !drawerDirty) return true;
+    leaveDrawer(closeDrawer);
+    return false;
+  });
 
   const openPreviewDrawer = (event: string, lang = language0) => {
     const basis = eventContext(event, extensions);
