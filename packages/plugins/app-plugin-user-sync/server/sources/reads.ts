@@ -13,10 +13,10 @@ export interface SettingReads {
   readonly keys: readonly string[];
 }
 
-/** Runs `use` with settings that note what is read from them. What `use` answers must not be kept. */
+/** Runs `look` with settings that note what is read from them. What `look` answers must not be kept. */
 export function readsOf(
   settings: Values,
-  use: (settings: Values) => unknown,
+  look: (settings: Values) => unknown,
 ): SettingReads {
   const values = new Set<string>();
   const keys = new Set<string>();
@@ -38,7 +38,7 @@ export function readsOf(
         get: (target, key) =>
           typeof key === 'string' && !(key in Object.prototype)
             ? read(key)
-            : Reflect.get(target, key),
+            : (Reflect.get(target, key) as unknown),
         has: (target, key) => {
           if (typeof key === 'string') values.add(pathOf(key));
           return Reflect.has(target, key);
@@ -56,7 +56,7 @@ export function readsOf(
       },
     );
   };
-  use(track(settings, ''));
+  look(track(settings, ''));
   return { values: [...values].sort(), keys: [...keys].sort() };
 }
 

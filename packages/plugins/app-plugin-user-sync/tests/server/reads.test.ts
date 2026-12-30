@@ -17,8 +17,8 @@ describe('what a source type reads of an authenticator', () => {
       ({ users: _users, ...rest }) => [rest.url, rest.attributes.id],
     ],
   ];
-  it.each(cases)('is noticed when it %s', (_, use) => {
-    const reads = readsOf(settings, use);
+  it.each(cases)('is noticed when it %s', (_, look) => {
+    const reads = readsOf(settings, look);
     const differs = (change: Values) =>
       readsDiffer(reads, settings, { ...settings, ...change });
     expect(JSON.stringify(reads)).not.toMatch(/objectGUID|example/u);
@@ -32,8 +32,8 @@ describe('what a source type reads of an authenticator', () => {
   });
 
   it('includes settings that are missing, asked for or listed', () => {
-    const read = (use: (entry: any) => unknown, change: Values) =>
-      readsDiffer(readsOf(settings, use), settings, { ...settings, ...change });
+    const read = (look: (entry: any) => unknown, change: Values) =>
+      readsDiffer(readsOf(settings, look), settings, { ...settings, ...change });
     expect(read(({ tls }) => tls?.ca, { tls: { ca: 'pem' } })).toBe(true);
     expect(read((entry) => 'tls' in entry, { tls: {} })).toBe(true);
     expect(read((entry) => Object.keys(entry), { tls: {} })).toBe(true);

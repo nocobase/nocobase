@@ -305,8 +305,8 @@ export class SourceCatalog {
     type: UserSyncSourceType,
     authenticator: AuthenticatorEntry | undefined,
   ): SettingReads | undefined {
-    if (!authenticator || !type.authenticator) return undefined;
-    const { toConnection } = type.authenticator;
+    const support = type.authenticator;
+    if (!authenticator || !support) return undefined;
     try {
       return readsOf(authenticator, (settings) =>
         // Written out, so that whatever the answer contains counts as read.
@@ -316,7 +316,7 @@ export class SourceCatalog {
             entry,
             type,
             settings as AuthenticatorEntry,
-            toConnection(settings),
+            support.toConnection(settings),
           ),
         ),
       );
