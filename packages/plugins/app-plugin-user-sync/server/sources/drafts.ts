@@ -52,17 +52,19 @@ export class SourceDrafts {
               !isDeepStrictEqual(old, now && catalog.settingsOf(now, id))
             )
               ended.set(id, ({ settings }) => settings.sourceKey === old.key);
-          } else if (
-            !isDeepStrictEqual(
-              before.rawSettingsOf(entry),
-              now && catalog.rawSettingsOf(now),
-            )
-          )
+          } else if (!now || before.movedOn(entry, { catalog, entry: now }))
             // The key cannot be worked out here, but a draft that started after the change knows its revision.
             ended.set(
               id,
               ({ settings }) =>
-                revision === undefined || settings.configRevision !== revision,
+                (revision === undefined ||
+                  settings.configRevision !== revision) &&
+                (!now ||
+                  before.movedOn(
+                    entry,
+                    { catalog, entry: now },
+                    settings.authenticatorReads,
+                  )),
             );
         }
         if (!ended.size) return;

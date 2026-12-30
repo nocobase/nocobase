@@ -1,5 +1,6 @@
 /** What the configuration says about sources, and which directory each of them points at. */
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 import type {
   AuthenticatorEntry,
@@ -21,6 +22,7 @@ import {
   type UserSyncSourceType,
   type UserSyncSourceTypeRegistry,
 } from '../source-types.js';
+import { readsDiffer, readsOf, type SettingReads } from './reads.js';
 
 export const AUTHENTICATORS = 'auth.authenticators';
 
@@ -49,6 +51,7 @@ export interface OpenSource {
   readonly options: Values;
   readonly identity: SourceIdentity;
   readonly sourceKey: string;
+  readonly authenticatorReads: SettingReads | undefined;
   /** Accounts are bound under it when people sign in; otherwise it only keeps placeholder emails apart. */
   readonly providerId: string;
   readonly policy: Required<UserSyncAccountPolicy>;
@@ -156,6 +159,12 @@ export class SourceCatalog {
       identity: identityOf(type, entry, connection),
       sourceKey: this.settingsFrom(id, entry, type, authenticator, connection)
         .key,
+      authenticatorReads: this.authenticatorReads(
+        id,
+        entry,
+        type,
+        authenticator,
+      ),
       providerId: this.providerId(id, entry, authenticator),
       policy: {
         updateName: policy?.updateName ?? true,
@@ -205,26 +214,50 @@ export class SourceCatalog {
   }
 
   /**
-   * Everything a draft can depend on, for when nothing tells which of it matters: all settings of the authenticator
-   * but its name and whether people may sign in with it. Only ever compared in memory, as it holds secrets.
+   * Whether the settings of a source moved on, for a process that does not understand it. `reads` is what the source
+   * type looked at when the draft started; without it, every setting of the authenticator counts but its name and
+   * whether people may sign in with it.
    */
-  public rawSettingsOf(entry: SourceEntry): unknown {
+  public movedOn(
+    entry: SourceEntry,
+    next: { readonly catalog: SourceCatalog; readonly entry: SourceEntry },
+    reads?: SettingReads,
+  ): boolean {
+    const before = this.rawSettingsOf(entry);
+    const after = next.catalog.rawSettingsOf(next.entry);
+    return (
+      !isDeepStrictEqual(before.source, after.source) ||
+      (reads
+        ? readsDiffer(reads, before.authenticator, after.authenticator)
+        : !isDeepStrictEqual(before.authenticator, after.authenticator))
+    );
+  }
+
+  /** Only ever compared in memory, as it holds secrets. */
+  private rawSettingsOf(entry: SourceEntry): {
+    readonly source: Values;
+    readonly authenticator: Values;
+  } {
     const { sourceType, connectionMode, connection, connectionVersion } = entry;
     const linked = connectionMode === 'authenticator';
     const name = linked ? entry.authenticator : undefined;
     const found = this.authenticators().find(([other]) => other === name)?.[1];
     const {
+      type,
       label: _label,
       enabled: _enabled,
-      ...settings
+      ...authenticator
     }: Partial<AuthenticatorEntry> = found ?? {};
     return {
-      sourceType,
-      connectionMode,
-      connectionVersion,
-      connection: linked ? undefined : connection,
-      authenticator: name,
-      settings,
+      source: {
+        sourceType,
+        connectionMode,
+        connectionVersion,
+        connection: linked ? undefined : connection,
+        name,
+        type,
+      },
+      authenticator,
     };
   }
 
@@ -263,6 +296,33 @@ export class SourceCatalog {
           )
         : connection,
     };
+  }
+
+  /** Which settings of its authenticator a source depends on, found out by watching them being used. */
+  private authenticatorReads(
+    id: string,
+    entry: SourceEntry,
+    type: UserSyncSourceType,
+    authenticator: AuthenticatorEntry | undefined,
+  ): SettingReads | undefined {
+    if (!authenticator || !type.authenticator) return undefined;
+    const { toConnection } = type.authenticator;
+    try {
+      return readsOf(authenticator, (settings) =>
+        // Written out, so that whatever the answer contains counts as read.
+        JSON.stringify(
+          this.settingsFrom(
+            id,
+            entry,
+            type,
+            settings as AuthenticatorEntry,
+            toConnection(settings),
+          ),
+        ),
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   private providerId(

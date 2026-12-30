@@ -48,7 +48,7 @@ function: Syncing users
   {
     "key": "user-sync-run.source-changed-by-command",
     "title": "An operator changes the authenticator or connection of a source with a config command while a sync waits for confirmation, then changes it back",
-    "expected": "The waiting sync stays invalid, also when both commands ran before the application noticed: the page says that the source changed, nobody is created or changed, and nothing that was read is kept. Renaming the source or its authenticator with a command does not end the sync."
+    "expected": "The waiting sync stays invalid, also when both commands ran before the application noticed: the page says that the source changed, nobody is created or changed, and nothing that was read is kept. Renaming the source or its authenticator, or changing how the authenticator updates accounts, with a command does not end the sync."
   },
   {
     "key": "user-sync-run.changed-after-preview",

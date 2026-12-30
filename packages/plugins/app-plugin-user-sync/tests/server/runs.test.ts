@@ -7,6 +7,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import {
   afterAll,
   afterEach,
@@ -1541,6 +1542,7 @@ describe('a source that changes during a sync', () => {
    */
   const byCommand = async (
     values: Readonly<Record<string, unknown>>,
+    before?: (application: TestApp['application']) => void,
   ): Promise<void> => {
     const server = await userSyncServer(store, { command: true })({
       rootDir: import.meta.dirname,
@@ -1551,6 +1553,7 @@ describe('a source that changes during a sync', () => {
     });
     try {
       const { config } = server.application;
+      before?.(server.application);
       await config.update!(
         Object.entries(values).map(([path, value]) =>
           value === undefined
@@ -1693,6 +1696,80 @@ describe('a source that changes during a sync', () => {
     expect((await confirm(id, shown)).status).toBe(202);
     expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
   });
+
+  it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    [
+      'how accounts are updated',
+      { [`${corp}.updateEmail`]: true },
+      { [`${corp}.updateEmail`]: undefined },
+    ],
+    [
+      'who gets which permissions',
+      { [`${corp}.permissionSets`]: ['member'] },
+      { [`${corp}.permissionSets`]: [] },
+    ],
+    [
+      'nothing, as the same value is saved',
+      { [`${corp}.idAttribute`]: 'objectGUID' },
+      { [`${corp}.idAttribute`]: 'objectGUID' },
+    ],
+  ])(
+    'goes on when a command changes %s in its authenticator',
+    async (_, change, undo) => {
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      await byCommand(change);
+      expect((await get(id)).invalidReason).toBeNull();
+      await byCommand(undo);
+      expect(await get(id)).toMatchObject({
+        phase: 'ready',
+        invalidReason: null,
+        planVersion: shown.planVersion,
+      });
+      expect((await confirm(id, shown)).status).toBe(202);
+      expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+    },
+  );
+
+  /** The change is saved, and the process ends before it could remove the draft. */
+  const failing = (application: TestApp['application']) => {
+    vi.spyOn(
+      application.container.resolve(databaseManagerToken).connection(),
+      'transaction',
+    ).mockImplementation(() => Promise.reject(new Error('stopped')));
+  };
+  it.each(['is started', 'is started after the old settings are back'])(
+    'never goes on when a command could not remove it and the application %s',
+    async (when) => {
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      await byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }, failing);
+      // What the test is about: the change is saved, and the draft is still there.
+      expect(await select('userSyncRunItems')).toHaveLength(1);
+      if (when !== 'is started')
+        await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
+      const restarted = await userSyncServer(store, {
+        sources: [directory],
+      })({
+        rootDir: import.meta.dirname,
+        viteDevUrl: false,
+        configPath: testApp.config.path,
+        env: {
+          APP_STORAGE_DIR: `${testApp.config.directory}/restart-${randomUUID()}`,
+        },
+      });
+      await restarted.close();
+      expect(await select('userSyncRunItems')).toEqual([]);
+      await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
+      await expectCleared(id, 'sourceChanged');
+      expect(await confirm(id, shown)).toMatchObject(
+        refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+      );
+      expect(await userOf({ username: 'ada' })).toBeUndefined();
+    },
+  );
 
   it.each([
     ['its name', (id: string) => save(update(id, { name: 'Renamed' }))],

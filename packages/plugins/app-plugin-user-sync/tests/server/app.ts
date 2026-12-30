@@ -53,6 +53,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import userSync, {
   UserSyncSourceError,
+  userSyncSourceTypesToken,
   type UserSyncReadContext,
   type UserSyncSettings,
   type UserSyncSnapshot,
@@ -212,6 +213,8 @@ export function userSyncServer(
     readonly departments?: boolean;
     /** Only registers the providers and attaches the store, as the `config` commands do. Nothing boots or starts. */
     readonly command?: boolean;
+    /** Registered while booting, as the plugin of a source does. */
+    readonly sources?: readonly UserSyncSourceType[];
   } = {},
 ): TestAppServerFactory {
   class TestSources extends ServiceProvider<AppPluginApplication> {
@@ -228,6 +231,8 @@ export function userSyncServer(
       this.release = this.app.container
         .resolve(authenticatorTypesToken)
         .register({ type: 'corp', multiple: true, build: () => ({}) });
+      for (const source of options.sources ?? [])
+        this.app.container.resolve(userSyncSourceTypesToken).register(source);
       return Promise.resolve();
     }
 

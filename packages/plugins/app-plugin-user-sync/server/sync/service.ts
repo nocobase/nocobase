@@ -904,6 +904,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         providerId: source.providerId,
         sourceKey: source.sourceKey,
         configRevision,
+        authenticatorReads: source.authenticatorReads,
         syncUsers: true,
         syncDepartments: false,
         plan: {

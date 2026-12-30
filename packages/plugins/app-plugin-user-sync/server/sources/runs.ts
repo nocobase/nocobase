@@ -8,6 +8,7 @@ import {
   type SourceLastRun,
   type WritingRun,
 } from '../../shared/contracts.js';
+import type { SettingReads } from './reads.js';
 
 const SOURCE_CHANGED = 'sourceChanged';
 /** Before the random part that tells one change being saved from another. */
@@ -207,6 +208,7 @@ export interface OpenDraft {
   readonly settings: {
     readonly sourceKey?: string;
     readonly configRevision?: string;
+    readonly authenticatorReads?: SettingReads;
   };
 }
 
