@@ -36,6 +36,11 @@ export interface FileUsageDefinition {
   readonly connection?: string;
   readonly disk: FileUsageDisk;
   readonly download: FileUsageDownload;
+  /**
+   * Where a record keeps its object key, so the file storage page can read a few files before it saves changed disk
+   * settings. Defaults to the `key` column; `prefix` is put before the column's value.
+   */
+  readonly objectKey?: { readonly field: string; readonly prefix?: string };
 }
 
 export interface FileUsageConfig {

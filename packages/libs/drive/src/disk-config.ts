@@ -1,3 +1,4 @@
+import type { DriveText } from './drivers.js';
 import type {
   DriveVisibility,
   FsDriveDiskConfig,
@@ -11,12 +12,24 @@ import type {
  */
 export class DriveDiskConfigError extends Error {
   readonly field: string;
+  /** What the settings page shows under the field, translated; the message unless set. */
+  readonly text?: DriveText;
 
-  constructor(field: string, message: string) {
+  constructor(field: string, message: string, text?: DriveText) {
     super(message);
     this.name = 'DriveDiskConfigError';
     this.field = field;
+    this.text = text;
   }
+}
+
+/** A text of the built-in drivers. The file plugin owns the translations; this English shows without it. */
+export function driverText(key: string, defaultValue: string): DriveText {
+  return {
+    ns: '@nocobase/app-plugin-file',
+    key: `drivers.${key}`,
+    defaultValue,
+  };
 }
 
 export function parseFsDisk(
@@ -74,7 +87,11 @@ export function parseOssDisk(
 ): OssDriveDiskConfig {
   const region = requiredString(value, 'region');
   if (!/^oss-[a-z0-9-]+$/.test(region))
-    throw invalid('region', 'must look like "oss-<region>"');
+    throw invalid(
+      'region',
+      'must look like "oss-<region>"',
+      driverText('errors.ossRegion', 'Use the form oss-<region>.'),
+    );
   const credentials = value.credentials;
   if (!isRecord(credentials)) throw invalid('credentials', 'must be an object');
   let parsed: OssDriveDiskConfig['credentials'];
@@ -129,7 +146,14 @@ export function parseOssDisk(
       url.search ||
       url.hash
     )
-      throw invalid('domain', 'must be an https origin');
+      throw invalid(
+        'domain',
+        'must be an https origin',
+        driverText(
+          'errors.httpsOrigin',
+          'Enter an https address without a path.',
+        ),
+      );
     disk.domain = domain;
   }
   const timeout = value.timeout;
@@ -173,8 +197,16 @@ function optionalString(
   return option;
 }
 
-export function invalid(field: string, rule: string): DriveDiskConfigError {
-  return new DriveDiskConfigError(field, `Disk field "${field}" ${rule}.`);
+export function invalid(
+  field: string,
+  rule: string,
+  text?: DriveText,
+): DriveDiskConfigError {
+  return new DriveDiskConfigError(
+    field,
+    `Disk field "${field}" ${rule}.`,
+    text,
+  );
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

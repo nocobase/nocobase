@@ -1,10 +1,16 @@
 // @vitest-environment node
+import { createDriveDriverRegistry, type DriveText } from '@nocobase/drive';
+import { createI18nMiddleware, I18nRuntime } from '@nocobase/i18n/server';
+import { Hono } from 'hono';
 import { expect, it } from 'vitest';
 import client from '../client/index.js';
 import server, {
   createFileServerPlugin,
   FILE_COLUMNS,
 } from '../server/index.js';
+import { describeDriver, diskFields, valueAt } from '../server/disk-fields.js';
+import serverLocales from '../server/locales/index.js';
+import { requestText } from '../server/request-text.js';
 import storageRoutes from '../server/routes/index.js';
 
 it('provides services, public disk limits and the file storage settings page without owning collections', () => {
@@ -49,4 +55,46 @@ it('can omit storage management routes while keeping file services', () => {
   const plugin = createFileServerPlugin({ storageManagementRoutes: false });
   expect(plugin.routes).toEqual([]);
   expect(plugin.serviceProviders).toEqual(server.serviceProviders);
+});
+
+it("translates the drivers' texts, whose English is the locale's, and keeps the disk's name for the form", async () => {
+  const english = (await import('../server/locales/en-US.js')).default;
+  const texts: Exclude<DriveText, string>[] = [];
+  const collect = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return;
+    if ('defaultValue' in value) texts.push(value as (typeof texts)[number]);
+    else Object.values(value).forEach(collect);
+  };
+  for (const definition of createDriveDriverRegistry().list())
+    collect({ ...definition, fields: diskFields(definition) });
+  expect(texts.length).toBeGreaterThan(30);
+  for (const { ns, key, defaultValue } of texts)
+    expect([ns, valueAt(english, key)]).toEqual([
+      '@nocobase/app-plugin-file',
+      defaultValue,
+    ]);
+
+  const i18n = new I18nRuntime({
+    defaultLocale: 'en-US',
+    locales: ['en-US', 'zh-CN'],
+  });
+  i18n.registry.register('@nocobase/app-plugin-file', serverLocales);
+  await i18n.init();
+  const router = new Hono()
+    .use(createI18nMiddleware(i18n))
+    .get('/', (context) =>
+      context.json(
+        describeDriver(
+          createDriveDriverRegistry().get('fs')!,
+          requestText(context),
+        ),
+      ),
+    );
+  const response = await router.request('/', {
+    headers: { 'accept-language': 'zh-CN' },
+  });
+  expect(await response.json()).toMatchObject({
+    label: '本地磁盘',
+    hint: '文件保存在 storage/uploads/{{name}}。',
+  });
 });

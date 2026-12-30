@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { BackupAwareFsDriver } from './backup-deletions.js';
 import {
+  driverText,
   invalid,
   isRecord,
   parseFsDisk,
@@ -27,32 +28,25 @@ import type {
 } from './types.js';
 import { joinDriveUrl } from './url.js';
 
-// The file storage page's plugin owns the translations; the English text here is what shows without it.
-const text = (key: string, defaultValue: string): DriveText => ({
-  ns: '@nocobase/app-plugin-file',
-  key: `drivers.${key}`,
-  defaultValue,
-});
-
 const bucket: DriveDriverField = {
   path: 'bucket',
   type: 'string',
   required: true,
-  label: text('fields.bucket', 'Bucket'),
+  label: driverText('fields.bucket', 'Bucket'),
 };
 const accessKeyId: DriveDriverField = {
   path: 'credentials.accessKeyId',
   type: 'string',
   secret: true,
-  label: text('fields.accessKeyId', 'Access key ID'),
+  label: driverText('fields.accessKeyId', 'Access key ID'),
 };
 const supportsACL: DriveDriverField = {
   path: 'supportsACL',
   type: 'boolean',
   advanced: true,
   default: true,
-  label: text('fields.supportsACL', 'Set access per file (ACL)'),
-  description: text(
+  label: driverText('fields.supportsACL', 'Set access per file (ACL)'),
+  description: driverText(
     'fields.supportsACLHelp',
     'Turn off for a bucket or service that refuses ACLs.',
   ),
@@ -60,17 +54,24 @@ const supportsACL: DriveDriverField = {
 
 const fs: DriveDriverDefinition<FsDriveDiskConfig> = {
   driver: 'fs',
-  label: text('fs.label', 'Local disk'),
-  description: text(
+  label: driverText('fs.label', 'Local disk'),
+  description: driverText(
     'fs.description',
     'A directory on the server. With several servers, it must be shared between them.',
   ),
-  hint: text('fs.hint', 'Files are stored in storage/uploads/{{name}}.'),
+  hint: driverText('fs.hint', 'Files are stored in storage/uploads/{{name}}.'),
   parse: parseFsDisk,
   validate(disk) {
     // A path on the application's own origin, such as one a reverse proxy serves, is an address too.
     if (disk.url && !/^\/(?!\/)/u.test(disk.url))
-      assertWebAddress(disk.url, 'url', ', or a path starting with /');
+      assertWebAddress(
+        disk.url,
+        'url',
+        driverText(
+          'errors.publicAddress',
+          'Enter an http or https address without a user name or password, or a path starting with /.',
+        ),
+      );
   },
   createDriver: createFsDriver,
   immutableFields: ['location', 'visibility'],
@@ -86,8 +87,8 @@ const fs: DriveDriverDefinition<FsDriveDiskConfig> = {
     {
       path: 'url',
       type: 'string',
-      label: text('fields.url', 'Public address'),
-      description: text(
+      label: driverText('fields.url', 'Public address'),
+      description: driverText(
         'fields.urlHelp',
         'Where a web server serves this directory. Left empty, files are downloaded through the application.',
       ),
@@ -99,8 +100,8 @@ const fs: DriveDriverDefinition<FsDriveDiskConfig> = {
 
 const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
   driver: 's3',
-  label: text('s3.label', 'S3-compatible storage'),
-  description: text(
+  label: driverText('s3.label', 'S3-compatible storage'),
+  description: driverText(
     's3.description',
     'Amazon S3, MinIO, Cloudflare R2 and other compatible services.',
   ),
@@ -113,6 +114,10 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       throw invalid(
         id ? 'credentials.secretAccessKey' : 'credentials.accessKeyId',
         'is required together with the other key; leave both empty to use the credentials of the server',
+        driverText(
+          'errors.keyPair',
+          'Enter both keys, or leave both empty to use the cloud role of the server.',
+        ),
       );
   },
   createDriver: createS3Driver,
@@ -128,8 +133,8 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       path: 'region',
       type: 'string',
       required: true,
-      label: text('fields.region', 'Region'),
-      description: text(
+      label: driverText('fields.region', 'Region'),
+      description: driverText(
         'fields.regionHelp',
         'A compatible service without regions usually takes us-east-1 or auto.',
       ),
@@ -138,8 +143,8 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
     {
       path: 'endpoint',
       type: 'string',
-      label: text('fields.endpoint', 'Endpoint'),
-      description: text(
+      label: driverText('fields.endpoint', 'Endpoint'),
+      description: driverText(
         'fields.endpointHelp',
         'Only for a compatible service. Leave empty for Amazon S3.',
       ),
@@ -147,7 +152,7 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
     },
     {
       ...accessKeyId,
-      description: text(
+      description: driverText(
         'fields.serverCredentials',
         'Leave both keys empty to use the cloud role of the server.',
       ),
@@ -156,14 +161,14 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       path: 'credentials.secretAccessKey',
       type: 'string',
       secret: true,
-      label: text('fields.secretAccessKey', 'Secret access key'),
+      label: driverText('fields.secretAccessKey', 'Secret access key'),
     },
     {
       path: 'cdnUrl',
       type: 'string',
       advanced: true,
-      label: text('fields.cdnUrl', 'Public download address'),
-      description: text(
+      label: driverText('fields.cdnUrl', 'Public download address'),
+      description: driverText(
         'fields.cdnUrlHelp',
         'A CDN or domain in front of the bucket, used for links to public files.',
       ),
@@ -174,8 +179,8 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       type: 'boolean',
       advanced: true,
       default: false,
-      label: text('fields.forcePathStyle', 'Path-style addresses'),
-      description: text(
+      label: driverText('fields.forcePathStyle', 'Path-style addresses'),
+      description: driverText(
         'fields.forcePathStyleHelp',
         'Turn on for MinIO and other services that put the bucket in the path.',
       ),
@@ -185,8 +190,8 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       path: 'encryption',
       type: 'string',
       advanced: true,
-      label: text('fields.encryption', 'Server-side encryption'),
-      description: text(
+      label: driverText('fields.encryption', 'Server-side encryption'),
+      description: driverText(
         'fields.encryptionHelp',
         'The method the storage encrypts new files with.',
       ),
@@ -200,8 +205,11 @@ const withKeys = { field: 'credentials.provider', equals: '' } as const;
 
 const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
   driver: 'oss',
-  label: text('oss.label', 'Alibaba Cloud OSS'),
-  description: text('oss.description', 'Object storage of Alibaba Cloud.'),
+  label: driverText('oss.label', 'Alibaba Cloud OSS'),
+  description: driverText(
+    'oss.description',
+    'Object storage of Alibaba Cloud.',
+  ),
   parse: parseOssDisk,
   createDriver: createOssDriver,
   signedUrlsForceDisposition: isOssDriver,
@@ -215,18 +223,18 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       path: 'region',
       type: 'string',
       required: true,
-      label: text('fields.region', 'Region'),
+      label: driverText('fields.region', 'Region'),
       placeholder: 'oss-cn-hangzhou',
     },
     {
       path: 'credentials.provider',
       type: 'string',
-      label: text('fields.credentials', 'Credentials'),
+      label: driverText('fields.credentials', 'Credentials'),
       options: [
-        { value: '', label: text('oss.accessKeys', 'Access keys') },
+        { value: '', label: driverText('oss.accessKeys', 'Access keys') },
         {
           value: ECS_RAM_ROLE,
-          label: text('oss.ramRole', 'RAM role of the ECS server'),
+          label: driverText('oss.ramRole', 'RAM role of the ECS server'),
         },
       ],
     },
@@ -237,14 +245,14 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       secret: true,
       required: true,
       when: withKeys,
-      label: text('fields.accessKeySecret', 'Access key secret'),
+      label: driverText('fields.accessKeySecret', 'Access key secret'),
     },
     {
       path: 'credentials.roleName',
       type: 'string',
       when: { field: 'credentials.provider', equals: ECS_RAM_ROLE },
-      label: text('fields.roleName', 'Role name'),
-      description: text(
+      label: driverText('fields.roleName', 'Role name'),
+      description: driverText(
         'fields.roleNameHelp',
         'Left empty, the role attached to the server is looked up.',
       ),
@@ -253,8 +261,8 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       path: 'domain',
       type: 'string',
       advanced: true,
-      label: text('fields.domain', 'Custom domain'),
-      description: text(
+      label: driverText('fields.domain', 'Custom domain'),
+      description: driverText(
         'fields.domainHelp',
         'An HTTPS domain bound to the bucket.',
       ),
@@ -265,8 +273,8 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       type: 'boolean',
       advanced: true,
       default: false,
-      label: text('fields.internal', 'Use the internal network'),
-      description: text(
+      label: driverText('fields.internal', 'Use the internal network'),
+      description: driverText(
         'fields.internalHelp',
         'Only for a server in the same region of Alibaba Cloud.',
       ),
@@ -279,8 +287,8 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       min: 1,
       max: 2147483647,
       default: 600_000,
-      label: text('fields.timeout', 'Request timeout'),
-      unit: text('units.ms', 'ms'),
+      label: driverText('fields.timeout', 'Request timeout'),
+      unit: driverText('units.ms', 'ms'),
     },
   ],
 };
@@ -449,7 +457,14 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-function assertWebAddress(value: string, field: string, or = ''): void {
+function assertWebAddress(
+  value: string,
+  field: string,
+  text: DriveText = driverText(
+    'errors.webAddress',
+    'Enter an http or https address without a user name or password.',
+  ),
+): void {
   let url: URL | undefined;
   try {
     url = new URL(value);
@@ -464,6 +479,7 @@ function assertWebAddress(value: string, field: string, or = ''): void {
   )
     throw invalid(
       field,
-      `must be an http or https address without a user name or password${or}`,
+      'must be an http or https address without a user name or password',
+      text,
     );
 }

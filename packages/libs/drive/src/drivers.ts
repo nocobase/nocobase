@@ -149,6 +149,9 @@ export function createDriveDriverRegistry(): DriveDriverRegistry {
       const { driver } = definition;
       if (!/^[\w-]+$/u.test(driver))
         throw new Error('A Drive driver needs a name without spaces or dots.');
+      // What a disk opened by a factory in the application's code is called.
+      if (driver === 'custom')
+        throw new Error('The Drive driver name "custom" is reserved.');
       if (drivers.has(driver))
         throw new Error(`Drive driver "${driver}" is already registered.`);
       const registered = definition as unknown as DriveDriverDefinition;

@@ -586,6 +586,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
           collection: 'agSkillBlobs',
           disk: { config: 'agents.skills.disk' },
           download: 'authenticated',
+          objectKey: { field: 'hash', prefix: 'skills/blobs/' },
         });
     }
     if (this.releases.length > 0) return;

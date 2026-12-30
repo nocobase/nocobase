@@ -1,0 +1,84 @@
+const enUS = {
+  drivers: {
+    fs: {
+      label: 'Local disk',
+      description:
+        'A directory on the server. With several servers, it must be shared between them.',
+      hint: 'Files are stored in storage/uploads/{{name}}.',
+    },
+    s3: {
+      label: 'S3-compatible storage',
+      description:
+        'Amazon S3, MinIO, Cloudflare R2 and other compatible services.',
+    },
+    oss: {
+      label: 'Alibaba Cloud OSS',
+      description: 'Object storage of Alibaba Cloud.',
+      accessKeys: 'Access keys',
+      ramRole: 'RAM role of the ECS server',
+    },
+    units: { ms: 'ms' },
+    fields: {
+      bucket: 'Bucket',
+      accessKeyId: 'Access key ID',
+      supportsACL: 'Set access per file (ACL)',
+      supportsACLHelp: 'Turn off for a bucket or service that refuses ACLs.',
+      url: 'Public address',
+      urlHelp:
+        'Where a web server serves this directory. Left empty, files are downloaded through the application.',
+      region: 'Region',
+      regionHelp:
+        'A compatible service without regions usually takes us-east-1 or auto.',
+      endpoint: 'Endpoint',
+      endpointHelp: 'Only for a compatible service. Leave empty for Amazon S3.',
+      serverCredentials:
+        'Leave both keys empty to use the cloud role of the server.',
+      secretAccessKey: 'Secret access key',
+      cdnUrl: 'Public download address',
+      cdnUrlHelp:
+        'A CDN or domain in front of the bucket, used for links to public files.',
+      forcePathStyle: 'Path-style addresses',
+      forcePathStyleHelp:
+        'Turn on for MinIO and other services that put the bucket in the path.',
+      encryption: 'Server-side encryption',
+      encryptionHelp: 'The method the storage encrypts new files with.',
+      credentials: 'Credentials',
+      accessKeySecret: 'Access key secret',
+      roleName: 'Role name',
+      roleNameHelp: 'Left empty, the role attached to the server is looked up.',
+      domain: 'Custom domain',
+      domainHelp: 'An HTTPS domain bound to the bucket.',
+      internal: 'Use the internal network',
+      internalHelp: 'Only for a server in the same region of Alibaba Cloud.',
+      timeout: 'Request timeout',
+    },
+    errors: {
+      ossRegion: 'Use the form oss-<region>.',
+      httpsOrigin: 'Enter an https address without a path.',
+      publicAddress:
+        'Enter an http or https address without a user name or password, or a path starting with /.',
+      keyPair:
+        'Enter both keys, or leave both empty to use the cloud role of the server.',
+      webAddress:
+        'Enter an http or https address without a user name or password.',
+    },
+  },
+  disk: {
+    visibility: 'Visibility',
+    private: 'Private: downloaded with permission',
+    public: 'Public: anyone with the link can download',
+    maxFileSize: 'Maximum size per file',
+    megabytes: 'MB',
+  },
+  errors: {
+    required: 'Enter a value.',
+    type: 'This value is not valid.',
+    option: 'Choose one of the options.',
+    min: 'Enter {{min}} or more.',
+    max: 'Enter {{max}} or less.',
+    immutable: 'This cannot change once the disk exists.',
+    deployment: 'The deployment sets this value, so it can only change there.',
+  },
+};
+
+export default enUS;
