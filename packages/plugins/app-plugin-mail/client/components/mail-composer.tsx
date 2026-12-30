@@ -1,5 +1,8 @@
 import { removeQuotedImage } from '../lib/mail-forward-content.js';
-import { uploadedImageContentId } from '../../shared/inline-images.js';
+import {
+  isVisibleMailAttachment,
+  uploadedImageContentId,
+} from '../../shared/inline-images.js';
 import {
   removeEditorImage,
   referencedImageIds,
@@ -117,9 +120,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
       ),
   );
   const forwarded =
-    composer?.forwardedAttachments?.filter(
-      (attachment) => !attachment.inline,
-    ) ?? [];
+    composer?.forwardedAttachments?.filter(isVisibleMailAttachment) ?? [];
   const visibleRetained = retainedAttachments.filter(
     (attachment) => !attachment.inline,
   );

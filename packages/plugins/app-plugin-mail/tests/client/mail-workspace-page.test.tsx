@@ -1981,19 +1981,42 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
   it.each([
     { text: 'Original message body', html: undefined },
-    { text: undefined, html: '<p>Original <strong>message body</strong></p>' },
+    {
+      text: undefined,
+      html: '<p>Original <strong>message body</strong></p><img src="cid:logo">',
+    },
   ])('prefills the forwarded message body: %j', async (body) => {
     const message = {
       ...createUnreadMessage('forward-source'),
       attachments: [
         {
-          id: 'original',
+          id: 'note',
           messageId: 'forward-source',
-          providerAttachmentId: 'part',
+          providerAttachmentId: 'note',
           fileName: '交付说明.txt',
           contentType: 'text/plain',
           size: 12,
           inline: false,
+        },
+        {
+          id: 'original',
+          messageId: 'forward-source',
+          providerAttachmentId: 'part',
+          fileName: 'brief.pdf',
+          contentType: 'application/pdf',
+          contentId: 'brief',
+          size: 12,
+          inline: true,
+        },
+        {
+          id: 'logo',
+          messageId: 'forward-source',
+          providerAttachmentId: 'logo',
+          contentId: 'logo',
+          fileName: 'logo.png',
+          contentType: 'image/png',
+          size: 14,
+          inline: true,
         },
       ],
       ...body,
@@ -2013,6 +2036,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       within(screen.getByRole('dialog')).getByText('交付说明.txt'),
     ).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).getByText('brief.pdf'),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).queryByText('logo.png'),
+    ).toBeNull();
     const quote = screen.getByTitle('Forwarded message');
     const quotedDocument = new DOMParser().parseFromString(
       quote.getAttribute('srcdoc') ?? '',

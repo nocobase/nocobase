@@ -54,6 +54,7 @@ export interface SendMailOperationDependencies {
 export interface SendMailExecutionOptions {
   readonly scheduledDelivery?: boolean;
   readonly bulkSchedule?: string;
+  readonly bulkForward?: { prepared?: MailComposeInput };
 }
 
 const MAX_OUTBOUND_ATTACHMENT_COUNT = 100;
@@ -258,10 +259,14 @@ export class SendMailOperation {
       existing?.hasComposeInput && !options.scheduledDelivery
         ? await this.dependencies.store.getScheduledSubmission(existing.id)
         : undefined;
+    const shared = options.bulkForward?.prepared;
     if (persistedPending) {
       input = persistedPending.input;
       const invalid = recipientIssues(input)[0];
       if (invalid) throw mailInvalidArgument(invalid.message, invalid.field);
+    } else if (shared) {
+      // Fingerprints above use the original request. Only the recipient and child key vary within this batch.
+      input = { ...shared, to: input.to, idempotencyKey: input.idempotencyKey };
     } else if (!options.scheduledDelivery)
       input = await this.snapshotDelivery(
         context,
@@ -271,7 +276,7 @@ export class SendMailOperation {
     const providerMessage = await this.prepareProviderMessage(
       context,
       input,
-      options.scheduledDelivery === true || Boolean(persistedPending),
+      options.scheduledDelivery === true || Boolean(persistedPending || shared),
     );
     const preparedInput: MailComposeInput = {
       ...input,
@@ -285,6 +290,14 @@ export class SendMailOperation {
         providerConversationId: providerMessage.providerConversationId,
       },
     };
+    if (!options.scheduledDelivery && !persistedPending && !shared) {
+      await this.dependencies.store.extendOutboundAttachments(
+        context.actorId,
+        input.attachmentIds ?? [],
+        new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      );
+      if (options.bulkForward) options.bulkForward.prepared = preparedInput;
+    }
     if (
       (options.bulkSchedule || input.scheduledAt) &&
       !options.scheduledDelivery
@@ -316,13 +329,14 @@ export class SendMailOperation {
         ...(input.attachmentIds ?? []),
         ...retainedLocalIds,
       ]);
-      await this.dependencies.store.extendOutboundAttachments(
-        context.actorId,
-        attachmentIds,
-        new Date(
-          new Date(scheduledAt).getTime() + 24 * 60 * 60 * 1_000,
-        ).toISOString(),
-      );
+      if (!shared)
+        await this.dependencies.store.extendOutboundAttachments(
+          context.actorId,
+          attachmentIds,
+          new Date(
+            new Date(scheduledAt).getTime() + 24 * 60 * 60 * 1_000,
+          ).toISOString(),
+        );
       const scheduled = await this.dependencies.store.createScheduledSubmission(
         {
           id: randomUUID(),
@@ -685,10 +699,11 @@ export class SendMailOperation {
             if (total > MAX_MESSAGE_BYTES) break;
             chunks.push(chunk);
           }
-        } catch {
+        } catch (cause) {
           throw mailInvalidArgument(
             'Could not download an original attachment. Check the original message and try again.',
             'forwardOfMessageId',
+            cause,
           );
         }
         checkAttachmentSize(total);
@@ -716,11 +731,6 @@ export class SendMailOperation {
         });
       }
     }
-    await this.dependencies.store.extendOutboundAttachments(
-      context.actorId,
-      uniqueStrings(attachmentIds),
-      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-    );
     return {
       ...input,
       attachmentIds: uniqueStrings(attachmentIds),

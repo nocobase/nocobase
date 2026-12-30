@@ -62,7 +62,7 @@ function: Mail drafts and sending
   {
     "key": "mail-compose.forward-draft",
     "title": "A user reopens a saved forward",
-    "expected": "The composer shows the original file names alongside any files added to the draft.",
+    "expected": "The composer lists the original files, including PDFs with a Content-ID, alongside files added to the draft. Images embedded in the body stay out of the attachment list.",
     "requires": ["mail"]
   },
   {
@@ -87,6 +87,12 @@ function: Mail drafts and sending
     "key": "mail-compose.forward-size",
     "title": "A user adds files that put a forward over 25 MB",
     "expected": "The composer keeps the draft and explains the total attachment size limit without sending the message.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.bulk-forward-unavailable",
+    "title": "A user forwards a message separately to several recipients when an original attachment cannot be downloaded",
+    "expected": "The sender sees a download error and no recipient receives the forward.",
     "requires": ["mail"]
   }
 ]

@@ -1331,7 +1331,15 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     ).toBeUndefined();
   });
 
-  it.each(['direct', 'draft', 'scheduled', 'retry', 'missing', 'oversize'])(
+  it.each([
+    'direct',
+    'draft',
+    'scheduled',
+    'retry',
+    'missing',
+    'oversize',
+    'bulk',
+  ])(
     'snapshots IMAP forward attachments before submission (%s)',
     async (mode) => {
       await store.saveAccount({
@@ -1430,6 +1438,44 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         forwardOfMessageId: source.id,
         idempotencyKey: 'forward-test',
       };
+      const extend = vi.spyOn(store, 'extendOutboundAttachments');
+      if (mode === 'bulk') {
+        const batch = {
+          ...input,
+          recipients: ['a', 'b', 'c'].map((name) => ({
+            address: name + '@example.com',
+          })),
+        };
+        const queue = vi.spyOn(store, 'createScheduledSubmission');
+        const failure = new Error('Transfer interrupted');
+        getAttachment
+          .mockResolvedValueOnce({
+            ok: true,
+            value: { ...file, stream: streamOf('one') },
+          })
+          .mockRejectedValueOnce(failure);
+        await expect(service.sendBulk(actor, batch)).rejects.toMatchObject({
+          cause: failure,
+        });
+        expect(queue).not.toHaveBeenCalled();
+        getAttachment.mockClear();
+        const submissions = await service.sendBulk(actor, batch);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        expect(submissions).toHaveLength(3);
+        const scheduled = await Promise.all(
+          submissions.map((item) => store.getScheduledSubmission(item.id)),
+        );
+        expect(scheduled.map((item) => item!.input.to)).toEqual(
+          batch.recipients.map((recipient) => [recipient]),
+        );
+        const ids = scheduled[0]!.input.attachmentIds;
+        expect(ids).toHaveLength(3);
+        for (const item of scheduled)
+          expect(item!.input.attachmentIds).toEqual(ids);
+        expect(await service.sendBulk(actor, batch)).toEqual(submissions);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        return;
+      }
       const draft =
         mode === 'draft' || mode === 'missing' || mode === 'oversize'
           ? await service.saveDraft(actor, input)
@@ -1445,6 +1491,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         await expect(sending).rejects.toThrow(
           mode === 'missing' ? /original attachment/ : /25 MB/,
         );
+        expect(extend).not.toHaveBeenCalled();
         expect(sendMessage).not.toHaveBeenCalled();
         expect(
           await store.getMessage(actor.actorId, ACCOUNT_ID, draft!.id),
