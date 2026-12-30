@@ -11,9 +11,8 @@ export interface PeopleEditing {
   readonly live: boolean;
   /** The version's people can be changed here, by this person. */
   readonly editable: boolean;
-  /** Copies the version and opens the copy at this step; absent when that is not needed or not allowed. */
-  readonly adjust?: ((key: string) => void) | undefined;
-  readonly adjusting: boolean;
+  /** This person changes people on a copy of the version, made at the top of the page, rather than here. */
+  readonly copyFirst: boolean;
   /** Saves a change; a failure is thrown after the latest version has been read. */
   readonly save: (patch: EnvPatch) => Promise<void>;
   /** Input has not been saved. */
@@ -25,8 +24,7 @@ export interface PeopleEditing {
 export const PeopleEditingContext: Context<PeopleEditing | undefined> =
   createContext<PeopleEditing | undefined>(undefined);
 
-/** The history state of a link to a step's people: it scrolls there, and `edit` opens the picker. */
+/** The history state of a link to a step's people: the page scrolls there. */
 export interface PeopleLinkState {
   readonly people: string;
-  readonly edit?: boolean;
 }

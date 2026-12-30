@@ -30,14 +30,16 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   missingStep: 'Pilih orang agar versi ini dapat digunakan.',
   unavailableStep:
     'Peran, departemen, atau hal lain yang dipilih di sini sudah tidak ada. Pilih orang lagi.',
-  adjust: 'Sesuaikan orang',
-  adjusted: 'V{{no}} dibuat. Ubah orangnya, lalu gunakan versi tersebut.',
+  copy: 'Salin sebagai versi baru',
+  copied: 'Disalin sebagai V{{no}}. Versi ini belum digunakan.',
   frozenNotice:
-    'Versi ini sudah digunakan dan tidak dapat diubah lagi. Sesuaikan orang di versi baru dengan alur yang sama. Pengajuan yang sedang berjalan tetap memakai orang dari versinya.',
-  frozenStep: 'Versi ini sudah digunakan. Sesuaikan orangnya di versi baru.',
+    'Versi ini sudah digunakan, sehingga alur dan orangnya tidak dapat diubah lagi. Di versi baru hanya orang yang dapat diubah, dan berlaku untuk pengajuan baru setelah versi itu digunakan.',
+  frozenStep:
+    'Versi ini sudah digunakan. Salin sebagai versi baru untuk mengubahnya.',
   activeNotice:
-    'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Sesuaikan orang di versi baru, lalu minta orang yang berizin untuk menggunakannya.',
-  activeStep: 'Versi ini sedang digunakan. Sesuaikan orangnya di versi baru.',
+    'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Di versi baru hanya orang yang dapat diubah, dan berlaku untuk pengajuan baru setelah orang yang berizin menggunakannya.',
+  activeStep:
+    'Versi ini sedang digunakan. Salin sebagai versi baru untuk mengubahnya.',
   missingNotice:
     'Pilih orang untuk langkah berikut sebelum menggunakan versi ini.',
   defaultsNotice:

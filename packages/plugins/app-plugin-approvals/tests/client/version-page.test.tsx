@@ -2081,84 +2081,111 @@ describe('people of a version in this environment', () => {
     );
   });
 
-  it('copies a used version to adjust its people, and continues at the same step', async () => {
+  it.each([
+    ['without', configurer],
+    ['with', [...configurer, 'publish']],
+  ])(
+    'copies a used version %s permission to publish, and shows the same step without editing it',
+    async (_, access) => {
+      const used = view(1, {
+        current: true,
+        frozen: true,
+        firstUsedAt: '2026-12-02',
+      });
+      const details = {
+        1: detail(used, { nodes: { lead: { users: [ALICE] } } }),
+      };
+      const readOnly = await people('1/flow?node=lead', {
+        flows: ['view'],
+        details,
+      });
+      await panel('Team lead');
+      expect(
+        screen.queryByRole('button', { name: 'Copy as new version' }),
+      ).toBeNull();
+      expect(screen.queryByText(/This version has been used/)).toBeNull();
+      readOnly.page.unmount();
+
+      const { user, saved, calls, page } = await people('1/flow?node=lead', {
+        flows: access,
+        details,
+      });
+      const lead = await panel('Team lead');
+      expect(
+        screen.getByText(/Only people can change in a new version/),
+      ).toBeVisible();
+      // The step only says what to do; the copy is made at the top.
+      expect(
+        within(lead).getByText(
+          'This version has been used. Copy it as a new version to make changes.',
+        ),
+      ).toBeVisible();
+      expect(within(lead).queryByRole('button', { name: /people/ })).toBeNull();
+      await user.click(
+        screen.getByRole('button', { name: 'Copy as new version' }),
+      );
+      await waitFor(() =>
+        expect(page.toasts().map((toast) => toast.title)).toContain(
+          'V3 created as a copy. It is not in use yet.',
+        ),
+      );
+      // The copy opens where the person was, and nothing is being edited.
+      const copied = await panel('Team lead');
+      const change = await within(copied).findByRole('button', {
+        name: 'Change people',
+      });
+      expect(within(copied).queryByRole('button', { name: 'Save' })).toBeNull();
+      await user.click(change);
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'approvalFlows/trip/versions/1/copy',
+        }),
+      );
+      await user.click(
+        await within(copied).findByRole('combobox', { name: /Specific users/ }),
+      );
+      await user.click(await screen.findByRole('option', { name: /Bob/ }));
+      await user.keyboard('{Escape}');
+      // Going elsewhere asks before the change is lost.
+      await user.click(screen.getByText('General manager'));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      // So do the events, which have no step beside them; the node list keeps the step.
+      await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+      await user.click(within(copied).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(saved()).toEqual([
+          {
+            revision: 3,
+            nodes: { lead: { assignee: null, users: ['11', '12'] } },
+          },
+        ]),
+      );
+    },
+  );
+
+  it('stays on the events when a used version is copied there', async () => {
     const used = view(1, {
       current: true,
       frozen: true,
       firstUsedAt: '2026-12-02',
     });
-    const details = {
-      1: detail(used, { nodes: { lead: { users: [ALICE] } } }),
-    };
-    const readOnly = await people('1/flow?node=lead', {
-      flows: ['view'],
-      details,
-    });
-    await panel('Team lead');
-    expect(screen.queryByRole('button', { name: 'Adjust people' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Change people' })).toBeNull();
-    readOnly.page.unmount();
-
-    const { user, saved, calls } = await people('1/flow?node=lead', {
-      flows: configurer,
-      details,
-    });
-    const lead = await panel('Team lead');
-    expect(
-      screen.getByText(/Requests in progress keep the people of their version/),
-    ).toBeVisible();
-    await user.click(
-      within(lead).getByRole('button', { name: 'Adjust people' }),
-    );
-    // The copy opens where the person was, with the people ready to change.
-    const copied = await panel('Team lead');
-    expect(
-      await within(copied).findByRole('button', { name: 'Save' }),
-    ).toBeVisible();
-    expect(calls).toContainEqual(
-      expect.objectContaining({
-        method: 'POST',
-        path: 'approvalFlows/trip/versions/1/copy',
-      }),
-    );
-    await user.click(
-      await within(copied).findByRole('combobox', { name: /Specific users/ }),
-    );
-    await user.click(await screen.findByRole('option', { name: /Bob/ }));
-    await user.keyboard('{Escape}');
-    // Going elsewhere asks before the change is lost.
-    await user.click(screen.getByText('General manager'));
-    await user.click(await screen.findByRole('button', { name: 'Stay' }));
-    // So do the events, which have no step beside them; the node list keeps the step.
-    await user.click(flowViews().getByRole('tab', { name: 'Events' }));
-    await user.click(await screen.findByRole('button', { name: 'Stay' }));
-    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
-    await user.click(within(copied).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(saved()).toEqual([
-        {
-          revision: 3,
-          nodes: { lead: { assignee: null, users: ['11', '12'] } },
-        },
-      ]),
-    );
-  });
-
-  it('leaves the events for the diagram when a used version is copied to adjust its people', async () => {
-    const used = view(1, {
-      current: true,
-      frozen: true,
-      firstUsedAt: '2026-12-02',
-    });
-    const { user } = await people('1/flow?view=events', {
+    const { user, page } = await people('1/flow?view=events', {
       flows: configurer,
       details: { 1: detail(used, { nodes: { lead: { users: [ALICE] } } }) },
     });
     await screen.findByText('No events yet');
-    await user.click(screen.getByRole('button', { name: 'Adjust people' }));
-    expect(
-      await screen.findByRole('region', { name: 'Flow diagram' }),
-    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Copy as new version' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map((toast) => toast.title)).toContain(
+        'V3 created as a copy. It is not in use yet.',
+      ),
+    );
+    expect(await screen.findByText('No events yet')).toBeVisible();
   });
 
   it('asks before the events replace the start whose people are being changed', async () => {
@@ -2178,18 +2205,81 @@ describe('people of a version in this environment', () => {
     expect(screen.queryByRole('complementary')).toBeNull();
   });
 
-  it('sends whoever may not publish to a new version of the one in use', async () => {
-    await people('1/flow?node=lead', {
-      flows: configurer,
-      details: { 1: detail(V1, { nodes: { lead: { users: [ALICE] } } }) },
+  it('changes the unused version in use directly only for whoever may publish', async () => {
+    const details = {
+      1: detail(V1, { nodes: { lead: { users: [ALICE] } } }),
+    };
+    const publisher = await people('1/flow?node=lead', {
+      flows: [...configurer, 'publish'],
+      details,
     });
-    const lead = await panel('Team lead');
     expect(
-      within(lead).getByRole('button', { name: 'Adjust people' }),
+      await within(await panel('Team lead')).findByRole('button', {
+        name: 'Change people',
+      }),
     ).toBeVisible();
     expect(
-      within(lead).queryByRole('button', { name: 'Change people' }),
+      screen.queryByRole('button', { name: 'Copy as new version' }),
     ).toBeNull();
+    publisher.page.unmount();
+
+    await people('1/flow?node=lead', { flows: configurer, details });
+    const lead = await panel('Team lead');
+    expect(
+      screen.getByRole('button', { name: 'Copy as new version' }),
+    ).toBeVisible();
+    expect(
+      within(lead).getByText(
+        'This version is in use. Copy it as a new version to make changes.',
+      ),
+    ).toBeVisible();
+    expect(within(lead).queryByRole('button', { name: /people/ })).toBeNull();
+  });
+
+  it('asks to finish changing people before the approval is enabled or the version used', async () => {
+    const { user, page, calls } = await people('1/flow?node=lead', {
+      flows: [...configurer, 'publish'],
+      overview: { enabled: false },
+      details: { 1: detail(V1, { nodes: { lead: { users: [ALICE] } } }) },
+      versions: [V2, { ...V1, state: 'pendingActivation' }],
+    });
+    const lead = await panel('Team lead');
+    await user.click(
+      within(lead).getByRole('button', { name: 'Change people' }),
+    );
+    await user.click(within(lead).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    const asked = () =>
+      page
+        .toasts()
+        .filter(
+          ({ title }) => title === 'Save or cancel your people changes first.',
+        ).length;
+
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Business trip' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', {
+        name: 'Enable approval flow',
+      }),
+    );
+    await waitFor(() => expect(asked()).toBe(1));
+
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Actions of V1' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Use this version' }),
+    );
+    await waitFor(() => expect(asked()).toBe(2));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      calls.filter(({ method }) => method === 'PATCH' || method === 'POST'),
+    ).toEqual([]);
   });
 
   it('limits an approval everyone could start, and opens it again', async () => {

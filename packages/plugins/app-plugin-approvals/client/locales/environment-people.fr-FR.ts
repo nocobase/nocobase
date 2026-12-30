@@ -30,16 +30,16 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   missingStep: 'Choisissez des personnes pour pouvoir utiliser cette version.',
   unavailableStep:
     'Un rôle, un service ou un autre élément choisi ici n’existe plus. Choisissez de nouveau les personnes.',
-  adjust: 'Ajuster les personnes',
-  adjusted: 'V{{no}} créée. Modifiez ses personnes, puis mettez-la en service.',
+  copy: 'Copier dans une nouvelle version',
+  copied: 'Copiée dans V{{no}}, qui n’est pas encore en service.',
   frozenNotice:
-    'Cette version a déjà servi et ne peut plus changer. Ajustez les personnes dans une nouvelle version avec le même flux. Les demandes en cours gardent les personnes de leur version.',
+    'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès sa mise en service.',
   frozenStep:
-    'Cette version a déjà servi. Ajustez ses personnes dans une nouvelle version.',
+    'Cette version a déjà servi. Copiez-la dans une nouvelle version pour la modifier.',
   activeNotice:
-    'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Ajustez les personnes dans une nouvelle version, puis demandez à une personne autorisée de l’utiliser.',
+    'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès qu’une personne autorisée la met en service.',
   activeStep:
-    'Cette version est en cours d’utilisation. Ajustez ses personnes dans une nouvelle version.',
+    'Cette version est en cours d’utilisation. Copiez-la dans une nouvelle version pour la modifier.',
   missingNotice:
     'Choisissez des personnes pour ces étapes avant d’utiliser cette version.',
   defaultsNotice:

@@ -30,16 +30,16 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   missingStep: 'Hãy chọn người để có thể dùng phiên bản này.',
   unavailableStep:
     'Vai trò, phòng ban hoặc mục khác được chọn ở đây không còn tồn tại. Hãy chọn lại người.',
-  adjust: 'Điều chỉnh người',
-  adjusted: 'Đã tạo V{{no}}. Hãy thay đổi người rồi đưa vào sử dụng.',
+  copy: 'Sao chép thành phiên bản mới',
+  copied: 'Đã sao chép thành V{{no}}. Phiên bản này chưa được sử dụng.',
   frozenNotice:
-    'Phiên bản này đã được sử dụng nên không thể thay đổi. Hãy điều chỉnh người trong phiên bản mới có cùng quy trình. Các yêu cầu đang xử lý vẫn giữ người của phiên bản cũ.',
+    'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi phiên bản đó được đưa vào sử dụng.',
   frozenStep:
-    'Phiên bản này đã được sử dụng. Hãy điều chỉnh người trong phiên bản mới.',
+    'Phiên bản này đã được sử dụng. Hãy sao chép thành phiên bản mới để thay đổi.',
   activeNotice:
-    'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Hãy điều chỉnh người trong phiên bản mới rồi nhờ người có quyền đưa vào sử dụng.',
+    'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi người có quyền đưa phiên bản đó vào sử dụng.',
   activeStep:
-    'Phiên bản này đang được sử dụng. Hãy điều chỉnh người trong phiên bản mới.',
+    'Phiên bản này đang được sử dụng. Hãy sao chép thành phiên bản mới để thay đổi.',
   missingNotice: 'Hãy chọn người cho các bước này trước khi dùng phiên bản.',
   defaultsNotice:
     'Người mặc định của các bước này đã thay đổi. Môi trường này vẫn dùng cấu hình riêng.',

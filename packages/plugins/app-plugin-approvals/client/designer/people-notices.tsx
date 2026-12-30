@@ -1,5 +1,5 @@
 /** What someone has to do about a version's people, at the top of its page (ui.md 5.3), with links to the steps. */
-import { Loader, UserPen } from 'lucide-react';
+import { Copy, Loader } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -13,8 +13,8 @@ export function PeopleNotices({
   order,
   stepName,
   onStep,
-  onAdjust,
-  adjusting,
+  onCopy,
+  copying,
 }: {
   readonly version: ApprovalVersionDetail;
   /** Every step in the order of the flow, `start` first. */
@@ -22,9 +22,9 @@ export function PeopleNotices({
   readonly stepName: (key: string) => string;
   /** Opens a step's people. */
   readonly onStep: (key: string) => void;
-  /** Copies the version to change its people; absent when this person may not, or need not. */
-  readonly onAdjust?: (() => void) | undefined;
-  readonly adjusting: boolean;
+  /** Copies the version, whose people can only change on the copy; absent when this person may not, or need not. */
+  readonly onCopy?: (() => void) | undefined;
+  readonly copying: boolean;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
   const unresolved = unresolvedSteps(version);
@@ -43,25 +43,25 @@ export function PeopleNotices({
           {stepName(key)}
         </Button>
       ));
-  if (!onAdjust && !unresolved.length && !outdated.length) return null;
+  if (!onCopy && !unresolved.length && !outdated.length) return null;
   return (
     <div className='grid gap-2'>
-      {onAdjust ? (
+      {onCopy ? (
         <LockedNotice
           actions={
             <Button
               size='sm'
               variant='outline'
               className='text-foreground'
-              disabled={adjusting}
-              onClick={onAdjust}
+              disabled={copying}
+              onClick={onCopy}
             >
-              {adjusting ? (
+              {copying ? (
                 <Loader aria-hidden className='animate-spin' />
               ) : (
-                <UserPen aria-hidden />
+                <Copy aria-hidden />
               )}
-              {t('admin.environmentPeople.adjust')}
+              {t('admin.environmentPeople.copy')}
             </Button>
           }
         >

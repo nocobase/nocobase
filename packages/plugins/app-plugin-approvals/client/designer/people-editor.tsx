@@ -1,7 +1,7 @@
 /**
  * Who starts an approval or takes part in a step, on the community version page (ui.md 5.5, 5.10): the people in
  * effect, whether this environment changed them, and, for who may configure people, the picker that changes them in
- * place, going back to the defaults, and a new version for one that can no longer change.
+ * place and going back to the defaults, or a hint to copy a version that cannot be changed here.
  */
 import { useToaster } from '@nocobase/app-client';
 import {
@@ -10,7 +10,7 @@ import {
   useUserScopeTypes,
   type UserScopePickerProps,
 } from '@nocobase/app-plugin-users/client';
-import { Loader, Pencil, RotateCcw, UserPen } from 'lucide-react';
+import { Loader, Pencil, RotateCcw } from 'lucide-react';
 import {
   useContext,
   useEffect,
@@ -167,9 +167,8 @@ function StepPeopleView({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const toaster = useToaster();
-  const link = linkState(useLocation().state);
-  const linked = link?.people === stepKey;
-  const [open, setOpen] = useState(linked && link?.edit === true);
+  const linked = linkState(useLocation().state)?.people === stepKey;
+  const [open, setOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -303,23 +302,12 @@ function StepPeopleView({
                   </Button>
                 ) : null}
               </div>
-            ) : editing?.adjust ? (
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  disabled={editing.adjusting}
-                  onClick={() => editing.adjust?.(stepKey)}
-                >
-                  <UserPen aria-hidden />
-                  {t('admin.environmentPeople.adjust')}
-                </Button>
-                <p className='min-w-0 flex-1 basis-48 text-xs text-muted-foreground'>
-                  {t(
-                    `admin.environmentPeople.${frozen ? 'frozenStep' : 'activeStep'}`,
-                  )}
-                </p>
-              </div>
+            ) : editing?.copyFirst ? (
+              <Hint>
+                {t(
+                  `admin.environmentPeople.${frozen ? 'frozenStep' : 'activeStep'}`,
+                )}
+              </Hint>
             ) : null}
           </>
         )}

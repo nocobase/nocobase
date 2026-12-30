@@ -44,13 +44,13 @@ function: Community approval people by environment
   },
   {
     "key": "approvals.people-adjust-used",
-    "title": "A configurer adjusts the people of a version that requests already use",
-    "expected": "Adjust people creates a new version and opens the same step ready to change. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
+    "title": "A configurer copies a version that requests already use to change its people",
+    "expected": "The used version is read-only: its steps say to copy it as a new version, without a button. Copy as new version at the top of the page, with a note that only people can change in the new version, creates the copy at once and shows the same step without editing it. Change people then changes the copy. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
   },
   {
     "key": "approvals.people-publish-separately",
     "title": "A configurer without permission to publish opens the version in use",
-    "expected": "The page offers Adjust people instead of changing the version directly, and shows no Use this version. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
+    "expected": "The page offers Copy as new version at the top instead of Change people at the steps, and shows no Use this version. Someone who may also publish changes the version in use directly until a request has used it. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
     "permission": true
   },
   {
@@ -62,6 +62,11 @@ function: Community approval people by environment
     "key": "approvals.people-phone",
     "title": "A configurer changes the people of a step on a phone",
     "expected": "The step's people are chosen and saved without the page scrolling sideways. Leaving with unsaved people asks before they are lost."
+  },
+  {
+    "key": "approvals.people-finish-first",
+    "title": "A publisher enables an approval while its people are still being changed",
+    "expected": "Enable approval flow in the More menu and Use this version in the version history ask to save or cancel the people changes first, and the approval stays as it was. After saving or canceling, both work."
   }
 ]
 ```

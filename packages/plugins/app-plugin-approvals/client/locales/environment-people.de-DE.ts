@@ -32,17 +32,16 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Wählen Sie Personen aus, bevor diese Version verwendet werden kann.',
   unavailableStep:
     'Eine hier gewählte Rolle, Abteilung oder andere Angabe existiert nicht mehr. Wählen Sie die Personen neu aus.',
-  adjust: 'Personen anpassen',
-  adjusted:
-    'V{{no}} erstellt. Ändern Sie die Personen und verwenden Sie dann die Version.',
+  copy: 'Als neue Version kopieren',
+  copied: 'Als V{{no}} kopiert. Die Version wird noch nicht verwendet.',
   frozenNotice:
-    'Diese Version wurde bereits verwendet und kann nicht mehr geändert werden. Passen Sie Personen in einer neuen Version mit demselben Ablauf an. Laufende Anträge behalten die Personen ihrer Version.',
+    'Diese Version wurde bereits verwendet, daher können Ablauf und Personen nicht mehr geändert werden. In einer neuen Version lassen sich nur die Personen ändern. Sie gelten für neue Anträge, sobald die Version verwendet wird.',
   frozenStep:
-    'Diese Version wurde bereits verwendet. Passen Sie die Personen in einer neuen Version an.',
+    'Diese Version wurde bereits verwendet. Kopieren Sie sie als neue Version, um Änderungen vorzunehmen.',
   activeNotice:
-    'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. Passen Sie Personen in einer neuen Version an und bitten Sie eine berechtigte Person, sie zu verwenden.',
+    'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. In einer neuen Version lassen sich nur die Personen ändern. Sie gelten für neue Anträge, sobald eine berechtigte Person die Version verwendet.',
   activeStep:
-    'Diese Version wird verwendet. Passen Sie die Personen in einer neuen Version an.',
+    'Diese Version wird verwendet. Kopieren Sie sie als neue Version, um Änderungen vorzunehmen.',
   missingNotice:
     'Wählen Sie Personen für diese Schritte aus, bevor Sie diese Version verwenden.',
   defaultsNotice:
