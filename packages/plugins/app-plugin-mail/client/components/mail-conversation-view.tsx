@@ -170,25 +170,31 @@ export function MailConversationView(
   props: MailConversationViewProps,
 ): ReactElement {
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
-  // Kept here with its message, so the text being written outlives a conversation that reloads or closes behind it.
-  const [noteMessage, setNoteMessage] = useState<MailMessage>();
+  // Kept here with its message and action, so the text being written outlives a conversation that reloads or closes
+  // behind it, which takes `actions` away, and can still be saved.
+  const [editedNote, setEditedNote] = useState<{
+    readonly message: MailMessage;
+    readonly save: NonNullable<
+      MailConversationViewProps['actions']
+    >['saveNote'];
+  }>();
   return (
     <>
       <Conversation
         {...props}
-        noteMessageId={noteMessage?.id}
+        noteMessageId={editedNote?.message.id}
         onEditNote={(message, trigger) => {
           noteTriggerRef.current = trigger;
-          setNoteMessage(message);
+          setEditedNote({ message, save: props.actions?.saveNote });
         }}
       />
-      {noteMessage ? (
+      {editedNote ? (
         <MailNoteDialog
           finalFocus={noteTriggerRef}
           labels={props.labels}
-          note={noteMessage.note ?? ''}
-          onClose={() => setNoteMessage(undefined)}
-          onSave={(note) => props.actions?.saveNote?.(noteMessage, note)}
+          note={editedNote.message.note ?? ''}
+          onClose={() => setEditedNote(undefined)}
+          onSave={(note) => editedNote.save?.(editedNote.message, note)}
         />
       ) : null}
     </>

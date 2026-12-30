@@ -120,7 +120,7 @@ function useInboxLoader(accountId?: string) {
 
 Call `useInboxLoader()` from a page component and connect its result to local state or the application's server-state library. Compose the result with `MailMessageList` and `MailConversationView`, or render a different UI. Use the method signatures and component prop types from the package declarations as the source of truth; do not import private Mail page or state modules.
 
-Return the request's promise from `MailConversationView.actions.saveNote`: the note dialog stays open until it resolves, and a rejection keeps the text and shows `mailErrorMessage()` above it, so do not report that failure again. A handler that returns nothing closes the dialog at once. The dialog asks before unsaved text is lost, browser Back included, which relies on the navigation boundary every application page is rendered in.
+Return the request's promise from `MailConversationView.actions.saveNote`: the note dialog stays open until it resolves, and a rejection keeps the text and shows `mailErrorMessage()` above it, so do not report that failure again. A handler that returns nothing closes the dialog at once. The dialog keeps the handler it was opened with, so a note can still be saved after its conversation closed behind it. The dialog asks before unsaved text is lost, browser Back included, which relies on the navigation boundary every application page is rendered in.
 
 ## Reading and actions
 

@@ -3,7 +3,13 @@ import {
   useOverlayBackDismiss,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement, type RefObject } from 'react';
+import {
+  useEffect,
+  useState,
+  type ReactElement,
+  type RefObject,
+  type SyntheticEvent,
+} from 'react';
 
 import {
   useMailDiscardConfirm,
@@ -53,7 +59,11 @@ export function MailNoteDialog({
   // so the next Back asks again instead of closing the message behind.
   const [backUsed, setBackUsed] = useState(false);
   const dirty = value !== note;
-  const discard = useMailDiscardConfirm(dirty, () => setBackUsed(false));
+  // A browser only gives an entry shortly after a tap or a key press, so without one this waits for the next.
+  const takeBackEntry = (): void => {
+    if (navigator.userActivation?.isActive !== false) setBackUsed(false);
+  };
+  const discard = useMailDiscardConfirm(dirty, takeBackEntry);
   // Nothing leaves while saving; registered before the leave guard, so that one does not ask meanwhile.
   useNavigationGuard(() => !saving);
   const leaveDialog = useMailLeaveGuard(dirty);
@@ -68,6 +78,18 @@ export function MailNoteDialog({
       close();
     },
   });
+  // Saving cannot be left. The press that starts it takes a spare entry, so going back once during a slow save, when no
+  // new entry can be taken any more, leaves the dialog's own one for asking after a failure.
+  useOverlayBackDismiss({ open: saving, onDismiss: () => undefined });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The used entry must be let go in one commit before taking another.
+    if (saving && backUsed) takeBackEntry();
+  }, [saving, backUsed]);
+
+  // Not for the question above the dialog, which has its own entry until it is answered.
+  const retakeBackEntry = (event: SyntheticEvent): void => {
+    if (event.currentTarget.contains(event.target as Node)) takeBackEntry();
+  };
 
   const save = async (): Promise<void> => {
     if (saving || !dirty) return;
@@ -83,7 +105,6 @@ export function MailNoteDialog({
           t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
         ),
       );
-      setBackUsed(false);
     } finally {
       setSaving(false);
     }
@@ -97,7 +118,12 @@ export function MailNoteDialog({
       }}
       open
     >
-      <DialogContent closeLabel={labels.close} finalFocus={finalFocus}>
+      <DialogContent
+        closeLabel={labels.close}
+        finalFocus={finalFocus}
+        onKeyUp={retakeBackEntry}
+        onPointerUp={retakeBackEntry}
+      >
         <DialogHeader>
           <DialogTitle>{labels.note}</DialogTitle>
         </DialogHeader>
