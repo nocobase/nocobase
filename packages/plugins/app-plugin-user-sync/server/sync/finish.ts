@@ -10,6 +10,7 @@ import { resultOf } from '../plan/summary.js';
 import { requireWriting } from './account-writer.js';
 import {
   insertSeen,
+  recordPaths,
   withoutDepartments,
   type SeenUser,
 } from './department-writer.js';
@@ -35,7 +36,8 @@ const FINISHED = {
 
 /**
  * Runs in one transaction. Refuses, and so rolls back, when the sync was ended as interrupted meanwhile. `markers` says
- * whether the primary departments the source names still have to be kept: a write of departments did it, or failed.
+ * whether the primary departments the source names and the paths of its departments still have to be kept: a write of
+ * departments did it, or failed.
  */
 export async function finishRun(
   db: DatabaseConnection,
@@ -45,7 +47,8 @@ export async function finishRun(
   await requireWriting(db, run.id);
   const users = await readItems(db, run.id, 'user');
   if (run.settings.syncUsers) await recordSeen(db, run, users, markers);
-  if (run.settings.syncDepartments) await recordSeenDepartments(db, run);
+  if (run.settings.syncDepartments)
+    await recordSeenDepartments(db, run, markers);
   const notWritten = users.filter(({ notes }) =>
     notes.some(({ code }) => code === 'MEMBERSHIP_NOT_WRITTEN'),
   ).length;
@@ -265,13 +268,12 @@ async function recordSeen(
 async function recordSeenDepartments(
   db: DatabaseConnection,
   { id, sourceId }: Pick<RunRow, 'id' | 'sourceId'>,
+  paths: boolean,
 ): Promise<void> {
+  const items = await readItems(db, id, 'department');
+  if (paths) await recordPaths(db, sourceId, items);
   const lastSeenAt = new Date();
-  for (const batch of batches(
-    (await readItems(db, id, 'department')).filter(
-      ({ data }) => data?.department,
-    ),
-  ))
+  for (const batch of batches(items.filter(({ data }) => data?.department)))
     await db.query
       .updateTable('userSyncDepartments')
       .set({ lastSeenAt })
