@@ -127,6 +127,17 @@ export interface NotificationDeliveryFilter {
   readonly to?: string;
 }
 
+/** What the list of dispatches is narrowed by. */
+export interface NotificationDispatchFilter extends Pick<
+  NotificationDeliveryFilter,
+  'kind' | 'from' | 'to'
+> {
+  /** A notification id, an idempotency key, or the source reference id or label of the send. */
+  readonly search?: string;
+  /** Only the sends that left at least one recipient out. */
+  readonly skipped?: boolean;
+}
+
 /** One row of the delivery log: a delivery with what its send was about. */
 /** A delivery as the delivery log lists it: without its recipient and message snapshots or its lease. */
 export type NotificationDeliveryLogItem = Omit<
@@ -153,7 +164,15 @@ export interface NotificationDeliveryCount {
   readonly count: number;
 }
 
+export interface NotificationDeliveryPruneResult {
+  readonly deletedDispatches: number;
+  readonly deletedDeliveries: number;
+}
 export interface NotificationDeliveryStore {
+  pruneExpired?(input: {
+    before: string;
+    batchSize?: number;
+  }): Promise<NotificationDeliveryPruneResult>;
   now(): Promise<string>;
   create(bundle: NotificationLogBundle): Promise<void>;
   createOrGetByIdempotency(
@@ -172,7 +191,18 @@ export interface NotificationDeliveryStore {
     limit?: number,
     before?: NotificationLogCursor,
     template?: string,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<readonly NotificationLogRecord[]>;
+  /** The sends matching `filter`, newest first, skipping `offset` rows, and how many match in all. */
+  listDispatchLog?(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset?: number,
+    options?: { deferDeliverySummary: boolean },
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }>;
   getDelivery(id: string): Promise<NotificationDeliveryRecord | undefined>;
   /** Deliveries newest first, ties broken by id, starting after `before` when given, skipping `offset` rows. */
   listDeliveryLog?(
@@ -402,10 +432,77 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
     return row ? fromLogRow(row, await this.listDeliveries(row.id)) : undefined;
   }
 
+  async pruneExpired({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<NotificationDeliveryPruneResult> {
+    return this.database.transaction(async ({ query }) => {
+      const rows = await query
+        .selectFrom('notificationDispatches')
+        .select('id')
+        .where('createdAt', '<', before)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('notificationDeliveries')
+                .select('id')
+                .whereRef(
+                  'notificationDeliveries.notificationId',
+                  '=',
+                  'notificationDispatches.id',
+                )
+                .where('status', 'not in', ['accepted', 'failed']),
+            ),
+          ),
+        )
+        .orderBy('createdAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(batchSize)
+        .execute<{ id: string }>();
+      const ids = rows.map((row) => row.id);
+      if (!ids.length) return { deletedDispatches: 0, deletedDeliveries: 0 };
+      const children = await query
+        .selectFrom('notificationDeliveries')
+        .select('id')
+        .where('notificationId', 'in', ids)
+        .execute<{ id: string }>();
+      // Recheck the terminal state under the delete lock in case a manual retry raced the selection.
+      for (const batch of batches(children.map((row) => row.id))) {
+        const removed = await query
+          .deleteFrom('notificationDeliveries')
+          .where('id', 'in', batch)
+          .where('status', 'in', ['accepted', 'failed'])
+          .execute();
+        if (removed.deletedCount !== batch.length)
+          throw new Error('Notification deliveries changed during pruning.');
+        for (const table of [
+          'notificationDeliveryAttempts',
+          'notificationDeliveryRetryAudits',
+        ])
+          await query
+            .deleteFrom(table)
+            .where('deliveryId', 'in', batch)
+            .execute();
+      }
+      const result = await query
+        .deleteFrom('notificationDispatches')
+        .where('id', 'in', ids)
+        .execute();
+      return {
+        deletedDispatches: result.deletedCount ?? ids.length,
+        deletedDeliveries: children.length,
+      };
+    });
+  }
   async listLogs(
     limit: number = 100,
     before?: NotificationLogCursor,
     template?: string,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<readonly NotificationLogRecord[]> {
     let query = this.database
       .query()
@@ -425,12 +522,69 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
           ]),
         ]),
       );
-    const rows = await query.execute<NotificationRow>();
+    return this.logRecords(await query.execute<NotificationRow>(), options);
+  }
+
+  private async logRecords(
+    rows: readonly NotificationRow[],
+    options?: { deferDeliverySummary: boolean },
+  ): Promise<readonly NotificationLogRecord[]> {
+    // Detail pages compute status and updatedAt from the deliveries they fetch for display.
+    if (options?.deferDeliverySummary)
+      return rows.map((row) => fromLogRow(row, []));
     const deliveries = groupByKey(
       await this.listDeliveriesOf(rows.map((row) => row.id)),
       (delivery) => delivery.notificationId,
     );
     return rows.map((row) => fromLogRow(row, deliveries.get(row.id) ?? []));
+  }
+
+  async listDispatchLog(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset: number = 0,
+    options?: { deferDeliverySummary: boolean },
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }> {
+    const matching = () => {
+      let query = this.database
+        .query()
+        .selectFrom<NotificationRow>('notificationDispatches');
+      if (filter.skipped) query = query.where('skipped', 'is not', null);
+      if (filter.kind) query = query.where('kind', '=', filter.kind);
+      if (filter.from) query = query.where('createdAt', '>=', filter.from);
+      if (filter.to) query = query.where('createdAt', '<', filter.to);
+      if (filter.search) {
+        const search = filter.search;
+        query = query.where((builder) =>
+          builder.or([
+            builder('id', '=', search),
+            builder('sourceReferenceId', '=', search),
+            builder('sourceLabel', '=', search),
+            builder('idempotencyKey', '=', search),
+          ]),
+        );
+      }
+      return query;
+    };
+    let page = matching()
+      .selectAll()
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit);
+    if (offset) page = page.offset(offset);
+    const [rows, counted] = await Promise.all([
+      page.execute<NotificationRow>(),
+      matching()
+        .select(({ fn }) => [fn.countAll<number>().as('count')])
+        .executeTakeFirst<{ count: number | string }>(),
+    ]);
+    return {
+      items: await this.logRecords(rows, options),
+      total: Number(counted?.count ?? 0),
+    };
   }
 
   async getDelivery(

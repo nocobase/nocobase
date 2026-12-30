@@ -14,7 +14,10 @@ import type {
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
-import { notificationPublicOrigin } from '@nocobase/app-plugin-notification';
+import {
+  resolveNotificationTargetUrl,
+  notificationPublicOrigin,
+} from '@nocobase/app-plugin-notification';
 import {
   emailMailbox,
   prepareEmailMessage,
@@ -80,6 +83,16 @@ export class MailSenderChannel implements ChannelInstance<
   ) {
     if (capabilities) this.capabilities = capabilities;
   }
+  resolveExternalRecipients(
+    addresses: readonly string[],
+  ): readonly EmailRecipient[] {
+    if (!addresses.length) return [];
+    return validateEmailMessage({
+      to: [...addresses],
+      subject: 'Validation',
+      text: 'Validation',
+    }).recipients;
+  }
   /** Each enabled person's account email address. */
   resolveUsers(
     userIds: readonly string[],
@@ -90,7 +103,28 @@ export class MailSenderChannel implements ChannelInstance<
     content: NotificationContent,
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
-    return composeEmail(content, recipients);
+    const message = composeEmail(content, recipients);
+    if (content.html) return message;
+    const url = resolveNotificationTargetUrl(content.target, this.context);
+    const link = url
+      ? '<p><a href="' +
+        escapeHtml(url) +
+        '">' +
+        escapeHtml(content.title) +
+        '</a></p>'
+      : '';
+    return {
+      ...message,
+      text:
+        content.body + (url && !content.body.includes(url) ? '\n\n' + url : ''),
+      html:
+        '<h1>' +
+        escapeHtml(content.title) +
+        '</h1><p>' +
+        escapeHtml(content.body).replaceAll('\n', '<br>') +
+        '</p>' +
+        link,
+    };
   }
   diagnose(): readonly ChannelIssue[] {
     return notificationPublicOrigin(this.context.publicOrigin)
@@ -129,4 +163,13 @@ export class MailSenderChannel implements ChannelInstance<
   close(): Promise<void> {
     return this.sender.close();
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }

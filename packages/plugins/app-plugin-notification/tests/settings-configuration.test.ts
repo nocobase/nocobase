@@ -14,6 +14,7 @@ import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 
 import type { NotificationSettingsGroup } from '@nocobase/notification';
+import serverText from '../server/locales/en-US.js';
 import {
   channelConfigViews,
   createNotificationChannel,
@@ -166,6 +167,8 @@ async function configuration({
             'channels.*.mailer',
             'channels.*.host',
             'channels.*.auth.pass',
+            'logs.retentionDays',
+            'logs.pruneBatchSize',
             'retry.maxAttempts',
             'retry.intervalMs',
             'rateLimits.channelTest.max',
@@ -895,6 +898,8 @@ describe('notification settings saved at runtime', () => {
       {
         revision: '0',
         values: {
+          'notification.logs.retentionDays': 0,
+          'notification.logs.pruneBatchSize': 25,
           'notification.retry.maxAttempts': 3,
           'notification.retry.intervalMs': 30_000,
           'notification.rateLimits.channelTest': { max: 5, windowMs: 120_000 },
@@ -904,6 +909,8 @@ describe('notification settings saved at runtime', () => {
       'admin',
     );
     expect(stored()).toMatchObject({
+      'notification.logs.retentionDays': 0,
+      'notification.logs.pruneBatchSize': 25,
       'notification.retry.maxAttempts': 3,
       'notification.retry.intervalMs': 30_000,
       'notification.rateLimits.channelTest.max': 5,
@@ -911,6 +918,12 @@ describe('notification settings saved at runtime', () => {
       'push.privateKey': 'generated-key',
     });
     const after = read();
+    expect(after.get('notification.logs.retentionDays')).toMatchObject({
+      value: 0,
+    });
+    expect(after.get('notification.logs.pruneBatchSize')).toMatchObject({
+      value: 25,
+    });
     expect(after.get('notification.retry.intervalMs')).toMatchObject({
       value: 30_000,
     });
@@ -981,4 +994,25 @@ describe('notification settings saved at runtime', () => {
       ),
     ).toEqual([]);
   });
+});
+
+it('has a translation for every text of the runtime settings', () => {
+  const texts = NOTIFICATION_RUNTIME_SETTINGS.flatMap((group) => [
+    group.title,
+    ...group.fields.flatMap(({ label, description, unit }) => [
+      label,
+      description,
+      unit,
+    ]),
+  ]);
+  for (const text of texts) {
+    if (!text || typeof text === 'string') continue;
+    const translated = text.key
+      .split('.')
+      .reduce<unknown>(
+        (value, key) => (value as Record<string, unknown> | undefined)?.[key],
+        serverText,
+      );
+    expect([text.key, translated]).toEqual([text.key, text.defaultValue]);
+  }
 });

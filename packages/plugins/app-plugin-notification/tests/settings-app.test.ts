@@ -1,3 +1,4 @@
+import { notificationServiceToken as currentServiceToken } from '@nocobase/notification';
 import { notificationRuntimeToken } from '../server/runtime.js';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -72,6 +73,9 @@ test('checks notification read and manage on settings routes, and preferences on
   };
   const reads = [
     '/notifications/channels',
+    '/notifications/templates',
+    '/notifications/templates/fixture.assigned',
+    '/notifications/dispatches',
     '/notifications/kinds',
     '/notifications/kinds/fixture.assigned',
     '/notifications/deliveries',
@@ -233,6 +237,8 @@ test('applies saved retries and rate limits to the next delivery and request wit
     json('PATCH', {
       revision: settings.data.configuration.revision,
       values: {
+        'notification.logs.retentionDays': 0,
+        'notification.logs.pruneBatchSize': 15,
         'notification.retry.maxAttempts': 4,
         'notification.retry.intervalMs': 2_000,
         'notification.rateLimits.channelTest': { max: 1, windowMs: 60_000 },
@@ -256,6 +262,8 @@ test('applies saved retries and rate limits to the next delivery and request wit
   const current = await (
     await person.fetch('/notifications/runtimeSettings')
   ).json();
+  expect(app.config.get('notification.logs.retentionDays')).toBe(0);
+  expect(app.config.get('notification.logs.pruneBatchSize')).toBe(15);
   expect(
     (
       await person.fetch(
@@ -641,6 +649,70 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     subject: { type: 'user', id: person.user.id },
     permissionSet: 'notification-editor',
   });
+  const runtime = app.container.resolve(notificationRuntimeToken);
+  await runtime.savePreferences('no-mail@example.test', [
+    { kind: 'fixture.assigned', channelType: 'fixture-user', enabled: false },
+  ]);
+  const result = await runtime.notify('fixture.assigned', {
+    to: ['no-mail@example.test'],
+    data: { title: 'Skipped' },
+  });
+  const list = await (await person.fetch('/notifications/dispatches')).json();
+  const id = list.data[0].log.id;
+  const details = await person.fetch('/notifications/dispatches/' + id);
+  expect(details.status).toBe(200);
+  const dispatch = (await details.json()).data;
+  expect(dispatch.skippedSummary).toEqual({ preference: 1 });
+  expect(dispatch.skipped).toHaveLength(result.skipped.length);
+  expect(JSON.stringify(dispatch.skipped)).not.toContain(
+    'no-mail@example.test',
+  );
+  // The filter finds a send that reached nobody, pages by number, and the detail names the people left out.
+  await runtime.savePreferences(person.user.id, [
+    { kind: 'fixture.assigned', channelType: 'fixture-user', enabled: false },
+  ]);
+  const { notificationId } = await app.container
+    .resolve(currentServiceToken)
+    .send({
+      to: { users: [person.user.id] },
+      template: 'fixture.assigned',
+      data: { title: 'Skipped' },
+    });
+  const filtered = await person.fetch(
+    '/notifications/dispatches?skipped=true&pageSize=1&q=' + notificationId,
+  );
+  expect(await filtered.json()).toMatchObject({
+    data: [
+      {
+        log: { id: notificationId },
+        deliveries: [],
+        skippedSummary: { preference: 1 },
+      },
+    ],
+    meta: { total: 1, page: 1, pageSize: 1 },
+  });
+  expect(
+    (
+      await (
+        await person.fetch('/notifications/dispatches/' + notificationId)
+      ).json()
+    ).data.skipped,
+  ).toEqual([
+    {
+      userId: person.user.id,
+      userName: expect.any(String),
+      channelType: 'fixture-user',
+      reason: 'preference',
+    },
+  ]);
+  expect(
+    (await person.fetch('/notifications/dispatches?skipped=maybe')).status,
+  ).toBe(400);
+  const old = await person.fetch('/notifications/kinds/fixture.editable');
+  expect(old.headers.get('Deprecation')).toBe('true');
+  expect(old.headers.get('Link')).toContain(
+    '/notifications/templates/fixture.editable>',
+  );
   const save = (revision: number) =>
     person.fetch(
       '/notifications/kinds/fixture.editable/template',
@@ -684,6 +756,41 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     status: 409,
     actor: { type: 'user', userId: person.user.id },
   });
+  const path = '/notifications/templates/fixture.editable';
+  const edit = { locale: 'en-US', revision: fixtureTemplate.revision };
+  expect(
+    (
+      await person.fetch(
+        path,
+        json('PUT', { ...edit, overrides: { title: 'Secret plan' } }),
+      )
+    ).status,
+  ).toBe(200);
+  expect((await person.fetch(path, json('DELETE', edit))).status).toBe(409);
+  expect(
+    (
+      await person.fetch(
+        path,
+        json('DELETE', { ...edit, revision: fixtureTemplate.revision }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await person.fetch(
+        path + '/preview',
+        json('POST', { locale: 'en-US', draft: { body: 'Secret body' } }),
+      )
+    ).status,
+  ).toBe(200);
+  await vi.waitFor(() =>
+    expect(
+      fixtureAudit.some(
+        (e) => e.operationName === 'Preview a notification template',
+      ),
+    ).toBe(true),
+  );
+  expect(JSON.stringify(fixtureAudit)).not.toMatch(/Secret (plan|body)/u);
   // The fixture captures bodies for every route; this one keeps neither the title nor the body, saved or refused.
   for (const event of [saved, conflict]) {
     expect(event?.request).toBeUndefined();

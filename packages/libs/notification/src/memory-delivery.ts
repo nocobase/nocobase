@@ -21,6 +21,37 @@ export class MemoryNotificationDeliveryStore implements NotificationDeliveryStor
     NotificationRetryAuditRecord[]
   >();
 
+  async pruneExpired({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<import('./store.js').NotificationDeliveryPruneResult> {
+    let deletedDispatches = 0,
+      deletedDeliveries = 0;
+    const grouped = new Map<string, NotificationDeliveryRecord[]>();
+    for (const d of this.deliveries.values()) {
+      const rows = grouped.get(d.notificationId) ?? [];
+      rows.push(d);
+      grouped.set(d.notificationId, rows);
+    }
+    for (const log of this.logs.values()) {
+      if (log.createdAt >= before) continue;
+      const rows = grouped.get(log.id) ?? [];
+      if (rows.some((d) => d.status !== 'accepted' && d.status !== 'failed'))
+        continue;
+      for (const { id } of rows) {
+        this.attempts.delete(id);
+        this.retryAudits.delete(id);
+        this.deliveries.delete(id);
+        deletedDeliveries++;
+      }
+      this.logs.delete(log.id);
+      if (++deletedDispatches >= batchSize) break;
+    }
+    return { deletedDispatches, deletedDeliveries };
+  }
   async now(): Promise<string> {
     return new Date().toISOString();
   }
@@ -92,6 +123,35 @@ export class MemoryNotificationDeliveryStore implements NotificationDeliveryStor
           (log.createdAt === before.createdAt && log.id < before.id),
       )
       .slice(0, limit);
+  }
+
+  async listDispatchLog(
+    filter: import('./store.js').NotificationDispatchFilter,
+    limit: number,
+    offset = 0,
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }> {
+    const matching = (
+      await this.listLogs(this.logs.size, undefined, filter.kind)
+    ).filter(
+      (log) =>
+        (!filter.skipped || log.skipped?.length) &&
+        (!filter.from || log.createdAt >= filter.from) &&
+        (!filter.to || log.createdAt < filter.to) &&
+        (!filter.search ||
+          [
+            log.id,
+            log.idempotencyKey,
+            log.sourceReferenceId,
+            log.sourceLabel,
+          ].includes(filter.search)),
+    );
+    return {
+      items: matching.slice(offset, offset + limit),
+      total: matching.length,
+    };
   }
 
   async listDeliveryLog(

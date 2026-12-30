@@ -48,7 +48,9 @@ const enUS = {
     settingsRejected: 'The settings could not be saved.',
   },
   audit: {
+    previewTemplate: 'Preview a notification template',
     updateKindTemplate: 'Update the text of a notification template',
+    resetTemplate: 'Restore the built-in text of a notification template',
   },
   test: {
     title: 'Test notification',
@@ -76,6 +78,7 @@ const enUS = {
     runtime: {
       groups: {
         delivery: 'Delivery',
+        logs: 'Delivery log',
         rateLimits: 'Rate limits',
       },
       maxAttempts: 'Attempts per delivery',
@@ -83,6 +86,12 @@ const enUS = {
       retryInterval: 'Time between attempts',
       secondsUnit: 'seconds',
       jobs: 'Job queue',
+      retentionDays: 'Keep records for',
+      retentionDaysHint:
+        'Finished notifications older than this are deleted automatically. Enter 0 to keep them forever.',
+      daysUnit: 'days',
+      pruneBatchSize: 'Notifications deleted in one batch',
+      pruneBatchSizeHint: 'Lower this if cleanup slows the database down.',
       rateLimits: {
         channelTest: 'Channel tests',
         deliveryRetry: 'Delivery retries',

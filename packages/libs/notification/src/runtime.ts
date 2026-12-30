@@ -182,7 +182,7 @@ export class NotificationServiceFacade implements NotificationService {
       };
       const result =
         'template' in input
-          ? await this.manager.notify(kind, {
+          ? await this.manager.sendToUsers(kind, {
               ...request,
               ...(input.data && { data: input.data }),
             })

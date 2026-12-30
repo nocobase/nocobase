@@ -4,6 +4,7 @@ import type {
   NotificationDeliveryFilter,
   NotificationDeliveryRecord,
   NotificationDeliveryStatus,
+  NotificationDispatchFilter,
   NotificationLogCursor,
   NotificationLogRecord,
   NotificationRetryAuditRecord,
@@ -91,6 +92,7 @@ export type NotificationLogsFacade = Pick<
   | 'getDelivery'
   | 'listDispatches'
   | 'getDispatch'
+  | 'prune'
   | 'addSink'
 >;
 export class NotificationLogs {
@@ -181,6 +183,23 @@ export class NotificationLogs {
       ...(template && { kind: template }),
     });
   }
+  async prune({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<import('./store.js').NotificationDeliveryPruneResult> {
+    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500)
+      throw new RangeError('Invalid notification prune batch size.');
+    const store = this.store;
+    if (!store.pruneExpired)
+      return { deletedDispatches: 0, deletedDeliveries: 0 };
+    return store.pruneExpired({
+      before: new Date(before).toISOString(),
+      batchSize,
+    });
+  }
   async listDispatches({
     limit = 50,
     cursor,
@@ -189,7 +208,9 @@ export class NotificationLogs {
     items: readonly NotificationLogDetails[];
     nextCursor?: NotificationLogCursor;
   }> {
-    const rows = await this.store.listLogs(limit + 1, cursor, template);
+    const rows = await this.store.listLogs(limit + 1, cursor, template, {
+      deferDeliverySummary: true,
+    });
     const last = rows[limit - 1];
     return {
       items: await this.details(rows.slice(0, limit)),
@@ -213,10 +234,42 @@ export class NotificationLogs {
         reason,
       }),
     );
-    const skippedSummary: Record<string, number> = {};
-    for (const { reason } of skipped)
-      skippedSummary[reason] = (skippedSummary[reason] ?? 0) + 1;
-    return { ...(await this.details([log]))[0], skipped, skippedSummary };
+    return {
+      ...(await this.details([log]))[0],
+      skipped,
+      skippedSummary: summarizeSkipped(log),
+    };
+  }
+
+  /**
+   * One page of the sends matching `filter`, newest first, each with how many recipients it left out per reason, and
+   * how many match in all.
+   */
+  async listDispatchLog(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset?: number,
+  ): Promise<{
+    readonly items: readonly (NotificationLogDetails & {
+      readonly skippedSummary: Record<string, number>;
+    })[];
+    readonly total: number;
+  }> {
+    if (!this.store.listDispatchLog) return { items: [], total: 0 };
+    const { items: logs, total } = await this.store.listDispatchLog(
+      filter,
+      limit,
+      offset,
+      { deferDeliverySummary: true },
+    );
+    const details = await this.details(logs);
+    return {
+      items: details.map((entry, index) => ({
+        ...entry,
+        skippedSummary: summarizeSkipped(logs[index]),
+      })),
+      total,
+    };
   }
 
   async list(
@@ -229,13 +282,17 @@ export class NotificationLogs {
 
   /**
    * Logs newest first with their deliveries, attempts and retry audits, without a query per log or delivery: one for the
-   * logs, two for their deliveries, and one each for attempts and retry audits per 500 deliveries.
+   * logs, one for their deliveries, and one each for attempts and retry audits per 500 deliveries.
    */
   async listDetails(
     limit?: number,
     before?: NotificationLogCursor,
   ): Promise<readonly NotificationLogDetails[]> {
-    return this.details(await this.store.listLogs(limit, before));
+    return this.details(
+      await this.store.listLogs(limit, before, undefined, {
+        deferDeliverySummary: true,
+      }),
+    );
   }
 
   /** One page of the delivery log, newest first, starting after `before` or after the first `offset` deliveries. */
@@ -335,6 +392,14 @@ export class NotificationLogs {
       };
     });
   }
+}
+
+/** How many times a send left a recipient out, per reason. */
+function summarizeSkipped(log: NotificationLogRecord): Record<string, number> {
+  const summary: Record<string, number> = {};
+  for (const { reason } of log.skipped ?? [])
+    summary[reason] = (summary[reason] ?? 0) + 1;
+  return summary;
 }
 
 function redactLog(

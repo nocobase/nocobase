@@ -176,6 +176,10 @@ export class NotificationTemplateRegistry {
         `Notification template "${definition.id}" is already registered.`,
       );
     validateKindShape(definition);
+    if (definition.defaults && typeof definition.defaults !== 'function') {
+      for (const value of Object.values(definition.defaults))
+        this.check(definition, value);
+    }
     this.definitions.set(definition.id, definition);
     return () => {
       if (this.definitions.get(definition.id) === definition)
@@ -216,9 +220,10 @@ export class NotificationTemplateRegistry {
     d: NotificationKindDefinition,
     input: TemplateRequest,
   ): NotificationTemplateKey {
-    const channelType = d.byChannel
-      ? templateChannel(d, input.channelType)
-      : undefined;
+    const channelType =
+      d.byChannel || (!d.store && input.channelType !== undefined)
+        ? templateChannel(d, input.channelType)
+        : undefined;
     return {
       templateId: d.id,
       locale: d.locales.includes(input.locale) ? input.locale : d.locales[0],
@@ -238,6 +243,13 @@ export class NotificationTemplateRegistry {
     const key = this.key(d, input);
     const store = d.store ?? this.globalStore?.();
     const row = d.editable === false ? undefined : await store?.get(key);
+    const fallback =
+      !d.store &&
+      d.editable !== false &&
+      key.channelType !== '*' &&
+      (row?.title == null || row?.body == null)
+        ? await store?.get({ ...key, channelType: '*' })
+        : undefined;
     const defaults =
       row?.defaults ??
       (typeof d.defaults === 'function'
@@ -245,7 +257,11 @@ export class NotificationTemplateRegistry {
         : d.defaults?.[key.locale]);
     if (!defaults) throw new NotificationTemplateInvalidError();
     return {
-      defaults,
+      defaults: {
+        ...defaults,
+        ...(fallback?.title != null && { title: fallback.title }),
+        ...(fallback?.body != null && { body: fallback.body }),
+      },
       revision: row?.revision ?? 0,
       overrides: {
         ...(row?.title != null && { title: row.title }),
@@ -474,6 +490,7 @@ export class NotificationTemplateRegistry {
     return {
       id: definition.id,
       contributor: definition.contributor,
+      ...(definition.deliveryMode && { deliveryMode: definition.deliveryMode }),
       ...optionalText('contributorLabel', definition.contributorLabel),
       category: text(definition.category),
       categoryKey: definition.categoryKey ?? categoryKeyOf(definition.category),

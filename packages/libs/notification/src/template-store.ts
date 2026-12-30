@@ -52,7 +52,8 @@ interface TemplateRow extends Row {
   title: string | null;
   body: string | null;
   revision: number;
-  updatedById: string | null;
+  createdAt: string;
+  updatedBy: string | null;
   updatedAt: string;
 }
 
@@ -73,7 +74,7 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
     const [row] = await this.database
       .query()
       .selectFrom<TemplateRow>('notificationTemplates')
-      .select(['title', 'body', 'revision', 'updatedById', 'updatedAt'])
+      .select(['title', 'body', 'revision', 'updatedBy', 'updatedAt'])
       .where('templateId', '=', key.templateId)
       .where('channelType', '=', key.channelType)
       .where('locale', '=', key.locale)
@@ -83,7 +84,7 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
           title: row.title,
           body: row.body,
           revision: Number(row.revision),
-          updatedById: row.updatedById,
+          updatedById: row.updatedBy,
           updatedAt: String(row.updatedAt),
         }
       : undefined;
@@ -98,7 +99,7 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
       title: input.title,
       body: input.body,
       revision: input.expectedRevision + 1,
-      updatedById: input.updatedById ?? null,
+      updatedBy: input.updatedById ?? null,
       updatedAt: now,
     };
 
@@ -119,7 +120,7 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
       await this.database
         .query()
         .insertInto<TemplateRow>('notificationTemplates')
-        .values({ id: randomUUID(), ...key, ...fields })
+        .values({ id: randomUUID(), createdAt: now, ...key, ...fields })
         .execute();
       return 'saved';
     } catch (error) {

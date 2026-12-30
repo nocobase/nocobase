@@ -204,6 +204,10 @@ export type NotificationChannelConfigInput =
 
 /** Configuration input accepting either type or the deprecated provider alias. */
 export interface NotificationConfigInput {
+  readonly logs?: {
+    readonly retentionDays?: number;
+    readonly pruneBatchSize?: number;
+  };
   readonly channels: Readonly<Record<string, NotificationChannelConfigInput>>;
   /**
    * The `jobs` configuration Delivery tasks run on. Omitted, they follow

@@ -190,13 +190,48 @@ export class NotificationProvider<
     );
   }
 
+  private schedule?: import('@nocobase/jobs').ScheduleExecutor;
   public override async start(): Promise<void> {
     // Install mode starts providers before notification tables are migrated,
     // so this sets the executor up without touching them.
     await this.app.container.resolve(notificationRuntimeToken).activate();
+    const schedule = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor(
+        this.name,
+        this.jobsConfiguration(
+          this.app.config.get<NotificationConfig>('notification') ?? {
+            channels: {},
+          },
+        ),
+      );
+    this.schedule = schedule;
+    await schedule.addJob({
+      name: 'PruneNotificationLogs',
+      options: { every: 3600000 },
+      payload: {},
+      execute: async ({ signal }) => {
+        const { retentionDays = 90, pruneBatchSize = 100 } =
+          this.app.config.get<NotificationConfig>('notification')?.logs ?? {};
+        if (!Number.isInteger(retentionDays) || retentionDays <= 0) return;
+        const before = new Date(
+          Date.now() - retentionDays * 86400000,
+        ).toISOString();
+        const { logs } = this.app.container.resolve(coreService);
+        while (!signal.aborted) {
+          const { deletedDispatches } = await logs.prune({
+            before,
+            batchSize: pruneBatchSize,
+          });
+          if (deletedDispatches < pruneBatchSize) break;
+        }
+      },
+    });
+    await schedule.setup();
   }
 
   public override async shutdown(): Promise<void> {
+    await this.schedule?.shutdown();
     await this.app.container
       .resolveIfCreated(notificationRuntimeToken)
       ?.close();

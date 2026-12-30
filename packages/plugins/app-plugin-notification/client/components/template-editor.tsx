@@ -4,7 +4,7 @@ import type {
   NotificationTemplateEdition,
   NotificationTemplatePreview,
   NotificationTemplateView,
-} from '../../shared/templates.js';
+} from '@nocobase/notification/shared';
 import { useSettingsApi } from '../settings/hooks.js';
 import { failureMessage, useNotificationText } from '../text.js';
 import { ChevronDown } from 'lucide-react';

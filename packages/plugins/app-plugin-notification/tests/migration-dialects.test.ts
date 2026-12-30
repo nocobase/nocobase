@@ -20,6 +20,7 @@ import singleProviderMigration from '../database/migrations/202609200003_notific
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
 import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
+import templatesMigration from '../database/migrations/202612300001_notification_templates.js';
 import sourceLabelsMigration from '../database/migrations/202612210001_notification_source_labels.js';
 
 interface DispatchRow extends Row {
@@ -79,6 +80,7 @@ describe('notification migrations through the migration runner', () => {
         skippedMigration.name,
         queryIndexesMigration.name,
         sourceLabelsMigration.name,
+        templatesMigration.name,
       ],
       skipped: [baseMigration.name],
       warnings: [],
@@ -122,9 +124,23 @@ describe('notification migrations through the migration runner', () => {
         .execute(),
     ).rejects.toThrow();
 
+    const row = {
+      templateId: 'test',
+      locale: 'en',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const insert = (id: string) =>
+      connection.query
+        .insertInto('notificationTemplates')
+        .values({ ...row, id })
+        .execute();
+    await insert('one');
+    await expect(insert('two')).rejects.toThrow();
     await expect(migrator.rollback()).resolves.toMatchObject({
       batch: 2,
       rolledBack: [
+        templatesMigration.name,
         sourceLabelsMigration.name,
         queryIndexesMigration.name,
         skippedMigration.name,

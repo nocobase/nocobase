@@ -11,7 +11,8 @@ import type { Application } from '@nocobase/app-server/application';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import type { Knex } from 'knex';
-import { Fixtures } from './fixtures.js';
+import { notificationServiceToken } from '@nocobase/notification';
+import { Fixtures, dates } from './fixtures.js';
 
 export function assertPostgresTarget(
   mode: string,
@@ -100,6 +101,22 @@ export default class TestDataProvider extends ServiceProvider<Application> {
       .resolve(databaseManagerToken)
       .connection('main')
       .client<Knex>();
+    const templateId = 'fixture.reminder';
+    const title = 'Fixture reminder title';
+    this.app.container.resolve(notificationServiceToken).templates.register({
+      id: templateId,
+      contributor: 'fixtures',
+      category: 'Reminders',
+      name: 'Fixture reminder',
+      trigger: 'Sample event',
+      recipients: 'Owner',
+      businessRule: 'Once',
+      languagePolicy: 'English',
+      channels: { 'in-app': 'on' },
+      variables: [],
+      sample: {},
+      defaults: { 'en-US': { title: 'Reminder', body: 'Review the task.' } },
+    });
     const data = await db.transaction(async (tx) => {
       const data = await Fixtures.open(
         tx,
@@ -118,6 +135,38 @@ export default class TestDataProvider extends ServiceProvider<Application> {
         const { performanceData } = await import('./perf/index.js');
         performanceData(data);
       }
+      const id = 'fixture-reminder-en';
+      data.add(
+        'notification_templates',
+        {
+          id,
+          template_id: templateId,
+          locale: 'en-US',
+          channel_type: '*',
+          title,
+          revision: 1,
+          updated_by: data.admin,
+          ...dates,
+        },
+        {
+          id,
+          templateId,
+          locale: 'en-US',
+          channelType: '*',
+          updatedBy: data.admin,
+        },
+      );
+      data.values.templateId = templateId;
+      data.values.dispatchId = 'notice-1';
+      data.protected.push({
+        entity: 'notification_templates',
+        id,
+        markers: [title],
+        read: ['admin'],
+        write: ['admin'],
+        readBack: '/api/notifications/templates/' + templateId + '/preview',
+        boundary: 'settings',
+      });
       await data.save(tx, postgres);
       return data;
     });

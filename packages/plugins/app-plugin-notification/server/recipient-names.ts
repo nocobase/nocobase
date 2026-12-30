@@ -28,8 +28,24 @@ export async function withRecipientNames<
         .map(({ delivery }) => delivery.recipientKey!),
     ),
   ];
+  const names = await userNames(container, userIds);
+  return entries.map((entry) => {
+    const name =
+      USER_RECIPIENT_TYPES.has(entry.delivery.channelType) &&
+      entry.delivery.recipientKey
+        ? names.get(entry.delivery.recipientKey)
+        : undefined;
+    return name ? { ...entry, recipientName: name } : entry;
+  });
+}
+
+/** The names of the users with `userIds`, by id, in one lookup; empty without the user directory. */
+export async function userNames(
+  container: ServiceContainer,
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
   if (!userIds.length || !container.has(userAdministrationServiceToken))
-    return entries;
+    return new Map();
   let items: readonly {
     readonly id: string;
     readonly name: string;
@@ -42,21 +58,13 @@ export async function withRecipientNames<
       .list({ userIds, kind: 'all', pageSize: userIds.length }));
   } catch {
     // A name is a convenience: the log still lists the user id.
-    return entries;
+    return new Map();
   }
-  const names = new Map(
+  return new Map(
     // An account without a name falls back to its username, then its masked email: the log never shows a whole address.
     items.map((user) => [
       user.id,
       user.name || user.username || maskRecipientKey(user.email),
     ]),
   );
-  return entries.map((entry) => {
-    const name =
-      USER_RECIPIENT_TYPES.has(entry.delivery.channelType) &&
-      entry.delivery.recipientKey
-        ? names.get(entry.delivery.recipientKey)
-        : undefined;
-    return name ? { ...entry, recipientName: name } : entry;
-  });
 }

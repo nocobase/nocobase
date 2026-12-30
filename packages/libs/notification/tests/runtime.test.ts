@@ -30,6 +30,50 @@ const definition = {
   }),
   sample: { name: 'Alice' },
 };
+it('validates static locales before registration and inherits wildcard overrides', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  const { locales: _locales, ...base } = definition;
+  try {
+    for (const title of ['{{unknown}}', '{{broken'])
+      expect(() =>
+        app.templates.register({
+          ...base,
+          defaults: { en: { title, body: 'Order' } },
+        }),
+      ).toThrow(NotificationTemplateInvalidError);
+    app.templates.register({
+      ...base,
+      defaults: { en: { title: 'Order', body: 'Text' } },
+    });
+    const key = { template: base.id, locale: 'en', expectedRevision: 0 };
+    await app.templates.save({ ...key, title: 'Global' });
+    await app.templates.save({ ...key, channelType: 'email', body: 'Email' });
+    expect(
+      (await app.templates.preview({ ...key, channelType: 'email' }))?.content,
+    ).toMatchObject({ title: 'Global', body: 'Email' });
+  } finally {
+    await app.close();
+  }
+});
+it('persists a dispatch when every user lacks an address and no key was supplied', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  try {
+    app.templates.register(definition);
+    const result = await app.send({
+      template: definition.id,
+      to: { users: ['absent@example.test'] },
+    });
+    expect(result.deliveries).toHaveLength(0);
+    const page = await app.logs.listDispatches();
+    expect(page.items).toHaveLength(1);
+    expect(result.notificationId).toBe(page.items[0].log.id);
+    const details = await app.logs.getDispatch(result.notificationId!);
+    expect(details?.skippedSummary).toEqual({ no_recipient: 1 });
+    expect(details?.skipped[0].userId).toBe('ab***@example.test');
+  } finally {
+    await app.close();
+  }
+});
 it('renders once, locks lazy stores and keeps direct messages out of storage', async () => {
   const runtime = createTestNotificationRuntime({
     preset: 'default',
