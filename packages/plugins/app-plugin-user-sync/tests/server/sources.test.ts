@@ -5,7 +5,15 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import type { SourceDetail, SourceInput } from '../../shared/contracts.js';
 import {
@@ -901,9 +909,14 @@ describe('without the department plugin', () => {
         alone,
         await signIn(alone, DEFAULT_ADMIN_CREDENTIALS),
       ];
-      alone.application.container
-        .resolve(userSyncSourceTypesToken)
-        .register(hr);
+      alone.application.container.resolve(userSyncSourceTypesToken).register({
+        ...hr,
+        read: () =>
+          Promise.resolve({
+            users: [{ id: '1', name: 'Ada', username: 'ada' }],
+            issues: [],
+          }),
+      });
       expect((await send('GET', '/sourceTypes')).body.meta).toMatchObject({
         departmentsAvailable: false,
       });
@@ -918,11 +931,24 @@ describe('without the department plugin', () => {
         body: { error: { metadata: { path: 'departments.enabled' } } },
       });
       const source = await add(hrSource());
+      // Users are synced as ever.
+      const { body } = await send('POST', `/sources/${source.id}/startSync`);
+      await vi.waitFor(async () =>
+        expect(
+          (await send('GET', `/runs/${body.data.runId}`)).body.data,
+        ).toMatchObject({ phase: 'ready', syncDepartments: false }),
+      );
       const path = `userSync.sources.${source.id}`;
       await configure([
         { op: 'set', path: `${path}.departments.enabled`, value: true },
       ]);
       expect((await read(source.id)).problems).toEqual(['departmentPluginOff']);
+      expect(
+        await send('POST', `/sources/${source.id}/startSync`),
+      ).toMatchObject({
+        status: 400,
+        body: { error: { metadata: { problems: ['departmentPluginOff'] } } },
+      });
       const kept = await change(source, { name: 'Kept' });
       expect(kept.status).toBe(200);
       await configure([

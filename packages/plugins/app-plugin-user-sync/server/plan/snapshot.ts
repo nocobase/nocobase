@@ -7,9 +7,13 @@ import {
 import { serverText } from '../text.js';
 import type { PlanDepartment, PlanUser } from './types.js';
 
-/** The most one sync reads. A larger directory has to be split into several sources. */
-export const USER_LIMIT = 20_000;
-export const DEPARTMENT_LIMIT = 5_000;
+/**
+ * The most one sync reads. A larger directory has to be split into several sources. Writing the departments holds the
+ * lock of the department directory, and whoever saves there gives up after ten seconds: this many take up to five on
+ * MySQL with the change log of the Enterprise department plugin, twice as many nine.
+ */
+export const USER_LIMIT = 10_000;
+export const DEPARTMENT_LIMIT = 2_500;
 /** The longest value that still fits its column. */
 const EXTERNAL_ID_LENGTH = 320;
 const NAME_LENGTH = 255;

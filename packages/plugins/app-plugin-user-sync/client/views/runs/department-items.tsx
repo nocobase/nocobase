@@ -1,6 +1,7 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
+import type { ItemNote, RunItem } from '../../../shared/runs.js';
 import { ListFeedback } from '../../components/list-feedback.js';
 import { Button } from '../../components/ui/button.js';
 import { useLoad, useUserSyncApi } from '../../lib/api.js';
@@ -105,7 +106,9 @@ export function DepartmentItems({
             hasNews(line)
               ? [
                   <LineChange key='change' line={line} />,
-                  <LineNotes key='notes' line={line} preview={preview} />,
+                  hasNotes(line) ? (
+                    <LineNotes key='notes' line={line} preview={preview} />
+                  ) : null,
                 ]
               : null
           }
@@ -138,6 +141,15 @@ function LineChange({
   );
 }
 
+/** The renamed department has a line of its own. */
+const notesOf = (item: RunItem): readonly ItemNote[] =>
+  item.notes.filter(({ code }) => code !== 'DEPARTMENT_RENAMED');
+
+const hasNotes = ({ item, renamed, container }: DepartmentLine): boolean =>
+  !!container ||
+  !!renamed ||
+  (!!item && item.changes.length + notesOf(item).length > 0);
+
 function LineNotes({
   line: { item, renamed, container },
   preview,
@@ -165,10 +177,7 @@ function LineNotes({
     <Lines
       lines={[
         ...item.changes.map((change) => text.change(change, 'department')),
-        // The renamed department has a line of its own.
-        ...item.notes
-          .filter(({ code }) => code !== 'DEPARTMENT_RENAMED')
-          .map(text.note),
+        ...notesOf(item).map(text.note),
       ]}
     />
   );

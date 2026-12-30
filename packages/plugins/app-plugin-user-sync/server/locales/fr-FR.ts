@@ -54,9 +54,9 @@ const frFR: UserSyncServerResource = {
   },
   connection: {
     tooManyUsers:
-      'La source contient plus de 20 000 utilisateurs. Répartissez-la en plusieurs sources.',
+      'La source contient plus de 10 000 utilisateurs. Répartissez-la en plusieurs sources.',
     tooManyDepartments:
-      'La source contient plus de 5 000 services. Répartissez-la en plusieurs sources.',
+      'La source contient plus de 2 500 services. Répartissez-la en plusieurs sources.',
     CONFIG_INVALID:
       'Les paramètres de la source sont incomplets ou inutilisables. Vérifiez-les.',
     UNREACHABLE:

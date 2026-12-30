@@ -52,9 +52,9 @@ const esES: UserSyncServerResource = {
   },
   connection: {
     tooManyUsers:
-      'El origen tiene más de 20 000 usuarios. Divídalo en varios orígenes.',
+      'El origen tiene más de 10 000 usuarios. Divídalo en varios orígenes.',
     tooManyDepartments:
-      'El origen tiene más de 5000 departamentos. Divídalo en varios orígenes.',
+      'El origen tiene más de 2500 departamentos. Divídalo en varios orígenes.',
     CONFIG_INVALID:
       'La configuración de la fuente está incompleta o no se puede usar. Revísala.',
     UNREACHABLE:

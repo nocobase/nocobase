@@ -23,7 +23,7 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 - A sync that writes yields to the event loop between users: a synchronous database driver would block every other request.
 - Never disable, delete or recreate an account because of what a source says; report it.
 - The department plugin is an optional peer. Reach it through `server/sources/departments.ts` only, which uses its tokens, and keep working without the package. `assignments()` there reads the table `departmentAssignments`, because no service of the plugin returns the ID of a membership together with when it started: check it when that table changes.
-- Departments and memberships are written in one `mutate()`, which holds the lock of the department directory. Do nothing slow in it, and skip it when nothing changes: everybody else who changes a department waits, and gives up after ten seconds.
+- Departments and memberships are written in one `mutate()`, which holds the lock of the department directory. Do nothing slow in it, and skip it when nothing changes: everybody else who changes a department waits, and gives up after ten seconds. The limits in `server/plan/snapshot.ts` follow from how long it takes; measure again on PostgreSQL and MySQL before raising them, with up-to-date table statistics, and with the change log of the Enterprise plugin.
 - A membership is only ended when this source created it (`userSyncUsers.assignmentIds`). When a department of a user is left out, all memberships of the user stay as they are.
 - What has to be reviewed does not depend on what is chosen, so that a choice never makes another question appear.
 

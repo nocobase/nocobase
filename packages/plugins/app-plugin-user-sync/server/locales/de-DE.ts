@@ -56,9 +56,9 @@ const deDE: UserSyncServerResource = {
   },
   connection: {
     tooManyUsers:
-      'Die Quelle hat mehr als 20.000 Benutzer. Teilen Sie sie in mehrere Quellen auf.',
+      'Die Quelle hat mehr als 10.000 Benutzer. Teilen Sie sie in mehrere Quellen auf.',
     tooManyDepartments:
-      'Die Quelle hat mehr als 5.000 Abteilungen. Teilen Sie sie in mehrere Quellen auf.',
+      'Die Quelle hat mehr als 2.500 Abteilungen. Teilen Sie sie in mehrere Quellen auf.',
     CONFIG_INVALID:
       'Die Quelleinstellungen sind unvollständig oder unbrauchbar. Überprüfen Sie sie.',
     UNREACHABLE:

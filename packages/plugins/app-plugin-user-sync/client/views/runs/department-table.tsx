@@ -36,6 +36,7 @@ export function DepartmentTable<T extends TreeItem>({
   isMuted,
   startsFolded,
   revealed,
+  labelsOnPhone,
   renderCells,
 }: {
   readonly items: readonly T[];
@@ -45,7 +46,9 @@ export function DepartmentTable<T extends TreeItem>({
   readonly startsFolded: (node: TreeNode<T>) => boolean;
   /** An item to bring into sight; another object does it again. */
   readonly revealed?: { readonly id: string };
-  /** The other two cells, or nothing when the name has the row to itself. */
+  /** Names the cells on a phone, where the header is hidden; for cells that do not explain themselves. */
+  readonly labelsOnPhone?: boolean;
+  /** The other two cells, null when empty, or nothing when the name has the row to itself. */
   readonly renderCells: (item: T) => readonly [ReactNode, ReactNode] | null;
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
@@ -94,6 +97,7 @@ export function DepartmentTable<T extends TreeItem>({
       return next;
     });
   const more = rows.length - limit;
+  const nested = tree.some(({ children }) => children.length > 0);
   return (
     <div className='space-y-3'>
       <div className='overflow-hidden rounded-lg border'>
@@ -117,7 +121,10 @@ export function DepartmentTable<T extends TreeItem>({
               const muted = isMuted(item);
               const cells = renderCells(item);
               return (
-                <TableRow key={item.id} className='max-md:block max-md:py-1'>
+                <TableRow
+                  key={item.id}
+                  className='not-hover:has-aria-expanded:bg-transparent max-md:block max-md:py-1'
+                >
                   <TableCell
                     colSpan={cells ? undefined : columns.length}
                     className='align-top whitespace-normal max-md:block'
@@ -133,7 +140,7 @@ export function DepartmentTable<T extends TreeItem>({
                         <Button
                           variant='ghost'
                           size='icon-xs'
-                          className='shrink-0 text-muted-foreground'
+                          className='shrink-0 text-muted-foreground max-md:size-7'
                           aria-label={t(
                             open ? 'parent.collapse' : 'parent.expand',
                             { name: item.name },
@@ -143,9 +150,12 @@ export function DepartmentTable<T extends TreeItem>({
                         >
                           {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
                         </Button>
-                      ) : (
-                        <span className='size-6 shrink-0' aria-hidden='true' />
-                      )}
+                      ) : nested ? (
+                        <span
+                          className='size-6 shrink-0 max-md:size-7'
+                          aria-hidden='true'
+                        />
+                      ) : null}
                       <span
                         className={cn(
                           'min-w-0 py-0.5 wrap-anywhere',
@@ -159,9 +169,18 @@ export function DepartmentTable<T extends TreeItem>({
                   {cells?.map((cell, index) => (
                     <TableCell
                       key={columns[index + 1]}
-                      className='align-top whitespace-normal max-md:block max-md:ps-9 max-md:empty:hidden'
+                      className={cn(
+                        'align-top whitespace-normal max-md:block',
+                        nested && 'max-md:ps-10',
+                        cell === null && 'max-md:hidden',
+                      )}
                     >
-                      {cell}
+                      {labelsOnPhone ? (
+                        <span className='mb-1 block text-xs text-muted-foreground md:hidden'>
+                          {columns[index + 1]}
+                        </span>
+                      ) : null}
+                      {cell ?? <span className='text-muted-foreground'>—</span>}
                     </TableCell>
                   ))}
                 </TableRow>

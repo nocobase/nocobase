@@ -72,15 +72,22 @@ const send = (method: string, path: string, json?: unknown) =>
 interface Holds {
   readonly units?: Readonly<Record<string, readonly [string, string?]>>;
   readonly people?: Readonly<Record<string, string | null | undefined>>;
+  /** Names of people, where they are not made from the ID. */
+  readonly names?: Readonly<Record<string, string>>;
   readonly issues?: UserSyncSnapshot['issues'];
 }
 const titled = (id: string) => `${id[0].toUpperCase()}${id.slice(1)}`;
 /** By base DN, so that two sources can read two directories. */
 const holds: Record<string, Holds> = {};
-const answer = ({ units = {}, people = {}, issues = [] }: Holds) => ({
+const answer = ({
+  units = {},
+  people = {},
+  names = {},
+  issues = [],
+}: Holds) => ({
   users: Object.entries(people).map(([id, department]): UserSyncUser => ({
     id,
-    name: titled(id),
+    name: names[id] ?? titled(id),
     username: id,
     email: `${id}@example.com`,
     ...(department === undefined
@@ -978,6 +985,50 @@ describe('writing departments', () => {
     expect(await departmentsOf('ada')).toEqual(['*R&D']);
   });
 
+  it('says who was only half written, and has only the departments left the next time', async () => {
+    holds.AD = {
+      units: { a: ['A'], b: ['B'] },
+      people: { ada: 'a', grace: 'a' },
+    };
+    const source = await addSource('AD');
+    await sync(source);
+    holds.AD = {
+      ...holds.AD,
+      people: { ada: 'b', grace: 'b' },
+      names: { ada: 'Ada Lovelace' },
+    };
+    atCheckpoint('write:departmentsSaved', () => {
+      throw new Error('boom');
+    });
+    expect(await sync(source)).toMatchObject({
+      result: 'partial',
+      counts: { updated: 1, errors: 1 },
+      users: {
+        ada: {
+          result: 'update',
+          changes: [{ field: 'name', from: 'Ada', to: 'Ada Lovelace' }],
+          notes: [{ code: 'MEMBERSHIP_NOT_WRITTEN' }],
+        },
+        grace: {
+          result: 'error',
+          changes: [],
+          notes: [{ code: 'WRITE_FAILED' }],
+        },
+      },
+    });
+    expect(await departmentsOf('ada')).toEqual(['*A']);
+
+    const moved = {
+      result: 'update',
+      changes: [{ field: 'primaryDepartment', from: 'A', to: 'B' }],
+    };
+    expect(await sync(source)).toMatchObject({
+      result: 'success',
+      users: { ada: moved, grace: moved },
+    });
+    expect(await departmentsOf('ada')).toEqual(['*B']);
+  });
+
   it('is ended as interrupted without departments when the process stops before them', async () => {
     holds.AD = { units: { rd: ['R&D'] }, people: { ada: 'rd' } };
     const source = await addSource('AD');
@@ -1195,6 +1246,51 @@ describe('departments of two sources', () => {
       'HQ/Suzhou plant/Production',
     ]);
     expect((await sync(company)).units).toEqual({});
+  });
+
+  it('may take a name over once the source it belonged to is deleted', async () => {
+    const { company, plant } = await pair();
+    await sync(company);
+    const { Production } = await units();
+    await send('DELETE', `/sources/${company.id}`);
+    expect(await sync(plant, renameAll)).toMatchObject({ result: 'success' });
+    expect(await units()).toEqual({
+      'Production (old)': Production,
+      Production: expect.not.stringMatching(Production),
+    });
+  });
+
+  it('give the primary department by who syncs departments, and settle when both do', async () => {
+    const { company, plant } = await pair();
+    await placed(company.id, { enabled: false });
+    holds.AD = { ...holds.AD, names: { roger: 'Roger Company' } };
+    holds.Plant = {
+      units: { x: ['Workshop'] },
+      people: { roger: 'x' },
+      names: { roger: 'Roger Plant' },
+    };
+    await sync(company);
+    await sync(plant);
+    const name = async () =>
+      (await select<{ name: string }>('user', { username: 'roger' }))[0].name;
+    expect(await name()).toBe('Roger Company');
+    expect(await departmentsOf('roger')).toEqual(['*Workshop']);
+
+    // Turned on later, the department of the source that updates the account becomes the primary one.
+    await placed(company.id, {});
+    await sync(company);
+    const settled = ['*Production', 'Workshop'];
+    expect(await departmentsOf('roger')).toEqual(settled);
+    await sync(plant);
+    const before = await directoryRows();
+    for (const source of [company, plant, company, plant])
+      expect(await sync(source)).toMatchObject({
+        result: 'success',
+        users: {},
+        units: {},
+      });
+    expect(await directoryRows()).toEqual(before);
+    expect(await name()).toBe('Roger Company');
   });
 
   it('change hands with the account, but only after a complete read', async () => {

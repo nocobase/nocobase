@@ -19,7 +19,7 @@ pnpm nocobase plugin register user-sync
 
 ## A sync
 
-1. **Read.** The server reads everything from the source in the background and checks it. An incomplete or invalid answer ends the sync.
+1. **Read.** The server reads everything from the source in the background and checks it. An incomplete or invalid answer ends the sync. One sync reads up to 10,000 users and 2,500 departments; split a larger directory into several sources, for example by the part of the directory each one reads.
 2. **Review departments.** Two departments in the same place cannot have the same name. Where an existing one has the name of a department of the source, the administrator gives the existing one another name, or ignores the department of the source this time or always. One that another source syncs cannot be renamed.
 3. **Review users.** A user of the source is matched by its external ID first, then by username and email. When the name matches too, an existing account is linked automatically. Everybody else who matches an account is listed, and is ignored this time unless the administrator links them, creates an account or always ignores them.
 4. **Preview.** Shows the departments as a tree the way they are after the sync, and lists what is created, linked, updated and ignored, with reasons. Nothing is written before the confirmation, and leaving the page cancels the sync.

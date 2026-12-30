@@ -50,9 +50,9 @@ const ptBR: UserSyncServerResource = {
   },
   connection: {
     tooManyUsers:
-      'A origem tem mais de 20.000 usuários. Divida-a em várias origens.',
+      'A origem tem mais de 10.000 usuários. Divida-a em várias origens.',
     tooManyDepartments:
-      'A origem tem mais de 5.000 departamentos. Divida-a em várias origens.',
+      'A origem tem mais de 2.500 departamentos. Divida-a em várias origens.',
     CONFIG_INVALID:
       'As configurações da origem estão incompletas ou não podem ser usadas. Verifique-as.',
     UNREACHABLE:

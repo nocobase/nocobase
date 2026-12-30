@@ -37,8 +37,8 @@ const zhTW: UserSyncServerResource = {
     choiceInvalid: '部分處理方式已無法使用，請重新選擇。',
   },
   connection: {
-    tooManyUsers: '來源的使用者超過 20,000 個，請拆分為多個來源。',
-    tooManyDepartments: '來源的部門超過 5,000 個，請拆分為多個來源。',
+    tooManyUsers: '來源的使用者超過 10,000 個，請拆分為多個來源。',
+    tooManyDepartments: '來源的部門超過 2,500 個，請拆分為多個來源。',
     CONFIG_INVALID: '來源設定不完整或無法使用，請檢查設定。',
     UNREACHABLE: '無法連線至來源，請檢查位址和網路。',
     ACCESS_DENIED: '帳號或金鑰錯誤，或沒有讀取權限。',

@@ -152,6 +152,7 @@ export function DepartmentReviewContent({
           isMuted={({ department }) => !department}
           startsFolded={(node) => node.item.fromSource && !hasReviews(node)}
           revealed={revealed}
+          labelsOnPhone
           renderCells={({ id, department, fromSource }) => {
             if (!fromSource) return null;
             const { fate, follows } = fates.get(id)!;

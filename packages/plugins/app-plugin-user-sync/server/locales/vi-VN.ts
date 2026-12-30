@@ -44,9 +44,9 @@ const viVN: UserSyncServerResource = {
     choiceInvalid: 'Một số lựa chọn không còn khả dụng. Hãy chọn lại.',
   },
   connection: {
-    tooManyUsers: 'Nguồn có hơn 20.000 người dùng. Hãy chia thành nhiều nguồn.',
+    tooManyUsers: 'Nguồn có hơn 10.000 người dùng. Hãy chia thành nhiều nguồn.',
     tooManyDepartments:
-      'Nguồn có hơn 5.000 phòng ban. Hãy chia thành nhiều nguồn.',
+      'Nguồn có hơn 2.500 phòng ban. Hãy chia thành nhiều nguồn.',
     CONFIG_INVALID:
       'Cài đặt nguồn chưa đầy đủ hoặc không dùng được. Hãy kiểm tra lại.',
     UNREACHABLE: 'Không thể kết nối tới nguồn. Hãy kiểm tra địa chỉ và mạng.',

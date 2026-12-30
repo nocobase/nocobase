@@ -45,9 +45,9 @@ const enUS = {
   },
   connection: {
     tooManyUsers:
-      'The source has more than 20,000 users. Split it into several sources.',
+      'The source has more than 10,000 users. Split it into several sources.',
     tooManyDepartments:
-      'The source has more than 5,000 departments. Split it into several sources.',
+      'The source has more than 2,500 departments. Split it into several sources.',
     CONFIG_INVALID:
       'The source settings are incomplete or unusable. Check them.',
     UNREACHABLE: 'Cannot reach the source. Check the address and network.',

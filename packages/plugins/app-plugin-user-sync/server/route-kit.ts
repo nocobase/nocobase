@@ -58,7 +58,7 @@ export function actorOf(context: Context<UserSyncEnv>): Actor {
   return { id, name };
 }
 
-/** Room for a choice about each of the 20,000 users one sync reads at most. */
+/** Room for a choice about each user and department one sync reads at most. */
 export const previewLimit: MiddlewareHandler = bodyLimit({
   maxSize: 8 * 1024 * 1024,
   onError: () => {

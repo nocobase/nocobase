@@ -25,6 +25,7 @@ import {
   type RunView,
   type UserChoice,
 } from '../shared/runs.js';
+import { DEPARTMENT_LIMIT, USER_LIMIT } from './plan/snapshot.js';
 import type { RunItemQuery, RunListQuery } from './sync/queries.js';
 
 const count = z.number().int();
@@ -115,7 +116,7 @@ const departmentChoices = z
         .describe('The new name of the existing department, for `rename`.'),
     }),
   )
-  .max(5_000)
+  .max(DEPARTMENT_LIMIT)
   .describe(
     'Every choice made so far. Departments that are left out are ignored this time.',
   );
@@ -144,7 +145,7 @@ export const PreviewInputSchema: z.ZodType<
           .describe('Only needed when more than one account can be linked.'),
       }),
     )
-    .max(20_000)
+    .max(USER_LIMIT)
     .default([])
     .describe(
       'Every choice made so far. Users that are left out are ignored this time.',

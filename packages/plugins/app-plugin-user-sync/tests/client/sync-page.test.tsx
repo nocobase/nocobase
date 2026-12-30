@@ -310,6 +310,7 @@ describe('Current sync', () => {
     expect(sent('runs/r1/confirm')).toEqual([]);
     await click('Confirm and write');
     await screen.findByRole('heading', { name: 'Sync finished' });
+    expect(screen.queryByText(/none to review/)).toBeNull();
     expect(sent('runs/r1/confirm')).toEqual([{ planVersion: 'p1' }]);
 
     // The history lists the sync that was just done first.

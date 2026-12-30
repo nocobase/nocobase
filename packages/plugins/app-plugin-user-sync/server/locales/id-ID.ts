@@ -47,9 +47,9 @@ const idID: UserSyncServerResource = {
   },
   connection: {
     tooManyUsers:
-      'Sumber memiliki lebih dari 20.000 pengguna. Bagi menjadi beberapa sumber.',
+      'Sumber memiliki lebih dari 10.000 pengguna. Bagi menjadi beberapa sumber.',
     tooManyDepartments:
-      'Sumber memiliki lebih dari 5.000 departemen. Bagi menjadi beberapa sumber.',
+      'Sumber memiliki lebih dari 2.500 departemen. Bagi menjadi beberapa sumber.',
     CONFIG_INVALID:
       'Pengaturan sumber tidak lengkap atau tidak dapat dipakai. Periksa kembali.',
     UNREACHABLE: 'Sumber tidak dapat dijangkau. Periksa alamat dan jaringan.',

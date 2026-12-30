@@ -80,7 +80,13 @@ export function SyncView(): ReactElement {
     if (!refused) headingRef.current?.focus();
   }, [title, refused]);
 
-  const read = !!run && run.phase !== 'reading' && run.phase !== 'readFailed';
+  // A sync that has ended no longer knows how many there were to review.
+  const read =
+    !!run &&
+    run.status !== 'finished' &&
+    !run.invalidReason &&
+    run.phase !== 'reading' &&
+    run.phase !== 'readFailed';
   const steps: readonly StepId[] = [
     'read',
     ...(run?.syncDepartments === false ? [] : (['departments'] as const)),

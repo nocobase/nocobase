@@ -37,8 +37,8 @@ const zhCN: UserSyncServerResource = {
     choiceInvalid: '部分处理方式已不可用，请重新选择。',
   },
   connection: {
-    tooManyUsers: '来源的用户超过 20,000 个，请拆分为多个来源。',
-    tooManyDepartments: '来源的部门超过 5,000 个，请拆分为多个来源。',
+    tooManyUsers: '来源的用户超过 10,000 个，请拆分为多个来源。',
+    tooManyDepartments: '来源的部门超过 2,500 个，请拆分为多个来源。',
     CONFIG_INVALID: '来源设置不完整或无法使用，请检查设置。',
     UNREACHABLE: '无法连接来源，请检查地址和网络。',
     ACCESS_DENIED: '账号或密钥错误，或没有读取权限。',

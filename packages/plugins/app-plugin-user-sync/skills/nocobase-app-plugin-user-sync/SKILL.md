@@ -120,6 +120,7 @@ The complete plugin, with its request, error handling and tests, is `packages/ex
 `read()` returns everything or throws. Read every page before returning, pass `signal` to every request and stop when it is aborted. Never return part of the data as if it were all of it: people missing from it look as if they had left.
 
 - Return `users` only with `includeUsers`, and `departments` only with `includeDepartments`.
+- One sync takes at most 10,000 users and 2,500 departments; more end it with an error that says to split the source. Offer an option that limits what is read when directories can be larger.
 - `id` is the external ID: not empty, unique, at most 320 characters, and never different for the same person or department. Names, emails and account names change, so they are no ID.
 - `parentId` is `null` for a top-level department. Otherwise it is a department of the same snapshot, and departments form no loop.
 - With `includeDepartments`, every user has `departments`, an empty array when they belong to none. Each one is in `departments` of the snapshot, and `primaryDepartmentId` is required and one of them unless the array is empty.
