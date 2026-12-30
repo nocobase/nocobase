@@ -3206,6 +3206,191 @@ test('only visible attachments can be reused across fields and rounds', async ({
   ).toBe(404);
 });
 
+test('nested and related-record attachments stay with the accounts whose step shows them', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('customerFiles', (table) => {
+    table.string('id').primary().notNull();
+    for (const name of ['disk', 'key', 'filename', 'ext', 'mimeType'])
+      table.string(name).notNull();
+    table.bigInt('size').notNull();
+    table.datetimeTz('createdAt').notNull();
+    table.datetimeTz('updatedAt').notNull();
+  });
+  await db.builder.createCollection('fileCustomers', (table) => {
+    table.string('id').primary().notNull();
+    table.string('name').notNull();
+    table.string('contractId');
+    table
+      .belongsTo('contract', 'customerFiles')
+      .targetKey('id')
+      .foreignKey('contractId')
+      .constraints(false);
+  });
+  const { collections } = app.container.resolve(authorizationToken).database;
+  collections.add({ name: 'customerFiles', title: 'Customer files' });
+  collections.add({ name: 'fileCustomers', title: 'Customers' });
+  const fileRows = (name: string) => ({
+    name,
+    type: 'hasMany',
+    fields: [
+      { name: 'note', type: 'string' },
+      { name: 'files', type: 'hasMany', target: 'files' },
+    ],
+  });
+  const {
+    staff,
+    lead,
+    outsider: finance,
+    auditor,
+    stamp,
+  } = await setUp(
+    app,
+    testApp,
+    {
+      'approval.json': { name: 'Purchase' },
+      'model.json': {
+        fields: [
+          { name: 'reason', type: 'string' },
+          fileRows('quotes'),
+          {
+            name: 'customer',
+            type: 'belongsTo',
+            target: 'fileCustomers',
+            targetKey: 'id',
+            snapshot: [
+              { name: 'name', type: 'string' },
+              { name: 'contract', type: 'belongsTo', target: 'files' },
+            ],
+          },
+          fileRows('checks'),
+        ],
+      },
+      // The lead sees neither applicant file, finance sees both, and the applicant never sees the lead's checks.
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', lead: 'read', finance: 'read' },
+          quotes: { start: 'edit', finance: 'read' },
+          customer: { start: 'edit', finance: 'read' },
+          checks: { lead: 'edit', finance: 'read' },
+        },
+      },
+      'flow.json': {
+        ...leaveFlow,
+        nodes: [
+          ...leaveFlow.nodes,
+          {
+            key: 'finance',
+            type: 'approve',
+            name: 'Finance',
+            assignee: { type: 'role', params: { roles: ['outsiders'] } },
+          },
+        ],
+      },
+    },
+    {
+      staff: [
+        {
+          resource: { type: 'database.collection', id: 'fileCustomers' },
+          actions: [
+            {
+              action: 'read',
+              policy: {
+                type: 'database',
+                fields: ['id', 'name'],
+                recordAccess: ['allRecords'],
+                relations: { contract: { fields: '*' } },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  );
+  const quote = await data(await upload(staff.session), 201);
+  const stored = await db
+    .repository<AttachmentRow>(COLLECTIONS.attachments)
+    .findOne({ filter: { id: quote.fileId } });
+  const now = new Date();
+  await app.container
+    .resolve(driveManagerToken)
+    .use(stored!.disk)
+    .put('contract.txt', 'signed contract');
+  await db.repository('customerFiles').createOne({
+    values: {
+      id: 'contract',
+      disk: stored!.disk,
+      key: 'contract.txt',
+      filename: 'contract.txt',
+      ext: 'txt',
+      mimeType: 'text/plain',
+      size: 15,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await db.repository('fileCustomers').createOne({
+    values: { id: 'acme', name: 'Acme', contractId: 'contract' },
+  });
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: {
+          reason: 'Order',
+          quotes: [{ note: 'Quote', files: [quote] }],
+          customer: 'acme',
+        },
+      }),
+    ),
+    201,
+  );
+  const contract = started.values.customer.contract;
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const download = (session: Session, file: { fileId: string }) =>
+    get(session, path + '/files/' + file.fileId);
+  for (const { session } of [staff, auditor]) {
+    expect(await (await download(session, quote)).text()).toBe('quoted price');
+    expect(await (await download(session, contract)).text()).toBe(
+      'signed contract',
+    );
+  }
+
+  const view = await data(await get(lead.session, path));
+  const approve = (file: unknown) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { checks: [{ note: 'Checked', files: [file] }] },
+      }),
+    );
+  for (const hidden of [quote, contract]) {
+    expect((await download(lead.session, hidden)).status).toBe(404);
+    const refused = await approve(hidden);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { reason: 'INVALID_ARGUMENT' },
+    });
+  }
+  const check = await data(await upload(lead.session, query), 201);
+  await data(await approve(check));
+
+  for (const file of [quote, contract, check])
+    expect((await download(finance.session, file)).status).toBe(200);
+  expect((await upload(finance.session, query)).status).toBe(403);
+  expect((await download(staff.session, check)).status).toBe(404);
+  for (const hidden of [quote, contract])
+    expect((await download(lead.session, hidden)).status).toBe(404);
+});
+
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
   app,
   testApp,

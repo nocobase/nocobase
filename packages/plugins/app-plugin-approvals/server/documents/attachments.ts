@@ -306,8 +306,11 @@ export async function bindAttachments(
     const row = await files.findOne({ filter: { id } });
     if (!row) return invalid();
     if (String(row.documentId) === documentId) {
-      visible ??= await visibleIds();
-      if (!visible.has(row.id)) return invalid();
+      // Server-authored patches may move a file the document's applicant cannot see.
+      if (!trusted) {
+        visible ??= await visibleIds();
+        if (!visible.has(row.id)) return invalid();
+      }
     } else {
       if (trusted && row.documentId !== null) {
         const now = new Date();
