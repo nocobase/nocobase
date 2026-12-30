@@ -1,3 +1,7 @@
+import {
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -8,6 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import file from '../client/index.js';
@@ -179,6 +184,24 @@ function renderPage(
     route,
     fetch,
   });
+}
+
+/** The trail the page declares, as an application's header renders it. */
+function HeaderTrail(): ReactElement {
+  const levels = usePageBreadcrumbLevels() ?? [];
+  return (
+    <nav aria-label='Breadcrumb'>
+      {levels.map(({ label, to }) =>
+        to ? (
+          <Link key={label} to={to}>
+            {label}
+          </Link>
+        ) : (
+          <span key={label}>{label}</span>
+        ),
+      )}
+    </nav>
+  );
 }
 
 describe('formatting', () => {
@@ -516,12 +539,23 @@ describe('file storage page', () => {
     expect(await screen.findByRole('link', { name: 'local' })).toBeTruthy();
   });
 
-  it('loads a disk opened directly without showing the list header first, and offers a way back', async () => {
+  it('loads a disk opened directly without showing the list header first, and leads back through the breadcrumb alone', async () => {
     let answer: (value: Response) => void = () => {};
     const api = server({
       storage: () => new Promise<Response>((resolve) => (answer = resolve)),
     });
-    await renderPage('/?disk=archive', api.fetch);
+    await renderWithApp(
+      <PageBreadcrumbProvider>
+        <HeaderTrail />
+        <FileStoragePage />
+      </PageBreadcrumbProvider>,
+      {
+        plugins: [file()],
+        namespace: NAMESPACE,
+        route: '/?disk=archive',
+        fetch: api.fetch,
+      },
+    );
     expect(screen.queryByRole('heading', { name: 'File storage' })).toBeNull();
     await waitFor(() => expect(api.reads).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'File storage' })).toBeNull();
@@ -533,7 +567,10 @@ describe('file storage page', () => {
     const urls = screen.getByText('Download links').closest('div')!;
     expect(within(urls).getByText('Configuration')).toBeTruthy();
     expect(screen.getByText('files.example.com')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    expect(
+      screen.queryByRole('link', { name: 'Back to file storage' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'File storage' }),
     ).toBeTruthy();

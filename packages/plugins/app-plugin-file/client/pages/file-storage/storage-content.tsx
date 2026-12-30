@@ -669,7 +669,7 @@ function UsageList({
   );
 }
 
-/** A way back from a disk's details to the list of disks: a link, drawn as a quiet button. */
+/** The way back to the list from a disk that is not configured; a disk's details leave it to the header's breadcrumb. */
 function BackToList({ t }: { readonly t: Translate }): ReactElement {
   return (
     <Link
@@ -735,49 +735,42 @@ function DiskDetail({
   const diskCheck = useDiskCheck(disk, check, t);
   return (
     <div className='space-y-6'>
-      <div className='space-y-2'>
-        <BackToList t={t} />
-        <PageHeader
-          title={
-            <span className='flex flex-wrap items-center gap-2 wrap-anywhere'>
-              {disk.name}
-              <span className='flex flex-wrap items-center gap-2 tracking-normal'>
-                {disk.isDefault && <DefaultBadge t={t} />}
-                <DiskStatusBadge
-                  disk={disk}
-                  running={diskCheck.running}
+      <PageHeader
+        title={
+          <span className='flex flex-wrap items-center gap-2 wrap-anywhere'>
+            {disk.name}
+            <span className='flex flex-wrap items-center gap-2 tracking-normal'>
+              {disk.isDefault && <DefaultBadge t={t} />}
+              <DiskStatusBadge disk={disk} running={diskCheck.running} t={t} />
+            </span>
+          </span>
+        }
+        description={`${t(`storage.drivers.${disk.driver}`)} · ${
+          disk.isDefault
+            ? t('storage.defaultSubtitle')
+            : t('storage.notDefaultSubtitle')
+        }`}
+        actions={
+          view.canCheck || onReload ? (
+            <>
+              {view.canCheck && (
+                <CheckButton
+                  label={t('storage.check.run')}
+                  busy={diskCheck.running}
+                  onCheck={diskCheck.run}
+                />
+              )}
+              {onReload && (
+                <FileStorageRefreshButton
+                  onReload={onReload}
+                  reloading={reloading}
                   t={t}
                 />
-              </span>
-            </span>
-          }
-          description={`${t(`storage.drivers.${disk.driver}`)} · ${
-            disk.isDefault
-              ? t('storage.defaultSubtitle')
-              : t('storage.notDefaultSubtitle')
-          }`}
-          actions={
-            view.canCheck || onReload ? (
-              <>
-                {view.canCheck && (
-                  <CheckButton
-                    label={t('storage.check.run')}
-                    busy={diskCheck.running}
-                    onCheck={diskCheck.run}
-                  />
-                )}
-                {onReload && (
-                  <FileStorageRefreshButton
-                    onReload={onReload}
-                    reloading={reloading}
-                    t={t}
-                  />
-                )}
-              </>
-            ) : undefined
-          }
-        />
-      </div>
+              )}
+            </>
+          ) : undefined
+        }
+      />
       <RefreshError error={reloadError} t={t} />
       <DiskConfiguration disk={disk} t={t} locale={locale} />
       <CheckPanel disk={disk} state={diskCheck} t={t} locale={locale} />

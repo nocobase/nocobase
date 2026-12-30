@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import {
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
+import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { act } from 'react';
+import { act, type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import scheduler from '../client/index.js';
@@ -140,18 +145,41 @@ function api(canManage: boolean, handle?: (call: ApiCall) => unknown) {
   return { calls, fetch: answerApi(calls) };
 }
 
+/** The trail the page declares, as an application's header renders it. */
+function HeaderTrail(): ReactElement {
+  const levels = usePageBreadcrumbLevels() ?? [];
+  return (
+    <nav aria-label='Breadcrumb'>
+      {levels.map(({ label, to }) =>
+        to ? (
+          <Link key={label} to={to}>
+            {label}
+          </Link>
+        ) : (
+          <span key={label}>{label}</span>
+        ),
+      )}
+    </nav>
+  );
+}
+
+function trail(): HTMLElement {
+  return document.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"]')!;
+}
+
 async function renderPage(
   route: string,
   canManage: boolean,
   handle?: (call: ApiCall) => unknown,
 ) {
   const { calls, fetch } = api(canManage, handle);
-  const rendered = await renderWithApp(<SchedulesPage />, {
-    plugins: [scheduler()],
-    namespace: NAMESPACE,
-    route,
-    fetch,
-  });
+  const rendered = await renderWithApp(
+    <PageBreadcrumbProvider>
+      <HeaderTrail />
+      <SchedulesPage />
+    </PageBreadcrumbProvider>,
+    { plugins: [scheduler()], namespace: NAMESPACE, route, fetch },
+  );
   unmount = rendered.unmount;
   return { ...rendered, calls };
 }
@@ -341,7 +369,9 @@ describe('Schedules page', () => {
     await waitFor(() => hasText('Next 3 planned runs'));
     expect(hasText('Read-only (cannot be paused or run manually)')).toBe(true);
     expect(hasText('Skip this run')).toBe(true);
-    expect(control('Back to tasks')).toBeDefined();
+    // The header's breadcrumb names the task and is the only way back to the list.
+    expect(control('Back to tasks')).toBeUndefined();
+    expect(trail().textContent).toBe('SchedulesTask a');
     expect(control('Run now')).toBeUndefined();
     expect(document.querySelector('[role="switch"]')).toBeNull();
     // It never ran, so there is nothing to filter either.
@@ -354,6 +384,22 @@ describe('Schedules page', () => {
         ([call]) => call.path === 'scheduler/schedules/a/occurrences',
       ),
     ).toBe(true);
+    await click(trail().querySelector('a')!);
+    await waitFor(() => titles().includes('Task b') || undefined);
+    expect(trail().textContent).toBe('');
+  });
+
+  it('offers a way back from a task that could not be loaded', async () => {
+    await renderPage('/?schedule=gone', true, (call) =>
+      call.path === 'scheduler/schedules/gone'
+        ? Response.json(
+            { error: { code: 404, status: 'NOT_FOUND', message: 'Gone' } },
+            { status: 404 },
+          )
+        : undefined,
+    );
+    await click(await waitFor(() => control('Back to tasks')));
+    await waitFor(() => titles().includes('Task a') || undefined);
   });
 
   it('saves the retention with the revision it read', async () => {
