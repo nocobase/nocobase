@@ -20,7 +20,12 @@ export function managedLinkingPlugin(
         ? read(context.params, 'id')
         : context.path === '/link-social' || context.path === '/sign-in/social'
           ? read(context.body, 'provider')
-          : undefined;
+          : context.path === '/oauth2/callback/:providerId'
+            ? read(context.params, 'providerId')
+            : context.path === '/sign-in/oauth2' ||
+                context.path === '/oauth2/link'
+              ? read(context.body, 'providerId')
+              : undefined;
     return typeof id === 'string' && providerIds.has(id) ? id : undefined;
   };
   return {
@@ -47,7 +52,10 @@ export function managedLinkingPlugin(
             };
             // Without this, a provider that does not vouch for the email address could not be linked at all. Signing
             // in directly, with an id token, links nothing.
-            if (context.path !== '/sign-in/social')
+            if (
+              context.path !== '/sign-in/social' &&
+              context.path !== '/sign-in/oauth2'
+            )
               auth.trustedProviders = [...auth.trustedProviders, id];
           }),
         },

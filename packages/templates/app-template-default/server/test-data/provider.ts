@@ -5,7 +5,7 @@ import {
   writeFileSync,
   renameSync,
 } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { Application } from '@nocobase/app-server/application';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -108,6 +108,12 @@ export default class TestDataProvider extends ServiceProvider<Application> {
       if (mode === 'quality') {
         const { quality } = await import('./quality/index.js');
         await quality(data, password, this.app);
+        const schedule = await tx<{ id: string; key: string }>(
+          'schedule_definitions',
+        )
+          .where('key', '@nocobase/app-plugin-agents:ArchivedConversationPurge')
+          .first('id');
+        if (schedule) data.values.scheduleId = schedule.id;
       } else {
         const { performanceData } = await import('./perf/index.js');
         performanceData(data);
@@ -123,8 +129,26 @@ export default class TestDataProvider extends ServiceProvider<Application> {
       });
       renameSync(temp, join(directory, name));
     };
+    for (const [key, bytes] of data.files) {
+      const file = this.app.paths.storage(key);
+      const dir = dirname(file);
+      let parent = this.app.paths.storage();
+      for (const part of dirname(key).split('/')) {
+        parent = join(parent, part);
+        mkdirSync(parent, { recursive: true });
+        if (realpathSync(parent) !== parent)
+          throw new Error('Test files require local storage');
+      }
+      const temp = join(dir, crypto.randomUUID());
+      writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });
+      renameSync(temp, file);
+    }
     if (mode === 'perf')
-      publish('params.json', { params: data.values, missing: data.missing });
+      publish('params.json', {
+        params: data.values,
+        paths: data.paths,
+        missing: data.missing,
+      });
     publish('manifest.json', data.manifest());
     this.app.container
       .resolve(loggingToken)

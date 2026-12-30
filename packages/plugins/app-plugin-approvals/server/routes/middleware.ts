@@ -69,31 +69,64 @@ export const OPERATION_ALTERNATIVES: Readonly<
 };
 
 const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
+  approvalFlowsListFunctions: {
+    command: 'approvals functions list',
+    examples: ['approvals functions list'],
+    columns: ['name', 'title', 'readOnly'],
+  },
+  approvalFlowsListRoles: {
+    command: 'approvals roles list',
+    examples: ['approvals roles list'],
+    columns: ['key', 'title'],
+  },
+  approvalFlowsListTasks: {
+    command: 'approvals tasks list',
+    examples: ['approvals tasks list --box pending'],
+    columns: ['task.id', 'document.title', 'task.nodeName', 'task.status'],
+  },
   approvalFlowsListFlows: {
     command: 'approvals list',
+    examples: ['approvals list'],
     columns: ['key', 'name', 'category'],
   },
   approvalFlowsEnableVersion: {
     command: 'approvals versions enable',
+    examples: ['approvals versions enable expense 1 --revision 1'],
     confirm: 'Use this approval version?',
   },
   approvalFlowsPatchSettings: {
     command: 'approvals settings update',
+    examples: [
+      'approvals settings update expense --revision 1 --enabled=false',
+    ],
     confirm: 'Update approval settings?',
   },
-  approvalFlowsGetFlow: { command: 'approvals get' },
+  approvalFlowsGetFlow: {
+    command: 'approvals get',
+    examples: ['approvals get expense'],
+  },
   approvalFlowsDeleteFlow: {
     command: 'approvals delete',
     confirm: 'Delete this approval?',
   },
   approvalFlowsListVersions: {
     command: 'approvals versions list',
+    examples: ['approvals versions list expense'],
     columns: ['no', 'source', 'state', 'current', 'createdAt'],
   },
-  approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsGetVersion: {
+    command: 'approvals versions get',
+    examples: [
+      'approvals versions get expense 1 --names-only',
+      'approvals versions get expense 1 --paths flow.json,model.json',
+    ],
+  },
   approvalFlowsCopyVersion: { command: 'approvals versions copy' },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',
+    examples: [
+      'approvals versions env set expense 1 --file people.json --names-only',
+    ],
     bodyFile: 'file',
   },
   approvalFlowsDeleteVersion: {
@@ -106,9 +139,13 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListDocuments: {
     command: 'approvals documents list',
+    examples: ['approvals documents list'],
     columns: ['id', 'title', 'status', 'currentNodeName'],
   },
-  approvalFlowsGetDocument: { command: 'approvals documents get' },
+  approvalFlowsGetDocument: {
+    command: 'approvals documents get',
+    examples: ['approvals documents get 42'],
+  },
   approvalFlowsListDocumentEvents: {
     command: 'approvals documents events list',
     columns: ['id', 'action', 'nodeName', 'at'],
@@ -119,6 +156,7 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListPeople: {
     command: 'approvals people list',
+    examples: ['approvals people list --q alex'],
     columns: ['id', 'nickname', 'username', 'email'],
   },
 };
@@ -146,7 +184,7 @@ export function communityRouteMetadata(operationId: string): {
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
       'x-cli': {
-        hidden: true,
+        ...(COMMANDS[operationId] ?? { hidden: true }),
         identities: ['person'],
       },
     };

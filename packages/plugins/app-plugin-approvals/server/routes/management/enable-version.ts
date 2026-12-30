@@ -46,7 +46,7 @@ const approvalFlowsEnableVersion: AppApiRouteContribution<AppPluginApplication> 
         ...operation('approvalFlowsEnableVersion'),
         summary: 'Enable an approval version',
         description:
-          'Validate the reviewed version, make it current and optionally enable submissions in one transaction. Requires flows/publish and flows/view.',
+          'Validate the reviewed version, make it current and optionally enable submissions in one transaction. Requires approvalFlows.flows/publish and approvalFlows.flows/view.',
         responses: {
           200: dataResponse(VersionSchema),
           ...apiErrorResponses,

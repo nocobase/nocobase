@@ -143,22 +143,31 @@ export async function designerOptions(
   ctx: ManagementContext,
   includeCollections = false,
   authorization?: AuthorizationContext,
+  includeNotices = true,
 ): Promise<ApprovalDesignerOptions> {
-  const noticeExtensions = ctx.options.noticeExtensions?.() ?? [];
+  const noticeExtensions = includeNotices
+    ? (ctx.options.noticeExtensions?.() ?? [])
+    : undefined;
   const [roles, collections, noticeTemplates] = await Promise.all([
     rolesWithMembers(ctx),
     includeCollections
       ? listImportCollections(ctx.options.database, authorization)
       : undefined,
-    applicationTemplates(ctx.db(), availableEvents(noticeExtensions)),
+    noticeExtensions
+      ? applicationTemplates(ctx.db(), availableEvents(noticeExtensions))
+      : undefined,
   ]);
   return {
     roles,
-    noticeDocumentUrl: ctx.options.noticeDocumentUrl?.(),
-    noticeTemplates,
     actionExtensions: ctx.options.actions?.options() ?? [],
-    noticeExtensions,
-    noticeChannelDisplays: ctx.options.noticeChannelDisplays?.(),
+    ...(includeNotices
+      ? {
+          noticeDocumentUrl: ctx.options.noticeDocumentUrl?.(),
+          noticeTemplates,
+          noticeExtensions,
+          noticeChannelDisplays: ctx.options.noticeChannelDisplays?.(),
+        }
+      : {}),
     ...(collections
       ? {
           collections: collections.filter(

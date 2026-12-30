@@ -56,6 +56,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Чтобы пользоваться этой почтовой учётной записью, подключите её заново.',
     syncRunNotFound: 'Запись о синхронизации почты не найдена.',
+    forwardAttachmentUnavailable:
+      'Не удалось скачать вложение. Проверьте исходное письмо и повторите попытку.',
+    attachmentsTooLarge: 'Общий размер вложений не должен превышать 25 МБ.',
     messageNotFound: 'Письмо не найдено.',
     authorizationStateRequired:
       'Не передан параметр состояния авторизации почты.',

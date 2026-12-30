@@ -120,6 +120,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       AGENT_MANAGED: '這個 Agent 不支援此操作。',
       CHAT_AGENT_UNAVAILABLE: '這個 Chat Agent 無法使用。',
       EFFORT_UNSUPPORTED: '這個 Agent 不支援所選的推理強度，請選擇其他選項。',
+      MODEL_KEY_REQUIRED:
+        '更換服務提供者、通訊協定、主機或連接埠後，請重新輸入 API 金鑰。',
       MODEL_UNAVAILABLE: '這個模型無法使用。',
       NO_CHAT_AGENT: '沒有您可以使用的 Chat Agent。',
       SERVICE_UNAVAILABLE: '這個模型服務不存在或已停用。',

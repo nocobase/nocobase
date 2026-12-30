@@ -118,13 +118,16 @@ function Editor({
   const [extensions, setExtensions] = useState<Record<string, unknown>>(() => ({
     ...member.extensions,
   }));
-  const [extensionsDirty, setExtensionsDirty] = useState(false);
+  /** The keys of the sections whose value was changed. */
+  const [changedSections, setChangedSections] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [error, setError] = useState<DepartmentError>();
   const [failedJobTitle, setFailedJobTitle] = useState<string>();
   const [pending, setPending] = useState(false);
   const keyRef = useRef(0);
   const dirty =
-    extensionsDirty ||
+    changedSections.size > 0 ||
     JSON.stringify(rows.map(({ key: _key, ...row }) => row)) !==
       JSON.stringify(initialRows.map(({ key: _key, ...row }) => row));
   const guard = useDiscardGuard(dirty, pending);
@@ -376,7 +379,12 @@ function Editor({
             readOnly={readOnly}
             onChange={(value) => {
               setExtensions((current) => ({ ...current, [key]: value }));
-              setExtensionsDirty(true);
+              setChangedSections((current) => new Set(current).add(key));
+            }}
+            allowLeave={() => {
+              // The section settled the departments and its own value, not what another section holds.
+              if ([...changedSections].every((changed) => changed === key))
+                guard.allowLeave();
             }}
           />
         ))}

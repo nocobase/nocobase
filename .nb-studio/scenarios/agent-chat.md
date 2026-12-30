@@ -128,7 +128,7 @@ function: Agent conversations
   {
     "key": "agent-chat.usage",
     "title": "A user checks usage for a resumed agent conversation",
-    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",
+    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices. Each resumed Codex reply counts only its own requests, and the AI usage report and CSV and JSON exports agree with the sum of the replies.",
     "permission": true,
     "requires": ["runner"]
   },

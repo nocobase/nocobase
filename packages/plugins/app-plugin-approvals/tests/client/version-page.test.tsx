@@ -132,6 +132,15 @@ function detail(
       failed: 0,
       incomplete: false,
     },
+    filePaths: [
+      'approval.json',
+      'flow.json',
+      'locales/en-US.json',
+      'locales/ja-JP.json',
+      'model.json',
+      'notifications.json',
+      'permissions.json',
+    ],
     files: {
       'approval.json': JSON.stringify({
         name: 'Business trip',

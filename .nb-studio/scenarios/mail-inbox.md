@@ -88,6 +88,13 @@ function: Mailbox and message management
     "permission": true
   },
   {
+    "key": "mail-inbox.empty-last-page",
+    "title": "A user clears every message on the last page of a mailbox list",
+    "expected": "Mailboxes and Team mailboxes return to the last page that still has mail with the same folder, search and filters, and the footer shows the remaining total; the empty message appears only when nothing is left.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-inbox.quick-actions",
     "title": "A user stars, marks, archives or deletes a conversation from its list row",
     "expected": "The conversation shows the change without being opened, the row's actions stay disabled until the change finishes, and deleting from Trash asks for confirmation first.",

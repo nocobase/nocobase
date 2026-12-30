@@ -5,6 +5,12 @@ function: Personal and system API keys
 ```json
 [
   {
+    "key": "api-keys.account-management",
+    "title": "A key holder checks which account details an API key can read",
+    "expected": "The key identifies its owner through get-session. Listing sessions and changing the profile are denied even with Same as me.",
+    "permission": true
+  },
+  {
     "key": "api-keys.list",
     "title": "A user reviews their personal keys",
     "expected": "The personal key list shows keys belonging to the signed-in user.",

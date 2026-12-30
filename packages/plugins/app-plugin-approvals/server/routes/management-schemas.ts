@@ -91,7 +91,7 @@ export const VersionEditorQuery: z.ZodType<{
   .object({
     namesOnly: z.enum(['true', 'false']).optional().meta({
       description:
-        "`true`: leave out every file's content; `fileList` still names each file.",
+        "`true`: leave out every file's content; the full list of paths is still returned.",
     }),
     paths: z
       .string()
@@ -119,7 +119,14 @@ export const PageQuery: z.ZodType<{ page: number; pageSize: number }> =
     pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
   });
 
-export const DiffQuery: z.ZodType<{ against?: number | undefined }> = z.object({
+export const DiffQuery: z.ZodType<{
+  against?: number | undefined;
+  summaryOnly?: 'true' | 'false' | undefined;
+}> = z.object({
+  summaryOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe('Omit before and after file contents.'),
   against: z.coerce.number().int().positive().optional().meta({
     description:
       'A version number; the version’s parent when left out. The diff reads from the older side to the newer one.',
@@ -288,6 +295,15 @@ export const EnableBody: z.ZodType<{
     description:
       'Enable submissions when selecting the version. False preserves the existing flow setting. Defaults to true.',
   }),
+});
+
+export const PatchEnvQuery: z.ZodType<{
+  namesOnly?: 'true' | 'false' | undefined;
+}> = z.object({
+  namesOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe('Omit file contents from the saved version.'),
 });
 
 export const PatchEnvBody: z.ZodType<
@@ -478,6 +494,11 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
   .object({
     ...versionFields,
     inFlight: z.number().int(),
+    filePaths: z
+      .array(z.string())
+      .describe(
+        'All file paths in sorted order, regardless of namesOnly or paths.',
+      ),
     files: z.record(z.string(), z.string()),
     env: EnvViewSchema,
     latestTest: TestSummarySchema,
@@ -825,8 +846,15 @@ export const FlowListItemSchema: z.ZodType<ApprovalFlowListItem> =
     .meta({ ref: 'ApprovalFlowsListItem' });
 
 export const DesignerOptionsQuery: z.ZodType<{
+  includeNotices?: 'true' | 'false' | undefined;
   includeCollections?: 'true' | 'false' | undefined;
 }> = z.object({
+  includeNotices: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe(
+      'Include notification templates, extensions, channel displays and the document URL by default.',
+    ),
   includeCollections: z.enum(['true', 'false']).optional().meta({
     description: 'Include business collections for the field import picker.',
   }),

@@ -223,7 +223,8 @@ const messages = Array.from({ length: 25 }, (_, index) => ({
   kind: null,
   category: null,
   readAt: null as string | null,
-  createdAt: '2026-10-01T08:00:00.000Z',
+  // Newest first, as the server lists them.
+  createdAt: new Date(Date.UTC(2026, 9, 1, 8, -index)).toISOString(),
   updatedAt: '2026-10-01T08:00:00.000Z',
 }));
 
@@ -284,11 +285,8 @@ base.describe('views of the running application', () => {
       await expect(page).toHaveURL(/view=unread$/);
       const list = page.locator('[data-inbox-item]');
       const row = list.filter({ hasText: 'Message 20' });
-      // Leave room below the viewport for the list to shrink by one row.
       await row.evaluate((element) => element.scrollIntoView({ block: 'end' }));
-      // The opened row leaves Unread. Measure its predecessor, which stays in place.
-      const anchor = list.filter({ hasText: 'Message 19' });
-      const place = (await anchor.boundingBox())!.y;
+      const place = (await row.boundingBox())!.y;
       const marked = page.waitForResponse(
         '**/api/notificationInApp/messages/message-20/markRead',
       );
@@ -298,9 +296,10 @@ base.describe('views of the running application', () => {
 
       await page.evaluate(() => history.back());
       await expect(page).toHaveURL(/\/inbox\?view=unread$/);
-      await expect(row).toHaveCount(0);
-      await expect(anchor).toBeVisible();
-      expect(Math.abs((await anchor.boundingBox())!.y - place)).toBeLessThan(2);
+      // The opened row stays in Unread, read, where it was.
+      await expect(row).toBeVisible();
+      await expect(row.getByText('Unread', { exact: true })).toHaveCount(0);
+      expect(Math.abs((await row.boundingBox())!.y - place)).toBeLessThan(2);
       // The detail left no second list behind: filtering replaced the entry, so Back leaves the inbox.
       await page.evaluate(() => history.back());
       await expect(page).toHaveURL(/\/chat$/);

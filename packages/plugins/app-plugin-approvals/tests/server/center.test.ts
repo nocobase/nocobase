@@ -1905,9 +1905,7 @@ test('every approval center route is declared in the API document', async ({
       ?.post,
   ).toMatchObject({ operationId: 'approvalFlowsEnableVersion' });
   for (const name of [
-    'ListRoles',
     'ListNoticeTemplates',
-    'ListFunctions',
     'ListFields',
     'GetSettings',
     'ListInitiators',
@@ -1922,7 +1920,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(16);
+  expect(commands).toHaveLength(19);
   expect(
     commands
       .filter(({ confirm }) => confirm)
@@ -1948,10 +1946,13 @@ test('every approval center route is declared in the API document', async ({
       "approvals:documents:get": "approvalFlows.documents/view",
       "approvals:documents:list": "approvalFlows.documents/view",
       "approvals:documents:terminate": "approvalFlows.documents/manage",
+      "approvals:functions:list": "approvalFlows.flows/view",
       "approvals:get": "approvalFlows.flows/view",
       "approvals:list": "approvalFlows.flows/view",
       "approvals:people:list": undefined,
+      "approvals:roles:list": "approvalFlows.flows/view",
       "approvals:settings:update": "approvalFlows.flows/publish",
+      "approvals:tasks:list": undefined,
       "approvals:versions:copy": "approvalFlows.flows/view",
       "approvals:versions:delete": "approvalFlows.flows/delete",
       "approvals:versions:enable": "approvalFlows.flows/publish",

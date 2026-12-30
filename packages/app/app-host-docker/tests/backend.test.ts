@@ -16,6 +16,7 @@ import {
   type AppHost,
   type HostScope,
 } from '@nocobase/app-host';
+import { createLogger, type Logger } from '@nocobase/logging';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDockerBackend } from '../src/backend.js';
@@ -56,6 +57,7 @@ function scope(
 async function startHost(
   options: {
     readonly settings?: Partial<DockerSettings>;
+    readonly logger?: Logger;
     readonly dir?: string;
     readonly start?: boolean;
   } = {},
@@ -77,6 +79,7 @@ async function startHost(
     operations: new FileOperationLog(path.join(dir, 'control')),
     backends: [
       createDockerBackend({
+        logger: options.logger,
         createApi: () => docker,
         endpoint: 'unix:///test/docker.sock',
         settings: { namePrefix: 't-', ...options.settings },
@@ -297,6 +300,54 @@ describe('the Docker backend', () => {
     expect(env).not.toContain('APP_SERVER_PORT=1');
     expect(JSON.stringify(logs)).not.toContain('s3cret');
   });
+
+  it.each(['HTTP', 'WebSocket'])(
+    'logs failed %s connections without exposing the container endpoint',
+    async (transport) => {
+      const logs: string[] = [];
+      const logger = createLogger(
+        {},
+        {
+          write(line: string) {
+            logs.push(line);
+          },
+        },
+      );
+      const { host, url } = await startHost({ logger });
+      await host.management.applyDeployment(
+        specFor('shop', v1, { scope: scope() }),
+      );
+      const [container] = appContainers('shop');
+      const port = container.port;
+      await docker.stopContainer(container.id);
+      const upgrade = transport === 'WebSocket';
+      const response = await new Promise<http.IncomingMessage>(
+        (resolve, reject) => {
+          http
+            .get(
+              url + '/shop/ws',
+              {
+                headers: upgrade
+                  ? { connection: 'Upgrade', upgrade: 'websocket' }
+                  : {},
+              },
+              resolve,
+            )
+            .on('error', reject);
+        },
+      );
+      expect(response.statusCode).toBe(502);
+      let text = '';
+      for await (const chunk of response) text += String(chunk);
+      if (upgrade) expect(text).toBe('');
+      else
+        expect(JSON.parse(text)).toEqual({
+          error: "The App's container did not answer.",
+          code: 'APP_UNREACHABLE',
+        });
+      expect(logs.join('')).toContain(`ECONNREFUSED 127.0.0.1:${port}`);
+    },
+  );
 
   it('switches start-first without a failed request, and keeps the running version when the new one is unhealthy', async () => {
     const { host, url } = await startHost();

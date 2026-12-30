@@ -312,6 +312,7 @@ export class DockerBackend implements ServiceBackend {
       const endpoint = await this.endpointOf(scope, config, container);
       await this.reachable(endpoint, definition, config, containerId);
       return new DockerAppHandle({
+        logger: this.options.logger,
         definition,
         version: ++this.versions,
         containerId,

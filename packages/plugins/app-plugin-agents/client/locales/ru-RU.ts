@@ -128,6 +128,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Этот Chat Agent недоступен.',
       EFFORT_UNSUPPORTED:
         'Агент не поддерживает выбранный уровень рассуждений. Выберите другой.',
+      MODEL_KEY_REQUIRED:
+        'После смены провайдера, протокола, хоста или порта введите ключ API заново.',
       MODEL_UNAVAILABLE: 'Эта модель недоступна.',
       NO_CHAT_AGENT: 'Нет доступных вам Chat Agent.',
       SERVICE_UNAVAILABLE: 'Сервис моделей не найден или отключён.',
