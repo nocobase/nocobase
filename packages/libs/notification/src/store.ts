@@ -127,6 +127,17 @@ export interface NotificationDeliveryFilter {
   readonly to?: string;
 }
 
+/** What the list of dispatches is narrowed by. */
+export interface NotificationDispatchFilter extends Pick<
+  NotificationDeliveryFilter,
+  'kind' | 'from' | 'to'
+> {
+  /** A notification id, an idempotency key, or the source reference id or label of the send. */
+  readonly search?: string;
+  /** Only the sends that left at least one recipient out. */
+  readonly skipped?: boolean;
+}
+
 /** One row of the delivery log: a delivery with what its send was about. */
 /** A delivery as the delivery log lists it: without its recipient and message snapshots or its lease. */
 export type NotificationDeliveryLogItem = Omit<
@@ -181,6 +192,15 @@ export interface NotificationDeliveryStore {
     before?: NotificationLogCursor,
     template?: string,
   ): Promise<readonly NotificationLogRecord[]>;
+  /** The sends matching `filter`, newest first, skipping `offset` rows, and how many match in all. */
+  listDispatchLog?(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset?: number,
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }>;
   getDelivery(id: string): Promise<NotificationDeliveryRecord | undefined>;
   /** Deliveries newest first, ties broken by id, starting after `before` when given, skipping `offset` rows. */
   listDeliveryLog?(
@@ -499,12 +519,64 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
           ]),
         ]),
       );
-    const rows = await query.execute<NotificationRow>();
+    return this.withDeliveries(await query.execute<NotificationRow>());
+  }
+
+  private async withDeliveries(
+    rows: readonly NotificationRow[],
+  ): Promise<readonly NotificationLogRecord[]> {
     const deliveries = groupByKey(
       await this.listDeliveriesOf(rows.map((row) => row.id)),
       (delivery) => delivery.notificationId,
     );
     return rows.map((row) => fromLogRow(row, deliveries.get(row.id) ?? []));
+  }
+
+  async listDispatchLog(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset: number = 0,
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }> {
+    const matching = () => {
+      let query = this.database
+        .query()
+        .selectFrom<NotificationRow>('notificationDispatches');
+      if (filter.skipped) query = query.where('skipped', 'is not', null);
+      if (filter.kind) query = query.where('kind', '=', filter.kind);
+      if (filter.from) query = query.where('createdAt', '>=', filter.from);
+      if (filter.to) query = query.where('createdAt', '<', filter.to);
+      if (filter.search) {
+        const search = filter.search;
+        query = query.where((builder) =>
+          builder.or([
+            builder('id', '=', search),
+            builder('sourceReferenceId', '=', search),
+            builder('sourceLabel', '=', search),
+            builder('idempotencyKey', '=', search),
+          ]),
+        );
+      }
+      return query;
+    };
+    let page = matching()
+      .selectAll()
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit);
+    if (offset) page = page.offset(offset);
+    const [rows, counted] = await Promise.all([
+      page.execute<NotificationRow>(),
+      matching()
+        .select(({ fn }) => [fn.countAll<number>().as('count')])
+        .executeTakeFirst<{ count: number | string }>(),
+    ]);
+    return {
+      items: await this.withDeliveries(rows),
+      total: Number(counted?.count ?? 0),
+    };
   }
 
   async getDelivery(

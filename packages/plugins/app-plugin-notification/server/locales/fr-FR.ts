@@ -50,6 +50,7 @@ const frFR: NotificationServerResource = {
   },
   audit: {
     updateKindTemplate: 'Modifier le texte d’un modèle de notification',
+    resetTemplate: 'Rétablir le texte intégré d’un modèle de notification',
   },
   test: {
     title: 'Notification de test',
@@ -79,6 +80,7 @@ const frFR: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Envoi',
+        logs: 'Journal d’envoi',
         rateLimits: 'Limites de fréquence',
       },
       maxAttempts: 'Tentatives par envoi',
@@ -86,6 +88,13 @@ const frFR: NotificationServerResource = {
       retryInterval: 'Délai entre tentatives',
       secondsUnit: 'secondes',
       jobs: 'File de tâches',
+      retentionDays: 'Conserver les enregistrements pendant',
+      retentionDaysHint:
+        'Les notifications terminées plus anciennes sont supprimées automatiquement. Saisissez 0 pour les conserver indéfiniment.',
+      daysUnit: 'jours',
+      pruneBatchSize: 'Notifications supprimées par lot',
+      pruneBatchSizeHint:
+        'Diminuez cette valeur si le nettoyage ralentit la base de données.',
       rateLimits: {
         channelTest: 'Tests de canal',
         deliveryRetry: 'Nouvelles tentatives d’envoi',

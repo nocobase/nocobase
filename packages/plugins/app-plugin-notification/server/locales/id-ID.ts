@@ -48,6 +48,7 @@ const idID: NotificationServerResource = {
   },
   audit: {
     updateKindTemplate: 'Perbarui teks templat notifikasi',
+    resetTemplate: 'Pulihkan teks bawaan templat notifikasi',
   },
   test: {
     title: 'Notifikasi uji',
@@ -76,6 +77,7 @@ const idID: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Pengiriman',
+        logs: 'Log pengiriman',
         rateLimits: 'Batas frekuensi',
       },
       maxAttempts: 'Percobaan per pengiriman',
@@ -83,6 +85,13 @@ const idID: NotificationServerResource = {
       retryInterval: 'Jeda antar percobaan',
       secondsUnit: 'detik',
       jobs: 'Antrean tugas',
+      retentionDays: 'Simpan catatan selama',
+      retentionDaysHint:
+        'Notifikasi selesai yang lebih lama dari ini dihapus otomatis. Isi 0 untuk menyimpannya selamanya.',
+      daysUnit: 'hari',
+      pruneBatchSize: 'Notifikasi yang dihapus per batch',
+      pruneBatchSizeHint:
+        'Turunkan nilai ini jika pembersihan memperlambat basis data.',
       rateLimits: {
         channelTest: 'Uji saluran',
         deliveryRetry: 'Pengiriman ulang',

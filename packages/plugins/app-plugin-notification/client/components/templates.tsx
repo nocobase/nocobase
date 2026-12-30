@@ -1,4 +1,9 @@
-import { ListEmpty, ListNoResults, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
 import {
@@ -14,7 +19,7 @@ import type {
   NotificationKindChannelPolicy,
   NotificationTemplateText,
   NotificationTemplateView,
-} from '../../shared/templates.js';
+} from '@nocobase/notification/shared';
 import type {
   NotificationChannelView,
   NotificationKindListItem,
@@ -50,6 +55,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './ui/alert-dialog.js';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import {
@@ -87,6 +93,8 @@ const textKey = (value: NotificationTemplateText): string =>
 function declaredPolicies(
   item: NotificationTemplateView,
 ): readonly NotificationKindChannelPolicy[] {
+  // `sendDirect()` names its channel itself, so the declared policies do not apply to a direct-only template.
+  if (item.deliveryMode === 'direct-only') return [];
   return item.policies?.filter(({ policy }) => policy !== 'sender') ?? [];
 }
 
@@ -460,6 +468,12 @@ export function NotificationKinds({
                             >
                               {text(item.name)}
                             </Button>
+                            {item.deliveryMode === 'direct-only' ? (
+                              <ToneBadge className='ml-2'>
+                                <LockIcon aria-hidden />
+                                {t('templates.directOnly')}
+                              </ToneBadge>
+                            ) : null}
                             <p className='text-xs text-muted-foreground'>
                               {text(item.trigger)}
                             </p>
@@ -499,7 +513,10 @@ export function NotificationKinds({
                           <TableCell
                             className={cn(CELL, 'text-right tabular-nums')}
                           >
-                            {item.sentLast7Days ?? '—'}
+                            {/* A direct-only send leaves no record to count. */}
+                            {item.deliveryMode === 'direct-only'
+                              ? '—'
+                              : (item.sentLast7Days ?? '—')}
                           </TableCell>
                         </TableRow>
                       );
@@ -693,7 +710,7 @@ function KindDetail({
       ? (detail.locales[0] ?? 'en-US')
       : chosenLocale || pickPreviewLocale(detail.locales, language);
   // Nothing to preview until the kind, and so its language, is known.
-  const [preview, reloadPreview] = useLoaded(
+  const [preview, reloadPreview, previewLoading] = useLoaded(
     () =>
       locale
         ? api.previewKind(id, locale, undefined, channelType)
@@ -727,10 +744,16 @@ function KindDetail({
   const [pending, setPending] = useState<Selection | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<{
-    readonly message: string;
-    readonly changed: boolean;
-  } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Somebody else saved first. It stays until the latest text is loaded: nothing can be saved over it before that.
+  const [conflict, setConflict] = useState(false);
+  const focusTitle = useRef(false);
+  useEffect(() => {
+    if (previewLoading || !focusTitle.current) return;
+    // The button that loaded the latest text left with the notice.
+    focusTitle.current = false;
+    document.getElementById(`${id}-title`)?.focus();
+  }, [id, previewLoading]);
   const customized = Boolean(
     edition &&
     (edition.overrides.title !== undefined ||
@@ -743,6 +766,7 @@ function KindDetail({
   const select = (next: Selection) => {
     setDraft(undefined);
     setSaveError(null);
+    setConflict(false);
     if ('locale' in next) setChosenLocale(next.locale);
     else setChosenChannel(next.channelType);
     setPending(null);
@@ -751,39 +775,33 @@ function KindDetail({
     if (dirty) setPending(next);
     else select(next);
   };
-  const save = async (overrides: TemplateDraft, restoring: boolean) => {
+  /** Saves `overrides`, or restores the built-in text without them. */
+  const save = async (overrides?: TemplateDraft) => {
     if (!edition) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await api.saveKindTemplate(id, {
-        locale,
-        channelType,
-        revision: edition.revision,
-        overrides: {
-          ...(overrides.title.trim() ? { title: overrides.title } : {}),
-          ...(overrides.body.trim() ? { body: overrides.body } : {}),
-        },
-      });
+      const target = { locale, channelType, revision: edition.revision };
+      if (overrides)
+        await api.saveKindTemplate(id, {
+          ...target,
+          overrides: {
+            ...(overrides.title.trim() ? { title: overrides.title } : {}),
+            ...(overrides.body.trim() ? { body: overrides.body } : {}),
+          },
+        });
+      else await api.resetTemplate(id, target);
       toaster.show({
         type: 'success',
-        title: t(restoring ? 'templates.restored' : 'templates.saved'),
+        title: t(overrides ? 'templates.saved' : 'templates.restored'),
       });
       setDraft(undefined);
       reloadPreview();
       onSaved();
     } catch (cause) {
-      const changed =
-        typeof cause === 'object' &&
-        cause !== null &&
-        'status' in cause &&
-        cause.status === 409;
-      setSaveError({
-        message: changed
-          ? t('templates.templateChanged')
-          : failureMessage(cause, t('templates.saveFailed')),
-        changed,
-      });
+      if (cause instanceof ApiClientError && cause.status === 409)
+        setConflict(true);
+      else setSaveError(failureMessage(cause, t('templates.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -791,9 +809,7 @@ function KindDetail({
   const names = detail?.locales.map((code) =>
     getLocaleDisplayName(code, language),
   );
-  const policies = detail?.policies?.filter(
-    ({ policy }) => policy !== 'sender',
-  );
+  const policies = detail && declaredPolicies(detail);
   const configured = configuredFamilies(channels);
   // A kind its sender sends lists the channels it uses; each one's family comes from the configured channels.
   const senderFamilies = [
@@ -818,6 +834,12 @@ function KindDetail({
           {detail ? (
             <>
               <ToneBadge>{text(detail.category)}</ToneBadge>
+              {detail.deliveryMode === 'direct-only' ? (
+                <ToneBadge>
+                  <LockIcon aria-hidden />
+                  {t('templates.directOnly')}
+                </ToneBadge>
+              ) : null}
               {detail.contributorLabel ? (
                 <span>
                   {t('templates.providedBy', {
@@ -843,6 +865,14 @@ function KindDetail({
           <LoadState density='inline' loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
+            {detail.deliveryMode === 'direct-only' ? (
+              <Alert role='note'>
+                <LockIcon aria-hidden />
+                <AlertDescription>
+                  {t('templates.directOnlyHint')}
+                </AlertDescription>
+              </Alert>
+            ) : null}
             <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
               {(
                 [
@@ -976,7 +1006,7 @@ function KindDetail({
                   savedPreview={dirty ? undefined : saved}
                   variables={detail.variables}
                   draft={current}
-                  disabled={saving}
+                  disabled={saving || previewLoading}
                   onChange={(value) => {
                     setSaveError(null);
                     setDraft({ key: draftKey, value });
@@ -1050,22 +1080,30 @@ function KindDetail({
       </div>
       {editable && edition && current ? (
         <div className='space-y-2 border-t bg-background px-4 py-3 sm:px-6'>
-          {saveError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {saveError.message}{' '}
-              {saveError.changed ? (
+          {conflict ? (
+            <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>
+              <TriangleAlertIcon aria-hidden />
+              <AlertTitle>{t('templates.conflictTitle')}</AlertTitle>
+              <AlertDescription className='space-y-2 text-(--status-warning)'>
+                <p>{t('templates.conflictHint')}</p>
                 <Button
-                  variant='link'
-                  className='h-auto p-0'
+                  variant='outline'
+                  size='sm'
+                  className='h-auto min-h-7 text-foreground whitespace-normal'
                   onClick={() => {
-                    setSaveError(null);
+                    setConflict(false);
                     setDraft(undefined);
+                    focusTitle.current = true;
                     reloadPreview();
                   }}
                 >
-                  {t('templates.reload')}
+                  {t('templates.loadLatest')}
                 </Button>
-              ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : saveError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {saveError}
             </p>
           ) : null}
           <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -1086,7 +1124,12 @@ function KindDetail({
             <span className='flex gap-2'>
               <Button
                 variant='outline'
-                disabled={saving || (!customized && !dirty)}
+                disabled={
+                  saving ||
+                  previewLoading ||
+                  conflict ||
+                  (!customized && !dirty)
+                }
                 onClick={() => {
                   if (customized) setConfirmRestore(true);
                   else setDraft({ key: draftKey, value: savedDraft(edition) });
@@ -1095,8 +1138,14 @@ function KindDetail({
                 {t('templates.restore')}
               </Button>
               <Button
-                disabled={saving || !dirty || unknown.length > 0}
-                onClick={() => void save(current, false)}
+                disabled={
+                  saving ||
+                  previewLoading ||
+                  conflict ||
+                  !dirty ||
+                  unknown.length > 0
+                }
+                onClick={() => void save(current)}
               >
                 {saving ? <Spinner aria-hidden /> : null}
                 {t('templates.save')}
@@ -1142,7 +1191,7 @@ function KindDetail({
             <AlertDialogAction
               onClick={() => {
                 setConfirmRestore(false);
-                void save({ title: '', body: '' }, true);
+                void save();
               }}
             >
               {t('templates.restore')}

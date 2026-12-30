@@ -49,6 +49,7 @@ const ptBR: NotificationServerResource = {
   },
   audit: {
     updateKindTemplate: 'Atualizar o texto de um modelo de notificação',
+    resetTemplate: 'Restaurar o texto padrão de um modelo de notificação',
   },
   test: {
     title: 'Notificação de teste',
@@ -78,6 +79,7 @@ const ptBR: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Envio',
+        logs: 'Registro de envios',
         rateLimits: 'Limites de frequência',
       },
       maxAttempts: 'Tentativas por envio',
@@ -85,6 +87,13 @@ const ptBR: NotificationServerResource = {
       retryInterval: 'Tempo entre tentativas',
       secondsUnit: 'segundos',
       jobs: 'Fila de tarefas',
+      retentionDays: 'Manter registros por',
+      retentionDaysHint:
+        'Notificações concluídas mais antigas que isso são excluídas automaticamente. Digite 0 para mantê-las para sempre.',
+      daysUnit: 'dias',
+      pruneBatchSize: 'Notificações excluídas por lote',
+      pruneBatchSizeHint:
+        'Reduza este valor se a limpeza deixar o banco de dados lento.',
       rateLimits: {
         channelTest: 'Testes de canal',
         deliveryRetry: 'Novas tentativas de envio',

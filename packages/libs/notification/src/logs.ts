@@ -4,6 +4,7 @@ import type {
   NotificationDeliveryFilter,
   NotificationDeliveryRecord,
   NotificationDeliveryStatus,
+  NotificationDispatchFilter,
   NotificationLogCursor,
   NotificationLogRecord,
   NotificationRetryAuditRecord,
@@ -231,10 +232,41 @@ export class NotificationLogs {
         reason,
       }),
     );
-    const skippedSummary: Record<string, number> = {};
-    for (const { reason } of skipped)
-      skippedSummary[reason] = (skippedSummary[reason] ?? 0) + 1;
-    return { ...(await this.details([log]))[0], skipped, skippedSummary };
+    return {
+      ...(await this.details([log]))[0],
+      skipped,
+      skippedSummary: summarizeSkipped(log),
+    };
+  }
+
+  /**
+   * One page of the sends matching `filter`, newest first, each with how many recipients it left out per reason, and
+   * how many match in all.
+   */
+  async listDispatchLog(
+    filter: NotificationDispatchFilter,
+    limit: number,
+    offset?: number,
+  ): Promise<{
+    readonly items: readonly (NotificationLogDetails & {
+      readonly skippedSummary: Record<string, number>;
+    })[];
+    readonly total: number;
+  }> {
+    if (!this.store.listDispatchLog) return { items: [], total: 0 };
+    const { items: logs, total } = await this.store.listDispatchLog(
+      filter,
+      limit,
+      offset,
+    );
+    const details = await this.details(logs);
+    return {
+      items: details.map((entry, index) => ({
+        ...entry,
+        skippedSummary: summarizeSkipped(logs[index]),
+      })),
+      total,
+    };
   }
 
   async list(
@@ -353,6 +385,14 @@ export class NotificationLogs {
       };
     });
   }
+}
+
+/** How many times a send left a recipient out, per reason. */
+function summarizeSkipped(log: NotificationLogRecord): Record<string, number> {
+  const summary: Record<string, number> = {};
+  for (const { reason } of log.skipped ?? [])
+    summary[reason] = (summary[reason] ?? 0) + 1;
+  return summary;
 }
 
 function redactLog(

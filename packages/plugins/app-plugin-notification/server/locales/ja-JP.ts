@@ -50,6 +50,7 @@ const jaJP: NotificationServerResource = {
   },
   audit: {
     updateKindTemplate: '通知テンプレートの文面を更新',
+    resetTemplate: '通知テンプレートを組み込みの文面に戻す',
   },
   test: {
     title: 'テスト通知',
@@ -78,6 +79,7 @@ const jaJP: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: '配信',
+        logs: '配信ログ',
         rateLimits: 'レート制限',
       },
       maxAttempts: '配信1件あたりの試行回数',
@@ -85,6 +87,13 @@ const jaJP: NotificationServerResource = {
       retryInterval: '試行の間隔',
       secondsUnit: '秒',
       jobs: 'ジョブキュー',
+      retentionDays: '記録の保持期間',
+      retentionDaysHint:
+        'この期間を過ぎた完了済みの通知は自動的に削除されます。0 を入力すると無期限に保持します。',
+      daysUnit: '日',
+      pruneBatchSize: '1回に削除する通知の数',
+      pruneBatchSizeHint:
+        '削除処理でデータベースが遅くなる場合は、値を小さくしてください。',
       rateLimits: {
         channelTest: 'チャネルのテスト',
         deliveryRetry: '配信の再試行',

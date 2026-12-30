@@ -1248,23 +1248,6 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
       title: coreText('groups.delivery', 'Delivery'),
       fields: [
         {
-          key: 'notification.logs.retentionDays',
-          label: coreText(
-            'retentionDays',
-            'Log retention in days (0 disables cleanup)',
-          ),
-          input: 'number',
-          min: 0,
-          max: 36500,
-        },
-        {
-          key: 'notification.logs.pruneBatchSize',
-          label: coreText('pruneBatchSize', 'Dispatches per cleanup batch'),
-          input: 'number',
-          min: 1,
-          max: 500,
-        },
-        {
           key: 'notification.retry.maxAttempts',
           label: coreText('maxAttempts', 'Attempts per delivery'),
           input: 'number',
@@ -1285,6 +1268,38 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
           key: NOTIFICATION_JOBS_KEY,
           label: coreText('jobs', 'Job queue'),
           input: 'readonly',
+        },
+      ],
+    },
+    {
+      key: 'logs',
+      title: coreText('groups.logs', 'Delivery log'),
+      fields: [
+        {
+          key: 'notification.logs.retentionDays',
+          label: coreText('retentionDays', 'Keep records for'),
+          description: coreText(
+            'retentionDaysHint',
+            'Finished notifications older than this are deleted automatically. Enter 0 to keep them forever.',
+          ),
+          input: 'number',
+          min: 0,
+          max: 36500,
+          unit: coreText('daysUnit', 'days'),
+        },
+        {
+          key: 'notification.logs.pruneBatchSize',
+          label: coreText(
+            'pruneBatchSize',
+            'Notifications deleted in one batch',
+          ),
+          description: coreText(
+            'pruneBatchSizeHint',
+            'Lower this if cleanup slows the database down.',
+          ),
+          input: 'number',
+          min: 1,
+          max: 500,
         },
       ],
     },

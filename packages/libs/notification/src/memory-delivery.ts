@@ -125,6 +125,35 @@ export class MemoryNotificationDeliveryStore implements NotificationDeliveryStor
       .slice(0, limit);
   }
 
+  async listDispatchLog(
+    filter: import('./store.js').NotificationDispatchFilter,
+    limit: number,
+    offset = 0,
+  ): Promise<{
+    readonly items: readonly NotificationLogRecord[];
+    readonly total: number;
+  }> {
+    const matching = (
+      await this.listLogs(this.logs.size, undefined, filter.kind)
+    ).filter(
+      (log) =>
+        (!filter.skipped || log.skipped?.length) &&
+        (!filter.from || log.createdAt >= filter.from) &&
+        (!filter.to || log.createdAt < filter.to) &&
+        (!filter.search ||
+          [
+            log.id,
+            log.idempotencyKey,
+            log.sourceReferenceId,
+            log.sourceLabel,
+          ].includes(filter.search)),
+    );
+    return {
+      items: matching.slice(offset, offset + limit),
+      total: matching.length,
+    };
+  }
+
   async listDeliveryLog(
     filter: import('./store.js').NotificationDeliveryFilter,
     limit: number,

@@ -39,6 +39,7 @@ const zhTW: NotificationServerResource = {
   },
   audit: {
     updateKindTemplate: '修改通知範本文案',
+    resetTemplate: '還原通知範本的內建文案',
   },
   test: {
     title: '測試通知',
@@ -64,6 +65,7 @@ const zhTW: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: '傳送',
+        logs: '傳送記錄',
         rateLimits: '頻率限制',
       },
       maxAttempts: '每次傳送的嘗試次數',
@@ -71,6 +73,12 @@ const zhTW: NotificationServerResource = {
       retryInterval: '重試間隔',
       secondsUnit: '秒',
       jobs: '工作佇列',
+      retentionDays: '記錄保留時間',
+      retentionDaysHint:
+        '系統會自動刪除超過此時間的已完成通知。填 0 表示永久保留。',
+      daysUnit: '天',
+      pruneBatchSize: '每批刪除的通知數',
+      pruneBatchSizeHint: '如果清理拖慢資料庫，請調低此值。',
       rateLimits: {
         channelTest: '管道測試',
         deliveryRetry: '傳送重試',

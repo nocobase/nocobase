@@ -1,7 +1,7 @@
 import { errorToastOptions, useToaster } from '@nocobase/app-client';
 import { useCallback, useMemo, useState } from 'react';
 
-import type { NotificationPreferencesView } from '../../shared/preferences.js';
+import type { NotificationPreferencesView } from '@nocobase/notification/shared';
 import { useNotificationPreferenceSections } from '../extensions.js';
 import { useLoaded, useSettingsApi, type Loaded } from '../settings/hooks.js';
 import { type Translate } from '../text.js';

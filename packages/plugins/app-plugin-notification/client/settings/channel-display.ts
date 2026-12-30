@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import type { NotificationTemplateText } from '../../shared/templates.js';
+import type { NotificationTemplateText } from '@nocobase/notification/shared';
 import { useNotificationChannelTypes } from '../extensions.js';
 import { useNotificationText } from '../text.js';
 
