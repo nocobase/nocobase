@@ -1,12 +1,17 @@
 // The community version page (no Pro designer installed): the designer's tabs read-only, the basic information, the
 // flow with its branches, the fields, the notifications and approvals, and what each permission shows. Also the access requirements the pages
 // share (`useFlowAccess`).
-import { apiClientToken, realtimeClientToken } from '@nocobase/app-client';
+import {
+  apiClientToken,
+  realtimeClientToken,
+  type ClientApplication,
+} from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import {
+import users, {
   UserScopeTypeRegistry,
   userScopeTypesToken,
 } from '@nocobase/app-plugin-users/client';
@@ -15,9 +20,13 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import type { ServiceContainer } from '@nocobase/service-provider';
+import {
+  ServiceProvider,
+  type ServiceContainer,
+} from '@nocobase/service-provider';
 import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -35,10 +44,13 @@ import VersionPage from '../../client/pages/admin/version-page.js';
 import locales from '../../client/locales/index.js';
 import approvalFlows from '../../client/plugin.js';
 import type {
+  ApprovalEnvFieldsView,
   ApprovalFlowListItem,
   ApprovalFlowOverview,
   ApprovalVersionDetail,
   ApprovalVersionView,
+  EnvFieldsPatch,
+  EnvPatch,
 } from '../../shared/management-views.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 
@@ -190,6 +202,7 @@ interface Server {
   readonly overview?: Partial<ApprovalFlowOverview>;
   readonly details?: Record<number, ApprovalVersionDetail>;
   readonly list?: readonly ApprovalFlowListItem[];
+  readonly versions?: readonly ApprovalVersionView[];
 }
 
 const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
@@ -245,6 +258,50 @@ const withEvents = (): ApprovalVersionDetail => {
   };
 };
 
+/** The version after a PATCH of its people, as the server answers it: ids with names, and empty values left out. */
+function saveEnv(
+  version: ApprovalVersionDetail,
+  patch: EnvPatch,
+): ApprovalVersionDetail {
+  const merge = (
+    fields: ApprovalEnvFieldsView | undefined,
+    changes: EnvFieldsPatch = {},
+  ): ApprovalEnvFieldsView =>
+    Object.fromEntries(
+      Object.entries({ ...fields, ...changes }).flatMap(([field, value]) => {
+        if (!value?.length) return [];
+        return [
+          [
+            field,
+            field === 'users' && changes.users
+              ? [ALICE, BOB, CAROL].filter(({ id }) =>
+                  (value as readonly unknown[]).includes(id),
+                )
+              : value,
+          ],
+        ];
+      }),
+    );
+  const nodes = { ...version.env.nodes };
+  for (const [key, changes] of Object.entries(patch.nodes ?? {}))
+    nodes[key] = merge(nodes[key], changes);
+  const changed = new Set([
+    ...Object.keys(patch.nodes ?? {}),
+    ...(patch.start ? ['start'] : []),
+  ]);
+  return {
+    ...version,
+    revision: version.revision + 1,
+    env: {
+      scopePeople: [ALICE, BOB, CAROL],
+      start: merge(version.env.start, patch.start),
+      nodes,
+    },
+    missing: version.missing.filter(({ nodeKey }) => !changed.has(nodeKey)),
+    defaultsUpdated: version.defaultsUpdated.filter((key) => !changed.has(key)),
+  };
+}
+
 const answer = (server: Server) => (call: ApiCall) => {
   server.calls.push(call);
   const { path } = call;
@@ -265,6 +322,23 @@ const answer = (server: Server) => (call: ApiCall) => {
       },
     };
   if (call.method === 'DELETE') return { data: null };
+  const written = /^approvalFlows\/trip\/versions\/(\d+)\/(env|copy)$/.exec(
+    path,
+  );
+  if (written && server.details) {
+    const details = server.details as Record<number, ApprovalVersionDetail>;
+    const source = details[Number(written[1])]!;
+    if (written[2] === 'copy') {
+      const copy = {
+        ...source,
+        ...view(3, { state: 'pendingActivation', sameDefinitionAs: source.no }),
+      };
+      details[3] = copy;
+      return { data: copy };
+    }
+    details[source.no] = saveEnv(source, call.json as EnvPatch);
+    return { data: {} };
+  }
   if (path === 'approvalFlows' && server.list)
     return { data: server.list, meta: {} };
   const currentOverview = { ...overview, ...server.overview };
@@ -292,7 +366,10 @@ const answer = (server: Server) => (call: ApiCall) => {
     };
   }
   if (path === 'approvalFlows/trip/versions')
-    return { data: [V2, V1], meta: { page: 1, pageSize: 20, count: 2 } };
+    return {
+      data: server.versions ?? [V2, V1],
+      meta: { page: 1, pageSize: 20, count: 2 },
+    };
   if (path === 'approvalFlows/documents')
     return { data: [], meta: { total: 0, page: 1, pageSize: 20, counts: {} } };
   if (path === 'approvalFlows/people') return { data: [ALICE, BOB, CAROL] };
@@ -336,6 +413,7 @@ async function open(
   element?: ReactElement,
   locale?: string,
   register?: (app: { container: ServiceContainer }) => void,
+  plugins: Parameters<typeof renderWithApp>[1]['plugins'] = [approvalFlows()],
 ) {
   return renderWithApp(
     element ?? (
@@ -352,7 +430,7 @@ async function open(
       route,
       locale,
       namespace: PACKAGE_NAME,
-      plugins: [approvalFlows()],
+      plugins,
       fetch: answerApi(answer(server)),
       services: (app) => {
         app.container.singleton(
@@ -1609,6 +1687,491 @@ describe('community version page', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Delete version' }),
     ).toBeNull();
+  });
+});
+
+/** A plugin that adds a condition type of its own, as the Departments plugin does. */
+const departments = defineClientPlugin({
+  packageName: 'test-departments',
+  serviceProviders: [
+    class extends ServiceProvider<ClientApplication> {
+      readonly name = 'test-departments';
+      override boot() {
+        this.app.container.resolve(userScopeTypesToken).add({
+          key: 'department',
+          title: 'Department members',
+          defaultParams: () => ({ departmentIds: ['sales'] }),
+          describe: () => 'Members of Sales',
+          Editor: () => <p>Sales</p>,
+        });
+      }
+    },
+  ],
+});
+
+describe('people of a version in this environment', () => {
+  const configurer = ['view', 'configure'];
+  const role = { type: 'role', params: { scope: 'app', roles: ['member'] } };
+  const named = (...userIds: string[]) => ({
+    type: 'users',
+    params: { userIds },
+  });
+
+  /** Opens a version with the Users plugin's conditions and a department plugin's. */
+  async function people(
+    route: string,
+    server: Omit<Server, 'calls'>,
+  ): Promise<{
+    user: ReturnType<typeof userEvent.setup>;
+    page: Awaited<ReturnType<typeof open>>;
+    /** The people saved so far. */
+    saved: () => unknown[];
+    calls: readonly ApiCall[];
+  }> {
+    const calls: ApiCall[] = [];
+    const page = await open(
+      `/settings/approvals/flows/trip/${route}`,
+      { ...server, calls },
+      undefined,
+      'en-US',
+      undefined,
+      // The page needs the conditions and texts of the Users plugin, not a session.
+      [
+        { ...users(), reactProviders: undefined },
+        departments(),
+        approvalFlows(),
+      ],
+    );
+    return {
+      user: userEvent.setup(),
+      page,
+      calls,
+      saved: () =>
+        calls.flatMap((call) =>
+          call.method === 'PATCH' && call.path?.endsWith('/env')
+            ? [call.json]
+            : [],
+        ),
+    };
+  }
+
+  const panel = (name: string) => screen.findByRole('complementary', { name });
+
+  it('replaces the default people of a step, marks it, and restores the default', async () => {
+    const { user, saved, calls, page } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        2: detail(V2, { scopePeople: [CAROL], nodes: {} }),
+      },
+    });
+    const gm = await panel('General manager');
+    expect(within(gm).getByText('Carol')).toBeVisible();
+    expect(
+      within(gm).queryByRole('button', { name: 'Restore default' }),
+    ).toBeNull();
+    await user.click(within(gm).getByRole('button', { name: 'Change people' }));
+    // The people in effect are the start of the edit.
+    expect(await within(gm).findByTitle('13')).toHaveTextContent('Carol');
+    expect(within(gm).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    await user.click(within(gm).getByRole('button', { name: 'Add people' }));
+    // Someone who handles a step cannot be the applicant.
+    expect(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /applicant/i })).toBeNull();
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Department members' }),
+    );
+    // Saving waits until each condition names someone.
+    await user.click(within(gm).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
+    );
+    expect(within(gm).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(
+      await within(gm).findByRole('combobox', { name: /Users with a role/ }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Members' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(gm).getByRole('button', { name: 'Save' }));
+
+    const restore = await within(gm).findByRole('button', {
+      name: 'Restore default',
+    });
+    expect(within(gm).getByText('Modified in this environment')).toBeVisible();
+    expect(within(gm).getByText('Members of Sales')).toBeVisible();
+    expect(page.toasts().map((toast) => toast.title)).toContain(
+      'People of “General manager” saved',
+    );
+    await user.click(restore);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent('Carol');
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Restore default' }),
+    );
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            gm: {
+              assignee: [
+                named('13'),
+                { type: 'department', params: { departmentIds: ['sales'] } },
+                {
+                  type: 'role',
+                  params: { scope: 'app', roles: ['member'], multiple: true },
+                },
+              ],
+            },
+          },
+        },
+        { revision: 3, nodes: { gm: { assignee: null } } },
+      ]),
+    );
+    await waitFor(() =>
+      expect(within(gm).queryByText('Modified in this environment')).toBeNull(),
+    );
+    // Configuring people needs nothing from user management.
+    expect(calls.filter(({ path }) => path?.startsWith('users'))).toEqual([]);
+  });
+
+  it('finds the steps without people and fills them', async () => {
+    const { user, saved } = await people('2/basic', {
+      flows: [...configurer, 'publish'],
+      details: {
+        2: {
+          ...detail(V2, { nodes: { lead: { users: [BOB] } } }),
+          missing: [{ nodeKey: 'finance', field: 'users' }],
+          unavailablePeople: ['gm'],
+        },
+      },
+    });
+    const notice = (
+      await screen.findByText(
+        'Choose people for these steps before using this version.',
+      )
+    ).closest<HTMLElement>('[role=status]')!;
+    expect(
+      screen.getByRole('button', { name: 'Use this version' }),
+    ).toBeDisabled();
+    expect(
+      within(notice).getByRole('button', { name: 'General manager' }),
+    ).toBeVisible();
+    await user.click(
+      within(notice).getByRole('button', { name: 'Finance check' }),
+    );
+    const finance = await panel('Finance check');
+    expect(
+      within(finance).getByText(
+        'Choose people before this version can be used.',
+      ),
+    ).toBeVisible();
+    await user.click(
+      within(finance).getByRole('button', { name: 'Change people' }),
+    );
+    await user.click(
+      within(finance).getByRole('button', { name: 'Add people' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Specific users' }),
+    );
+    await user.click(
+      await within(finance).findByRole('combobox', { name: /Specific users/ }),
+    );
+    await user.click(await screen.findByRole('option', { name: /Alice/ }));
+    await user.keyboard('{Escape}');
+    await user.click(within(finance).getByRole('button', { name: 'Save' }));
+    // People chosen by name fill the place flow.json leaves to the environment, so there is nothing to restore.
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        { revision: 2, nodes: { finance: { assignee: null, users: ['11'] } } },
+      ]),
+    );
+    expect(await within(finance).findByText('Alice')).toBeVisible();
+    expect(
+      within(finance).queryByRole('button', { name: 'Restore default' }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(notice).queryByRole('button', { name: 'Finance check' }),
+      ).toBeNull(),
+    );
+  });
+
+  it('copies a used version to adjust its people, and continues at the same step', async () => {
+    const used = view(1, {
+      current: true,
+      frozen: true,
+      firstUsedAt: '2026-12-02',
+    });
+    const details = {
+      1: detail(used, { nodes: { lead: { users: [ALICE] } } }),
+    };
+    const readOnly = await people('1/flow?node=lead', {
+      flows: ['view'],
+      details,
+    });
+    await panel('Team lead');
+    expect(screen.queryByRole('button', { name: 'Adjust people' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change people' })).toBeNull();
+    readOnly.page.unmount();
+
+    const { user, saved, calls } = await people('1/flow?node=lead', {
+      flows: configurer,
+      details,
+    });
+    const lead = await panel('Team lead');
+    expect(
+      screen.getByText(/Requests in progress keep the people of their version/),
+    ).toBeVisible();
+    await user.click(
+      within(lead).getByRole('button', { name: 'Adjust people' }),
+    );
+    // The copy opens where the person was, with the people ready to change.
+    const copied = await panel('Team lead');
+    expect(
+      await within(copied).findByRole('button', { name: 'Save' }),
+    ).toBeVisible();
+    expect(calls).toContainEqual(
+      expect.objectContaining({
+        method: 'POST',
+        path: 'approvalFlows/trip/versions/1/copy',
+      }),
+    );
+    await user.click(
+      await within(copied).findByRole('combobox', { name: /Specific users/ }),
+    );
+    await user.click(await screen.findByRole('option', { name: /Bob/ }));
+    await user.keyboard('{Escape}');
+    // Going elsewhere asks before the change is lost.
+    await user.click(screen.getByText('General manager'));
+    await user.click(await screen.findByRole('button', { name: 'Stay' }));
+    await user.click(within(copied).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 3,
+          nodes: { lead: { assignee: null, users: ['11', '12'] } },
+        },
+      ]),
+    );
+  });
+
+  it('sends whoever may not publish to a new version of the one in use', async () => {
+    await people('1/flow?node=lead', {
+      flows: configurer,
+      details: { 1: detail(V1, { nodes: { lead: { users: [ALICE] } } }) },
+    });
+    const lead = await panel('Team lead');
+    expect(
+      within(lead).getByRole('button', { name: 'Adjust people' }),
+    ).toBeVisible();
+    expect(
+      within(lead).queryByRole('button', { name: 'Change people' }),
+    ).toBeNull();
+  });
+
+  it('limits an approval everyone could start, and opens it again', async () => {
+    const open = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/basic', {
+      flows: configurer,
+      details: {
+        2: {
+          ...open,
+          files: {
+            ...open.files,
+            'flow.json': JSON.stringify({ ...flow, start: { allUsers: true } }),
+          },
+        },
+      },
+    });
+    const start = await screen.findByRole('group', { name: 'Who can start' });
+    await user.click(
+      within(start).getByRole('button', { name: 'Change people' }),
+    );
+    await user.click(
+      within(start).getByRole('radio', { name: 'Only selected users' }),
+    );
+    await user.click(within(start).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await user.click(within(start).getByRole('button', { name: 'Save' }));
+    expect(await within(start).findByText('Members of Sales')).toBeVisible();
+    await user.click(
+      within(start).getByRole('button', { name: 'Change people' }),
+    );
+    await user.click(within(start).getByRole('radio', { name: 'All users' }));
+    await user.click(within(start).getByRole('button', { name: 'Save' }));
+    expect(await within(start).findByText('All users')).toBeVisible();
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        start: {
+          initiators: [
+            { type: 'department', params: { departmentIds: ['sales'] } },
+          ],
+        },
+      },
+      { revision: 3, start: { initiators: null } },
+    ]);
+  });
+
+  it('adds a department to a copy that goes to the applicant, and never opens a limited start to everyone', async () => {
+    const copy = {
+      key: 'copy',
+      type: 'cc',
+      name: 'Copy',
+      to: [{ type: 'applicant' }],
+    };
+    const base = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/flow?node=copy', {
+      flows: configurer,
+      details: {
+        2: {
+          ...base,
+          files: {
+            ...base.files,
+            'flow.json': JSON.stringify({
+              ...flow,
+              nodes: [...flow.nodes, copy],
+            }),
+          },
+        },
+      },
+    });
+    const cc = await panel('Copy');
+    await user.click(within(cc).getByRole('button', { name: 'Change people' }));
+    await user.click(within(cc).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await user.click(within(cc).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            copy: {
+              to: [
+                { type: 'applicant' },
+                { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+      ]),
+    );
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Flow diagram' })).getByText(
+        'Applicant',
+      ),
+    );
+    const start = await panel('Applicant');
+    await user.click(
+      within(start).getByRole('button', { name: 'Change people' }),
+    );
+    expect(
+      within(start).getByText(
+        'Only the flow definition can let everyone start this approval.',
+      ),
+    ).toBeVisible();
+    expect(within(start).queryByRole('radio')).toBeNull();
+  });
+
+  it('keeps the people of this environment when the defaults changed', async () => {
+    const { user, saved } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        2: {
+          ...detail(V2, {
+            scopePeople: [BOB, CAROL],
+            nodes: { gm: { assignee: [named('12')] } },
+          }),
+          defaultsUpdated: ['gm'],
+        },
+      },
+    });
+    const gm = await panel('General manager');
+    const notice = within(gm).getByRole('status');
+    expect(notice).toHaveTextContent('New default');
+    expect(notice).toHaveTextContent('Carol');
+    await user.click(
+      within(gm).getByRole('button', { name: 'Keep current people' }),
+    );
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        { revision: 2, nodes: { gm: { assignee: [named('12')] } } },
+      ]),
+    );
+    await waitFor(() => expect(within(gm).queryByRole('status')).toBeNull());
+  });
+
+  it('replaces one person at every step that names them', async () => {
+    const { user, saved, page } = await people('2/flow?view=list', {
+      flows: configurer,
+      details: {
+        2: detail(V2, {
+          scopePeople: [ALICE],
+          start: { initiators: [role, named('11')] },
+          nodes: {
+            lead: { users: [ALICE, BOB] },
+            gm: { assignee: [named('11')] },
+          },
+        }),
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Replace people' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Replace a person',
+    });
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Replace' })).getByRole(
+        'button',
+        { name: /Alice/ },
+      ),
+    );
+    expect(dialog).toHaveTextContent(
+      'Alice is named in: Applicant, Team lead, General manager',
+    );
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Carol' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    await waitFor(() =>
+      expect(page.toasts().map((toast) => toast.title)).toContain(
+        'Alice replaced with Carol',
+      ),
+    );
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        start: { initiators: [role, named('13')] },
+        nodes: {
+          lead: { users: ['13', '12'] },
+          gm: { assignee: [named('13')] },
+        },
+      },
+    ]);
+  });
+
+  it('says in the history which versions only changed people', async () => {
+    await open('/settings/approvals/flows/trip/1/versions', {
+      flows: ['view'],
+      calls: [],
+      versions: [view(3, { sameDefinitionAs: 1 }), V1],
+    });
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Version history',
+    });
+    expect(
+      await within(drawer).findByText('Only people changed, same flow as V1'),
+    ).toBeVisible();
   });
 });
 

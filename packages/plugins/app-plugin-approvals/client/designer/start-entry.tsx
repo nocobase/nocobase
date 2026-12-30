@@ -162,6 +162,7 @@ export function BasicInformationLayout({
           </Card>
           <Card
             id='approval-initiators'
+            role='group'
             tabIndex={initiatorsFocusable ? -1 : undefined}
             aria-labelledby='approval-initiators-heading'
           >

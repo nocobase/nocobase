@@ -197,8 +197,8 @@ const admin = {
     applicantReplaced:
       'The flow assigns this step to the applicant. The people you choose here replace the applicant.',
     applicantNote: 'The person who submitted the request.',
-    needPeople: 'Add at least one condition.',
-    incomplete: 'Complete or remove the unfinished conditions.',
+    needPeople: 'Add at least one person, role or other selection.',
+    incomplete: 'Complete or remove the unfinished selections.',
     defaultsChanged:
       'The flow’s default people have changed. This environment still uses its own.',
     newDefault: 'New default',
