@@ -29,8 +29,11 @@ import type { AuthLdapService } from '../service.js';
 import { everyoneFilter, isSearchFilter } from './filter.js';
 import { directorySnapshot, UnitWithoutIdError } from './snapshot.js';
 
-/** The most user sync takes at once; reading stops there instead of reading a larger directory to its end. */
-const LIMITS = { users: 10_000, units: 2_500 };
+/**
+ * The most user sync takes at once, 10,000 users and 2,500 departments; reading stops there instead of reading a larger
+ * directory to its end. A base DN that is an organizational unit itself is read as well, but is no department.
+ */
+const LIMITS = { users: 10_000, units: 2_501 };
 
 /** The settings of a connection, among those of an authenticator, and whether a source needs them. */
 const CONNECTION: Readonly<Record<string, boolean>> = {

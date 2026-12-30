@@ -303,7 +303,7 @@ describe('the source type', () => {
       {
         baseDn: 'DC=example,DC=test',
         units: true,
-        limits: { users: 10_000, units: 2_500 },
+        limits: { users: 10_000, units: 2_501 },
       },
     ]);
     expect(directory.reads[0]).not.toHaveProperty('userFilter');
