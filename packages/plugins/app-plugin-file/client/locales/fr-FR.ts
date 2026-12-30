@@ -63,6 +63,9 @@ const frFR: LocaleResource<typeof enUS> = {
       actions: 'Actions',
     },
     default: 'Par défaut',
+    builtin: 'Intégré',
+    builtinHelp:
+      'Stockage intégré au système. Il est protégé et ne peut pas être supprimé.',
     usageCount_one: '{{count}} fonctionnalité',
     usageCount_many: '{{count}} fonctionnalités',
     usageCount_other: '{{count}} fonctionnalités',
@@ -277,6 +280,8 @@ const frFR: LocaleResource<typeof enUS> = {
       notConfigured: 'Complétez d’abord ses paramètres.',
       checkFailed:
         'La dernière vérification a échoué. Vérifiez d’abord à nouveau le disque.',
+      restorePublic:
+        'C’est le disque par défaut et la restauration le rendrait public. Choisissez-en d’abord un autre.',
     },
     failures: {
       network:
@@ -312,6 +317,10 @@ const frFR: LocaleResource<typeof enUS> = {
       choose: 'Choisir',
       fixed: 'Non modifiable une fois le disque créé.',
       setByDeployment: 'Cette valeur est définie par le déploiement.',
+      builtin:
+        'Ce stockage est intégré : seule la taille maximale de fichier peut être modifiée.',
+      defaultPrivate:
+        'Le stockage par défaut doit être privé. Pour rendre celui-ci public, définissez d’abord un autre stockage par défaut.',
       secretSet: 'Défini. Laissez vide pour le conserver.',
       secretRemoved: 'Retiré à l’enregistrement',
       removeSecret: 'Retirer',
@@ -340,6 +349,20 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Rendre ce stockage public ?',
+          description:
+            'Modifier la visibilité ne met pas à jour automatiquement les autorisations des fichiers déjà présents dans ce stockage. Une fois celui-ci public, les anciens fichiers privés seront exposés et les nouveaux fichiers envoyés seront également publics.',
+          confirm: 'Rendre public',
+        },
+        private: {
+          title: 'Rendre ce stockage privé ?',
+          description:
+            'Modifier la visibilité ne met pas à jour automatiquement les autorisations des fichiers déjà présents dans ce stockage. Une fois celui-ci privé, les anciens liens directs publics ne fonctionneront plus.',
+          confirm: 'Rendre privé',
+        },
+      },
       default: {
         title: 'Définir {{disk}} par défaut ?',
         description:

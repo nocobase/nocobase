@@ -85,6 +85,8 @@ const idID: LocaleResource<typeof enUS> = {
     immutable: 'Ini tidak dapat diubah setelah disk dibuat.',
     deployment:
       'Nilai ini diatur oleh deployment sehingga hanya dapat diubah di sana.',
+    builtin:
+      'Penyimpanan ini merupakan bawaan sistem, jadi hanya ukuran file maksimumnya yang dapat diubah.',
   },
 };
 

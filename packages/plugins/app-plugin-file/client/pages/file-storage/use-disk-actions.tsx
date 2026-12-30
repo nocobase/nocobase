@@ -115,8 +115,7 @@ export function useDiskActions({
   };
 }
 
-/** Disks that can never be changed or deleted here, so the action is left out instead of always being disabled. */
-const NEVER_EDITABLE: ReadonlySet<string | null> = new Set(['builtin', 'code']);
+/** Disks that can never be deleted here, so the action is left out instead of always being disabled. */
 const NEVER_DELETABLE: ReadonlySet<string | null> = new Set([
   'builtin',
   'code',
@@ -156,7 +155,8 @@ function diskMenu(
     };
   };
   const actions: DiskAction[] = [];
-  if (!NEVER_EDITABLE.has(management.readonlyReason))
+  // The application's code opens the disk, so it can never be changed here.
+  if (management.readonlyReason !== 'code')
     actions.push(
       action('edit', <Pencil aria-hidden='true' />, management.readonlyReason),
     );
@@ -169,7 +169,17 @@ function diskMenu(
       ),
     );
   if (management.restorable)
-    actions.push(action('restore', <RotateCcw aria-hidden='true' />, null));
+    actions.push(
+      action(
+        'restore',
+        <RotateCcw aria-hidden='true' />,
+        disk.isDefault &&
+          management.restoredVisibility === 'public' &&
+          disk.visibility !== 'public'
+          ? 'restorePublic'
+          : null,
+      ),
+    );
   if (!NEVER_DELETABLE.has(management.deleteRefusal))
     actions.push(
       action('delete', <Trash2 aria-hidden='true' />, management.deleteRefusal),

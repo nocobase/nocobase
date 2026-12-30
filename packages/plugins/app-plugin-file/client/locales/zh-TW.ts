@@ -56,6 +56,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       actions: '操作',
     },
     default: '預設',
+    builtin: '內建',
+    builtinHelp: '系統內建儲存空間，受保護無法刪除',
     usageCount_one: '{{count}} 個功能',
     usageCount_other: '{{count}} 個功能',
     drivers: { custom: '自訂驅動' },
@@ -244,6 +246,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       notPrivate: '只有私有磁碟可以設為預設。',
       notConfigured: '請先補齊設定。',
       checkFailed: '上次檢查未通過，請先重新檢查該磁碟。',
+      restorePublic: '這是預設磁碟，還原後會變為公開，請先選擇其他預設磁碟。',
     },
     failures: {
       network: '無法連線到伺服器。請檢查網路後再試一次。',
@@ -273,6 +276,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       choose: '請選擇',
       fixed: '磁碟建立後無法變更。',
       setByDeployment: '此值由部署設定決定。',
+      builtin: '此儲存空間為系統內建，只能變更單檔上限。',
+      defaultPrivate:
+        '預設儲存空間必須為私有；如需改為公開，請先將其他儲存空間設為預設',
       secretSet: '已設定，留空則維持不變。',
       secretRemoved: '儲存後移除',
       removeSecret: '移除',
@@ -300,6 +306,20 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: '將可見性改為公開？',
+          description:
+            '變更可見性不會自動批次修改此儲存空間上既有檔案的權限。改為公開後，舊的私有檔案將會暴露，新上傳的檔案也會設為公開。',
+          confirm: '改為公開',
+        },
+        private: {
+          title: '將可見性改為私有？',
+          description:
+            '變更可見性不會自動批次修改此儲存空間上既有檔案的權限。改為私有後，舊的公開直接連結將會失效。',
+          confirm: '改為私有',
+        },
+      },
       default: {
         title: '將 {{disk}} 設為預設？',
         description:

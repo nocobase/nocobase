@@ -138,7 +138,6 @@ const managementSchema: z.ZodType<
   editable: z.boolean(),
   readonlyReason: z
     .enum([
-      'builtin',
       'code',
       'incomplete',
       'driver',
@@ -150,6 +149,10 @@ const managementSchema: z.ZodType<
   restorable: z.boolean().meta({
     description:
       "Whether runtime changes hide the deployment's own settings, which `restore` brings back.",
+  }),
+  restoredVisibility: z.enum(['public', 'private']).nullable().meta({
+    description:
+      'The visibility `restore` brings back; null when the disk is not restorable.',
   }),
   deletable: z.boolean(),
   deleteRefusal: z
@@ -168,7 +171,10 @@ const managementSchema: z.ZodType<
   references: z.array(z.string()).meta({
     description: 'Settings that name the disk, such as `knowledge.disk`.',
   }),
-  readonlyFields: z.array(z.string()),
+  readonlyFields: z.array(z.string()).meta({
+    description:
+      'Fields of an editable disk that cannot change: all but `maxFileSizeMb` of a built-in one, and those the environment or a lock fixes.',
+  }),
   values: z.record(z.string(), fieldValue).nullable().meta({
     description:
       'Current values by field path, without secrets. Null without the `resource:fileStorage/configure` grant.',

@@ -677,7 +677,6 @@ describe('changing a disk', () => {
       [{ driver: 's3' }, 'DISK_SETTING_INVALID'],
       [{ bucket: 'b' }, 'DISK_SETTING_INVALID'],
       [{ location: 'storage/uploads/other' }, 'DISK_SETTING_INVALID'],
-      [{ visibility: 'public' }, 'DISK_FIELD_IMMUTABLE'],
       [{ name: 'other' }, 'DISK_SETTING_INVALID'],
       [{ 'credentials.accessKeyId': null }, 'DISK_SETTING_INVALID'],
       [{ url: '[redacted]' }, 'DISK_SETTING_INVALID'],
@@ -750,29 +749,202 @@ describe('changing a disk', () => {
     expect((await disk('cloud'))!.lastCheck!.steps).toHaveLength(4);
   });
 
-  it('refuses built-in and code disks, and says why', async () => {
+  it('switches the visibility both ways, and keeps a public address only while public', async () => {
+    const { change, disk, feature, drive, entries } = await fixture();
+    await change('POST', 'disks', photos);
+    await drive().use('photos').put('kept.txt', 'kept');
+    await feature({ id: 'albums' }, [{ disk: 'photos', key: 'kept.txt' }]);
+    const url = 'https://files.example.com';
+    // An address means nothing on a private disk.
+    expect(
+      reasonOf(await change('PATCH', 'disks/photos', { values: { url } })),
+    ).toBe('DISK_SETTING_INVALID');
+
+    const opened = await change('PATCH', 'disks/photos', {
+      values: { visibility: 'public', url },
+    });
+    expect(opened.status).toBe(200);
+    expect(opened.body.data.check.steps.at(-1)).toMatchObject({
+      step: 'existing',
+      status: 'passed',
+    });
+    expect(await disk('photos')).toMatchObject({
+      visibility: 'public',
+      urls: 'public',
+      management: { values: { url } },
+    });
+    expect(await drive().use('photos').getUrl('kept.txt')).toBe(
+      `${url}/kept.txt`,
+    );
+
+    const closed = await change('PATCH', 'disks/photos', {
+      values: { visibility: 'private' },
+    });
+    expect(closed.status).toBe(200);
+    expect(await disk('photos')).toMatchObject({
+      visibility: 'private',
+      urls: 'application',
+    });
+    expect(entries()).not.toHaveProperty(['drive.disks.photos.url']);
+    expect(await drive().use('photos').get('kept.txt')).toBe('kept');
+  });
+
+  it('keeps the visibility of an S3 disk that fails its check with the new one', async () => {
+    const { change, disk } = await fixture();
+    const s3 = await s3Server();
+    await change('POST', 'disks', s3.added('cloud'));
+    const open = { values: { visibility: 'public' } };
+    s3.denied.add('PUT');
+    expect(reasonOf(await change('PATCH', 'disks/cloud', open))).toBe(
+      'DISK_CHECK_FAILED',
+    );
+    expect(await disk('cloud')).toMatchObject({ visibility: 'private' });
+    s3.denied.clear();
+    expect((await change('PATCH', 'disks/cloud', open)).status).toBe(200);
+    expect(await disk('cloud')).toMatchObject({
+      visibility: 'public',
+      urls: 'public',
+    });
+  });
+
+  it('ignores the public address of the deployment while the disk is private', async () => {
+    const url = 'https://files.example.com';
+    const { change, disk } = await fixture({
+      deployed: {
+        drive: {
+          disks: {
+            site: {
+              driver: 'fs',
+              location: 'storage/uploads/site',
+              visibility: 'public',
+              url,
+            },
+          },
+        },
+      },
+    });
+    const patch = async (values: object) =>
+      (await change('PATCH', 'disks/site', { values })).status;
+    expect(await patch({ visibility: 'private' })).toBe(200);
+    expect(await patch({ maxFileSizeMb: 7 })).toBe(200);
+    expect(await disk('site')).toMatchObject({
+      visibility: 'private',
+      urls: 'application',
+      maxFileSizeMb: 7,
+      management: { restorable: true, restoredVisibility: 'public' },
+    });
+  });
+
+  it('never lets the default disk become public, not even by restoring it', async () => {
+    const { change, disk, drive } = await fixture({
+      deployed: {
+        drive: {
+          disks: {
+            site: {
+              driver: 'fs',
+              location: 'storage/uploads/site',
+              visibility: 'public',
+            },
+          },
+        },
+      },
+    });
+    const open = { values: { visibility: 'public' } };
+    await change('PATCH', 'disks/site', { values: { visibility: 'private' } });
+    await change('PUT', 'storage/default', { disk: 'site' });
+    for (const body of [open, { restore: true }]) {
+      expect(reasonOf(await change('PATCH', 'disks/site', body))).toBe(
+        'DISK_NOT_PRIVATE',
+      );
+      expect(await disk('site')).toMatchObject({ visibility: 'private' });
+    }
+    await drive().use().put('still.txt', 'private');
+
+    await change('PUT', 'storage/default', { disk: 'local' });
+    expect(
+      (await change('PATCH', 'disks/site', { restore: true })).status,
+    ).toBe(200);
+    expect(await disk('site')).toMatchObject({
+      visibility: 'public',
+      management: { restorable: false, restoredVisibility: null },
+    });
+  });
+
+  it('changes only the size limit of a built-in disk, at once', async () => {
+    const { change, call, disk, drive, entries } = await fixture();
+    expect((await disk('local'))!.management).toMatchObject({
+      editable: true,
+      readonlyReason: null,
+      deletable: false,
+      deleteRefusal: 'builtin',
+      restorable: false,
+    });
+    for (const values of [
+      { visibility: 'public' },
+      { visibility: 'private' },
+      { url: 'https://files.example.com' },
+      { url: null },
+      { location: 'storage/uploads' },
+      { maxFileSizeMb: 5, visibility: 'public' },
+    ]) {
+      const refused = await change('PATCH', 'disks/local', { values });
+      expect([values, reasonOf(refused)]).toEqual([
+        values,
+        'DISK_FIELD_READONLY',
+      ]);
+    }
+    expect(
+      reasonOf(
+        await change('PATCH', 'disks/local', { values: { driver: 's3' } }),
+      ),
+    ).toBe('DISK_SETTING_INVALID');
+    expect(entries()).toEqual({});
+
+    const opened = drive().use('local');
+    await opened.put('kept.txt', 'kept');
+    const tested = await call('POST', 'disks/check', {
+      disk: 'local',
+      values: { maxFileSizeMb: 5 },
+    });
+    expect(tested.body.data).toMatchObject({ disk: 'local', ok: true });
+    expect(
+      (await change('PATCH', 'disks/local', { values: { maxFileSizeMb: 5 } }))
+        .status,
+    ).toBe(200);
+    expect(entries()).toEqual({ 'drive.disks.local.maxFileSizeMb': 5 });
+    expect(drive().getUploadLimit('local')).toEqual({ maxFileSizeMb: 5 });
+    expect(await drive().use('local').get('kept.txt')).toBe('kept');
+    expect(await disk('local')).toMatchObject({
+      maxFileSizeMb: 5,
+      management: { restorable: true, restoredVisibility: 'private' },
+    });
+    expect(reasonOf(await change('DELETE', 'disks/local'))).toBe(
+      'DISK_NOT_DELETABLE',
+    );
+
+    await change('PATCH', 'disks/local', { restore: true });
+    expect(entries()).toEqual({});
+    expect(drive().getUploadLimit('local')).toEqual({ maxFileSizeMb: 20 });
+  });
+
+  it('refuses a disk of the application code, and says why', async () => {
     const { change, disk } = await fixture({
       code: { custom: (() => undefined) as never },
     });
-    for (const [name, reason] of [
-      ['local', 'builtin'],
-      ['custom', 'code'],
-    ]) {
-      expect((await disk(name))!.management).toMatchObject({
-        editable: false,
-        readonlyReason: reason,
-        deletable: false,
-        deleteRefusal: reason,
-        restorable: false,
-      });
-      const refused = await change('PATCH', `disks/${name}`, {
-        values: { maxFileSizeMb: 1 },
-      });
-      expect(refused.body.error).toMatchObject({
-        reason: 'DISK_NOT_EDITABLE',
-        metadata: { readonlyReason: reason },
-      });
-    }
+    expect((await disk('custom'))!.management).toMatchObject({
+      editable: false,
+      readonlyReason: 'code',
+      deletable: false,
+      deleteRefusal: 'code',
+      restorable: false,
+    });
+    const refused = await change('PATCH', 'disks/custom', {
+      values: { maxFileSizeMb: 1 },
+    });
+    expect(refused.body.error).toMatchObject({
+      reason: 'DISK_NOT_EDITABLE',
+      metadata: { readonlyReason: 'code' },
+    });
     expect(reasonOf(await change('PATCH', 'disks/none', {}))).toBe(
       'DISK_NOT_FOUND',
     );

@@ -49,12 +49,12 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Change or restore a disk',
         operationId: 'fileUpdateDisk',
-        description: `Changes the given fields and leaves the others, or with \`restore\` drops every runtime change so the settings of the deployment apply again. A field set to null returns to its default. The disk is first checked with the resulting settings, and when it holds files, some of them are read; a change that fails either is not saved and the current settings stay in use. The driver, the directory of a local disk and the fields the driver marks \`immutable\` cannot change, since files already stored would be left behind. ${configureAccess}`,
+        description: `Changes the given fields and leaves the others, or with \`restore\` drops every runtime change so the settings of the deployment apply again. A field set to null returns to its default. The disk is first checked with the resulting settings, and when it holds files, some of them are read; a change that fails either is not saved and the current settings stay in use. The driver, the directory of a local disk and the fields the driver marks \`immutable\` cannot change, since files already stored would be left behind; of a built-in disk only \`maxFileSizeMb\` can. The default disk stays private. Changing \`visibility\` does not change the access of files already stored. ${configureAccess}`,
         responses: {
           200: dataResponse(DiskChangeSchema),
           400: apiErrorResponse(
             400,
-            'The disk cannot be changed (`DISK_NOT_EDITABLE`) or restored (`DISK_NOT_RESTORABLE`), a field is not valid (`DISK_SETTING_INVALID`), cannot change (`DISK_FIELD_IMMUTABLE`) or is set by the deployment (`DISK_FIELD_READONLY`), a public disk would be the default one (`DISK_NOT_PRIVATE`), the disk did not pass its check (`DISK_CHECK_FAILED`, with the steps in `metadata.check`), or the application cannot save disks (`FILE_STORAGE_READ_ONLY`, `CONFIG_STORE_DISABLED`) or secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
+            'The disk cannot be changed (`DISK_NOT_EDITABLE`) or restored (`DISK_NOT_RESTORABLE`), a field is not valid (`DISK_SETTING_INVALID`), cannot change (`DISK_FIELD_IMMUTABLE`) or is fixed by the deployment or on a built-in disk (`DISK_FIELD_READONLY`), a public disk would be the default one (`DISK_NOT_PRIVATE`), the disk did not pass its check (`DISK_CHECK_FAILED`, with the steps in `metadata.check`), or the application cannot save disks (`FILE_STORAGE_READ_ONLY`, `CONFIG_STORE_DISABLED`) or secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
           ),
           404: apiErrorResponse(
             404,

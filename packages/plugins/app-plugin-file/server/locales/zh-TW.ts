@@ -76,6 +76,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     max: '請輸入不大於 {{max}} 的值。',
     immutable: '磁碟建立後不能變更此項。',
     deployment: '此值由部署設定決定，只能在該處變更。',
+    builtin: '此儲存空間為系統內建，只能變更單檔上限。',
   },
 };
 

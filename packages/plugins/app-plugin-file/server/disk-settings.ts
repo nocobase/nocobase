@@ -36,6 +36,7 @@ import type {
   DiskManagement,
   DiskReadonlyReason,
   DiskFieldValue,
+  DiskVisibility,
   FileStorageConfiguration,
   FileStorageView,
 } from '../shared/storage.js';
@@ -123,7 +124,6 @@ function readonlyReasonOf(
   disk: DiskDescription,
   entry: NamedEntryInspection | undefined,
 ): DiskReadonlyReason | null {
-  if (disk.name === 'local' || entry?.protected) return 'builtin';
   if (disk.driver === 'custom') return 'code';
   const { readonlyReason } = describeConfiguration(app.config);
   if (readonlyReason) return readonlyReason;
@@ -147,13 +147,21 @@ function referencesTo(config: AppConfigAccessor, name: string): string[] {
     .map(({ path }) => config.publicPath?.(path) ?? path);
 }
 
+/** The application's own disks, such as `local`: never deleted, and only their file size limit changes. */
+function isBuiltin(
+  name: string,
+  entry: NamedEntryInspection | undefined,
+): boolean {
+  return name === 'local' || Boolean(entry?.protected);
+}
+
 function deleteRefusalOf(
   disk: DiskDescription,
   entry: NamedEntryInspection | undefined,
   references: readonly string[],
   usages: FileStorageView['usages'],
 ): DiskDeleteRefusal | null {
-  if (disk.name === 'local' || entry?.protected) return 'builtin';
+  if (isBuiltin(disk.name, entry)) return 'builtin';
   if (disk.driver === 'custom' || disk.source === 'code') return 'code';
   if (!entry || entry.inDeployment) return 'deployment';
   if (!entry.deletable) return 'readonly';
@@ -233,10 +241,14 @@ export function describeManagement(
             diskDefinition(app, disk.name),
           )
         : undefined;
+    const restorable = isRestorable(readonlyReason, entry);
     management.set(disk.name, {
       editable: readonlyReason === null,
       readonlyReason,
-      restorable: isRestorable(readonlyReason, entry),
+      restorable,
+      restoredVisibility: restorable
+        ? restoredVisibility(config, disk.name)
+        : null,
       deletable: deleteRefusal === null,
       deleteRefusal,
       references,
@@ -267,6 +279,34 @@ function isRestorable(
     (readonlyReason === null || readonlyReason === 'incomplete') &&
     Boolean(entry?.inDeployment && entry.stored)
   );
+}
+
+function planRestore(
+  config: AppConfigAccessor,
+  name: string,
+): NamedEntryChangePlan {
+  const prefix = `${DISKS}.${name}.`;
+  return {
+    changes: (config.items?.() ?? [])
+      .filter((item) => item.stored && item.path.startsWith(prefix))
+      .map((item) => ({ op: 'unset' as const, path: item.path })),
+    shadowed: [],
+  };
+}
+
+function restoredVisibility(
+  config: AppConfigAccessor,
+  name: string,
+): DiskVisibility | null {
+  const restored = previewNamedEntries(
+    config,
+    DISKS,
+    planRestore(config, name),
+  )[name];
+  const visibility = valueAt(restored, 'visibility');
+  return visibility === 'public' || visibility === 'private'
+    ? visibility
+    : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -461,11 +501,10 @@ function planUpdate(
         'DISK_NOT_RESTORABLE',
         `Disk "${name}" has no runtime changes over the settings of the deployment.`,
       );
-    const prefix = `${DISKS}.${name}.`;
-    const changes = (config.items?.() ?? [])
-      .filter((item) => item.stored && item.path.startsWith(prefix))
-      .map((item) => ({ op: 'unset' as const, path: item.path }));
-    return plannedChange(app, name, { changes, shadowed: [] }, text, false);
+    return keptPrivate(
+      disk,
+      plannedChange(app, name, planRestore(config, name), text, false),
+    );
   }
   const driver = diskDrivers(app).get(disk.driver);
   if (readonlyReason || !driver)
@@ -475,6 +514,19 @@ function planUpdate(
       `Disk "${name}" cannot be changed at runtime.`,
       { readonlyReason },
     );
+  if (isBuiltin(name, entry))
+    for (const field of Object.keys(input))
+      if (entry?.readonlyFields.includes(field))
+        throw invalidField(field, `"${field}" of a built-in disk is fixed.`, {
+          reason: 'DISK_FIELD_READONLY',
+          text: {
+            ns: '@nocobase/app-plugin-file',
+            key: 'errors.builtin',
+            defaultValue:
+              'This storage is built in, so only its maximum size per file can change.',
+          },
+          translate: text,
+        });
   const values = resolveValues(
     driver,
     input,
@@ -497,14 +549,30 @@ function planUpdate(
       throw deployed(field, `The deployment fixes "${field}".`);
   const plan = ops.planPatch(name, nestValues(values));
   const merged = previewNamedEntries(config, DISKS, plan)[name];
-  // Clearing a field only drops the saved value; one the deployment sets comes back and has to be cleared there.
+  // Clearing a field only drops the saved value; one the deployment sets comes back and has to be cleared there. Left
+  // over on a disk whose visibility has no use for it, such as a private disk's public address, it does no harm.
+  const unused = (field: string) =>
+    !Object.hasOwn(input, field) &&
+    entryFields(driver).find((item) => item.path === field)?.when?.field ===
+      'visibility';
   for (const [field, value] of Object.entries(values))
-    if (value === null && valueAt(merged, field) !== undefined)
+    if (
+      value === null &&
+      valueAt(merged, field) !== undefined &&
+      !unused(field)
+    )
       throw deployed(
         field,
         `The deployment sets "${field}"; it cannot be cleared here.`,
       );
-  const change = plannedChange(app, name, plan, text);
+  return keptPrivate(disk, plannedChange(app, name, plan, text));
+}
+
+/** Refuses a change, or a return to the deployment's settings, that would make the default disk public. */
+function keptPrivate(
+  disk: DiskDescription,
+  change: PlannedChange,
+): PlannedChange {
   if (disk.isDefault && change.definition.visibility !== disk.visibility)
     assertPrivate(change.definition.visibility);
   return change;

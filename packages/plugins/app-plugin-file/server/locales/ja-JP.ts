@@ -84,6 +84,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     immutable: 'ディスクの作成後は変更できません。',
     deployment:
       'この値はデプロイ設定で指定されているため、そちらでのみ変更できます。',
+    builtin:
+      '組み込みのストレージのため、変更できるのはファイルサイズ上限だけです。',
   },
 };
 

@@ -66,6 +66,11 @@ import {
   TabsList,
   TabsTrigger,
 } from '../../components/ui/tabs.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
 import { FILE_NAMESPACE } from '../../namespace.js';
 import { useFileStorageChecks } from './use-file-storage-checks.js';
 import {
@@ -89,7 +94,12 @@ import {
   type FileStorageDiskActions,
 } from './use-disk-actions.js';
 import { DriverIcon } from './driver-icon.js';
-import { diskProblems, driverLabel, type Translate } from './disk-text.js';
+import {
+  diskProblems,
+  driverLabel,
+  isBuiltin,
+  type Translate,
+} from './disk-text.js';
 import type { FileStorageChecks, RunCheck } from './use-file-storage-checks.js';
 import type { FileStorageTab } from './use-file-storage-navigation.js';
 
@@ -549,6 +559,7 @@ function DiskList({
                       {disk.name}
                     </RecordLink>
                     {disk.isDefault && <DefaultBadge t={t} />}
+                    {isBuiltin(disk) && <BuiltinBadge t={t} />}
                   </div>
                 </TableCell>
                 <TableCell>
@@ -904,6 +915,7 @@ function DiskDetail({
               {disk.name}
               <span className='flex flex-wrap items-center gap-2 tracking-normal'>
                 {disk.isDefault && <DefaultBadge t={t} />}
+                {isBuiltin(disk) && <BuiltinBadge t={t} />}
                 <DiskStatusBadge
                   disk={disk}
                   running={diskCheck.running}
@@ -1324,6 +1336,27 @@ function Notes({
 
 function DefaultBadge({ t }: { readonly t: Translate }): ReactElement {
   return <StatusBadge tone='info'>{t('storage.default')}</StatusBadge>;
+}
+
+/** Marks one of the application's own disks, and says on hover and on focus what that means. */
+function BuiltinBadge({ t }: { readonly t: Translate }): ReactElement {
+  const help = t('storage.builtinHelp');
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <StatusBadge
+            tabIndex={0}
+            role='note'
+            aria-label={`${t('storage.builtin')}${t('storage.separator')}${help}`}
+          />
+        }
+      >
+        {t('storage.builtin')}
+      </TooltipTrigger>
+      <TooltipContent>{help}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 /** Marks an identifier for `CodeText`. */

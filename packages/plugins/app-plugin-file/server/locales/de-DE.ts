@@ -88,6 +88,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Dies kann nach dem Anlegen des Datenträgers nicht mehr geändert werden.',
     deployment:
       'Dieser Wert wird im Deployment festgelegt und kann nur dort geändert werden.',
+    builtin:
+      'Dieser Speicher ist integriert, daher kann nur die maximale Dateigröße geändert werden.',
   },
 };
 

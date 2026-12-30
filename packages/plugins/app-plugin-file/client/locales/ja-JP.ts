@@ -60,6 +60,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       actions: '操作',
     },
     default: '既定',
+    builtin: '組み込み',
+    builtinHelp:
+      'システムに組み込まれたストレージです。保護されているため削除できません。',
     usageCount_one: '{{count}}個の機能',
     usageCount_other: '{{count}}個の機能',
     drivers: { custom: 'カスタムドライバー' },
@@ -265,6 +268,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       notConfigured: '先に設定の不足を補ってください。',
       checkFailed:
         '前回の確認に失敗しました。先にディスクをもう一度確認してください。',
+      restorePublic:
+        '既定のディスクのため、元に戻すと公開になります。先に別のディスクを既定にしてください。',
     },
     failures: {
       network:
@@ -299,6 +304,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       choose: '選択してください',
       fixed: 'ディスクの作成後は変更できません。',
       setByDeployment: 'この値はデプロイ時の設定で決まっています。',
+      builtin:
+        '組み込みのストレージのため、変更できるのはファイルサイズ上限だけです。',
+      defaultPrivate:
+        '既定のストレージは非公開である必要があります。公開に変更するには、先に別のストレージを既定にしてください。',
       secretSet: '設定済み。空のままにすると変更しません。',
       secretRemoved: '保存すると削除されます',
       removeSecret: '削除',
@@ -327,6 +336,20 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: '公開に変更しますか？',
+          description:
+            '公開範囲を変更しても、このストレージにある既存ファイルの権限は自動では一括変更されません。公開にすると、これまで非公開だったファイルが外部から見られるようになり、新しくアップロードするファイルも公開になります。',
+          confirm: '公開にする',
+        },
+        private: {
+          title: '非公開に変更しますか？',
+          description:
+            '公開範囲を変更しても、このストレージにある既存ファイルの権限は自動では一括変更されません。非公開にすると、これまでの公開直リンクは使えなくなります。',
+          confirm: '非公開にする',
+        },
+      },
       default: {
         title: '「{{disk}}」を既定に設定しますか？',
         description:

@@ -15,6 +15,7 @@ import {
   createDriveManager,
   DriveDiskConfigError,
   type AppDriveConfig,
+  type AppDriveDiskConfig,
   type DriveDiskSettings,
   type DriveDriverDefinition,
 } from '@nocobase/drive';
@@ -25,6 +26,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   AppConfig,
   createAppPaths,
+  namedEntryConfig,
   type NormalizedConfigVariant,
 } from '../src/config/index.js';
 import {
@@ -226,6 +228,61 @@ it('applies disks added, changed, removed and made default without a restart', a
   }
 });
 
+it('changes only the size limit of a protected disk, whichever driver it has', async () => {
+  const { app, config, provider } = await runtimeManaged(
+    {
+      disks: {
+        local: { driver: 'fs', visibility: 'private', location: root },
+        shelf: {
+          driver: 'shelf',
+          visibility: 'private',
+          shelf: 'top',
+        } as unknown as AppDriveDiskConfig,
+      },
+    },
+    [
+      defineDriveDriverVariant({
+        driver: 'shelf',
+        fields: [{ path: 'shelf', type: 'string', label: 'Shelf' }],
+        parse: (entry) => entry as unknown as DriveDiskSettings,
+      }),
+    ],
+    ['shelf'],
+  );
+  const set = (field: string, value: ConfigValue) =>
+    config.update([{ op: 'set', path: `drive.disks.${field}`, value }], {
+      expectedRevision: config.status().revision,
+    });
+  try {
+    for (const [field, value] of [
+      ['local', { driver: 'fs', visibility: 'private', location: root }],
+      ['local.driver', 's3'],
+      ['local.location', 'storage/uploads/other'],
+      ['local.visibility', 'public'],
+      ['local.url', 'https://files.example.com'],
+      ['shelf.shelf', 'bottom'],
+    ] as const)
+      await expect(set(field, value), field).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+      });
+    const manager = app.container.resolve(driveManagerToken);
+    await manager.use('local').put('kept.txt', 'kept');
+    for (const name of ['local', 'shelf']) {
+      expect(await set(`${name}.maxFileSizeMb`, 7)).toMatchObject({
+        takesEffect: 'now',
+      });
+      expect(manager.getUploadLimit(name)).toEqual({ maxFileSizeMb: 7 });
+      const entry = namedEntryConfig(config, 'drive.disks').inspectOne(name)!;
+      expect(entry).toMatchObject({ editable: true, deletable: false });
+      expect(entry.readonlyFields).toContain('visibility');
+      expect(entry.readonlyFields).not.toContain('maxFileSizeMb');
+    }
+    expect(await manager.use('local').get('kept.txt')).toBe('kept');
+  } finally {
+    await provider.shutdown();
+  }
+});
+
 it('keeps the deployment directory of a disk whose other settings are changed at runtime', async () => {
   const location = path.join(root, 'elsewhere');
   const { app, config, provider } = await runtimeManaged({
@@ -356,6 +413,7 @@ const photos = {
 async function runtimeManaged(
   overrides: Partial<AppDriveConfig> = {},
   variants: readonly NormalizedConfigVariant[] = [],
+  protectedDisks: readonly string[] = [],
 ) {
   const drive: AppDriveConfig = {
     default: 'local',
@@ -373,7 +431,11 @@ async function runtimeManaged(
   const app = await application(drive);
   const config = app.config as AppConfig;
   registerDriveConfig(config, app.paths.storageDir, variants);
-  config.defineSections(new Map([['drive', defineDriveConfig(drive).rules!]]));
+  config.defineSections(
+    new Map([
+      ['drive', defineDriveConfig(drive, { protected: protectedDisks }).rules!],
+    ]),
+  );
   config.registerConfigVariants(variants);
   let snapshot: ConfigStoreSnapshot = { revision: '1', entries: {} };
   const commit = (entries: ConfigStoreSnapshot['entries']) =>

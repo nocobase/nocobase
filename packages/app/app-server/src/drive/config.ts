@@ -42,7 +42,10 @@ const variants = {
   },
 };
 
-/** Opt into runtime disk management. Application-owned disks may extend the built-in protection. */
+/**
+ * Opt into runtime disk management. Application-owned disks may extend the built-in protection: a protected disk
+ * cannot be replaced or removed, and only its file size limit can change.
+ */
 export function defineDriveConfig(
   defaults: AppConfigDefinition<AppDriveConfig>['defaults'],
   options: { readonly protected?: readonly string[] } = {},
@@ -56,6 +59,7 @@ export function defineDriveConfig(
       'disks.*': {
         keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$',
         protected: protectedDisks,
+        protectedWritable: ['maxFileSizeMb'],
       },
     },
     writable: [
@@ -63,7 +67,6 @@ export function defineDriveConfig(
       'disks.*.driver',
       ...Array.from(fields, (field) => 'disks.*.' + field),
     ],
-    readonly: protectedDisks.map((name) => 'disks.' + name + '.**'),
     apply: 'live',
     liveMode: 'subscribe',
     secret: [

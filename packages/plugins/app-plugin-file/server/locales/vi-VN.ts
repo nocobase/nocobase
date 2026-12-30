@@ -85,6 +85,8 @@ const viVN: LocaleResource<typeof enUS> = {
     immutable: 'Không thể thay đổi mục này sau khi đĩa được tạo.',
     deployment:
       'Giá trị này do cấu hình triển khai đặt nên chỉ có thể thay đổi ở đó.',
+    builtin:
+      'Kho lưu trữ này được tích hợp sẵn nên chỉ có thể thay đổi kích thước tệp tối đa.',
   },
 };
 

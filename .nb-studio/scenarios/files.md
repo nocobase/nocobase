@@ -68,7 +68,7 @@ function: File upload and storage
   {
     "key": "files.storage-copy-config",
     "title": "An administrator copies the configuration example of a storage that cannot be edited on the page",
-    "expected": "How to change is offered only in the details of a storage that cannot be edited here, such as the built-in local disk. It opens a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
+    "expected": "How to change is offered only in the details of a storage that cannot be edited here, such as one opened by the application's code. It opens a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
   },
   {
     "key": "file-storage.view-vs-check",
@@ -112,6 +112,16 @@ function: File upload and storage
     "expected": "The type and the fields fixed at creation cannot be changed, a saved key reads as set, and after saving with the key left empty the disk still passes its check."
   },
   {
+    "key": "files.storage-visibility",
+    "title": "An administrator changes a disk between private and public",
+    "expected": "Choosing the other visibility at once asks for confirmation, saying that files already stored keep their permissions and what happens to old private files or old public links; Cancel keeps the visibility, and after confirming and saving the disk is listed with the new one. On the default disk the visibility is disabled and says that another storage must become the default first."
+  },
+  {
+    "key": "files.storage-builtin-limit",
+    "title": "An administrator raises the file size limit of the built-in local disk",
+    "expected": "The disk carries a Built-in badge. Its Edit dialog opens with Advanced settings expanded, only the maximum size per file can be changed, and after saving the list shows the new limit and uploads up to it are accepted without a restart."
+  },
+  {
     "key": "files.storage-s3-credentials",
     "title": "An administrator switches an S3 disk between access keys and the server's IAM role",
     "expected": "With the IAM role chosen the form asks for no keys, and after saving the disk no longer has the keys it had; with access keys chosen again, both must be entered before it can be saved."
@@ -124,7 +134,7 @@ function: File upload and storage
   {
     "key": "files.storage-restore",
     "title": "An administrator restores the deployment settings of a disk changed on the page",
-    "expected": "The disk shows the values of config.yml again. Restore deployment settings is offered only for a disk whose deployment settings were changed on the page."
+    "expected": "The disk shows the values of config.yml again. When that changes its visibility, the confirmation warns about the files already stored; the default disk cannot be restored to public, and the disabled entry says why. Restore deployment settings is offered only for a disk whose deployment settings were changed on the page."
   },
   {
     "key": "files.storage-delete",

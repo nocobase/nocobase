@@ -87,10 +87,24 @@ function driver(
   };
 }
 
+const VISIBILITY = field('visibility', {
+  label: 'Visibility',
+  required: true,
+  default: 'private',
+  options: [
+    { value: 'private', label: 'Private' },
+    { value: 'public', label: 'Public' },
+  ],
+});
 const FS = driver(
   'fs',
   'Local disk',
   [
+    VISIBILITY,
+    field('url', {
+      label: 'Public address',
+      when: { field: 'visibility', equals: 'public' },
+    }),
     field('maxFileSizeMb', {
       type: 'number',
       label: 'Maximum size per file',
@@ -178,8 +192,9 @@ function disk(name: string, overrides: Partial<StorageDisk> = {}): StorageDisk {
     source: 'code',
     management: {
       editable: false,
-      readonlyReason: 'builtin',
+      readonlyReason: 'code',
       restorable: false,
+      restoredVisibility: null,
       deletable: false,
       deleteRefusal: 'builtin',
       references: [],
@@ -777,6 +792,7 @@ function configurable(
           editable: true,
           readonlyReason: null,
           restorable: false,
+          restoredVisibility: null,
           deletable: true,
           deleteRefusal: null,
           references: [],
@@ -875,7 +891,7 @@ function press(name: string | RegExp): void {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
-async function choose(label: string, option: string): Promise<void> {
+async function choose(label: string | RegExp, option: string): Promise<void> {
   await userEvent.click(screen.getByLabelText(label));
   await userEvent.click(await screen.findByRole('option', { name: option }));
 }
@@ -1346,14 +1362,8 @@ describe('disk settings', () => {
     },
     {
       title: 'a built-in disk',
-      view: () =>
-        configurable({
-          editable: false,
-          readonlyReason: 'builtin',
-          deletable: false,
-          deleteRefusal: 'builtin',
-        }),
-      menu: { 'Set as default': null },
+      view: () => configurable({ deletable: false, deleteRefusal: 'builtin' }),
+      menu: { Edit: null, 'Set as default': null },
     },
     {
       title: 'a disk of the application code',
@@ -1390,6 +1400,24 @@ describe('disk settings', () => {
       menu: {
         Edit: null,
         Delete: 'This is the default disk. Choose another default first.',
+      },
+    },
+    {
+      title: 'the default disk that the deployment made public',
+      view: () =>
+        atticAs(
+          { isDefault: true },
+          {
+            deletable: false,
+            deleteRefusal: 'deployment',
+            restorable: true,
+            restoredVisibility: 'public',
+          },
+        ),
+      menu: {
+        Edit: null,
+        'Restore deployment settings':
+          'This is the default disk, and restoring would make it public. Choose another default first.',
       },
     },
     {
@@ -1478,6 +1506,171 @@ describe('disk settings', () => {
         expect(within(section!).getAllByText(reason!)).toHaveLength(1);
     },
   );
+
+  /** The view with "attic" as a local disk, edited with the built-in local form. */
+  const localAs = (
+    values: Record<string, string | number>,
+    overrides: Partial<StorageDisk> = {},
+    management: Partial<StorageDisk['management']> = {},
+  ) =>
+    atticAs(
+      {
+        driver: 'fs',
+        visibility: values.visibility as 'public' | 'private',
+        ...overrides,
+      },
+      { values, secrets: {}, ...management },
+    );
+  const editAttic = async () => {
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    await screen.findByRole('dialog', { name: 'Edit storage' });
+  };
+
+  it.each([
+    {
+      from: 'Private',
+      to: 'Public',
+      warning:
+        'Changing the visibility does not update the permissions of files already in this storage. Once it is public, old private files will be exposed, and newly uploaded files will be public too.',
+      confirm: 'Make public',
+      saved: { visibility: 'public', url: 'https://files.example.com' },
+    },
+    {
+      from: 'Public',
+      to: 'Private',
+      warning:
+        'Changing the visibility does not update the permissions of files already in this storage. Once it is private, old public direct links will stop working.',
+      confirm: 'Make private',
+      saved: { visibility: 'private' },
+    },
+  ])(
+    'asks before the visibility changes from $from to $to, and applies it only when confirmed',
+    async ({ from, to, warning, confirm, saved }) => {
+      const api = settingsServer(() =>
+        localAs({
+          visibility: from.toLowerCase(),
+          ...(from === 'Public' && { url: 'https://old.example.com' }),
+        }),
+      );
+      await renderPage('/', api.fetch);
+      await editAttic();
+      const visibility = screen.getByLabelText(/^Visibility/);
+      await choose(/^Visibility/, to);
+      let question = await screen.findByRole('alertdialog');
+      expect(question).toHaveTextContent(warning);
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(visibility).toHaveTextContent(from);
+
+      await choose(/^Visibility/, to);
+      question = await screen.findByRole('alertdialog');
+      fireEvent.click(within(question).getByRole('button', { name: confirm }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(visibility).toHaveTextContent(to);
+      // Returning to what is saved changes nothing, so nothing is asked.
+      await choose(/^Visibility/, from);
+      expect(visibility).toHaveTextContent(from);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+
+      await choose(/^Visibility/, to);
+      question = await screen.findByRole('alertdialog');
+      fireEvent.click(within(question).getByRole('button', { name: confirm }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      if (to === 'Public') type('Public address', 'https://files.example.com');
+      else expect(screen.queryByLabelText('Public address')).toBeNull();
+      press('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(api.requests.map(({ body }) => body)).toEqual([
+        { revision: 'r1', values: saved },
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      title: 'the built-in disk',
+      view: () =>
+        localAs(
+          { visibility: 'private' },
+          { isDefault: true },
+          {
+            deletable: false,
+            deleteRefusal: 'builtin',
+            readonlyFields: ['visibility', 'url'],
+          },
+        ),
+      note: 'This storage is built in, so only its maximum size per file can change.',
+    },
+    {
+      title: 'a private local disk that is the default',
+      view: () => localAs({ visibility: 'private' }, { isDefault: true }),
+      note: 'The default storage must be private. To make this one public, set another storage as the default first.',
+    },
+  ])(
+    'opens the advanced settings of $title, where all that can change is',
+    async ({ view, note }) => {
+      const api = settingsServer(view);
+      await renderPage('/', api.fetch);
+      await editAttic();
+      const visibility = screen.getByLabelText(/^Visibility/);
+      expect(visibility).toBeDisabled();
+      expect(visibility).toHaveAccessibleDescription(note);
+      type('Maximum size per file', '50');
+      press('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(api.requests.map(({ body }) => body)).toEqual([
+        { revision: 'r1', values: { maxFileSizeMb: 50 } },
+      ]);
+    },
+  );
+
+  it('keeps the advanced settings closed while something above them can change', async () => {
+    const api = settingsServer(() => localAs({ visibility: 'private' }));
+    await renderPage('/', api.fetch);
+    await editAttic();
+    expect(screen.queryByLabelText('Maximum size per file')).toBeNull();
+  });
+
+  it.each([
+    ['public', /old private files will be exposed/],
+    ['private', null],
+  ] as const)(
+    'warns before restoring a private disk to %s when that changes who can read it',
+    async (restoredVisibility, warning) => {
+      const api = settingsServer(() =>
+        configurable({ restorable: true, restoredVisibility }),
+      );
+      await renderPage('/', api.fetch);
+      await screen.findByRole('link', { name: 'attic' });
+      await rowAction('attic', 'Restore deployment settings');
+      const dialog = await screen.findByRole('alertdialog');
+      if (warning)
+        expect(within(dialog).getByRole('note')).toHaveTextContent(warning);
+      else expect(within(dialog).queryByRole('note')).toBeNull();
+    },
+  );
+
+  it('marks a built-in disk in the list and in its details', async () => {
+    const help =
+      'Built-in system storage. It is protected and cannot be deleted.';
+    const api = settingsServer(() =>
+      configurable({ deletable: false, deleteRefusal: 'builtin' }),
+    );
+    await renderPage('/', api.fetch);
+    const link = await screen.findByRole('link', { name: 'attic' });
+    const badge = within(link.closest('tr')!).getByRole('note', {
+      name: `Built-in, ${help}`,
+    });
+    await userEvent.hover(badge);
+    expect(await screen.findByText(help)).toBeTruthy();
+    fireEvent.click(link);
+    expect(
+      within(await screen.findByRole('heading', { name: /^attic/ })).getByText(
+        'Built-in',
+      ),
+    ).toBeTruthy();
+  });
 
   it('explains a read-only configuration instead of offering to add a disk', async () => {
     const api = settingsServer(() =>

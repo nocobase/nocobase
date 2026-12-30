@@ -57,6 +57,9 @@ const viVN: LocaleResource<typeof enUS> = {
       actions: 'Thao tác',
     },
     default: 'Mặc định',
+    builtin: 'Tích hợp sẵn',
+    builtinHelp:
+      'Kho lưu trữ tích hợp sẵn của hệ thống. Được bảo vệ và không thể xóa.',
     usageCount_one: '{{count}} tính năng',
     usageCount_other: '{{count}} tính năng',
     drivers: { custom: 'Driver tùy chỉnh' },
@@ -263,6 +266,8 @@ const viVN: LocaleResource<typeof enUS> = {
       notConfigured: 'Trước tiên hãy hoàn tất cài đặt của ổ đĩa.',
       checkFailed:
         'Lần kiểm tra gần nhất không đạt. Trước tiên hãy kiểm tra lại ổ đĩa.',
+      restorePublic:
+        'Đây là ổ đĩa mặc định và việc khôi phục sẽ khiến nó thành công khai. Hãy chọn ổ đĩa mặc định khác trước.',
     },
     failures: {
       network:
@@ -297,6 +302,10 @@ const viVN: LocaleResource<typeof enUS> = {
       choose: 'Chọn',
       fixed: 'Không thể thay đổi sau khi đã tạo ổ đĩa.',
       setByDeployment: 'Giá trị này do bản triển khai đặt.',
+      builtin:
+        'Kho lưu trữ này được tích hợp sẵn nên chỉ có thể thay đổi kích thước tệp tối đa.',
+      defaultPrivate:
+        'Kho lưu trữ mặc định phải là riêng tư. Để chuyển kho này thành công khai, trước tiên hãy đặt kho khác làm mặc định.',
       secretSet: 'Đã đặt. Để trống để giữ nguyên.',
       secretRemoved: 'Sẽ bị gỡ bỏ khi lưu',
       removeSecret: 'Gỡ bỏ',
@@ -324,6 +333,20 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Chuyển thành công khai?',
+          description:
+            'Thay đổi chế độ hiển thị không tự động cập nhật quyền của các tệp đã có trong kho lưu trữ này. Khi chuyển thành công khai, các tệp riêng tư cũ sẽ bị lộ và tệp mới tải lên cũng sẽ công khai.',
+          confirm: 'Chuyển thành công khai',
+        },
+        private: {
+          title: 'Chuyển thành riêng tư?',
+          description:
+            'Thay đổi chế độ hiển thị không tự động cập nhật quyền của các tệp đã có trong kho lưu trữ này. Khi chuyển thành riêng tư, các liên kết trực tiếp công khai cũ sẽ không còn hoạt động.',
+          confirm: 'Chuyển thành riêng tư',
+        },
+      },
       default: {
         title: 'Đặt {{disk}} làm mặc định?',
         description:

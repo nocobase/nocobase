@@ -74,7 +74,7 @@ const fs: DriveDriverDefinition<FsDriveDiskConfig> = {
       );
   },
   createDriver: createFsDriver,
-  immutableFields: ['location', 'visibility'],
+  immutableFields: ['location'],
   newDisk: (name) => ({ location: `storage/uploads/${name}` }),
   describeLocation: (disk, { rootDir }) =>
     relativeLocation(nonEmpty(disk.location), rootDir),
@@ -119,7 +119,7 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
   },
   createDriver: createS3Driver,
   signedUrlsForceDisposition: (driver) => driver instanceof S3Driver,
-  immutableFields: ['bucket', 'region', 'visibility'],
+  immutableFields: ['bucket', 'region'],
   describeLocation: (disk) => bucketLocation(disk, disk.endpoint),
   downloadUrls: (disk) => (disk.visibility === 'public' ? 'public' : 'signed'),
   diagnose: (disk) =>
@@ -227,7 +227,7 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
   parse: parseOssDisk,
   createDriver: createOssDriver,
   signedUrlsForceDisposition: isOssDriver,
-  immutableFields: ['bucket', 'region', 'visibility'],
+  immutableFields: ['bucket', 'region'],
   describeLocation: (disk) => bucketLocation(disk, disk.domain),
   downloadUrls: (disk) => (disk.visibility === 'public' ? 'public' : 'signed'),
   diagnose: diagnoseOss,

@@ -61,6 +61,9 @@ const deDE: LocaleResource<typeof enUS> = {
       actions: 'Aktionen',
     },
     default: 'Standard',
+    builtin: 'Integriert',
+    builtinHelp:
+      'Integrierter Systemspeicher. Er ist geschützt und kann nicht gelöscht werden.',
     usageCount_one: '{{count}} Funktion',
     usageCount_other: '{{count}} Funktionen',
     drivers: { custom: 'Benutzerdefinierter Treiber' },
@@ -280,6 +283,8 @@ const deDE: LocaleResource<typeof enUS> = {
       notConfigured: 'Vervollständigen Sie zuerst die Einstellungen.',
       checkFailed:
         'Die letzte Prüfung ist fehlgeschlagen. Prüfen Sie den Datenträger zuerst erneut.',
+      restorePublic:
+        'Dies ist der Standarddatenträger, und die Wiederherstellung würde ihn öffentlich machen. Wählen Sie zuerst einen anderen Standard.',
     },
     failures: {
       network:
@@ -316,6 +321,10 @@ const deDE: LocaleResource<typeof enUS> = {
       fixed:
         'Dies kann nicht mehr geändert werden, sobald der Datenträger existiert.',
       setByDeployment: 'Die Bereitstellung legt diesen Wert fest.',
+      builtin:
+        'Dieser Speicher ist integriert, daher kann nur die maximale Dateigröße geändert werden.',
+      defaultPrivate:
+        'Der Standardspeicher muss privat sein. Um diesen öffentlich zu machen, legen Sie zuerst einen anderen Speicher als Standard fest.',
       secretSet: 'Festgelegt. Leer lassen, um den Wert beizubehalten.',
       secretRemoved: 'Wird beim Speichern entfernt',
       removeSecret: 'Entfernen',
@@ -344,6 +353,20 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Sichtbarkeit auf öffentlich ändern?',
+          description:
+            'Das Ändern der Sichtbarkeit passt die Berechtigungen der bereits in diesem Speicher vorhandenen Dateien nicht automatisch an. Nach der Umstellung auf öffentlich sind alte private Dateien offen zugänglich, und neu hochgeladene Dateien sind ebenfalls öffentlich.',
+          confirm: 'Öffentlich machen',
+        },
+        private: {
+          title: 'Sichtbarkeit auf privat ändern?',
+          description:
+            'Das Ändern der Sichtbarkeit passt die Berechtigungen der bereits in diesem Speicher vorhandenen Dateien nicht automatisch an. Nach der Umstellung auf privat funktionieren alte öffentliche Direktlinks nicht mehr.',
+          confirm: 'Privat machen',
+        },
+      },
       default: {
         title: '{{disk}} als Standard festlegen?',
         description:

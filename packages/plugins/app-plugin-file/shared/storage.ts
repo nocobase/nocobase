@@ -137,8 +137,6 @@ export interface FileUsageStats {
 
 /** Why a disk cannot be changed on the settings page. */
 export type DiskReadonlyReason =
-  /** The application's own disk, such as `local`. */
-  | 'builtin'
   /** A driver created by the application's code. */
   | 'code'
   /** The deployment left out or misspelled a field that cannot be changed at runtime, such as the bucket. */
@@ -152,6 +150,7 @@ export type DiskReadonlyReason =
 
 /** Why a disk cannot be deleted. */
 export type DiskDeleteRefusal =
+  /** The application's own disk, such as `local`. */
   | 'builtin'
   | 'code'
   /** A configuration file or the environment defines it. */
@@ -172,11 +171,16 @@ export interface DiskManagement {
   readonly readonlyReason: DiskReadonlyReason | null;
   /** Whether runtime changes hide the deployment's own settings, which can be restored. */
   readonly restorable: boolean;
+  /** The visibility the disk returns to when restored; null when it is not restorable. */
+  readonly restoredVisibility: DiskVisibility | null;
   readonly deletable: boolean;
   readonly deleteRefusal: DiskDeleteRefusal | null;
   /** The settings naming the disk, such as `knowledge.disk`. */
   readonly references: readonly string[];
-  /** Fields of an editable disk that the environment or a lock keeps from being changed. */
+  /**
+   * Fields of an editable disk that cannot be changed: all but the file size limit of a built-in one, and those the
+   * environment or a lock fixes.
+   */
   readonly readonlyFields: readonly string[];
   /** Current values by field path, without secrets; null for a caller who may not configure disks. */
   readonly values: DiskFieldValues | null;

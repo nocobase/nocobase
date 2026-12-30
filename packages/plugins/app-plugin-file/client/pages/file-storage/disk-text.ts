@@ -21,6 +21,11 @@ export function driverLabel(
   );
 }
 
+/** One of the application's own disks, such as `local`. */
+export function isBuiltin(disk: StorageDisk): boolean {
+  return disk.management.deleteRefusal === 'builtin';
+}
+
 /** What is wrong with a disk's settings: the words of its driver, or the page's for a code it knows. */
 export function problemsText(
   problems: readonly string[],

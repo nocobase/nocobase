@@ -55,6 +55,9 @@ export default {
       actions: 'Actions',
     },
     default: 'Default',
+    builtin: 'Built-in',
+    builtinHelp:
+      'Built-in system storage. It is protected and cannot be deleted.',
     usageCount_one: '{{count}} feature',
     usageCount_other: '{{count}} features',
     drivers: { custom: 'Custom driver' },
@@ -257,6 +260,8 @@ export default {
       notPrivate: 'Only a private disk can be the default.',
       notConfigured: 'Complete its settings first.',
       checkFailed: 'The last check failed. Check the disk again first.',
+      restorePublic:
+        'This is the default disk, and restoring would make it public. Choose another default first.',
     },
     failures: {
       network:
@@ -291,6 +296,10 @@ export default {
       choose: 'Choose',
       fixed: 'This cannot change once the disk exists.',
       setByDeployment: 'The deployment sets this value.',
+      builtin:
+        'This storage is built in, so only its maximum size per file can change.',
+      defaultPrivate:
+        'The default storage must be private. To make this one public, set another storage as the default first.',
       secretSet: 'Set. Leave empty to keep it.',
       secretRemoved: 'Removed when you save',
       removeSecret: 'Remove',
@@ -318,6 +327,20 @@ export default {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Change visibility to public?',
+          description:
+            'Changing the visibility does not update the permissions of files already in this storage. Once it is public, old private files will be exposed, and newly uploaded files will be public too.',
+          confirm: 'Make public',
+        },
+        private: {
+          title: 'Change visibility to private?',
+          description:
+            'Changing the visibility does not update the permissions of files already in this storage. Once it is private, old public direct links will stop working.',
+          confirm: 'Make private',
+        },
+      },
       default: {
         title: 'Set {{disk}} as the default?',
         description:

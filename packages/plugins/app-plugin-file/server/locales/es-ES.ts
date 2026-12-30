@@ -85,6 +85,8 @@ const esES: LocaleResource<typeof enUS> = {
     immutable: 'No se puede cambiar una vez creado el disco.',
     deployment:
       'El despliegue define este valor, así que solo se puede cambiar allí.',
+    builtin:
+      'Este almacenamiento está integrado, así que solo se puede cambiar el tamaño máximo de archivo.',
   },
 };
 

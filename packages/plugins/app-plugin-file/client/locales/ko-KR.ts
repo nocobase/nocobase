@@ -58,6 +58,9 @@ const koKR: LocaleResource<typeof enUS> = {
       actions: '관리',
     },
     default: '기본값',
+    builtin: '내장',
+    builtinHelp:
+      '시스템 내장 스토리지입니다. 보호되어 있어 삭제할 수 없습니다.',
     usageCount_one: '기능 {{count}}개',
     usageCount_other: '기능 {{count}}개',
     drivers: { custom: '사용자 정의 드라이버' },
@@ -257,6 +260,8 @@ const koKR: LocaleResource<typeof enUS> = {
       notPrivate: '비공개 디스크만 기본값으로 설정할 수 있습니다.',
       notConfigured: '먼저 설정을 완료하세요.',
       checkFailed: '마지막 점검에 실패했습니다. 먼저 디스크를 다시 점검하세요.',
+      restorePublic:
+        '기본 디스크이며, 복원하면 공개로 바뀝니다. 먼저 다른 기본 디스크를 선택하세요.',
     },
     failures: {
       network: '서버에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.',
@@ -289,6 +294,9 @@ const koKR: LocaleResource<typeof enUS> = {
       choose: '선택하세요',
       fixed: '디스크를 만든 후에는 변경할 수 없습니다.',
       setByDeployment: '배포에서 설정한 값입니다.',
+      builtin: '내장 스토리지이므로 최대 파일 크기만 변경할 수 있습니다.',
+      defaultPrivate:
+        '기본 스토리지는 비공개여야 합니다. 공개로 변경하려면 먼저 다른 스토리지를 기본값으로 설정하세요.',
       secretSet: '설정됨. 비워 두면 그대로 유지됩니다.',
       secretRemoved: '저장하면 제거됩니다',
       removeSecret: '제거',
@@ -317,6 +325,20 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: '공개로 변경할까요?',
+          description:
+            '공개 범위를 변경해도 이 스토리지에 이미 있는 파일의 권한은 자동으로 일괄 변경되지 않습니다. 공개로 변경하면 기존 비공개 파일이 노출되고 새로 업로드하는 파일도 공개됩니다.',
+          confirm: '공개로 변경',
+        },
+        private: {
+          title: '비공개로 변경할까요?',
+          description:
+            '공개 범위를 변경해도 이 스토리지에 이미 있는 파일의 권한은 자동으로 일괄 변경되지 않습니다. 비공개로 변경하면 기존 공개 직접 링크를 더 이상 사용할 수 없습니다.',
+          confirm: '비공개로 변경',
+        },
+      },
       default: {
         title: '“{{disk}}” 디스크를 기본값으로 설정할까요?',
         description:

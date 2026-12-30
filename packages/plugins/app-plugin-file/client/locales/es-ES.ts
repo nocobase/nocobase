@@ -60,6 +60,9 @@ const esES: LocaleResource<typeof enUS> = {
       actions: 'Acciones',
     },
     default: 'Predeterminado',
+    builtin: 'Integrado',
+    builtinHelp:
+      'Almacenamiento integrado del sistema. Está protegido y no se puede eliminar.',
     usageCount_one: '{{count}} función',
     usageCount_many: '{{count}} funciones',
     usageCount_other: '{{count}} funciones',
@@ -270,6 +273,8 @@ const esES: LocaleResource<typeof enUS> = {
       notConfigured: 'Completa primero sus ajustes.',
       checkFailed:
         'La última comprobación falló. Vuelve a comprobar el disco primero.',
+      restorePublic:
+        'Es el disco predeterminado y, al restaurarlo, pasaría a ser público. Elige otro primero.',
     },
     failures: {
       network:
@@ -305,6 +310,10 @@ const esES: LocaleResource<typeof enUS> = {
       choose: 'Elegir',
       fixed: 'No se puede cambiar una vez creado el disco.',
       setByDeployment: 'El despliegue define este valor.',
+      builtin:
+        'Este almacenamiento está integrado, así que solo se puede cambiar el tamaño máximo de archivo.',
+      defaultPrivate:
+        'El almacenamiento predeterminado debe ser privado. Para hacer público este, establece primero otro como predeterminado.',
       secretSet: 'Definido. Déjalo vacío para conservarlo.',
       secretRemoved: 'Se quitará al guardar',
       removeSecret: 'Quitar',
@@ -332,6 +341,20 @@ const esES: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: '¿Cambiar la visibilidad a pública?',
+          description:
+            'Cambiar la visibilidad no actualiza automáticamente los permisos de los archivos que ya están en este almacenamiento. Al hacerlo público, los archivos privados antiguos quedarán expuestos y los que se suban a partir de entonces también serán públicos.',
+          confirm: 'Hacer público',
+        },
+        private: {
+          title: '¿Cambiar la visibilidad a privada?',
+          description:
+            'Cambiar la visibilidad no actualiza automáticamente los permisos de los archivos que ya están en este almacenamiento. Al hacerlo privado, los enlaces directos públicos antiguos dejarán de funcionar.',
+          confirm: 'Hacer privado',
+        },
+      },
       default: {
         title: '¿Establecer {{disk}} como predeterminado?',
         description:

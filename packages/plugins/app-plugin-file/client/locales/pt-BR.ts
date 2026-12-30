@@ -61,6 +61,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       actions: 'Ações',
     },
     default: 'Padrão',
+    builtin: 'Integrado',
+    builtinHelp:
+      'Armazenamento integrado do sistema. Ele é protegido e não pode ser excluído.',
     usageCount_one: '{{count}} recurso',
     usageCount_many: '{{count}} recursos',
     usageCount_other: '{{count}} recursos',
@@ -264,6 +267,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       notConfigured: 'Complete primeiro as configurações.',
       checkFailed:
         'A última verificação falhou. Verifique o disco novamente primeiro.',
+      restorePublic:
+        'Este é o disco padrão, e a restauração o tornaria público. Escolha outro padrão primeiro.',
     },
     failures: {
       network:
@@ -299,6 +304,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       choose: 'Escolher',
       fixed: 'Não pode ser alterado depois que o disco é criado.',
       setByDeployment: 'A implantação define este valor.',
+      builtin:
+        'Este armazenamento é integrado, portanto só o tamanho máximo do arquivo pode ser alterado.',
+      defaultPrivate:
+        'O armazenamento padrão deve ser privado. Para tornar este público, defina primeiro outro armazenamento como padrão.',
       secretSet: 'Definido. Deixe em branco para manter.',
       secretRemoved: 'Será removido ao salvar',
       removeSecret: 'Remover',
@@ -326,6 +335,20 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Alterar a visibilidade para pública?',
+          description:
+            'Alterar a visibilidade não atualiza automaticamente as permissões dos arquivos que já estão neste armazenamento. Ao torná-lo público, os arquivos privados antigos ficarão expostos, e os novos arquivos enviados também serão públicos.',
+          confirm: 'Tornar público',
+        },
+        private: {
+          title: 'Alterar a visibilidade para privada?',
+          description:
+            'Alterar a visibilidade não atualiza automaticamente as permissões dos arquivos que já estão neste armazenamento. Ao torná-lo privado, os links diretos públicos antigos deixarão de funcionar.',
+          confirm: 'Tornar privado',
+        },
+      },
       default: {
         title: 'Definir {{disk}} como padrão?',
         description:

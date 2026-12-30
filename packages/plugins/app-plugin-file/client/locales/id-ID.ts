@@ -60,6 +60,9 @@ const idID: LocaleResource<typeof enUS> = {
       actions: 'Tindakan',
     },
     default: 'Bawaan',
+    builtin: 'Bawaan sistem',
+    builtinHelp:
+      'Penyimpanan bawaan sistem. Dilindungi dan tidak dapat dihapus.',
     usageCount_one: '{{count}} fitur',
     usageCount_other: '{{count}} fitur',
     drivers: { custom: 'Driver kustom' },
@@ -263,6 +266,8 @@ const idID: LocaleResource<typeof enUS> = {
       notConfigured: 'Lengkapi dahulu pengaturannya.',
       checkFailed:
         'Pemeriksaan terakhir gagal. Periksa kembali disk terlebih dahulu.',
+      restorePublic:
+        'Ini adalah disk default, dan pemulihan akan menjadikannya publik. Pilih default lain terlebih dahulu.',
     },
     failures: {
       network:
@@ -297,6 +302,10 @@ const idID: LocaleResource<typeof enUS> = {
       choose: 'Pilih',
       fixed: 'Tidak dapat diubah setelah disk dibuat.',
       setByDeployment: 'Nilai ini diatur oleh deployment.',
+      builtin:
+        'Penyimpanan ini merupakan bawaan sistem, jadi hanya ukuran file maksimumnya yang dapat diubah.',
+      defaultPrivate:
+        'Penyimpanan default harus privat. Untuk menjadikannya publik, tetapkan dahulu penyimpanan lain sebagai default.',
       secretSet: 'Sudah diatur. Kosongkan untuk mempertahankannya.',
       secretRemoved: 'Dihapus saat disimpan',
       removeSecret: 'Hapus',
@@ -324,6 +333,20 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: 'Ubah visibilitas menjadi publik?',
+          description:
+            'Mengubah visibilitas tidak otomatis memperbarui izin file yang sudah ada di penyimpanan ini. Setelah menjadi publik, file privat lama akan terekspos, dan file yang baru diunggah juga akan bersifat publik.',
+          confirm: 'Jadikan publik',
+        },
+        private: {
+          title: 'Ubah visibilitas menjadi privat?',
+          description:
+            'Mengubah visibilitas tidak otomatis memperbarui izin file yang sudah ada di penyimpanan ini. Setelah menjadi privat, tautan langsung publik yang lama tidak akan berfungsi lagi.',
+          confirm: 'Jadikan privat',
+        },
+      },
       default: {
         title: 'Jadikan {{disk}} default?',
         description:

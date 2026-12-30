@@ -85,6 +85,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     immutable: 'Isso não pode ser alterado depois que o disco é criado.',
     deployment:
       'A implantação define este valor, portanto ele só pode ser alterado lá.',
+    builtin:
+      'Este armazenamento é integrado, portanto só o tamanho máximo do arquivo pode ser alterado.',
   },
 };
 

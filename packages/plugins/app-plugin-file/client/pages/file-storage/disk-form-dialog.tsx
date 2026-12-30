@@ -80,7 +80,12 @@ import {
   shownFields,
   valueErrors,
 } from './disk-form-values.js';
-import { diskFailure, type DiskFailure, type Translate } from './disk-text.js';
+import {
+  diskFailure,
+  isBuiltin,
+  type DiskFailure,
+  type Translate,
+} from './disk-text.js';
 import { DriverIcon } from './driver-icon.js';
 
 interface FormState {
@@ -158,8 +163,9 @@ export function DiskFormDialog({
   const [busy, setBusy] = useState<'save' | 'test'>();
   const [failure, setFailure] = useState(NO_FAILURE);
   const [tested, setTested] = useState<CheckResult>();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  /** The visibility chosen instead of the saved one, until its consequences are confirmed. */
+  const [switching, setSwitching] = useState<'public' | 'private'>();
   // Counts refused submissions; each one moves the focus to the first field that is wrong.
   const [refused, setRefused] = useState(0);
   useEffect(() => {
@@ -215,7 +221,22 @@ export function DiskFormDialog({
       form: { ...current.form, ...next },
     }));
   };
-  const setValue = (path: string, value: DiskFieldValue | null) => {
+  const setValue = (
+    path: string,
+    value: DiskFieldValue | null,
+    confirmed = false,
+  ) => {
+    if (
+      path === 'visibility' &&
+      !creating &&
+      !confirmed &&
+      (value === 'public' || value === 'private') &&
+      value !== form.values.visibility &&
+      value !== initial.values.visibility
+    ) {
+      setSwitching(value);
+      return;
+    }
     change({}, path);
     // Merged with the latest values, since a driver's own form may change several fields at once.
     setState((current) => ({
@@ -294,8 +315,24 @@ export function DiskFormDialog({
         (field) =>
           field.when?.field === path && fixedByDeployment.has(field.path),
       ));
+  /** Why a field cannot be changed, however the form is filled in. */
+  const fixedNote = (field: DiskFieldDescription): string | undefined => {
+    if (creating) return undefined;
+    if (isBuiltin(disk) && isDeployed(field)) return t('storage.form.builtin');
+    if (field.immutable) return t('storage.form.fixed');
+    if (isDeployed(field)) return t('storage.form.setByDeployment');
+    // A change to public made before the disk became the default can still be taken back.
+    if (
+      field.path === 'visibility' &&
+      disk.isDefault &&
+      initial.values.visibility === 'private' &&
+      form.values.visibility === 'private'
+    )
+      return t('storage.form.defaultPrivate');
+    return undefined;
+  };
   const isDisabled = (field: DiskFieldDescription): boolean =>
-    busy !== undefined || (!creating && field.immutable) || isDeployed(field);
+    busy !== undefined || fixedNote(field) !== undefined;
   const renderField = (field: DiskFieldDescription): ReactElement => (
     <DiskField
       key={field.path}
@@ -304,19 +341,19 @@ export function DiskFormDialog({
       value={form.values[field.path] ?? null}
       onChange={(value) => setValue(field.path, value)}
       disabled={isDisabled(field)}
-      note={
-        !creating && field.immutable
-          ? t('storage.form.fixed')
-          : isDeployed(field)
-            ? t('storage.form.setByDeployment')
-            : undefined
-      }
+      note={fixedNote(field)}
       error={errors[field.path]}
       secretSet={secrets[field.path] === true}
       t={t}
     />
   );
   const advanced = shown.filter((field) => field.advanced);
+  const [advancedOpen, setAdvancedOpen] = useState(
+    // Nothing but fixed fields above them would look as if the disk could not be changed at all.
+    () =>
+      !creating &&
+      shown.every((field) => field.advanced || fixedNote(field) !== undefined),
+  );
   const loadForm = useService(clientDriveDriversToken).get(
     form.driver,
   )?.settingsForm;
@@ -461,7 +498,7 @@ export function DiskFormDialog({
                   name={name}
                   creating={creating}
                   values={form.values}
-                  onChange={setValue}
+                  onChange={(path, value) => setValue(path, value)}
                   secrets={secrets}
                   errors={errors}
                   isDisabled={(path) => {
@@ -546,6 +583,37 @@ export function DiskFormDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog
+        open={switching !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setSwitching(undefined);
+        }}
+      >
+        {switching ? (
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t(`storage.confirm.visibility.${switching}.title`)}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t(`storage.confirm.visibility.${switching}.description`)}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('storage.form.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                variant={switching === 'public' ? 'destructive' : 'default'}
+                onClick={() => {
+                  setValue('visibility', switching, true);
+                  setSwitching(undefined);
+                }}
+              >
+                {t(`storage.confirm.visibility.${switching}.confirm`)}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        ) : null}
+      </AlertDialog>
       <AlertDialog
         open={discarding}
         onOpenChange={(open) => {

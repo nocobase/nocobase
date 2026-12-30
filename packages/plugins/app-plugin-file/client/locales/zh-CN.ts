@@ -55,6 +55,8 @@ const zhCN: LocaleResource<typeof enUS> = {
       actions: '操作',
     },
     default: '默认',
+    builtin: '内置',
+    builtinHelp: '系统内置存储，受保护无法删除',
     usageCount_one: '{{count}} 个功能',
     usageCount_other: '{{count}} 个功能',
     drivers: { custom: '自定义驱动' },
@@ -243,6 +245,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       notPrivate: '只有私有磁盘可以设为默认。',
       notConfigured: '请先补全设置。',
       checkFailed: '上次检查未通过，请先重新检查该磁盘。',
+      restorePublic: '这是默认磁盘，恢复后会变为公开，请先选择其他默认磁盘。',
     },
     failures: {
       network: '无法连接服务器。请检查网络后重试。',
@@ -272,6 +275,9 @@ const zhCN: LocaleResource<typeof enUS> = {
       choose: '请选择',
       fixed: '磁盘创建后不能修改。',
       setByDeployment: '该值由部署配置设置。',
+      builtin: '该存储为系统内置，只能修改单文件上限。',
+      defaultPrivate:
+        '默认存储必须为私有；如需改为公开，请先将其他存储设为默认',
       secretSet: '已设置，留空则保持不变。',
       secretRemoved: '保存后移除',
       removeSecret: '移除',
@@ -299,6 +305,20 @@ const zhCN: LocaleResource<typeof enUS> = {
       },
     },
     confirm: {
+      visibility: {
+        public: {
+          title: '将可见性改为公开？',
+          description:
+            '更改可见性不会自动批量修改该存储上已有文件的权限。改为公开后，旧的私有文件将会暴露，新上传的文件也会设为公开。',
+          confirm: '改为公开',
+        },
+        private: {
+          title: '将可见性改为私有？',
+          description:
+            '更改可见性不会自动批量修改该存储上已有文件的权限。改为私有后，旧的公开直链将会失效。',
+          confirm: '改为私有',
+        },
+      },
       default: {
         title: '将 {{disk}} 设为默认？',
         description:

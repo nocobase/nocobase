@@ -1,6 +1,8 @@
+import { TriangleAlert } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type { DiskChange } from '../../../shared/storage.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { PendingButton } from '../../components/pending-button.js';
 import {
   AlertDialog,
@@ -45,6 +47,7 @@ export function ConfirmDiskDialog({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<DiskFailure>();
   const { revision } = view.configuration;
+  const restored = disk.management.restoredVisibility;
   const run = async (): Promise<void> => {
     setBusy(true);
     setFailure(undefined);
@@ -84,6 +87,17 @@ export function ConfirmDiskDialog({
             })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {action === 'restore' && restored && restored !== disk.visibility ? (
+          <Alert role='note'>
+            <TriangleAlert
+              aria-hidden='true'
+              className='text-(--status-warning)'
+            />
+            <AlertDescription>
+              {t(`storage.confirm.visibility.${restored}.description`)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {failure ? (
           <DiskFeedback
             title={
