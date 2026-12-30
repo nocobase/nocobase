@@ -8,7 +8,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactElement,
 } from 'react';
 
@@ -75,14 +74,14 @@ export function ReviewContent({
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const toaster = useToaster();
   const text = useRunText();
-  const [search, setSearch] = useState('');
   const {
     pagination,
     filter = 'all',
+    search,
     show,
   } = useEmbeddedTableUrl('review', FILTERS);
   const showFilter = (value: ReviewFilter | null) =>
-    show(value === 'all' || value === null ? undefined : value);
+    show({ filter: value === 'all' || value === null ? '' : value });
   const searched = useMemo(
     () => filterReview(users, choices, search, 'all'),
     [users, choices, search],
@@ -100,12 +99,9 @@ export function ReviewContent({
     rowCount: shown.length,
   });
 
+  const filtered = search !== '' || filter !== 'all';
+
   // The first user whose choice was refused, wherever it is.
-  const [seenProblem, setSeenProblem] = useState(problem);
-  if (problem !== seenProblem) {
-    setSeenProblem(problem);
-    if (problem && refused.length) setSearch('');
-  }
   const revealRef = useRef<number>(undefined);
   useEffect(() => {
     const index = problem
@@ -113,13 +109,14 @@ export function ReviewContent({
       : -1;
     revealRef.current =
       index < 0 ? undefined : Math.floor(index / pagination.pageSize);
-    if (revealRef.current !== undefined) show(undefined, revealRef.current);
+    if (revealRef.current !== undefined)
+      show({ filter: '', search: '' }, revealRef.current);
     // Only once the refusal arrives, not while its users are corrected one by one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem]);
   useEffect(() => {
     // The table follows the address, some renders later.
-    if (pagination.pageIndex !== revealRef.current || filter !== 'all') return;
+    if (pagination.pageIndex !== revealRef.current || filtered) return;
     revealRef.current = undefined;
     document
       .querySelector<HTMLElement>('[data-review] [aria-invalid="true"]')
@@ -213,7 +210,6 @@ export function ReviewContent({
     }),
     [choices, refused, pending, choose],
   );
-  const filtered = search !== '' || filter !== 'all';
   const option = (value: ReviewFilter) =>
     value === 'all'
       ? t('review.filter.all')
@@ -252,18 +248,12 @@ export function ReviewContent({
           }}
           filtered={filtered}
           filterCount={filter === 'all' ? 0 : 1}
-          onClearFilters={() => {
-            setSearch('');
-            show(undefined);
-          }}
+          onClearFilters={() => show({ filter: '', search: '' })}
           search={
             <DataTableSearch
               value={search}
               label={t('item.search')}
-              onSearch={(value) => {
-                setSearch(value);
-                showFilter(filter);
-              }}
+              onSearch={(value) => show({ search: value })}
             />
           }
           filters={

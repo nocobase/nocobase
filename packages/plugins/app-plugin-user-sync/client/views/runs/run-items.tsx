@@ -107,10 +107,10 @@ export function RunItems({
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const api = useUserSyncApi();
-  const [q, setQ] = useState('');
   const {
     pagination,
     filter: result,
+    search: q,
     show,
   } = useEmbeddedTableUrl('items', ITEM_RESULTS);
   const query = {
@@ -178,10 +178,7 @@ export function RunItems({
     ],
     [t, outcomeLabel],
   );
-  const clear = () => {
-    setQ('');
-    show(undefined);
-  };
+  const clear = () => show({ filter: '', search: '' });
   return (
     <section className='space-y-3'>
       <ItemsHeading title={t('item.users')} count={count} />
@@ -225,10 +222,7 @@ export function RunItems({
           <DataTableSearch
             value={q}
             label={t('item.search')}
-            onSearch={(value) => {
-              setQ(value);
-              show(result);
-            }}
+            onSearch={(value) => show({ search: value })}
           />
         }
         filterCount={result ? 1 : 0}
@@ -237,7 +231,9 @@ export function RunItems({
             <Select
               value={result ?? ''}
               onValueChange={(value) =>
-                show(ITEM_RESULTS.find((item) => item === value))
+                show({
+                  filter: ITEM_RESULTS.find((item) => item === value) ?? '',
+                })
               }
             >
               <SelectTrigger className='w-full' aria-label={outcomeLabel}>

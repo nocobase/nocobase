@@ -13,7 +13,7 @@ function: User sync history
   {
     "key": "user-sync-history.details",
     "title": "An administrator opens one sync",
-    "expected": "The details show who ran it and when, how many users and departments were read, the departments as a tree with what changed, and for each user the outcome, the reason and what was changed. Users can be searched and filtered by outcome; a refresh keeps the page and the filter, and closing the details shows the list as it was.",
+    "expected": "The details show who ran it and when, how many users and departments were read, the departments as a tree with what changed, and for each user the outcome, the reason and what was changed. Users can be searched and filtered by outcome; a refresh keeps the search, the filter and the page, and closing the details shows the list as it was.",
     "permission": true
   },
   {

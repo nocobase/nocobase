@@ -26,33 +26,37 @@ export function withoutEmbeddedTable(
   prefix: EmbeddedTable,
 ): URLSearchParams {
   const next = new URLSearchParams(params);
-  for (const name of ['page', 'pageSize', 'filter'])
+  for (const name of ['page', 'pageSize', 'filter', 'search'])
     next.delete(tableUrlKey(name, prefix));
   return next;
 }
 
-/**
- * The page and the filter of a table that is not the list of its page, kept in the URL for a reload. What is searched
- * for stays out of it: it is the name, username or email of a person.
- */
+/** The page, the filter and the search of a table that is not the list of its page, kept in the URL for a reload. */
 export function useEmbeddedTableUrl<F extends string>(
   prefix: EmbeddedTable,
   filters: readonly F[],
 ): {
   readonly pagination: PaginationState;
   readonly filter: F | undefined;
-  /** Shows what the filter leaves from its first page, or from another one. */
-  readonly show: (filter: F | undefined, pageIndex?: number) => void;
+  readonly search: string;
+  /** Changes the filter, the search or both, and shows what is left from its first page, or from another one. */
+  readonly show: (
+    change: { readonly filter?: F | ''; readonly search?: string },
+    pageIndex?: number,
+  ) => void;
 } {
   const [params, setParams] = useSearchParams();
-  const filterKey = tableUrlKey('filter', prefix);
-  const chosen = params.get(filterKey);
-  const show = (next: F | undefined, pageIndex = 0) =>
+  const chosen = params.get(tableUrlKey('filter', prefix));
+  const show = (
+    change: { readonly filter?: F | ''; readonly search?: string },
+    pageIndex = 0,
+  ) =>
     setParams(
       (old) => {
         const result = new URLSearchParams(old);
-        if (next) result.set(filterKey, next);
-        else result.delete(filterKey);
+        for (const [name, value] of Object.entries(change))
+          if (value) result.set(tableUrlKey(name, prefix), value);
+          else result.delete(tableUrlKey(name, prefix));
         const pageKey = tableUrlKey('page', prefix);
         if (pageIndex) result.set(pageKey, String(pageIndex + 1));
         else result.delete(pageKey);
@@ -64,6 +68,7 @@ export function useEmbeddedTableUrl<F extends string>(
     pagination: readTableUrlState(params, embeddedTable(prefix))
       .paginationState,
     filter: filters.find((value) => value === chosen),
+    search: params.get(tableUrlKey('search', prefix))?.trim() ?? '',
     show,
   };
 }

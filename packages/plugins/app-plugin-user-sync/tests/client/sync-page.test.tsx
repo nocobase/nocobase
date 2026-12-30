@@ -354,10 +354,10 @@ describe('Current sync', () => {
     expect(sent('runs/r1/preview')).toHaveLength(2);
   });
 
-  it('keeps the page and the filter of the review in the address, but nobody it searches for', async () => {
+  it('keeps the page, the filter and the search of the review in the address', async () => {
     const { sent } = await open(
       // The sorting of the list of sources comes along.
-      `${SYNC}?orderBy=name&reviewPage=2&reviewPageSize=10&reviewFilter=manual`,
+      `${SYNC}?orderBy=name&reviewPage=2&reviewPageSize=10&reviewFilter=manual&reviewSearch=user`,
       {
         run: () => run({ reviewCount: 30 }),
         users: Array.from({ length: 30 }, (_, index) =>
@@ -375,13 +375,15 @@ describe('Current sync', () => {
       screen.getByRole('combobox', { name: 'Filter duplicates' }),
     ).toHaveTextContent(/30/u);
     await act('User 10', /^Create account/u);
-    await userEvent.type(screen.getByRole('searchbox'), 'user 2');
+    expect(screen.getByRole('searchbox')).toHaveValue('user');
+    await userEvent.type(screen.getByRole('searchbox'), ' 2');
     await waitFor(() => expect(screen.queryByText('User 10')).toBeNull());
     await waitFor(() =>
       expect(query()).toEqual({
         orderBy: 'name',
         reviewPageSize: '10',
         reviewFilter: 'manual',
+        reviewSearch: 'user 2',
       }),
     );
 
@@ -399,29 +401,33 @@ describe('Current sync', () => {
     expect(sent('runs/r1/cancel')).toEqual([]);
   });
 
-  it('restores the page and the filter of the preview, and starts over for the one of another tab', async () => {
+  it('restores the page, the filter and the search of the preview, and starts over for the one of another tab', async () => {
     let view = run();
-    const { calls } = await open(`${SYNC}?itemsPage=2&itemsFilter=create`, {
-      run: () => view,
-      answer: ({ path, query }) => {
-        if (path.endsWith('/items'))
-          return {
-            data: [item()],
-            meta: {
-              total: 60,
-              results: { create: 60 },
-              planVersion: query.planVersion,
-            },
-          };
-        if (!path.endsWith('/confirm')) return undefined;
-        view = run({ planVersion: 'p2' });
-        return refuse(409, 'USER_SYNC_PLAN_OUTDATED');
+    const { calls } = await open(
+      `${SYNC}?itemsPage=2&itemsFilter=create&itemsSearch=dee`,
+      {
+        run: () => view,
+        answer: ({ path, query }) => {
+          if (path.endsWith('/items'))
+            return {
+              data: [item()],
+              meta: {
+                total: 60,
+                results: { create: 60 },
+                planVersion: query.planVersion,
+              },
+            };
+          if (!path.endsWith('/confirm')) return undefined;
+          view = run({ planVersion: 'p2' });
+          return refuse(409, 'USER_SYNC_PLAN_OUTDATED');
+        },
       },
-    });
+    );
     const last = () =>
       calls.filter(({ path }) => path.endsWith('/items')).at(-1)?.query;
     await screen.findByText('Dee');
-    expect(last()).toMatchObject({ page: '2', result: 'create' });
+    expect(last()).toMatchObject({ page: '2', result: 'create', q: 'dee' });
+    expect(screen.getByRole('searchbox')).toHaveValue('dee');
     await click('Confirm and write');
     await screen.findByText(/The preview was updated in another tab/u);
     await waitFor(() => expect(query()).toEqual({}));
@@ -429,6 +435,8 @@ describe('Current sync', () => {
       expect(last()).toMatchObject({ page: '1', planVersion: 'p2' }),
     );
     expect(last()?.result).toBeUndefined();
+    expect(last()?.q).toBeFalsy();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
   });
 
   it('shows the preview of another tab before it can be confirmed', async () => {
@@ -1035,7 +1043,7 @@ describe('History', () => {
 
   it('restores the users of a record, and leaves the list as it was', async () => {
     const { calls } = await open(
-      `${BASE}/records/r1?page=2&result=success&itemsPage=2&itemsPageSize=10&itemsFilter=create`,
+      `${BASE}/records/r1?page=2&result=success&itemsPage=2&itemsPageSize=10&itemsFilter=create&itemsSearch=d`,
       {
         run: () => finished(),
         answer: ({ path }) =>
@@ -1060,8 +1068,10 @@ describe('History', () => {
       page: '2',
       pageSize: '10',
       result: 'create',
+      q: 'd',
     });
-    await userEvent.type(drawer.getByRole('searchbox'), 'dee');
+    expect(drawer.getByRole('searchbox')).toHaveValue('d');
+    await userEvent.type(drawer.getByRole('searchbox'), 'ee');
     await waitFor(() => expect(asked('/items')).toMatchObject({ q: 'dee' }));
     const list = { page: '2', result: 'success' };
     await waitFor(() =>
@@ -1069,6 +1079,7 @@ describe('History', () => {
         ...list,
         itemsPageSize: '10',
         itemsFilter: 'create',
+        itemsSearch: 'dee',
       }),
     );
     await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
