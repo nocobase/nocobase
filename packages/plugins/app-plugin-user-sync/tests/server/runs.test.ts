@@ -484,7 +484,14 @@ describe('a sync from start to end', () => {
       result: 'success',
       counts: { created: 2, errors: 0 },
     });
-    expect(await itemsOf(id)).toEqual(expected);
+    expect(await itemsOf(id)).toEqual(
+      Object.fromEntries(
+        Object.entries(expected).map(([key, item]) => [
+          key,
+          { ...item, accountWritten: true },
+        ]),
+      ),
+    );
 
     const ada = await userOf({ username: 'ada' });
     expect(ada).toMatchObject({ name: 'Ada', email: 'ada@example.com' });
@@ -1857,29 +1864,11 @@ describe('a source that changes during a sync', () => {
     expect(await select('user')).toHaveLength(count);
   });
 
-  it('works with an authenticator that is turned off, but not without syncing users', async () => {
+  it('works with an authenticator that is turned off', async () => {
     const source = await addSource();
     await configure(authenticator('corp', { enabled: false }));
     has([person('ada')]);
     expect((await sync(source)).counts.created).toBe(1);
-    const departments = await addSource({
-      authenticator: 'spare',
-      users: {
-        enabled: false,
-        linkByUsername: true,
-        linkByEmail: true,
-        createAccounts: true,
-      },
-      departments: {
-        enabled: true,
-        parentId: null,
-        createDepartment: false,
-        departmentName: null,
-      },
-    });
-    expect(
-      await send('POST', `/sources/${departments.id}/startSync`),
-    ).toMatchObject(refusal(400, 'USER_SYNC_USERS_OFF'));
   });
 });
 

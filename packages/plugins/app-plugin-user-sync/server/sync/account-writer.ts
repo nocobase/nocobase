@@ -16,7 +16,7 @@ import { linkBlocked, sameName } from '../plan/build.js';
 import type { AccountBase, UserBase } from '../plan/types.js';
 import { checkpoint } from './checkpoint.js';
 import { lookUpAccounts, type LookupOptions } from './lookup.js';
-import { updateOne, type ItemData, type ItemRow } from './rows.js';
+import { updateOne, type ItemData, type UserItem } from './rows.js';
 
 export interface AccountWriterOptions {
   readonly db: DatabaseConnection;
@@ -52,7 +52,7 @@ export type WriteOutcome =
 /** Everything in one transaction, which commits only while the sync is still being written. */
 export async function writeUser(
   options: AccountWriterOptions,
-  item: ItemRow,
+  item: UserItem,
 ): Promise<WriteOutcome> {
   try {
     await options.db.transaction((transaction) =>
@@ -95,7 +95,7 @@ export async function requireWriting(
 async function writeAll(
   options: AccountWriterOptions,
   auth: AuthTransaction,
-  { externalId, data }: ItemRow,
+  { externalId, data }: UserItem,
 ): Promise<void> {
   if (!data?.user) throw new UserRefusedError('WRITE_FAILED');
   const { plan, user } = data;

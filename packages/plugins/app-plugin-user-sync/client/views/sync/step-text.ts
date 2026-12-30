@@ -2,19 +2,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo } from 'react';
 
-import type { ReviewUser, RunCounts } from '../../../shared/runs.js';
+import type {
+  ReviewDepartment,
+  ReviewUser,
+  RunCounts,
+} from '../../../shared/runs.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { useRunText, writtenCount } from '../runs/run-text.js';
 import type { SyncProcess } from './use-sync.js';
 
 /** How many there are, and what choosing in bulk does. */
-export function useReviewText(
-  users: readonly ReviewUser[] | undefined,
-): string | undefined {
+export function useReviewText(users: readonly ReviewUser[]): string {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
   return useMemo(() => {
-    if (!users) return undefined;
     const bulk = users.filter(({ bulkLinkable }) => bulkLinkable);
     return [
       t('review.description', {
@@ -29,6 +30,23 @@ export function useReviewText(
   }, [users, t, text]);
 }
 
+export function useDepartmentText(
+  departments: readonly ReviewDepartment[],
+): string {
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  const text = useRunText();
+  return [
+    t('departments.description', {
+      count: departments.length,
+      value: text.number(departments.length),
+    }),
+    ...(departments.length > 1 &&
+    departments.some(({ canRename }) => !canRename)
+      ? [t('departments.bulkHint')]
+      : []),
+  ].join(' ');
+}
+
 const NO_COUNTS: RunCounts = {
   created: 0,
   linked: 0,
@@ -39,7 +57,11 @@ const NO_COUNTS: RunCounts = {
 };
 
 /** The title, and how much will be written. */
-export function usePreviewText({ preview, choices }: SyncProcess): {
+export function usePreviewText({
+  preview,
+  choices,
+  departmentChoices,
+}: SyncProcess): {
   readonly title: string;
   readonly description: string;
 } {
@@ -48,7 +70,7 @@ export function usePreviewText({ preview, choices }: SyncProcess): {
   const counts = preview?.counts ?? NO_COUNTS;
   const written = writtenCount(counts);
   const rest = counts.errors + counts.ignored;
-  const always = [...choices.values()].some(
+  const always = [...choices.values(), ...departmentChoices.values()].some(
     ({ action }) => action === 'ignoreAlways',
   );
   const parts = written
@@ -88,7 +110,8 @@ export function useDoneText({ run, savedAlways }: SyncProcess): {
     title: counts.errors
       ? t('done.withErrors', values(counts.errors))
       : !idle
-        ? t('done.finished')
+        ? // Without errors, only departments of written accounts can be missing.
+          t(run.result === 'partial' ? 'result.partial' : 'done.finished')
         : counts.reminders
           ? t('done.onlyReminders', values(counts.reminders))
           : t('done.upToDate'),

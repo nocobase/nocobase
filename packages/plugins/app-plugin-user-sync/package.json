@@ -69,6 +69,7 @@
         "userSyncStartSync": "server/routes/start-sync.ts",
         "userSyncGetRun": "server/routes/get-run.ts",
         "userSyncGetReview": "server/routes/get-review.ts",
+        "userSyncCheckReview": "server/routes/check-review.ts",
         "userSyncPreviewRun": "server/routes/preview-run.ts",
         "userSyncListRunItems": "server/routes/list-run-items.ts",
         "userSyncConfirmRun": "server/routes/confirm-run.ts",

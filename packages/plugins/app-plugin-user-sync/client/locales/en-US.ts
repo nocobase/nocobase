@@ -18,7 +18,6 @@ const enUS = {
     start: 'Start sync',
     writingElsewhere:
       '"{{name}}" is being written. You can start once it finishes.',
-    usersOff: 'Turn on "Sync users" in the settings to start a sync.',
     list: 'Sync sources',
     total: 'Total: {{count}}',
     columns: {
@@ -178,6 +177,8 @@ const enUS = {
     usersNone: 'Review users (none to review)',
     preview: 'Preview changes',
     done: 'Done',
+    departments: 'Review departments',
+    departmentsNone: 'Review departments (none to review)',
   },
   sync: {
     title: 'Current sync',
@@ -196,7 +197,7 @@ const enUS = {
     openSettings: 'Open source settings',
     backToList: 'Back to User sync',
     partialRead:
-      'Some items could not be read, so missing users are not checked this time',
+      'Some items could not be read, so missing items are not checked this time',
     partialItems: 'Not read: {{items}}',
     partialItemsMore: 'Not read: {{items}} and others',
     next: 'Next',
@@ -221,9 +222,10 @@ const enUS = {
     nothingChanged: 'Nothing was changed. Start the sync again.',
     interruptedTitle: 'Writing from "{{name}}" was interrupted',
     interruptedDescription:
-      'Users written: {{value}}. They are kept and are not created twice. Start a new sync from the source list if needed.',
+      'Items written: {{value}}. They are kept and are not created twice. Start a new sync from the source list if needed.',
     toastFinished: 'Finished syncing "{{name}}"',
     toastErrors: 'Finished syncing "{{name}}" with errors',
+    toastPartial: 'Partly synced "{{name}}"',
     viewDetails: 'View details',
   },
   review: {
@@ -264,6 +266,33 @@ const enUS = {
     ignoreAll: 'Always ignore all',
     ignoredAll: 'Users set to always ignore: {{value}}',
   },
+  departments: {
+    description:
+      'Departments with a name that is already taken: {{value}}. Choose what to do with each; by default they are ignored this time. Departments below an ignored one are not synced, but its users still are.',
+    bulkHint: '"Rename in bulk" skips departments synced by other sources.',
+    source: 'Department in the source',
+    existing: 'Existing department with this name',
+    hint: 'Gray departments have no conflict. They only show where the others are.',
+    syncedBy: 'Synced by "{{name}}"',
+    syncedBefore: 'Synced by this source before',
+    renameInBulk: 'Rename in bulk',
+    renamedInBulk: 'Existing departments given a new name: {{value}}',
+    ignoredAll: 'Departments set to always ignore: {{value}}',
+    fate: {
+      synced: 'Synced',
+      once: 'Not synced this time',
+      always: 'Never synced',
+    },
+    newName: 'New name for the existing department "{{name}}"',
+    newNamePlaceholder: 'New name for the existing department',
+    problem: {
+      empty: 'Enter a new name.',
+      slash: 'The name cannot contain "/".',
+      long: 'Use 100 characters or fewer.',
+      same: 'Use a name that differs from the department in the source.',
+      taken: 'A department in the same place already has this name.',
+    },
+  },
   action: {
     of: 'Action for "{{name}}"',
     link: 'Link to existing account',
@@ -286,6 +315,19 @@ const enUS = {
     ignoreOnceNote: 'Not written now. The next sync asks again.',
     ignoreAlways: 'Always ignore',
     ignoreAlwaysNote: 'Later syncs skip it without asking',
+    rename: 'Rename existing',
+    renameNote:
+      'The department is synced. The existing one gets a new name and keeps its members and permissions.',
+    renameBlocked:
+      'Synced by "{{name}}", so it cannot be renamed. To keep both, set a parent department for one of the sources.',
+    departmentOnce:
+      'Neither it nor the departments below it are synced now. The next sync asks again.',
+    departmentAlways:
+      'Neither it nor the departments below it are synced, now or later',
+    stayOnce:
+      'Keeps its name and position for now. New departments below it are not synced. The next sync asks again.',
+    stayAlways:
+      'Always keeps its name and position. New departments below it are not synced.',
   },
   preview: {
     willWrite: 'Items to write: {{value}} ({{summary}}).',
@@ -309,6 +351,9 @@ const enUS = {
     remindersHint:
       'Not changed by this sync. Check whether to disable, enable or delete them.',
     more: 'More items in "View details": {{value}}',
+    departmentsNotWritten: 'Departments not written',
+    departmentsNotWrittenHint:
+      'Accounts written without their departments: {{value}}. Resolve the problem as noted, then sync again.',
   },
   records: {
     columns: {
@@ -342,6 +387,24 @@ const enUS = {
     gone: 'This sync no longer exists.',
     failed: 'The sync could not be loaded.',
   },
+  tree: {
+    name: 'Departments after the sync',
+    change: 'Change',
+    hint: 'Shown as they are arranged after the sync. Gray departments do not change.',
+    hintRecord: 'Shown as they are arranged. Gray departments did not change.',
+    showAll: 'Show unchanged departments ({{value}})',
+    showChanged: 'Show changed only',
+    more: 'Show {{value}} more',
+    renamed: 'Renamed',
+    moved: 'Moved',
+    was: 'Was: {{name}}',
+    wasUnder: 'Was under: {{name}}',
+    top: 'top level',
+    renames:
+      'Existing department "{{name}}" (members: {{value}}), renamed because of the same name',
+    renamedBefore: 'Was: {{name}} (renamed because of the same name)',
+    container: 'All departments of this source go below this one',
+  },
   item: {
     name: 'Name',
     outcome: 'Outcome',
@@ -353,6 +416,8 @@ const enUS = {
     empty: 'No changes',
     noMatch: 'No matches',
     noMatchHint: 'Try another keyword or filter.',
+    department: 'Department',
+    departments: 'Departments',
   },
   outcome: {
     all: 'All outcomes',
@@ -372,6 +437,11 @@ const enUS = {
     email: 'Email: {{from}} → {{to}}',
     none: 'empty',
     placeholder: 'placeholder',
+    primaryDepartment: 'Primary department: {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Primary department: {{to}}',
+    primaryDepartmentEnded: 'Primary department: {{from}} → none',
+    departmentAdded: 'Additional department: {{to}}',
+    departmentEnded: 'No longer in: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -407,6 +477,29 @@ const enUS = {
       'Same email as "{{names}}" in the source. A placeholder is used.',
     EMAIL_KEPT:
       'The new email is used by another account. The current one is kept.',
+    DEPARTMENT_NAME_INVALID:
+      'The department name is too long or duplicated. Change it in the source.',
+    REPORTING_CYCLE:
+      'Reporting lines form a cycle, so no departments are written: {{people}}',
+    DEPARTMENT_RENAMED:
+      'The existing department with this name is renamed to "{{newName}}"',
+    DEPARTMENT_MOVED_BACK:
+      'Moved in this system. Restored to the position set by the source.',
+    DEPARTMENT_STAY: 'Keeps its name and position',
+    DEPARTMENT_SKIPPED:
+      'Department "{{departments}}" is not synced. Only the account is.',
+    DEPARTMENT_RECREATED: 'Deleted in this system, but still in the source',
+    DEPARTMENT_NAME_CONVERTED: '"/" in the name was converted to "／"',
+    PARENT_SKIPPED:
+      'Not synced, because the department "{{name}}" above it is not',
+    MEMBERSHIP_NOT_WRITTEN:
+      'The account was written, but the department was not. Sync again.',
+    MEMBERSHIP_KEPT: '{{departments}} is kept as an additional department',
+    LEADER_VACANT: '{{departments}} will have no leader',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      'Name, email and primary department are still updated by "{{sourceName}}"',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      'Name, email and primary department are now updated by "{{sourceName}}"',
   },
   errors: {
     failed: 'Something went wrong. Try again.',

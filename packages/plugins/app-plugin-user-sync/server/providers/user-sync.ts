@@ -67,6 +67,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         config,
         catalog: catalog(),
         connection,
+        departments: () => this.departments,
         auth: () => container.resolve(authenticationToken),
         permissionSets: () =>
           container.resolve(authorizationToken).permissionSets,

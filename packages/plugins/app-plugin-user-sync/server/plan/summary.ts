@@ -22,8 +22,11 @@ export function writtenCount(
   return counts.created + counts.linked + counts.updated;
 }
 
-/** The result of a sync that went through all of its items. Ignored items and reminders do not affect it. */
-export function resultOf(counts: RunCounts): RunResult {
-  if (counts.errors === 0) return 'success';
+/**
+ * The result of a sync that went through all of its items. `notWritten` counts the accounts whose departments could not
+ * be written. Ignored items and reminders do not affect it.
+ */
+export function resultOf(counts: RunCounts, notWritten = 0): RunResult {
+  if (counts.errors + notWritten === 0) return 'success';
   return writtenCount(counts) > 0 ? 'partial' : 'failed';
 }

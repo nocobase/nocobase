@@ -50,7 +50,7 @@ const userSyncStartSync: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'The source has a problem (`USER_SYNC_SOURCE_UNAVAILABLE`, with `metadata.problems`), does not sync users (`USER_SYNC_USERS_OFF`), or its settings cannot be used (`USER_SYNC_CONNECTION_FAILED`, with `metadata.code`).',
+              'The source has a problem (`USER_SYNC_SOURCE_UNAVAILABLE`, with `metadata.problems`) or its settings cannot be used (`USER_SYNC_CONNECTION_FAILED`, with `metadata.code`).',
             ),
             404: apiErrorResponse(
               404,

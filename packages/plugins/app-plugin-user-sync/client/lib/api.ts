@@ -22,6 +22,7 @@ import type {
   RunResult,
 } from '../../shared/contracts.js';
 import type {
+  DepartmentChoiceInput,
   IgnoredItem,
   ItemKind,
   ItemResult,
@@ -47,9 +48,17 @@ export interface SourceTypePage {
   readonly meta: SourceTypeListMeta;
 }
 
+/** What was chosen, without what is ignored this time. */
+export interface ReviewChoices {
+  readonly departments: readonly DepartmentChoiceInput[];
+  readonly users: readonly UserChoice[];
+}
+
 export interface RunItemsQuery {
   /** The preview being shown; not needed once the sync has finished. */
   readonly planVersion?: string;
+  /** Users unless told otherwise. Departments come all at once. */
+  readonly kind?: ItemKind;
   readonly result?: ItemResult;
   readonly note?: NoteCode;
   readonly q?: string;
@@ -108,7 +117,12 @@ export interface UserSyncApi {
   startSync(sourceId: string): Promise<{ readonly runId: string }>;
   run(id: string): Promise<RunView>;
   review(runId: string): Promise<RunReview>;
-  preview(runId: string, users: readonly UserChoice[]): Promise<PreviewSummary>;
+  /** Whether the choices about departments can be made; nothing is saved. */
+  checkReview(
+    runId: string,
+    departments: readonly DepartmentChoiceInput[],
+  ): Promise<void>;
+  preview(runId: string, choices: ReviewChoices): Promise<PreviewSummary>;
   runItems(
     runId: string,
     query: RunItemsQuery,
@@ -192,12 +206,19 @@ export function createUserSyncApi(api: ApiClient): UserSyncApi {
       data({ path: `${source(sourceId)}/startSync`, method: 'POST' }),
     run: (id) => data({ path: run(id) }),
     review: (runId) => data({ path: `${run(runId)}/review` }),
-    preview: (runId, users) =>
-      data({ path: `${run(runId)}/preview`, method: 'POST', json: { users } }),
+    checkReview: async (runId, departments) => {
+      await api.request({
+        path: `${run(runId)}/checkReview`,
+        method: 'POST',
+        json: { departments },
+      });
+    },
+    preview: (runId, choices) =>
+      data({ path: `${run(runId)}/preview`, method: 'POST', json: choices }),
     runItems: (runId, query) =>
       api.request({
         path: `${run(runId)}/items`,
-        query: queryOf({ ...query, kind: 'user' }),
+        query: queryOf({ kind: 'user', ...query }),
       }),
     confirmRun: async (runId, planVersion) => {
       await api.request({

@@ -42,14 +42,14 @@ const jaJP: UserSyncServerResource = {
     runNotFound: 'この同期は存在しません。',
     sourceUnavailable:
       'この同期元には問題があるため同期できません。設定を確認してください。',
-    usersOff:
-      'この同期元ではユーザーの同期が無効です。設定で「ユーザーを同期」を有効にしてください。',
     configBusy: '他の設定を保存中です。やり直してください。',
     choiceInvalid: '選択できなくなった処理方法があります。選び直してください。',
   },
   connection: {
     tooManyUsers:
-      '同期元のユーザーが 20,000 人を超えています。複数の同期元に分けてください。',
+      '同期元のユーザーが 10,000 人を超えています。複数の同期元に分けてください。',
+    tooManyDepartments:
+      '同期元の部署が 2,500 件を超えています。複数の同期元に分けてください。',
     CONFIG_INVALID:
       '同期元の設定が不完全か使用できません。設定を確認してください。',
     UNREACHABLE:
@@ -60,6 +60,10 @@ const jaJP: UserSyncServerResource = {
     INVALID_DATA:
       '同期元から無効なデータが返されました。プラグインの提供元に連絡してください。',
     UNKNOWN: '接続に失敗しました。サービスログを確認してください。',
+  },
+  review: {
+    renamed: '（旧）',
+    renamedAgain: '（旧{{number}}）',
   },
 };
 

@@ -17,8 +17,6 @@ const jaJP: UserSyncClientLocale = {
     add: '同期元を追加',
     start: '同期を開始',
     writingElsewhere: '「{{name}}」を書き込み中です。完了後に開始できます。',
-    usersOff:
-      '同期を開始するには、設定で「ユーザーを同期」をオンにしてください。',
     list: '同期元',
     total: '合計 {{count}} 件',
     columns: {
@@ -177,6 +175,8 @@ const jaJP: UserSyncClientLocale = {
     usersNone: 'ユーザーの確認（対象なし）',
     preview: '変更のプレビュー',
     done: '完了',
+    departments: '部署の確認',
+    departmentsNone: '部署の確認（対象なし）',
   },
   sync: {
     title: '今回の同期',
@@ -196,7 +196,7 @@ const jaJP: UserSyncClientLocale = {
     openSettings: '同期元の設定を開く',
     backToList: 'ユーザー同期に戻る',
     partialRead:
-      '読み取れない項目があったため、今回は「同期元に見つからない」ユーザーを確認しません',
+      '読み取れない項目があったため、今回は「同期元に見つからない」項目を確認しません',
     partialItems: '未読み取り：{{items}}',
     partialItemsMore: '未読み取り：{{items}} など',
     next: '次へ',
@@ -222,9 +222,10 @@ const jaJP: UserSyncClientLocale = {
     nothingChanged: '何も変更されていません。同期をやり直してください。',
     interruptedTitle: '「{{name}}」の書き込みが中断されました',
     interruptedDescription:
-      '書き込み済みのユーザー：{{value}}。これらは保持され、重複して作成されません。必要に応じて、同期元の一覧からもう一度同期してください。',
+      '書き込み済みの項目：{{value}}。これらは保持され、重複して作成されません。必要に応じて、同期元の一覧からもう一度同期してください。',
     toastFinished: '「{{name}}」の同期が完了しました',
     toastErrors: '「{{name}}」の同期が完了しました（エラーあり）',
+    toastPartial: '「{{name}}」の同期が一部成功しました',
     viewDetails: '詳細を見る',
   },
   review: {
@@ -265,6 +266,34 @@ const jaJP: UserSyncClientLocale = {
     ignoreAll: 'すべて常に無視',
     ignoredAll: '常に無視に設定したユーザー：{{value}}',
   },
+  departments: {
+    description:
+      '同名の部署：{{value}}。それぞれの処理方法を選択してください。既定では今回は無視します。無視した部署の下位部署は同期しませんが、所属ユーザーは同期します。',
+    bulkHint:
+      '「一括で名称変更」では、ほかの同期元が同期している部署をスキップします。',
+    source: '同期元の部署',
+    existing: '既存の同名部署',
+    hint: 'グレーの部署に重複はありません。位置を示すためだけに表示しています。',
+    syncedBy: '「{{name}}」が同期',
+    syncedBefore: '以前この同期元が同期',
+    renameInBulk: '一括で名称変更',
+    renamedInBulk: '新しい名称を入力した部署：{{value}}',
+    ignoredAll: '常に無視に設定した部署：{{value}}',
+    fate: {
+      synced: '同期する',
+      once: '今回は同期しない',
+      always: '常に同期しない',
+    },
+    newName: '既存の部署「{{name}}」の新しい名称',
+    newNamePlaceholder: '既存の部署の新しい名称',
+    problem: {
+      empty: '新しい名称を入力してください。',
+      slash: '名称に「/」は使用できません。',
+      long: '100 文字以内で入力してください。',
+      same: '同期元の部署と異なる名称にしてください。',
+      taken: '同じ階層に同名の部署がすでにあります。',
+    },
+  },
   action: {
     of: '「{{name}}」の処理',
     link: '既存のアカウントに紐付け',
@@ -288,6 +317,18 @@ const jaJP: UserSyncClientLocale = {
     ignoreOnceNote: '今回は書き込みません。次回の同期で再び確認します。',
     ignoreAlways: '常に無視',
     ignoreAlwaysNote: '以後の同期では確認せずにスキップします',
+    rename: '既存の部署の名称を変更',
+    renameNote:
+      '同期元の部署を同期します。既存の部署は名称だけが変わり、メンバーと権限は維持されます。',
+    renameBlocked:
+      '「{{name}}」が同期しているため名称を変更できません。両方を残すには、どちらかの同期元に上位部署を設定してください。',
+    departmentOnce:
+      '今回はこの部署と下位部署を同期しません。次回の同期で再び確認します。',
+    departmentAlways: '今後もこの部署と下位部署を同期しません',
+    stayOnce:
+      '今回は現在の名称と位置を維持します。新しい下位部署は同期しません。次回の同期で再び確認します。',
+    stayAlways:
+      '常に現在の名称と位置を維持します。新しい下位部署は同期しません。',
   },
   preview: {
     willWrite: '書き込む項目：{{value}}（{{summary}}）。',
@@ -314,6 +355,9 @@ const jaJP: UserSyncClientLocale = {
     remindersHint:
       '今回の同期では変更していません。無効化、有効化、削除が必要か確認してください。',
     more: '「詳細を見る」に表示されるほかの項目：{{value}}',
+    departmentsNotWritten: '部署が書き込まれていないユーザー',
+    departmentsNotWrittenHint:
+      '部署なしで書き込まれたアカウント：{{value}}。説明に従って対処してから、もう一度同期してください。',
   },
   records: {
     columns: {
@@ -347,6 +391,23 @@ const jaJP: UserSyncClientLocale = {
     gone: 'この同期はもう存在しません。',
     failed: '同期を読み込めませんでした。',
   },
+  tree: {
+    name: '同期後の部署',
+    change: '変更',
+    hint: '同期後の階層で表示しています。グレーの部署に変更はありません。',
+    hintRecord: '階層で表示しています。グレーの部署に変更はありません。',
+    showAll: '変更のない部署を表示（{{value}}）',
+    showChanged: '変更のある部署のみ表示',
+    more: 'さらに {{value}} 件を表示',
+    renamed: '名称変更',
+    moved: '移動',
+    was: '変更前の名称：{{name}}',
+    wasUnder: '変更前の位置：{{name}}',
+    top: '最上位',
+    renames: '既存の部署「{{name}}」（{{value}} 人）。同名のため名称を変更',
+    renamedBefore: '変更前の名称：{{name}}（同名のため変更）',
+    container: 'この同期元の部署はすべてこの部署の下に入ります',
+  },
   item: {
     name: '名前',
     outcome: '処理内容',
@@ -358,6 +419,8 @@ const jaJP: UserSyncClientLocale = {
     empty: '変更なし',
     noMatch: '一致する項目はありません',
     noMatchHint: '別のキーワードまたは条件を試してください。',
+    department: '部署',
+    departments: '部署',
   },
   outcome: {
     all: 'すべての処理内容',
@@ -377,6 +440,11 @@ const jaJP: UserSyncClientLocale = {
     email: 'メールアドレス：{{from}} → {{to}}',
     none: '空',
     placeholder: '仮のアドレス',
+    primaryDepartment: '主所属：{{from}} → {{to}}',
+    primaryDepartmentAdded: '主所属：{{to}}',
+    primaryDepartmentEnded: '主所属：{{from}} → なし',
+    departmentAdded: '兼務：{{to}}',
+    departmentEnded: '所属の解除：{{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -416,6 +484,28 @@ const jaJP: UserSyncClientLocale = {
       '同期元の「{{names}}」とメールアドレスが同じため、仮のアドレスを使用します。',
     EMAIL_KEPT:
       '新しいメールアドレスは別のアカウントで使用中のため、現在のものを維持します。',
+    DEPARTMENT_NAME_INVALID:
+      '部署名が長すぎるか重複しています。同期元で変更してください。',
+    REPORTING_CYCLE:
+      '上司と部下の関係が循環しているため、今回は部署を書き込みません：{{people}}',
+    DEPARTMENT_RENAMED: '既存の同名部署の名称を「{{newName}}」に変更します',
+    DEPARTMENT_MOVED_BACK:
+      'このシステムで移動されていたため、同期元の設定位置に戻します',
+    DEPARTMENT_STAY: '現在の名称と位置を維持します',
+    DEPARTMENT_SKIPPED:
+      '所属部署「{{departments}}」は同期されないため、アカウントのみ同期します',
+    DEPARTMENT_RECREATED:
+      'このシステムで削除されましたが、同期元には残っています',
+    DEPARTMENT_NAME_CONVERTED: '名称の「/」を「／」に変換しました',
+    PARENT_SKIPPED: '上位部署「{{name}}」が同期されないため、同期しません',
+    MEMBERSHIP_NOT_WRITTEN:
+      'アカウントは書き込まれましたが、部署は書き込まれていません。もう一度同期してください。',
+    MEMBERSHIP_KEPT: '{{departments}}は兼務として維持されます',
+    LEADER_VACANT: '異動により、{{departments}}の責任者がいなくなります',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      '氏名、メールアドレス、主所属は引き続き「{{sourceName}}」が更新します',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      '氏名、メールアドレス、主所属は「{{sourceName}}」が更新するようになりました',
   },
   errors: {
     failed: '処理に失敗しました。もう一度お試しください。',

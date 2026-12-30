@@ -40,7 +40,7 @@ const ACCOUNT_COLUMNS = [
 
 /**
  * Finds the accounts users of a source lead to, for the plan and, with a single user on its transaction, once more
- * right before writing. The result has the order of `users`.
+ * right before writing. The result has the order of `users`. Departments are not looked up here.
  */
 export async function lookUpAccounts(
   db: DatabaseConnection,
@@ -146,6 +146,7 @@ async function lookUpBatch(
           unrestricted: unrestricted.has(row.id),
           boundIds: bound.get(row.id) ?? [],
           links: links.get(row.id) ?? [],
+          assignments: [],
         },
       ];
     }),
@@ -185,6 +186,8 @@ async function linksOf(
         linkedAt: new Date(row.linkedAt).toISOString(),
         state: row.sourceState,
         owned: row.ownedUserId !== null,
+        assignmentIds: row.assignmentIds,
+        primaryDepartmentId: row.primaryDepartmentId,
       });
       links.set(row.userId, known);
     }

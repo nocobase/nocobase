@@ -6,7 +6,7 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 
 - `server/source-types.ts` and `client/source-types.ts` are the public, experimental interface of source plugins. Changing a name or a field there breaks other plugins: change the Skill and `packages/examples/app-plugin-user-sync-example` with it.
 - `server/sources/service.ts` owns every rule about a source. Routes only check access and translate to HTTP; pages only save a round trip and are never the check.
-- `server/sync/service.ts` owns a sync from its start to its history. `server/plan/` decides what happens to each user, from data alone and without a database, so test matching and naming rules there. `server/sync/account-writer.ts` is the only code that writes accounts.
+- `server/sync/service.ts` owns a sync from its start to its history. `server/plan/` decides what happens to each user, from data alone and without a database, so test matching and naming rules there. `server/sync/account-writer.ts` is the only code that writes accounts, and `server/sync/department-writer.ts` the only code that writes departments and memberships.
 - `shared/` holds what the routes and the pages exchange. It imports nothing from `server/` or `client/`.
 - `client/components/` is copied from the application template. Update it from there instead of changing a copy.
 
@@ -22,7 +22,10 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 - Lock the row of the sync before the rows of its items, everywhere. The other order deadlocks with closing an interrupted sync.
 - A sync that writes yields to the event loop between users: a synchronous database driver would block every other request.
 - Never disable, delete or recreate an account because of what a source says; report it.
-- The department plugin is an optional peer. Reach it through its token only, and keep working without the package.
+- The department plugin is an optional peer. Reach it through `server/sources/departments.ts` only, which uses its tokens, and keep working without the package. `assignments()` there reads the table `departmentAssignments`, because no service of the plugin returns the ID of a membership together with when it started: check it when that table changes.
+- Departments and memberships are written in one `mutate()`, which holds the lock of the department directory. Do nothing slow in it, and skip it when nothing changes: everybody else who changes a department waits, and gives up after ten seconds. The limits in `server/plan/snapshot.ts` follow from how long it takes; measure again on PostgreSQL and MySQL before raising them, with up-to-date table statistics, and with the change log of the Enterprise plugin.
+- A membership is only ended when this source created it (`userSyncUsers.assignmentIds`). When a department of a user is left out, all memberships of the user stay as they are.
+- What has to be reviewed does not depend on what is chosen, so that a choice never makes another question appear.
 
 ## Verification
 

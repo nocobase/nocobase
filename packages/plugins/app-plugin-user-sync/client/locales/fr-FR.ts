@@ -19,8 +19,6 @@ const frFR: UserSyncClientLocale = {
     start: 'Démarrer la synchronisation',
     writingElsewhere:
       '« {{name}} » est en cours d’écriture. Vous pourrez démarrer ensuite.',
-    usersOff:
-      'Activez « Synchroniser les utilisateurs » dans les paramètres pour démarrer.',
     list: 'Sources de synchronisation',
     total: 'Total : {{count}}',
     columns: {
@@ -186,6 +184,8 @@ const frFR: UserSyncClientLocale = {
     usersNone: 'Vérifier les utilisateurs (aucun)',
     preview: 'Aperçu des modifications',
     done: 'Terminé',
+    departments: 'Vérifier les services',
+    departmentsNone: 'Vérifier les services (aucun)',
   },
   sync: {
     title: 'Synchronisation en cours',
@@ -205,7 +205,7 @@ const frFR: UserSyncClientLocale = {
     openSettings: 'Ouvrir les paramètres de la source',
     backToList: 'Retour à la synchronisation',
     partialRead:
-      'Certains éléments n’ont pas pu être lus ; les utilisateurs absents ne sont donc pas vérifiés cette fois',
+      'Certains éléments n’ont pas pu être lus ; les éléments absents ne sont donc pas vérifiés cette fois',
     partialItems: 'Non lus : {{items}}',
     partialItemsMore: 'Non lus : {{items}} et d’autres',
     next: 'Suivant',
@@ -234,9 +234,10 @@ const frFR: UserSyncClientLocale = {
     nothingChanged: 'Rien n’a été modifié. Relancez la synchronisation.',
     interruptedTitle: 'L’écriture de « {{name}} » a été interrompue',
     interruptedDescription:
-      'Utilisateurs écrits : {{value}}. Ils sont conservés et ne seront pas créés deux fois. Relancez une synchronisation depuis la liste des sources si nécessaire.',
+      'Éléments écrits : {{value}}. Ils sont conservés et ne seront pas créés deux fois. Relancez une synchronisation depuis la liste des sources si nécessaire.',
     toastFinished: 'Synchronisation de « {{name}} » terminée',
     toastErrors: 'Synchronisation de « {{name}} » terminée avec des erreurs',
+    toastPartial: 'Synchronisation de « {{name}} » partiellement réussie',
     viewDetails: 'Voir les détails',
   },
   review: {
@@ -282,6 +283,34 @@ const frFR: UserSyncClientLocale = {
     ignoreAll: 'Toujours tout ignorer',
     ignoredAll: 'Utilisateurs à toujours ignorer : {{value}}',
   },
+  departments: {
+    description:
+      'Services dont le nom est déjà pris : {{value}}. Choisissez une action pour chacun ; par défaut, ils sont ignorés cette fois. Les services situés sous un service ignoré ne sont pas synchronisés, mais ses utilisateurs le sont.',
+    bulkHint:
+      '« Tout renommer » ne concerne pas les services synchronisés par d’autres sources.',
+    source: 'Service dans la source',
+    existing: 'Service existant portant ce nom',
+    hint: 'Les services en gris n’ont pas de conflit. Ils indiquent seulement où se trouvent les autres.',
+    syncedBy: 'Synchronisé par « {{name}} »',
+    syncedBefore: 'Synchronisé auparavant par cette source',
+    renameInBulk: 'Tout renommer',
+    renamedInBulk: 'Services existants ayant reçu un nouveau nom : {{value}}',
+    ignoredAll: 'Services définis comme toujours ignorés : {{value}}',
+    fate: {
+      synced: 'Synchronisé',
+      once: 'Non synchronisé cette fois',
+      always: 'Jamais synchronisé',
+    },
+    newName: 'Nouveau nom du service existant « {{name}} »',
+    newNamePlaceholder: 'Nouveau nom du service existant',
+    problem: {
+      empty: 'Saisissez un nouveau nom.',
+      slash: 'Le nom ne peut pas contenir « / ».',
+      long: 'Utilisez 100 caractères au maximum.',
+      same: 'Utilisez un nom différent de celui du service dans la source.',
+      taken: 'Un service porte déjà ce nom au même endroit.',
+    },
+  },
   action: {
     of: 'Action pour « {{name}} »',
     link: 'Associer à un compte existant',
@@ -308,6 +337,19 @@ const frFR: UserSyncClientLocale = {
       'Non écrit maintenant. La prochaine synchronisation redemandera.',
     ignoreAlways: 'Toujours ignorer',
     ignoreAlwaysNote: 'Les synchronisations suivantes l’ignorent sans demander',
+    rename: 'Renommer l’existant',
+    renameNote:
+      'Le service est synchronisé. Le service existant reçoit un nouveau nom et conserve ses membres et ses autorisations.',
+    renameBlocked:
+      'Synchronisé par « {{name}} », il ne peut pas être renommé. Pour conserver les deux, définissez un service parent pour l’une des sources.',
+    departmentOnce:
+      'Ni ce service ni ceux situés en dessous ne sont synchronisés cette fois. La prochaine synchronisation redemandera.',
+    departmentAlways:
+      'Ni ce service ni ceux situés en dessous ne seront synchronisés, maintenant ou plus tard',
+    stayOnce:
+      'Conserve son nom et sa position cette fois. Les nouveaux services en dessous ne sont pas synchronisés. La prochaine synchronisation redemandera.',
+    stayAlways:
+      'Conserve toujours son nom et sa position. Les nouveaux services en dessous ne sont pas synchronisés.',
   },
   preview: {
     willWrite: 'Éléments à écrire : {{value}} ({{summary}}).',
@@ -335,6 +377,9 @@ const frFR: UserSyncClientLocale = {
     remindersHint:
       'Non modifiés par cette synchronisation. Vérifiez s’il faut les désactiver, les activer ou les supprimer.',
     more: 'Autres éléments dans « Voir les détails » : {{value}}',
+    departmentsNotWritten: 'Services non écrits',
+    departmentsNotWrittenHint:
+      'Comptes écrits sans leurs services : {{value}}. Corrigez le problème indiqué, puis synchronisez de nouveau.',
   },
   records: {
     columns: {
@@ -369,6 +414,25 @@ const frFR: UserSyncClientLocale = {
     gone: 'Cette synchronisation n’existe plus.',
     failed: 'La synchronisation n’a pas pu être chargée.',
   },
+  tree: {
+    name: 'Services après la synchronisation',
+    change: 'Modification',
+    hint: 'Affichés selon leur organisation après la synchronisation. Les services en gris ne changent pas.',
+    hintRecord:
+      'Affichés selon leur organisation. Les services en gris n’ont pas changé.',
+    showAll: 'Afficher les services inchangés ({{value}})',
+    showChanged: 'Afficher uniquement les modifications',
+    more: 'Afficher {{value}} de plus',
+    renamed: 'Renommé',
+    moved: 'Déplacé',
+    was: 'Ancien nom : {{name}}',
+    wasUnder: 'Auparavant sous : {{name}}',
+    top: 'premier niveau',
+    renames:
+      'Service existant « {{name}} » (membres : {{value}}), renommé car il porte le même nom',
+    renamedBefore: 'Ancien nom : {{name}} (renommé car il portait le même nom)',
+    container: 'Tous les services de cette source sont placés sous celui-ci',
+  },
   item: {
     name: 'Nom',
     outcome: 'Action effectuée',
@@ -380,6 +444,8 @@ const frFR: UserSyncClientLocale = {
     empty: 'Aucune modification',
     noMatch: 'Aucun résultat',
     noMatchHint: 'Essayez un autre mot-clé ou filtre.',
+    department: 'Service',
+    departments: 'Services',
   },
   outcome: {
     all: 'Toutes les actions',
@@ -399,6 +465,11 @@ const frFR: UserSyncClientLocale = {
     email: 'Adresse e-mail : {{from}} → {{to}}',
     none: 'vide',
     placeholder: 'adresse provisoire',
+    primaryDepartment: 'Service principal : {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Service principal : {{to}}',
+    primaryDepartmentEnded: 'Service principal : {{from}} → aucun',
+    departmentAdded: 'Service supplémentaire : {{to}}',
+    departmentEnded: 'Ne fait plus partie de : {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -442,6 +513,31 @@ const frFR: UserSyncClientLocale = {
       'Même adresse e-mail que « {{names}} » dans la source. Une adresse provisoire est utilisée.',
     EMAIL_KEPT:
       'La nouvelle adresse e-mail est utilisée par un autre compte. L’adresse actuelle est conservée.',
+    DEPARTMENT_NAME_INVALID:
+      'Le nom du service est trop long ou en double. Modifiez-le dans la source.',
+    REPORTING_CYCLE:
+      'Les liens hiérarchiques forment une boucle, aucun service n’est donc écrit : {{people}}',
+    DEPARTMENT_RENAMED:
+      'Le service existant portant ce nom est renommé « {{newName}} »',
+    DEPARTMENT_MOVED_BACK:
+      'Déplacé dans ce système. Rétabli à la position définie par la source.',
+    DEPARTMENT_STAY: 'Conserve son nom et sa position',
+    DEPARTMENT_SKIPPED:
+      'Le service « {{departments}} » n’est pas synchronisé. Seul le compte l’est.',
+    DEPARTMENT_RECREATED:
+      'Supprimé dans ce système, mais toujours présent dans la source',
+    DEPARTMENT_NAME_CONVERTED: '« / » dans le nom a été converti en « ／ »',
+    PARENT_SKIPPED:
+      'Non synchronisé, car le service parent « {{name}} » ne l’est pas',
+    MEMBERSHIP_NOT_WRITTEN:
+      'Le compte a été écrit, mais pas le service. Synchronisez de nouveau.',
+    MEMBERSHIP_KEPT:
+      '{{departments}} est conservé comme service supplémentaire',
+    LEADER_VACANT: '{{departments}} n’aura plus de responsable',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      'Le nom, l’adresse e-mail et le service principal restent mis à jour par « {{sourceName}} »',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      'Le nom, l’adresse e-mail et le service principal sont désormais mis à jour par « {{sourceName}} »',
   },
   errors: {
     failed: 'Une erreur s’est produite. Réessayez.',

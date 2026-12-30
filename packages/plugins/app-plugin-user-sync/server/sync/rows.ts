@@ -8,12 +8,18 @@ import type {
   ItemResult,
   RunCounts,
   RunIssue,
+  RunItemListMeta,
   RunPhase,
   RunStatus,
 } from '../../shared/runs.js';
 import type { Values } from '../../shared/values.js';
 import type {
   Choice,
+  DepartmentChoice,
+  DepartmentPlan,
+  DepartmentReview,
+  DirectoryBase,
+  PlanDepartment,
   PlanSettings,
   PlanSource,
   PlanUser,
@@ -41,7 +47,14 @@ export interface RunSettings {
 export interface ReviewBase {
   readonly sources: Readonly<Record<string, PlanSource>>;
   readonly reviewCount: number;
+  readonly departmentReviewCount: number;
   readonly hasWrites: boolean;
+  /** `null` while departments are not synced. */
+  readonly directory: DirectoryBase | null;
+  /** The department everything goes below, for the preview. */
+  readonly root: RunItemListMeta['root'];
+  /** The people who would report to each other, by name. No department can be written then. */
+  readonly cycle: string | null;
 }
 
 export interface RunRow {
@@ -88,22 +101,42 @@ export interface ItemData {
   readonly review: UserReview | null;
 }
 
-export interface ItemRow {
+export interface DepartmentData {
+  readonly department: PlanDepartment | null;
+  readonly alwaysIgnored: boolean;
+  readonly preset: DepartmentChoice | null;
+  readonly choice: DepartmentChoice | null;
+  readonly plan: DepartmentPlan;
+  readonly review: DepartmentReview | null;
+}
+
+interface ItemColumns {
   readonly id: string;
   readonly runId: string;
-  readonly kind: 'user';
   readonly externalId: string;
   readonly position: number;
   readonly name: string | null;
   readonly username: string | null;
   readonly email: string | null;
+  readonly path: readonly string[] | null;
   readonly result: ItemResult | null;
   readonly notes: readonly ItemNote[];
   readonly changes: readonly ItemChange[] | null;
   readonly accountWritten: boolean;
   readonly departmentWritten: boolean;
+}
+
+export interface UserItem extends ItemColumns {
+  readonly kind: 'user';
   readonly data: ItemData | null;
 }
+
+export interface DepartmentItem extends ItemColumns {
+  readonly kind: 'department';
+  readonly data: DepartmentData | null;
+}
+
+export type ItemRow = UserItem | DepartmentItem;
 
 export interface UserLinkRow {
   readonly id: string;
@@ -114,6 +147,8 @@ export interface UserLinkRow {
   readonly linkedAt: Date;
   readonly identityKey: string;
   readonly sourceState: SourceState;
+  readonly assignmentIds: readonly string[];
+  readonly primaryDepartmentId: string | null;
 }
 
 export const USER_LINK_COLUMNS = [
@@ -125,6 +160,8 @@ export const USER_LINK_COLUMNS = [
   'linkedAt',
   'identityKey',
   'sourceState',
+  'assignmentIds',
+  'primaryDepartmentId',
 ] as const;
 
 /** How many values one statement names. Every supported database accepts that many. */
@@ -150,25 +187,44 @@ export async function readRun(
     .executeTakeFirst<RunRow>();
 }
 
-/** Every item of a draft, in order, with what it was compared with. */
-export async function readItems(
+/** Every user or department of a draft, in order, with what it was compared with. */
+export async function readItems<K extends ItemRow['kind']>(
   db: DatabaseConnection,
   runId: string,
-): Promise<ItemRow[]> {
-  const items: ItemRow[] = [];
+  kind: K,
+): Promise<Extract<ItemRow, { kind: K }>[]> {
+  const items: Extract<ItemRow, { kind: K }>[] = [];
   for (;;) {
     const page = await db.query
       .selectFrom('userSyncRunItems')
       .selectAll()
       .where('runId', '=', runId)
-      .where('kind', '=', 'user')
+      .where('kind', '=', kind)
       .where('position', '>', items.at(-1)?.position ?? -1)
       .orderBy('position')
       .limit(1000)
-      .execute<ItemRow>();
+      .execute<Extract<ItemRow, { kind: K }>>();
     items.push(...page);
     if (page.length < 1000) return items;
   }
+}
+
+/** Much faster than updating row by row, which would take minutes for a large source. */
+export async function replaceAll(
+  db: DatabaseConnection,
+  table: string,
+  rows: readonly { readonly id: string }[],
+): Promise<void> {
+  for (const batch of batches(rows))
+    await db.query
+      .deleteFrom(table)
+      .where(
+        'id',
+        'in',
+        batch.map(({ id }) => id),
+      )
+      .execute();
+  await insertAll(db, table, rows);
 }
 
 export async function insertAll(

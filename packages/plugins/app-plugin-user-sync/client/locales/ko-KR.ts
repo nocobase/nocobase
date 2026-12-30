@@ -17,7 +17,6 @@ const koKR: UserSyncClientLocale = {
     start: '동기화 시작',
     writingElsewhere:
       '"{{name}}"을(를) 쓰는 중입니다. 완료되면 시작할 수 있습니다.',
-    usersOff: '동기화를 시작하려면 설정에서 "사용자 동기화"를 켜세요.',
     list: '동기화 소스',
     total: '총 {{count}}개',
     columns: {
@@ -178,6 +177,8 @@ const koKR: UserSyncClientLocale = {
     usersNone: '사용자 검토(대상 없음)',
     preview: '변경 미리 보기',
     done: '완료',
+    departments: '부서 검토',
+    departmentsNone: '부서 검토(대상 없음)',
   },
   sync: {
     title: '이번 동기화',
@@ -196,7 +197,7 @@ const koKR: UserSyncClientLocale = {
     openSettings: '소스 설정 열기',
     backToList: '사용자 동기화로 돌아가기',
     partialRead:
-      '일부 항목을 읽지 못해 이번에는 소스에 없는 사용자를 확인하지 않습니다',
+      '일부 항목을 읽지 못해 이번에는 소스에 없는 항목을 확인하지 않습니다',
     partialItems: '읽지 못함: {{items}}',
     partialItemsMore: '읽지 못함: {{items}} 등',
     next: '다음',
@@ -223,9 +224,10 @@ const koKR: UserSyncClientLocale = {
     nothingChanged: '변경된 내용이 없습니다. 동기화를 다시 시작하세요.',
     interruptedTitle: '"{{name}}" 쓰기가 중단되었습니다',
     interruptedDescription:
-      '쓴 사용자: {{value}}. 이 내용은 유지되며 중복으로 만들어지지 않습니다. 필요하면 소스 목록에서 다시 동기화하세요.',
+      '쓴 항목: {{value}}. 이 내용은 유지되며 중복으로 만들어지지 않습니다. 필요하면 소스 목록에서 다시 동기화하세요.',
     toastFinished: '"{{name}}" 동기화 완료',
     toastErrors: '"{{name}}" 동기화 완료, 오류 있음',
+    toastPartial: '"{{name}}" 동기화 부분 성공',
     viewDetails: '자세히 보기',
   },
   review: {
@@ -265,6 +267,33 @@ const koKR: UserSyncClientLocale = {
     ignoreAll: '모두 항상 무시',
     ignoredAll: '항상 무시로 설정한 사용자: {{value}}',
   },
+  departments: {
+    description:
+      '이름이 같은 부서: {{value}}. 각각 처리 방법을 선택하세요. 기본값은 이번에 무시입니다. 무시한 부서의 하위 부서는 동기화하지 않지만 소속 사용자는 동기화합니다.',
+    bulkHint: '"일괄 이름 변경"은 다른 소스가 동기화하는 부서를 건너뜁니다.',
+    source: '소스의 부서',
+    existing: '이름이 같은 기존 부서',
+    hint: '회색 부서는 충돌이 없으며 위치만 보여 줍니다.',
+    syncedBy: '"{{name}}"에서 동기화',
+    syncedBefore: '이전에 이 소스에서 동기화',
+    renameInBulk: '일괄 이름 변경',
+    renamedInBulk: '새 이름을 입력한 부서: {{value}}',
+    ignoredAll: '항상 무시로 설정한 부서: {{value}}',
+    fate: {
+      synced: '동기화',
+      once: '이번에 동기화 안 함',
+      always: '항상 동기화 안 함',
+    },
+    newName: '기존 부서 "{{name}}"의 새 이름',
+    newNamePlaceholder: '기존 부서의 새 이름',
+    problem: {
+      empty: '새 이름을 입력하세요.',
+      slash: '이름에 "/"를 사용할 수 없습니다.',
+      long: '100자 이하로 입력하세요.',
+      same: '소스의 부서와 다른 이름을 사용하세요.',
+      taken: '같은 위치에 이름이 같은 부서가 이미 있습니다.',
+    },
+  },
   action: {
     of: '"{{name}}"의 처리',
     link: '기존 계정에 연결',
@@ -289,6 +318,18 @@ const koKR: UserSyncClientLocale = {
     ignoreOnceNote: '이번에는 쓰지 않습니다. 다음 동기화에서 다시 묻습니다.',
     ignoreAlways: '항상 무시',
     ignoreAlwaysNote: '이후 동기화에서 묻지 않고 건너뜁니다',
+    rename: '기존 부서 이름 변경',
+    renameNote:
+      '소스의 부서를 동기화합니다. 기존 부서는 이름만 바뀌고 구성원과 권한은 유지됩니다.',
+    renameBlocked:
+      '"{{name}}"에서 동기화하므로 이름을 바꿀 수 없습니다. 둘 다 유지하려면 한 소스에 상위 부서를 설정하세요.',
+    departmentOnce:
+      '이번에 이 부서와 하위 부서를 동기화하지 않습니다. 다음 동기화에서 다시 묻습니다.',
+    departmentAlways: '앞으로도 이 부서와 하위 부서를 동기화하지 않습니다',
+    stayOnce:
+      '이번에는 현재 이름과 위치를 유지합니다. 새 하위 부서는 동기화하지 않습니다. 다음 동기화에서 다시 묻습니다.',
+    stayAlways:
+      '항상 현재 이름과 위치를 유지합니다. 새 하위 부서는 동기화하지 않습니다.',
   },
   preview: {
     willWrite: '쓸 항목: {{value}}({{summary}}).',
@@ -312,6 +353,9 @@ const koKR: UserSyncClientLocale = {
     remindersHint:
       '이번 동기화에서 변경하지 않았습니다. 비활성화, 활성화 또는 삭제가 필요한지 확인하세요.',
     more: '"자세히 보기"에 있는 나머지 항목: {{value}}',
+    departmentsNotWritten: '부서를 쓰지 못한 사용자',
+    departmentsNotWrittenHint:
+      '부서 없이 쓴 계정: {{value}}. 설명에 따라 처리한 후 다시 동기화하세요.',
   },
   records: {
     columns: {
@@ -345,6 +389,23 @@ const koKR: UserSyncClientLocale = {
     gone: '이 동기화는 더 이상 존재하지 않습니다.',
     failed: '동기화를 불러올 수 없습니다.',
   },
+  tree: {
+    name: '동기화 후 부서',
+    change: '변경',
+    hint: '동기화 후의 계층으로 표시합니다. 회색 부서는 변경되지 않습니다.',
+    hintRecord: '계층으로 표시합니다. 회색 부서는 변경되지 않았습니다.',
+    showAll: '변경 없는 부서 표시({{value}})',
+    showChanged: '변경된 부서만 표시',
+    more: '{{value}}개 더 보기',
+    renamed: '이름 변경',
+    moved: '이동',
+    was: '이전 이름: {{name}}',
+    wasUnder: '이전 위치: {{name}}',
+    top: '최상위',
+    renames: '기존 부서 "{{name}}"(구성원 {{value}}명), 이름이 같아 변경',
+    renamedBefore: '이전 이름: {{name}}(이름이 같아 변경)',
+    container: '이 소스의 모든 부서가 이 부서 아래에 들어갑니다',
+  },
   item: {
     name: '이름',
     outcome: '처리 결과',
@@ -356,6 +417,8 @@ const koKR: UserSyncClientLocale = {
     empty: '변경 없음',
     noMatch: '일치하는 항목 없음',
     noMatchHint: '다른 키워드나 필터를 사용해 보세요.',
+    department: '부서',
+    departments: '부서',
   },
   outcome: {
     all: '모든 처리 결과',
@@ -375,6 +438,11 @@ const koKR: UserSyncClientLocale = {
     email: '이메일: {{from}} → {{to}}',
     none: '비어 있음',
     placeholder: '임시 주소',
+    primaryDepartment: '주 부서: {{from}} → {{to}}',
+    primaryDepartmentAdded: '주 부서: {{to}}',
+    primaryDepartmentEnded: '주 부서: {{from}} → 없음',
+    departmentAdded: '겸직 부서: {{to}}',
+    departmentEnded: '소속 해제: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -410,6 +478,29 @@ const koKR: UserSyncClientLocale = {
       '소스의 "{{names}}"과(와) 이메일이 같아 임시 주소를 사용합니다.',
     EMAIL_KEPT:
       '새 이메일을 다른 계정에서 사용 중이라 현재 이메일을 유지합니다.',
+    DEPARTMENT_NAME_INVALID:
+      '부서 이름이 너무 길거나 중복됩니다. 소스에서 변경하세요.',
+    REPORTING_CYCLE:
+      '보고 관계가 순환하여 이번에는 부서를 쓰지 않습니다: {{people}}',
+    DEPARTMENT_RENAMED:
+      '이름이 같은 기존 부서의 이름을 "{{newName}}"(으)로 바꿉니다',
+    DEPARTMENT_MOVED_BACK:
+      '이 시스템에서 이동되어 소스가 정한 위치로 되돌립니다',
+    DEPARTMENT_STAY: '현재 이름과 위치 유지',
+    DEPARTMENT_SKIPPED:
+      '소속 부서 "{{departments}}"을(를) 동기화하지 않아 계정만 동기화합니다',
+    DEPARTMENT_RECREATED: '이 시스템에서 삭제되었지만 소스에는 남아 있습니다',
+    DEPARTMENT_NAME_CONVERTED: '이름의 "/"를 "／"로 변환했습니다',
+    PARENT_SKIPPED:
+      '상위 부서 "{{name}}"을(를) 동기화하지 않아 동기화하지 않습니다',
+    MEMBERSHIP_NOT_WRITTEN:
+      '계정은 썼지만 부서는 쓰지 못했습니다. 다시 동기화하세요.',
+    MEMBERSHIP_KEPT: '{{departments}}은(는) 겸직 부서로 유지됩니다',
+    LEADER_VACANT: '{{departments}}에 책임자가 없게 됩니다',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      '이름, 이메일, 주 부서는 계속 "{{sourceName}}"에서 업데이트합니다',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      '이름, 이메일, 주 부서는 이제 "{{sourceName}}"에서 업데이트합니다',
   },
   errors: {
     failed: '문제가 발생했습니다. 다시 시도하세요.',

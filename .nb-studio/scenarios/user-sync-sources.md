@@ -40,7 +40,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.delete",
     "title": "An administrator deletes a source",
-    "expected": "A confirmation says that only settings and links are deleted. Afterwards the accounts, departments and history of earlier syncs are still there, and its authenticator can be chosen for another source.",
+    "expected": "A confirmation says that only settings and links are deleted. Afterwards the accounts, departments, memberships and history of earlier syncs are still there, and its authenticator can be chosen for another source. Adding the source again links the same accounts; departments with the same names are listed for review.",
     "permission": true
   },
   {

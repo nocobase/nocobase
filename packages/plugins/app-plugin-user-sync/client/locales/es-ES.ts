@@ -19,7 +19,6 @@ const esES: UserSyncClientLocale = {
     start: 'Iniciar sincronización',
     writingElsewhere:
       'Se está escribiendo «{{name}}». Podrás iniciar cuando termine.',
-    usersOff: 'Activa «Sincronizar usuarios» en los ajustes para iniciar.',
     list: 'Orígenes de sincronización',
     total: 'Total: {{count}}',
     columns: {
@@ -185,6 +184,8 @@ const esES: UserSyncClientLocale = {
     usersNone: 'Revisar usuarios (ninguno)',
     preview: 'Vista previa de cambios',
     done: 'Listo',
+    departments: 'Revisar departamentos',
+    departmentsNone: 'Revisar departamentos (ninguno)',
   },
   sync: {
     title: 'Sincronización actual',
@@ -203,7 +204,7 @@ const esES: UserSyncClientLocale = {
     openSettings: 'Abrir ajustes del origen',
     backToList: 'Volver a Sincronización de usuarios',
     partialRead:
-      'Algunos elementos no se pudieron leer, así que esta vez no se comprueban los usuarios que faltan',
+      'Algunos elementos no se pudieron leer, así que esta vez no se comprueban los que faltan',
     partialItems: 'No leídos: {{items}}',
     partialItemsMore: 'No leídos: {{items}} y otros',
     next: 'Siguiente',
@@ -233,9 +234,10 @@ const esES: UserSyncClientLocale = {
       'No se ha cambiado nada. Inicia la sincronización de nuevo.',
     interruptedTitle: 'Se interrumpió la escritura de «{{name}}»',
     interruptedDescription:
-      'Usuarios escritos: {{value}}. Se conservan y no se crean dos veces. Si hace falta, inicia otra sincronización desde la lista de orígenes.',
+      'Elementos escritos: {{value}}. Se conservan y no se crean dos veces. Si hace falta, inicia otra sincronización desde la lista de orígenes.',
     toastFinished: 'Sincronización de «{{name}}» finalizada',
     toastErrors: 'Sincronización de «{{name}}» finalizada con errores',
+    toastPartial: 'Sincronización de «{{name}}» parcialmente correcta',
     viewDetails: 'Ver detalles',
   },
   review: {
@@ -281,6 +283,34 @@ const esES: UserSyncClientLocale = {
     ignoreAll: 'Ignorar siempre todos',
     ignoredAll: 'Usuarios que se ignorarán siempre: {{value}}',
   },
+  departments: {
+    description:
+      'Departamentos con un nombre ya en uso: {{value}}. Elige qué hacer con cada uno; de forma predeterminada se ignoran esta vez. Los departamentos por debajo de uno ignorado no se sincronizan, pero sus usuarios sí.',
+    bulkHint:
+      '«Renombrar en bloque» omite los departamentos que sincronizan otros orígenes.',
+    source: 'Departamento en el origen',
+    existing: 'Departamento existente con este nombre',
+    hint: 'Los departamentos en gris no tienen conflicto. Solo muestran dónde están los demás.',
+    syncedBy: 'Sincronizado por «{{name}}»',
+    syncedBefore: 'Sincronizado antes por este origen',
+    renameInBulk: 'Renombrar en bloque',
+    renamedInBulk: 'Departamentos existentes con nombre nuevo: {{value}}',
+    ignoredAll: 'Departamentos marcados para ignorar siempre: {{value}}',
+    fate: {
+      synced: 'Se sincroniza',
+      once: 'No se sincroniza esta vez',
+      always: 'No se sincroniza nunca',
+    },
+    newName: 'Nombre nuevo del departamento existente «{{name}}»',
+    newNamePlaceholder: 'Nombre nuevo del departamento existente',
+    problem: {
+      empty: 'Escribe un nombre nuevo.',
+      slash: 'El nombre no puede contener «/».',
+      long: 'Usa 100 caracteres como máximo.',
+      same: 'Usa un nombre distinto del departamento del origen.',
+      taken: 'Ya hay un departamento con este nombre en el mismo lugar.',
+    },
+  },
   action: {
     of: 'Acción para «{{name}}»',
     link: 'Vincular a una cuenta existente',
@@ -306,6 +336,19 @@ const esES: UserSyncClientLocale = {
       'No se escribe ahora. La próxima sincronización vuelve a preguntar.',
     ignoreAlways: 'Ignorar siempre',
     ignoreAlwaysNote: 'Las siguientes sincronizaciones lo omiten sin preguntar',
+    rename: 'Renombrar el existente',
+    renameNote:
+      'El departamento se sincroniza. El existente recibe un nombre nuevo y conserva sus miembros y permisos.',
+    renameBlocked:
+      'Lo sincroniza «{{name}}», así que no se puede renombrar. Para conservar ambos, define un departamento superior en uno de los orígenes.',
+    departmentOnce:
+      'Ni este ni los departamentos por debajo se sincronizan ahora. La próxima sincronización vuelve a preguntar.',
+    departmentAlways:
+      'Ni este ni los departamentos por debajo se sincronizan, ni ahora ni después',
+    stayOnce:
+      'Conserva por ahora su nombre y posición. Los departamentos nuevos por debajo no se sincronizan. La próxima sincronización vuelve a preguntar.',
+    stayAlways:
+      'Conserva siempre su nombre y posición. Los departamentos nuevos por debajo no se sincronizan.',
   },
   preview: {
     willWrite: 'Elementos por escribir: {{value}} ({{summary}}).',
@@ -332,6 +375,9 @@ const esES: UserSyncClientLocale = {
     remindersHint:
       'Esta sincronización no los ha cambiado. Comprueba si hay que desactivarlos, activarlos o eliminarlos.',
     more: 'Más elementos en «Ver detalles»: {{value}}',
+    departmentsNotWritten: 'Departamentos no escritos',
+    departmentsNotWrittenHint:
+      'Cuentas escritas sin sus departamentos: {{value}}. Resuelve el problema según las notas y sincroniza de nuevo.',
   },
   records: {
     columns: {
@@ -366,6 +412,25 @@ const esES: UserSyncClientLocale = {
     gone: 'Esta sincronización ya no existe.',
     failed: 'No se pudo cargar la sincronización.',
   },
+  tree: {
+    name: 'Departamentos tras la sincronización',
+    change: 'Cambio',
+    hint: 'Se muestran como quedan tras la sincronización. Los departamentos en gris no cambian.',
+    hintRecord:
+      'Se muestran en su jerarquía. Los departamentos en gris no cambiaron.',
+    showAll: 'Mostrar departamentos sin cambios ({{value}})',
+    showChanged: 'Mostrar solo los cambiados',
+    more: 'Mostrar {{value}} más',
+    renamed: 'Renombrado',
+    moved: 'Movido',
+    was: 'Antes: {{name}}',
+    wasUnder: 'Antes en: {{name}}',
+    top: 'nivel superior',
+    renames:
+      'Departamento existente «{{name}}» (miembros: {{value}}), renombrado por tener el mismo nombre',
+    renamedBefore: 'Antes: {{name}} (renombrado por tener el mismo nombre)',
+    container: 'Todos los departamentos de este origen van por debajo de este',
+  },
   item: {
     name: 'Nombre',
     outcome: 'Resultado',
@@ -377,6 +442,8 @@ const esES: UserSyncClientLocale = {
     empty: 'Sin cambios',
     noMatch: 'Sin coincidencias',
     noMatchHint: 'Prueba con otra palabra clave u otro filtro.',
+    department: 'Departamento',
+    departments: 'Departamentos',
   },
   outcome: {
     all: 'Todos los resultados',
@@ -396,6 +463,11 @@ const esES: UserSyncClientLocale = {
     email: 'Correo: {{from}} → {{to}}',
     none: 'vacío',
     placeholder: 'provisional',
+    primaryDepartment: 'Departamento principal: {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Departamento principal: {{to}}',
+    primaryDepartmentEnded: 'Departamento principal: {{from}} → ninguno',
+    departmentAdded: 'Departamento adicional: {{to}}',
+    departmentEnded: 'Ya no está en: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -432,6 +504,29 @@ const esES: UserSyncClientLocale = {
     EMAIL_SHARED:
       'Mismo correo que «{{names}}» en el origen. Se usa uno provisional.',
     EMAIL_KEPT: 'Otra cuenta usa el correo nuevo. Se conserva el actual.',
+    DEPARTMENT_NAME_INVALID:
+      'El nombre del departamento es demasiado largo o está duplicado. Cámbialo en el origen.',
+    REPORTING_CYCLE:
+      'Las líneas de reporte forman un ciclo, así que no se escribe ningún departamento: {{people}}',
+    DEPARTMENT_RENAMED:
+      'El departamento existente con este nombre pasa a llamarse «{{newName}}»',
+    DEPARTMENT_MOVED_BACK:
+      'Se movió en este sistema. Vuelve a la posición que indica el origen.',
+    DEPARTMENT_STAY: 'Conserva su nombre y posición',
+    DEPARTMENT_SKIPPED:
+      'El departamento «{{departments}}» no se sincroniza. Solo se sincroniza la cuenta.',
+    DEPARTMENT_RECREATED: 'Eliminado en este sistema, pero sigue en el origen',
+    DEPARTMENT_NAME_CONVERTED: 'La «/» del nombre se convirtió en «／»',
+    PARENT_SKIPPED:
+      'No se sincroniza porque tampoco lo hace el departamento superior «{{name}}»',
+    MEMBERSHIP_NOT_WRITTEN:
+      'La cuenta se escribió, pero el departamento no. Sincroniza de nuevo.',
+    MEMBERSHIP_KEPT: '{{departments}} se conserva como departamento adicional',
+    LEADER_VACANT: '{{departments}} se quedará sin responsable',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      '«{{sourceName}}» sigue actualizando el nombre, el correo y el departamento principal',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      '«{{sourceName}}» actualiza ahora el nombre, el correo y el departamento principal',
   },
   errors: {
     failed: 'Algo salió mal. Inténtalo de nuevo.',

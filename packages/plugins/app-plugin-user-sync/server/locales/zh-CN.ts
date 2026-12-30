@@ -33,18 +33,22 @@ const zhCN: UserSyncServerResource = {
     planOutdated: '预览已在另一个页签中更新，请重新查看。',
     runNotFound: '本次同步已不存在。',
     sourceUnavailable: '该来源存在问题，不能同步，请检查设置。',
-    usersOff: '该来源未开启“同步用户”，请在设置中打开。',
     configBusy: '其他设置正在保存，请重试。',
     choiceInvalid: '部分处理方式已不可用，请重新选择。',
   },
   connection: {
-    tooManyUsers: '来源的用户超过 20,000 个，请拆分为多个来源。',
+    tooManyUsers: '来源的用户超过 10,000 个，请拆分为多个来源。',
+    tooManyDepartments: '来源的部门超过 2,500 个，请拆分为多个来源。',
     CONFIG_INVALID: '来源设置不完整或无法使用，请检查设置。',
     UNREACHABLE: '无法连接来源，请检查地址和网络。',
     ACCESS_DENIED: '账号或密钥错误，或没有读取权限。',
     INCOMPLETE: '没有读取完整，请稍后重试或缩小同步范围。',
     INVALID_DATA: '来源返回的数据不符合要求，请联系来源插件的提供方。',
     UNKNOWN: '连接失败，请查看服务日志。',
+  },
+  review: {
+    renamed: '（原）',
+    renamedAgain: '（原{{number}}）',
   },
 };
 

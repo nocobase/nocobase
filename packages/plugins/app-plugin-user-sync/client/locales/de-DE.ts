@@ -19,8 +19,6 @@ const deDE: UserSyncClientLocale = {
     start: 'Synchronisierung starten',
     writingElsewhere:
       '„{{name}}“ wird gerade geschrieben. Sie können danach starten.',
-    usersOff:
-      'Aktivieren Sie in den Einstellungen „Benutzer synchronisieren“, um zu starten.',
     list: 'Synchronisierungsquellen',
     total: 'Gesamt: {{count}}',
     columns: {
@@ -190,6 +188,8 @@ const deDE: UserSyncClientLocale = {
     usersNone: 'Benutzer prüfen (nichts zu prüfen)',
     preview: 'Änderungen ansehen',
     done: 'Fertig',
+    departments: 'Abteilungen prüfen',
+    departmentsNone: 'Abteilungen prüfen (nichts zu prüfen)',
   },
   sync: {
     title: 'Aktuelle Synchronisierung',
@@ -210,7 +210,7 @@ const deDE: UserSyncClientLocale = {
     openSettings: 'Quelleneinstellungen öffnen',
     backToList: 'Zurück zur Benutzersynchronisierung',
     partialRead:
-      'Einige Einträge konnten nicht gelesen werden, daher wird diesmal nicht nach fehlenden Benutzern gesucht',
+      'Einige Einträge konnten nicht gelesen werden, daher wird diesmal nicht nach fehlenden Einträgen gesucht',
     partialItems: 'Nicht gelesen: {{items}}',
     partialItemsMore: 'Nicht gelesen: {{items}} und weitere',
     next: 'Weiter',
@@ -240,9 +240,10 @@ const deDE: UserSyncClientLocale = {
       'Es wurde nichts geändert. Starten Sie die Synchronisierung erneut.',
     interruptedTitle: 'Das Schreiben aus „{{name}}“ wurde unterbrochen',
     interruptedDescription:
-      'Geschriebene Benutzer: {{value}}. Sie bleiben erhalten und werden nicht doppelt erstellt. Starten Sie bei Bedarf eine neue Synchronisierung über die Quellenliste.',
+      'Geschriebene Einträge: {{value}}. Sie bleiben erhalten und werden nicht doppelt erstellt. Starten Sie bei Bedarf eine neue Synchronisierung über die Quellenliste.',
     toastFinished: 'Synchronisierung von „{{name}}“ abgeschlossen',
     toastErrors: 'Synchronisierung von „{{name}}“ mit Fehlern abgeschlossen',
+    toastPartial: 'Synchronisierung von „{{name}}“ teilweise erfolgreich',
     viewDetails: 'Details anzeigen',
   },
   review: {
@@ -287,6 +288,35 @@ const deDE: UserSyncClientLocale = {
     ignoreAll: 'Alle immer ignorieren',
     ignoredAll: 'Als immer ignoriert vorgemerkte Benutzer: {{value}}',
   },
+  departments: {
+    description:
+      'Abteilungen mit bereits vergebenem Namen: {{value}}. Wählen Sie jeweils eine Aktion. Standardmäßig werden sie diesmal ignoriert. Abteilungen unter einer ignorierten werden nicht synchronisiert, ihre Benutzer schon.',
+    bulkHint:
+      '„Alle umbenennen“ überspringt Abteilungen, die andere Quellen synchronisieren.',
+    source: 'Abteilung in der Quelle',
+    existing: 'Vorhandene Abteilung mit diesem Namen',
+    hint: 'Graue Abteilungen haben keinen Konflikt. Sie zeigen nur, wo die anderen liegen.',
+    syncedBy: 'Von „{{name}}“ synchronisiert',
+    syncedBefore: 'Früher von dieser Quelle synchronisiert',
+    renameInBulk: 'Alle umbenennen',
+    renamedInBulk: 'Vorhandene Abteilungen mit neuem Namen: {{value}}',
+    ignoredAll: 'Als immer ignoriert vorgemerkte Abteilungen: {{value}}',
+    fate: {
+      synced: 'Wird synchronisiert',
+      once: 'Diesmal nicht synchronisiert',
+      always: 'Nie synchronisiert',
+    },
+    newName: 'Neuer Name der vorhandenen Abteilung „{{name}}“',
+    newNamePlaceholder: 'Neuer Name der vorhandenen Abteilung',
+    problem: {
+      empty: 'Geben Sie einen neuen Namen ein.',
+      slash: 'Der Name darf kein „/“ enthalten.',
+      long: 'Verwenden Sie höchstens 100 Zeichen.',
+      same: 'Der Name muss sich von der Abteilung in der Quelle unterscheiden.',
+      taken:
+        'An dieser Stelle gibt es bereits eine Abteilung mit diesem Namen.',
+    },
+  },
   action: {
     of: 'Aktion für „{{name}}“',
     link: 'Mit vorhandenem Konto verknüpfen',
@@ -315,6 +345,19 @@ const deDE: UserSyncClientLocale = {
     ignoreAlways: 'Immer ignorieren',
     ignoreAlwaysNote:
       'Spätere Synchronisierungen überspringen den Benutzer ohne Rückfrage',
+    rename: 'Vorhandene umbenennen',
+    renameNote:
+      'Die Abteilung wird synchronisiert. Die vorhandene erhält einen neuen Namen und behält Mitglieder und Berechtigungen.',
+    renameBlocked:
+      'Von „{{name}}“ synchronisiert, daher nicht umbenennbar. Um beide zu behalten, legen Sie für eine der Quellen eine übergeordnete Abteilung fest.',
+    departmentOnce:
+      'Diese und die Abteilungen darunter werden diesmal nicht synchronisiert. Die nächste Synchronisierung fragt erneut.',
+    departmentAlways:
+      'Diese und die Abteilungen darunter werden auch künftig nicht synchronisiert',
+    stayOnce:
+      'Behält diesmal Namen und Position. Neue Abteilungen darunter werden nicht synchronisiert. Die nächste Synchronisierung fragt erneut.',
+    stayAlways:
+      'Behält immer Namen und Position. Neue Abteilungen darunter werden nicht synchronisiert.',
   },
   preview: {
     willWrite: 'Zu schreibende Einträge: {{value}} ({{summary}}).',
@@ -344,6 +387,9 @@ const deDE: UserSyncClientLocale = {
     remindersHint:
       'Von dieser Synchronisierung nicht geändert. Prüfen Sie, ob Sie sie deaktivieren, aktivieren oder löschen möchten.',
     more: 'Weitere Einträge unter „Details anzeigen“: {{value}}',
+    departmentsNotWritten: 'Abteilungen nicht geschrieben',
+    departmentsNotWrittenHint:
+      'Konten ohne ihre Abteilungen geschrieben: {{value}}. Beheben Sie das Problem wie angegeben und synchronisieren Sie erneut.',
   },
   records: {
     columns: {
@@ -378,6 +424,24 @@ const deDE: UserSyncClientLocale = {
     gone: 'Diese Synchronisierung ist nicht mehr vorhanden.',
     failed: 'Die Synchronisierung konnte nicht geladen werden.',
   },
+  tree: {
+    name: 'Abteilungen nach der Synchronisierung',
+    change: 'Änderung',
+    hint: 'In der Anordnung nach der Synchronisierung. Graue Abteilungen ändern sich nicht.',
+    hintRecord: 'In ihrer Anordnung. Graue Abteilungen wurden nicht geändert.',
+    showAll: 'Unveränderte Abteilungen anzeigen ({{value}})',
+    showChanged: 'Nur geänderte anzeigen',
+    more: '{{value}} weitere anzeigen',
+    renamed: 'Umbenannt',
+    moved: 'Verschoben',
+    was: 'Vorher: {{name}}',
+    wasUnder: 'Vorher unter: {{name}}',
+    top: 'oberste Ebene',
+    renames:
+      'Vorhandene Abteilung „{{name}}“ (Mitglieder: {{value}}), wegen gleichen Namens umbenannt',
+    renamedBefore: 'Vorher: {{name}} (wegen gleichen Namens umbenannt)',
+    container: 'Alle Abteilungen dieser Quelle kommen unter diese',
+  },
   item: {
     name: 'Name',
     outcome: 'Ergebnis',
@@ -389,6 +453,8 @@ const deDE: UserSyncClientLocale = {
     empty: 'Keine Änderungen',
     noMatch: 'Keine Treffer',
     noMatchHint: 'Versuchen Sie einen anderen Suchbegriff oder Filter.',
+    department: 'Abteilung',
+    departments: 'Abteilungen',
   },
   outcome: {
     all: 'Alle Ergebnisse',
@@ -408,6 +474,11 @@ const deDE: UserSyncClientLocale = {
     email: 'E-Mail-Adresse: {{from}} → {{to}}',
     none: 'leer',
     placeholder: 'Platzhalter',
+    primaryDepartment: 'Hauptabteilung: {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Hauptabteilung: {{to}}',
+    primaryDepartmentEnded: 'Hauptabteilung: {{from}} → keine',
+    departmentAdded: 'Weitere Abteilung: {{to}}',
+    departmentEnded: 'Nicht mehr in: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -452,6 +523,29 @@ const deDE: UserSyncClientLocale = {
       'Gleiche E-Mail-Adresse wie „{{names}}“ in der Quelle. Ein Platzhalter wird verwendet.',
     EMAIL_KEPT:
       'Die neue E-Mail-Adresse wird von einem anderen Konto verwendet. Die aktuelle bleibt erhalten.',
+    DEPARTMENT_NAME_INVALID:
+      'Der Abteilungsname ist zu lang oder doppelt vorhanden. Ändern Sie ihn in der Quelle.',
+    REPORTING_CYCLE:
+      'Die Berichtswege bilden einen Kreis, daher werden keine Abteilungen geschrieben: {{people}}',
+    DEPARTMENT_RENAMED:
+      'Die vorhandene Abteilung mit diesem Namen wird in „{{newName}}“ umbenannt',
+    DEPARTMENT_MOVED_BACK:
+      'In diesem System verschoben. Wird an die Position der Quelle zurückgesetzt.',
+    DEPARTMENT_STAY: 'Behält Namen und Position',
+    DEPARTMENT_SKIPPED:
+      'Die Abteilung „{{departments}}“ wird nicht synchronisiert, nur das Konto.',
+    DEPARTMENT_RECREATED: 'In diesem System gelöscht, aber noch in der Quelle',
+    DEPARTMENT_NAME_CONVERTED: '„/“ im Namen wurde in „／“ umgewandelt',
+    PARENT_SKIPPED:
+      'Nicht synchronisiert, weil die übergeordnete Abteilung „{{name}}“ es nicht ist',
+    MEMBERSHIP_NOT_WRITTEN:
+      'Das Konto wurde geschrieben, die Abteilung nicht. Synchronisieren Sie erneut.',
+    MEMBERSHIP_KEPT: '{{departments}} bleibt als weitere Abteilung erhalten',
+    LEADER_VACANT: '{{departments}} hat danach keine Leitung',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      'Name, E-Mail-Adresse und Hauptabteilung werden weiterhin von „{{sourceName}}“ aktualisiert',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      'Name, E-Mail-Adresse und Hauptabteilung werden jetzt von „{{sourceName}}“ aktualisiert',
   },
   errors: {
     failed: 'Etwas ist schiefgelaufen. Versuchen Sie es erneut.',

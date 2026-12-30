@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import type { RunView } from '../../../shared/runs.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
+import { DepartmentItems } from '../runs/department-items.js';
 import { PartialRead } from '../runs/partial-read.js';
 import { RunItems } from '../runs/run-items.js';
 import type { Preview, SyncProcess } from './use-sync.js';
@@ -35,13 +36,23 @@ export function PreviewContent({
       ) : null}
       <PartialRead run={run} />
       {/* Another preview starts over on the first page, without rows of the last one. */}
-      <RunItems
-        key={preview.planVersion}
-        runId={run.id}
-        planVersion={preview.planVersion}
-        outcomeLabel={t('item.expected')}
-        onOutdated={sync.reloadPreview}
-      />
+      <div key={preview.planVersion} className='space-y-6'>
+        {run.syncDepartments ? (
+          <DepartmentItems
+            runId={run.id}
+            planVersion={preview.planVersion}
+            onOutdated={sync.reloadPreview}
+          />
+        ) : null}
+        {run.syncUsers ? (
+          <RunItems
+            runId={run.id}
+            planVersion={preview.planVersion}
+            outcomeLabel={t('item.expected')}
+            onOutdated={sync.reloadPreview}
+          />
+        ) : null}
+      </div>
     </>
   );
 }

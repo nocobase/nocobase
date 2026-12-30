@@ -47,14 +47,14 @@ const esES: UserSyncServerResource = {
     runNotFound: 'Esta sincronización ya no existe.',
     sourceUnavailable:
       'Este origen tiene un problema y no se puede sincronizar. Compruebe su configuración.',
-    usersOff:
-      'Los usuarios de este origen no se sincronizan. Active «Sincronizar usuarios» en su configuración.',
     configBusy: 'Se están guardando otros ajustes. Inténtelo de nuevo.',
     choiceInvalid: 'Algunas opciones ya no son posibles. Elija de nuevo.',
   },
   connection: {
     tooManyUsers:
-      'El origen tiene más de 20 000 usuarios. Divídalo en varios orígenes.',
+      'El origen tiene más de 10 000 usuarios. Divídalo en varios orígenes.',
+    tooManyDepartments:
+      'El origen tiene más de 2500 departamentos. Divídalo en varios orígenes.',
     CONFIG_INVALID:
       'La configuración de la fuente está incompleta o no se puede usar. Revísala.',
     UNREACHABLE:
@@ -66,6 +66,10 @@ const esES: UserSyncServerResource = {
     INVALID_DATA:
       'La fuente devolvió datos no válidos. Contacta con el proveedor del plugin de la fuente.',
     UNKNOWN: 'La conexión falló. Consulta el registro del servicio.',
+  },
+  review: {
+    renamed: ' (anterior)',
+    renamedAgain: ' (anterior {{number}})',
   },
 };
 

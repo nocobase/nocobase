@@ -30,6 +30,7 @@ import {
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { useRunText } from '../runs/run-text.js';
+import { ActionSelect, type ActionOption } from './action-select.js';
 import {
   chosenAccounts,
   filterReview,
@@ -183,7 +184,7 @@ export function ReviewContent({
         header: t('review.action'),
         cell: ({ row }) => (
           <div className='w-56'>
-            <ActionSelect user={row.original} />
+            <UserAction user={row.original} />
           </div>
         ),
       },
@@ -327,7 +328,7 @@ export function ReviewContent({
                   <Reasons user={user} />
                 </dd>
               </dl>
-              <ActionSelect user={user} />
+              <UserAction user={user} />
             </article>
           )}
         />
@@ -434,15 +435,7 @@ function Reasons({ user }: { readonly user: ReviewUser }): ReactElement {
   );
 }
 
-interface ActionOption {
-  readonly value: string;
-  readonly label: string;
-  readonly note?: string;
-  readonly disabled?: boolean;
-  readonly choice: ReviewChoice;
-}
-
-function ActionSelect({ user }: { readonly user: ReviewUser }): ReactElement {
+function UserAction({ user }: { readonly user: ReviewUser }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const { choices, accounts, refused, disabled, choose } =
     useContext(ChoiceContext);
@@ -473,7 +466,7 @@ function ActionSelect({ user }: { readonly user: ReviewUser }): ReactElement {
     username: candidates.some(({ match }) => match !== 'email'),
     email: candidates.some(({ match }) => match !== 'username'),
   };
-  const options: readonly ActionOption[] = [
+  const options: readonly ActionOption<ReviewChoice>[] = [
     ...available.map((account) => {
       const other = accounts.get(account.id);
       return {
@@ -519,49 +512,15 @@ function ActionSelect({ user }: { readonly user: ReviewUser }): ReactElement {
   const value =
     choice.action === 'link' ? `link:${choice.targetId}` : choice.action;
   return (
-    <Select
+    <ActionSelect
+      label={t('action.of', {
+        name: user.name ?? user.username ?? user.email ?? user.externalId,
+      })}
       value={value}
+      options={options}
+      invalid={refused.includes(position)}
       disabled={disabled}
-      onValueChange={(next) => {
-        const option = options.find((item) => item.value === next);
-        if (option) choose(new Map([[position, option.choice]]));
-      }}
-    >
-      <SelectTrigger
-        className='w-full'
-        aria-label={t('action.of', {
-          name: user.name ?? user.username ?? user.email ?? user.externalId,
-        })}
-        aria-invalid={refused.includes(position) || undefined}
-      >
-        <SelectValue>
-          {(chosen: string) =>
-            options.find((item) => item.value === chosen)?.label
-          }
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent
-        align='end'
-        alignItemWithTrigger={false}
-        className='w-80 max-w-[calc(100vw-2rem)]'
-      >
-        {options.map((option) => (
-          <SelectItem
-            key={option.value}
-            value={option.value}
-            disabled={option.disabled}
-          >
-            <span className='flex flex-col whitespace-normal'>
-              <span>{option.label}</span>
-              {option.note ? (
-                <span className='text-xs text-muted-foreground'>
-                  {option.note}
-                </span>
-              ) : null}
-            </span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      onChoose={(next) => choose(new Map([[position, next]]))}
+    />
   );
 }
