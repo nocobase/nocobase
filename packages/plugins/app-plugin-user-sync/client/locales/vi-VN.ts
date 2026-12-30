@@ -397,7 +397,6 @@ const viVN: UserSyncClientLocale = {
     hintRecord: 'Hiển thị theo cấu trúc. Phòng ban màu xám không thay đổi.',
     showAll: 'Hiện phòng ban không thay đổi ({{value}})',
     showChanged: 'Chỉ hiện phòng ban có thay đổi',
-    more: 'Hiện thêm {{value}}',
     renamed: 'Đổi tên',
     moved: 'Di chuyển',
     was: 'Tên cũ: {{name}}',

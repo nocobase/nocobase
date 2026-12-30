@@ -22,7 +22,7 @@ export const TABLE_URL_KEYS = [
   'orderBy',
 ] as const;
 
-interface TableUrlOptions {
+export interface TableUrlOptions {
   defaultPageSize?: number;
   pageSizeOptions?: readonly number[];
   sortColumns: readonly string[];
@@ -32,6 +32,15 @@ interface TableUrlOptions {
   rowCount?: number;
   active?: boolean;
   revision?: number;
+  /** Tells the keys of a table inside a page or a drawer from those of the list below it, which the URL still holds. */
+  prefix?: string;
+  /** Turn pages without a history entry, where going back leaves the drawer or ends the sync. */
+  replacePages?: boolean;
+}
+
+/** The name of a key in the URL, such as `page`, or `itemsPage` with the prefix `items`. */
+export function tableUrlKey(name: string, prefix = ''): string {
+  return prefix ? `${prefix}${name[0].toUpperCase()}${name.slice(1)}` : name;
 }
 
 /** One parser for both the visible controls and the request. */
@@ -43,26 +52,28 @@ export function readTableUrlState(
     sortColumns,
     defaultSorting = [],
     sortFormat = 'sort-order',
+    prefix,
   }: TableUrlOptions,
 ): {
   readonly paginationState: PaginationState;
   readonly sortingState: SortingState;
 } {
-  const page = Number(params.get('page'));
-  const size = Number(params.get('pageSize'));
+  const get = (name: string) => params.get(tableUrlKey(name, prefix));
+  const page = Number(get('page'));
+  const size = Number(get('pageSize'));
   const fallback = defaultSorting.filter((sort) =>
     sortColumns.includes(sort.id),
   );
   const fields =
     sortFormat === 'orderBy'
-      ? (params.get('orderBy') ?? '').split(',').map((part) => {
+      ? (get('orderBy') ?? '').split(',').map((part) => {
           const [id, direction = 'asc', ...rest] = part.trim().split(/\s+/u);
           return { id, direction: rest.length ? '' : direction };
         })
       : [
           {
-            id: params.get('sort') ?? sortColumns[0],
-            direction: params.get('order'),
+            id: get('sort') ?? sortColumns[0],
+            direction: get('order'),
           },
         ];
   const valid = fields.every(
@@ -108,6 +119,8 @@ export function useTableUrlState({
   revision = 0,
   defaultSorting = [],
   sortFormat = 'sort-order',
+  prefix,
+  replacePages = false,
 }: TableUrlOptions): TableUrlState {
   const [params, setParams] = useSearchParams();
   const { paginationState, sortingState } = readTableUrlState(params, {
@@ -116,12 +129,14 @@ export function useTableUrlState({
     sortColumns,
     defaultSorting,
     sortFormat,
+    prefix,
   });
+  const pageKey = tableUrlKey('page', prefix);
   const { pageIndex, pageSize } = paginationState;
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const { pathname } = useLocation();
   const contextParams = new URLSearchParams(params);
-  contextParams.delete('page');
+  contextParams.delete(pageKey);
   const context = JSON.stringify([
     pathname,
     contextParams.toString(),
@@ -144,11 +159,11 @@ export function useTableUrlState({
           next.pageIndex < 0
             ? 0
             : next.pageIndex;
-        result.set('page', String(index + 1));
-        result.set('pageSize', String(size));
+        result.set(pageKey, String(index + 1));
+        result.set(tableUrlKey('pageSize', prefix), String(size));
         return result;
       },
-      { replace: false },
+      { replace: replacePages },
     );
   };
   const onSortingChange: OnChangeFn<SortingState> = (updater) => {
@@ -157,23 +172,26 @@ export function useTableUrlState({
     setParams(
       (old) => {
         const result = new URLSearchParams(old);
-        result.delete('page');
+        result.delete(pageKey);
         if (sortFormat === 'orderBy') {
           const valid = next.filter((sort) => sortColumns.includes(sort.id));
           if (valid.length)
             result.set(
-              'orderBy',
+              tableUrlKey('orderBy', prefix),
               valid
                 .map((sort) => `${sort.id}${sort.desc ? ' desc' : ''}`)
                 .join(','),
             );
-          else result.delete('orderBy');
+          else result.delete(tableUrlKey('orderBy', prefix));
         } else if (next[0] && sortColumns.includes(next[0].id)) {
-          result.set('sort', next[0].id);
-          result.set('order', next[0].desc ? 'desc' : 'asc');
+          result.set(tableUrlKey('sort', prefix), next[0].id);
+          result.set(
+            tableUrlKey('order', prefix),
+            next[0].desc ? 'desc' : 'asc',
+          );
         } else {
-          result.delete('sort');
-          result.delete('order');
+          result.delete(tableUrlKey('sort', prefix));
+          result.delete(tableUrlKey('order', prefix));
         }
         return result;
       },
@@ -209,12 +227,12 @@ export function useTableUrlState({
     setParams(
       (old) => {
         const result = new URLSearchParams(old);
-        result.set('page', String(lastPage + 1));
+        result.set(pageKey, String(lastPage + 1));
         return result;
       },
       { replace: true },
     );
-  }, [rowCount, pageSize, pageIndex, setParams, active, context]);
+  }, [rowCount, pageSize, pageIndex, setParams, active, context, pageKey]);
   return {
     error:
       blocked === `${context}:${pageIndex}`

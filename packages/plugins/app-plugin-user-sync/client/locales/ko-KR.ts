@@ -396,7 +396,6 @@ const koKR: UserSyncClientLocale = {
     hintRecord: '계층으로 표시합니다. 회색 부서는 변경되지 않았습니다.',
     showAll: '변경 없는 부서 표시({{value}})',
     showChanged: '변경된 부서만 표시',
-    more: '{{value}}개 더 보기',
     renamed: '이름 변경',
     moved: '이동',
     was: '이전 이름: {{name}}',

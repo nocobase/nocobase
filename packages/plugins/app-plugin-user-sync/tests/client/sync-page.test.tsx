@@ -5,7 +5,7 @@ import {
 } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, Route, Routes } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createRunWatcher } from '../../client/lib/run-watcher.js';
@@ -158,6 +158,14 @@ interface Answers {
   readonly answer?: (call: ApiCall) => unknown;
 }
 
+function Address() {
+  const { pathname, search } = useLocation();
+  return <output aria-label='Address'>{pathname + search}</output>;
+}
+const address = () =>
+  new URL(screen.getByLabelText('Address').textContent ?? '', 'http://app');
+const query = () => Object.fromEntries(address().searchParams);
+
 async function open(
   route: string,
   {
@@ -185,6 +193,7 @@ async function open(
         </Route>
       </Routes>
       <Link to='/elsewhere'>Elsewhere</Link>
+      <Address />
     </>,
     {
       plugins: [userSync()],
@@ -343,6 +352,83 @@ describe('Current sync', () => {
     await click('Next');
     await screen.findByText('Dee');
     expect(sent('runs/r1/preview')).toHaveLength(2);
+  });
+
+  it('keeps the page and the filter of the review in the address, but nobody it searches for', async () => {
+    const { sent } = await open(
+      // The sorting of the list of sources comes along.
+      `${SYNC}?orderBy=name&reviewPage=2&reviewPageSize=10&reviewFilter=manual`,
+      {
+        run: () => run({ reviewCount: 30 }),
+        users: Array.from({ length: 30 }, (_, index) =>
+          duplicate(index, `User ${index}`, [account(`a${index}`, 'username')]),
+        ),
+        answer: ({ path }) =>
+          path.endsWith('/preview')
+            ? refuse(400, 'USER_SYNC_CHOICE_INVALID', { items: [25] })
+            : undefined,
+      },
+    );
+    await screen.findByText('User 10');
+    expect(screen.queryByText('User 9')).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'Filter duplicates' }),
+    ).toHaveTextContent(/30/u);
+    await act('User 10', /^Create account/u);
+    await userEvent.type(screen.getByRole('searchbox'), 'user 2');
+    await waitFor(() => expect(screen.queryByText('User 10')).toBeNull());
+    await waitFor(() =>
+      expect(query()).toEqual({
+        orderBy: 'name',
+        reviewPageSize: '10',
+        reviewFilter: 'manual',
+      }),
+    );
+
+    // The user whose choice is refused is on another page, outside the search.
+    await click('Next');
+    const refused = await screen.findByRole('combobox', {
+      name: 'Action for "User 25"',
+    });
+    await waitFor(() => expect(refused).toHaveFocus());
+    expect(query()).toEqual({
+      orderBy: 'name',
+      reviewPage: '3',
+      reviewPageSize: '10',
+    });
+    expect(sent('runs/r1/cancel')).toEqual([]);
+  });
+
+  it('restores the page and the filter of the preview, and starts over for the one of another tab', async () => {
+    let view = run();
+    const { calls } = await open(`${SYNC}?itemsPage=2&itemsFilter=create`, {
+      run: () => view,
+      answer: ({ path, query }) => {
+        if (path.endsWith('/items'))
+          return {
+            data: [item()],
+            meta: {
+              total: 60,
+              results: { create: 60 },
+              planVersion: query.planVersion,
+            },
+          };
+        if (!path.endsWith('/confirm')) return undefined;
+        view = run({ planVersion: 'p2' });
+        return refuse(409, 'USER_SYNC_PLAN_OUTDATED');
+      },
+    });
+    const last = () =>
+      calls.filter(({ path }) => path.endsWith('/items')).at(-1)?.query;
+    await screen.findByText('Dee');
+    expect(last()).toMatchObject({ page: '2', result: 'create' });
+    await click('Confirm and write');
+    await screen.findByText(/The preview was updated in another tab/u);
+    await waitFor(() => expect(query()).toEqual({}));
+    await waitFor(() =>
+      expect(last()).toMatchObject({ page: '1', planVersion: 'p2' }),
+    );
+    expect(last()?.result).toBeUndefined();
   });
 
   it('shows the preview of another tab before it can be confirmed', async () => {
@@ -727,6 +813,27 @@ describe('Departments of a sync', () => {
     ]);
   });
 
+  it('shows every department at once', async () => {
+    const tree = Array.from({ length: 450 }, (_, index) =>
+      item({
+        kind: 'department',
+        externalId: `d${index}`,
+        name: `Team ${index}`,
+        path: index % 9 ? [`Team ${index - (index % 9)}`] : [],
+        notes: [],
+      }),
+    );
+    await open(SYNC, {
+      run: () => run({ syncDepartments: true, syncUsers: false }),
+      tree,
+    });
+    await screen.findByRole('treegrid');
+    expect(treeRows()).toHaveLength(450);
+    expect(screen.queryByRole('button', { name: /more/iu })).toBeNull();
+    await userEvent.click(screen.getByLabelText('Collapse Team 441'));
+    expect(treeRows()).toHaveLength(442);
+  });
+
   it('says whose departments were not written', async () => {
     await open(`${SYNC}?run=r1`, {
       run: () =>
@@ -924,5 +1031,49 @@ describe('History', () => {
         calls.filter(({ path }) => path.endsWith('/items')).at(-1)?.query,
       ).toMatchObject({ q: 'dee', kind: 'user' }),
     );
+  });
+
+  it('restores the users of a record, and leaves the list as it was', async () => {
+    const { calls } = await open(
+      `${BASE}/records/r1?page=2&result=success&itemsPage=2&itemsPageSize=10&itemsFilter=create`,
+      {
+        run: () => finished(),
+        answer: ({ path }) =>
+          path === 'userSync/runs'
+            ? {
+                data: [record({ id: 'r1' })],
+                meta: { total: 21, page: 2, pageSize: 20 },
+              }
+            : path.endsWith('/items')
+              ? {
+                  data: [item()],
+                  meta: { total: 30, results: { create: 30, link: 1 } },
+                }
+              : undefined,
+      },
+    );
+    const asked = (suffix: string) =>
+      calls.filter(({ path }) => path.endsWith(suffix)).at(-1)?.query;
+    const drawer = within(await screen.findByRole('dialog'));
+    await drawer.findByText('Dee');
+    expect(asked('/items')).toMatchObject({
+      page: '2',
+      pageSize: '10',
+      result: 'create',
+    });
+    await userEvent.type(drawer.getByRole('searchbox'), 'dee');
+    await waitFor(() => expect(asked('/items')).toMatchObject({ q: 'dee' }));
+    const list = { page: '2', result: 'success' };
+    await waitFor(() =>
+      expect(query()).toEqual({
+        ...list,
+        itemsPageSize: '10',
+        itemsFilter: 'create',
+      }),
+    );
+    await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(address().pathname).toBe(`${BASE}/records`));
+    await waitFor(() => expect(query()).toEqual(list));
+    expect(asked('userSync/runs')).toMatchObject({ page: '2' });
   });
 });

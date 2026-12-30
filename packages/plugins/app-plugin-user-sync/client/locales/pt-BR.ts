@@ -412,7 +412,6 @@ const ptBR: UserSyncClientLocale = {
       'Exibidos na hierarquia. Os departamentos em cinza não mudaram.',
     showAll: 'Mostrar departamentos sem alterações ({{value}})',
     showChanged: 'Mostrar só os alterados',
-    more: 'Mostrar mais {{value}}',
     renamed: 'Renomeado',
     moved: 'Movido',
     was: 'Antes: {{name}}',

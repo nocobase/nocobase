@@ -23,7 +23,7 @@ function: Syncing users
   {
     "key": "user-sync-run.department-tree",
     "title": "An administrator looks at the departments in the preview",
-    "expected": "They are shown the way they are after the sync, with what is created, renamed or moved and the earlier name or position. An existing department that gets another name has a line of its own with its number of members. Unchanged departments are hidden until they are asked for."
+    "expected": "They are shown the way they are after the sync, with what is created, renamed or moved and the earlier name or position. An existing department that gets another name has a line of its own with its number of members. Unchanged departments are hidden until they are asked for. All departments are in one tree without pages, also when there are thousands."
   },
   {
     "key": "user-sync-run.department-changed",

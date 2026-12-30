@@ -398,7 +398,6 @@ const jaJP: UserSyncClientLocale = {
     hintRecord: '階層で表示しています。グレーの部署に変更はありません。',
     showAll: '変更のない部署を表示（{{value}}）',
     showChanged: '変更のある部署のみ表示',
-    more: 'さらに {{value}} 件を表示',
     renamed: '名称変更',
     moved: '移動',
     was: '変更前の名称：{{name}}',

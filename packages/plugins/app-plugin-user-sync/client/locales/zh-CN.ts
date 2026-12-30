@@ -362,7 +362,6 @@ const zhCN: UserSyncClientLocale = {
     hintRecord: '按层级显示，灰色部门无变化。',
     showAll: '显示无变化部门（{{value}}）',
     showChanged: '仅看有变化部门',
-    more: '再显示 {{value}} 个',
     renamed: '改名',
     moved: '移动',
     was: '原名：{{name}}',

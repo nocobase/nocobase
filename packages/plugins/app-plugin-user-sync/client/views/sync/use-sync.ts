@@ -14,6 +14,7 @@ import type {
   RunReview,
   RunView,
 } from '../../../shared/runs.js';
+import { withoutEmbeddedTable } from '../../hooks/use-embedded-table-url.js';
 import { useUserSyncApi, type ReviewChoices } from '../../lib/api.js';
 import { describeError, type UserSyncFailure } from '../../lib/errors.js';
 import { runWatcherToken } from '../../lib/run-watcher.js';
@@ -356,6 +357,10 @@ export function useSync(): SyncProcess {
       else if (view.status === 'draft' && view.planVersion) {
         setPreview({ planVersion: view.planVersion, counts: view.counts });
         setOutdated(true);
+        // Another plan: from its first page.
+        setParams((old) => withoutEmbeddedTable(old, 'items'), {
+          replace: true,
+        });
       }
     } catch (error) {
       const failure = describe(error);

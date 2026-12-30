@@ -363,7 +363,6 @@ const zhTW: UserSyncClientLocale = {
     hintRecord: '按層級顯示，灰色部門無變化。',
     showAll: '顯示無變化部門（{{value}}）',
     showChanged: '僅看有變化部門',
-    more: '再顯示 {{value}} 個',
     renamed: '改名',
     moved: '移動',
     was: '原名：{{name}}',

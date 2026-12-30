@@ -1,12 +1,13 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, PaginationState } from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { CircleAlertIcon, SearchXIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
 } from 'react';
@@ -27,7 +28,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
+import {
+  embeddedTable,
+  useEmbeddedTableUrl,
+} from '../../hooks/use-embedded-table-url.js';
+import { useTableUrlState } from '../../hooks/use-table-url-state.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { useRunText } from '../runs/run-text.js';
 import { ActionSelect, type ActionOption } from './action-select.js';
@@ -71,13 +76,13 @@ export function ReviewContent({
   const toaster = useToaster();
   const text = useRunText();
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<ReviewFilter>('all');
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PAGE_SIZE,
-  });
-  const first = () =>
-    setPagination(({ pageSize }) => ({ pageIndex: 0, pageSize }));
+  const {
+    pagination,
+    filter = 'all',
+    show,
+  } = useEmbeddedTableUrl('review', FILTERS);
+  const showFilter = (value: ReviewFilter | null) =>
+    show(value === 'all' || value === null ? undefined : value);
   const searched = useMemo(
     () => filterReview(users, choices, search, 'all'),
     [users, choices, search],
@@ -90,29 +95,36 @@ export function ReviewContent({
     0,
     Math.ceil(shown.length / pagination.pageSize) - 1,
   );
+  const table = useTableUrlState({
+    ...embeddedTable('review'),
+    rowCount: shown.length,
+  });
 
   // The first user whose choice was refused, wherever it is.
-  const [seenRefused, setSeenRefused] = useState(refused);
-  if (refused !== seenRefused) {
-    setSeenRefused(refused);
-    const index = users.findIndex(({ position }) => refused.includes(position));
-    if (index >= 0 && refused.length > seenRefused.length) {
-      setSearch('');
-      setFilter('all');
-      setPagination(({ pageSize }) => ({
-        pageIndex: Math.floor(index / pageSize),
-        pageSize,
-      }));
-    }
+  const [seenProblem, setSeenProblem] = useState(problem);
+  if (problem !== seenProblem) {
+    setSeenProblem(problem);
+    if (problem && refused.length) setSearch('');
   }
+  const revealRef = useRef<number>(undefined);
   useEffect(() => {
-    if (refused.length)
-      document
-        .querySelector<HTMLElement>('[data-review] [aria-invalid="true"]')
-        ?.focus();
+    const index = problem
+      ? users.findIndex(({ position }) => refused.includes(position))
+      : -1;
+    revealRef.current =
+      index < 0 ? undefined : Math.floor(index / pagination.pageSize);
+    if (revealRef.current !== undefined) show(undefined, revealRef.current);
     // Only once the refusal arrives, not while its users are corrected one by one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem]);
+  useEffect(() => {
+    // The table follows the address, some renders later.
+    if (pagination.pageIndex !== revealRef.current || filter !== 'all') return;
+    revealRef.current = undefined;
+    document
+      .querySelector<HTMLElement>('[data-review] [aria-invalid="true"]')
+      ?.focus();
+  });
 
   const bulk = shown.flatMap((user): (readonly [number, string])[] => {
     const [account] = linkable(user);
@@ -219,6 +231,7 @@ export function ReviewContent({
       ) : null}
       <div data-review=''>
         <DataTable
+          {...table}
           columns={columns}
           data={shown}
           getRowId={(user) => String(user.position)}
@@ -226,8 +239,6 @@ export function ReviewContent({
             pageIndex: Math.min(pagination.pageIndex, lastPage),
             pageSize: pagination.pageSize,
           }}
-          onPaginationChange={setPagination}
-          pageSizeOptions={PAGE_SIZES}
           showSelectedCount={false}
           paginationSummary={t('item.total', { count: shown.length })}
           listState={shown.length ? 'ready' : 'no-results'}
@@ -243,8 +254,7 @@ export function ReviewContent({
           filterCount={filter === 'all' ? 0 : 1}
           onClearFilters={() => {
             setSearch('');
-            setFilter('all');
-            first();
+            show(undefined);
           }}
           search={
             <DataTableSearch
@@ -252,19 +262,13 @@ export function ReviewContent({
               label={t('item.search')}
               onSearch={(value) => {
                 setSearch(value);
-                first();
+                showFilter(filter);
               }}
             />
           }
           filters={
             <DataTableFilter label={t('review.filter.label')}>
-              <Select
-                value={filter}
-                onValueChange={(value) => {
-                  setFilter(value ?? 'all');
-                  first();
-                }}
-              >
+              <Select value={filter} onValueChange={showFilter}>
                 <SelectTrigger
                   className='w-full'
                   aria-label={t('review.filter.label')}

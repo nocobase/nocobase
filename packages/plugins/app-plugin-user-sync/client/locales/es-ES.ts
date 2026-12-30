@@ -420,7 +420,6 @@ const esES: UserSyncClientLocale = {
       'Se muestran en su jerarquía. Los departamentos en gris no cambiaron.',
     showAll: 'Mostrar departamentos sin cambios ({{value}})',
     showChanged: 'Mostrar solo los cambiados',
-    more: 'Mostrar {{value}} más',
     renamed: 'Renombrado',
     moved: 'Movido',
     was: 'Antes: {{name}}',
