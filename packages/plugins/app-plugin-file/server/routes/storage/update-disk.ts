@@ -49,7 +49,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Change or restore a disk',
         operationId: 'fileUpdateDisk',
-        description: `Changes the given fields and leaves the others, or with \`restore\` drops every runtime change so the settings of the deployment apply again. A field set to null returns to its default. The disk is first checked with the resulting settings, and when it holds files, some of them are read; a change that fails either is not saved and the current settings stay in use. The driver, the directory of a local disk and the fields the driver marks `immutable` cannot change, since files already stored would be left behind. ${configureAccess}`,
+        description: `Changes the given fields and leaves the others, or with \`restore\` drops every runtime change so the settings of the deployment apply again. A field set to null returns to its default. The disk is first checked with the resulting settings, and when it holds files, some of them are read; a change that fails either is not saved and the current settings stay in use. The driver, the directory of a local disk and the fields the driver marks \`immutable\` cannot change, since files already stored would be left behind. ${configureAccess}`,
         responses: {
           200: dataResponse(DiskChangeSchema),
           400: apiErrorResponse(

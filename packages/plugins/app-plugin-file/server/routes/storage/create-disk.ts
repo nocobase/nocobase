@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Add a disk',
         operationId: 'fileCreateDisk',
-        description: `Checks the disk by writing, reading, linking and deleting a temporary file, then saves it under \`drive.disks.<name>\` in the configuration store. Files can be stored on it at once. A disk that fails its check is not saved. The fields its driver marks `immutable` cannot change later, and a local disk always uses \`storage/uploads/<name>\`. ${configureAccess}`,
+        description: `Checks the disk by writing, reading, linking and deleting a temporary file, then saves it under \`drive.disks.<name>\` in the configuration store. Files can be stored on it at once. A disk that fails its check is not saved. The fields its driver marks \`immutable\` cannot change later, and a local disk always uses \`storage/uploads/<name>\`. ${configureAccess}`,
         responses: {
           201: dataResponse(DiskChangeSchema),
           400: apiErrorResponse(
