@@ -126,6 +126,7 @@ function detail(
         category: 'Travel',
         description: 'Book trips here',
         title: 'Trip {{amount}}',
+        numbering: 'BT-{{YYYY}}-{{000}}',
         summary: ['amount'],
       }),
       'flow.json': JSON.stringify(flow),
@@ -179,6 +180,7 @@ const overview: ApprovalFlowOverview = {
   missingPeople: false,
   uiBroken: null,
   inFlight: 0,
+  timeZone: 'Asia/Shanghai',
 };
 
 interface Server {
@@ -1320,6 +1322,16 @@ describe('community version page', () => {
     expect(
       within(display).getByRole('button', { name: /Add a field/ }),
     ).toBeDisabled();
+    expect(within(display).getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
+    expect(within(display).getByText(/^BT-\d{4}-001$/)).toBeVisible();
+    expect(
+      within(display).getByText(
+        'The sequence restarts at 1 each year. Dates use the Asia/Shanghai time zone.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(display).queryByRole('textbox', { name: 'Document number' }),
+    ).toBeNull();
 
     // Nothing changes the definition here, and the basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();

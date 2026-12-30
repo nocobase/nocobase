@@ -26,7 +26,7 @@ export interface NoticeFact {
     url?: string | undefined;
     title: string;
     refKey: string | null;
-    documentNo: string | null;
+    documentNo?: string | null;
     status: DisplayStatus;
   };
   readonly approval: { key: string; name: string };
