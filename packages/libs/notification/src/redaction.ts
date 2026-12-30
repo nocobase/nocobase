@@ -100,3 +100,13 @@ export function sanitizeErrorCode(code: unknown): string | undefined {
     ? code
     : GENERIC_ERROR_CODE;
 }
+
+/** Never forward third-party messages, stack traces or request data to a logger. */
+export function safeLogError(error: unknown): { code: string } {
+  return {
+    code:
+      (error instanceof Error
+        ? sanitizeErrorCode(Reflect.get(error, 'code'))
+        : undefined) ?? GENERIC_ERROR_CODE,
+  };
+}

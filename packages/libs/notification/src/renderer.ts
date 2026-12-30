@@ -32,6 +32,11 @@ export function renderTemplateText(
           value && typeof value === 'object' && Object.hasOwn(value, part)
             ? Reflect.get(value, part)
             : undefined;
-    return typeof value === 'object' ? '' : String(value ?? '');
+    return typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+      ? String(value)
+      : '';
   });
 }

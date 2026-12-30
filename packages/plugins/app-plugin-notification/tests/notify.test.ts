@@ -7,18 +7,18 @@ import type {
   ChannelPreparationInput,
   ChannelSendInput,
   NotificationContent,
-} from '../server/channel-type.js';
+} from '@nocobase/notification';
 import {
   createNotificationManager,
   NotificationKindNotFoundError,
   NotificationPreferenceError,
-} from '../server/manager.js';
+} from '@nocobase/notification';
 import type {
   NotificationPreferenceRecord,
   NotificationPreferenceStore,
-} from '../server/preferences.js';
+} from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
-import { DatabaseNotificationStore } from '../server/store.js';
+import { DatabaseNotificationDeliveryStore } from '@nocobase/notification';
 import {
   NotificationTemplateRegistry,
   type NotificationChannelPolicy,
@@ -26,7 +26,7 @@ import {
 } from '../server/templates.js';
 import { notificationLocaleResolverToken as notificationUserLocalesToken } from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
-import type { ProviderSendResult } from '../server/types.js';
+import type { ProviderSendResult } from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
@@ -170,7 +170,7 @@ function harness(
   });
   const preferences = new MemoryPreferenceStore();
   const store = options.database
-    ? new DatabaseNotificationStore(options.database)
+    ? new DatabaseNotificationDeliveryStore(options.database)
     : new FakeNotificationStore();
   const channels = {
     inbox: { type: 'in-app', enabled: true },
@@ -479,6 +479,22 @@ describe('notify()', () => {
     }
   });
 
+  it('lets a recipient disable an explicitly adjustable inbox', async () => {
+    const h = harness({ policies: { 'in-app': 'on' } });
+    try {
+      await h.manager.savePreferences('alice', [
+        { kind: 'approval.requested', channelType: 'in-app', enabled: false },
+      ]);
+      expect(
+        (await h.manager.notify('approval.requested', { to: ['alice'] }))
+          .skipped,
+      ).toEqual([
+        { userId: 'alice', channelType: 'in-app', reason: 'preference' },
+      ]);
+    } finally {
+      await h.manager.close();
+    }
+  });
   it('honours a turned-off adjustable channel and never drops a required one', async () => {
     const h = harness();
     try {
@@ -746,11 +762,17 @@ describe('notify()', () => {
       const deliveries = await h.store.listDeliveries(
         result.send!.notificationId,
       );
+      expect(
+        deliveries.every((d) => Object.keys(d.messageSnapshot).length === 0),
+      ).toBe(true);
       const titles = Object.fromEntries(
-        deliveries.map((delivery) => [
-          delivery.recipientKey,
-          (delivery.messageSnapshot as { title: string }).title,
-        ]),
+        h.sent.mock.calls.map(([, message]) => {
+          const { recipient, title } = message as {
+            recipient: { address?: string; userId?: string };
+            title: string;
+          };
+          return [recipient.address ?? recipient.userId, title];
+        }),
       );
       // alice chose English; bob chose nothing and carol a language the kind lacks: the application default.
       expect(titles).toEqual({

@@ -4,6 +4,7 @@ import {
   appConfigErrors,
   declaredPluginConfigSections,
   importsSchedulerTokens,
+  importsLegacyNotification,
   policyErrors,
   requiredConfigSections,
 } from '../../scripts/check-plugin-policies.mjs';
@@ -241,5 +242,25 @@ test('a plugin only takes over a section the other plugin declares', () => {
       manifestOf: () => ({ nocobase: { appConfig } }),
     }),
     [],
+  );
+});
+test('blocks new legacy server imports but permits plugin installation and existing consumers', () => {
+  const source =
+    "import { notificationServiceToken as service } from '@nocobase/app-plugin-notification/server'";
+  assert.equal(importsLegacyNotification(source, 'app-plugin-new'), true);
+  assert.equal(importsLegacyNotification(source, 'app-plugin-users'), false);
+  assert.equal(
+    importsLegacyNotification(
+      "export type { NotificationChannelSchemas } from '@nocobase/app-plugin-notification'",
+      'app-plugin-new',
+    ),
+    true,
+  );
+  assert.equal(
+    importsLegacyNotification(
+      "import notification from '@nocobase/app-plugin-notification/server'",
+      'app-plugin-new',
+    ),
+    false,
   );
 });

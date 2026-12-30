@@ -33,8 +33,8 @@ import {
 import {
   NOTIFICATION_NAMESPACE,
   type NotificationConfigInput,
-} from '../server/types.js';
-import { NotificationTransportUnavailableError } from '../server/manager.js';
+} from '@nocobase/notification';
+import { NotificationTransportUnavailableError } from '@nocobase/notification';
 const apiRoutes = {
   async createRouter(
     app: Parameters<(typeof routes)[number]['createRouter']>[0],

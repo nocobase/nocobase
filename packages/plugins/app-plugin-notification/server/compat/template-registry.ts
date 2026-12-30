@@ -32,7 +32,6 @@ export interface LegacyEdition {
     ): NotificationTemplateContent;
   };
 }
-/** @deprecated Use @nocobase/notification. */
 /** @deprecated Use NotificationTemplateDefinition from @nocobase/notification. */
 export type NotificationTemplateDefinition =
   import('@nocobase/notification').NotificationTemplateDefinition &

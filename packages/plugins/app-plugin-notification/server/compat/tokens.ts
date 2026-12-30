@@ -4,11 +4,9 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import type {
-  NotificationExtensionRegistry,
-  NotificationService,
-  NotificationUserLocales,
-} from '../types.js';
+import type { NotificationExtensionRegistry } from './channel-registry.js';
+import type { DeliveryService as NotificationService } from './legacy-service.js';
+import type { NotificationLocaleResolver as NotificationUserLocales } from '@nocobase/notification';
 
 /** @deprecated Use @nocobase/notification. */
 export const notificationServiceToken: ServiceToken<NotificationService> =

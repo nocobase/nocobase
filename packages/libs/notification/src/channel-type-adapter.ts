@@ -14,7 +14,6 @@ import type {
 import type {
   NotificationChannelConfigInput,
   NotificationI18nText,
-  NotificationProviderConfig,
 } from './types.js';
 
 export interface RegisteredChannelType {
@@ -38,6 +37,10 @@ export interface RegisteredChannelType {
   create(
     context: ChannelContext,
     config: NotificationChannelConfigInput,
+    services?: {
+      logger: import('@nocobase/logging').Logger;
+      now(): Promise<string>;
+    },
   ): Promise<ChannelRuntime>;
 }
 
@@ -49,15 +52,6 @@ export function channelConfig(
       readonly provider?: string;
     };
   return { ...rest, type: resolveChannelType(config) };
-}
-
-export function legacyChannelConfig(
-  config: NotificationChannelConfigInput,
-): NotificationProviderConfig {
-  const { type: _type, ...rest } = config as NotificationChannelConfigInput & {
-    readonly type?: string;
-  };
-  return { ...rest, provider: resolveChannelType(config) };
 }
 
 // Preserve the persisted message-family column and existing response descriptors for built-in types.

@@ -1,4 +1,17 @@
 import {
+  notificationServiceToken as coreService,
+  notificationLocaleResolverToken,
+  NotificationTemplateInvalidError,
+} from '@nocobase/notification';
+import {
+  createFakeChannel,
+  createTestNotificationRuntime,
+  MemoryNotificationDeliveryStore,
+  MemoryNotificationTemplateStore,
+  MemoryNotificationPreferenceStore,
+} from '@nocobase/notification/testing';
+import { notificationUserLocalesToken } from '../server/tokens.js';
+import {
   authorizationToken,
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
@@ -14,7 +27,7 @@ import type {
   ChannelInstance,
   ChannelPreparationInput,
   ChannelSendResult,
-} from '../server/channel-type.js';
+} from '@nocobase/notification';
 import { NotificationProvider } from '../server/providers/notification.js';
 import { notificationRuntimeToken } from '../server/runtime.js';
 import {
@@ -201,3 +214,114 @@ function createContainer(withDatabase: boolean): ServiceContainer {
   } as unknown as Authorization);
   return container;
 }
+
+it('shares legacy registrations, deliveries and locale resolution with the core service', async () => {
+  const container = createContainer(true);
+  const warn = vi.fn();
+  const logger = createLogger({ level: 'silent' });
+  vi.spyOn(logger, 'child').mockReturnValue(logger);
+  vi.spyOn(logger, 'warn').mockImplementation(warn);
+  vi.spyOn(container.resolve(loggingToken), 'getLogger').mockReturnValue(
+    logger,
+  );
+  const provider = new NotificationProvider({
+    container,
+    config: configSections({
+      notification: {
+        channels: { one: { type: 'email' }, two: { type: 'email' } },
+      },
+    }),
+  });
+  provider.register();
+  const old = container.resolve(notificationServiceToken);
+  const service = container.resolve(coreService);
+  const channel = createFakeChannel({
+    type: 'email',
+    users: { alice: [{ address: 'alice@example.test' }] },
+  });
+  container
+    .resolve(notificationExtensionRegistryToken)
+    .registerChannelType(channel.ChannelClass);
+  const registry = container.resolve(notificationTemplateRegistryToken);
+  const definition = {
+    id: 'task.created',
+    name: 'Task',
+    trigger: 'Created',
+    recipients: 'Owner',
+    businessRule: 'Once',
+    category: 'Task',
+    contributor: 'tasks',
+    languagePolicy: 'User',
+    locales: ['en-US', 'zh-CN'],
+    variables: [],
+    channels: { email: 'on' } as const,
+    defaults: (locale: string) => ({ title: locale, body: 'Hello' }),
+    sample: {},
+  };
+  expect(() =>
+    registry.register({
+      ...definition,
+      applicationTemplate: {} as never,
+      store: new MemoryNotificationTemplateStore(),
+    }),
+  ).toThrow(NotificationTemplateInvalidError);
+  registry.register(definition);
+  expect(service.templates.list()[0].id).toBe(definition.id);
+  service.useDeliveryStore(new MemoryNotificationDeliveryStore());
+  service.usePreferenceStore(new MemoryNotificationPreferenceStore());
+  service.useTemplateStore(new MemoryNotificationTemplateStore());
+  container.instance(notificationUserLocalesToken, {
+    resolve: async () => new Map([['alice', 'zh-CN']]),
+  });
+  try {
+    await provider.start();
+    const sent = await old.notify(definition.id, { to: ['alice'] });
+    expect(
+      (await service.getNotification(sent.send!.notificationId))?.deliveries,
+    ).toHaveLength(1);
+    expect(channel.sent[0].content.title).toBe('zh-CN');
+    container.instance(notificationLocaleResolverToken, {
+      resolve: async () => new Map([['alice', 'en-US']]),
+    });
+    for (let i = 0; i < 2; i++)
+      await service.send({ to: { users: ['alice'] }, template: definition.id });
+    expect(channel.sent[1].content.title).toBe('en-US');
+    expect(warn).toHaveBeenCalledOnce();
+    const message = { title: 'native', body: 'Hello' };
+    const batch = await old.send({
+      messages: { one: message, two: message },
+      idempotencyKey: 'legacy-batch',
+    });
+    expect(
+      (await service.logs.getDispatch(batch.notificationId))?.deliveries,
+    ).toHaveLength(2);
+    expect(await old.sendTransient({ channel: 'one', message })).toEqual([
+      { status: 'accepted' },
+    ]);
+    expect((await service.logs.listDeliveries({})).items).toHaveLength(5);
+  } finally {
+    await provider.shutdown();
+  }
+});
+it('resolves an injected core service lazily from the old token', async () => {
+  const container = createContainer(true);
+  const service = createTestNotificationRuntime({ preset: 'default' });
+  container.instance(coreService, service);
+  const provider = new NotificationProvider({
+    container,
+    config: configSections({}),
+  });
+  provider.register();
+  try {
+    const result = await container
+      .resolve(notificationServiceToken)
+      .sendTransient({ channel: 'email', message: { title: 'Test' } });
+    expect(result).toEqual([{ status: 'accepted' }]);
+    expect(service.sent).toHaveLength(1);
+    expect(
+      container.resolveIfCreated(notificationRuntimeToken),
+    ).toBeUndefined();
+  } finally {
+    await service.close();
+  }
+});

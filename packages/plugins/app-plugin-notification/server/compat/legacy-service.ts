@@ -1,14 +1,52 @@
 // LEGACY COMPAT ONLY — DO NOT COPY INTO NEW CODE
+import { NotificationServiceFacade } from '@nocobase/notification';
 import type {
   NotificationService,
   NotificationRuntime,
-  DeliveryService,
+  ProviderSendResult,
+  NotificationStatusSnapshot,
+  NotificationRetryDeliveryInput,
+  NotificationDeliveryStatusSnapshot,
+  NotificationStatusChangedFilter,
+  NotificationStatusChangedListener,
   NotificationNotifyInput,
   NotificationNotifyResult,
   NotificationChannelMap,
   BatchInput,
   BatchResult,
 } from '@nocobase/notification';
+/** @deprecated Use NotificationService from @nocobase/notification. */
+export interface DeliveryService {
+  /** Sends a sensitive message once, in memory only: no history, queue, retries, or durable deduplication. */
+  sendTransient(input: {
+    readonly channel: string;
+    readonly message: object;
+  }): Promise<readonly ProviderSendResult[]>;
+  send(input: BatchInput<NotificationChannelMap>): Promise<BatchResult>;
+  /**
+   * Notifies application users of a registered kind: the kind's channel policies and each person's preferences decide
+   * the channels, each channel type turns the users into its own recipients, and the result is one `send()` with its
+   * delivery, retries, deduplication and log.
+   */
+  notify(
+    kind: string,
+    input: NotificationNotifyInput,
+  ): Promise<NotificationNotifyResult>;
+  getByIdempotencyKey(
+    idempotencyKey: string,
+  ): Promise<NotificationStatusSnapshot | undefined>;
+  getNotification(
+    notificationId: string,
+  ): Promise<NotificationStatusSnapshot | undefined>;
+  retryDelivery(
+    input: NotificationRetryDeliveryInput,
+  ): Promise<NotificationDeliveryStatusSnapshot>;
+  onStatusChanged(
+    filter: NotificationStatusChangedFilter,
+    listener: NotificationStatusChangedListener,
+  ): () => void;
+}
+
 /** @deprecated Use @nocobase/notification. */
 export class LegacyNotificationServiceFacade implements DeliveryService {
   constructor(
@@ -29,21 +67,15 @@ export class LegacyNotificationServiceFacade implements DeliveryService {
   async send(input: BatchInput<NotificationChannelMap>): Promise<BatchResult> {
     const service = this.resolve();
     const entries = Object.entries(input.messages);
-    if (
-      entries.length !== 1 ||
-      input.kind !== undefined ||
-      'sendBatch' in service
-    )
-      return (
-        'sendBatch' in service
-          ? (service as NotificationRuntime)
-          : this.runtime()
-      ).sendBatch(input);
+    if (service instanceof NotificationServiceFacade)
+      return service.sendBatch(input);
+    if (entries.length !== 1) return this.runtime().sendBatch(input);
     const [channel, message] = entries[0];
     const result = await service.send({
       to: { channel },
       message: message!,
       idempotencyKey: input.idempotencyKey,
+      ...(input.kind && { tag: input.kind }),
       ...(input.source && { source: input.source }),
     });
     return result as BatchResult;

@@ -10,8 +10,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
-  NotificationRuntime,
-  notificationRuntimeToken as coreRuntime,
+  NotificationServiceFacade,
   notificationServiceToken as coreService,
   notificationLocaleResolverToken,
   DatabaseNotificationDeliveryStore,
@@ -30,7 +29,10 @@ import {
   notificationExtensionRegistryToken,
   notificationServiceToken,
 } from '../tokens.js';
-import type { NotificationConfig, NotificationConfigInput } from '../types.js';
+import type {
+  NotificationConfig,
+  NotificationConfigInput,
+} from '@nocobase/notification';
 
 export interface NotificationProviderApplicationConfig {
   readonly app: {
@@ -69,14 +71,17 @@ export class NotificationProvider<
       this.jobsConfiguration(configuration());
     const registry = createNotificationRegistry();
     this.app.container.instance(notificationExtensionRegistryToken, registry);
-    this.app.container.singleton(coreRuntime, (container) => {
+    let facade: NotificationServiceFacade | undefined;
+    const service = () => (facade ??= createFacade());
+    const createFacade = () => {
+      const container = this.app.container;
       const database = container.resolve(databaseManagerToken);
       const logger = container
         .resolve(loggingToken)
         .getLogger('notification')
         .child({ module: 'notification' });
       let warned = false;
-      const runtime = new NotificationRuntime({
+      const runtime = new NotificationServiceFacade({
         logger,
         localeResolver: () => {
           if (container.has(notificationLocaleResolverToken)) {
@@ -152,23 +157,24 @@ export class NotificationProvider<
         () => new DatabaseNotificationTemplateStore(database),
       );
       return runtime;
-    });
-    this.app.container.singleton(coreService, (c) => c.resolve(coreRuntime));
+    };
+    if (!this.app.container.has(coreService))
+      this.app.container.singleton(coreService, () => service());
     this.app.container.singleton(
       notificationTemplateRegistryToken,
       (c) =>
-        new NotificationTemplateRegistry({}, c.resolve(coreRuntime).templates),
+        new NotificationTemplateRegistry({}, c.resolve(coreService).templates),
     );
     this.app.container.singleton(
       notificationRuntimeToken,
-      (c) => c.resolve(coreRuntime).manager,
+      () => service().manager,
     );
     this.app.container.singleton(
       notificationServiceToken,
       (c) =>
         new LegacyNotificationServiceFacade(
           () => c.resolve(coreService),
-          () => c.resolve(coreRuntime),
+          () => service().manager,
         ),
     );
   }
@@ -180,7 +186,9 @@ export class NotificationProvider<
   }
 
   public override async shutdown(): Promise<void> {
-    await this.app.container.resolveIfCreated(coreRuntime)?.close();
+    await this.app.container
+      .resolveIfCreated(notificationRuntimeToken)
+      ?.close();
   }
 
   /**

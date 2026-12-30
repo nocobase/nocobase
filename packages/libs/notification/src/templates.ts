@@ -39,7 +39,7 @@ export interface NotificationTemplateDefinition extends Omit<
   NotificationTemplateView,
   'channels' | 'localeMode' | 'categoryKey' | 'policies' | 'templateByChannel'
 > {
-  /** Opt-in application defaults. The contributor owns persistence, validation and use at delivery time. */
+  /** Overrides the runtime's default store for this template only. */
   readonly store?: NotificationTemplateStore;
   readonly byChannel?: boolean;
   readonly editable?: boolean;
@@ -268,7 +268,7 @@ export class NotificationTemplateRegistry {
     const data = input.data ?? {};
     let template: NotificationTemplateContent | undefined;
     if (source) {
-      const values = { ...data, targetUrl: targetUrl ?? data.targetUrl };
+      const values = { ...data, targetUrl };
       template = {
         title: renderTemplateText(source.title, values),
         body: renderTemplateText(source.body, values),
@@ -325,10 +325,18 @@ export class NotificationTemplateRegistry {
       (!d.defaults && !d.store)
     )
       throw new NotificationTemplateInvalidError();
+    if (
+      !Number.isSafeInteger(input.expectedRevision) ||
+      input.expectedRevision < 0
+    )
+      throw new NotificationTemplateInvalidError();
     const key = this.key(d, input);
     const store = d.store ?? this.globalStore?.();
     if (!store) throw new NotificationTemplateInvalidError();
-    const previous = await store.get(key);
+    const previous =
+      input.title === undefined || input.body === undefined
+        ? await store.get(key)
+        : undefined;
     const title =
       input.title === undefined
         ? (previous?.title ?? null)

@@ -195,9 +195,7 @@ export class NotificationLogs {
         last && { nextCursor: { id: last.id, createdAt: last.createdAt } }),
     };
   }
-  async getDispatch(
-    id: string,
-  ): Promise<
+  async getDispatch(id: string): Promise<
     | (NotificationLogDetails & {
         skipped: NonNullable<NotificationLogRecord['skipped']>;
         skippedSummary: Record<string, number>;

@@ -1,3 +1,4 @@
+import { safeLogError } from './redaction.js';
 import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '@nocobase/logging';
@@ -85,7 +86,7 @@ export class ChannelManager {
       this.options.logger.warn(
         {
           event: 'notification.provider.close_failed',
-          err: error,
+          err: safeLogError(error),
           providerType: runtime.provider.type,
         },
         'Failed to close notification Provider.',
@@ -297,7 +298,7 @@ export class ChannelManager {
         this.options.logger.warn(
           {
             event: 'notification.provider.close_failed',
-            err: error,
+            err: safeLogError(error),
             providerType: provider.type,
           },
           'Failed to close notification Provider.',
@@ -604,7 +605,7 @@ export class ChannelManager {
             this.options.logger.warn(
               {
                 event: 'notification.delivery.lease_renew_failed',
-                err: error,
+                err: safeLogError(error),
                 deliveryId,
               },
               'Failed to renew notification Delivery lease.',

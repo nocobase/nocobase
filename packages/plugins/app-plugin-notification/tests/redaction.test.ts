@@ -5,8 +5,8 @@ import {
   maskRecipientKey,
   sanitizeError,
   sanitizeErrorCode,
-} from '../server/redaction.js';
-import type { NotificationErrorRecord } from '../server/store.js';
+} from '@nocobase/notification';
+import type { NotificationErrorRecord } from '@nocobase/notification';
 
 describe('delivery log redaction', () => {
   it.each([

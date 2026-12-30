@@ -3,7 +3,7 @@ import type { JobExecutor } from '@nocobase/jobs';
 import type { Logger } from '@nocobase/logging';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { NotificationTarget } from './shared-target.js';
-import type { ChannelConfig, ChannelTypeClass } from './channel-type.js';
+import type { ChannelConfig } from './channel-type.js';
 import type { NotificationPreferenceStore } from './preferences.js';
 import type { NotificationRegistry } from './registry.js';
 import type { NotificationTemplateRegistry } from './templates.js';
@@ -40,56 +40,6 @@ export type ConfiguredNotificationChannels<
 };
 
 export type NotificationChannelMap = Record<string, NotificationChannelSchema>;
-
-export interface DeliveryService {
-  /** Sends a sensitive message once, in memory only: no history, queue, retries, or durable deduplication. */
-  sendTransient(input: {
-    readonly channel: string;
-    readonly message: object;
-  }): Promise<readonly ProviderSendResult[]>;
-  send(input: BatchInput<NotificationChannelMap>): Promise<BatchResult>;
-  /**
-   * Notifies application users of a registered kind: the kind's channel policies and each person's preferences decide
-   * the channels, each channel type turns the users into its own recipients, and the result is one `send()` with its
-   * delivery, retries, deduplication and log.
-   */
-  notify(
-    kind: string,
-    input: NotificationNotifyInput,
-  ): Promise<NotificationNotifyResult>;
-  getByIdempotencyKey(
-    idempotencyKey: string,
-  ): Promise<NotificationStatusSnapshot | undefined>;
-  getNotification(
-    notificationId: string,
-  ): Promise<NotificationStatusSnapshot | undefined>;
-  retryDelivery(
-    input: NotificationRetryDeliveryInput,
-  ): Promise<NotificationDeliveryStatusSnapshot>;
-  onStatusChanged(
-    filter: NotificationStatusChangedFilter,
-    listener: NotificationStatusChangedListener,
-  ): () => void;
-}
-
-export interface NotificationExtensionRegistry {
-  registerChannelType<
-    TConfig extends ChannelConfig,
-    TMessage extends object,
-    TRecipient extends object,
-    TPrepared extends object,
-  >(
-    Channel: ChannelTypeClass<TConfig, TMessage, TRecipient, TPrepared>,
-  ): NotificationExtensionRegistry;
-  /** Register a ChannelInstance class with registerChannelType instead. */
-  registerChannel(
-    definition: NotificationChannelDefinition,
-  ): NotificationExtensionRegistry;
-  /** Register a ChannelInstance class with registerChannelType instead. */
-  registerProvider(
-    definition: NotificationProviderDefinition,
-  ): NotificationExtensionRegistry;
-}
 
 export interface NotificationProviderIdentity {
   readonly type: string;
@@ -398,52 +348,12 @@ export interface NotificationChannel<
   }): Promise<TPrepared>;
 }
 
-export interface NotificationProviderContext {
-  readonly logger: Logger;
-  now(): Promise<string>;
-}
-
-export interface NotificationChannelContext {
-  readonly logger: Logger;
-}
-
-/** Implement ChannelInstance and register the class with registerChannelType instead. */
-export interface NotificationProviderDefinition<
-  TConfig extends NotificationProviderConfig = NotificationProviderConfig,
-  TPrepared = object,
-> {
-  readonly type: TConfig['provider'];
-  readonly messageType: string;
-  readonly label?: string | NotificationI18nText;
-  readonly capabilities?: NotificationProviderCapabilities;
-  validateConfig?(config: TConfig): void;
-  createProvider(
-    context: NotificationProviderContext,
-    config: TConfig,
-  ): Promise<NotificationProvider<TPrepared>>;
-}
-
-/** Implement ChannelInstance and register the class with registerChannelType instead. */
-export interface NotificationChannelDefinition<
-  TConfig extends NotificationChannelConfig = NotificationChannelConfig,
-  TRecipient = object,
-  TMessage = object,
-  TPrepared = object,
-> {
-  readonly type: string;
-  validateConfig?(config: TConfig): void;
-  createChannel(
-    context: NotificationChannelContext,
-    config: TConfig,
-  ): Promise<NotificationChannel<TRecipient, TMessage, TPrepared>>;
-}
-
 export interface NotificationManagerOptions<
   _TChannels extends {
     readonly [TType in keyof _TChannels]: NotificationChannelSchema;
   },
 > {
-  readonly database?: DatabaseManager;
+  /** Required unless both delivery and preference stores are supplied. */ readonly database?: DatabaseManager;
   readonly logs?: import('./logs.js').NotificationLogs;
   /**
    * Runs Delivery tasks. The Manager owns its lifecycle: it registers the

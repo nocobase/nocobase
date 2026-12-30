@@ -1,8 +1,8 @@
 export * from '@nocobase/notification';
+export type { DeliveryService as NotificationService } from './compat/legacy-service.js';
 export {
   type BatchInput as NotificationSendInput,
   type BatchResult as NotificationSendResult,
-  type DeliveryService as NotificationService,
   type NotificationLocaleResolver as NotificationUserLocales,
   DatabaseNotificationDeliveryStore as DatabaseNotificationStore,
   createDatabaseNotificationDeliveryStore as createDatabaseNotificationStore,
@@ -34,3 +34,11 @@ export {
 } from './providers/notification.js';
 export * from './router.js';
 export * from '../shared/access.js';
+
+export type {
+  NotificationExtensionRegistry,
+  NotificationProviderContext,
+  NotificationChannelContext,
+  NotificationChannelDefinition,
+  NotificationProviderDefinition,
+} from './compat/channel-registry.js';

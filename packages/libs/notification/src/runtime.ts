@@ -1,3 +1,4 @@
+import { maskRecipientKey } from './redaction.js';
 import { randomUUID } from 'node:crypto';
 import {
   createServiceToken,
@@ -40,15 +41,15 @@ export const notificationLocaleResolverToken: ServiceToken<NotificationLocaleRes
 
 function lazy<T extends object>(store: StoreOrFactory<T>) {
   let value: T | undefined;
-  return () =>
-    (value ??= typeof store === 'function' ? store() : store);
+  return () => (value ??= typeof store === 'function' ? store() : store);
 }
 type Options = Omit<
   NotificationManagerOptions<NotificationChannelMap>,
   'kinds' | 'store' | 'preferences' | 'database'
 > &
   NotificationTemplateRegistryOptions;
-export class NotificationRuntime implements NotificationService {
+export type NotificationRuntime = NotificationManager<NotificationChannelMap>;
+export class NotificationServiceFacade implements NotificationService {
   readonly templates: NotificationTemplateRegistry;
   readonly channels: NotificationRegistry;
   readonly logs: NotificationLogs;
@@ -104,11 +105,8 @@ export class NotificationRuntime implements NotificationService {
     return this.manager.activate();
   }
   async close(): Promise<void> {
-    try {
-      await this.engine?.close();
-    } finally {
-      await this.logs.close();
-    }
+    if (this.engine) await this.engine.close();
+    else await this.logs.close();
   }
   getNotification(
     id: string,
@@ -132,15 +130,38 @@ export class NotificationRuntime implements NotificationService {
   }
   /** @internal Preserve a single transaction and idempotency key for native batches. */
   sendBatch(input: BatchInput<NotificationChannelMap>): Promise<BatchResult> {
-    return this.manager.send(input);
+    return this.manager.sendBatch(input);
   }
   send(input: NotificationSendInput): Promise<NotificationSendResult> {
     if ('template' in input) this.templates.assertReliable(input.template);
     return this.reliable(input);
   }
+  private validate(
+    input: NotificationSendInput | NotificationDirectSendInput,
+  ): void {
+    if (
+      ['content', 'template', 'message'].filter((key) => key in input)
+        .length !== 1 ||
+      'users' in input.to === 'channel' in input.to
+    )
+      throw new NotificationError(
+        'NOTIFICATION_INVALID_INPUT',
+        'Choose one destination and one of template, content or message.',
+      );
+    if (
+      'message' in input &&
+      'recipients' in input.to &&
+      input.to.recipients?.length
+    )
+      throw new NotificationError(
+        'NOTIFICATION_NATIVE_RECIPIENTS',
+        'Specify recipients inside the native message.',
+      );
+  }
   private async reliable(
     input: NotificationSendInput,
   ): Promise<NotificationSendResult> {
+    this.validate(input);
     const { to, target, source, idempotencyKey } = input;
     const kind =
       'template' in input ? input.template : (input.tag ?? 'notification');
@@ -171,7 +192,11 @@ export class NotificationRuntime implements NotificationService {
         deliveries: [],
         ...result.send,
         ...('template' in input && { template: kind }),
-        skipped: result.skipped,
+        skipped: result.skipped.map(({ userId, channelType, reason }) => ({
+          userId: maskRecipientKey(userId),
+          channelType,
+          reason,
+        })),
       };
     }
     const key = idempotencyKey ?? randomUUID();
@@ -236,6 +261,7 @@ export class NotificationRuntime implements NotificationService {
         'NOTIFICATION_DIRECT_INVALID',
         'Remove source and idempotencyKey for sendDirect().',
       );
+    this.validate(input);
     const { channel } = input.to;
     const started = Date.now();
     const { message, type } = await this.prepare(

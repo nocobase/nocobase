@@ -1,7 +1,6 @@
 import { resolveChannelType } from './channel-config.js';
 import {
   adaptChannelType,
-  legacyChannelConfig,
   type RegisteredChannelType,
 } from './channel-type-adapter.js';
 import type {
@@ -15,9 +14,7 @@ import type {
 import type {
   NotificationChannelConfigInput,
   NotificationI18nText,
-  NotificationChannelDefinition,
   NotificationConfigInput,
-  NotificationProviderDefinition,
   NotificationRateLimitedAction,
 } from './types.js';
 
@@ -30,16 +27,10 @@ const RATE_LIMITED_ACTIONS: readonly string[] = [
 
 /** Collects definitions without creating runtime resources. */
 export class NotificationRegistry {
-  protected readonly channelDefinitions: Map<
+  protected readonly channelTypes: Map<string, RegisteredChannelType> = new Map<
     string,
-    NotificationChannelDefinition
-  > = new Map<string, NotificationChannelDefinition>();
-  protected readonly providerDefinitions: Map<
-    string,
-    NotificationProviderDefinition
-  > = new Map<string, NotificationProviderDefinition>();
-
-  private readonly channelTypes = new Map<string, RegisteredChannelType>();
+    RegisteredChannelType
+  >();
 
   registerChannelType<
     C extends ChannelConfig,
@@ -51,10 +42,7 @@ export class NotificationRegistry {
       throw new Error(
         'Notification Channel type requires a non-empty trimmed identifier.',
       );
-    if (
-      this.channelTypes.has(Channel.type) ||
-      this.providerDefinitions.has(Channel.type)
-    )
+    if (this.channelTypes.has(Channel.type))
       throw new Error(
         `Notification Channel type "${Channel.type}" is already registered.`,
       );
@@ -86,12 +74,6 @@ export class NotificationRegistry {
           ...(legacy ? { legacy } : {}),
         }),
       ),
-      ...[...this.providerDefinitions.values()].map(
-        ({ type, messageType, label }) =>
-          label === undefined
-            ? { type, messageType }
-            : { type, messageType, label },
-      ),
     ];
   }
 
@@ -115,10 +97,6 @@ export class NotificationRegistry {
       throw new Error('Register the channel type before creating a channel.');
     return type.create({ ...context, channelName: name }, config);
   }
-  channel(type: string): NotificationChannelDefinition | undefined {
-    return this.channelDefinitions.get(type);
-  }
-
   /**
    * What the settings pages show of a configured channel's type: its message family (`in-app`, `email`, `web-push`),
    * display name, registering package and safe configuration summary. `undefined` for a type nobody registered.
@@ -144,20 +122,8 @@ export class NotificationRegistry {
           : {}),
         summary: registered.summarize(config),
       };
-    const provider = this.providerDefinitions.get(type);
-    if (!provider) return undefined;
-    return {
-      type,
-      messageType: provider.messageType,
-      ...(provider.label === undefined ? {} : { label: provider.label }),
-      summary: [],
-    };
+    return undefined;
   }
-
-  provider(type: string): NotificationProviderDefinition | undefined {
-    return this.providerDefinitions.get(type);
-  }
-
   validate(config: NotificationConfigInput): void {
     if (
       config.retry !== undefined &&
@@ -257,18 +223,13 @@ export class NotificationRegistry {
         registered.validateConfig(channelConfig);
         continue;
       }
-      const provider = this.provider(providerType);
-      if (!provider)
-        throw new Error(
-          `Notification Channel "${name}" Provider "${providerType}" is not registered.`,
-        );
-      const channel = this.channel(provider.messageType);
-      if (!channel)
-        throw new Error(
-          `Notification message type "${provider.messageType}" is not registered.`,
-        );
-      channel.validateConfig?.(legacyChannelConfig(channelConfig));
-      provider.validateConfig?.(legacyChannelConfig(channelConfig));
+      throw new Error(
+        'Notification Channel "' +
+          name +
+          '" Provider "' +
+          providerType +
+          '" is not registered.',
+      );
     }
   }
 }

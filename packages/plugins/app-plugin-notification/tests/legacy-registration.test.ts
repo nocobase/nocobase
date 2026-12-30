@@ -1,12 +1,12 @@
 import type { DatabaseManager } from '@nocobase/db';
 import { createLogger } from '@nocobase/logging';
 import { expect, it, vi } from 'vitest';
-import { createNotificationManager } from '../server/manager.js';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
 import type {
   NotificationConfig,
   ProviderSendResult,
-} from '../server/types.js';
+} from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 

@@ -13,7 +13,7 @@ import { ApiError } from '@nocobase/app-server/router';
 import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 
-import type { NotificationSettingsGroup } from '../server/channel-type.js';
+import type { NotificationSettingsGroup } from '@nocobase/notification';
 import {
   channelConfigViews,
   createNotificationChannel,

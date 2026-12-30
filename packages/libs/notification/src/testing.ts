@@ -1,7 +1,7 @@
 import { ServiceContainer } from '@nocobase/service-provider';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createLogger } from '@nocobase/logging';
-import { NotificationRuntime } from './runtime.js';
+import { NotificationServiceFacade } from './runtime.js';
 import { InlineJobExecutor } from './inline-job-executor.js';
 import { MemoryNotificationDeliveryStore } from './memory-delivery.js';
 import type {
@@ -145,7 +145,7 @@ export function createFakeChannel(options: FakeOptions): {
   }
   return { ChannelClass: Fake, sent, composed };
 }
-export class TestNotificationRuntime extends NotificationRuntime {
+export class TestNotificationRuntime extends NotificationServiceFacade {
   readonly sent: readonly Sent[] = [];
   override sendDirect(
     input: NotificationDirectSendInput,
@@ -212,3 +212,5 @@ export function createTestNotificationRuntime(
   outbox.set(container, runtime.sent as Sent[]);
   return runtime;
 }
+
+export { InlineJobExecutor };

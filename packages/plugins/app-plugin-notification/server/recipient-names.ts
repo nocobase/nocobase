@@ -1,8 +1,8 @@
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type { ServiceContainer } from '@nocobase/service-provider';
 
-import type { NotificationDeliveryLogEntry } from './logs.js';
-import { maskRecipientKey } from './redaction.js';
+import type { NotificationDeliveryLogEntry } from '@nocobase/notification';
+import { maskRecipientKey } from '@nocobase/notification';
 
 /** The message families whose deliveries are filed under the recipient's user id. */
 const USER_RECIPIENT_TYPES: ReadonlySet<string> = new Set(['in-app']);

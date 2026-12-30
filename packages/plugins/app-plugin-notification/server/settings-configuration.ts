@@ -31,7 +31,7 @@ import type {
   ChannelSettingsEntry,
   NotificationSettingField,
   NotificationSettingsGroup,
-} from './channel-type.js';
+} from '@nocobase/notification';
 import {
   localizedNotificationText,
   notificationApiError,
@@ -43,13 +43,13 @@ import {
 import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_RETRY_INTERVAL_MS,
-} from './channel-manager.js';
+} from '@nocobase/notification';
 import { DEFAULT_NOTIFICATION_RATE_LIMITS } from './rate-limit.js';
 import {
   NOTIFICATION_NAMESPACE,
   type NotificationI18nText,
   type NotificationRateLimitedAction,
-} from './types.js';
+} from '@nocobase/notification';
 
 /** Where the channels are configured. */
 export const NOTIFICATION_CHANNELS_PATH = 'notification.channels';

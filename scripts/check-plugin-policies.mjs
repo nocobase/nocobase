@@ -21,6 +21,61 @@ const expectedSection = new Map([
 ]);
 
 const scheduler = '@nocobase/app-plugin-scheduler';
+// Remove each exception when the plugin migrates its server imports.
+const notificationAllowlist = new Set([
+  'app-plugin-api-keys',
+  'app-plugin-approvals',
+  'app-plugin-notification-in-app',
+  'app-plugin-notification-providers',
+  'app-plugin-notification-web-push',
+  'app-plugin-users',
+  'app-plugin-verification',
+]);
+const pluginExports = new Set([
+  'default',
+  'NotificationProvider',
+  'NotificationProviderApplicationConfig',
+  'notificationServerLocales',
+  'notificationAccess',
+  'NOTIFICATION_ACCESS',
+]);
+export function importsLegacyNotification(source, plugin) {
+  if (
+    notificationAllowlist.has(plugin) ||
+    !source.includes('@nocobase/app-plugin-notification')
+  )
+    return false;
+  const file = ts.createSourceFile('server.ts', source, ts.ScriptTarget.Latest);
+  const legacy = (node) =>
+    node &&
+    ts.isStringLiteral(node) &&
+    /^@nocobase\/app-plugin-notification(?:\/server)?$/u.test(node.text);
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (!legacy(node.moduleSpecifier)) return false;
+      const names = ts.isImportDeclaration(node)
+        ? node.importClause?.namedBindings
+        : node.exportClause;
+      if (!names) return ts.isExportDeclaration(node);
+      return (
+        !names.elements ||
+        names.elements.some(
+          (item) => !pluginExports.has((item.propertyName ?? item.name).text),
+        )
+      );
+    }
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        node.expression.getText(file) === 'require') &&
+      legacy(node.arguments[0])
+    )
+      return true;
+    if (ts.isImportTypeNode(node) && legacy(node.argument.literal)) return true;
+    return ts.forEachChild(node, visit);
+  }
+  return !!visit(file);
+}
 
 export function importsSchedulerTokens(source) {
   return (
@@ -290,6 +345,16 @@ if (process.argv[1] === import.meta.filename) {
     })) {
       const source = readFileSync(join(cwd, file), 'utf8');
       if (file.startsWith('server/') && !/(?:^|\/)tests\//u.test(file)) {
+        if (importsLegacyNotification(source, entry.name)) {
+          console.error(
+            'packages/plugins/' +
+              entry.name +
+              '/' +
+              file +
+              ': import notification services and contracts from @nocobase/notification',
+          );
+          process.exitCode = 1;
+        }
         required.push(...requiredConfigSections(source));
         declaredConfigSections.push(...declaredPluginConfigSections(source));
       }
