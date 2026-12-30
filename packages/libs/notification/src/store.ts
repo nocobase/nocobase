@@ -171,6 +171,7 @@ export interface NotificationDeliveryStore {
   listLogs(
     limit?: number,
     before?: NotificationLogCursor,
+    template?: string,
   ): Promise<readonly NotificationLogRecord[]>;
   getDelivery(id: string): Promise<NotificationDeliveryRecord | undefined>;
   /** Deliveries newest first, ties broken by id, starting after `before` when given, skipping `offset` rows. */
@@ -404,6 +405,7 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
   async listLogs(
     limit: number = 100,
     before?: NotificationLogCursor,
+    template?: string,
   ): Promise<readonly NotificationLogRecord[]> {
     let query = this.database
       .query()
@@ -412,6 +414,7 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .limit(limit);
+    if (template) query = query.where('kind', '=', template);
     if (before)
       query = query.where((builder) =>
         builder.or([

@@ -72,9 +72,12 @@ export class MemoryNotificationDeliveryStore implements NotificationDeliveryStor
   async listLogs(
     limit: number = 100,
     before?: NotificationLogCursor,
+    template?: string,
   ): Promise<readonly NotificationLogRecord[]> {
     const logs = await Promise.all(
-      [...this.logs.values()].map((log) => this.withSummary(log)),
+      [...this.logs.values()]
+        .filter((log) => !template || log.kind === template)
+        .map((log) => this.withSummary(log)),
     );
     return logs
       .sort(

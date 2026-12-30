@@ -112,6 +112,16 @@ it('renders once, locks lazy stores and keeps direct messages out of storage', a
     expect(JSON.stringify([page, sink.mock.calls])).not.toMatch(
       /owner@example|Alice|Hi /,
     );
+    await runtime.send({ ...input, idempotencyKey: 'order-2' });
+    expect(
+      await runtime.logs.listDispatches({ template: 'unrelated', limit: 1 }),
+    ).toEqual({ items: [] });
+    const first = await runtime.logs.listDispatches({
+      template: definition.id,
+      limit: 1,
+    });
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).toBeDefined();
     for (const factory of [delivery, preference, template])
       expect(factory).toHaveBeenCalledOnce();
     expect(

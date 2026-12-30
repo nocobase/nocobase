@@ -181,16 +181,18 @@ export class NotificationLogs {
       ...(template && { kind: template }),
     });
   }
-  async listDispatches({ limit = 50, cursor, template }: Query = {}): Promise<{
+  async listDispatches({
+    limit = 50,
+    cursor,
+    template,
+  }: Pick<Query, 'limit' | 'cursor' | 'template'> = {}): Promise<{
     items: readonly NotificationLogDetails[];
     nextCursor?: NotificationLogCursor;
   }> {
-    const rows = await this.listDetails(limit + 1, cursor);
-    const last = rows[limit - 1]?.log;
+    const rows = await this.store.listLogs(limit + 1, cursor, template);
+    const last = rows[limit - 1];
     return {
-      items: rows
-        .slice(0, limit)
-        .filter((row) => !template || row.log.kind === template),
+      items: await this.details(rows.slice(0, limit)),
       ...(rows.length > limit &&
         last && { nextCursor: { id: last.id, createdAt: last.createdAt } }),
     };
