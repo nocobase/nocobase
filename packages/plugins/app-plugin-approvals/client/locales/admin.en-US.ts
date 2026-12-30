@@ -179,24 +179,20 @@ const admin = {
   },
   environmentPeople: {
     modified: 'Modified in this environment',
-    edit: 'Change people',
-    save: 'Save',
+    saving: 'Saving…',
+    autoSaved: 'Saved automatically',
+    unsaved: 'Unsaved changes',
+    saveFailed: 'The change was not saved.',
     restore: 'Restore default',
     restored: '“{{step}}” uses its default people again',
     restoreTitle: 'Restore the default people of “{{step}}”?',
     restoreDescription:
       'The people set in this environment are removed, and these take part again:',
-    saved: 'People of “{{step}}” saved',
-    discardTitle: 'Discard your changes?',
-    keepEditing: 'Keep editing',
     discard: 'Discard',
-    liveHint:
-      'This version is in use. Changes apply to new requests as soon as you save.',
     everyoneLocked:
       'Only the flow definition can let everyone start this approval.',
     applicantNote: 'The person who submitted the request.',
     needPeople: 'Add at least one person, role or other selection.',
-    incomplete: 'Complete or remove the unfinished selections.',
     defaultsChanged:
       'The flow’s default people have changed. This environment still uses its own.',
     newDefault: 'New default',
@@ -209,16 +205,12 @@ const admin = {
     copied: 'V{{no}} created as a copy. It is not in use yet.',
     frozenNotice:
       'This version has been used, so its flow and people can no longer change. Only people can change in a new version, and they apply to new requests once it is in use.',
-    frozenStep:
-      'This version has been used. Copy it as a new version to make changes.',
     activeNotice:
       'This version is in use, and changing it directly needs permission to publish. Only people can change in a new version, and they apply to new requests once a publisher uses it.',
-    activeStep:
-      'This version is in use. Copy it as a new version to make changes.',
     missingNotice: 'Choose people for these steps before using this version.',
     defaultsNotice:
       'The default people of these steps have changed. This environment still uses its own.',
-    finishEditing: 'Save or cancel your people changes first.',
+    finishEditing: 'Finish your people changes first.',
     group_subject: 'Related to the applicant',
     group_fixed: 'Specific people',
     group_variables: 'From the form',

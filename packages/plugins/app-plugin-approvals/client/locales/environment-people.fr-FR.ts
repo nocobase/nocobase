@@ -4,24 +4,20 @@ import type admin from './admin.en-US.js';
 
 const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   modified: 'Modifié dans cet environnement',
-  edit: 'Modifier les personnes',
-  save: 'Enregistrer',
+  saving: 'Enregistrement…',
+  autoSaved: 'Enregistré automatiquement',
+  unsaved: 'Modifications non enregistrées',
+  saveFailed: 'La modification n’a pas été enregistrée.',
   restore: 'Rétablir la valeur par défaut',
   restored: '« {{step}} » utilise de nouveau ses personnes par défaut',
   restoreTitle: 'Rétablir les personnes par défaut de « {{step}} » ?',
   restoreDescription:
     'Les personnes définies dans cet environnement seront retirées et remplacées par :',
-  saved: 'Personnes de « {{step}} » enregistrées',
-  discardTitle: 'Abandonner vos modifications ?',
-  keepEditing: 'Continuer la modification',
   discard: 'Abandonner',
-  liveHint:
-    'Cette version est en cours d’utilisation. Les modifications s’appliquent aux nouvelles demandes dès l’enregistrement.',
   everyoneLocked:
     'Seule la définition du flux peut autoriser tout le monde à lancer cette approbation.',
   applicantNote: 'La personne qui a envoyé la demande.',
   needPeople: 'Ajoutez au moins une condition.',
-  incomplete: 'Complétez ou retirez les conditions inachevées.',
   defaultsChanged:
     'Les personnes par défaut du flux ont changé. Cet environnement utilise toujours les siennes.',
   newDefault: 'Nouvelle valeur par défaut',
@@ -34,18 +30,13 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   copied: 'Copiée dans V{{no}}, qui n’est pas encore en service.',
   frozenNotice:
     'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès sa mise en service.',
-  frozenStep:
-    'Cette version a déjà servi. Copiez-la dans une nouvelle version pour la modifier.',
   activeNotice:
     'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès qu’une personne autorisée la met en service.',
-  activeStep:
-    'Cette version est en cours d’utilisation. Copiez-la dans une nouvelle version pour la modifier.',
   missingNotice:
     'Choisissez des personnes pour ces étapes avant d’utiliser cette version.',
   defaultsNotice:
     'Les personnes par défaut de ces étapes ont changé. Cet environnement utilise toujours les siennes.',
-  finishEditing:
-    'Enregistrez ou annulez d’abord vos modifications de personnes.',
+  finishEditing: 'Terminez d’abord vos modifications de personnes.',
   group_subject: 'Liées au demandeur',
   group_fixed: 'Personnes précises',
   group_variables: 'À partir du formulaire',

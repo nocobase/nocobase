@@ -4,24 +4,20 @@ import type admin from './admin.en-US.js';
 
 const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   modified: 'Đã sửa trong môi trường này',
-  edit: 'Thay đổi người',
-  save: 'Lưu',
+  saving: 'Đang lưu…',
+  autoSaved: 'Đã tự động lưu',
+  unsaved: 'Thay đổi chưa lưu',
+  saveFailed: 'Thay đổi chưa được lưu.',
   restore: 'Khôi phục mặc định',
   restored: '“{{step}}” đã dùng lại người mặc định',
   restoreTitle: 'Khôi phục người mặc định của “{{step}}”?',
   restoreDescription:
     'Những người được đặt trong môi trường này sẽ bị gỡ và trở lại như sau:',
-  saved: 'Đã lưu người của “{{step}}”',
-  discardTitle: 'Bỏ các thay đổi?',
-  keepEditing: 'Tiếp tục chỉnh sửa',
   discard: 'Bỏ thay đổi',
-  liveHint:
-    'Phiên bản này đang được sử dụng. Thay đổi áp dụng cho yêu cầu mới ngay khi bạn lưu.',
   everyoneLocked:
     'Chỉ định nghĩa quy trình mới có thể cho phép mọi người khởi tạo phê duyệt này.',
   applicantNote: 'Người đã gửi yêu cầu.',
   needPeople: 'Hãy thêm ít nhất một điều kiện.',
-  incomplete: 'Hãy hoàn tất hoặc xóa các điều kiện còn dang dở.',
   defaultsChanged:
     'Người mặc định của quy trình đã thay đổi. Môi trường này vẫn dùng cấu hình riêng.',
   newDefault: 'Mặc định mới',
@@ -34,16 +30,12 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   copied: 'Đã sao chép thành V{{no}}. Phiên bản này chưa được sử dụng.',
   frozenNotice:
     'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi phiên bản đó được đưa vào sử dụng.',
-  frozenStep:
-    'Phiên bản này đã được sử dụng. Hãy sao chép thành phiên bản mới để thay đổi.',
   activeNotice:
     'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi người có quyền đưa phiên bản đó vào sử dụng.',
-  activeStep:
-    'Phiên bản này đang được sử dụng. Hãy sao chép thành phiên bản mới để thay đổi.',
   missingNotice: 'Hãy chọn người cho các bước này trước khi dùng phiên bản.',
   defaultsNotice:
     'Người mặc định của các bước này đã thay đổi. Môi trường này vẫn dùng cấu hình riêng.',
-  finishEditing: 'Trước tiên hãy lưu hoặc hủy thay đổi về người.',
+  finishEditing: 'Trước tiên hãy hoàn tất thay đổi về người.',
   group_subject: 'Liên quan đến người nộp đơn',
   group_fixed: 'Người cụ thể',
   group_variables: 'Từ biểu mẫu',

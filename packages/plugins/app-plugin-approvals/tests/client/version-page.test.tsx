@@ -215,6 +215,8 @@ interface Server {
   readonly details?: Record<number, ApprovalVersionDetail>;
   readonly list?: readonly ApprovalFlowListItem[];
   readonly versions?: readonly ApprovalVersionView[];
+  /** How many of the next saves of people fail. */
+  failingSaves?: number;
 }
 
 const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
@@ -349,6 +351,10 @@ const answer = (server: Server) => (call: ApiCall) => {
       details[3] = copy;
       return { data: copy };
     }
+    if (server.failingSaves) {
+      server.failingSaves -= 1;
+      return Response.json({ error: { status: 500 } }, { status: 500 });
+    }
     details[source.no] = saveEnv(source, call.json as EnvPatch);
     return { data: {} };
   }
@@ -426,7 +432,11 @@ async function open(
   element?: ReactElement,
   locale?: string,
   register?: (app: { container: ServiceContainer }) => void,
-  plugins: Parameters<typeof renderWithApp>[1]['plugins'] = [approvalFlows()],
+  plugins: Parameters<typeof renderWithApp>[1]['plugins'] = [
+    // The page needs the conditions and texts of the Users plugin, not a session.
+    { ...users(), reactProviders: undefined },
+    approvalFlows(),
+  ],
 ) {
   return renderWithApp(
     element ?? (
@@ -553,7 +563,7 @@ describe('community version page', () => {
     const lead = await screen.findByRole('complementary', {
       name: 'Team lead',
     });
-    expect(within(lead).getByText('Alice')).toBeVisible();
+    expect(await within(lead).findByText('Alice')).toBeVisible();
     expect(facts(lead, 'Approval method')).toHaveTextContent('Any one');
     expect(facts(lead, 'Allow returning')).toHaveTextContent(
       'To the applicant',
@@ -752,6 +762,7 @@ describe('community version page', () => {
         });
         app.container.singleton(userScopeTypesToken, () => types);
       },
+      [approvalFlows()],
     );
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
     expect(
@@ -1948,14 +1959,17 @@ describe('people of a version in this environment', () => {
       },
     });
     const gm = await panel('General manager');
-    expect(within(gm).getByText('Carol')).toBeVisible();
     expect(
       within(gm).queryByRole('button', { name: 'Restore default' }),
     ).toBeNull();
-    await user.click(within(gm).getByRole('button', { name: 'Change people' }));
-    // The people in effect are the start of the edit.
-    expect(await within(gm).findByTitle('13')).toHaveTextContent('Carol');
-    expect(within(gm).getByRole('button', { name: 'Save' })).toBeDisabled();
+    // The people in effect show as cards to change, and looking at them changes nothing.
+    await waitFor(() =>
+      expect(within(gm).getByTitle('13')).toHaveTextContent('Carol'),
+    );
+    expect(
+      within(gm).queryByRole('button', { name: /Change|Save/ }),
+    ).toBeNull();
+    expect(screen.getByText('Saved automatically')).toBeVisible();
 
     await user.click(within(gm).getByRole('button', { name: 'Add people' }));
     expect(
@@ -1964,27 +1978,28 @@ describe('people of a version in this environment', () => {
     await user.click(
       screen.getByRole('menuitem', { name: 'Department members' }),
     );
-    // Saving waits until each condition names someone.
+    // A complete change is saved at once; the next waits until its condition names someone.
+    await waitFor(() => expect(saved()).toHaveLength(1));
     await user.click(within(gm).getByRole('button', { name: 'Add people' }));
     await user.click(
       await screen.findByRole('menuitem', { name: 'Users with a role' }),
     );
-    expect(within(gm).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(await screen.findByText('Unsaved changes')).toBeVisible();
+    expect(saved()).toHaveLength(1);
     await user.click(
       await within(gm).findByRole('combobox', { name: /Users with a role/ }),
     );
     await user.click(await screen.findByRole('option', { name: 'Members' }));
     await user.keyboard('{Escape}');
-    await user.click(within(gm).getByRole('button', { name: 'Save' }));
 
     const restore = await within(gm).findByRole('button', {
       name: 'Restore default',
     });
     expect(within(gm).getByText('Modified in this environment')).toBeVisible();
-    expect(within(gm).getByText('Members of Sales')).toBeVisible();
-    expect(page.toasts().map((toast) => toast.title)).toContain(
-      'People of “General manager” saved',
-    );
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(await screen.findByText('Saved automatically')).toBeVisible();
+    // The status says so; no message for each choice.
+    expect(page.toasts()).toEqual([]);
     await user.click(restore);
     const confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent('Carol');
@@ -2000,6 +2015,17 @@ describe('people of a version in this environment', () => {
               assignee: [
                 named('13'),
                 { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+        {
+          revision: 3,
+          nodes: {
+            gm: {
+              assignee: [
+                named('13'),
+                { type: 'department', params: { departmentIds: ['sales'] } },
                 {
                   type: 'role',
                   params: { scope: 'app', roles: ['member'], multiple: true },
@@ -2008,7 +2034,7 @@ describe('people of a version in this environment', () => {
             },
           },
         },
-        { revision: 3, nodes: { gm: { assignee: null } } },
+        { revision: 4, nodes: { gm: { assignee: null } } },
       ]),
     );
     await waitFor(() =>
@@ -2050,9 +2076,6 @@ describe('people of a version in this environment', () => {
       ),
     ).toBeVisible();
     await user.click(
-      within(finance).getByRole('button', { name: 'Change people' }),
-    );
-    await user.click(
       within(finance).getByRole('button', { name: 'Add people' }),
     );
     await user.click(
@@ -2063,7 +2086,6 @@ describe('people of a version in this environment', () => {
     );
     await user.click(await screen.findByRole('option', { name: /Alice/ }));
     await user.keyboard('{Escape}');
-    await user.click(within(finance).getByRole('button', { name: 'Save' }));
     // People chosen by name fill the place flow.json leaves to the environment, so there is nothing to restore.
     await waitFor(() =>
       expect(saved()).toEqual([
@@ -2085,7 +2107,7 @@ describe('people of a version in this environment', () => {
     ['without', configurer],
     ['with', [...configurer, 'publish']],
   ])(
-    'copies a used version %s permission to publish, and shows the same step without editing it',
+    'copies a used version %s permission to publish, and shows the same step ready to change',
     async (_, access) => {
       const used = view(1, {
         current: true,
@@ -2114,13 +2136,13 @@ describe('people of a version in this environment', () => {
       expect(
         screen.getByText(/Only people can change in a new version/),
       ).toBeVisible();
-      // The step only says what to do; the copy is made at the top.
+      // The step only shows its people; what to do is said once, at the top.
+      expect(within(lead).getByText('Alice')).toBeVisible();
+      expect(within(lead).queryByText(/This version/)).toBeNull();
       expect(
-        within(lead).getByText(
-          'This version has been used. Copy it as a new version to make changes.',
-        ),
-      ).toBeVisible();
-      expect(within(lead).queryByRole('button', { name: /people/ })).toBeNull();
+        within(lead).queryByRole('button', { name: /people|Restore/ }),
+      ).toBeNull();
+      expect(within(lead).queryByRole('combobox')).toBeNull();
       await user.click(
         screen.getByRole('button', { name: 'Copy as new version' }),
       );
@@ -2129,13 +2151,8 @@ describe('people of a version in this environment', () => {
           'V3 created as a copy. It is not in use yet.',
         ),
       );
-      // The copy opens where the person was, and nothing is being edited.
+      // The copy opens where the person was, with the people ready to change and nothing unsaved.
       const copied = await panel('Team lead');
-      const change = await within(copied).findByRole('button', {
-        name: 'Change people',
-      });
-      expect(within(copied).queryByRole('button', { name: 'Save' })).toBeNull();
-      await user.click(change);
       expect(calls).toContainEqual(
         expect.objectContaining({
           method: 'POST',
@@ -2147,14 +2164,6 @@ describe('people of a version in this environment', () => {
       );
       await user.click(await screen.findByRole('option', { name: /Bob/ }));
       await user.keyboard('{Escape}');
-      // Going elsewhere asks before the change is lost.
-      await user.click(screen.getByText('General manager'));
-      await user.click(await screen.findByRole('button', { name: 'Stay' }));
-      // So do the events, which have no step beside them; the node list keeps the step.
-      await user.click(flowViews().getByRole('tab', { name: 'Events' }));
-      await user.click(await screen.findByRole('button', { name: 'Stay' }));
-      expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
-      await user.click(within(copied).getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(saved()).toEqual([
           {
@@ -2163,6 +2172,28 @@ describe('people of a version in this environment', () => {
           },
         ]),
       );
+      await screen.findByText('Saved automatically');
+      // Going elsewhere asks before an unfinished change is lost.
+      await user.click(
+        within(copied).getByRole('button', { name: 'Add people' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Users with a role' }),
+      );
+      await user.click(screen.getByText('General manager'));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      // So do the events, which have no step beside them; the node list keeps the step.
+      await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+      // Without the unfinished card nothing is left to save.
+      await user.click(
+        within(copied).getByRole('button', { name: /^Remove 2\./ }),
+      );
+      expect(await screen.findByText('Saved automatically')).toBeVisible();
+      expect(saved()).toHaveLength(1);
+      await user.click(screen.getByText('General manager'));
+      expect(await panel('General manager')).toBeVisible();
     },
   );
 
@@ -2191,12 +2222,9 @@ describe('people of a version in this environment', () => {
   it('asks before the events replace the start whose people are being changed', async () => {
     const { user } = await people('2/flow', { flows: configurer });
     const start = await panel('Applicant');
-    await user.click(
-      within(start).getByRole('button', { name: 'Change people' }),
-    );
     await user.click(within(start).getByRole('button', { name: 'Add people' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Department members' }),
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
     );
     await user.click(flowViews().getByRole('tab', { name: 'Events' }));
     const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
@@ -2215,7 +2243,7 @@ describe('people of a version in this environment', () => {
     });
     expect(
       await within(await panel('Team lead')).findByRole('button', {
-        name: 'Change people',
+        name: 'Add people',
       }),
     ).toBeVisible();
     expect(
@@ -2228,11 +2256,7 @@ describe('people of a version in this environment', () => {
     expect(
       screen.getByRole('button', { name: 'Copy as new version' }),
     ).toBeVisible();
-    expect(
-      within(lead).getByText(
-        'This version is in use. Copy it as a new version to make changes.',
-      ),
-    ).toBeVisible();
+    expect(screen.queryByText('Saved automatically')).toBeNull();
     expect(within(lead).queryByRole('button', { name: /people/ })).toBeNull();
   });
 
@@ -2244,19 +2268,15 @@ describe('people of a version in this environment', () => {
       versions: [V2, { ...V1, state: 'pendingActivation' }],
     });
     const lead = await panel('Team lead');
-    await user.click(
-      within(lead).getByRole('button', { name: 'Change people' }),
-    );
     await user.click(within(lead).getByRole('button', { name: 'Add people' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Department members' }),
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
     );
     const asked = () =>
       page
         .toasts()
-        .filter(
-          ({ title }) => title === 'Save or cancel your people changes first.',
-        ).length;
+        .filter(({ title }) => title === 'Finish your people changes first.')
+        .length;
 
     await user.click(
       screen.getByRole('button', { name: 'More actions for Business trip' }),
@@ -2282,6 +2302,58 @@ describe('people of a version in this environment', () => {
     ).toEqual([]);
   });
 
+  it('keeps a change that could not be saved, to try again or discard', async () => {
+    const { user, saved, page } = await people('2/flow?node=gm', {
+      flows: configurer,
+      failingSaves: 2,
+      details: { 2: detail(V2, { scopePeople: [CAROL], nodes: {} }) },
+    });
+    const gm = await panel('General manager');
+    const add = async () => {
+      await user.click(
+        await within(gm).findByRole('button', { name: 'Add people' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Department members' }),
+      );
+      expect(
+        await within(gm).findByText('The change was not saved.'),
+      ).toBeVisible();
+    };
+    await add();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    expect(page.toasts()).toHaveLength(1);
+    await user.click(within(gm).getByRole('button', { name: 'Discard' }));
+    expect(within(gm).queryByText('Sales')).toBeNull();
+
+    await add();
+    await user.click(within(gm).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(gm).findByText('Modified in this environment'),
+    ).toBeVisible();
+    expect(within(gm).queryByText('The change was not saved.')).toBeNull();
+    expect(saved()).toHaveLength(3);
+  });
+
+  it('never saves a step without people', async () => {
+    const { user, saved } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: { 2: detail(V2, { scopePeople: [CAROL], nodes: {} }) },
+    });
+    const gm = await panel('General manager');
+    await user.click(
+      await within(gm).findByRole('button', { name: /^Remove 1\./ }),
+    );
+    expect(
+      within(gm).getByText('Add at least one person, role or other selection.'),
+    ).toBeVisible();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    await user.click(within(gm).getByRole('button', { name: 'Discard' }));
+    expect(await within(gm).findByTitle('13')).toBeVisible();
+    expect(screen.getByText('Saved automatically')).toBeVisible();
+    expect(saved()).toEqual([]);
+  });
+
   it('limits an approval everyone could start, and opens it again', async () => {
     const open = detail(V2, { nodes: {} });
     const { user, saved } = await people('2/basic', {
@@ -2298,23 +2370,16 @@ describe('people of a version in this environment', () => {
     });
     const start = await screen.findByRole('group', { name: 'Who can start' });
     await user.click(
-      within(start).getByRole('button', { name: 'Change people' }),
-    );
-    await user.click(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     );
     await user.click(within(start).getByRole('button', { name: 'Add people' }));
     await user.click(
       await screen.findByRole('menuitem', { name: 'Department members' }),
     );
-    await user.click(within(start).getByRole('button', { name: 'Save' }));
-    expect(await within(start).findByText('Members of Sales')).toBeVisible();
-    await user.click(
-      within(start).getByRole('button', { name: 'Change people' }),
-    );
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(await within(start).findByText('Sales')).toBeVisible();
     await user.click(within(start).getByRole('radio', { name: 'All users' }));
-    await user.click(within(start).getByRole('button', { name: 'Save' }));
-    expect(await within(start).findByText('All users')).toBeVisible();
+    await waitFor(() => expect(within(start).queryByText('Sales')).toBeNull());
     expect(saved()).toEqual([
       {
         revision: 2,
@@ -2352,12 +2417,10 @@ describe('people of a version in this environment', () => {
       },
     });
     const cc = await panel('Copy');
-    await user.click(within(cc).getByRole('button', { name: 'Change people' }));
     await user.click(within(cc).getByRole('button', { name: 'Add people' }));
     await user.click(
       await screen.findByRole('menuitem', { name: 'Department members' }),
     );
-    await user.click(within(cc).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved()).toEqual([
         {
@@ -2380,9 +2443,6 @@ describe('people of a version in this environment', () => {
       ),
     );
     const start = await panel('Applicant');
-    await user.click(
-      within(start).getByRole('button', { name: 'Change people' }),
-    );
     expect(
       within(start).getByText(
         'Only the flow definition can let everyone start this approval.',
@@ -2418,9 +2478,6 @@ describe('people of a version in this environment', () => {
       },
     });
     const confirm = await panel('Confirm');
-    await user.click(
-      within(confirm).getByRole('button', { name: 'Change people' }),
-    );
     expect(
       await within(confirm).findByText('The person who submitted the request.'),
     ).toBeVisible();
@@ -2431,7 +2488,6 @@ describe('people of a version in this environment', () => {
       await user.click(await screen.findByRole('menuitem', { name }));
     };
     await add('Department members');
-    await user.click(within(confirm).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved()).toEqual([
         {

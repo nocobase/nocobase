@@ -1,5 +1,4 @@
 /** What someone has to do about a version's people, at the top of its page (ui.md 5.3), with links to the steps. */
-import { Copy, Loader } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -50,17 +49,12 @@ export function PeopleNotices({
         <LockedNotice
           actions={
             <Button
-              size='sm'
-              variant='outline'
-              className='text-foreground'
+              size='xs'
+              variant='link'
+              className='h-auto px-0 py-0 text-xs'
               disabled={copying}
               onClick={onCopy}
             >
-              {copying ? (
-                <Loader aria-hidden className='animate-spin' />
-              ) : (
-                <Copy aria-hidden />
-              )}
               {t('admin.environmentPeople.copy')}
             </Button>
           }

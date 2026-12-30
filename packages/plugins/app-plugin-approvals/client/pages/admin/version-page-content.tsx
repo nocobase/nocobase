@@ -1,7 +1,21 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  Cloud,
+  CloudAlert,
+  Ellipsis,
+  History,
+  Loader,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Navigate,
   useLocation,
@@ -62,7 +76,10 @@ import {
 } from '../../../shared/definition.js';
 import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
 import type { HookManifest } from '../../../shared/hook-manifest.js';
-import type { ApprovalVersionView } from '../../../shared/management-views.js';
+import type {
+  ApprovalVersionDetail,
+  ApprovalVersionView,
+} from '../../../shared/management-views.js';
 import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
@@ -181,7 +198,7 @@ function CommunityVersionViewer({
   const [search] = useSearchParams();
   const location = useLocation();
   const [copying, setCopying] = useState(false);
-  // People being changed on the page; every way of leaving them asks first.
+  // A change of people is unfinished or could not be saved; every way of leaving it asks first.
   const [dirty, setDirty] = useState(false);
   const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
@@ -236,18 +253,35 @@ function CommunityVersionViewer({
   const editable = Boolean(
     version && access.configure && !version.frozen && (!live || access.publish),
   );
-  const revision = version?.revision ?? 0;
+  const [saving, setSaving] = useState(0);
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
   const save = useCallback(
-    async (patch: EnvPatch): Promise<void> => {
-      if (targetNo === undefined) return;
-      try {
-        await api.patchEnv(flowKey, { revision, ...patch }, targetNo);
-      } finally {
-        // A refusal may mean that someone else changed or used the version meanwhile.
-        await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
-      }
+    (patch: EnvPatch): Promise<void> => {
+      const send = async (): Promise<void> => {
+        if (targetNo === undefined) return;
+        try {
+          const revision =
+            queryClient.getQueryData<ApprovalVersionDetail>([
+              'approvalFlows',
+              'version',
+              flowKey,
+              targetNo,
+            ])?.revision ?? 0;
+          await api.patchEnv(flowKey, { revision, ...patch }, targetNo);
+        } finally {
+          // A refusal may mean that someone else changed or used the version meanwhile.
+          await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
+        }
+      };
+      setSaving((count) => count + 1);
+      // One change after another, each on the revision the one before left.
+      const result = lastSave.current
+        .then(send)
+        .finally(() => setSaving((count) => count - 1));
+      lastSave.current = result.catch(() => undefined);
+      return result;
     },
-    [api, flowKey, targetNo, revision, queryClient],
+    [api, flowKey, targetNo, queryClient],
   );
   const currentTab: Tab = TABS.includes(tabParam as Tab)
     ? (tabParam as Tab)
@@ -357,7 +391,7 @@ function CommunityVersionViewer({
     }
   }
 
-  /** Asks to save or cancel people still being changed before a version takes new requests; false while there are any. */
+  /** Asks to finish a change of people before a version takes new requests; false while there are any. */
   const peopleFinished = (): boolean => {
     if (dirty)
       toaster.show({
@@ -367,7 +401,7 @@ function CommunityVersionViewer({
     return !dirty;
   };
 
-  /** Copies the version and shows the copy where the person was; its people change once they choose to. */
+  /** Copies the version and shows the copy where the person was. */
   const copyVersion = async (): Promise<void> => {
     setCopying(true);
     try {
@@ -404,9 +438,7 @@ function CommunityVersionViewer({
       : live && !access.publish && access.configure);
   const editing: PeopleEditing = {
     version,
-    live,
     editable,
-    copyFirst,
     save,
     dirty,
     setDirty,
@@ -429,6 +461,8 @@ function CommunityVersionViewer({
     overview.inFlight > 0 ||
     Boolean(overview.currentVersion?.referenced) ||
     overview.otherVersions.some((item) => item.referenced);
+  const saveState = saving ? 'saving' : dirty ? 'unsaved' : 'autoSaved';
+  const SaveIcon = saving ? Loader : dirty ? CloudAlert : Cloud;
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
     access.publish && (!version.current || !overview.enabled);
@@ -453,7 +487,11 @@ function CommunityVersionViewer({
                 <Button
                   size='sm'
                   disabled={
-                    activating || flowSwitch.busy || dirty || unresolved
+                    activating ||
+                    flowSwitch.busy ||
+                    dirty ||
+                    saving > 0 ||
+                    unresolved
                   }
                   title={
                     dirty
@@ -493,6 +531,15 @@ function CommunityVersionViewer({
           }
           actions={
             <>
+              {editable ? (
+                <span
+                  aria-live='polite'
+                  className='mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground'
+                >
+                  <SaveIcon aria-hidden className='size-3.5' />
+                  {t(`admin.environmentPeople.${saveState}`)}
+                </span>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -517,7 +564,7 @@ function CommunityVersionViewer({
                   <DropdownMenuCheckboxItem
                     switchIndicator
                     checked={overview.enabled}
-                    disabled={!access.publish || flowSwitch.busy}
+                    disabled={!access.publish || flowSwitch.busy || saving > 0}
                     onCheckedChange={(checked) => {
                       if (!checked || peopleFinished())
                         void flowSwitch.change(checked);
