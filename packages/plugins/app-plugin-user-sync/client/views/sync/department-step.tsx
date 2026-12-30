@@ -1,7 +1,7 @@
 import { useToaster } from '@nocobase/app-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { CircleAlertIcon } from 'lucide-react';
-import { useEffect, useId, useMemo, type ReactElement } from 'react';
+import { memo, useEffect, useId, useMemo, type ReactElement } from 'react';
 
 import type { ReviewDepartment } from '../../../shared/runs.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
@@ -168,9 +168,7 @@ export function DepartmentReviewContent({
                   problem={problems.get(department.position)}
                   refused={refusedDepartments.includes(department.position)}
                   disabled={disabled}
-                  onChoose={(choice) =>
-                    chooseDepartments(new Map([[department.position, choice]]))
-                  }
+                  choose={chooseDepartments}
                 />
               ) : (
                 <span key='action' className='text-muted-foreground'>
@@ -213,24 +211,27 @@ function Existing({
   );
 }
 
-function DepartmentAction({
+/** Not rendered again while another department is chosen or named: there can be thousands. */
+const DepartmentAction = memo(function DepartmentAction({
   department,
   choice,
   problem,
   refused,
   disabled,
-  onChoose,
+  choose,
 }: {
   readonly department: ReviewDepartment;
   readonly choice: DepartmentChoice;
   readonly problem: NameProblem | undefined;
   readonly refused: boolean;
   readonly disabled: boolean;
-  readonly onChoose: (choice: DepartmentChoice) => void;
+  readonly choose: SyncProcess['chooseDepartments'];
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const errorId = useId();
-  const { name, existing, canRename, stays } = department;
+  const { name, existing, canRename, stays, position } = department;
+  const onChoose = (next: DepartmentChoice) =>
+    choose(new Map([[position, next]]));
   const options: readonly ActionOption<DepartmentChoice>[] = [
     {
       value: 'rename',
@@ -288,4 +289,4 @@ function DepartmentAction({
       ) : null}
     </div>
   );
-}
+});

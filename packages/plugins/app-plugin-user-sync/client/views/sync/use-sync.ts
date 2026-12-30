@@ -1,6 +1,12 @@
 import { useService, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   useLocation,
   useNavigate,
@@ -452,6 +458,13 @@ export function useSync(): SyncProcess {
     if (runId) watcher.forget(runId);
   }, [runId, watcher]);
 
+  const chooseDepartments = useCallback((change: DepartmentChoices) => {
+    setDepartmentChoices((current) => merged(current, change));
+    setTouched(true);
+    setRefusedDepartments((items) => items.filter((item) => !change.has(item)));
+    setProblem(undefined);
+  }, []);
+
   return {
     run,
     startFailure,
@@ -462,14 +475,7 @@ export function useSync(): SyncProcess {
     stage,
     departments: review ?? NOTHING,
     departmentChoices,
-    chooseDepartments: (change) => {
-      setDepartmentChoices((current) => merged(current, change));
-      setTouched(true);
-      setRefusedDepartments((items) =>
-        items.filter((item) => !change.has(item)),
-      );
-      setProblem(undefined);
-    },
+    chooseDepartments,
     refusedDepartments,
     attempt,
     users: (review ?? NOTHING).users,
