@@ -103,9 +103,15 @@ const answer = ({
     id,
     name,
     parentId: parentId ?? null,
+    path: sourcePath(units, id),
   })),
   issues,
 });
+/** Where the directory has a department, the way LDAP names it. */
+const sourcePath = (units: NonNullable<Holds['units']>, id: string): string => {
+  const [name, parentId] = units[id];
+  return `OU=${name},${parentId ? sourcePath(units, parentId) : 'DC=corp'}`;
+};
 
 const PLACE = {
   enabled: true,
@@ -298,6 +304,21 @@ const linkOf = async (source: { id: string }, externalId: string) =>
       sourceState: string;
     }>('userSyncUsers', { sourceId: source.id, externalId })
   )[0];
+/** Which department is which one of the source, with where the source has it. */
+const bindingsOf = async (source: { id: string }) =>
+  Object.fromEntries(
+    (
+      await select<{
+        id: string;
+        externalId: string;
+        departmentId: string;
+        path: string | null;
+      }>('userSyncDepartments', { sourceId: source.id, kind: 'source' })
+    ).map(({ externalId, id, departmentId, path }) => [
+      externalId,
+      { id, departmentId, path },
+    ]),
+  );
 /** The two tables of the department plugin, row by row. */
 const directoryRows = async () => ({
   departments: (await select<UnitRow>('departments')).sort(byId),
@@ -626,6 +647,102 @@ describe('departments of a source', () => {
       One: before.Two,
       'One/Third': before['One/Three'],
     });
+  });
+
+  it('keep where the source has them, also below one that was renamed or moved', async () => {
+    holds.AD = {
+      units: {
+        rd: ['R&D'],
+        web: ['Web', 'rd'],
+        ui: ['UI', 'web'],
+        ops: ['Ops'],
+      },
+      people: { ada: 'ui' },
+    };
+    const source = await addSource('AD');
+    await sync(source);
+    const first = await bindingsOf(source);
+    const { assignments } = await directoryRows();
+    expect(first).toMatchObject({
+      web: { path: 'OU=Web,OU=R&D,DC=corp' },
+      ui: { path: 'OU=UI,OU=Web,OU=R&D,DC=corp' },
+    });
+
+    holds.AD = {
+      ...holds.AD,
+      units: { ...holds.AD.units, web: ['Portal', 'rd'] },
+    };
+    expect(await sync(source)).toMatchObject({
+      result: 'success',
+      counts: { updated: 1 },
+    });
+    expect(await bindingsOf(source)).toEqual({
+      ...first,
+      web: { ...first.web, path: 'OU=Portal,OU=R&D,DC=corp' },
+      ui: { ...first.ui, path: 'OU=UI,OU=Portal,OU=R&D,DC=corp' },
+    });
+
+    holds.AD = {
+      ...holds.AD,
+      units: { ...holds.AD.units, web: ['Portal', 'ops'] },
+    };
+    expect(await sync(source)).toMatchObject({
+      result: 'success',
+      counts: { updated: 1 },
+    });
+    expect(await bindingsOf(source)).toEqual({
+      ...first,
+      web: { ...first.web, path: 'OU=Portal,OU=Ops,DC=corp' },
+      ui: { ...first.ui, path: 'OU=UI,OU=Portal,OU=Ops,DC=corp' },
+    });
+    expect(await units()).toEqual({
+      'R&D': first.rd.departmentId,
+      Ops: first.ops.departmentId,
+      'Ops/Portal': first.web.departmentId,
+      'Ops/Portal/UI': first.ui.departmentId,
+    });
+    expect((await directoryRows()).assignments).toEqual(assignments);
+  });
+
+  it('keep where the source has them when nothing else is to be written, and only when it changed', async () => {
+    holds.AD = { units: { rd: ['R&D'], web: ['Web', 'rd'] } };
+    const source = await addSource('AD');
+    await sync(source);
+    const first = await bindingsOf(source);
+    // Somebody was faster than the sync, so the department has its new name already.
+    await move(first.rd.departmentId, null, 'Research');
+    holds.AD = { units: { rd: ['Research'], web: ['Web', 'rd'] } };
+    const unchanged = { result: 'success', units: {} };
+    expect(await sync(source)).toMatchObject(unchanged);
+    const second = {
+      rd: { ...first.rd, path: 'OU=Research,DC=corp' },
+      web: { ...first.web, path: 'OU=Web,OU=Research,DC=corp' },
+    };
+    expect(await bindingsOf(source)).toEqual(second);
+
+    const statements: string[] = [];
+    const client = await testApp.connection.client<{
+      on(event: 'query', listener: typeof observe): void;
+      removeListener(event: 'query', listener: typeof observe): void;
+    }>();
+    const observe = ({ sql }: { sql: string }): void => {
+      statements.push(sql);
+    };
+    client.on('query', observe);
+    try {
+      expect(await sync(source)).toMatchObject(unchanged);
+    } finally {
+      client.removeListener('query', observe);
+    }
+    expect(await bindingsOf(source)).toEqual(second);
+    // Only when it was last seen.
+    expect(
+      statements.filter((sql) =>
+        /^(?:insert|update|delete)\b.*user_?sync_?departments/isu.test(sql),
+      ),
+    ).toEqual([
+      expect.stringMatching(/ set \W*last_?seen_?at\W* = \S+ where/iu),
+    ]);
   });
 
   it('are reminded of once they left the source, and only lose who the sync put there', async () => {
@@ -998,6 +1115,35 @@ describe('writing departments', () => {
     // The next sync makes up for it.
     expect(await sync(source)).toMatchObject({ result: 'success' });
     expect(await departmentsOf('ada')).toEqual(['*R&D']);
+  });
+
+  it('keeps where the source had a department when the change to it is not written', async () => {
+    holds.AD = {
+      units: { rd: ['R&D'], web: ['Web', 'rd'] },
+      people: { ada: 'web' },
+    };
+    const source = await addSource('AD');
+    await sync(source);
+    const bindings = await bindingsOf(source);
+    const before = await directoryRows();
+    holds.AD = {
+      ...holds.AD,
+      units: { rd: ['Research'], web: ['Web', 'rd'] },
+    };
+    atCheckpoint('write:departmentsSaved', () => {
+      throw new Error('boom');
+    });
+    expect(await sync(source)).toMatchObject({
+      units: { rd: { result: 'error', notes: [{ code: 'WRITE_FAILED' }] } },
+    });
+    expect(await bindingsOf(source)).toEqual(bindings);
+    expect(await directoryRows()).toEqual(before);
+
+    expect(await sync(source)).toMatchObject({ result: 'success' });
+    expect(await bindingsOf(source)).toEqual({
+      rd: { ...bindings.rd, path: 'OU=Research,DC=corp' },
+      web: { ...bindings.web, path: 'OU=Web,OU=Research,DC=corp' },
+    });
   });
 
   it('says who was only half written, and has only the departments left the next time', async () => {
