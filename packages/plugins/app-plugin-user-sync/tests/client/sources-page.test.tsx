@@ -782,6 +782,59 @@ describe('Source form', () => {
     expect(create).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it.each([
+    { linkByUsername: false, linkByEmail: false, createAccounts: true },
+    { linkByUsername: false, linkByEmail: true, createAccounts: false },
+  ])(
+    'creates accounts once users are synced again only without a way of linking: %o',
+    async (saved) => {
+      const { sent } = await open(`${LIST}/s1`, {
+        source: detail({
+          users: { ...saved, enabled: false, createAccounts: false },
+          departments: { ...detail().departments, enabled: true },
+        }),
+      });
+      await openForm('Edit sync source');
+      await userEvent.click(screen.getByRole('switch', { name: 'Sync users' }));
+      const create = screen.getByRole('switch', {
+        name: 'Create accounts for new users',
+      });
+      expect(create.getAttribute('aria-checked')).toBe(
+        String(saved.createAccounts),
+      );
+      expect(create.getAttribute('aria-disabled') === 'true').toBe(
+        !saved.linkByEmail,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(sent('PATCH', 'sources/s1')).toMatchObject([
+          { users: { ...saved, enabled: true } },
+        ]),
+      );
+    },
+  );
+
+  it('leaves the options for users alone while they are not synced', async () => {
+    const users = {
+      enabled: false,
+      linkByUsername: false,
+      linkByEmail: false,
+      createAccounts: false,
+    };
+    const { sent } = await open(`${LIST}/s1`, {
+      source: detail({
+        users,
+        departments: { ...detail().departments, enabled: true },
+      }),
+    });
+    await openForm('Edit sync source');
+    await userEvent.type(screen.getByLabelText(/^Source name/u), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sent('PATCH', 'sources/s1')).toMatchObject([{ users }]),
+    );
+  });
+
   it('keeps a saved secret, and asks for it where the server needs it again', async () => {
     let refused = false;
     const { sent } = await open(`${LIST}/s1`, {

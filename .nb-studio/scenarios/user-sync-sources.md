@@ -44,6 +44,12 @@ function: User sync sources
     "expected": "Connection mode, authenticator and the setting that decides the external ID cannot be changed and say why. Server addresses, scope, linking and department settings still can."
   },
   {
+    "key": "user-sync-sources.users-on-again",
+    "title": "An administrator turns on syncing users for a source that only synced departments",
+    "expected": "With both ways of linking off, creating accounts for new users is turned on and locked, and the source can be saved without another change. With one of the two on, creating accounts stays as it was saved. Opening the source again shows the same settings.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.delete",
     "title": "An administrator deletes a source",
     "expected": "A confirmation says that only settings and links are deleted. Afterwards the accounts, departments, memberships and history of earlier syncs are still there, and its authenticator can be chosen for another source. Adding the source again links the same accounts; departments with the same names are listed for review.",
