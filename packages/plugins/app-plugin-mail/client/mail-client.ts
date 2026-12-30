@@ -708,10 +708,12 @@ export class MailClient {
 
   public cancelSubmission(
     submissionId: string,
+    scope?: 'draft',
   ): Promise<MailSubmissionLogView> {
     return this.post<MailSubmissionLogView>(
       `mail/submissions/${encodeURIComponent(submissionId)}/cancel`,
       {},
+      scope ? { scope } : undefined,
     );
   }
 
@@ -963,11 +965,16 @@ export class MailClient {
     });
   }
 
-  private post<T>(path: string, body: unknown): Promise<T> {
+  private post<T>(
+    path: string,
+    body: unknown,
+    query?: Record<string, string>,
+  ): Promise<T> {
     return this.client
       .request<DataResponse<T>>({
         path,
         method: 'POST',
+        ...(query ? { query } : {}),
         json: body,
       })
       .then((response) => response.data);

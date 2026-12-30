@@ -458,6 +458,81 @@ describe('scheduled draft lifecycle', () => {
     expect((await drafts()).items).toEqual([]);
   });
 
+  async function schedulePair() {
+    const recipients = [...input.to, ...input.cc!];
+    const message = { ...input, to: recipients, cc: [], bcc: [] };
+    const draft = await service.saveDraft(actor, {
+      ...message,
+      scheduledAt: undefined,
+    });
+    return service.sendBulk(actor, {
+      ...message,
+      recipients,
+      sourceDraftMessageId: draft.id,
+    });
+  }
+
+  it('cancels every pending delivery from the scheduled draft', async () => {
+    const batch = await schedulePair();
+    await service.cancelSubmission(
+      actor,
+      (await drafts()).items[0].scheduledSend!.id,
+      'draft',
+    );
+    for (const child of batch) {
+      expect(
+        (await store.getScheduledSubmission(child.id))?.submission.status,
+      ).toBe('cancelled');
+      expect(
+        await store.claimSubmission(child.id, 'worker', input.scheduledAt!),
+      ).toBe(false);
+    }
+    expect((await drafts()).items[0].scheduledSend).toBeUndefined();
+  });
+
+  it('reports acceptance when cancelling the remaining deliveries from a stale draft', async () => {
+    const [first, second] = await schedulePair();
+    await deliver(first.id);
+    await expect(
+      service.cancelSubmission(actor, first.id, 'draft'),
+    ).resolves.toMatchObject({ status: 'accepted' });
+    expect(
+      (await store.getScheduledSubmission(second.id))?.submission.status,
+    ).toBe('cancelled');
+    expect((await drafts()).items).toHaveLength(0);
+  });
+
+  it('retires a pre-upgrade scheduled failure when the draft is resent', async () => {
+    const queued = await service.sendMessage(actor, input);
+    const draft = (await drafts()).items[0];
+    await database
+      .query()
+      .updateTable('mailSubmissions')
+      .set({ draftMessageId: null })
+      .where('id', '=', queued.id)
+      .execute();
+    send.mockResolvedValueOnce(refusal);
+    await deliver(queued.id);
+    await service.sendMessage(actor, {
+      ...input,
+      scheduledAt: undefined,
+      draftMessageId: draft.id,
+      idempotencyKey: 'corrected',
+    });
+    await expect(service.retrySubmission(actor, queued.id)).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('queues sibling retries together while keeping the source draft locked', async () => {
+    const batch = await schedulePair();
+    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
+    for (const child of batch) await deliver(child.id);
+    for (const child of batch) await service.retrySubmission(actor, child.id);
+    await service.cancelSubmission(actor, batch[0].id);
+    expect((await drafts()).items[0].scheduledSend?.id).toBe(batch[1].id);
+    await deliver(batch[1].id);
+    expect((await drafts()).items).toHaveLength(0);
+  });
   it('unlocks a batch only after every child fails', async () => {
     const recipients = [...input.to, ...input.cc!];
     const immediate = {

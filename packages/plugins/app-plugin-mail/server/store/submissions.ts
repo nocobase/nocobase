@@ -47,7 +47,21 @@ async function reserveDraft(
   draftId: string,
   submissionId: string,
   retry = false,
+  batch?: MailComposeInput['sourceDraft'],
 ): Promise<void> {
+  if (retry && batch) {
+    // A sibling already holds the lock for this same immutable snapshot.
+    const sibling = await query
+      .selectFrom<SubmissionRow>('mailSubmissions')
+      .select('id')
+      .where('accountId', '=', accountId)
+      .where('draftMessageId', '=', draftId)
+      .where('idempotencyKey', 'in', [...batch.submissionKeys])
+      .where('id', '!=', submissionId)
+      .where('status', 'in', ['pending', 'submitting'])
+      .executeTakeFirst();
+    if (sibling) return;
+  }
   await assertDraftEditable(query, accountId, draftId);
   const locked = await query
     .updateTable<MessageRow>('mailMessages')
@@ -88,8 +102,17 @@ async function releaseDraft(
     .where('accountId', '=', accountId)
     .where('draftMessageId', '=', draftId)
     .where('status', 'in', ['pending', 'submitting'])
-    .executeTakeFirst();
-  if (active) return;
+    .executeTakeFirst<SubmissionRow>();
+  if (active) {
+    await query
+      .updateTable<MessageRow>('mailMessages')
+      .set({ scheduledSubmissionId: active.id })
+      .where('accountId', '=', accountId)
+      .where('id', '=', draftId)
+      .where('draft', '=', true)
+      .execute();
+    return;
+  }
   // Children are enqueued in order. A fast refusal can precede creation of the next child.
   const lastKey = batch?.submissionKeys.at(-1);
   if (
@@ -582,6 +605,10 @@ export class MailSubmissionsStore {
         .set({
           status: 'failed',
           error: error,
+          draftMessageId:
+            existing.input.draftMessageId ??
+            existing.input.sourceDraft?.messageId ??
+            null,
           updatedAt: new Date().toISOString(),
         })
         .where('id', '=', submissionId)
@@ -601,13 +628,13 @@ export class MailSubmissionsStore {
 
   public async transitionSubmission(
     submissionId: string,
-    action: 'retry' | 'cancel',
+    action: 'retry' | 'cancel' | 'cancelDraft',
   ): Promise<MailStoredSubmission> {
     const now = new Date().toISOString();
     return this.database.transaction(async (connection) => {
       const current = await connection.query
         .selectFrom<SubmissionRow>('mailSubmissions')
-        .select(['accountId', 'draftMessageId'])
+        .select(['accountId', 'draftMessageId', 'composeInput'])
         .where('id', '=', submissionId)
         .executeTakeFirst<SubmissionRow>();
       if (!current)
@@ -617,9 +644,56 @@ export class MailSubmissionsStore {
           'submissionId',
         );
       await lockWritableAccount(connection.query, current.accountId);
+      const input = current.composeInput
+        ? parseJson<MailComposeInput>(current.composeInput, 'submission input')
+        : undefined;
+      const batch = input?.sourceDraft;
+      const draftId =
+        current.draftMessageId ?? input?.draftMessageId ?? batch?.messageId;
+      if (action === 'cancelDraft' && batch) {
+        const { query } = connection;
+        const keys = [...batch.submissionKeys];
+        const rows = await query
+          .selectFrom<SubmissionRow>('mailSubmissions')
+          .select(['id', 'status'])
+          .where('accountId', '=', current.accountId)
+          .where('draftMessageId', '=', batch.messageId)
+          .where('idempotencyKey', 'in', keys)
+          .execute<SubmissionRow>();
+        if (rows.length !== keys.length)
+          throw mailFailedPrecondition(
+            'MAIL_SUBMISSION_STATE_INVALID',
+            'The batch is incomplete.',
+          );
+        const pending = rows
+          .filter((row) => row.status === 'pending')
+          .map((row) => row.id);
+        if (pending.length)
+          await query
+            .updateTable<SubmissionRow>('mailSubmissions')
+            .set({ status: 'cancelled', updatedAt: now })
+            .where('id', 'in', pending)
+            .where('status', '=', 'pending')
+            .execute();
+        await releaseDraft(query, current.accountId, batch.messageId);
+        // A stale draft can outlive the first acceptance in the browser.
+        const outcome =
+          rows.find((row) => row.status === 'accepted') ??
+          rows.find(
+            (row) => row.status === 'unknown' || row.status === 'submitting',
+          );
+        const row = await query
+          .selectFrom<SubmissionRow>('mailSubmissions')
+          .selectAll()
+          .where('id', '=', outcome?.id ?? submissionId)
+          .executeTakeFirst<SubmissionRow>();
+        if (!row) throw new Error('Mail submission was not found.');
+        return fromSubmissionRow(row);
+      }
       const result = await connection.query
         .updateTable<SubmissionRow>('mailSubmissions')
         .set({
+          draftMessageId: draftId ?? null,
           status: action === 'retry' ? 'pending' : 'cancelled',
           error: null,
           updatedAt: now,
@@ -638,22 +712,18 @@ export class MailSubmissionsStore {
           'The mail submission cannot perform this action in its current state.',
         );
       }
-      if (current.draftMessageId) {
+      if (draftId) {
         if (action === 'retry')
           await reserveDraft(
             connection.query,
             current.accountId,
-            current.draftMessageId,
+            draftId,
             submissionId,
             true,
+            batch,
           );
-        else
-          await releaseDraft(
-            connection.query,
-            current.accountId,
-            current.draftMessageId,
-          );
-      } else if (action === 'cancel') {
+        else await releaseDraft(connection.query, current.accountId, draftId);
+      } else if (action !== 'retry') {
         await connection.query
           .updateTable<MessageRow>('mailMessages')
           .set({ scheduledSubmissionId: null })
@@ -833,6 +903,13 @@ export class MailSubmissionsStore {
               input.draftMessageId ??
               input.sourceDraft?.messageId;
             if (submission.status === 'failed') {
+              // Schedules created before the indexed draft link only have the JSON snapshot.
+              if (draftId && !stored.draftMessageId)
+                await connection.query
+                  .updateTable<SubmissionRow>('mailSubmissions')
+                  .set({ draftMessageId: draftId })
+                  .where('id', '=', submission.id)
+                  .execute();
               if (draftId)
                 await releaseDraft(
                   connection.query,

@@ -4217,8 +4217,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     let finishCancel!: () => void;
     mail.cancelSubmission.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          finishCancel = resolve;
+        new Promise<{ status: string }>((resolve) => {
+          finishCancel = () => resolve({ status: 'cancelled' });
         }),
     );
     const { container } = await renderPage(<MailWorkspacePage />);
@@ -4237,7 +4237,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(edit);
     await user.click(edit);
     await waitFor(() => expect(mail.cancelSubmission).toHaveBeenCalledTimes(1));
-    expect(mail.cancelSubmission).toHaveBeenCalledWith('scheduled-1');
+    expect(mail.cancelSubmission).toHaveBeenCalledWith('scheduled-1', 'draft');
     expect(screen.queryByLabelText('Message body')).not.toBeInTheDocument();
     await act(async () => {
       finishCancel();

@@ -132,6 +132,18 @@ function: Mail drafts and sending
     "requires": ["mail"]
   },
   {
+    "key": "mail-compose.cancel-separate",
+    "title": "A sender cancels a scheduled separate send from Drafts",
+    "expected": "All pending deliveries are canceled and the sender sees whether the provider already accepted any recipients.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.retry-separate",
+    "title": "A sender retries multiple failed recipients in one batch",
+    "expected": "Each retry appears in Activity without waiting for the previous retry to finish.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-compose.cancel-failed",
     "title": "A sender cancels a failed submission",
     "expected": "The original draft remains available for editing.",

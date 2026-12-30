@@ -485,7 +485,7 @@ export interface MailStore {
   ): Promise<readonly MailStoredSubmission[]>;
   transitionSubmission(
     submissionId: string,
-    action: 'retry' | 'cancel',
+    action: 'retry' | 'cancel' | 'cancelDraft',
   ): Promise<MailStoredSubmission>;
   /** Every user's submissions, newest first, one page at a time. */
   /** Newest first, continuing after `pageToken`, the `nextCursor` of the previous page. */

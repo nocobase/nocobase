@@ -87,6 +87,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     sentContent: '留言內容',
     deleteImage: '刪除影像',
     scheduledSaved: '已安排。在草稿中檢視或取消它。',
+    scheduledBatchCancelled: '已取消「{{subject}}」的待寄郵件。',
+    scheduledAlreadyAccepted:
+      '服務商已受理「{{subject}}」的部分郵件，其餘待寄郵件已取消。',
     scheduledCancelFailed: '傳送已開始或狀態已變更。重新整理檢視傳送狀態。',
     scheduledPending: '預定',
     scheduledPendingCompact: '預定',

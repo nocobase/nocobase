@@ -99,6 +99,10 @@ const deDE: LocaleResource<typeof enUS> = {
     sentContent: 'Nachrichteninhalt',
     deleteImage: 'Bild löschen',
     scheduledSaved: 'Geplant. Unter „Entwürfe“ anzeigen oder abbrechen.',
+    scheduledBatchCancelled:
+      'Ausstehender Versand von „{{subject}}“ abgebrochen.',
+    scheduledAlreadyAccepted:
+      'Der Anbieter hat „{{subject}}“ teilweise angenommen. Ausstehender Versand abgebrochen.',
     scheduledCancelFailed:
       'Der Versand hat begonnen oder der Status hat sich geändert. Aktualisieren Sie, um den Sendestatus zu überprüfen.',
     scheduledPending: 'Geplant',

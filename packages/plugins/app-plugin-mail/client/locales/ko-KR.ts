@@ -94,6 +94,9 @@ const koKR: LocaleResource<typeof enUS> = {
     deleteImage: '이미지 삭제',
     scheduledSaved:
       '전송이 예약되었습니다. 임시보관함에서 확인하거나 취소할 수 있습니다.',
+    scheduledBatchCancelled: '“{{subject}}”의 대기 중인 발송을 취소했습니다.',
+    scheduledAlreadyAccepted:
+      '제공업체가 “{{subject}}”의 일부를 이미 수락했습니다. 대기 중인 발송은 취소했습니다.',
     scheduledCancelFailed:
       '이미 전송이 시작되었거나 상태가 바뀌었습니다. 새로 고침하여 전송 상태를 확인해 주세요.',
     scheduledPending: '전송 예약됨',

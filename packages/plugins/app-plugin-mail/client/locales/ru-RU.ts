@@ -101,6 +101,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     deleteImage: 'Удалить изображение',
     scheduledSaved:
       'Отправка запланирована. Посмотреть или отменить её можно в черновиках.',
+    scheduledBatchCancelled: 'Ожидающие отправки «{{subject}}» отменены.',
+    scheduledAlreadyAccepted:
+      'Провайдер уже принял часть писем «{{subject}}». Ожидающие отправки отменены.',
     scheduledCancelFailed:
       'Отправка уже началась, или состояние изменилось. Обновите страницу и проверьте состояние отправки.',
     scheduledPending: 'Отправка запланирована',

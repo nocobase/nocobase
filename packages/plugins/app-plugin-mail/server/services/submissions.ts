@@ -28,7 +28,6 @@ export class MailSubmissionsService {
       | 'countSubmissions'
       | 'getAccount'
       | 'getMessage'
-      | 'closeDraft'
       | 'getScheduledSubmission'
       | 'getSubmissionByIdempotencyKey'
       | 'listSubmissions'
@@ -77,7 +76,7 @@ export class MailSubmissionsService {
   public async transitionSubmission(
     context: MailOperationContext,
     submissionId: string,
-    action: 'retry' | 'cancel',
+    action: 'retry' | 'cancel' | 'cancelDraft',
   ): Promise<MailSubmissionLogView> {
     return toSubmissionLogView(
       await this.transition(context, submissionId, action, true),
@@ -102,7 +101,7 @@ export class MailSubmissionsService {
   private async transition(
     context: MailOperationContext,
     submissionId: string,
-    action: 'retry' | 'cancel',
+    action: 'retry' | 'cancel' | 'cancelDraft',
     ownOnly: boolean,
   ): Promise<MailStoredSubmission> {
     const scheduled =
