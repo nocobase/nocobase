@@ -3,15 +3,14 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.fr-FR.js';
 import flowView from './flow-view.fr-FR.js';
+import hookEvents from './hook-events.fr-FR.js';
 import versionPage from './version-page.fr-FR.js';
 
 const adminFrFR: LocaleResource<typeof admin> = {
   flowView,
   designerView,
   versionPage,
-  events: {
-    refKey: 'Définir la clé de référence',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Activée',
     disabled: 'Désactivée',

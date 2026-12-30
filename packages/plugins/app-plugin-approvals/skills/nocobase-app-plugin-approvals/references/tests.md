@@ -54,6 +54,8 @@ After pushing or importing a candidate, select it in the designer and open **Mor
 
 `actors` are aliases with the roles the flow names. `env` stands in for `env.json`: the people a step or the start names directly, by alias. `defaultApplicant` starts documents when a case or step names nobody.
 
+The test people have no departments or other relations, so a step assigned by another plugin's condition, such as `department.leaders`, finds nobody and a case that submits the flow fails with `The fixture has no provider for this condition type`. Check such a flow with `approvals check` and try it in a running application.
+
 ## documents.json
 
 ```json

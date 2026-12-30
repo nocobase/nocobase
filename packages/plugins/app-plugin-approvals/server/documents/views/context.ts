@@ -134,6 +134,8 @@ export class DocumentAccess<
     viewer: Viewer,
     db: DatabaseConnection,
   ): Promise<Identity> {
+    if (viewer.scopedKey)
+      return { applicant: false, tasks: [], admin: viewer.canView === true };
     const applicant =
       document.applicantId === viewer.id ||
       runs.some((run) => run.initiatorId === viewer.id);
@@ -287,6 +289,11 @@ export class ViewContext extends DocumentAccess<ApprovalViewsOptions> {
     documentId: string,
     viewer: Viewer,
   ): Promise<DocumentRow> {
+    if (viewer.scopedKey && !viewer.canView)
+      fail(
+        'PERMISSION_DENIED',
+        'The approvalFlows.documents/view permission is required.',
+      );
     try {
       return await this.options.engine.documentRow(db, documentId);
     } catch (error) {

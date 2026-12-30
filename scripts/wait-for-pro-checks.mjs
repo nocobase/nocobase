@@ -27,7 +27,7 @@ async function request(api, token, pathname) {
 }
 
 // Every job of every attempt of the run.
-async function listJobs({ api, token, repository, runId }) {
+export async function listJobs({ api, token, repository, runId }) {
   const jobs = [];
   for (let page = 1; ; page += 1) {
     const { jobs: batch } = await request(
@@ -47,9 +47,14 @@ function jobRecords(jobs, name) {
     .sort((a, b) => a.run_attempt - b.run_attempt || a.id - b.id);
 }
 
-// The trees announced by the execution `job` records: by `job` itself, or by the earlier record a re-run attempt copied it from.
-async function checkedTrees({ api, token, repository }, records, job) {
-  const trees = [];
+// The messages of the annotations titled `title` that the execution `job` records announced: `job` itself, or the earlier record a re-run attempt copied it from.
+export async function announcements(
+  { api, token, repository },
+  records,
+  job,
+  title,
+) {
+  const messages = [];
   for (const record of records.filter(
     ({ started_at, completed_at }) =>
       started_at === job.started_at && completed_at === job.completed_at,
@@ -59,13 +64,13 @@ async function checkedTrees({ api, token, repository }, records, job) {
       token,
       `repos/${repository}/check-runs/${record.id}/annotations?per_page=100`,
     );
-    trees.push(
+    messages.push(
       ...annotations
-        .filter(({ title }) => title === treeAnnotationTitle)
+        .filter((annotation) => annotation.title === title)
         .map(({ message }) => message.trim()),
     );
   }
-  return [...new Set(trees)];
+  return [...new Set(messages)];
 }
 
 export async function waitForProChecks({
@@ -104,7 +109,12 @@ export async function waitForProChecks({
           `${name} finished as ${job.conclusion} (${job.html_url}), so nothing was published. "Re-run failed jobs" checks the same Pro and open-source commits again, which is enough for a flaky failure; a fix merged into Pro develop needs a new run of the workflow.`,
         );
       }
-      const trees = await checkedTrees(context, records, job);
+      const trees = await announcements(
+        context,
+        records,
+        job,
+        treeAnnotationTitle,
+      );
       if (trees.length === 0) {
         throw new Error(
           `${name} (${job.html_url}) passed without announcing a "${treeAnnotationTitle}", so it is no evidence for tree ${tree} and nothing was published.`,

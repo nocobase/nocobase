@@ -32,13 +32,19 @@ export type {
 export type {
   ExplainedUserScope,
   UserScopeCondition,
+  UserScopeDeclaration,
   UserScopeResolution,
   UserScopeResolveContext,
   UserScopeResolveOptions,
   UserScopeService,
   UserScopeType,
   UserScopeTypeInfo,
+  UserScopeValidator,
 } from './user-scopes/service.js';
+export {
+  declaredUserScopes,
+  declareUserScope,
+} from './user-scopes/declarations.js';
 export {
   BUILT_IN_USER_SCOPE_TYPES,
   UserScopeError,

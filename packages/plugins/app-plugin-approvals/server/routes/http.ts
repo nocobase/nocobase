@@ -51,6 +51,7 @@ export const tags: string[] = ['ApprovalFlows'];
 export type ApprovalFlowsEnv = AuthEnv &
   Partial<AuthorizationEnv> & {
     Variables: {
+      approvalScopedKey?: boolean;
       approvalRunActions?: ReadonlySet<string>;
       /** The extension registry, for the permissions an extension adds to a community route. */
       viaAgent?: boolean;
@@ -218,6 +219,7 @@ export async function viewerOf(
     canView && (await holds(context, 'approvalFlows.documents/manage'));
   return {
     id: String(session.user.id),
+    scopedKey: context.get('approvalScopedKey') === true,
     canView,
     canManage,
     viaAgent: context.get('viaAgent') === true,

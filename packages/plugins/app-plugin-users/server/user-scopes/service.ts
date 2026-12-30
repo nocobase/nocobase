@@ -47,7 +47,7 @@ export interface UserScopeResolution {
  * `UserScopeResolution` to say how it got there. Refuse a parameter that names something that no longer exists by throwing
  * `UserScopeError('USER_SCOPE_REFERENCE_NOT_FOUND', …)` rather than answering nobody.
  */
-export interface UserScopeType<TParams = unknown> {
+export interface UserScopeDeclaration<TParams = unknown> {
   /** Unique, such as `users`, `role` or `department`; stored in configurations, so never renamed. */
   readonly key: string;
   /** A readable English fallback for the title. */
@@ -56,6 +56,12 @@ export interface UserScopeType<TParams = unknown> {
   readonly titleI18nNs?: string;
   readonly params: z.ZodType<TParams>;
   needs?(params: TParams): UserScopeNeeds;
+}
+
+/** A declared type that can also be resolved. */
+export interface UserScopeType<
+  TParams = unknown,
+> extends UserScopeDeclaration<TParams> {
   resolve(
     params: TParams,
     context: UserScopeResolveContext,
@@ -90,9 +96,8 @@ export interface ExplainedUserScope {
   }[];
 }
 
-export interface UserScopeService {
-  /** Registers a condition type and returns what removes it; a second type with the same key is refused. */
-  register<TParams>(type: UserScopeType<TParams>): () => void;
+/** Knows which condition types exist and what parameters they take, without reading any people. */
+export interface UserScopeValidator {
   has(key: string): boolean;
   list(): readonly UserScopeTypeInfo[];
   /** Check parameters and available context without resolving people or reading the database. */
@@ -100,6 +105,11 @@ export interface UserScopeService {
     conditions: readonly UserScopeCondition[],
     available?: UserScopeCapabilities,
   ): readonly UserScopeNeeds[];
+}
+
+export interface UserScopeService extends UserScopeValidator {
+  /** Registers a condition type and returns what removes it; a second type with the same key is refused. */
+  register<TParams>(type: UserScopeType<TParams>): () => void;
   /**
    * The enabled people the conditions name, without duplicates, ordered by where each person first appears: the first
    * condition's people in its own order, then the people only the second one adds, and so on. Throws a
@@ -177,6 +187,88 @@ const RoleParams = z
   })
   .transform((params) => ({ ...params, roles: [...new Set(params.roles)] }));
 
+/** Checks the entire list, so that nothing runs before every condition is known to be valid. */
+function prepare<T extends UserScopeDeclaration<never>>(
+  types: ReadonlyMap<string, T>,
+  conditions: readonly UserScopeCondition[],
+  available: UserScopeCapabilities = {},
+): { type: T; params: never; needs: UserScopeNeeds }[] {
+  return conditions.map((condition, index) => {
+    const type = types.get(condition.type);
+    if (!type)
+      throw new UserScopeError(
+        'USER_SCOPE_TYPE_NOT_FOUND',
+        `User scope type "${condition.type}" is not registered.`,
+        { index, field: 'type' },
+      );
+    const result = type.params.safeParse(condition.params ?? {});
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      const path = issue?.path.map(String).join('.');
+      throw new UserScopeError(
+        'INVALID_USER_SCOPE_PARAMS',
+        `Invalid parameters for user scope type "${type.key}"${
+          issue ? `: ${path ? `${path}: ` : ''}${issue.message}` : '.'
+        }`,
+        { index, field: path ? `params.${path}` : 'params' },
+      );
+    }
+    const needs = type.needs?.(result.data) ?? {};
+    if (needs.subject && !available.subject)
+      throw new UserScopeError(
+        'USER_SCOPE_SUBJECT_REQUIRED',
+        'This condition requires a subject.',
+        { index, field: 'subjectId' },
+      );
+    if (needs.variables?.length && !available.variables)
+      throw new UserScopeError(
+        'USER_SCOPE_VARIABLES_REQUIRED',
+        'This condition requires variables.',
+        { index, field: 'variables' },
+      );
+    return { type, params: result.data, needs };
+  });
+}
+
+/** The read-only half of the service over a set of types. */
+export function createUserScopeValidator(
+  types: ReadonlyMap<string, UserScopeDeclaration<never>>,
+): UserScopeValidator {
+  return {
+    has: (key) => types.has(key),
+    list: () =>
+      [...types.values()].map((type) => ({
+        key: type.key,
+        title: type.title,
+        ...(type.titleI18nKey ? { titleI18nKey: type.titleI18nKey } : {}),
+        ...(type.titleI18nNs ? { titleI18nNs: type.titleI18nNs } : {}),
+      })),
+    validate: (conditions, available) =>
+      prepare(types, conditions, available).map(({ needs }) => needs),
+  };
+}
+
+const usersType: UserScopeDeclaration<z.infer<typeof UsersParams>> = {
+  key: BUILT_IN_USER_SCOPE_TYPES.users,
+  title: 'Specific users',
+  titleI18nKey: 'userScopes.types.users',
+  titleI18nNs: '@nocobase/app-plugin-users',
+  params: UsersParams,
+};
+const roleType: UserScopeDeclaration<z.infer<typeof RoleParams>> = {
+  key: BUILT_IN_USER_SCOPE_TYPES.role,
+  title: 'Users with a role',
+  titleI18nKey: 'userScopes.types.role',
+  titleI18nNs: '@nocobase/app-plugin-users',
+  params: RoleParams,
+};
+/** What this plugin declares for its own types. */
+export const BUILT_IN_USER_SCOPE_DECLARATIONS: readonly UserScopeDeclaration<never>[] =
+  [
+    usersType as UserScopeDeclaration<never>,
+    roleType as UserScopeDeclaration<never>,
+  ];
+
 export function createUserScopeService(options: {
   readonly database: DatabaseManager;
   readonly users: UserAdministrationService;
@@ -184,49 +276,8 @@ export function createUserScopeService(options: {
 }): UserScopeService {
   const types = new Map<string, UserScopeType<never>>();
 
-  // Check the entire list before running even the first resolver.
-  function prepare(
-    conditions: readonly UserScopeCondition[],
-    available: UserScopeCapabilities = {},
-  ) {
-    return conditions.map((condition, index) => {
-      const type = types.get(condition.type);
-      if (!type)
-        throw new UserScopeError(
-          'USER_SCOPE_TYPE_NOT_FOUND',
-          `User scope type "${condition.type}" is not registered.`,
-          { index, field: 'type' },
-        );
-      const result = type.params.safeParse(condition.params ?? {});
-      if (!result.success) {
-        const issue = result.error.issues[0];
-        const path = issue?.path.map(String).join('.');
-        throw new UserScopeError(
-          'INVALID_USER_SCOPE_PARAMS',
-          `Invalid parameters for user scope type "${type.key}"${
-            issue ? `: ${path ? `${path}: ` : ''}${issue.message}` : '.'
-          }`,
-          { index, field: path ? `params.${path}` : 'params' },
-        );
-      }
-      const needs = type.needs?.(result.data) ?? {};
-      if (needs.subject && !available.subject)
-        throw new UserScopeError(
-          'USER_SCOPE_SUBJECT_REQUIRED',
-          'This condition requires a subject.',
-          { index, field: 'subjectId' },
-        );
-      if (needs.variables?.length && !available.variables)
-        throw new UserScopeError(
-          'USER_SCOPE_VARIABLES_REQUIRED',
-          'This condition requires variables.',
-          { index, field: 'variables' },
-        );
-      return { type, params: result.data, needs };
-    });
-  }
-
   const service: UserScopeService = {
+    ...createUserScopeValidator(types),
     register(type) {
       if (!KEY_PATTERN.test(type.key))
         throw new TypeError(`Invalid user scope type key: ${type.key}`);
@@ -238,22 +289,11 @@ export function createUserScopeService(options: {
         if (types.get(type.key) === entry) types.delete(type.key);
       };
     },
-    has: (key) => types.has(key),
-    list: () =>
-      [...types.values()].map((type) => ({
-        key: type.key,
-        title: type.title,
-        ...(type.titleI18nKey ? { titleI18nKey: type.titleI18nKey } : {}),
-        ...(type.titleI18nNs ? { titleI18nNs: type.titleI18nNs } : {}),
-      })),
-    validate(conditions, available) {
-      return prepare(conditions, available).map(({ needs }) => needs);
-    },
     async resolve(conditions, resolveOptions) {
       return [...(await service.explain(conditions, resolveOptions)).userIds];
     },
     async explain(conditions, resolveOptions = {}) {
-      const parsed = prepare(conditions, {
+      const parsed = prepare(types, conditions, {
         subject: Boolean(resolveOptions.subjectId),
         variables: Boolean(resolveOptions.variables),
       });
@@ -304,21 +344,13 @@ export function createUserScopeService(options: {
   };
 
   service.register<z.infer<typeof UsersParams>>({
-    key: BUILT_IN_USER_SCOPE_TYPES.users,
-    title: 'Specific users',
-    titleI18nKey: 'userScopes.types.users',
-    titleI18nNs: '@nocobase/app-plugin-users',
-    params: UsersParams,
+    ...usersType,
     // Removed and disabled accounts drop out with every other disabled one: a person leaving does not break the
     // configurations that name them.
     resolve: (params) => Promise.resolve(params.userIds),
   });
   service.register<z.infer<typeof RoleParams>>({
-    key: BUILT_IN_USER_SCOPE_TYPES.role,
-    title: 'Users with a role',
-    titleI18nKey: 'userScopes.types.role',
-    titleI18nNs: '@nocobase/app-plugin-users',
-    params: RoleParams,
+    ...roleType,
     async resolve(params, { connection, [resolvedRoles]: cache }) {
       const scope = options.roleScopes.get(params.scope);
       if (!scope)
