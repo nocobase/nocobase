@@ -19,7 +19,13 @@ function: User sync sources
   {
     "key": "user-sync-sources.add-authenticator",
     "title": "An administrator links a source to an authenticator",
-    "expected": "Only authenticators of the matching type that no other source uses can be chosen, including ones that are turned off, marked as disabled. The scope starts with the defaults of the authenticator, and changing its connection leads to Authentication in a new tab.",
+    "expected": "Only authenticators of the matching type that no other source uses can be chosen, including ones that are turned off, marked as disabled. One that another source uses is listed with the name of that source and cannot be chosen. The scope starts with the defaults of the authenticator, and changing its connection leads to Authentication in a new tab.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.no-authenticator",
+    "title": "An administrator links a source while no authenticator is available",
+    "expected": "The authenticator list stays in the form and says that none is available, with advice to add one in Authentication or to choose Standalone. When other sources use all of them, the list still opens and names those sources. After one is added in another tab, it can be chosen on return without reloading the page.",
     "permission": true
   },
   {

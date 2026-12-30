@@ -94,8 +94,12 @@ const frFR: UserSyncClientLocale = {
     disabledOption: '{{label}} (désactivée)',
     manageAuthenticator: 'Gérer la connexion dans Authentification',
     goToAuth: 'Aller à Authentification',
-    noAuthenticator:
-      'Aucune méthode de connexion disponible. Ajoutez-en une dans Authentification, puis revenez ici.',
+    noAuthenticator: 'Aucune méthode de connexion disponible',
+    addAuthenticatorOrStandalone:
+      'Ajoutez-en d’abord une dans Authentification ou choisissez « Indépendante ».',
+    addAuthenticator: 'Ajoutez-en d’abord une dans Authentification.',
+    usedBy: 'Utilisée par la source « {{name}} »',
+    usedByAnother: 'Utilisée par une autre source',
     identityLocked:
       'Des données ont été écrites : ce réglage ne peut plus être modifié.',
     secretKept: 'Déjà défini. Laissez vide pour le conserver.',

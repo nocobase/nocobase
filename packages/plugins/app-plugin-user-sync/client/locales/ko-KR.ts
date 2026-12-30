@@ -91,8 +91,12 @@ const koKR: UserSyncClientLocale = {
     disabledOption: '{{label}} (비활성화됨)',
     manageAuthenticator: '"인증"에서 연결 관리',
     goToAuth: '인증으로 이동',
-    noAuthenticator:
-      '사용할 수 있는 인증 방법이 없습니다. "인증"에서 추가한 후 다시 돌아오세요.',
+    noAuthenticator: '사용할 수 있는 인증 방법이 없습니다',
+    addAuthenticatorOrStandalone:
+      '먼저 "인증"에서 추가하거나 "별도 설정"을 선택하세요.',
+    addAuthenticator: '먼저 "인증"에서 추가하세요.',
+    usedBy: '소스 "{{name}}"에서 사용 중',
+    usedByAnother: '다른 소스에서 사용 중',
     identityLocked: '이미 데이터가 기록되어 변경할 수 없습니다.',
     secretKept: '설정되어 있습니다. 비워 두면 유지됩니다.',
     secretDefault:

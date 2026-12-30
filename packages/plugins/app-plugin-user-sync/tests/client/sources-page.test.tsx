@@ -431,7 +431,11 @@ describe('Source form', () => {
     await userEvent.click(screen.getByLabelText(/^Authenticator/u));
     expect(
       (await screen.findAllByRole('option')).map((item) => item.textContent),
-    ).toEqual(['Corp', 'Old (disabled)']);
+    ).toEqual(['Corp', 'Old (disabled)', 'TakenUsed by another source']);
+    expect(screen.getByRole('option', { name: /^Taken/u })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await userEvent.click(screen.getByRole('option', { name: 'Corp' }));
     await waitFor(() =>
       expect(screen.getByLabelText(/^Base DN/u)).toHaveValue('dc=corp'),
@@ -471,6 +475,81 @@ describe('Source form', () => {
         },
       ]),
     );
+  });
+
+  const free = {
+    name: 'corp',
+    label: 'Corp',
+    enabled: true,
+    usedBySourceId: null,
+  };
+  const used = { ...free, name: 'hq', label: 'HQ', usedBySourceId: 's9' };
+  it.each([
+    { state: 'none', authenticators: [], options: null },
+    { state: 'a free one', authenticators: [free], options: ['Corp'] },
+    {
+      state: 'a free and a used one',
+      authenticators: [free, used],
+      options: ['Corp', 'HQUsed by source "Head office"'],
+    },
+    {
+      state: 'only used ones',
+      authenticators: [used],
+      options: ['HQUsed by source "Head office"'],
+    },
+  ])(
+    'always shows the authenticators and what to do without one: $state',
+    async ({ authenticators, options }) => {
+      await open(`${LIST}/new`, {
+        sources: [summary({ id: 's9', name: 'Head office' })],
+        types: [{ ...directory, authenticators }],
+      });
+      await openForm('Add sync source');
+      const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+      const hint = 'Add one in Authentication first, or choose Standalone.';
+      if (authenticators.includes(free)) {
+        expect(select).toHaveTextContent('Choose an authenticator');
+        expect(screen.queryByText(hint)).toBeNull();
+      } else {
+        expect(select).toHaveTextContent('No authenticator available');
+        expect(select).toHaveAccessibleDescription(hint);
+        expect(
+          screen.getByRole('button', { name: 'Go to Authentication' }),
+        ).toHaveAttribute('target', '_blank');
+      }
+      if (!options) return expect(select).toBeDisabled();
+      await userEvent.click(select);
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('option').map((item) => item.textContent),
+        ).toEqual(options),
+      );
+      for (const item of screen.getAllByRole('option'))
+        expect(item.getAttribute('aria-disabled') === 'true').toBe(
+          !!item.textContent?.includes('Used by'),
+        );
+    },
+  );
+
+  it('offers an authenticator added in another tab on return', async () => {
+    let authenticators: SourceTypeView['authenticators'] = [];
+    await open(`${LIST}/new`, {
+      answer: ({ path }) =>
+        path === 'userSync/sourceTypes'
+          ? {
+              data: [{ ...directory, authenticators }],
+              meta: { total: 1, departmentsAvailable: true },
+            }
+          : undefined,
+    });
+    await openForm('Add sync source');
+    const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+    expect(select).toBeDisabled();
+    authenticators = [free];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(select).toBeEnabled());
+    await choose('Authenticator', 'Corp');
+    expect(select).toHaveTextContent('Corp');
   });
 
   it('leaves the connection to the form of the source plugin, with what is wrong and what is fixed', async () => {
@@ -709,6 +788,47 @@ describe('Source form', () => {
     expect(screen.getByLabelText(/^Server/u)).toBeEnabled();
     expect(screen.getByLabelText(/^Base DN/u)).toBeEnabled();
   });
+
+  it.each([
+    { problems: [], shown: 'Corp', name: 'corp' },
+    {
+      problems: ['authenticatorMissing' as const],
+      shown: 'Gone',
+      name: 'gone',
+    },
+  ])(
+    'keeps showing the authenticator $name once data was written',
+    async ({ problems, shown, name }) => {
+      await open(`${LIST}/s1`, {
+        source: detail({
+          sourceType: 'directory',
+          connectionMode: 'authenticator',
+          authenticator: name,
+          authenticatorLabel: shown,
+          connection: {},
+          options: { baseDn: 'dc=corp' },
+          identityLocked: true,
+          problems,
+        }),
+        types: [
+          {
+            ...directory,
+            authenticators: [{ ...free, usedBySourceId: 's1' }, used],
+          },
+        ],
+      });
+      await openForm('Edit sync source');
+      const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+      expect(select).toBeDisabled();
+      expect(select).toHaveTextContent(shown);
+      expect(select).toHaveAccessibleDescription(
+        'Data has been written, so this cannot be changed.',
+      );
+      expect(
+        screen.queryByText('The authenticator has been removed') !== null,
+      ).toBe(problems.length > 0);
+    },
+  );
 
   it('lets departments be given up, but not turned on, without the department plugin', async () => {
     const departments = { ...detail().departments, enabled: true };

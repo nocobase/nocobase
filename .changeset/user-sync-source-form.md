@@ -1,0 +1,6 @@
+---
+'@nocobase/app-plugin-auth-ldap': patch
+'@nocobase/app-plugin-user-sync': patch
+---
+
+Adding a sync source always shows the list of authenticators. Without an available one it says so and what to do, and one that another source uses is listed with the name of that source instead of being left out. The connection settings of an LDAP source are one per line, without gaps between them.
