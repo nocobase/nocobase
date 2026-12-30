@@ -3858,6 +3858,11 @@ test('an unrestricted administrator cannot read reserved relations from an exist
   });
   const extensions = app.container.resolve(approvalExtensionsToken);
   extensions.reservedHookCollections.add('leaveRequests');
+  // Let unrestricted reads reach the approval guard without a catalog denial masking a regression.
+  const catalog =
+    app.container.resolve(authorizationToken).database.collections;
+  for (const name of [COLLECTIONS.attachments, 'leaveRequests', 'orderLinks'])
+    catalog.add({ name, title: name });
   const fields = [
     { name: 'direct', target: COLLECTIONS.attachments },
     { name: 'qualified', target: 'main.' + COLLECTIONS.attachments },
