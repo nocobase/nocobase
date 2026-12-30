@@ -1,4 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { Building2Icon } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -124,7 +125,13 @@ export function DepartmentItems({
           renderCells={renderCells}
         />
       ) : (
-        <p className='text-sm text-muted-foreground'>{t('item.empty')}</p>
+        <ListFeedback
+          state='empty'
+          placeholder={{
+            density: 'inline',
+            empty: { icon: <Building2Icon />, title: t('item.empty') },
+          }}
+        />
       )}
     </section>
   );

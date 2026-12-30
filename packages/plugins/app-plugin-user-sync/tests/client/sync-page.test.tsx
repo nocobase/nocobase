@@ -579,6 +579,111 @@ describe('Current sync', () => {
     await screen.findByRole('heading', { name: 'Everything is up to date' });
     expect(sent('sources/s1/startSync')).toEqual([]);
   });
+
+  it.each([
+    {
+      what: 'nothing but what is always ignored',
+      counts: { ignored: 2 },
+      once: 0,
+      title: 'Everything is up to date',
+      description: 'This system matches "Staff".',
+    },
+    {
+      what: 'reminders beside what is always ignored',
+      counts: { ignored: 1, reminders: 4 },
+      once: 0,
+      title: 'Nothing to write. Reminders: 4',
+      description: 'Nothing was written.',
+    },
+    {
+      what: 'something ignored this time',
+      counts: { ignored: 2, reminders: 4 },
+      once: 1,
+      title: 'Sync finished',
+      description: 'Nothing was written.',
+    },
+    {
+      what: 'something written beside what is always ignored',
+      counts: { updated: 1, ignored: 1 },
+      once: 0,
+      title: 'Sync finished',
+      description: 'The changes from "Staff" were written.',
+    },
+  ])(
+    'says how a sync ended with $what',
+    async ({ counts: some, once, title, description }) => {
+      await open(`${SYNC}?run=r1`, {
+        run: () => finished({ counts: counts(some) }),
+        answer: ({ path, query }) =>
+          path.endsWith('/items') && query.note === 'IGNORED_ONCE'
+            ? {
+                data: once
+                  ? [item({ result: 'ignore', notes: [{ code: query.note }] })]
+                  : [],
+                meta: { total: once, page: 1, pageSize: 10, results: {} },
+              }
+            : undefined,
+      });
+      await screen.findByRole('heading', { name: title });
+      expect(screen.getByText(description)).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole('heading', { name: 'Ignore this time' }),
+      ).toHaveLength(once);
+      // It still counts.
+      expect(
+        screen.getByText('Ignored', { selector: 'dt' }).nextSibling,
+      ).toHaveTextContent(String(some.ignored));
+    },
+  );
+
+  it.each([
+    { what: 'something was written', counts: { updated: 1, ignored: 1 } },
+    { what: 'something had an error', counts: { errors: 1, ignored: 1 } },
+    {
+      what: '"Always ignore" was just chosen',
+      counts: { ignored: 1 },
+      choose: true,
+    },
+  ])(
+    'lists what was ignored this time only once it is known, when $what',
+    async ({ counts: some, choose = false }) => {
+      const done = finished({ counts: counts(some) });
+      let view = choose ? run({ reviewCount: 1 }) : done;
+      const waiting: ((answer: unknown) => void)[] = [];
+      await open(choose ? SYNC : `${SYNC}?run=r1`, {
+        run: () => view,
+        users: duplicates.slice(0, 1),
+        answer: ({ path, query }) => {
+          if (path.endsWith('/confirm')) view = done;
+          return path.endsWith('/items') && query.note === 'IGNORED_ONCE'
+            ? new Promise((resolve) => waiting.push(resolve))
+            : undefined;
+        },
+      });
+      if (choose) {
+        await act('Ann', /^Always ignore/u);
+        await click('Next');
+        await click(/^Confirm/u);
+      }
+      const list = () =>
+        screen.queryByRole('heading', { name: 'Ignore this time' });
+      await waitFor(() => expect(waiting).toHaveLength(1));
+      await screen.findByText('Ignored', { selector: 'dt' });
+      expect(list()).toBeNull();
+
+      // It can be read again when that failed.
+      waiting[0]?.(refuse(500, 'INTERNAL'));
+      await click('Retry');
+      expect(list()).toBeInTheDocument();
+      await waitFor(() => expect(waiting).toHaveLength(2));
+      waiting[1]?.({
+        data: [item({ result: 'ignore', notes: [{ code: 'IGNORED_ONCE' }] })],
+        meta: { total: 1, page: 1, pageSize: 10, results: {} },
+      });
+      await screen.findByText('Dee');
+      expect(list()).toBeInTheDocument();
+    },
+  );
 });
 
 const department = (
@@ -1131,6 +1236,72 @@ describe('History', () => {
       expect(
         calls.filter(({ path }) => path.endsWith('/items')).at(-1)?.query,
       ).toMatchObject({ q: 'dee', kind: 'user' }),
+    );
+  });
+
+  it('tells linked accounts from updated ones by color', async () => {
+    await open(`${BASE}/records/r1`, {
+      run: () => finished({ counts: counts({ linked: 1, updated: 1 }) }),
+      answer: ({ path }) =>
+        path.endsWith('/items')
+          ? {
+              data: [
+                item({ externalId: 'e-1', result: 'link' }),
+                item({ externalId: 'e-2', result: 'update' }),
+              ],
+              meta: { total: 2, results: { link: 1, update: 1 } },
+            }
+          : undefined,
+    });
+    const table = within(await screen.findByRole('table'));
+    expect(await table.findByText('Linked')).toHaveClass('text-chart-3');
+    expect(table.getByText('Updated')).toHaveClass('text-primary');
+  });
+
+  it('marks a deleted source, and says when every item had an error', async () => {
+    await open(`${BASE}/records/r1`, {
+      run: () => finished({ result: 'failed', counts: counts({ errors: 3 }) }),
+      answer: ({ path }) =>
+        path === 'userSync/runSources'
+          ? { data: [{ sourceId: 's1', sourceName: 'Staff', deleted: true }] }
+          : undefined,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(await drawer.findByRole('alert')).toHaveTextContent(
+      /^Nothing was written$/u,
+    );
+    expect(await drawer.findByText('Deleted')).toBeInTheDocument();
+  });
+
+  it('says that writing stopped when something was written before', async () => {
+    await open(`${BASE}/records/r1`, {
+      run: () =>
+        finished({
+          result: 'failed',
+          counts: counts({ linked: 4, errors: 1 }),
+        }),
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(await drawer.findByRole('alert')).toHaveTextContent(
+      /^Writing did not finish/u,
+    );
+    expect(drawer.queryByText(/Nothing was written/u)).toBeNull();
+    expect(drawer.queryByText('Deleted')).toBeNull();
+  });
+
+  it('shows departments and users without changes the same way', async () => {
+    await open(`${BASE}/records/r1`, {
+      run: () => finished({ syncDepartments: true }),
+      answer: ({ path }) =>
+        path.endsWith('/items')
+          ? { data: [], meta: { total: 0, results: {}, root: null } }
+          : undefined,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    await waitFor(() =>
+      expect(
+        drawer.getAllByRole('status').map(({ textContent }) => textContent),
+      ).toEqual(['No changes', 'No changes']),
     );
   });
 

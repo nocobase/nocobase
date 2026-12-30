@@ -99,7 +99,7 @@ function: Syncing users
   {
     "key": "user-sync-run.second-sync",
     "title": "An administrator syncs again without any change in the source",
-    "expected": "The page says that everything is up to date and nothing is written. A user or department that left the source is only a reminder, and so is a user disabled there; nothing is changed or deleted here."
+    "expected": "The page says that everything is up to date, or that there is nothing to write and how many reminders there are, and nothing is written. What is always ignored is only counted and does not change that. A user or department that left the source is only a reminder, and so is a user disabled there; nothing is changed or deleted here."
   },
   {
     "key": "user-sync-run.ldap-structure",

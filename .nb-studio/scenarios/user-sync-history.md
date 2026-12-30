@@ -19,12 +19,12 @@ function: User sync history
   {
     "key": "user-sync-history.deleted-source",
     "title": "The source of an earlier sync was deleted",
-    "expected": "The sync stays in the history under the name the source had and is marked as deleted. It can still be chosen as a filter."
+    "expected": "The sync stays in the history under the name the source had and is marked as deleted, in the list and in the details. It can still be chosen as a filter."
   },
   {
     "key": "user-sync-history.incomplete",
     "title": "A sync was interrupted or wrote nothing",
-    "expected": "The history says that writing did not finish or that nothing was written, not only that it failed."
+    "expected": "The history says that writing did not finish or that nothing was written, not only that it failed. When every item had an error, the details say at the top, in red, that nothing was written."
   },
   {
     "key": "user-sync-history.restore-ignored",

@@ -6,7 +6,14 @@ import type { ItemResult } from '../../../shared/runs.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 
-type Tone = 'success' | 'warning' | 'destructive' | 'info' | 'neutral';
+type Tone =
+  'success' | 'warning' | 'destructive' | 'info' | 'linked' | 'neutral';
+
+/** Tones `StatusBadge` does not have. The themes have no violet but the one of the charts. */
+const TONE_CLASSES = {
+  destructive: 'bg-destructive/10 text-destructive',
+  linked: 'bg-chart-3/10 text-chart-3',
+} as const;
 
 const RESULT_TONES = {
   success: 'success',
@@ -16,7 +23,7 @@ const RESULT_TONES = {
 
 const OUTCOME_TONES = {
   create: 'success',
-  link: 'info',
+  link: 'linked',
   update: 'info',
   error: 'destructive',
   ignore: 'neutral',
@@ -30,10 +37,8 @@ function ToneBadge({
   readonly tone: Tone;
   readonly children: string;
 }): ReactElement {
-  return tone === 'destructive' ? (
-    <StatusBadge className='bg-destructive/10 text-destructive'>
-      {children}
-    </StatusBadge>
+  return tone === 'destructive' || tone === 'linked' ? (
+    <StatusBadge className={TONE_CLASSES[tone]}>{children}</StatusBadge>
   ) : (
     <StatusBadge tone={tone}>{children}</StatusBadge>
   );
