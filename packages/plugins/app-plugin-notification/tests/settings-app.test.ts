@@ -72,6 +72,9 @@ test('checks notification read and manage on settings routes, and preferences on
   };
   const reads = [
     '/notifications/channels',
+    '/notifications/templates',
+    '/notifications/templates/fixture.assigned',
+    '/notifications/dispatches',
     '/notifications/kinds',
     '/notifications/kinds/fixture.assigned',
     '/notifications/deliveries',
@@ -641,6 +644,29 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     subject: { type: 'user', id: person.user.id },
     permissionSet: 'notification-editor',
   });
+  const runtime = app.container.resolve(notificationRuntimeToken);
+  await runtime.savePreferences('no-mail@example.test', [
+    { kind: 'fixture.assigned', channelType: 'fixture-user', enabled: false },
+  ]);
+  const result = await runtime.notify('fixture.assigned', {
+    to: ['no-mail@example.test'],
+    data: { title: 'Skipped' },
+  });
+  const list = await (await person.fetch('/notifications/dispatches')).json();
+  const id = list.data[0].log.id;
+  const details = await person.fetch('/notifications/dispatches/' + id);
+  expect(details.status).toBe(200);
+  const dispatch = (await details.json()).data;
+  expect(dispatch.skippedSummary).toEqual({ preference: 1 });
+  expect(dispatch.skipped).toHaveLength(result.skipped.length);
+  expect(JSON.stringify(dispatch.skipped)).not.toContain(
+    'no-mail@example.test',
+  );
+  const old = await person.fetch('/notifications/kinds/fixture.editable');
+  expect(old.headers.get('Deprecation')).toBe('true');
+  expect(old.headers.get('Link')).toContain(
+    '/notifications/templates/fixture.editable>',
+  );
   const save = (revision: number) =>
     person.fetch(
       '/notifications/kinds/fixture.editable/template',
@@ -684,6 +710,41 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     status: 409,
     actor: { type: 'user', userId: person.user.id },
   });
+  const path = '/notifications/templates/fixture.editable';
+  const edit = { locale: 'en-US', revision: fixtureTemplate.revision };
+  expect(
+    (
+      await person.fetch(
+        path,
+        json('PUT', { ...edit, overrides: { title: 'Secret plan' } }),
+      )
+    ).status,
+  ).toBe(200);
+  expect((await person.fetch(path, json('DELETE', edit))).status).toBe(409);
+  expect(
+    (
+      await person.fetch(
+        path,
+        json('DELETE', { ...edit, revision: fixtureTemplate.revision }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await person.fetch(
+        path + '/preview',
+        json('POST', { locale: 'en-US', draft: { body: 'Secret body' } }),
+      )
+    ).status,
+  ).toBe(200);
+  await vi.waitFor(() =>
+    expect(
+      fixtureAudit.some(
+        (e) => e.operationName === 'Preview a notification template',
+      ),
+    ).toBe(true),
+  );
+  expect(JSON.stringify(fixtureAudit)).not.toMatch(/Secret (plan|body)/u);
   // The fixture captures bodies for every route; this one keeps neither the title nor the body, saved or refused.
   for (const event of [saved, conflict]) {
     expect(event?.request).toBeUndefined();

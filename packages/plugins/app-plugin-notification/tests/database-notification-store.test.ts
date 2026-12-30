@@ -33,6 +33,10 @@ describe('DatabaseNotificationDeliveryStore', () => {
   });
 
   it('remembers a physical template table but still propagates query errors', async () => {
+    await database.collections().getPhysical('notificationTemplates');
+    vi.spyOn(database, 'query').mockImplementation(() => {
+      throw new Error('query failed');
+    });
     const collections = database.collections();
     const inspect = vi
       .spyOn(collections, 'getPhysical')
@@ -46,12 +50,79 @@ describe('DatabaseNotificationDeliveryStore', () => {
   it('falls back only when the template table is absent', async () => {
     const templates = new DatabaseNotificationTemplateStore(database);
     const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    vi.spyOn(database.collections(), 'getPhysical').mockResolvedValueOnce(
+      undefined,
+    );
     expect(await templates.get(key)).toBeUndefined();
     const error = new Error('schema unavailable');
     vi.spyOn(database.collections(), 'getPhysical').mockRejectedValueOnce(
       error,
     );
     await expect(templates.get(key)).rejects.toBe(error);
+  });
+  it('stores one revision per template, locale and channel and rejects stale saves after reset', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    const input = {
+      expectedRevision: 0,
+      title: 'Task',
+      body: null,
+      updatedById: 'editor',
+    };
+    expect(await templates.save(key, input)).toBe('saved');
+    expect(await templates.save(key, input)).toBe('conflict');
+    expect(
+      await templates.save(key, { ...input, expectedRevision: 1, title: null }),
+    ).toBe('saved');
+    expect(await templates.get(key)).toMatchObject({
+      revision: 2,
+      title: null,
+      body: null,
+      updatedById: 'editor',
+    });
+    expect(await templates.save(key, { ...input, expectedRevision: 1 })).toBe(
+      'conflict',
+    );
+  });
+  it('prunes only older terminal dispatches, including empty ones', async () => {
+    const bundle = createBundle();
+    for (const status of [
+      'pending',
+      'retrying',
+      'unknown',
+      'preparing',
+      'submitting',
+      'failed',
+      'accepted',
+    ] as const) {
+      await store.create({
+        log: { ...bundle.log, id: status },
+        deliveries: [
+          {
+            ...bundle.deliveries[0],
+            notificationId: status,
+            id: status,
+            status,
+          },
+        ],
+      });
+    }
+    await store.create({ ...bundle, deliveries: [] });
+    const logs = new NotificationLogs(store);
+    expect(
+      (await logs.prune({ before: bundle.log.createdAt })).deletedDispatches,
+    ).toBe(0);
+    expect(await logs.prune({ before: '2027-01-01T00:00:00Z' })).toEqual({
+      deletedDispatches: 3,
+      deletedDeliveries: 2,
+    });
+    expect((await logs.list()).map((x) => x.id).sort()).toEqual([
+      'pending',
+      'preparing',
+      'retrying',
+      'submitting',
+      'unknown',
+    ]);
   });
   it('restores skipped recipients on replay, including a dispatch with no deliveries', async () => {
     const initial = withIdempotency(createBundle(), 'event', 'fingerprint');

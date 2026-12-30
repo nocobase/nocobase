@@ -153,7 +153,15 @@ export interface NotificationDeliveryCount {
   readonly count: number;
 }
 
+export interface NotificationDeliveryPruneResult {
+  readonly deletedDispatches: number;
+  readonly deletedDeliveries: number;
+}
 export interface NotificationDeliveryStore {
+  pruneExpired?(input: {
+    before: string;
+    batchSize?: number;
+  }): Promise<NotificationDeliveryPruneResult>;
   now(): Promise<string>;
   create(bundle: NotificationLogBundle): Promise<void>;
   createOrGetByIdempotency(
@@ -402,6 +410,72 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
     return row ? fromLogRow(row, await this.listDeliveries(row.id)) : undefined;
   }
 
+  async pruneExpired({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<NotificationDeliveryPruneResult> {
+    return this.database.transaction(async ({ query }) => {
+      const rows = await query
+        .selectFrom('notificationDispatches')
+        .select('id')
+        .where('createdAt', '<', before)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('notificationDeliveries')
+                .select('id')
+                .whereRef(
+                  'notificationDeliveries.notificationId',
+                  '=',
+                  'notificationDispatches.id',
+                )
+                .where('status', 'not in', ['accepted', 'failed']),
+            ),
+          ),
+        )
+        .orderBy('createdAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(batchSize)
+        .execute<{ id: string }>();
+      const ids = rows.map((row) => row.id);
+      if (!ids.length) return { deletedDispatches: 0, deletedDeliveries: 0 };
+      const children = await query
+        .selectFrom('notificationDeliveries')
+        .select('id')
+        .where('notificationId', 'in', ids)
+        .execute<{ id: string }>();
+      // Recheck the terminal state under the delete lock in case a manual retry raced the selection.
+      for (const batch of batches(children.map((row) => row.id))) {
+        const removed = await query
+          .deleteFrom('notificationDeliveries')
+          .where('id', 'in', batch)
+          .where('status', 'in', ['accepted', 'failed'])
+          .execute();
+        if (removed.deletedCount !== batch.length)
+          throw new Error('Notification deliveries changed during pruning.');
+        for (const table of [
+          'notificationDeliveryAttempts',
+          'notificationDeliveryRetryAudits',
+        ])
+          await query
+            .deleteFrom(table)
+            .where('deliveryId', 'in', batch)
+            .execute();
+      }
+      const result = await query
+        .deleteFrom('notificationDispatches')
+        .where('id', 'in', ids)
+        .execute();
+      return {
+        deletedDispatches: result.deletedCount ?? ids.length,
+        deletedDeliveries: children.length,
+      };
+    });
+  }
   async listLogs(
     limit: number = 100,
     before?: NotificationLogCursor,

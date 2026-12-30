@@ -61,7 +61,14 @@
         "notificationsGetDelivery": "server/routes/settings/deliveries/get.ts",
         "notificationsRetryDelivery": "server/routes/settings/deliveries/retry.ts",
         "notificationsGetPreferences": "server/routes/preferences/get.ts",
-        "notificationsUpdatePreferences": "server/routes/preferences/update.ts"
+        "notificationsUpdatePreferences": "server/routes/preferences/update.ts",
+        "notificationsListTemplates": "server/routes/templates/list.ts",
+        "notificationsGetTemplate": "server/routes/templates/get.ts",
+        "notificationsPreviewTemplate": "server/routes/templates/preview.ts",
+        "notificationsResetTemplate": "server/routes/templates/reset.ts",
+        "notificationsUpdateTemplate": "server/routes/templates/update.ts",
+        "notificationsGetDispatch": "server/routes/dispatches/get.ts",
+        "notificationsListDispatches": "server/routes/dispatches/list.ts"
       }
     }
   },
@@ -105,6 +112,14 @@
     "./client/page-kit": {
       "types": "./client/page-kit.ts",
       "import": "./client/page-kit.ts"
+    },
+    "./server/route-kit/templates": {
+      "types": "./server/route-kit/templates.ts",
+      "import": "./server/route-kit/templates.ts"
+    },
+    "./server/route-kit/dispatches": {
+      "types": "./server/route-kit/dispatches.ts",
+      "import": "./server/route-kit/dispatches.ts"
     }
   },
   "publishConfig": {
@@ -146,6 +161,14 @@
       "./client/page-kit": {
         "types": "./dist/client/page-kit.d.ts",
         "import": "./client/page-kit.ts"
+      },
+      "./server/route-kit/templates": {
+        "types": "./dist/server/route-kit/templates.d.ts",
+        "import": "./dist/server/route-kit/templates.js"
+      },
+      "./server/route-kit/dispatches": {
+        "types": "./dist/server/route-kit/dispatches.d.ts",
+        "import": "./dist/server/route-kit/dispatches.js"
       }
     },
     "imports": {

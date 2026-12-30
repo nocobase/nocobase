@@ -166,6 +166,8 @@ async function configuration({
             'channels.*.mailer',
             'channels.*.host',
             'channels.*.auth.pass',
+            'logs.retentionDays',
+            'logs.pruneBatchSize',
             'retry.maxAttempts',
             'retry.intervalMs',
             'rateLimits.channelTest.max',
@@ -895,6 +897,8 @@ describe('notification settings saved at runtime', () => {
       {
         revision: '0',
         values: {
+          'notification.logs.retentionDays': 0,
+          'notification.logs.pruneBatchSize': 25,
           'notification.retry.maxAttempts': 3,
           'notification.retry.intervalMs': 30_000,
           'notification.rateLimits.channelTest': { max: 5, windowMs: 120_000 },
@@ -904,6 +908,8 @@ describe('notification settings saved at runtime', () => {
       'admin',
     );
     expect(stored()).toMatchObject({
+      'notification.logs.retentionDays': 0,
+      'notification.logs.pruneBatchSize': 25,
       'notification.retry.maxAttempts': 3,
       'notification.retry.intervalMs': 30_000,
       'notification.rateLimits.channelTest.max': 5,
@@ -911,6 +917,12 @@ describe('notification settings saved at runtime', () => {
       'push.privateKey': 'generated-key',
     });
     const after = read();
+    expect(after.get('notification.logs.retentionDays')).toMatchObject({
+      value: 0,
+    });
+    expect(after.get('notification.logs.pruneBatchSize')).toMatchObject({
+      value: 25,
+    });
     expect(after.get('notification.retry.intervalMs')).toMatchObject({
       value: 30_000,
     });

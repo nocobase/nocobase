@@ -53,6 +53,10 @@ describe('@nocobase/app-plugin-notification routes', () => {
     const response = await router.request('/notifications/logs');
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('Deprecation')).toBe('true');
+    expect(response.headers.get('Link')).toBe(
+      '</notifications/dispatches>; rel="successor-version"',
+    );
     expect(require).toHaveBeenCalledWith({
       resource: { type: 'resource', id: 'notification' },
       action: 'read',
@@ -390,7 +394,44 @@ describe('API document', () => {
         ]),
     );
     const tags = ['Notification'];
+    expect(document.paths?.['/api/notifications/kinds']?.get?.deprecated).toBe(
+      true,
+    );
+    expect(document.paths?.['/api/notifications/logs']?.get?.deprecated).toBe(
+      true,
+    );
     expect(operations).toEqual([
+      ['GET /api/notifications/templates', 'notificationsListTemplates', tags],
+      [
+        'GET /api/notifications/templates/{templateId}',
+        'notificationsGetTemplate',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/templates/{templateId}',
+        'notificationsResetTemplate',
+        tags,
+      ],
+      [
+        'PUT /api/notifications/templates/{templateId}',
+        'notificationsUpdateTemplate',
+        tags,
+      ],
+      [
+        'POST /api/notifications/templates/{templateId}/preview',
+        'notificationsPreviewTemplate',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches/{dispatchId}',
+        'notificationsGetDispatch',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches',
+        'notificationsListDispatches',
+        tags,
+      ],
       ['GET /api/notifications/logs', 'notificationsListLogs', tags],
       ['GET /api/notifications/logs/{logId}', 'notificationsGetLog', tags],
       ['GET /api/notifications/channels', 'notificationsListChannels', tags],

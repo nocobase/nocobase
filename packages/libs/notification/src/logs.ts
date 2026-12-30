@@ -91,6 +91,7 @@ export type NotificationLogsFacade = Pick<
   | 'getDelivery'
   | 'listDispatches'
   | 'getDispatch'
+  | 'prune'
   | 'addSink'
 >;
 export class NotificationLogs {
@@ -179,6 +180,23 @@ export class NotificationLogs {
       ...filter,
       ...(channel && { channelName: channel }),
       ...(template && { kind: template }),
+    });
+  }
+  async prune({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<import('./store.js').NotificationDeliveryPruneResult> {
+    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500)
+      throw new RangeError('Invalid notification prune batch size.');
+    const store = this.store;
+    if (!store.pruneExpired)
+      return { deletedDispatches: 0, deletedDeliveries: 0 };
+    return store.pruneExpired({
+      before: new Date(before).toISOString(),
+      batchSize,
     });
   }
   async listDispatches({

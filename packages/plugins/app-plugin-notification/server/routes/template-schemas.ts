@@ -74,6 +74,7 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
   .object({
     id: z.string(),
     contributor: z.string(),
+    deliveryMode: z.enum(['direct-only', 'reliable']).optional(),
     contributorLabel: templateTextSchema.optional(),
     category: templateTextSchema,
     categoryKey: z.string().meta({

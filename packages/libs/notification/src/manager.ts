@@ -32,6 +32,7 @@ import type {
   NotificationPreferencesView,
 } from './shared-preferences.js';
 import { NotificationLogs } from './logs.js';
+import { maskRecipientKey } from './redaction.js';
 import { resolveNotificationTargetUrl } from './target-url.js';
 import {
   validateNotificationSourceDetails,
@@ -701,7 +702,15 @@ export class NotificationManager<
           delivery.messageSnapshot,
         ]),
       ),
-      ...(input.skipped?.length ? { skipped: input.skipped } : {}),
+      ...(input.skipped?.length
+        ? {
+            skipped: input.skipped.map(({ userId, channelType, reason }) => ({
+              userId: maskRecipientKey(userId),
+              channelType,
+              reason,
+            })),
+          }
+        : {}),
       status: summarizeNotificationDeliveries(deliveries),
       createdAt: now,
       updatedAt: now,
@@ -965,8 +974,6 @@ export class NotificationManager<
       throw new NotificationTransportUnavailableError(
         `Required notification channel type "${unavailableRequiredType}" is unavailable.`,
       );
-    if (!recipients.length && input.idempotencyKey === undefined)
-      return { kind: kindId, skipped };
     return outcome(
       await this.sendExpanded({
         idempotencyKey,

@@ -54,6 +54,7 @@ export interface NotificationKindChannelPolicy {
 }
 
 export interface NotificationTemplateView {
+  readonly deliveryMode?: 'direct-only' | 'reliable';
   readonly id: string;
   /** Package that registered the template; a technical identifier. */
   readonly contributor: string;

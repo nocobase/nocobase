@@ -33,7 +33,7 @@ export const manageAccess =
 
 export { kindChannelQuery };
 
-/** Reusable kindParams for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. kindParams for this plugin's API routes. */
 export const kindParams: z.ZodObject<{ kindId: z.ZodString }> = z.object({
   kindId: z.string().min(1).max(200),
 });
@@ -115,7 +115,7 @@ export const retryInput: z.ZodObject<{ reason: z.ZodString }> = z.strictObject({
   }),
 });
 
-/** Reusable kindSchema for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. kindSchema for this plugin's API routes. */
 export const kindSchema: z.ZodIntersection<
   z.ZodObject<{ sentLast7Days: z.ZodNumber }>,
   typeof templateSchema
@@ -177,7 +177,7 @@ export { testResultSchema } from '../routes/settings-schemas.js';
 /** Reusable notificationTemplateDefaultText for this plugin's API routes. */
 export { notificationTemplateDefaultText } from '../templates.js';
 
-/** Reusable notificationTemplateRegistryToken for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. notificationTemplateRegistryToken for this plugin's API routes. */
 export { notificationTemplateRegistryToken } from '../templates.js';
 
 /** Reusable NotificationTemplateInvalidError for this plugin's API routes. */

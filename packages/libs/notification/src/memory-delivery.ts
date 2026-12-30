@@ -21,6 +21,37 @@ export class MemoryNotificationDeliveryStore implements NotificationDeliveryStor
     NotificationRetryAuditRecord[]
   >();
 
+  async pruneExpired({
+    before,
+    batchSize = 100,
+  }: {
+    before: string;
+    batchSize?: number;
+  }): Promise<import('./store.js').NotificationDeliveryPruneResult> {
+    let deletedDispatches = 0,
+      deletedDeliveries = 0;
+    const grouped = new Map<string, NotificationDeliveryRecord[]>();
+    for (const d of this.deliveries.values()) {
+      const rows = grouped.get(d.notificationId) ?? [];
+      rows.push(d);
+      grouped.set(d.notificationId, rows);
+    }
+    for (const log of this.logs.values()) {
+      if (log.createdAt >= before) continue;
+      const rows = grouped.get(log.id) ?? [];
+      if (rows.some((d) => d.status !== 'accepted' && d.status !== 'failed'))
+        continue;
+      for (const { id } of rows) {
+        this.attempts.delete(id);
+        this.retryAudits.delete(id);
+        this.deliveries.delete(id);
+        deletedDeliveries++;
+      }
+      this.logs.delete(log.id);
+      if (++deletedDispatches >= batchSize) break;
+    }
+    return { deletedDispatches, deletedDeliveries };
+  }
   async now(): Promise<string> {
     return new Date().toISOString();
   }

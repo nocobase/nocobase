@@ -173,6 +173,14 @@ export class SmsChannel implements ChannelInstance<
   }
 
   /** Each user's verified phone number, when the verification plugin provides the directory and `notification` is configured. */
+  resolveExternalRecipients(
+    phones: readonly string[],
+  ): readonly SmsRecipient[] {
+    return phones.map((phone) => {
+      if (!isE164(phone)) throw new Error('Invalid E.164 phone number.');
+      return { phone };
+    });
+  }
   async resolveUsers(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly SmsRecipient[]>> {
