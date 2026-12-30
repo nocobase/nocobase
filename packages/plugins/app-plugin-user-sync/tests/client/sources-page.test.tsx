@@ -361,6 +361,108 @@ describe('Source list', () => {
     expect(start).toHaveTextContent(reason);
   });
 
+  it.each([true, false])(
+    'opens the settings from the menu with a plain item, keeping the list as it is (can save: %s)',
+    async (storeWritable) => {
+      const { calls } = await open(`${LIST}?page=2&pageSize=10`, {
+        sources: [summary()],
+        meta: { storeWritable, total: 11, page: 2, pageSize: 10 },
+      });
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Actions for Staff' }),
+      );
+      const item = await screen.findByRole('menuitem', {
+        name: storeWritable ? 'Edit' : 'View',
+      });
+      // The style of a record's name underlines on hover and focus.
+      expect(item).not.toHaveAttribute('data-slot', 'record-link');
+      expect(item.className).not.toContain('underline');
+      expect(item).toHaveAttribute(
+        'href',
+        expect.stringContaining('/sources/s1?page=2&pageSize=10'),
+      );
+      await userEvent.click(item);
+      await openForm('Edit sync source');
+      expect(calls.some(({ path }) => path === 'userSync/sources/s1')).toBe(
+        true,
+      );
+    },
+  );
+
+  it('reads the list again silently, and says so when another part of it loads', async () => {
+    const page = (names: readonly string[], writing = false) => ({
+      data: names.map((name) => summary({ id: name, name })),
+      meta: {
+        total: names.length,
+        page: 1,
+        pageSize: 20,
+        writing: writing
+          ? {
+              runId: 'r1',
+              sourceId: 'Staff',
+              sourceName: 'Staff',
+              overdue: false,
+            }
+          : null,
+        storeWritable: true,
+        hasSourceTypes: true,
+      },
+    });
+    let answers = Promise.resolve(page(['Staff', 'Partners'], true));
+    const hold = () => {
+      const held = Promise.withResolvers<ReturnType<typeof page>>();
+      answers = held.promise;
+      return held.resolve;
+    };
+    const { calls } = await open(LIST, {
+      answer: ({ method, path }) =>
+        method === 'GET' && path === 'userSync/sources' ? answers : undefined,
+    });
+    const reads = () =>
+      calls.filter(
+        ({ method, path }) => method === 'GET' && path === 'userSync/sources',
+      ).length;
+    /** Longer than it takes until loading is shown. */
+    const slowly = () => new Promise((done) => setTimeout(done, 600));
+    await screen.findByText('Partners');
+
+    // By itself while a source is written.
+    let release = hold();
+    await waitFor(() => expect(reads()).toBe(2), { timeout: 5000 });
+    await slowly();
+    expect(screen.queryByRole('status')).toBeNull();
+    release(page(['Staff', 'Partners', 'Interns']));
+    await screen.findByText('Interns');
+
+    // After a source was deleted.
+    release = hold();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Actions for Partners' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(reads()).toBe(3));
+    await slowly();
+    expect(screen.queryByRole('status', { name: 'Refreshing' })).toBeNull();
+    expect(screen.getByText('Interns')).toBeInTheDocument();
+    release(page(['Staff', 'Interns']));
+    await waitFor(() => expect(screen.queryByText('Partners')).toBeNull());
+
+    // Another order is another question.
+    release = hold();
+    await userEvent.click(screen.getByRole('button', { name: /^Source/u }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Asc' }));
+    await screen.findByRole('status', { name: 'Loading' });
+    release(page(['Interns', 'Staff']));
+    await screen.findByText('Interns');
+  }, 15_000);
+
   it('offers no change while the application cannot save settings', async () => {
     await open(LIST, {
       sources: [summary()],

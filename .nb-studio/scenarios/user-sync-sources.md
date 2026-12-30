@@ -68,7 +68,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.list",
     "title": "An administrator sorts and pages through many sources",
-    "expected": "Sources are listed newest first until sorted by name or last sync. Those never synced come last when sorted by last sync. On a phone the list shows cards with the same details and actions.",
+    "expected": "Sources are listed newest first until sorted by name or last sync. Those never synced come last when sorted by last sync. While a source is written, the list updates by itself without a loading sign; another page or order shows one when it is slow. On a phone the list shows cards with the same details and actions.",
     "permission": true
   },
   {

@@ -1013,6 +1013,41 @@ describe('History', () => {
     ).toMatchObject({ result: 'partial,failed' });
   });
 
+  it('reads the list again silently, and says so when a filter loads', async () => {
+    let answers: Promise<unknown> | undefined;
+    const hold = () => {
+      const held = Promise.withResolvers<unknown>();
+      answers = held.promise;
+      return (actorName: string) =>
+        held.resolve({
+          data: [record({ id: 'r1', actorName })],
+          meta: { total: 1, page: 1, pageSize: 20 },
+        });
+    };
+    await open(`${BASE}/records`, {
+      runs: [record({ id: 'r1' })],
+      answer: ({ path }) => (path === 'userSync/runs' ? answers : undefined),
+    });
+    await screen.findByText('Root');
+    let release = hold();
+    await click('Refresh');
+    // Longer than it takes until loading is shown.
+    await new Promise((done) => setTimeout(done, 600));
+    expect(screen.queryByRole('status', { name: 'Refreshing' })).toBeNull();
+    expect(screen.getByText('Root')).toBeInTheDocument();
+    release('Ada');
+    await screen.findByText('Ada');
+
+    release = hold();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Result' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Failed' }),
+    );
+    await screen.findByRole('status', { name: 'Loading' });
+    release('Eve');
+    await screen.findByText('Eve');
+  });
+
   it('opens one with its departments and its users, where they can be searched', async () => {
     const { calls } = await open(`${BASE}/records/r1`, {
       run: () =>

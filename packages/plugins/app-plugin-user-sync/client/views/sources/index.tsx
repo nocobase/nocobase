@@ -19,7 +19,7 @@ import {
   readTableUrlState,
   useTableUrlState,
 } from '../../hooks/use-table-url-state.js';
-import { useLoad, useUserSyncApi } from '../../lib/api.js';
+import { showsLoading, useLoad, useUserSyncApi } from '../../lib/api.js';
 import { pluginDocsUrl } from '../../lib/docs.js';
 import { describeError } from '../../lib/errors.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
@@ -155,7 +155,7 @@ export function SourcesView(): ReactElement {
                 ? t('sources.total', { count: list.data.meta.total })
                 : undefined
             }
-            loading={list.loading}
+            loading={showsLoading(list)}
             loadingIdentity={queryKey}
             listState={resolveListState(
               {

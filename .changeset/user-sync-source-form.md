@@ -4,3 +4,5 @@
 ---
 
 Adding a sync source always shows the list of authenticators. Without an available one it says so and what to do, and one that another source uses is listed with the name of that source instead of being left out. The connection settings of an LDAP source are one per line, without gaps between them.
+
+Reading the lists of sources and of the history again, such as while a source is written, no longer shows a loading line above the table. Edit in the menu of a source is no longer underlined.

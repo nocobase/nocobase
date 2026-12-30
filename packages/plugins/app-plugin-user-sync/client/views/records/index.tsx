@@ -27,7 +27,7 @@ import {
   readTableUrlState,
   useTableUrlState,
 } from '../../hooks/use-table-url-state.js';
-import { useLoad, useUserSyncApi } from '../../lib/api.js';
+import { showsLoading, useLoad, useUserSyncApi } from '../../lib/api.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { ResultBadge } from '../runs/badges.js';
@@ -115,7 +115,7 @@ export function RecordsView(): ReactElement {
               ? t('item.total', { count: list.data.meta.total })
               : undefined
           }
-          loading={list.loading}
+          loading={showsLoading(list)}
           loadingIdentity={key}
           listState={resolveListState(
             {
