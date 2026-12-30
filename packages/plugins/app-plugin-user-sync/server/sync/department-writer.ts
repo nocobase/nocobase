@@ -24,6 +24,7 @@ import {
   insertAll,
   readItems,
   replaceAll,
+  type DepartmentItem,
   type ItemRow,
   type ReviewBase,
   type RunRow,
@@ -105,6 +106,7 @@ export async function writeDepartments(
         // Before the items and the links: ending an interrupted sync locks them in that order too.
         await requireWriting(transaction, run.id);
         await record(transaction, directory, run, applied!, change);
+        await recordPaths(transaction, run.sourceId, departments);
         await checkpoint('write:departmentsSaved');
         await requireWriting(transaction, run.id);
       },
@@ -246,6 +248,35 @@ async function recordDepartments(
     'userSyncDepartments',
     rows.map((row) => ({ id: randomUUID(), sourceId, ...row, lastSeenAt })),
   );
+}
+
+/**
+ * Keeps where the source has each department now. Also of those that stay as they are here: whatever is below a
+ * department that was renamed or moved in the source has another path there too.
+ */
+export async function recordPaths(
+  db: DatabaseConnection,
+  sourceId: string,
+  items: readonly DepartmentItem[],
+): Promise<void> {
+  const paths = new Map(
+    items.flatMap(({ externalId, data }) =>
+      data?.department ? [[externalId, data.department.path] as const] : [],
+    ),
+  );
+  const changed: { readonly id: string }[] = [];
+  for (const batch of batches([...paths.keys()]))
+    for (const row of await db.query
+      .selectFrom('userSyncDepartments')
+      .selectAll()
+      .where('sourceId', '=', sourceId)
+      .where('kind', '=', 'source')
+      .where('externalId', 'in', batch)
+      .execute<{ id: string; externalId: string; path: string | null }>()) {
+      const path = paths.get(row.externalId) ?? null;
+      if (row.path !== path) changed.push({ ...row, path });
+    }
+  await replaceAll(db, 'userSyncDepartments', changed);
 }
 
 /** Which memberships this source created, and which department it calls the primary one. */
