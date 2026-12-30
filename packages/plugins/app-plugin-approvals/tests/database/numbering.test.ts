@@ -93,25 +93,25 @@ describe('document numbers', () => {
       'CG-202701-0001',
     ]);
     await h.act(id, USERS.mgr, 'reject', { comment: 'No' });
-    // A rejected document keeps its number, and a new version goes on from it.
+    // A rejected document keeps its number, and a new version goes on from it, however it writes the month.
     await h.definitions.importPackage(
-      numbered('PO-{{YYYYMM}}-{{000}}', {
+      numbered('PO-{{YYYY-MM}}-{{000}}', {
         title: '{{documentNo}}: {{title}}',
       }),
       { activate: true },
     );
     const second = (await start()).documentId;
     expect(await h.document(second)).toMatchObject({
-      documentNo: 'PO-202701-002',
-      title: 'PO-202701-002: Laptops',
+      documentNo: 'PO-2027-01-002',
+      title: 'PO-2027-01-002: Laptops',
     });
     expect(await numberOf(id)).toBe('CG-202701-0001');
     expect(
       notices.findLast((notice) => notice.type === 'todo')?.document.documentNo,
-    ).toBe('PO-202701-002');
+    ).toBe('PO-2027-01-002');
 
     now = new Date('2027-01-31T16:00:00Z');
-    expect(await next()).toBe('PO-202702-001');
+    expect(await next()).toBe('PO-2027-02-001');
   });
 
   it('leaves approvals without numbering and their documents as they were', async () => {

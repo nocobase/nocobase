@@ -325,6 +325,8 @@ const adminIdID: LocaleResource<typeof admin> = {
       off: 'Belum diatur. Pengajuan menampilkan ID-nya.',
       sequence: 'Nomor urut',
       date: { YYYY: 'Tahun', YYYYMM: 'Tahun dan bulan', YYYYMMDD: 'Tanggal' },
+      dateHint:
+        'Tanggal dapat menggabungkan YYYY atau YY, MM, dan DD dalam urutan apa pun, misalnya {{date}}.',
       reset: {
         year: 'Nomor urut dimulai lagi dari 1 setiap tahun.',
         month: 'Nomor urut dimulai lagi dari 1 setiap bulan.',
@@ -473,10 +475,14 @@ const adminIdID: LocaleResource<typeof admin> = {
         sequenceMissing: 'Tambahkan nomor urut, misalnya {{sequence}}.',
         sequenceMultiple:
           'Karakter {{position}}: “{{token}}” adalah nomor urut kedua. Sisakan satu saja.',
-        dateMultiple:
-          'Karakter {{position}}: “{{token}}” adalah tanggal kedua. Sisakan paling banyak satu.',
+        yearMissing:
+          'Karakter {{position}}: “{{token}}” memerlukan tahun. Tambahkan YYYY atau YY.',
+        monthMissing:
+          'Karakter {{position}}: “{{token}}” berisi hari tanpa bulan. Tambahkan MM.',
+        yearMonthMissing:
+          'Karakter {{position}}: “{{token}}” berisi hari tanpa tahun dan bulan. Tambahkan YYYY atau YY, serta MM.',
         placeholder:
-          'Karakter {{position}}: “{{token}}” tidak didukung. Gunakan nomor urut seperti {{sequence}}, atau salah satu dari {{dates}}.',
+          'Karakter {{position}}: “{{token}}” tidak didukung. Gunakan nomor urut seperti {{sequence}}, atau tanggal yang terdiri dari YYYY, YY, MM, dan DD, misalnya {{date}}.',
         tooLong: 'Format dapat berisi paling banyak {{max}} karakter.',
       },
       summaryTooMany:

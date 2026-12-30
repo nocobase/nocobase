@@ -337,6 +337,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
       off: 'Não definido. As solicitações mostram o ID.',
       sequence: 'Número sequencial',
       date: { YYYY: 'Ano', YYYYMM: 'Ano e mês', YYYYMMDD: 'Data' },
+      dateHint:
+        'As datas podem combinar YYYY ou YY, MM e DD em qualquer ordem, como {{date}}.',
       reset: {
         year: 'O número sequencial volta a 1 a cada ano.',
         month: 'O número sequencial volta a 1 a cada mês.',
@@ -494,10 +496,14 @@ const adminPtBR: LocaleResource<typeof admin> = {
         sequenceMissing: 'Adicione um número sequencial, como {{sequence}}.',
         sequenceMultiple:
           'Caractere {{position}}: “{{token}}” é um segundo número sequencial. Mantenha apenas um.',
-        dateMultiple:
-          'Caractere {{position}}: “{{token}}” é uma segunda data. Mantenha no máximo uma.',
+        yearMissing:
+          'Caractere {{position}}: falta o ano em “{{token}}”. Adicione YYYY ou YY.',
+        monthMissing:
+          'Caractere {{position}}: “{{token}}” tem dia, mas falta o mês. Adicione MM.',
+        yearMonthMissing:
+          'Caractere {{position}}: “{{token}}” tem dia, mas faltam o ano e o mês. Adicione YYYY ou YY, e MM.',
         placeholder:
-          'Caractere {{position}}: “{{token}}” não é compatível. Use um número sequencial como {{sequence}} ou uma das opções {{dates}}.',
+          'Caractere {{position}}: “{{token}}” não é compatível. Use um número sequencial como {{sequence}} ou uma data formada por YYYY, YY, MM e DD, como {{date}}.',
         tooLong: 'O formato pode ter no máximo {{max}} caracteres.',
       },
       summaryTooMany:

@@ -38,14 +38,23 @@ For `title`, `localizedTitles` and `refKey`, each `{{field}}` must be visible at
 
 `numbering` gives each document a number on its first submission. Without it, pages show the document's ID. The format is fixed text with these placeholders, 64 characters at most:
 
-| Placeholder                                | Value                                                                                                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{{0000}}`                                 | The sequence, required exactly once. The zeros set its width. It starts at 1 and grows past the width without being cut.                    |
-| `{{YYYY}}`, `{{YYYYMM}}` or `{{YYYYMMDD}}` | The date of the submission, at most one. It also restarts the sequence each year, month or day. Without a date the sequence never restarts. |
+| Placeholder   | Value                                                                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{{0000}}`    | The sequence, required exactly once. The zeros set its width. It starts at 1 and grows past the width without being cut.                                              |
+| `{{YYYY-MM}}` | The date of the submission, made of the year `YYYY` or `YY`, the month `MM` and the day `DD` in any order, with any separators other than letters `A`-`Z` and digits. |
 
-`"CG-{{YYYYMM}}-{{0000}}"` gives `CG-202612-0001` and restarts each month. `approvals check` reports any other placeholder, a missing or second sequence and a second date as `NUMBERING_INVALID`, with the position in the format.
+A date can also be split over several placeholders. The smallest unit in the whole format restarts the sequence: each day with `DD`, each month with `MM`, each year with only a year, and never without a date. A month needs a year, and a day needs both, or different periods would give the same numbers.
 
-- Each approval counts on its own, and versions of one approval share the sequence of a period. Changing the format leaves existing numbers alone.
+| Format                        | First number      | Restarts   |
+| ----------------------------- | ----------------- | ---------- |
+| `CG-{{YYYYMM}}-{{0000}}`      | `CG-202612-0001`  | Each month |
+| `CG-{{YYYY-MM}}-{{0000}}`     | `CG-2026-12-0001` | Each month |
+| `CG/{{YYYY}}/{{MM}}/{{0000}}` | `CG/2026/12/0001` | Each month |
+| `BX{{YYMMDD}}{{000}}`         | `BX261230001`     | Each day   |
+
+`approvals check` reports any other placeholder, a missing or second sequence, and a date without its year or month as `NUMBERING_INVALID`, with the position in the format.
+
+- Each approval counts on its own, and versions of one approval share the sequence of a period. Changing the format leaves existing numbers alone, and a format that restarts as often goes on from the last sequence: `{{YYYYMM}}` and `{{YYYY-MM}}` share a month's.
 - A draft has no number. A document keeps its number when it is returned, resubmitted, rejected or terminated, and no other document gets it. Numbers can have gaps, so do not use them as voucher numbers.
 - Documents submitted before `numbering` was set, or on a version without it, never get one.
 - Dates use the time zone in `approvals.timeZone` of the application's `config.yml` for every approval, and the server's by default.

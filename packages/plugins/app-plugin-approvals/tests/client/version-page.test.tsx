@@ -1435,6 +1435,65 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
+  it('inserts dates into a number format without touching the ones in it, and says what a date lacks', async () => {
+    const saved: unknown[] = [];
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <ApprovalDisplay
+        info={{ name: 'Trip' }}
+        flow={undefined}
+        permissions={undefined}
+        fields={[]}
+        languages={[]}
+        text={(value) => value ?? ''}
+        timeZone='UTC'
+        canDesign
+        writeInfo={(info) => saved.push(info.numbering)}
+      />,
+    );
+    const format = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: 'Document number',
+    });
+    const user = userEvent.setup();
+    const type = (value: string) =>
+      fireEvent.change(format, { target: { value } });
+    const select = (offset: number, to = offset) =>
+      user.pointer([
+        { keys: '[MouseLeft>]', target: format, offset },
+        { target: format, offset: to },
+        { keys: '[/MouseLeft]', target: format, offset: to },
+      ]);
+    const insert = (name: string) =>
+      user.click(screen.getByRole('button', { name }));
+
+    type('BT-{{YYYY-MM}}-');
+    // The cursor is inside the date someone typed: the sequence goes after it.
+    await select(8);
+    await insert('Sequence');
+    expect(format).toHaveValue('BT-{{YYYY-MM}}{{0000}}-');
+    expect(screen.getByText(/^BT-\d{4}-\d{2}0001-$/)).toBeVisible();
+    expect(
+      screen.getByText(/^The sequence restarts at 1 each month\./),
+    ).toBeVisible();
+    // Selected text stays too, and the smallest unit now decides.
+    await select(0, format.value.length);
+    await insert('Date');
+    expect(format).toHaveValue('BT-{{YYYY-MM}}{{0000}}-{{YYYYMMDD}}');
+    expect(
+      screen.getByText(/^The sequence restarts at 1 each day\./),
+    ).toBeVisible();
+
+    type('BT/{{DD}}/{{0000}}');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Character 4: “{{DD}}” has a day without a year and a month. Add YYYY or YY, and MM.',
+    );
+    type('BT/{{YY}}/{{MM}}/{{0000}}');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(format);
+    expect(saved).toEqual(['BT/{{YY}}/{{MM}}/{{0000}}']);
+  });
+
   it('names the kinds of the summary fields as the form fields do, whatever column stores them', async () => {
     const kinds = {
       headcount: ['Integer', { type: 'smallInt' }],

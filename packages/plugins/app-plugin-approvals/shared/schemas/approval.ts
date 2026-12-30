@@ -46,7 +46,7 @@ export const approvalSchema: JsonSchema = {
       minLength: 1,
       // Its syntax and length are checked with the rest of the template (`parseNumbering`), which says where it is wrong.
       description:
-        'Document number template, e.g. CG-{{YYYYMM}}-{{0000}}: fixed text, exactly one {{0000}} sequence whose zeros give its width, and at most one of {{YYYY}}, {{YYYYMM}} and {{YYYYMMDD}}, which also restarts the sequence each year, month or day. At most 64 characters. Without it documents have no number.',
+        'Document number template, e.g. CG-{{YYYYMM}}-{{0000}}: fixed text, exactly one {{0000}} sequence whose zeros give its width, and any dates made of YYYY or YY, MM and DD in any order with separators, e.g. {{YYYY-MM}} or {{YYYY}}/{{MM}}. The smallest unit restarts the sequence each year, month or day; a month needs a year, and a day needs both. At most 64 characters. Without it documents have no number.',
     },
     localizedTitles: {
       type: 'object',

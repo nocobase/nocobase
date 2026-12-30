@@ -323,6 +323,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
       off: '설정되지 않았습니다. 문서 ID를 표시합니다.',
       sequence: '일련번호',
       date: { YYYY: '연도', YYYYMM: '연월', YYYYMMDD: '연월일' },
+      dateHint:
+        '날짜는 YYYY 또는 YY, MM, DD를 자유롭게 조합할 수 있습니다(예: {{date}}).',
       reset: {
         year: '일련번호는 매년 1부터 다시 시작합니다.',
         month: '일련번호는 매월 1부터 다시 시작합니다.',
@@ -467,10 +469,14 @@ const adminKoKR: LocaleResource<typeof admin> = {
         sequenceMissing: '{{sequence}}와 같은 일련번호를 추가하세요.',
         sequenceMultiple:
           '{{position}}번째 문자: “{{token}}”은(는) 두 번째 일련번호입니다. 하나만 남기세요.',
-        dateMultiple:
-          '{{position}}번째 문자: “{{token}}”은(는) 두 번째 날짜입니다. 날짜는 하나만 사용할 수 있습니다.',
+        yearMissing:
+          '{{position}}번째 문자: “{{token}}”에 연도가 필요합니다. YYYY 또는 YY를 추가하세요.',
+        monthMissing:
+          '{{position}}번째 문자: “{{token}}”에 일은 있지만 월이 없습니다. MM을 추가하세요.',
+        yearMonthMissing:
+          '{{position}}번째 문자: “{{token}}”에 일은 있지만 연도와 월이 없습니다. YYYY(또는 YY)와 MM을 추가하세요.',
         placeholder:
-          '{{position}}번째 문자: “{{token}}”은(는) 지원되지 않습니다. {{sequence}}와 같은 일련번호 또는 {{dates}} 중 하나를 사용하세요.',
+          '{{position}}번째 문자: “{{token}}”은(는) 지원되지 않습니다. {{sequence}}와 같은 일련번호 또는 YYYY, YY, MM, DD로 이루어진 날짜(예: {{date}})를 사용하세요.',
         tooLong: '형식은 {{max}}자까지 입력할 수 있습니다.',
       },
       summaryTooMany:
