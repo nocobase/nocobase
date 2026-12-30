@@ -1,3 +1,4 @@
+import { hookRestriction } from '../code/hook-data.js';
 import {
   filterConditions,
   filterOperands,
@@ -265,6 +266,7 @@ export function checkFieldModel(
   value: unknown,
   problem: (path: string, message: string) => void,
   permissions?: FieldPermissions,
+  hookReserved?: ReadonlySet<string>,
 ): readonly DocumentField[] | undefined {
   const result = fieldModelSchema.safeParse(value);
   if (!result.success) {
@@ -435,6 +437,11 @@ export function checkFieldModel(
         )
       )
         add('filter', 'Use id, username or name to filter people.');
+      if (business && field.target) {
+        const target = relationTarget(field.target);
+        const reason = target && hookRestriction(target, hookReserved);
+        if (reason) add('target', reason);
+      }
       if (business && !field.targetKey)
         add('targetKey', 'A business relation requires one target key.');
       if (
@@ -568,6 +575,7 @@ export function checkFieldModel(
 export async function checkRelationTargets(
   model: ApprovalModel,
   db: DatabaseConnection,
+  reserved?: ReadonlySet<string>,
 ): Promise<ApprovalProblem[]> {
   const problems: ApprovalProblem[] = [];
   const definitions = new Map<
@@ -610,7 +618,8 @@ export async function checkRelationTargets(
       if (field.fields) await visit(field.fields, base + '/fields');
       if (!field.target || ['users', 'files'].includes(field.target)) continue;
       const name = relationTarget(field.target);
-      if (!name) continue; // The format check already reports the connection.
+      // checkFieldModel already reports unsupported connections and reserved targets.
+      if (!name || hookRestriction(name, reserved)) continue;
       const definition = await get(name);
       if (!definition) {
         add(base + '/target', `Collection "${name}" is unavailable on main.`);
@@ -645,40 +654,37 @@ export async function checkRelationTargets(
             `${base}/snapshot/${columnIndex}/type`,
             `Snapshot column "${snapshot.name}" has storage type "${actual}".`,
           );
-        else if (snapshot.snapshot) {
+        else if (snapshot.snapshot || snapshot.target === 'files') {
           const relation = columns.get(snapshot.name);
           const target =
             relation &&
             'target' in relation &&
             typeof relation.target === 'string' &&
             relationTarget(relation.target);
-          const related = target ? await get(target) : undefined;
-          for (const [i, child] of snapshot.snapshot.entries()) {
-            const type = related?.fields?.find(
-              (field) => field.name === child.name,
-            )?.type;
-            if (
-              type !== child.type &&
-              !(type === 'increments' && child.type === 'integer')
-            )
-              add(
-                base + '/snapshot/' + columnIndex + '/snapshot/' + i,
-                'Invalid related snapshot column.',
-              );
+          const reason = target && hookRestriction(target, reserved);
+          if (reason) {
+            add(`${base}/snapshot/${columnIndex}/name`, reason);
+            continue;
           }
-        } else if (snapshot.target === 'files') {
-          const relation = columns.get(snapshot.name);
-          const target =
-            relation &&
-            'target' in relation &&
-            typeof relation.target === 'string'
-              ? relationTarget(relation.target)
-              : undefined;
-          const file = target && (await db.collections.get(target));
-          if (
-            !file ||
+          const related = target ? await get(target) : undefined;
+          if (snapshot.snapshot) {
+            for (const [i, child] of snapshot.snapshot.entries()) {
+              const type = related?.fields?.find(
+                (field) => field.name === child.name,
+              )?.type;
+              if (
+                type !== child.type &&
+                !(type === 'increments' && child.type === 'integer')
+              )
+                add(
+                  base + '/snapshot/' + columnIndex + '/snapshot/' + i,
+                  'Invalid related snapshot column.',
+                );
+            }
+          } else if (
+            !related ||
             !FILE_COLUMNS.every((name) =>
-              file.fields?.some((field) => field.name === name),
+              related.fields?.some((field) => field.name === name),
             )
           )
             add(
