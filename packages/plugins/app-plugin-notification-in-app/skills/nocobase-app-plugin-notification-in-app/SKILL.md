@@ -55,7 +55,7 @@ Rules:
 
 1. Read [Inbox Integration Contract](references/inbox-integration.md) for package requirements, public surfaces, and runtime semantics.
 2. Inspect the target application's Server plugin list, Client composition, authentication setup, `api.baseURL`, `api.realtimeURL`, and installed package versions.
-3. Register `@nocobase/app-plugin-notification` before `@nocobase/app-plugin-notification-in-app/server` when the application needs the `in-app` Channel contribution.
+3. Register `@nocobase/app-plugin-notification` before `@nocobase/app-plugin-notification-in-app/server` to provide the notification service. The inbox registers its channel through `notificationServiceToken` from `@nocobase/notification`. Use `@nocobase/notification/shared` for shared types such as `NotificationTarget`.
 4. Register `@nocobase/app-plugin-notification-in-app/client` in the Client composition root. Set `inboxRoute: false` to omit the inbox page; see `references/inbox-integration.md` for the options, the two extension lists and the overrides.
 5. In React components and custom Hooks, use `useApiClient()` from `@nocobase/app-client` for inbox reads and mutations, and `useService(realtimeClientToken)` for subscriptions. Outside React, resolve the corresponding tokens from the application's services or receive the clients explicitly. Do not reconstruct `/api` from the browser location or Portal base.
 6. Keep HTTP state authoritative. On a validated `inbox.changed` event carrying `unreadCount`, set the unread count from it and refetch only the lists; on any other event or on realtime reconnection, trigger a bounded HTTP refetch of every inbox query. Window focus refetches nothing while realtime works.

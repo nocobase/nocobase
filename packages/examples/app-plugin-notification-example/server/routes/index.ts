@@ -5,7 +5,7 @@ import {
 import {
   notificationServiceToken,
   type NotificationService as NotificationServiceContract,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -65,7 +65,7 @@ interface UserRow {
   readonly email: string;
 }
 
-type NotificationService = Pick<NotificationServiceContract, 'notify'>;
+type NotificationService = Pick<NotificationServiceContract, 'send'>;
 
 type NotificationExampleApplication = AppPluginApplication;
 type NotificationExampleEnv = AuthEnv;
@@ -493,9 +493,10 @@ async function sendTaskNotification(
   recipientId: string,
   event: 'assigned' | 'updated',
 ): Promise<void> {
-  // The kind decides the channels; each person's settings and devices decide who gets push or email.
-  await notifications.notify(`notification-example.task-${event}`, {
-    to: [recipientId],
+  // The template decides the channels; each person's settings and devices decide who gets push or email.
+  await notifications.send({
+    template: `notification-example.task-${event}`,
+    to: { users: [recipientId] },
     data: {
       title: task.title,
       description: task.description,

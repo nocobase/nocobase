@@ -1,7 +1,7 @@
 import type {
   ChannelErrorGuidance,
   ChannelErrorInput,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import {
   errorGuidance,

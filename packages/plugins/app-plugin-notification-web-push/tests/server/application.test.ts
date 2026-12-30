@@ -6,6 +6,7 @@ import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
 import { webPushServiceToken } from '../../server/tokens.js';
 import { appPath, type AfterSubscribe } from '../../server/service.js';
+import { notificationServiceToken as coreService } from '@nocobase/notification';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { Hono } from 'hono';
 import deviceRoutes from '../../server/routes/index.js';
@@ -736,13 +737,37 @@ test('subscribes, manages and submits an encrypted test push in a standalone app
   });
   expect(saved.id).toBe(device.id);
   expect(subscribed).toHaveBeenCalledTimes(2);
+  const legacy = app.container.resolve(notificationServiceToken);
+  const forwarded = vi.spyOn(app.container.resolve(coreService), 'sendDirect');
+  const message = {
+    to: [{ id: device.id, userId: ownerId }],
+    title: 'Legacy notification',
+    body: 'Test',
+    url: '/main/',
+    dedupeKey: 'legacy-test',
+    requireDelivery: true,
+  };
+  try {
+    const before = transport.requests.length;
+    expect(
+      await legacy.sendTransient({ channel: 'webPush', message }),
+    ).toMatchObject([{ status: 'accepted' }]);
+    expect(forwarded).toHaveBeenCalledWith({
+      to: { channel: 'webPush' },
+      message,
+    });
+    expect(transport.requests.slice(before)).toEqual([endpoint]);
+  } finally {
+    forwarded.mockRestore();
+  }
   const post = () =>
     browser.fetch(`/webPush/subscriptions/${device.id}/test`, {
       method: 'POST',
       headers: { origin: 'http://localhost' },
     });
+  const beforeTest = transport.requests.length;
   expect((await post()).status).toBe(202);
-  expect(transport.requests).toContain(endpoint);
+  expect(transport.requests.slice(beforeTest)).toEqual([endpoint]);
   expect((await post()).status).toBe(429);
   expect(
     (
@@ -829,10 +854,10 @@ for (const change of ['paused', 'removed'] as const) {
     expect(saved.status).toBe(200);
     const { id } = (await saved.json()).data;
     const path = `/webPush/subscriptions/${id}`;
-    const notifications = app.container.resolve(notificationServiceToken);
-    const sendTransient = notifications.sendTransient.bind(notifications);
+    const notifications = app.container.resolve(coreService);
+    const sendDirect = notifications.sendDirect.bind(notifications);
     const intercept = vi
-      .spyOn(notifications, 'sendTransient')
+      .spyOn(notifications, 'sendDirect')
       .mockImplementationOnce(async (message) => {
         const response =
           change === 'paused'
@@ -843,7 +868,7 @@ for (const change of ['paused', 'removed'] as const) {
               })
             : await browser.fetch(path, { method: 'DELETE', headers });
         expect(response.status).toBe(change === 'paused' ? 200 : 204);
-        return sendTransient(message);
+        return sendDirect(message);
       });
     try {
       const tested = await browser.fetch(`${path}/test`, {

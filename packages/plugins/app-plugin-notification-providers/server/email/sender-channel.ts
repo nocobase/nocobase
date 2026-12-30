@@ -12,12 +12,12 @@ import type {
   ChannelSendInput,
   ProviderSendResult,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
 import {
   resolveNotificationTargetUrl,
   notificationPublicOrigin,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import {
   emailMailbox,
   prepareEmailMessage,

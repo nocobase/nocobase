@@ -1,4 +1,4 @@
-import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import type { NotificationSettingField } from '@nocobase/notification';
 import { EMAIL_CHANNEL_FIELDS } from '../fields.js';
 import {
   validateEmailChannelReference,
@@ -6,12 +6,12 @@ import {
 } from './reference-config.js';
 export type { EmailChannelReferenceConfig } from './reference-config.js';
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
-import type { ChannelContext } from '@nocobase/app-plugin-notification';
+import type { ChannelContext } from '@nocobase/notification';
 import type {
   ChannelConfigSummaryItem,
   ChannelSettingsEntry,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { notificationProviderText } from '../i18n.js';
 import { PROVIDERS_CONTRIBUTOR, settingItem } from '../summary.js';
 import { MailSenderChannel, RESEND_CAPABILITIES } from './sender-channel.js';

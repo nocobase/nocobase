@@ -19,9 +19,10 @@ import {
 } from '@nocobase/app-plugin-authentication';
 import {
   NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
+  type NotificationService,
   notificationServiceToken,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
+import { MemoryNotificationTemplateStore } from '@nocobase/notification/testing';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findUndeclaredApiRoutes,
@@ -100,8 +101,11 @@ describeMigration('202609220001_create_notification_example_tasks', {
 
 it('includes the task link only in email when a public URL is available', async () => {
   const container = new ServiceContainer();
-  const registry = new NotificationTemplateRegistry();
-  container.instance(notificationTemplateRegistryToken, registry);
+  const store = new MemoryNotificationTemplateStore();
+  const registry = new NotificationTemplateRegistry({}, () => store);
+  container.instance(notificationServiceToken, {
+    templates: registry,
+  } as NotificationService);
   const provider = new TaskTemplateProvider({
     container,
   } as AppPluginApplication);
@@ -111,6 +115,7 @@ it('includes the task link only in email when a public URL is available', async 
   const data = { title: 'Budget', description: 'Check totals', status: 'open' };
   const summary = 'Task: Budget\nDescription: Check totals\nStatus: open';
   for (const event of ['assigned', 'updated']) {
+    expect(registry.editable(`notification-example.task-${event}`)).toBe(true);
     const kind = registry.kind(`notification-example.task-${event}`)!;
     for (const channelType of ['in-app', 'web-push', 'email']) {
       const { body } = await kind.render('en-US', data, {
@@ -126,12 +131,25 @@ it('includes the task link only in email when a public URL is available', async 
     expect(
       (await kind.render('en-US', data, { channelType: 'email' })).body,
     ).toBe(summary);
+    await registry.save({
+      template: `notification-example.task-${event}`,
+      locale: 'en-US',
+      expectedRevision: 0,
+      title: 'Updated: {{title}}',
+      body: 'Details: {{description}}',
+    });
+    expect(
+      await kind.render('en-US', data, { channelType: 'email', targetUrl }),
+    ).toEqual({
+      title: 'Updated: Budget',
+      body: `Details: Check totals\nOpen task: ${targetUrl}`,
+    });
   }
 });
 
 it('sends task summaries to the related people', async () => {
   const database = await createFixture();
-  const sent = vi.fn(async (_kind: string, _input: unknown) => undefined);
+  const sent = vi.fn(async (_input: unknown) => undefined);
   const router = await createRouter(database, sent);
 
   const createdResponse = await request(router, 'POST', 'u1', '/tasks', {
@@ -153,9 +171,9 @@ it('sends task summaries to the related people', async () => {
   for (const time of [created.data.createdAt, created.data.updatedAt])
     expect(time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
   expect(sent).toHaveBeenCalledWith(
-    'notification-example.task-assigned',
     expect.objectContaining({
-      to: ['u2'],
+      template: 'notification-example.task-assigned',
+      to: { users: ['u2'] },
       data: expect.objectContaining({ title: 'Review the release notes' }),
       target: {
         type: 'route',
@@ -178,9 +196,9 @@ it('sends task summaries to the related people', async () => {
   );
   expect(updatedResponse.status).toBe(200);
   expect(sent).toHaveBeenLastCalledWith(
-    'notification-example.task-updated',
     expect.objectContaining({
-      to: ['u1'],
+      template: 'notification-example.task-updated',
+      to: { users: ['u1'] },
       data: expect.objectContaining({
         title: 'Review and publish the release notes',
       }),
@@ -256,8 +274,8 @@ it('sends task summaries to the related people', async () => {
   );
   expect(reassignedResponse.status).toBe(200);
   const reassignmentRecipients = sent.mock.calls.slice(-2).map((call) => {
-    const input = call[1] as { to: string[] };
-    return input.to[0];
+    const input = call[0] as { to: { users: string[] } };
+    return input.to.users[0];
   });
   expect(reassignmentRecipients).toEqual(expect.arrayContaining(['u2', 'u3']));
 });
@@ -463,14 +481,14 @@ async function createFixture(): Promise<DatabaseManager> {
 
 async function createRouter(
   database: DatabaseManager,
-  notify: (kind: string, input: unknown) => Promise<unknown>,
+  send: (input: unknown) => Promise<unknown>,
   publishFor = vi.fn(async (_id: string, _payload: unknown) => ({
     eventId: 'test',
   })),
 ): Promise<Hono> {
   const container = new ServiceContainer();
   container.instance(databaseManagerToken, database);
-  container.instance(notificationServiceToken, { notify } as never);
+  container.instance(notificationServiceToken, { send } as never);
   container.instance(taskInvalidationToken, {
     publishFor,
     close() {},
