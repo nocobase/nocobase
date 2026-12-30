@@ -324,7 +324,11 @@ export function useInboxPage({
     (selectedParam && kept?.item.id === selectedParam ? kept : null) ??
     visible[0] ??
     null;
-  if (selected !== kept) setKept(selected);
+  if (
+    (selected?.item.id ?? null) !== (kept?.item.id ?? null) ||
+    selected?.item.readAt !== kept?.item.readAt
+  )
+    setKept(selected);
 
   // An address may name an item Unread no longer lists, such as after reloading the detail of a read one. Showing the
   // list instead leaves no other item, or an empty detail without a way back, in its place on a narrow screen.
