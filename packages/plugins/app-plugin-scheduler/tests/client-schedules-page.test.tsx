@@ -389,6 +389,93 @@ describe('Schedules page', () => {
     );
   });
 
+  /** The Configuration tab over a server whose retention another manager can change. */
+  async function renderRetention() {
+    const server = { revision: 'r1', days: 90, max: 1000 };
+    const stored = (value: number) => ({
+      value,
+      source: 'store' as const,
+      editable: true,
+      stored: true,
+    });
+    const current = (): SchedulerSettingsView => ({
+      ...settings,
+      revision: server.revision,
+      retentionDays: stored(server.days),
+      maxOccurrencesPerSchedule: stored(server.max),
+    });
+    const page = await renderPage('/?tab=config', true, (call) => {
+      if (call.path === 'scheduler/schedules') {
+        const { jobs, ...rest } = meta(true);
+        return {
+          data: [readOnly, open, system],
+          meta: { ...rest, jobs: { ...jobs, settings: current() } },
+        };
+      }
+      if (call.method !== 'PATCH') return undefined;
+      const body = call.json as { revision: string; retentionDays?: number };
+      if (body.revision !== server.revision)
+        return Response.json(
+          {
+            error: {
+              code: 409,
+              status: 'ABORTED',
+              reason: 'CONFIG_REVISION_CONFLICT',
+              message: 'Changed meanwhile',
+            },
+          },
+          { status: 409 },
+        );
+      server.days = body.retentionDays ?? server.days;
+      return { data: { settings: current(), takesEffect: 'now' } };
+    });
+    const [days, max] = await waitFor(() => {
+      const inputs = document.querySelectorAll<HTMLInputElement>(
+        'input[type="number"]',
+      );
+      return inputs.length === 2 ? [...inputs] : undefined;
+    });
+    const patches = () =>
+      page.calls.mock.calls
+        .filter(([call]) => call.method === 'PATCH')
+        .map(([call]) => call.json);
+    return { ...page, server, days, max, patches };
+  }
+
+  it('shows the latest retention after a refresh while nothing was edited', async () => {
+    const { server, days, max } = await renderRetention();
+    Object.assign(server, { revision: 'r2', days: 30, max: 500 });
+    await click(await waitFor(() => control('Refresh')));
+    await waitFor(() => days.value === '30' || undefined);
+    expect(max.value).toBe('500');
+    expect(control('Save')).toHaveProperty('disabled', true);
+  });
+
+  it('replaces an edit with the value another manager saved first, and overwrites it only once edited again', async () => {
+    const { server, days, max, patches } = await renderRetention();
+    await click(await waitFor(() => control('180 days')));
+    Object.assign(server, { revision: 'r2', days: 30, max: 500 });
+    await click(await waitFor(() => control('Save')));
+    await waitFor(() => days.value === '30' || undefined);
+    expect(max.value).toBe('500');
+    expect(control('Save')).toHaveProperty('disabled', true);
+    expect(patches()).toEqual([{ revision: 'r1', retentionDays: 180 }]);
+    await click(await waitFor(() => control('365 days')));
+    await click(await waitFor(() => control('Save')));
+    await waitFor(() => patches().length === 2 || undefined);
+    expect(patches()[1]).toEqual({ revision: 'r2', retentionDays: 365 });
+  });
+
+  it('keeps an edit when only something else was saved meanwhile', async () => {
+    const { server, days, max } = await renderRetention();
+    await click(await waitFor(() => control('180 days')));
+    Object.assign(server, { revision: 'r2', max: 500 });
+    await click(await waitFor(() => control('Refresh')));
+    await waitFor(() => max.value === '500' || undefined);
+    expect(days.value).toBe('180');
+    expect(control('Save')).toHaveProperty('disabled', false);
+  });
+
   it('says a shared backend is unreachable instead of ready when its queues do not answer', async () => {
     await renderPage('/?tab=config', true, (call) =>
       call.path === 'scheduler/schedules'

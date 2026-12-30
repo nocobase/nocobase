@@ -574,8 +574,9 @@ describe('Departments & members', () => {
 
   it('keeps Delete department open while it runs', async () => {
     let finish!: () => void;
-    await renderDepartmentPage(
-      `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+    const path = `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`;
+    const { history } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-hr`,
       {
         answer: (call) =>
           call.path.endsWith('/remove')
@@ -585,6 +586,7 @@ describe('Departments & members', () => {
             : undefined,
       },
     );
+    await history.open(path);
     const drawer = await drawerWith('Devon McDonald');
     await leaveAll(drawer);
     const remove = within(drawer).getByRole('button', { name: 'Delete' });
@@ -598,6 +600,9 @@ describe('Departments & members', () => {
     await userEvent.click(
       within(drawer).getByRole('button', { name: 'Close' }),
     );
+    await history.back();
+    await history.restored();
+    expect(history.path()).toBe(path);
     finish();
     await waitFor(() => expect(remove).toBeEnabled());
     expect(drawer).toBeInTheDocument();
@@ -1473,6 +1478,40 @@ describe('Departments & members', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         cleanup();
       }
+    });
+
+    it('keeps the panel open while a form inside is saving', async () => {
+      await renderDepartmentPage(`${MEMBERS}/actions/import`, {
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            render: () => null,
+            Title: () => 'Import people',
+            Panel: () => <form aria-label='Import form' />,
+          },
+        ],
+      });
+      const drawer = await screen.findByRole('dialog', {
+        name: 'Import people',
+      });
+      const close = () => within(drawer).getByRole('button', { name: 'Close' });
+      // What a `FeedbackForm` announces around its save.
+      const announce = (phase: 'start' | 'end') =>
+        fireEvent(
+          within(drawer).getByRole('form', { name: 'Import form' }),
+          new CustomEvent('nocobase:form-submit', {
+            bubbles: true,
+            detail: { phase },
+          }),
+        );
+      announce('start');
+      await userEvent.click(close());
+      await userEvent.keyboard('{Escape}');
+      expect(drawer).toBeInTheDocument();
+      announce('end');
+      await userEvent.click(close());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
     it('returns focus to the entry after a mouse closes the panel, without hovering what the panel uncovered', async () => {
