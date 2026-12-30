@@ -55,6 +55,12 @@ function: User sync sources
     "expected": "Creating accounts for new users is turned on and cannot be turned off until one of the two is on again."
   },
   {
+    "key": "user-sync-sources.departments-only",
+    "title": "An administrator adds a source that only syncs departments",
+    "expected": "With Sync users off and Sync departments on, Save and start sync saves the source and opens its sync, which reads and reviews departments only. With both off, Save and start sync is unavailable and Save only says to turn on at least one of them.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.problems",
     "title": "Something a source depends on is gone",
     "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and the menu says why. The warning is gone once it is back. An authenticator that is only turned off is no problem."

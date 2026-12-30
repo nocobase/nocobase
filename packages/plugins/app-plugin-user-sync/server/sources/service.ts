@@ -444,6 +444,8 @@ export function createSourceService(
     const { users, departments } = input;
     if (!users.enabled && !departments.enabled)
       throw invalidSetting(text, 'users.enabled', 'errors.nothingToSync');
+    // What is off is only kept, and the form does not show it.
+    if (!users.enabled) return;
     if (!users.linkByUsername && !users.linkByEmail && !users.createAccounts)
       throw invalidSetting(
         text,
