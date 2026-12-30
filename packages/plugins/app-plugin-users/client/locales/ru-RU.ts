@@ -275,7 +275,6 @@ const ruRU: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Пользователи',
-      category: 'Учётные записи',
       name: 'Приглашение пользователя',
       trigger:
         'Когда администратор приглашает пользователя или повторяет приглашение и выбрана отправка по электронной почте.',

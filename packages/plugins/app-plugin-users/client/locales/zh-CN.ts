@@ -244,7 +244,6 @@ const zhCN: UsersResource = {
   notificationTemplates: {
     invitation: {
       contributor: '用户',
-      category: '账号',
       name: '用户邀请',
       trigger: '管理员邀请成员或重新发送邀请，并选择通过邮件发送时。',
       recipients: '被邀请的人，发送到为其填写的邮箱地址。',

@@ -279,7 +279,6 @@ const deDE: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Benutzer',
-      category: 'Konten',
       name: 'Benutzereinladung',
       trigger:
         'Ein Administrator lädt jemanden ein oder sendet eine Einladung erneut, wobei E-Mail ausgewählt ist.',

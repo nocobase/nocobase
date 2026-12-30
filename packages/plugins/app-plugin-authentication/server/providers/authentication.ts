@@ -1,3 +1,6 @@
+import { notificationServiceToken } from '@nocobase/notification';
+import { registerAccountTemplates } from '../account-email.js';
+import { matchingEmailChannel } from '../template-mail.js';
 import { settleShutdown } from '../shutdown.js';
 import { actionAccess } from '@nocobase/authorization/core/access';
 import {
@@ -455,12 +458,42 @@ export class AuthenticationProvider<
     }
   }
 
+  private releaseAccountTemplates?: () => void;
+  private notificationChannel(): string | undefined {
+    const { passwordReset, email, legacyChannels } = this.senderSources();
+    if (passwordReset?.emailChannel !== undefined)
+      return passwordReset.emailChannel;
+    if (!passwordReset?.mailer && email) return;
+    const fallback = this.mailerFactory().defaultMailer;
+    const selected = passwordReset?.mailer ?? fallback;
+    return selected
+      ? matchingEmailChannel(legacyChannels, selected, fallback)
+      : 'system-email';
+  }
+
   /**
    * Lets a signed-in session read the API documentation, and adds the session cookie's security scheme and Better
    * Auth's endpoints to it. All are resolved lazily, on the first request for the document, so starting the application
    * does not build Better Auth's schema.
    */
   public override async boot(): Promise<void> {
+    if (this.app.container.has(notificationServiceToken)) {
+      this.releaseAccountTemplates ??= await registerAccountTemplates(
+        this.app.container.resolve(notificationServiceToken),
+        () => {
+          const sender = this.describeSender();
+          const name =
+            this.notificationChannel() ?? sender.mailer ?? 'auth.email';
+          const configured = sender.kind !== 'none';
+          return {
+            type: 'email',
+            name,
+            configured,
+            enabled: configured ? true : null,
+          };
+        },
+      );
+    }
     const { container } = this.app;
     if (container.has(authenticationAuthorizationToken)) {
       const authz = container.resolve(authenticationAuthorizationToken);
@@ -538,7 +571,7 @@ export class AuthenticationProvider<
         () => this.liveSender?.close(),
       ],
       'Authentication provider shutdown failed.',
-    );
+    ).finally(() => this.releaseAccountTemplates?.());
     return this.shutdownPromise;
   }
 
@@ -696,7 +729,20 @@ export class AuthenticationProvider<
       appName: app.name,
       ...authConfig,
       passwordResetServices: {
-        sender: selected.available ? sender : undefined,
+        sender: selected.available
+          ? {
+              send: (message, options) => sender.send(message, options),
+              notificationRoute: () =>
+                container.has(notificationServiceToken)
+                  ? {
+                      notifications: container.resolve(
+                        notificationServiceToken,
+                      ),
+                      channel: this.notificationChannel(),
+                    }
+                  : undefined,
+            }
+          : undefined,
         legacySender: selected.legacy,
         increment: (key) =>
           caching

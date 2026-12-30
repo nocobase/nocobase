@@ -53,6 +53,18 @@ const zhTW: LocaleResource<typeof enUS> = {
     TWO_FACTOR_NOT_ENABLED: '此帳號沒有啟用兩步驟驗證。',
     TOTP_ALREADY_ENABLED: '兩步驟驗證已經啟用，請重新整理頁面。',
   },
+  accountMail: {
+    category: '帳號',
+    reset: '重設密碼',
+    verify: '驗證電子郵件',
+    request: '使用者申請重設密碼。',
+    signup: '使用者註冊或申請驗證連結。',
+    recipient: '帳號電子郵件地址',
+    rule: '啟用內建寄信服務時直接寄送。',
+    language: '使用請求語言，缺少譯文時使用英語。',
+    app: '應用程式名稱',
+    url: '一次性連結',
+  },
   settings: {
     title: '身分驗證',
     navigationDescription: '設定使用者如何登入、註冊、找回密碼以及保持登入。',

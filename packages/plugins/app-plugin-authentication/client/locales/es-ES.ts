@@ -72,6 +72,18 @@ const esES: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'La autenticación de dos factores ya está configurada. Recarga la página.',
   },
+  accountMail: {
+    category: 'Cuentas',
+    reset: 'Restablecer contraseña',
+    verify: 'Verificar correo electrónico',
+    request: 'Un usuario solicita restablecer su contraseña.',
+    signup: 'Un usuario se registra o solicita un enlace de verificación.',
+    recipient: 'Correo de la cuenta',
+    rule: 'Envío directo si el servicio integrado está habilitado.',
+    language: 'Idioma de la solicitud o inglés si no hay traducción.',
+    app: 'Nombre de la aplicación',
+    url: 'Enlace de un solo uso',
+  },
   settings: {
     title: 'Autenticación',
     navigationDescription:

@@ -74,6 +74,18 @@ const frFR: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'L’authentification à deux facteurs est déjà configurée. Rechargez la page.',
   },
+  accountMail: {
+    category: 'Comptes',
+    reset: 'Réinitialisation du mot de passe',
+    verify: 'Vérification de l’adresse e-mail',
+    request: 'Un utilisateur demande à réinitialiser son mot de passe.',
+    signup: 'Un utilisateur s’inscrit ou demande un lien de vérification.',
+    recipient: 'Adresse e-mail du compte',
+    rule: 'Envoi direct si le service intégré est activé.',
+    language: 'Langue de la demande ou anglais à défaut.',
+    app: 'Nom de l’application',
+    url: 'Lien à usage unique',
+  },
   settings: {
     title: 'Authentification',
     navigationDescription:

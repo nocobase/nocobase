@@ -54,7 +54,7 @@ it.each([undefined, false, true])(
       new MailSenderFactory({ selected: email }),
       {
         email,
-        passwordReset: { enabled, mailer: 'selected', emailChannel: 'legacy' },
+        passwordReset: { enabled, mailer: 'selected' },
         legacyChannels: { legacy: { ...email, apiKey: 'legacy-key' } },
       },
     );
@@ -62,7 +62,7 @@ it.each([undefined, false, true])(
     callerOwnedSenders.push(selection.sender);
     const fixture = await setup({
       email,
-      passwordReset: { enabled, mailer: 'selected', emailChannel: 'legacy' },
+      passwordReset: { enabled, mailer: 'selected' },
       emailAndPassword: { enabled: true, sendResetPassword: custom },
       passwordResetServices: {
         sender: selection.sender,
@@ -79,7 +79,7 @@ it.each([undefined, false, true])(
     expect(response.status).toBe(enabled === false ? 400 : 200);
     if (enabled !== false) {
       await vi.waitFor(() => expect(custom).toHaveBeenCalledOnce());
-      expect(warning).toHaveBeenCalledTimes(3);
+      expect(warning).toHaveBeenCalledTimes(2);
     } else expect(custom).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     expect(JSON.stringify(warning.mock.calls)).not.toContain('synthetic-key');
@@ -161,7 +161,7 @@ it.each(
       ...(legacy ? {} : { email }),
       passwordReset: {
         enabled: true,
-        emailChannel: 'legacy',
+        ...(legacy === true ? { emailChannel: 'legacy' } : {}),
         ...(legacy === 'direct' ? { mailer: 'selected' } : {}),
         template: (data) => ({
           to: data.user.email,
@@ -194,13 +194,11 @@ it.each(
     expect(await response.json()).toEqual(await missing.json());
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(executions.inFlight).toBe(0));
-    expect(warning).toHaveBeenCalledWith(
-      legacy === 'direct'
-        ? 'auth.passwordReset.emailChannel is unused; auth.passwordReset.mailer takes precedence.'
-        : legacy
-          ? expect.stringContaining('deprecated. Migrate to mailers')
-          : 'auth.passwordReset.emailChannel is unused; auth.email takes precedence.',
-    );
+    if (legacy === true)
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining('deprecated. Migrate to mailers'),
+      );
+    else expect(warning).not.toHaveBeenCalled();
     expect(
       new Headers(fetch.mock.calls[0]![1].headers as HeadersInit).get(
         'authorization',
@@ -687,7 +685,7 @@ it.each(['legacy', 'email', 'custom'] as const)(
     const messages = warning.mock.calls.map(([message]) => message as string);
     expect(messages).toHaveLength(source === 'custom' ? 2 : 1);
     expect(messages[0]).toContain(
-      source === 'legacy' ? 'deprecated' : 'unused',
+      source === 'custom' ? 'unused' : 'deprecated',
     );
     await fixture.connection.transaction(async (transaction) => {
       const bound = fixture.auth.forConnection(transaction);

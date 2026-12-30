@@ -271,7 +271,6 @@ const ptBR: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Usuários',
-      category: 'Contas',
       name: 'Convite de usuário',
       trigger:
         'Um administrador convida alguém, ou reenvia um convite, com e-mail selecionado.',

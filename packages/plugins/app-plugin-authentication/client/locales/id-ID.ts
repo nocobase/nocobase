@@ -70,6 +70,19 @@ const idID: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'Autentikasi dua faktor sudah disiapkan. Muat ulang halaman.',
   },
+  accountMail: {
+    category: 'Akun',
+    reset: 'Atur ulang kata sandi',
+    verify: 'Verifikasi email',
+    request: 'Pengguna meminta pengaturan ulang kata sandi.',
+    signup: 'Pengguna mendaftar atau meminta tautan verifikasi.',
+    recipient: 'Alamat email akun',
+    rule: 'Dikirim langsung saat layanan bawaan aktif.',
+    language:
+      'Bahasa permintaan atau bahasa Inggris jika terjemahan tidak tersedia.',
+    app: 'Nama aplikasi',
+    url: 'Tautan sekali pakai',
+  },
   settings: {
     title: 'Autentikasi',
     navigationDescription:

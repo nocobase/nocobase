@@ -265,7 +265,6 @@ const messages = {
   notificationTemplates: {
     invitation: {
       contributor: 'Users',
-      category: 'Accounts',
       name: 'User invitation',
       trigger:
         'An administrator invites someone, or resends an invitation, with email selected.',

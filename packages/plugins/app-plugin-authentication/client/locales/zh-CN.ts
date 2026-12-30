@@ -51,6 +51,18 @@ const zhCN: AuthenticationResource = {
     TWO_FACTOR_NOT_ENABLED: '此账号没有开启两步验证。',
     TOTP_ALREADY_ENABLED: '两步验证已经开启，请刷新页面。',
   },
+  accountMail: {
+    category: '账号',
+    reset: '重置密码',
+    verify: '验证邮箱',
+    request: '用户申请重置密码。',
+    signup: '用户注册或申请验证链接。',
+    recipient: '账号邮箱地址',
+    rule: '启用内置发信服务时直接发送。',
+    language: '使用请求语言，缺少译文时使用英语。',
+    app: '应用名称',
+    url: '一次性链接',
+  },
   settings: {
     title: '身份认证',
     navigationDescription: '登录方式、自助注册、找回密码和登录状态。',

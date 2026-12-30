@@ -14,7 +14,7 @@ afterEach(() => vi.restoreAllMocks());
 it.each([
   { email: undefined, channel: undefined, expected: true },
   { email: undefined, channel: 'missing', expected: false },
-  { email: smtp, channel: 'missing', expected: true },
+  { email: smtp, channel: 'missing', expected: false },
 ])(
   'selects explicit configurations before the default: %j',
   async ({ email, channel, expected }) => {
@@ -106,9 +106,14 @@ it('selects the direct reference before inline, channel and default choices with
   const create = vi.spyOn(factory, 'create');
   const inline = vi.spyOn(factory, 'createFromConfig');
   const transport = vi.spyOn(transports, 'createMailTransport');
+  expect(() =>
+    createPasswordResetSender(factory, {
+      passwordReset: { mailer: 'other', emailChannel: 'legacy' },
+    }),
+  ).toThrow(/mutually exclusive/u);
   const { sender } = createPasswordResetSender(factory, {
     email: smtp,
-    passwordReset: { enabled: true, mailer: 'other', emailChannel: 'legacy' },
+    passwordReset: { enabled: true, mailer: 'other' },
   });
   expect(create).toHaveBeenCalledWith('other', 'auth.passwordReset.mailer');
   expect(inline).not.toHaveBeenCalled();
@@ -133,4 +138,24 @@ it('rejects mismatched legacy aliases instead of selecting a referenced default 
     },
   );
   expect(sender).toBeUndefined();
+});
+
+it('rejects a mailer and a legacy channel in the same passwordReset configuration', async () => {
+  const config = new AppConfig();
+  await config.loadAll();
+  const sections = defaultAppConfigs({
+    mailers: defineMailersConfig({ defaults: { main: smtp } }),
+    auth: defineAuthConfig({
+      defaults: { passwordReset: { mailer: 'main', emailChannel: 'legacy' } },
+    }),
+  });
+  config.mergeDefaults(sections({} as never));
+  config.defineSections(sections.sections!);
+  expect(await config.validate()).toContainEqual(
+    expect.objectContaining({
+      level: 'error',
+      path: 'auth.passwordReset.mailer',
+      message: expect.stringContaining('mutually exclusive'),
+    }),
+  );
 });

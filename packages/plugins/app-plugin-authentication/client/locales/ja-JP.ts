@@ -76,6 +76,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       '2要素認証はすでに設定されています。ページを再読み込みしてください。',
   },
+  accountMail: {
+    category: 'アカウント',
+    reset: 'パスワードのリセット',
+    verify: 'メールアドレスの確認',
+    request: 'ユーザーがパスワードのリセットを要求したとき。',
+    signup: 'ユーザーが登録するか確認リンクを要求したとき。',
+    recipient: 'アカウントのメールアドレス',
+    rule: '標準のメール送信機能が有効な場合に直接送信します。',
+    language: 'リクエストの言語を使用し、翻訳がない場合は英語を使用します。',
+    app: 'アプリ名',
+    url: 'ワンタイムリンク',
+  },
   settings: {
     title: '認証',
     navigationDescription:
