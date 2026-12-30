@@ -1,6 +1,12 @@
 import { useService, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   useLocation,
   useNavigate,
@@ -14,6 +20,7 @@ import type {
   RunReview,
   RunView,
 } from '../../../shared/runs.js';
+import { withoutEmbeddedTable } from '../../hooks/use-embedded-table-url.js';
 import { useUserSyncApi, type ReviewChoices } from '../../lib/api.js';
 import { describeError, type UserSyncFailure } from '../../lib/errors.js';
 import { runWatcherToken } from '../../lib/run-watcher.js';
@@ -356,6 +363,10 @@ export function useSync(): SyncProcess {
       else if (view.status === 'draft' && view.planVersion) {
         setPreview({ planVersion: view.planVersion, counts: view.counts });
         setOutdated(true);
+        // Another plan: from its first page.
+        setParams((old) => withoutEmbeddedTable(old, 'items'), {
+          replace: true,
+        });
       }
     } catch (error) {
       const failure = describe(error);
@@ -447,6 +458,13 @@ export function useSync(): SyncProcess {
     if (runId) watcher.forget(runId);
   }, [runId, watcher]);
 
+  const chooseDepartments = useCallback((change: DepartmentChoices) => {
+    setDepartmentChoices((current) => merged(current, change));
+    setTouched(true);
+    setRefusedDepartments((items) => items.filter((item) => !change.has(item)));
+    setProblem(undefined);
+  }, []);
+
   return {
     run,
     startFailure,
@@ -457,14 +475,7 @@ export function useSync(): SyncProcess {
     stage,
     departments: review ?? NOTHING,
     departmentChoices,
-    chooseDepartments: (change) => {
-      setDepartmentChoices((current) => merged(current, change));
-      setTouched(true);
-      setRefusedDepartments((items) =>
-        items.filter((item) => !change.has(item)),
-      );
-      setProblem(undefined);
-    },
+    chooseDepartments,
     refusedDepartments,
     attempt,
     users: (review ?? NOTHING).users,

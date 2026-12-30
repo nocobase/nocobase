@@ -411,7 +411,6 @@ const ruRU: UserSyncClientLocale = {
     hintRecord: 'Показано расположение отделов. Серые отделы не изменились.',
     showAll: 'Показать отделы без изменений ({{value}})',
     showChanged: 'Показать только изменённые',
-    more: 'Показать ещё {{value}}',
     renamed: 'Переименован',
     moved: 'Перемещён',
     was: 'Прежнее имя: {{name}}',

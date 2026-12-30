@@ -23,7 +23,7 @@ function: Syncing users
   {
     "key": "user-sync-run.department-tree",
     "title": "An administrator looks at the departments in the preview",
-    "expected": "They are shown the way they are after the sync, with what is created, renamed or moved and the earlier name or position. An existing department that gets another name has a line of its own with its number of members. Unchanged departments are hidden until they are asked for."
+    "expected": "They are shown the way they are after the sync, with what is created, renamed or moved and the earlier name or position. An existing department that gets another name has a line of its own with its number of members. Unchanged departments are hidden until they are asked for. All departments are in one tree without pages, also when there are thousands."
   },
   {
     "key": "user-sync-run.department-changed",
@@ -53,7 +53,7 @@ function: Syncing users
   {
     "key": "user-sync-run.review",
     "title": "Users of the source share a username or email with existing accounts",
-    "expected": "Accounts whose name matches too are linked by themselves. The others are listed with both sides and the reason, and are ignored this time unless linked, created or always ignored. Deleted, service and system administrator accounts cannot be linked."
+    "expected": "Accounts whose name matches too are linked by themselves. The others are listed with both sides and the reason, and are ignored this time unless linked, created or always ignored. Deleted, service and system administrator accounts cannot be linked. Refreshing this page or the preview keeps the search, the filter and the page of the users, but not the choices."
   },
   {
     "key": "user-sync-run.bulk-link",

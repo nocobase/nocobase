@@ -1,6 +1,6 @@
 import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, PaginationState } from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { SearchXIcon, UsersIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
@@ -21,9 +21,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import {
+  embeddedTable,
+  useEmbeddedTableUrl,
+} from '../../hooks/use-embedded-table-url.js';
+import { useTableUrlState } from '../../hooks/use-table-url-state.js';
 import { useLoad, useUserSyncApi } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { OutcomeBadge } from './badges.js';
 import { ItemsHeading } from './items-heading.js';
@@ -103,14 +107,12 @@ export function RunItems({
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const api = useUserSyncApi();
-  const [q, setQ] = useState('');
-  const [result, setResult] = useState<ItemResult>();
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PAGE_SIZE,
-  });
-  const first = () =>
-    setPagination(({ pageSize }) => ({ pageIndex: 0, pageSize }));
+  const {
+    pagination,
+    filter: result,
+    search: q,
+    show,
+  } = useEmbeddedTableUrl('items', ITEM_RESULTS);
   const query = {
     planVersion,
     q,
@@ -120,6 +122,10 @@ export function RunItems({
   };
   const key = JSON.stringify([runId, query]);
   const list = useLoad(() => api.runItems(runId, query), key);
+  const table = useTableUrlState({
+    ...embeddedTable('items'),
+    rowCount: list.loading || list.error ? undefined : list.data?.meta.total,
+  });
   const { error } = list;
   useEffect(() => {
     if (error && describeError(error).reason === 'USER_SYNC_PLAN_OUTDATED')
@@ -172,22 +178,16 @@ export function RunItems({
     ],
     [t, outcomeLabel],
   );
-  const clear = () => {
-    setQ('');
-    setResult(undefined);
-    first();
-  };
+  const clear = () => show({ filter: '', search: '' });
   return (
     <section className='space-y-3'>
       <ItemsHeading title={t('item.users')} count={count} />
       <DataTable
+        {...table}
         columns={columns}
         data={list.data?.data ?? []}
         getRowId={(item) => item.externalId}
         manualPagination
-        paginationState={pagination}
-        onPaginationChange={setPagination}
-        pageSizeOptions={PAGE_SIZES}
         rowCount={list.data?.meta.total ?? 0}
         showSelectedCount={false}
         paginationSummary={
@@ -200,7 +200,7 @@ export function RunItems({
         listState={resolveListState(
           {
             data: list.data,
-            error: list.error,
+            error: table.error ?? list.error,
             isPending: list.loading && !list.data,
           },
           list.data?.meta.total ?? 0,
@@ -222,10 +222,7 @@ export function RunItems({
           <DataTableSearch
             value={q}
             label={t('item.search')}
-            onSearch={(value) => {
-              setQ(value);
-              first();
-            }}
+            onSearch={(value) => show({ search: value })}
           />
         }
         filterCount={result ? 1 : 0}
@@ -233,10 +230,11 @@ export function RunItems({
           <DataTableFilter label={outcomeLabel}>
             <Select
               value={result ?? ''}
-              onValueChange={(value) => {
-                setResult(ITEM_RESULTS.find((item) => item === value));
-                first();
-              }}
+              onValueChange={(value) =>
+                show({
+                  filter: ITEM_RESULTS.find((item) => item === value) ?? '',
+                })
+              }
             >
               <SelectTrigger className='w-full' aria-label={outcomeLabel}>
                 <SelectValue>

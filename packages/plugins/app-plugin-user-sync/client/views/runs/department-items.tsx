@@ -1,5 +1,12 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { ItemNote, RunItem } from '../../../shared/runs.js';
 import { ListFeedback } from '../../components/list-feedback.js';
@@ -60,6 +67,18 @@ export function DepartmentItems({
   const news = useMemo(() => onlyNews(lines), [lines]);
   const shown = all ? lines : news;
   const preview = planVersion !== undefined;
+  const renderCells = useCallback(
+    (line: DepartmentLine): readonly [ReactNode, ReactNode] | null =>
+      hasNews(line)
+        ? [
+            <LineChange key='change' line={line} />,
+            hasNotes(line) ? (
+              <LineNotes key='notes' line={line} preview={preview} />
+            ) : null,
+          ]
+        : null,
+    [preview],
+  );
   const changed = lines.filter(({ item }) => item?.result).length;
   const unchanged = lines.filter((line) => line.item && !hasNews(line)).length;
   return (
@@ -102,16 +121,7 @@ export function DepartmentItems({
           startsFolded={({ children }) =>
             children.every(({ item: { item } }) => item && followsParent(item))
           }
-          renderCells={(line) =>
-            hasNews(line)
-              ? [
-                  <LineChange key='change' line={line} />,
-                  hasNotes(line) ? (
-                    <LineNotes key='notes' line={line} preview={preview} />
-                  ) : null,
-                ]
-              : null
-          }
+          renderCells={renderCells}
         />
       ) : (
         <p className='text-sm text-muted-foreground'>{t('item.empty')}</p>

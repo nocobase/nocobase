@@ -394,7 +394,6 @@ const enUS = {
     hintRecord: 'Shown as they are arranged. Gray departments did not change.',
     showAll: 'Show unchanged departments ({{value}})',
     showChanged: 'Show changed only',
-    more: 'Show {{value}} more',
     renamed: 'Renamed',
     moved: 'Moved',
     was: 'Was: {{name}}',

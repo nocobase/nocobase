@@ -412,7 +412,6 @@ const idID: UserSyncClientLocale = {
       'Ditampilkan menurut susunannya. Departemen abu-abu tidak berubah.',
     showAll: 'Tampilkan departemen tanpa perubahan ({{value}})',
     showChanged: 'Tampilkan yang berubah saja',
-    more: 'Tampilkan {{value}} lagi',
     renamed: 'Nama diganti',
     moved: 'Dipindahkan',
     was: 'Sebelumnya: {{name}}',

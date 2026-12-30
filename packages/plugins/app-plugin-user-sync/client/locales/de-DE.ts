@@ -431,7 +431,6 @@ const deDE: UserSyncClientLocale = {
     hintRecord: 'In ihrer Anordnung. Graue Abteilungen wurden nicht geändert.',
     showAll: 'Unveränderte Abteilungen anzeigen ({{value}})',
     showChanged: 'Nur geänderte anzeigen',
-    more: '{{value}} weitere anzeigen',
     renamed: 'Umbenannt',
     moved: 'Verschoben',
     was: 'Vorher: {{name}}',

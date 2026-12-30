@@ -422,7 +422,6 @@ const frFR: UserSyncClientLocale = {
       'Affichés selon leur organisation. Les services en gris n’ont pas changé.',
     showAll: 'Afficher les services inchangés ({{value}})',
     showChanged: 'Afficher uniquement les modifications',
-    more: 'Afficher {{value}} de plus',
     renamed: 'Renommé',
     moved: 'Déplacé',
     was: 'Ancien nom : {{name}}',

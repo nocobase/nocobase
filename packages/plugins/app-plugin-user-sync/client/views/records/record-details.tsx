@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
 import type { RunView } from '../../../shared/runs.js';
 import { Loading } from '../../components/loading.js';
@@ -12,6 +12,7 @@ import {
   AlertTitle,
 } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
+import { withoutEmbeddedTable } from '../../hooks/use-embedded-table-url.js';
 import { useLoad, useUserSyncApi } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
@@ -31,11 +32,18 @@ export function RecordDetails(): ReactElement {
   const api = useUserSyncApi();
   const text = useRunText();
   const record = useLoad(() => api.run(runId), runId);
+  const [params] = useSearchParams();
+  // The next record starts on its own first page.
+  const closeTo = {
+    pathname: '..',
+    search: withoutEmbeddedTable(params, 'items').toString(),
+  };
   const run = record.data;
   if (run?.result)
     return (
       <RouteDrawer
         className={DRAWER}
+        closeTo={closeTo}
         title={
           <span className='flex flex-wrap items-center gap-2'>
             {text.dateTime(run.startedAt)}
@@ -49,7 +57,7 @@ export function RecordDetails(): ReactElement {
   const failure = record.error ? describeError(record.error) : undefined;
   const gone = run !== undefined || failure?.status === 404;
   return (
-    <RouteDrawer title={t('record.title')} className={DRAWER}>
+    <RouteDrawer title={t('record.title')} className={DRAWER} closeTo={closeTo}>
       {gone || failure ? (
         <Alert>
           {gone ? <InfoIcon /> : <CircleAlertIcon />}
