@@ -33,7 +33,10 @@ describe('what a source type reads of an authenticator', () => {
 
   it('includes settings that are missing, asked for or listed', () => {
     const read = (look: (entry: any) => unknown, change: Values) =>
-      readsDiffer(readsOf(settings, look), settings, { ...settings, ...change });
+      readsDiffer(readsOf(settings, look), settings, {
+        ...settings,
+        ...change,
+      });
     expect(read(({ tls }) => tls?.ca, { tls: { ca: 'pem' } })).toBe(true);
     expect(read((entry) => 'tls' in entry, { tls: {} })).toBe(true);
     expect(read((entry) => Object.keys(entry), { tls: {} })).toBe(true);
