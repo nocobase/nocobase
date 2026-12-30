@@ -80,6 +80,11 @@ function: Departments and members
     "expected": "The bar names the current department without a headcount; choosing another department in the sheet closes it, renames the bar and lists that department's members as cards. A card marks an additional department with Additional and a disabled job title with (Disabled) after its name, apart from the Disabled badge of a disabled account beside the person's name."
   },
   {
+    "key": "department-members.tablet-switch",
+    "title": "A department manager switches departments on a tablet or in a split window",
+    "expected": "At any window width from 768 to 1023 pixels, the department tree opens in a sheet from the bar that names the current department. Choosing a department closes the sheet, and the bar, the directory search, Add members and the first rows of that department's member table are in sight without scrolling. From 1024 pixels the tree and the members stand side by side."
+  },
+  {
     "key": "department-members.phone-search",
     "title": "A department manager searches the directory on a phone",
     "expected": "The results show in a box above the members, choosing a person marks them there and lists only their card below, which is tinted for a moment while all of it is in sight above any message at the bottom of the screen, however many results there are, and emptying the search box brings back the members of the department the bar names. A search without matches shows one message with Clear search while the bar and the members below keep the current department or Unassigned filter; clearing brings back the same members and filter."
