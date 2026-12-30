@@ -1511,7 +1511,7 @@ describe('authenticators of a running application', () => {
     };
 
     it('adds a second step to the password sign-in of the people who set it up, once it is turned on', async () => {
-      const zoe = { email: 'zoe@example.com', password: 'zoe-password-123' };
+      const zoe = { email: 'zoe@example.com', password: 'z'.repeat(19) };
       const signIn = (session?: string) => call('/sign-in/email', zoe, session);
       const trustDeviceDays = async () =>
         (
@@ -1523,6 +1523,16 @@ describe('authenticators of a running application', () => {
         ).data.trustDeviceDays;
 
       const joined = await call('/sign-up/email', { ...zoe, name: 'Zoe' });
+      await first.config.update(
+        [
+          {
+            op: 'set',
+            path: 'auth.emailAndPassword.maxPasswordLength',
+            value: 16,
+          },
+        ],
+        { expectedRevision: revision() },
+      );
       const enable = { password: zoe.password };
       expect(
         (await call('/two-factor/enable', enable, joined.cookie)).status,
@@ -1659,6 +1669,11 @@ describe('authenticators of a running application', () => {
       expect(await whoIs((await signIn()).cookie)).toBe(zoe.email);
       await write('PATCH', 'two-factor', { enabled: true });
       expect((await signIn()).body).toMatchObject({ twoFactorRedirect: true });
+      for (const path of ['get-totp-uri', 'generate-backup-codes', 'disable']) {
+        expect(
+          (await call('/two-factor/' + path, enable, verified.cookie)).status,
+        ).toBe(200);
+      }
       await write('PATCH', 'two-factor', { restore: true });
     });
 
