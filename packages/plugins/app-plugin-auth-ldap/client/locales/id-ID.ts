@@ -67,6 +67,12 @@ const idID: AuthLdapResource = {
     legacyConfirm: 'Gunakan akun ini',
     legacyRequired: 'Konfirmasikan, atau pilih nama lain.',
   },
+  syncSource: {
+    externalIdHint:
+      'Mengenali setiap orang dan departemen di direktori. Tidak dapat diubah setelah data ditulis.',
+    bindDnHint:
+      'Akun yang membaca pengguna dan unit organisasi yang disinkronkan.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',
     LDAP_UNAVAILABLE:

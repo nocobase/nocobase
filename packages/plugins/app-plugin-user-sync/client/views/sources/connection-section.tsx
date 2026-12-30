@@ -31,7 +31,6 @@ import {
   ChoiceSelect,
   FormField,
   FormSection,
-  Problem,
   SettingField,
 } from './fields.js';
 import {
@@ -295,21 +294,45 @@ function StandaloneFields({
   const form = useService(clientUserSyncSourceTypesToken).get(
     type.type,
   )?.connectionForm;
-  const paths = type.connectionFields.map(({ path }) => `connection.${path}`);
+  const paths = type.connectionFields.map(({ path }) => path);
   return (
     <>
       {form ? (
-        <div className='grid gap-2'>
-          <ConnectionForm
-            loader={form}
-            value={values.connection}
-            disabled={disabled}
-            onChange={(connection) => onChange({ connection }, ...paths)}
-          />
-          {paths.map((path) => (
-            <Problem key={path}>{problems[path]}</Problem>
-          ))}
-        </div>
+        <ConnectionForm
+          loader={form}
+          value={values.connection}
+          disabled={disabled}
+          fields={type.connectionFields}
+          problems={Object.fromEntries(
+            paths.flatMap((path) => {
+              const problem = problems[`connection.${path}`];
+              return problem ? [[path, problem]] : [];
+            }),
+          )}
+          savedSecrets={paths.filter((path) =>
+            secrets.has(`connection.${path}`),
+          )}
+          lockedFields={Object.fromEntries(
+            locked
+              ? type.identityFields.map((path) => [
+                  path,
+                  t('form.identityLocked'),
+                ])
+              : [],
+          )}
+          onChange={(connection) =>
+            onChange(
+              { connection },
+              ...paths
+                .filter(
+                  (path) =>
+                    valueAt(connection, path) !==
+                    valueAt(values.connection, path),
+                )
+                .map((path) => `connection.${path}`),
+            )
+          }
+        />
       ) : (
         type.connectionFields.map((field) => {
           const path = `connection.${field.path}`;

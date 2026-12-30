@@ -69,6 +69,24 @@ function: User sync sources
     "key": "user-sync-sources.access",
     "title": "Someone without the permission to manage user sync tries to reach it",
     "expected": "User sync is not in System settings, its address shows that access is denied, and every request is refused before its content is checked."
+  },
+  {
+    "key": "user-sync-sources.ldap-authenticator",
+    "title": "An administrator adds an LDAP source that uses an LDAP authenticator",
+    "expected": "The base DN and the user filter start with what the authenticator finds its users by, and both can be changed. The user filter is only shown while users are synced.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.ldap-standalone",
+    "title": "An administrator adds an LDAP source with its own connection",
+    "expected": "The form asks for the directory type, the external ID attribute, one or more servers, a CA certificate and a service account, like an LDAP authenticator. The connection test names a wrong address, certificate or password. Without a sync yet, changing the directory type also changes an external ID attribute that was its default.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.ldap-plugin-gone",
+    "title": "The LDAP plugin is turned off while an LDAP source exists",
+    "expected": "The source is still listed with a warning, cannot be synced and can be deleted. With the plugin back it syncs the same people again. An application without the user sync plugin still signs in with LDAP.",
+    "permission": true
   }
 ]
 ```

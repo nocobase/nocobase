@@ -21,6 +21,11 @@ const deDE: AuthLdapServerResource = {
     users_syncName: 'Namen bei der Anmeldung aktualisieren',
     users_syncEmail: 'E-Mail-Adresse bei der Anmeldung aktualisieren',
     users_defaultPermissionSets: 'Berechtigungssätze für neue Benutzer',
+    baseDn: 'Basis-DN',
+    baseDnHint: 'Nur was sich darunter befindet, wird synchronisiert.',
+    userFilter: 'Benutzerfilter',
+    userFilterHint:
+      'Ein LDAP-Filter für die zu synchronisierenden Personen. Ein eigener Filter für Active Directory muss Computerkonten ausschließen.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,35 @@ const deDE: AuthLdapServerResource = {
     filter:
       '{{label}}: Geben Sie einen Filter in Klammern an, der den Platzhalter für den Benutzernamen enthält.',
     attribute: '{{label}}: Geben Sie den Namen eines Verzeichnisattributs ein.',
+    baseDn:
+      '{{label}}: Geben Sie einen Distinguished Name ein, z. B. DC=example,DC=com.',
+    userFilter:
+      '{{label}}: Geben Sie einen gültigen LDAP-Filter in Klammern ohne Platzhalter für den Benutzernamen ein.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'Die Einstellungen des Authentifikators sind nicht verwendbar. Prüfen Sie sie auf der Seite „Authentifizierung“.',
+    connectionInvalid:
+      'Die Verbindungseinstellungen sind nicht verwendbar. Prüfen Sie sie in den Einstellungen der Quelle.',
+    baseDnMissing:
+      'Geben Sie in den Einstellungen der Quelle einen Basis-DN ein.',
+    userFilterMissing:
+      'Geben Sie in den Einstellungen der Quelle einen Benutzerfilter ein.',
+    baseDnNotFound:
+      'Der Basis-DN existiert nicht, liegt auf einem anderen Server oder ist für das Dienstkonto nicht sichtbar.',
+    userFilterRefused: 'Das Verzeichnis akzeptiert den Benutzerfilter nicht.',
+    accessDenied:
+      'Das Dienstkonto darf den Basis-DN nicht lesen. Prüfen Sie das Konto und seine Berechtigungen.',
+    tooManyUsers:
+      'Mehr als 10.000 Benutzer entsprechen dem Filter. Teilen Sie sie auf mehrere Quellen mit eigenem Basis-DN oder Benutzerfilter auf.',
+    tooManyUnits:
+      'Unter dem Basis-DN gibt es mehr als 2.500 Organisationseinheiten. Teilen Sie sie auf mehrere Quellen mit eigenem Basis-DN auf.',
+    serverLimit:
+      'Der Server begrenzt die Anzahl der zurückgegebenen Einträge, daher konnte nicht alles gelesen werden. Erhöhen Sie seine Grenzwerte für das Dienstkonto.',
+    interrupted:
+      'Das Lesen des Verzeichnisses wurde vorzeitig unterbrochen. Versuchen Sie es später erneut.',
+    unitWithoutId:
+      'Eine Organisationseinheit hat keine verwendbare externe ID. Prüfen Sie das Attribut der externen ID und die Berechtigungen des Dienstkontos.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

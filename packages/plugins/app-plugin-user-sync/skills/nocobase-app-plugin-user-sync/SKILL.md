@@ -110,10 +110,16 @@ The complete plugin, with its request, error handling and tests, is `packages/ex
 - `connectionFields` is how to reach the system; `optionFields` is what to sync from it, such as a part of a directory. The form is generated from both. A type needs `connectionFields`, `authenticator` or both.
 - **Take addresses as full URLs with a scheme**, such as `https://hr.example.com/api`, never as a host and a port of their own, and check that in `validate`. User sync finds the servers of a connection by its URLs, and asks for every secret again when one is new. An address it cannot recognize would let a saved password be sent to another server.
 - Mark every password, key and token `secret: true`. It is encrypted, never shown again, and arrives decrypted in `test()` and `read()`.
+- Set `onlyFor: 'users'` or `onlyFor: 'departments'` on an option that means nothing without them, such as a user filter. It is shown, `required` and validated only while the source syncs them.
 - List in `identityFields` the `connectionFields` that decide what the external ID of a person is, such as the attribute it is read from. They are fixed once data was written.
 - Provide `authenticator` only when people also sign in through the same system. `toConnection()` turns the settings of the authenticator into a connection and throws `CONFIG_INVALID` when one is missing. The external ID has to be exactly the account ID that signing in stores, so use the same code for both.
 - `defaultOptions()` and `toConnection()` run while the form is filled in. They must not contact the system.
-- For a connection form of your own, register `{ type, connectionForm: () => import('./connection-form.js') }` with `clientUserSyncSourceTypesToken` from `@nocobase/app-plugin-user-sync/client`. Its component takes `value`, `disabled` and `onChange`. A saved secret arrives empty, and leaving it empty keeps it.
+- For a connection form of your own, register `{ type, connectionForm: () => import('./connection-form.js') }` with `clientUserSyncSourceTypesToken` from `@nocobase/app-plugin-user-sync/client`. Its component takes `UserSyncConnectionFormProps`:
+  - `value`, `disabled` and `onChange`. A saved secret arrives empty, and leaving it empty keeps it; `savedSecrets` lists the paths where that is so.
+  - `fields`, the `connectionFields` with their texts in the user's language.
+  - `problems`, what is wrong by path. The page shows nothing about them itself: show each one next to its field, and give that field `aria-invalid`, which is where the page moves the focus.
+  - `lockedFields`, the `identityFields` that cannot be changed any more, each with the reason to show.
+- `@nocobase/app-plugin-auth-ldap` is the example with an authenticator and a connection form of its own.
 
 ## The snapshot
 

@@ -212,6 +212,10 @@ const field: z.ZodType<SettingFieldView> = z.object({
     .array(z.object({ value: z.string(), label: z.string() }))
     .optional(),
   placeholder: z.string().optional(),
+  onlyFor: z
+    .enum(['users', 'departments'])
+    .optional()
+    .describe('Only asked for while this is synced.'),
 });
 
 export const SourceTypeSchema: z.ZodType<SourceTypeView> = z.object({

@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-user-sync
 
-Adds System settings › User sync, where an administrator connects external directories as sync sources. The plugin contains no source of its own: each kind of source comes from another plugin, and without one the page only explains that.
+Adds System settings › User sync, where an administrator connects external directories as sync sources. The plugin contains no source of its own: each kind of source comes from another plugin, and without one the page only explains that. `@nocobase/app-plugin-auth-ldap` provides LDAP / Active Directory.
 
 The plugin is not preinstalled. Register it together with a plugin that provides a source:
 

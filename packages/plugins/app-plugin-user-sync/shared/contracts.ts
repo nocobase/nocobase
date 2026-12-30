@@ -132,6 +132,8 @@ export interface SettingFieldView {
     readonly label: string;
   }[];
   readonly placeholder?: string;
+  /** Only shown while this is synced. */
+  readonly onlyFor?: 'users' | 'departments';
 }
 
 export interface AuthenticatorChoice {

@@ -21,6 +21,11 @@ const koKR: AuthLdapServerResource = {
     users_syncName: '로그인할 때 이름 업데이트',
     users_syncEmail: '로그인할 때 이메일 업데이트',
     users_defaultPermissionSets: '새 사용자의 권한 세트',
+    baseDn: '기준 DN',
+    baseDnHint: '이 위치 아래에 있는 항목만 동기화합니다.',
+    userFilter: '사용자 필터',
+    userFilterHint:
+      '동기화할 사용자를 고르는 LDAP 필터입니다. Active Directory에서 직접 만든 필터를 쓰면 컴퓨터 계정을 제외해야 합니다.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,32 @@ const koKR: AuthLdapServerResource = {
     filter:
       '{{label}}: 괄호로 묶이고 사용자 이름 자리 표시자를 포함한 필터 하나를 입력하세요.',
     attribute: '{{label}}: 디렉터리 속성의 이름을 입력하세요.',
+    baseDn: '{{label}}: DC=example,DC=com과 같은 고유 이름을 입력하세요.',
+    userFilter:
+      '{{label}}: 사용자 이름 자리 표시자 없이 괄호로 묶은 올바른 LDAP 필터 하나를 입력하세요.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      '인증기의 설정을 사용할 수 없습니다. 인증 페이지에서 확인하세요.',
+    connectionInvalid:
+      '연결 설정을 사용할 수 없습니다. 소스 설정에서 확인하세요.',
+    baseDnMissing: '소스 설정에서 기준 DN을 입력하세요.',
+    userFilterMissing: '소스 설정에서 사용자 필터를 입력하세요.',
+    baseDnNotFound:
+      '기준 DN이 없거나, 다른 서버에 있거나, 서비스 계정으로 볼 수 없습니다.',
+    userFilterRefused: '디렉터리가 이 사용자 필터를 받아들이지 않습니다.',
+    accessDenied:
+      '서비스 계정에 기준 DN을 읽을 권한이 없습니다. 계정과 권한을 확인하세요.',
+    tooManyUsers:
+      '일치하는 사용자가 10,000명을 넘습니다. 기준 DN 또는 사용자 필터를 나누어 여러 소스로 분할하세요.',
+    tooManyUnits:
+      '기준 DN 아래에 조직 구성 단위가 2,500개를 넘습니다. 기준 DN을 나누어 여러 소스로 분할하세요.',
+    serverLimit:
+      '서버가 반환하는 수를 제한하여 전부 읽지 못했습니다. 서비스 계정에 대한 서버의 한도를 높이세요.',
+    interrupted:
+      '디렉터리를 읽는 중에 중단되어 내용이 완전하지 않습니다. 나중에 다시 시도하세요.',
+    unitWithoutId:
+      '사용할 수 있는 외부 ID가 없는 조직 구성 단위가 있습니다. 외부 ID 속성과 서비스 계정의 권한을 확인하세요.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

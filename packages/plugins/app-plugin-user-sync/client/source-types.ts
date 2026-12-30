@@ -4,11 +4,21 @@ import {
 } from '@nocobase/service-provider';
 import type { ComponentType } from 'react';
 
+import type { SettingFieldView } from '../shared/contracts.js';
+
 export interface UserSyncConnectionFormProps {
   /** The connection settings. A secret is always empty; leaving it empty keeps the saved one. */
   readonly value: Readonly<Record<string, unknown>>;
   readonly disabled?: boolean;
   readonly onChange: (value: Readonly<Record<string, unknown>>) => void;
+  /** The `connectionFields` of the source type, with their texts in the user's language. */
+  readonly fields: readonly SettingFieldView[];
+  /** What is wrong, by path. The form shows it next to the field, which it marks with `aria-invalid`. */
+  readonly problems: Readonly<Record<string, string>>;
+  /** Paths of the secrets that are saved and may stay empty. */
+  readonly savedSecrets: readonly string[];
+  /** Why a field cannot be changed, by path, such as the external ID once data was written. */
+  readonly lockedFields: Readonly<Record<string, string>>;
 }
 
 /** The browser side of a sync source type. Only needed for a connection form of its own. */

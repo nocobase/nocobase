@@ -426,6 +426,23 @@ describe('adding and changing a source', () => {
     });
   });
 
+  it('checks an option for users only while they are synced, and keeps what was entered', async () => {
+    const options = { baseDn: 'dc=example', userFilter: 'broken' };
+    const departments = { ...noDepartments, enabled: true };
+    const refused = {
+      status: 400,
+      body: { error: { metadata: { path: 'options.userFilter' } } },
+    };
+    expect(
+      await send('POST', '/sources', adSource({ options, departments })),
+    ).toMatchObject(refused);
+    const source = await add(
+      adSource({ options, departments, users: { ...people, enabled: false } }),
+    );
+    expect(source.options).toEqual(options);
+    expect(await change(source, { users: people })).toMatchObject(refused);
+  });
+
   it('answers with the text of the source plugin for its own check, in the language of the request', async () => {
     const answer = await send(
       'POST',

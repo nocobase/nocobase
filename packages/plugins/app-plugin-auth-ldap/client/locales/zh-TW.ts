@@ -62,6 +62,10 @@ const zhTW: AuthLdapResource = {
     legacyConfirm: '沿用這些帳號',
     legacyRequired: '請確認，或換一個名稱。',
   },
+  syncSource: {
+    externalIdHint: '用於識別目錄中的每個使用者和部門，寫入資料後不能修改。',
+    bindDnHint: '用於讀取需要同步的使用者和組織單位。',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',
     LDAP_UNAVAILABLE: '無法連線目錄服務。請稍後再試或聯絡管理員。',

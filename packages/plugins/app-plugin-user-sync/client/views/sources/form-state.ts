@@ -149,13 +149,24 @@ export function sourceInput(
   };
 }
 
+/** The options that apply to what the source syncs. */
+export function shownOptions(
+  type: SourceTypeView | undefined,
+  synced: Pick<SourceFormValues, 'users' | 'departments'>,
+): readonly SettingFieldView[] {
+  return (type?.optionFields ?? []).filter(
+    ({ onlyFor }) => !onlyFor || synced[onlyFor].enabled,
+  );
+}
+
 /** Whether the form shows a field for a path, and with it what is wrong there. */
 export function showsProblem(
   path: string,
-  { connectionMode, users, departments }: SourceFormValues,
+  values: SourceFormValues,
   type: SourceTypeView | undefined,
   departmentsAvailable: boolean,
 ): boolean {
+  const { connectionMode, users, departments } = values;
   const declares = (
     group: 'connection' | 'options',
     fields: readonly SettingFieldView[] = [],
@@ -182,7 +193,7 @@ export function showsProblem(
       return (
         (connectionMode === 'standalone' &&
           declares('connection', type?.connectionFields)) ||
-        declares('options', type?.optionFields)
+        declares('options', shownOptions(type, values))
       );
   }
 }
@@ -220,7 +231,7 @@ export function missingSettings(
     settings('connection', type?.connectionFields);
   else if (!values.authenticator)
     required('authenticator', t('form.authenticator'));
-  settings('options', type?.optionFields);
+  settings('options', shownOptions(type, values));
   if (!values.users.enabled && !values.departments.enabled)
     problems['users.enabled'] = t('validation.nothingToSync');
   if (

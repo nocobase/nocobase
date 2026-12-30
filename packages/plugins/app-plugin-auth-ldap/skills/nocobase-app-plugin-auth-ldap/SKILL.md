@@ -7,7 +7,8 @@ description: >-
   page, map directory groups to permission sets, and react to LDAP sign-ins from
   application code (域账号登录、AD 登录、LDAP 认证). Not for OAuth, OIDC or SAML
   single sign-on (use the authentication Skill's sign-in methods), and not for
-  synchronizing a whole directory into the application, which this plugin does not do.
+  writing a sync source for another system (use the user sync Skill). Also covers syncing the users and departments
+  of the directory through System settings › User sync (LDAP / AD 用户同步、同步组织架构).
 metadata:
   short-description: LDAP / Active Directory sign-in
   domain-owner: '@nocobase/app-plugin-auth-ldap'
@@ -54,7 +55,16 @@ Client, from `@nocobase/app-plugin-auth-ldap/client`: the default export registe
 - `users.linkExistingBy` hands an existing account to whoever controls that attribute in the directory. Enable it only when the product owner agrees, and never by default. It needs the username the directory returns (never the typed name), refuses matches that name different users, and leaves the existing account's email alone unless `users.syncEmail` is on.
 - Do not set `allowInsecureTransport` outside a test directory: the user's password crosses that connection.
 - Every refusal by the directory is the same `401 INVALID_USERNAME_OR_PASSWORD`. Do not add messages that tell whether a user exists; the `auth-ldap` server log has the reason.
-- The plugin does not synchronize the directory: users who never sign in are not created or disabled, and nothing runs on a schedule.
+- Signing in never creates, changes or disables anybody else, and nothing runs on a schedule. To bring in people who have not signed in yet, use user sync, described below.
+
+## Sync users and departments
+
+1. `pnpm nocobase plugin register user-sync`, and `department` as well when departments are wanted. The LDAP plugin then registers the source type `ldap` by itself; without user sync it does nothing and needs no change.
+2. On System settings › User sync, an administrator adds a source of the type LDAP / Active Directory. Prefer linking it to the LDAP authenticator people sign in with: both use the same external ID, so nobody gets a second account. An `ldap` section with `ldap(runtime)` cannot be linked; move it to an authenticator first, or give the source a connection of its own.
+3. Ask which part of the directory to read (base DN) and which entries are users (user filter). Organizational units become departments. More than 10,000 users or 2,500 departments need several sources.
+4. The first sync writes nothing before the administrator confirms the preview. Do not confirm it for them.
+
+A directory with child domains needs a source for each domain: referrals are never followed. The README's "Sync users and departments" section lists what is read and what stops a sync.
 
 ## Verification
 

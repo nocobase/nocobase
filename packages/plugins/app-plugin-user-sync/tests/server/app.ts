@@ -157,6 +157,16 @@ export const directory: UserSyncSourceType = {
           ? null
           : text('badDn', '{{label}} must be a DN.'),
     },
+    {
+      path: 'userFilter',
+      type: 'string',
+      label: text('userFilter', 'User filter'),
+      onlyFor: 'users',
+      validate: (value) =>
+        String(value).startsWith('(')
+          ? null
+          : text('badFilter', '{{label}} must be a filter.'),
+    },
   ],
   authenticator: {
     type: 'corp',

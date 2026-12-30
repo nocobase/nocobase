@@ -22,6 +22,11 @@ const enUS = {
     users_syncName: 'Update the name at sign-in',
     users_syncEmail: 'Update the email at sign-in',
     users_defaultPermissionSets: 'Permission sets for new users',
+    baseDn: 'Base DN',
+    baseDnHint: 'Only what is below it is synced.',
+    userFilter: 'User filter',
+    userFilterHint:
+      'An LDAP filter for the people to sync. A filter of your own for Active Directory has to leave out computer accounts.',
   },
   problems: {
     hiddenSet:
@@ -31,6 +36,34 @@ const enUS = {
     filter:
       '{{label}} must be one filter in parentheses that contains the username placeholder.',
     attribute: '{{label}} must be the name of a directory attribute.',
+    baseDn:
+      '{{label}} must be a distinguished name, such as DC=example,DC=com.',
+    userFilter:
+      '{{label}} must be one valid LDAP filter in parentheses, without a username placeholder.',
+  },
+  /** Why a user synchronization could not read the directory. */
+  syncErrors: {
+    authenticatorInvalid:
+      'The settings of the authenticator cannot be used. Check them on the Authentication page.',
+    connectionInvalid:
+      'The connection settings cannot be used. Check them in the settings of the source.',
+    baseDnMissing: 'Enter a base DN in the settings of the source.',
+    userFilterMissing: 'Enter a user filter in the settings of the source.',
+    baseDnNotFound:
+      'The base DN does not exist, another server holds it, or the service account cannot see it.',
+    userFilterRefused: 'The directory does not accept the user filter.',
+    accessDenied:
+      'The directory does not let the service account read the base DN. Check the account and its permissions.',
+    tooManyUsers:
+      'More than 10,000 users match. Split them into several sources, each with its own base DN or user filter.',
+    tooManyUnits:
+      'There are more than 2,500 organizational units below the base DN. Split them into several sources, each with its own base DN.',
+    serverLimit:
+      'The server limits how much it returns, so not everything could be read. Raise its limits for the service account.',
+    interrupted:
+      'Reading the directory was interrupted before it was complete. Try again later.',
+    unitWithoutId:
+      'An organizational unit has no usable external ID. Check the external ID attribute and the permissions of the service account.',
   },
   /** What a connection test found, where the text of `diagnostics` needs a value or names a configuration path. */
   testFailures: {

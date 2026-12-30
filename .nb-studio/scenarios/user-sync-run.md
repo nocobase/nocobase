@@ -100,6 +100,27 @@ function: Syncing users
     "key": "user-sync-run.second-sync",
     "title": "An administrator syncs again without any change in the source",
     "expected": "The page says that everything is up to date and nothing is written. A user or department that left the source is only a reminder, and so is a user disabled there; nothing is changed or deleted here."
+  },
+  {
+    "key": "user-sync-run.ldap-structure",
+    "title": "An administrator syncs an LDAP directory with nested units",
+    "expected": "Organizational units become departments with the same nesting, and each user belongs to the unit their entry is in. A container that is no organizational unit is left out, and users directly in it have no department. Directories with more than a page of users are read completely."
+  },
+  {
+    "key": "user-sync-run.ldap-sign-in",
+    "title": "A person signs in with LDAP before or after being synced from the same authenticator",
+    "expected": "Both lead to one user with one linked account, the same name and the same permission sets. Somebody who signs in for the first time between the preview and the confirmation is reported as changed and is handled by the next sync.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-run.ldap-two-directories",
+    "title": "Two LDAP directories contain the same person",
+    "expected": "The first directory to sync the person decides the name, email and primary department, however often the two take turns, and the departments of the other one are additional. The other takes over only after a complete sync showed that the person is gone from the first."
+  },
+  {
+    "key": "user-sync-run.ldap-incomplete",
+    "title": "An LDAP directory cannot be read completely",
+    "expected": "A wrong base DN, a missing permission, a size limit of the server or a lost connection stops the sync with its reason, and nothing is written. A part held by another server is listed, the rest can be synced, and nobody is reported as missing."
   }
 ]
 ```

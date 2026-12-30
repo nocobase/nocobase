@@ -309,7 +309,12 @@ export function createSourceService(
       options: checkSettings(
         text,
         'options',
-        type.optionFields,
+        // The form does not show what does not apply, so nobody could correct it. It is checked once it applies again.
+        type.optionFields.map((field) =>
+          field.onlyFor && !input[field.onlyFor].enabled
+            ? { ...field, required: false, validate: undefined }
+            : field,
+        ),
         input.options ?? {},
         existing?.entry.options,
       ),

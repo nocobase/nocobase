@@ -21,6 +21,11 @@ const viVN: AuthLdapServerResource = {
     users_syncName: 'Cập nhật họ tên khi đăng nhập',
     users_syncEmail: 'Cập nhật email khi đăng nhập',
     users_defaultPermissionSets: 'Bộ quyền cho người dùng mới',
+    baseDn: 'DN gốc',
+    baseDnHint: 'Chỉ đồng bộ những gì nằm bên dưới.',
+    userFilter: 'Bộ lọc người dùng',
+    userFilterHint:
+      'Bộ lọc LDAP cho những người cần đồng bộ. Bộ lọc tự viết cho Active Directory phải loại trừ tài khoản máy tính.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,32 @@ const viVN: AuthLdapServerResource = {
     filter:
       '{{label}}: nhập một bộ lọc trong ngoặc đơn có chứa phần giữ chỗ cho tên người dùng.',
     attribute: '{{label}}: nhập tên của một thuộc tính trong thư mục.',
+    baseDn: '{{label}}: nhập một tên phân biệt, ví dụ DC=example,DC=com.',
+    userFilter:
+      '{{label}}: nhập một bộ lọc LDAP hợp lệ trong dấu ngoặc đơn, không có phần giữ chỗ tên người dùng.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'Không thể dùng cài đặt của trình xác thực. Hãy kiểm tra trên trang Xác thực.',
+    connectionInvalid:
+      'Không thể dùng cài đặt kết nối. Hãy kiểm tra trong cài đặt của nguồn.',
+    baseDnMissing: 'Hãy nhập DN gốc trong cài đặt của nguồn.',
+    userFilterMissing: 'Hãy nhập bộ lọc người dùng trong cài đặt của nguồn.',
+    baseDnNotFound:
+      'DN gốc không tồn tại, nằm trên máy chủ khác hoặc tài khoản dịch vụ không thấy được.',
+    userFilterRefused: 'Thư mục không chấp nhận bộ lọc người dùng.',
+    accessDenied:
+      'Thư mục không cho tài khoản dịch vụ đọc DN gốc. Hãy kiểm tra tài khoản và quyền của nó.',
+    tooManyUsers:
+      'Có hơn 10.000 người dùng khớp. Hãy chia thành nhiều nguồn, mỗi nguồn có DN gốc hoặc bộ lọc riêng.',
+    tooManyUnits:
+      'Có hơn 2.500 đơn vị tổ chức bên dưới DN gốc. Hãy chia thành nhiều nguồn, mỗi nguồn có DN gốc riêng.',
+    serverLimit:
+      'Máy chủ giới hạn số lượng trả về nên không đọc được tất cả. Hãy tăng giới hạn cho tài khoản dịch vụ.',
+    interrupted:
+      'Việc đọc thư mục bị gián đoạn trước khi hoàn tất. Hãy thử lại sau.',
+    unitWithoutId:
+      'Có đơn vị tổ chức không có ID bên ngoài dùng được. Hãy kiểm tra thuộc tính ID bên ngoài và quyền của tài khoản dịch vụ.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

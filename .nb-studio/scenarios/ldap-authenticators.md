@@ -42,6 +42,12 @@ function: LDAP authenticators
     "title": "An administrator changes an LDAP authenticator whose deployment sets group mappings",
     "expected": "The change is saved, the group mappings stay in effect, and a setting the deployment locks cannot be changed on the page.",
     "permission": true
+  },
+  {
+    "key": "ldap-authenticators.external-id-synced",
+    "title": "An administrator changes the external ID attribute of an LDAP authenticator that a user sync source uses",
+    "expected": "A confirmation names the source before anything is saved. Afterwards the source shows a problem and cannot be synced until the attribute is changed back.",
+    "permission": true
   }
 ]
 ```

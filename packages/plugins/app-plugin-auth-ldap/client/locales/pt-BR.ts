@@ -66,6 +66,12 @@ const ptBR: AuthLdapResource = {
     legacyConfirm: 'Usar essas contas',
     legacyRequired: 'Confirme ou escolha outro nome.',
   },
+  syncSource: {
+    externalIdHint:
+      'Reconhece cada pessoa e departamento no diretório. Não pode ser alterado depois que dados forem gravados.',
+    bindDnHint:
+      'A conta que lê os usuários e as unidades organizacionais a sincronizar.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'O login com conta do diretório não está ativado.',
     LDAP_UNAVAILABLE:
