@@ -1,3 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppConfigItem } from '@nocobase/app-server/config';
@@ -10,13 +15,35 @@ import {
   findUndeclaredApiRoutes,
   generateApiDocument,
 } from '@nocobase/app-server/router';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
+import { createDriveManager } from '@nocobase/drive';
 import { ServiceContainer } from '@nocobase/service-provider';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import {
+  readAppearanceAsset,
+  recordExistingAppearanceAssets,
+} from '../../server/appearance-assets.js';
 import appearanceRoute from '../../server/routes/appearance.js';
 import assetRoute from '../../server/routes/assets.js';
 import qualitySeed from '../fixtures/quality-seed.json';
 import { appearanceAccess } from '../../shared/access.js';
+
+let database: TestDatabase;
+beforeAll(async () => {
+  database = await createTestDatabase();
+  await database.database
+    .createMigrator({
+      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+      packageName: '@nocobase/app-plugin-config',
+    })
+    .latest();
+});
+afterAll(() => database.destroy());
 
 type Grant = 'read' | 'manage';
 
@@ -131,23 +158,28 @@ async function routes(
       { locale: 'zh-CN', label: '中文', direction: 'ltr' },
     ],
   } as never);
-  if (objects)
+  if (objects) {
+    const disk = {
+      put: (key: string, bytes: Uint8Array) => {
+        objects.set(key, bytes);
+        return Promise.resolve();
+      },
+      exists: (key: string) => Promise.resolve(objects.has(key)),
+      getBytes: (key: string) => Promise.resolve(objects.get(key)!),
+    };
     container.instance(driveManagerToken, {
-      use: () => ({
-        put: (key: string, bytes: Uint8Array) => {
-          objects.set(key, bytes);
-          return Promise.resolve();
-        },
-        exists: (key: string) => Promise.resolve(objects.has(key)),
-        getBytes: (key: string) => Promise.resolve(objects.get(key)!),
-      }),
+      use: () => disk,
+      useRecorded: () => Promise.resolve(disk),
     } as never);
+  }
+  container.instance(databaseManagerToken, database.database);
   const update = vi.fn(() =>
     Promise.resolve({ takesEffect: 'now', hint: 'Applied.' }),
   );
   const application = {
     container,
     config: {
+      get: () => ({ default: 'local' }),
       items: () => ITEMS,
       manifest: () => ({ schemaVersion: 1, sections }),
       status: () => ({ store: { name: store } }),
@@ -463,6 +495,55 @@ describe('brand images', () => {
       (await noStore.upload(new File([PNG], 'a.png', { type: 'image/png' })))
         .body.error.reason,
     ).toBe('CONFIG_STORE_DISABLED');
+  });
+
+  it('records the disk of images stored before records existed, where the default disk has them', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'brand-images-'));
+    try {
+      const drive = {
+        default: 'local',
+        disks: Object.fromEntries(
+          ['local', 'archive', 'empty'].map((name) => [
+            name,
+            {
+              driver: 'fs' as const,
+              location: path.join(root, name),
+              visibility: 'private' as const,
+            },
+          ]),
+        ),
+      };
+      const container = new ServiceContainer();
+      const manager = createDriveManager(drive);
+      container.instance(driveManagerToken, manager);
+      container.instance(databaseManagerToken, database.database);
+      const app = {
+        container,
+        config: { get: () => drive },
+      } as unknown as AppPluginApplication;
+      const old = `${randomUUID()}.png`;
+      await manager.use('local').put(`appearance/${old}`, PNG);
+      await manager.use('local').put('appearance/notes.txt', 'not an image');
+
+      await recordExistingAppearanceAssets(app);
+      drive.default = 'empty';
+      manager.update(drive);
+      // Nothing was ever uploaded to this disk, and an image already recorded keeps its disk.
+      await recordExistingAppearanceAssets(app);
+      expect(await readAppearanceAsset(app, old)).toEqual(PNG);
+      expect(
+        await database.database
+          .repository('configAppearanceAssets')
+          .findMany({ filter: { file: old } }),
+      ).toMatchObject([{ file: old, disk: 'local', size: PNG.length }]);
+      expect(
+        await database.database
+          .repository('configAppearanceAssets')
+          .exists({ filter: { file: 'notes.txt' } }),
+      ).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it('declares both routes in the API document, the image as public', async () => {

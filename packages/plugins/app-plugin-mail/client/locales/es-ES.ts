@@ -6,6 +6,7 @@ import pagesEsES from '../../shared/locales/pages.es-ES.js';
 
 const esES: LocaleResource<typeof enUS> = {
   ...pagesEsES,
+  fileUsage: 'Adjuntos de correo',
   content: {
     memberSyncPending:
       'El cuerpo aún no se ha descargado por completo. Podrá leerse tras la próxima sincronización del miembro.',

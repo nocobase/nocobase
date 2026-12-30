@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const deDE: ConfigClientResource = {
+  fileUsage: 'Markenbilder',
   access: {
     settings: { appearance: 'Erscheinungsbild' },
     actions: { read: 'Ansehen', manage: 'Ändern' },

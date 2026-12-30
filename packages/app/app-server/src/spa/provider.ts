@@ -69,9 +69,9 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
   });
 
 /**
- * The upload limits published to the page, read when a page is served. Drive is created on first use and fails when its
- * default disk cannot be used, such as an S3 disk without a bucket; then no limits are published and the page still
- * loads, so an administrator can open the file storage settings to see why.
+ * The upload limits published to the page, read when a page is served. While the default disk cannot be used, such as an
+ * S3 disk without a bucket, no limits are published and the page still loads, so an administrator can open the file
+ * storage settings to see why.
  */
 function uploadLimitsOf(
   app: SpaRoutesApplication,
@@ -81,10 +81,10 @@ function uploadLimitsOf(
   const drive = app.config.get<AppDriveConfig>('drive');
   if (!drive) return undefined;
   try {
-    return {
-      default: drive.default,
-      disks: app.container.resolve(driveManagerToken).limits,
-    };
+    const disks = app.container.resolve(driveManagerToken).limits;
+    return Object.hasOwn(disks, drive.default)
+      ? { default: drive.default, disks }
+      : undefined;
   } catch {
     return undefined;
   }

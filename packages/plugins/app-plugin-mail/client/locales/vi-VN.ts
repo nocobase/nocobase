@@ -6,6 +6,7 @@ import pagesViVN from '../../shared/locales/pages.vi-VN.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   ...pagesViVN,
+  fileUsage: 'Tệp đính kèm email',
   content: {
     memberSyncPending:
       'Nội dung chưa tải xong. Có thể xem sau lần đồng bộ tiếp theo của thành viên.',

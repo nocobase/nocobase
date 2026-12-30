@@ -5082,6 +5082,9 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:*
         version: link:../app-plugin-authorization
+      '@nocobase/app-plugin-file':
+        specifier: workspace:*
+        version: link:../app-plugin-file
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
@@ -5091,6 +5094,9 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
+      '@nocobase/drive':
+        specifier: workspace:*
+        version: link:../../libs/drive
       '@nocobase/i18n':
         specifier: workspace:*
         version: link:../../libs/i18n
@@ -5914,6 +5920,9 @@ importers:
       '@nocobase/app-plugin-concurrency':
         specifier: workspace:^
         version: link:../app-plugin-concurrency
+      '@nocobase/app-plugin-file':
+        specifier: workspace:^
+        version: link:../app-plugin-file
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server

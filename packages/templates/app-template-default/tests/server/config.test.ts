@@ -163,8 +163,8 @@ describe('application config', () => {
       for (const path of ['drive.disks', 'mailers', 'notification.channels']) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          // Application mailers and notification channels are read on use; disks need a restart.
-          apply: path === 'drive.disks' ? 'restart' : 'live',
+          // Application mailers and notification channels are read on use; Drive replaces its disks.
+          apply: 'live',
         });
       }
       const disks = groups.get('drive.disks')!;

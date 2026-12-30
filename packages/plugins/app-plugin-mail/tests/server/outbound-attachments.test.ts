@@ -36,8 +36,9 @@ describe('outbound attachment cleanup', () => {
             throw new Error('Storage unavailable');
           }),
         }),
+        useRecorded: () => Promise.reject(new Error('Unexpected read')),
       },
-      'local',
+      () => 'local',
     );
 
     await expect(
@@ -90,8 +91,9 @@ describe('outbound attachment cleanup', () => {
             if (key !== later.key) throw new Error('Storage unavailable');
           }),
         }),
+        useRecorded: () => Promise.reject(new Error('Unexpected read')),
       },
-      'local',
+      () => 'local',
     );
 
     await expect(

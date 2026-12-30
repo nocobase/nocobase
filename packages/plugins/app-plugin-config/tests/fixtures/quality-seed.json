@@ -19,6 +19,13 @@
         "nodeId": "seed-node"
       }
     ],
+    "configAppearanceAssets": [
+      {
+        "id": "5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png",
+        "file": "5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png",
+        "disk": "local"
+      }
+    ],
     "appearanceImages": [
       {
         "id": "5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png",
@@ -36,7 +43,12 @@
   },
   "declarations": [
     {
-      "on": ["configEntries", "configMeta", "configNodes"],
+      "on": [
+        "configEntries",
+        "configMeta",
+        "configNodes",
+        "configAppearanceAssets"
+      ],
       "access": "none",
       "reason": "The configuration provider reads and writes these tables itself. Plugins use app.config for runtime settings. Operators inspect configuration items and node status with the local nocobase config CLI."
     },
@@ -48,7 +60,7 @@
     {
       "on": ["GET /api/config/appearance/assets/{file}"],
       "access": "none",
-      "reason": "Brand images are public: the sign-in page, the browser tab icon and other sites' link previews load them without a session. Only generated names under the appearance/ prefix of the default disk are served."
+      "reason": "Brand images are public: the sign-in page, the browser tab icon and other sites' link previews load them without a session. Only generated names under the appearance/ prefix of the disk that holds the image are served."
     }
   ]
 }

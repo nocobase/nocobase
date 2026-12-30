@@ -51,6 +51,7 @@ const pages = {
   },
   myConversations: 'My conversations',
   fileUsage: 'Chat attachments',
+  skillFileUsage: 'Skill files',
   modelSuggestions: {
     design:
       'Strongest reasoning: proposals, architecture, hard investigations and reviews of important changes; also routine implementation, cross-package changes and writing proposals.',

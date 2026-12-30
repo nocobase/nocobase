@@ -333,7 +333,7 @@ agents:
     disk: s3 # the Drive disk skills' file contents go to; drive.default by default
 ```
 
-Skills' file contents are stored once per content at `skills/blobs/<sha256>` on the Drive disk `agents.skills.disk` names, Drive's default disk when it names none; an application without Drive keeps them under `storage/agents`. Moving to another disk does not copy what is stored: copy `skills/blobs/` across first.
+Skills' file contents are stored once per content at `skills/blobs/<sha256>` on the Drive disk `agents.skills.disk` names, Drive's default disk when it names none; an application without Drive keeps them under `storage/agents`. Each content is recorded with the disk that holds it, so changing the disk, or the default disk, applies to new contents while stored ones are still read from where they are. Contents stored by an earlier release are given the disk in use when the application first starts after the upgrade; change the disk only after that. Keep a disk configured while it holds contents.
 
 Model services are not configured here: they are added on the application's page or through `POST services`.
 

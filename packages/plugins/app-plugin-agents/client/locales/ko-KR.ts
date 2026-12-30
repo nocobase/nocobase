@@ -41,6 +41,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',
+  skillFileUsage: '스킬 파일',
   modelSuggestions: {
     design:
       '추론 능력이 가장 뛰어납니다. 기술 설계, 아키텍처, 복잡한 문제의 원인 분석, 중요한 변경의 리뷰에 적합합니다. 일반적인 구현, 여러 패키지에 걸친 변경, 제안서 작성도 할 수 있습니다.',

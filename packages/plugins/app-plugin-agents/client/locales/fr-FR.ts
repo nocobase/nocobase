@@ -41,6 +41,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Mes conversations',
   fileUsage: 'Pièces jointes du chat',
+  skillFileUsage: 'Fichiers des compétences',
   modelSuggestions: {
     design:
       'Raisonnement le plus avancé : propositions, architecture, enquêtes difficiles et revue des modifications importantes ; aussi implémentation courante et modifications entre paquets.',

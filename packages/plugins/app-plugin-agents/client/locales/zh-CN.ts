@@ -50,6 +50,7 @@ const zhCN: AgentsResource = {
   },
   myConversations: '我的对话',
   fileUsage: '对话附件',
+  skillFileUsage: '技能文件',
   modelSuggestions: {
     design:
       '推理最强：方案设计、架构、疑难排查、重要改动的代码评审；也能做常规实现、跨包改动、写方案',

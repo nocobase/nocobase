@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const jaJP: ConfigClientResource = {
+  fileUsage: 'ブランド画像',
   access: {
     settings: { appearance: '外観' },
     actions: { read: '表示', manage: '変更' },

@@ -41,6 +41,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',
+  skillFileUsage: 'Tệp kỹ năng',
   modelSuggestions: {
     design:
       'Suy luận mạnh nhất: đề xuất, kiến trúc, điều tra vấn đề khó và đánh giá thay đổi quan trọng; cũng triển khai thông thường và thay đổi nhiều gói.',

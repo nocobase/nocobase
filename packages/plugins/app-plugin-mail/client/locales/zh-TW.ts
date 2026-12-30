@@ -6,6 +6,7 @@ import pagesZhTW from '../../shared/locales/pages.zh-TW.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   ...pagesZhTW,
+  fileUsage: '郵件附件',
   content: {
     memberSyncPending: '內文尚未下載完成，成員下次同步後可查看。',
     tooLarge:

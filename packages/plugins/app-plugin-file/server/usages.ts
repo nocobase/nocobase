@@ -28,7 +28,10 @@ export interface FileUsageDefinition {
   readonly title: FileUsageText;
   /** The package that owns the feature; omitted for the application's own. */
   readonly plugin?: string;
-  /** The file Collection, with the columns `FILE_COLUMNS` lists. */
+  /**
+   * The Collection holding one record per stored file. Its `disk` and `size` columns are counted for the file storage
+   * page; a Collection used through the file repository has every column `FILE_COLUMNS` lists.
+   */
   readonly collection: string;
   readonly connection?: string;
   readonly disk: FileUsageDisk;

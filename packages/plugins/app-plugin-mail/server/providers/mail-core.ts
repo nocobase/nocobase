@@ -3,6 +3,7 @@ import {
   ServiceProvider,
   type ServiceResolver,
 } from '@nocobase/service-provider';
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
@@ -160,10 +161,14 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
       (container) =>
         new DriveMailOutboundAttachmentStorage(
           container.resolve(mailStoreToken),
-          // Drive is created on first use, so the application still starts while its default disk is unusable, such
-          // as an S3 disk without a bucket.
-          { use: (disk) => container.resolve(driveManagerToken).use(disk) },
-          this.app.config.get<AppDriveConfig>('drive')!.default,
+          // Asked on each use, so the application still starts while its default disk is unusable, such as an S3 disk
+          // without a bucket, and a new default disk applies to the next attachment.
+          {
+            use: (disk) => container.resolve(driveManagerToken).use(disk),
+            useRecorded: (disk) =>
+              container.resolve(driveManagerToken).useRecorded(disk),
+          },
+          () => this.app.config.get<AppDriveConfig>('drive')!.default,
         ),
     );
     this.app.container.singleton(
@@ -246,6 +251,22 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   }
 
   public override boot(): Promise<void> {
+    // Listed on the file storage settings page, with the disk its files go to and how many it holds.
+    if (this.app.container.has(serverFileRepositoryManagerToken))
+      this.app.container
+        .resolve(serverFileRepositoryManagerToken)
+        .registerUsage({
+          id: 'mail.outboundAttachments',
+          title: {
+            key: 'fileUsage',
+            ns: '@nocobase/app-plugin-mail',
+            defaultValue: 'Mail attachments',
+          },
+          plugin: '@nocobase/app-plugin-mail',
+          collection: 'mailOutboundAttachments',
+          disk: { default: true },
+          download: 'authenticated',
+        });
     this.warnAboutDevelopmentOAuthReturn();
     if (this.app.container.has(realtimeServiceToken)) {
       this.realtimeTopic = this.app.container

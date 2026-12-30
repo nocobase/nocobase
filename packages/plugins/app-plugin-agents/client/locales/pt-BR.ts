@@ -41,6 +41,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Minhas conversas',
   fileUsage: 'Anexos do chat',
+  skillFileUsage: 'Arquivos das habilidades',
   modelSuggestions: {
     design:
       'Raciocínio mais forte: propostas, arquitetura, investigações difíceis e revisão de alterações importantes; também implementação comum e alterações entre pacotes.',

@@ -40,6 +40,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   myConversations: '我的會話',
   fileUsage: '對話附件',
+  skillFileUsage: '技能檔案',
   modelSuggestions: {
     design:
       '最強推理：方案設計、架構、疑難排查、重要修改的程式碼審查；也能進行一般實作、跨套件修改及撰寫方案',
