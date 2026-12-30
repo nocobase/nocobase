@@ -61,7 +61,7 @@ const stream = await disk.getStream(record.key);
 
 Tell the application which disks a feature needs, so that they cannot be deleted from under it:
 
-- A configuration field that holds a disk name declares `references: 'drive.disks'` in its `defineAppConfig` fields, for example `fields: { 'archive.disk': { type: 'string', references: 'drive.disks' } }`. A disk named there cannot be deleted.
+- A configuration field that holds a disk name declares `references: 'drive.disks'` in its `defineAppConfig` fields, for example `fields: { disk: { type: 'string', references: 'drive.disks' } }`. Field paths are relative to the configuration section, so a nested field is `'artifacts.disk'`. A disk named there cannot be deleted.
 - A feature that stores files registers its Collection with the File plugin's `registerUsage()`. A disk is protected while the feature writes new files to it or its records name it. The Collection needs a `disk` field with the disk's name and a `size` field in bytes.
 
 File Repository selects these same disks by name. Use the installed File plugin for file records, Repository upload/download operations, and their permissions. Direct Drive operations do not create File Repository records or perform its authorization checks. Changing the default disk does not move stored objects or rewrite existing records.
