@@ -1583,6 +1583,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    const viaAgent = (url: string) =>
+      testApp.request(url, { headers: { 'x-test-agent': 'run-view' } });
+    const documentUrl = `/approvalFlows/documents/${other.id}`;
+    expect((await viaAgent(documentUrl)).status).toBe(200);
+    expect((await viaAgent(documentUrl + '/files/1')).status).toBe(403);
+    expect((await viaAgent('/approvalFlows/tasks')).status).toBe(403);
     // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
     const people = (agent: string) =>
       testApp.request('/approvalFlows/people?q=stafftest', {
@@ -3038,6 +3044,14 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
         },
       },
     },
+    {
+      lead: [
+        {
+          resource: { type: 'approvalFlows', id: 'approvalFlows.documents' },
+          actions: [{ action: 'view' }],
+        },
+      ],
+    },
   );
   const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
   const upload = (session: Session, query = '?approvalKey=leave') => {
@@ -3083,6 +3097,80 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   );
   expect(await (await get(copy, download)).text()).toBe('quoted price');
   const leadView = await data(await get(lead.session, path));
+  // Model both API-key provider hooks without installing another plugin in every center test.
+  app.container
+    .resolve(authenticationToken)
+    .addScopedCredentialCheck(async (_, req) =>
+      ['none', 'view'].includes(req.headers.get('x-test-key') ?? ''),
+    );
+  app.container.resolve(authorizationToken).use(async (req, next) => {
+    const key = req.http.req.header('x-test-key');
+    if (key)
+      req.keyScope = {
+        keyId: key,
+        permissions:
+          key === 'full'
+            ? null
+            : key === 'view'
+              ? [
+                  {
+                    resource: {
+                      type: 'resource',
+                      id: 'approvalFlows.documents',
+                    },
+                    actions: ['view'],
+                  },
+                ]
+              : [],
+        objects: () => 'all',
+        allows: (resource, action) =>
+          key === 'full' ||
+          (key === 'view' &&
+            resource.id === 'approvalFlows.documents' &&
+            action === 'view'),
+      };
+    await next();
+  });
+  const keyed = (session: Session, key: string): Session => ({
+    ...session,
+    fetch: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('x-test-key', key);
+      return session.fetch(url, { ...init, headers });
+    },
+  });
+  const approve = `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`;
+  for (const key of ['none', 'view']) {
+    const applicant = keyed(staff.session, key);
+    const handler = keyed(lead.session, key);
+    expect((await upload(applicant)).status).toBe(403);
+    expect((await handler.fetch(approve, request({}))).status).toBe(403);
+    for (const url of [
+      '/approvalFlows/tasks',
+      '/approvalFlows/people?q=staff',
+      '/approvalFlows?startable=true',
+      '/approvalFlows/documents?mine=true',
+      '/approvalFlows/leave/startForm',
+    ])
+      expect((await get(handler, url)).status).toBe(403);
+    for (const url of [
+      path,
+      path + '/events',
+      download,
+      '/approvalFlows/documents?refKey=test',
+    ]) {
+      // The applicant lacks the underlying view grant even when the key names it.
+      expect((await get(applicant, url)).status).toBe(403);
+      expect((await get(handler, url)).status).toBe(key === 'view' ? 200 : 403);
+    }
+  }
+  expect(
+    await data(await get(keyed(lead.session, 'view'), path)),
+  ).toMatchObject({ myTasks: [], actions: { comment: false } });
+  const full = keyed(staff.session, 'full');
+  expect((await get(full, '/approvalFlows/leave/startForm')).status).toBe(200);
+  expect(await (await get(full, download)).text()).toBe('quoted price');
+  expect((await get(full, path)).status).toBe(200);
   await data(
     await lead.session.fetch(
       `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`,

@@ -28,11 +28,7 @@ import { approvalViewsToken } from '@nocobase/app-plugin-approvals/server/tokens
 const approvalFlowsDownloadAttachment: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const {
-      personalAuth: auth,
-      authz,
-      operation,
-    } = approvalRouteMiddleware(app);
+    const { auth, authz, operation } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const router = approvalRouter();
     router.get(
@@ -45,7 +41,7 @@ const approvalFlowsDownloadAttachment: AppApiRouteContribution<AppPluginApplicat
         ...operation('approvalFlowsDownloadAttachment'),
         summary: 'Download an approval attachment',
         description:
-          'The caller must have permission to view the document. The file must belong to that document.',
+          'Participants may download in person. Scoped keys need `approvalFlows.documents/view`. The file must belong to that document.',
         responses: {
           200: {
             description: 'The original file as a download.',
