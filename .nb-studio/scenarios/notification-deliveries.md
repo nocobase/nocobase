@@ -5,6 +5,18 @@ function: Notification delivery log
 ```json
 [
   {
+    "key": "notifications.skipped",
+    "title": "An administrator investigates recipients skipped in a dispatch",
+    "expected": "The dispatch shows reasons and counts even if nobody received the message. Email addresses and phone numbers are masked.",
+    "permission": true
+  },
+  {
+    "key": "notifications.retention",
+    "title": "An administrator sets how long notification history is kept",
+    "expected": "The saved retention period survives a reload. Zero disables cleanup and invalid periods leave the previous value unchanged.",
+    "permission": true
+  },
+  {
     "key": "notifications.retry-delivery",
     "title": "An administrator retries a failed notification delivery",
     "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failed delivery leaves the Failed filter of the delivery log.",

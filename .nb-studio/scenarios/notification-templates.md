@@ -5,6 +5,12 @@ function: Notification message templates
 ```json
 [
   {
+    "key": "notifications.direct-mode",
+    "title": "An administrator identifies a direct-only template",
+    "expected": "Template details show that delivery bypasses persistent history, and editing the text cannot change the delivery mode.",
+    "permission": true
+  },
+  {
     "key": "notifications.kinds-columns",
     "title": "An administrator compares the channel policies of notification kinds",
     "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel with a warning icon beside its one-line column name whose tooltip, on hover and keyboard focus, says that no channel is set up and points to the Channels tab, and a disabled channel adds no column of its own."
@@ -54,8 +60,8 @@ function: Notification message templates
   },
   {
     "key": "notifications.email-manual-link",
-    "title": "A recipient reads a notification whose email template omits the record link",
-    "expected": "The email contains the template text without a link, even when the notification has a destination.",
+    "title": "A recipient opens the record linked from a notification email",
+    "expected": "A safe destination is available in the plain text and HTML email. Template text containing angle brackets appears as text.",
     "requires": ["mail"]
   }
 ]

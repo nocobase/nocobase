@@ -54,14 +54,14 @@ const kindNotFound = (context: Context): never => {
 export function createListTemplatesRoute(legacy = false): Route {
   return defineApiRoutes<
     AppPluginApplication<NotificationProviderApplicationConfig>
-  >(({ container }) => {
+  >(({ container, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
     const runtime = () => container.resolve(notificationRuntimeToken);
     const kinds = () => container.resolve(notificationTemplateRegistryToken);
     router.onError(notificationErrorHandler).get(
       legacy ? '/notifications/kinds' : '/notifications/templates',
-      successor(legacy),
+      successor(legacy, publicBasePath),
       container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       access('read'),
@@ -130,7 +130,7 @@ export function createListTemplatesRoute(legacy = false): Route {
 export function createGetTemplateRoute(legacy = false): Route {
   return defineApiRoutes<
     AppPluginApplication<NotificationProviderApplicationConfig>
-  >(({ container }) => {
+  >(({ container, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
     const kinds = () => container.resolve(notificationTemplateRegistryToken);
@@ -139,7 +139,7 @@ export function createGetTemplateRoute(legacy = false): Route {
       legacy
         ? '/notifications/kinds/:kindId'
         : '/notifications/templates/:templateId',
-      successor(legacy),
+      successor(legacy, publicBasePath),
       container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       access('read'),
@@ -179,7 +179,7 @@ export function createGetTemplateRoute(legacy = false): Route {
 export function createPreviewTemplateRoute(legacy = false): Route {
   return defineApiRoutes<
     AppPluginApplication<NotificationProviderApplicationConfig>
-  >(({ container, config }) => {
+  >(({ container, config, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
     const kinds = () => container.resolve(notificationTemplateRegistryToken);
@@ -188,7 +188,7 @@ export function createPreviewTemplateRoute(legacy = false): Route {
       legacy
         ? '/notifications/kinds/:kindId/preview'
         : '/notifications/templates/:templateId/preview',
-      successor(legacy),
+      successor(legacy, publicBasePath),
       container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       describeAudit({
@@ -259,7 +259,7 @@ export function createUpdateTemplateRoute(
 ): Route {
   return defineApiRoutes<
     AppPluginApplication<NotificationProviderApplicationConfig>
-  >(({ container }) => {
+  >(({ container, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
     const kinds = () => container.resolve(notificationTemplateRegistryToken);
@@ -269,7 +269,7 @@ export function createUpdateTemplateRoute(
       legacy
         ? '/notifications/kinds/:kindId/template'
         : '/notifications/templates/:templateId',
-      successor(legacy),
+      successor(legacy, publicBasePath),
       container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       // Every save, refusal and conflict is audited with the signed-in user, the kind, the language and the revision it

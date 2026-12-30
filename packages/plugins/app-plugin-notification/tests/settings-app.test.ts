@@ -236,6 +236,8 @@ test('applies saved retries and rate limits to the next delivery and request wit
     json('PATCH', {
       revision: settings.data.configuration.revision,
       values: {
+        'notification.logs.retentionDays': 0,
+        'notification.logs.pruneBatchSize': 15,
         'notification.retry.maxAttempts': 4,
         'notification.retry.intervalMs': 2_000,
         'notification.rateLimits.channelTest': { max: 1, windowMs: 60_000 },
@@ -259,6 +261,8 @@ test('applies saved retries and rate limits to the next delivery and request wit
   const current = await (
     await person.fetch('/notifications/runtimeSettings')
   ).json();
+  expect(app.config.get('notification.logs.retentionDays')).toBe(0);
+  expect(app.config.get('notification.logs.pruneBatchSize')).toBe(15);
   expect(
     (
       await person.fetch(

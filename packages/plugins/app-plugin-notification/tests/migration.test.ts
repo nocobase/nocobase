@@ -813,3 +813,18 @@ async function idempotencyIndexPredicate(
   ).toBeDefined();
   return constraint?.type === 'unique' ? constraint.predicate : undefined;
 }
+
+describeMigration(templatesMigration.name, {
+  sources: notificationMigrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('notificationTemplates').toHaveField('revision', {
+      type: 'integer',
+      nullable: false,
+    });
+    await expectCollection('notificationDispatches').toHaveField('kind');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('notificationTemplates').not.toExist();
+    await expectCollection('notificationDispatches').toHaveField('kind');
+  },
+});

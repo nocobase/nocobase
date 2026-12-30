@@ -260,6 +260,8 @@ const runtime: AppRuntimeDefinition = defineAppRuntime({
         'channels.*.type',
         'channels.*.enabled',
         'channels.*.token',
+        'logs.retentionDays',
+        'logs.pruneBatchSize',
         'retry.maxAttempts',
         'retry.intervalMs',
         'rateLimits.channelTest.max',
@@ -269,6 +271,7 @@ const runtime: AppRuntimeDefinition = defineAppRuntime({
       apply: {
         '*': 'restart',
         'channels.**': 'live',
+        'logs.**': 'live',
         'retry.**': 'live',
         'rateLimits.**': 'live',
       },

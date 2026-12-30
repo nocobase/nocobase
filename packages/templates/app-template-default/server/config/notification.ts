@@ -4,6 +4,7 @@ import type { NotificationConfig } from '@nocobase/app-plugin-notification/serve
 
 const notification: AppConfigFactory<NotificationConfig> =
   defineMailChannelsConfig({
+    writable: ['logs.retentionDays', 'logs.pruneBatchSize'],
     fields: {
       'channels.*.enabled': { type: 'boolean', default: true },
       'channels.*.mailer': { references: 'mailers' },

@@ -61,10 +61,11 @@ export function notificationsGetLogRoute(
   authorize: MiddlewareHandler<AuthorizationEnv>,
   access: MiddlewareHandler<NotificationLogsEnv>,
   legacy = true,
+  publicBasePath = '',
 ): Hono<NotificationLogsEnv> {
   return new Hono<NotificationLogsEnv>().onError(notificationErrorHandler).get(
     path,
-    successor(legacy),
+    successor(legacy, publicBasePath),
     authenticate,
     authorize,
     access,
@@ -108,7 +109,7 @@ export function notificationsGetLogRoute(
 }
 
 export function createGetDispatchRoute(legacy = false): Route {
-  return defineApiRoutes(({ container }) =>
+  return defineApiRoutes(({ container, publicBasePath }) =>
     new Hono().route(
       '/',
       notificationsGetLogRoute(
@@ -120,6 +121,7 @@ export function createGetDispatchRoute(legacy = false): Route {
         container.resolve(authorizationToken).middleware(),
         requireLogAccess,
         legacy,
+        publicBasePath,
       ),
     ),
   );
@@ -132,10 +134,11 @@ export function notificationsListLogsRoute(
   authorize: MiddlewareHandler<AuthorizationEnv>,
   access: MiddlewareHandler<NotificationLogsEnv>,
   legacy = true,
+  publicBasePath = '',
 ): Hono<NotificationLogsEnv> {
   return new Hono<NotificationLogsEnv>().onError(notificationErrorHandler).get(
     path,
-    successor(legacy),
+    successor(legacy, publicBasePath),
     authenticate,
     authorize,
     access,
@@ -176,7 +179,7 @@ export function notificationsListLogsRoute(
 }
 
 export function createListDispatchesRoute(legacy = false): Route {
-  return defineApiRoutes(({ container }) =>
+  return defineApiRoutes(({ container, publicBasePath }) =>
     new Hono().route(
       '/',
       notificationsListLogsRoute(
@@ -186,6 +189,7 @@ export function createListDispatchesRoute(legacy = false): Route {
         container.resolve(authorizationToken).middleware(),
         requireLogAccess,
         legacy,
+        publicBasePath,
       ),
     ),
   );

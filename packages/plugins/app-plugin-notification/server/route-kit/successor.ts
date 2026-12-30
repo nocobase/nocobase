@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-export function successor(legacy: boolean): MiddlewareHandler {
+export function successor(legacy: boolean, basePath = ''): MiddlewareHandler {
   return async (context, next) => {
     if (legacy) {
       const path = context.req.path
@@ -7,7 +7,13 @@ export function successor(legacy: boolean): MiddlewareHandler {
         .replace(/(\/templates\/[^/]+)\/template$/u, '$1')
         .replace(/\/logs(?=\/|$)/u, '/dispatches');
       context.header('Deprecation', 'true');
-      context.header('Link', '<' + path + '>; rel="successor-version"');
+      context.header(
+        'Link',
+        '<' +
+          basePath.replace(/\/$/u, '') +
+          path +
+          '>; rel="successor-version"',
+      );
     }
     await next();
   };
