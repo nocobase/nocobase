@@ -14,15 +14,18 @@ const idID: LocaleResource<typeof enUS> = {
       label: 'Penyimpanan kompatibel S3',
       description:
         'Amazon S3, MinIO, Cloudflare R2, dan layanan kompatibel lainnya.',
+      iamRole: 'Peran IAM server (kredensial bawaan)',
+      credentialsHelp:
+        'Pilih peran IAM jika server memilikinya, misalnya di AWS EC2 atau EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Penyimpanan objek dari Alibaba Cloud.',
-      accessKeys: 'Kunci akses',
       ramRole: 'Peran RAM server ECS',
     },
     units: { ms: 'md' },
     fields: {
+      accessKeys: 'Kunci akses',
       bucket: 'Bucket',
       accessKeyId: 'ID kunci akses',
       supportsACL: 'Atur akses per file (ACL)',
@@ -36,15 +39,13 @@ const idID: LocaleResource<typeof enUS> = {
       endpoint: 'Endpoint',
       endpointHelp:
         'Hanya untuk layanan kompatibel. Kosongkan untuk Amazon S3.',
-      serverCredentials:
-        'Kosongkan kedua kunci untuk memakai peran cloud server.',
       secretAccessKey: 'Kunci akses rahasia',
       cdnUrl: 'Alamat unduhan publik',
       cdnUrlHelp:
         'CDN atau domain di depan bucket, dipakai untuk tautan ke file publik.',
       forcePathStyle: 'Alamat dengan bucket di jalur',
       forcePathStyleHelp:
-        'Aktifkan untuk MinIO dan layanan lain yang menaruh bucket di jalur.',
+        'Nonaktif: https://bucket.s3.example.com/file. Aktif: https://s3.example.com/bucket/file (biasanya diperlukan untuk MinIO).',
       encryption: 'Enkripsi sisi server',
       encryptionHelp:
         'Metode yang dipakai penyimpanan untuk mengenkripsi file baru.',
@@ -64,8 +65,6 @@ const idID: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Masukkan alamat https tanpa jalur.',
       publicAddress:
         'Masukkan alamat http atau https tanpa nama pengguna dan kata sandi, atau jalur yang diawali /.',
-      keyPair:
-        'Isi kedua kunci, atau kosongkan keduanya untuk memakai peran cloud server.',
       webAddress:
         'Masukkan alamat http atau https tanpa nama pengguna dan kata sandi.',
     },

@@ -13,15 +13,18 @@ const zhTW: LocaleResource<typeof enUS> = {
     s3: {
       label: 'S3 相容儲存',
       description: 'Amazon S3、MinIO、Cloudflare R2 以及其他相容服務。',
+      iamRole: '伺服器 IAM 角色（預設憑證）',
+      credentialsHelp:
+        'IAM 角色適用於已繫結 IAM 角色的伺服器，例如 AWS EC2、EKS。',
     },
     oss: {
       label: '阿里雲 OSS',
       description: '阿里雲的物件儲存。',
-      accessKeys: '存取金鑰',
       ramRole: 'ECS 伺服器的 RAM 角色',
     },
     units: { ms: '毫秒' },
     fields: {
+      accessKeys: '存取金鑰',
       bucket: 'Bucket',
       accessKeyId: 'Access Key ID',
       supportsACL: '依檔案設定存取權限（ACL）',
@@ -32,12 +35,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       regionHelp: '沒有區域概念的相容服務通常填寫 us-east-1 或 auto。',
       endpoint: '端點',
       endpointHelp: '僅用於相容服務。使用 Amazon S3 時請留空。',
-      serverCredentials: '兩個金鑰都留空時，使用伺服器的雲端角色。',
       secretAccessKey: 'Secret Access Key',
       cdnUrl: '公開下載位址',
       cdnUrlHelp: 'Bucket 前的 CDN 或網域，用於公開檔案的連結。',
       forcePathStyle: '路徑形式的位址',
-      forcePathStyleHelp: 'MinIO 等將 Bucket 放在路徑中的服務需要開啟。',
+      forcePathStyleHelp:
+        '關閉：https://bucket.s3.example.com/file；開啟：https://s3.example.com/bucket/file（MinIO 等相容服務通常需要開啟）。',
       encryption: '伺服器端加密',
       encryptionHelp: '儲存空間加密新檔案時使用的方式。',
       credentials: '憑證',
@@ -55,7 +58,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       httpsOrigin: '請輸入不含路徑的 https 位址。',
       publicAddress:
         '請輸入不含使用者名稱和密碼的 http 或 https 位址，或以 / 開頭的路徑。',
-      keyPair: '請同時填寫兩個金鑰，或都留空以使用伺服器的雲端角色。',
       webAddress: '請輸入不含使用者名稱和密碼的 http 或 https 位址。',
     },
   },

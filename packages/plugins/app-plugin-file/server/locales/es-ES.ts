@@ -14,15 +14,18 @@ const esES: LocaleResource<typeof enUS> = {
       label: 'Almacenamiento compatible con S3',
       description:
         'Amazon S3, MinIO, Cloudflare R2 y otros servicios compatibles.',
+      iamRole: 'Rol de IAM del servidor (credenciales predeterminadas)',
+      credentialsHelp:
+        'Elige el rol de IAM si el servidor tiene uno asignado, por ejemplo en AWS EC2 o EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Almacenamiento de objetos de Alibaba Cloud.',
-      accessKeys: 'Claves de acceso',
       ramRole: 'Rol RAM del servidor ECS',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Claves de acceso',
       bucket: 'Bucket',
       accessKeyId: 'ID de clave de acceso',
       supportsACL: 'Definir el acceso por archivo (ACL)',
@@ -36,15 +39,13 @@ const esES: LocaleResource<typeof enUS> = {
       endpoint: 'Endpoint',
       endpointHelp:
         'Solo para un servicio compatible. Déjalo vacío para Amazon S3.',
-      serverCredentials:
-        'Deja ambas claves vacías para usar el rol de nube del servidor.',
       secretAccessKey: 'Clave de acceso secreta',
       cdnUrl: 'Dirección pública de descarga',
       cdnUrlHelp:
         'Una CDN o un dominio delante del bucket, usado en los enlaces a archivos públicos.',
       forcePathStyle: 'Direcciones con el bucket en la ruta',
       forcePathStyleHelp:
-        'Actívalo para MinIO y otros servicios que ponen el bucket en la ruta.',
+        'Desactivado: https://bucket.s3.example.com/file. Activado: https://s3.example.com/bucket/file (normalmente necesario para MinIO).',
       encryption: 'Cifrado en el servidor',
       encryptionHelp:
         'El método con el que el almacenamiento cifra los archivos nuevos.',
@@ -64,8 +65,6 @@ const esES: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Introduce una dirección https sin ruta.',
       publicAddress:
         'Introduce una dirección http o https sin usuario ni contraseña, o una ruta que empiece por /.',
-      keyPair:
-        'Introduce ambas claves o déjalas vacías para usar el rol de nube del servidor.',
       webAddress:
         'Introduce una dirección http o https sin usuario ni contraseña.',
     },

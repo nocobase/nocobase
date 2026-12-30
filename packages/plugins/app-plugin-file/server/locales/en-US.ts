@@ -10,15 +10,18 @@ const enUS = {
       label: 'S3-compatible storage',
       description:
         'Amazon S3, MinIO, Cloudflare R2 and other compatible services.',
+      iamRole: 'IAM role of the server (default credentials)',
+      credentialsHelp:
+        'Choose the IAM role for a server that has one attached, such as on AWS EC2 or EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Object storage of Alibaba Cloud.',
-      accessKeys: 'Access keys',
       ramRole: 'RAM role of the ECS server',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Access keys',
       bucket: 'Bucket',
       accessKeyId: 'Access key ID',
       supportsACL: 'Set access per file (ACL)',
@@ -31,15 +34,13 @@ const enUS = {
         'A compatible service without regions usually takes us-east-1 or auto.',
       endpoint: 'Endpoint',
       endpointHelp: 'Only for a compatible service. Leave empty for Amazon S3.',
-      serverCredentials:
-        'Leave both keys empty to use the cloud role of the server.',
       secretAccessKey: 'Secret access key',
       cdnUrl: 'Public download address',
       cdnUrlHelp:
         'A CDN or domain in front of the bucket, used for links to public files.',
       forcePathStyle: 'Path-style addresses',
       forcePathStyleHelp:
-        'Turn on for MinIO and other services that put the bucket in the path.',
+        'Off: https://bucket.s3.example.com/file. On: https://s3.example.com/bucket/file (usually needed for MinIO).',
       encryption: 'Server-side encryption',
       encryptionHelp: 'The method the storage encrypts new files with.',
       credentials: 'Credentials',
@@ -57,8 +58,6 @@ const enUS = {
       httpsOrigin: 'Enter an https address without a path.',
       publicAddress:
         'Enter an http or https address without a user name or password, or a path starting with /.',
-      keyPair:
-        'Enter both keys, or leave both empty to use the cloud role of the server.',
       webAddress:
         'Enter an http or https address without a user name or password.',
     },

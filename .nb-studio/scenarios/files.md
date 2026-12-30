@@ -112,6 +112,11 @@ function: File upload and storage
     "expected": "The type and the fields fixed at creation cannot be changed, a saved key reads as set, and after saving with the key left empty the disk still passes its check."
   },
   {
+    "key": "files.storage-s3-credentials",
+    "title": "An administrator switches an S3 disk between access keys and the server's IAM role",
+    "expected": "With the IAM role chosen the form asks for no keys, and after saving the disk no longer has the keys it had; with access keys chosen again, both must be entered before it can be saved."
+  },
+  {
     "key": "files.storage-default",
     "title": "An administrator chooses another default disk",
     "expected": "The chosen private disk carries the Default badge and new uploads that follow the default are stored on it, while files uploaded before still open. A public disk cannot be chosen, and its menu says why."

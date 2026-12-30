@@ -13,15 +13,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     s3: {
       label: 'S3 互換ストレージ',
       description: 'Amazon S3、MinIO、Cloudflare R2、その他の互換サービス。',
+      iamRole: 'サーバーの IAM ロール（既定の認証情報）',
+      credentialsHelp:
+        'IAM ロールは、AWS EC2 や EKS など、IAM ロールが割り当てられたサーバーで選択します。',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Alibaba Cloud のオブジェクトストレージです。',
-      accessKeys: 'アクセスキー',
       ramRole: 'ECS サーバーの RAM ロール',
     },
     units: { ms: 'ミリ秒' },
     fields: {
+      accessKeys: 'アクセスキー',
       bucket: 'バケット',
       accessKeyId: 'アクセスキー ID',
       supportsACL: 'ファイルごとにアクセス権を設定（ACL）',
@@ -35,15 +38,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       endpoint: 'エンドポイント',
       endpointHelp:
         '互換サービスでのみ指定します。Amazon S3 では空欄にします。',
-      serverCredentials:
-        '両方のキーを空欄にすると、サーバーのクラウドロールを使用します。',
       secretAccessKey: 'シークレットアクセスキー',
       cdnUrl: '公開ダウンロードアドレス',
       cdnUrlHelp:
         'バケットの前段にある CDN またはドメインです。公開ファイルのリンクに使用されます。',
       forcePathStyle: 'パス形式のアドレス',
       forcePathStyleHelp:
-        'MinIO など、バケットをパスに含めるサービスではオンにします。',
+        'オフ：https://bucket.s3.example.com/file、オン：https://s3.example.com/bucket/file（MinIO などの互換サービスでは通常オンにします）。',
       encryption: 'サーバー側の暗号化',
       encryptionHelp: 'ストレージが新しいファイルを暗号化する方式です。',
       credentials: '認証情報',
@@ -63,8 +64,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       httpsOrigin: 'パスを含まない https アドレスを入力してください。',
       publicAddress:
         'ユーザー名とパスワードを含まない http または https アドレス、または / で始まるパスを入力してください。',
-      keyPair:
-        '両方のキーを入力するか、両方を空欄にしてサーバーのクラウドロールを使用してください。',
       webAddress:
         'ユーザー名とパスワードを含まない http または https アドレスを入力してください。',
     },

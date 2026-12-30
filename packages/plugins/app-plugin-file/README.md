@@ -155,7 +155,7 @@ shutdown() {
 }
 ```
 
-The page builds the form from `fields`. To show an icon or a form of its own, the plugin's client provider registers `{ driver, icon, settingsForm }` with `clientDriveDriversToken` from `@nocobase/app-plugin-file/client`; `settingsForm` loads a component with `DiskSettingsFormProps`, and the dialog keeps validating, testing and saving.
+The page builds the form from `fields`. A field with `formOnly` is a choice the form alone knows, such as S3's between access keys and the server's IAM role: it decides which fields are asked for through their `when`, and is never part of the entry or sent to the API. To show an icon or a form of its own, the plugin's client provider registers `{ driver, icon, settingsForm }` with `clientDriveDriversToken` from `@nocobase/app-plugin-file/client`; `settingsForm` loads a component with `DiskSettingsFormProps`, and the dialog keeps validating, testing and saving.
 
 ## Local disk usage
 

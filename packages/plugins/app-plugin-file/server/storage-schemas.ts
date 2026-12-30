@@ -113,6 +113,10 @@ const driverSchema: z.ZodType<
               description:
                 'The field is part of a disk only while another one has this value; an empty text stands for an unset one.',
             }),
+          formOnly: z.object({ otherwise: z.string() }).nullable().meta({
+            description:
+              'Set for a choice of the form alone, which decides what other fields are asked for. Never send it; to leave a choice, send null for the fields that depended on it.',
+          }),
           default: fieldValue.nullable(),
           min: z.number().nullable(),
           max: z.number().nullable(),

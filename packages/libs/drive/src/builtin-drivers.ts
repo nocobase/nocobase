@@ -98,6 +98,13 @@ const fs: DriveDriverDefinition<FsDriveDiskConfig> = {
   ],
 };
 
+const accessKeysOption = {
+  value: '',
+  label: driverText('fields.accessKeys', 'Access keys'),
+} as const;
+const SERVER_CREDENTIALS = 'server';
+const withS3Keys = { field: 'credentialSource', equals: '' } as const;
+
 const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
   driver: 's3',
   label: driverText('s3.label', 'S3-compatible storage'),
@@ -109,16 +116,6 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
   validate(disk) {
     for (const key of ['endpoint', 'cdnUrl'] as const)
       if (disk[key]) assertWebAddress(disk[key], key);
-    const { accessKeyId: id, secretAccessKey: secret } = disk.credentials ?? {};
-    if (Boolean(id) !== Boolean(secret))
-      throw invalid(
-        id ? 'credentials.secretAccessKey' : 'credentials.accessKeyId',
-        'is required together with the other key; leave both empty to use the credentials of the server',
-        driverText(
-          'errors.keyPair',
-          'Enter both keys, or leave both empty to use the cloud role of the server.',
-        ),
-      );
   },
   createDriver: createS3Driver,
   signedUrlsForceDisposition: (driver) => driver instanceof S3Driver,
@@ -151,16 +148,33 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       placeholder: 'https://s3.example.com',
     },
     {
-      ...accessKeyId,
+      // An entry without keys already means the server's own credentials, so the choice itself is not saved.
+      path: 'credentialSource',
+      type: 'string',
+      formOnly: { otherwise: SERVER_CREDENTIALS },
+      label: driverText('fields.credentials', 'Credentials'),
       description: driverText(
-        'fields.serverCredentials',
-        'Leave both keys empty to use the cloud role of the server.',
+        's3.credentialsHelp',
+        'Choose the IAM role for a server that has one attached, such as on AWS EC2 or EKS.',
       ),
+      options: [
+        accessKeysOption,
+        {
+          value: SERVER_CREDENTIALS,
+          label: driverText(
+            's3.iamRole',
+            'IAM role of the server (default credentials)',
+          ),
+        },
+      ],
     },
+    { ...accessKeyId, required: true, when: withS3Keys },
     {
       path: 'credentials.secretAccessKey',
       type: 'string',
       secret: true,
+      required: true,
+      when: withS3Keys,
       label: driverText('fields.secretAccessKey', 'Secret access key'),
     },
     {
@@ -182,7 +196,7 @@ const s3: DriveDriverDefinition<S3DriveDiskConfig> = {
       label: driverText('fields.forcePathStyle', 'Path-style addresses'),
       description: driverText(
         'fields.forcePathStyleHelp',
-        'Turn on for MinIO and other services that put the bucket in the path.',
+        'Off: https://bucket.s3.example.com/file. On: https://s3.example.com/bucket/file (usually needed for MinIO).',
       ),
     },
     supportsACL,
@@ -231,7 +245,7 @@ const oss: DriveDriverDefinition<OssDriveDiskConfig> = {
       type: 'string',
       label: driverText('fields.credentials', 'Credentials'),
       options: [
-        { value: '', label: driverText('oss.accessKeys', 'Access keys') },
+        accessKeysOption,
         {
           value: ECS_RAM_ROLE,
           label: driverText('oss.ramRole', 'RAM role of the ECS server'),

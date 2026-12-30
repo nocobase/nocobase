@@ -60,7 +60,7 @@ import {
 } from '@nocobase/drive';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ServerFileRepositoryManager } from '../server/repository.js';
 import storageRoutes from '../server/routes/index.js';
@@ -82,6 +82,8 @@ async function s3Server() {
   const objects = new Map<string, Buffer>();
   const denied = new Set<string>();
   const requests: string[] = [];
+  /** The access key each request was signed with. */
+  const authorized: string[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -89,6 +91,10 @@ async function s3Server() {
       const key = decodeURIComponent(request.url!.split('?')[0]);
       const method = request.method!;
       requests.push(`${method} ${key}`);
+      authorized.push(
+        /Credential=([^/]+)/u.exec(request.headers.authorization ?? '')?.[1] ??
+          '',
+      );
       if (denied.has(method)) {
         response.writeHead(403, { 'content-type': 'application/xml' });
         response.end(
@@ -129,6 +135,7 @@ async function s3Server() {
     objects,
     denied,
     requests,
+    authorized,
     disk: {
       driver: 's3',
       visibility: 'private',
@@ -597,6 +604,72 @@ describe('changing a disk', () => {
     expect((await disk('cloud'))!.maxFileSizeMb).toBe(20);
   });
 
+  it('moves an S3 disk from its keys to the credentials of the server and back', async () => {
+    vi.stubEnv('AWS_ACCESS_KEY_ID', 'server-key-id');
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'server-secret');
+    cleanup.push(() => vi.unstubAllEnvs());
+    const s3 = await s3Server();
+    const { change, disk, config, entries } = await fixture();
+    await change('POST', 'disks', s3.added('cloud'));
+    const keys = (id: string | null, secret: string | null) => ({
+      'credentials.accessKeyId': id,
+      'credentials.secretAccessKey': secret,
+    });
+    // One key alone is refused, and so is the choice itself, which only the form knows.
+    for (const values of [
+      { 'credentials.accessKeyId': null },
+      { 'credentials.secretAccessKey': null },
+      { credentialSource: 'server' },
+    ])
+      expect(reasonOf(await change('PATCH', 'disks/cloud', { values }))).toBe(
+        'DISK_SETTING_INVALID',
+      );
+
+    s3.authorized.length = 0;
+    const switched = await change('PATCH', 'disks/cloud', {
+      values: keys(null, null),
+    });
+    expect(switched.status).toBe(200);
+    expect(new Set(s3.authorized)).toEqual(new Set(['server-key-id']));
+    expect((await disk('cloud'))!.management.secrets).toEqual({
+      'credentials.accessKeyId': false,
+      'credentials.secretAccessKey': false,
+    });
+    const { credentials } = config.get<{
+      credentials?: Record<string, unknown>;
+    }>('drive.disks.cloud')!;
+    expect(Object.values(credentials ?? {}).filter(Boolean)).toEqual([]);
+    expect(JSON.stringify(entries())).not.toContain(SECRET);
+
+    s3.authorized.length = 0;
+    await change('PATCH', 'disks/cloud', { values: keys(KEY_ID, SECRET) });
+    expect(new Set(s3.authorized)).toEqual(new Set([KEY_ID]));
+    expect(config.get('drive.disks.cloud')).toMatchObject({
+      credentials: { accessKeyId: KEY_ID, secretAccessKey: SECRET },
+    });
+  });
+
+  it('adds an S3 disk that uses the credentials of the server', async () => {
+    vi.stubEnv('AWS_ACCESS_KEY_ID', 'server-key-id');
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'server-secret');
+    cleanup.push(() => vi.unstubAllEnvs());
+    const s3 = await s3Server();
+    const { change, config } = await fixture();
+    const {
+      'credentials.accessKeyId': _id,
+      'credentials.secretAccessKey': _secret,
+      ...values
+    } = s3.added('cloud').values;
+    const added = await change('POST', 'disks', {
+      name: 'cloud',
+      driver: 's3',
+      values,
+    });
+    expect(added.status).toBe(201);
+    expect(new Set(s3.authorized)).toEqual(new Set(['server-key-id']));
+    expect(config.get('drive.disks.cloud')).not.toHaveProperty('credentials');
+  });
+
   it('refuses the fields fixed at creation, those of another driver and redacted values', async () => {
     const { change, disk } = await fixture();
     await change('POST', 'disks', photos);
@@ -724,13 +797,16 @@ describe('restoring the settings of the deployment', () => {
       reasonOf(await change('PATCH', 'disks/cloud', { restore: true })),
     ).toBe('DISK_NOT_RESTORABLE');
     // A field the deployment sets cannot be cleared here: the deployment's value would come back.
-    expect(
-      reasonOf(
-        await change('PATCH', 'disks/cloud', {
-          values: { endpoint: null },
-        }),
-      ),
-    ).toBe('DISK_FIELD_READONLY');
+    for (const values of [
+      { endpoint: null },
+      {
+        'credentials.accessKeyId': null,
+        'credentials.secretAccessKey': null,
+      },
+    ])
+      expect(reasonOf(await change('PATCH', 'disks/cloud', { values }))).toBe(
+        'DISK_FIELD_READONLY',
+      );
 
     await change('PATCH', 'disks/cloud', {
       values: { endpoint: runtime.disk.endpoint, maxFileSizeMb: 3 },

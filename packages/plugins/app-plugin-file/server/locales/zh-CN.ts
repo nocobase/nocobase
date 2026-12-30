@@ -13,15 +13,18 @@ const zhCN: LocaleResource<typeof enUS> = {
     s3: {
       label: 'S3 兼容存储',
       description: 'Amazon S3、MinIO、Cloudflare R2 以及其他兼容服务。',
+      iamRole: '服务器 IAM 角色（默认凭证）',
+      credentialsHelp:
+        'IAM 角色适用于已绑定 IAM 角色的服务器，例如 AWS EC2、EKS。',
     },
     oss: {
       label: '阿里云 OSS',
       description: '阿里云的对象存储。',
-      accessKeys: '访问密钥',
       ramRole: 'ECS 服务器的 RAM 角色',
     },
     units: { ms: '毫秒' },
     fields: {
+      accessKeys: '访问密钥',
       bucket: 'Bucket',
       accessKeyId: 'Access Key ID',
       supportsACL: '按文件设置访问权限（ACL）',
@@ -32,12 +35,12 @@ const zhCN: LocaleResource<typeof enUS> = {
       regionHelp: '没有区域概念的兼容服务通常填写 us-east-1 或 auto。',
       endpoint: '端点',
       endpointHelp: '仅用于兼容服务。使用 Amazon S3 时请留空。',
-      serverCredentials: '两个密钥都留空时，使用服务器的云角色。',
       secretAccessKey: 'Secret Access Key',
       cdnUrl: '公开下载地址',
       cdnUrlHelp: 'Bucket 前的 CDN 或域名，用于公开文件的链接。',
       forcePathStyle: '路径形式的地址',
-      forcePathStyleHelp: 'MinIO 等把 Bucket 放在路径中的服务需要开启。',
+      forcePathStyleHelp:
+        '关闭：https://bucket.s3.example.com/file；开启：https://s3.example.com/bucket/file（MinIO 等兼容服务通常需要开启）。',
       encryption: '服务端加密',
       encryptionHelp: '存储加密新文件时使用的方式。',
       credentials: '凭据',
@@ -55,7 +58,6 @@ const zhCN: LocaleResource<typeof enUS> = {
       httpsOrigin: '请输入不带路径的 https 地址。',
       publicAddress:
         '请输入不含用户名和密码的 http 或 https 地址，或以 / 开头的路径。',
-      keyPair: '请同时填写两个密钥，或都留空以使用服务器的云角色。',
       webAddress: '请输入不含用户名和密码的 http 或 https 地址。',
     },
   },

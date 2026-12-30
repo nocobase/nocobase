@@ -14,15 +14,18 @@ const ruRU: LocaleResource<typeof enUS> = {
       label: 'S3-совместимое хранилище',
       description:
         'Amazon S3, MinIO, Cloudflare R2 и другие совместимые сервисы.',
+      iamRole: 'Роль IAM сервера (учётные данные по умолчанию)',
+      credentialsHelp:
+        'Выберите роль IAM, если она назначена серверу, например в AWS EC2 или EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Объектное хранилище Alibaba Cloud.',
-      accessKeys: 'Ключи доступа',
       ramRole: 'Роль RAM сервера ECS',
     },
     units: { ms: 'мс' },
     fields: {
+      accessKeys: 'Ключи доступа',
       bucket: 'Бакет',
       accessKeyId: 'Идентификатор ключа доступа',
       supportsACL: 'Задавать доступ для каждого файла (ACL)',
@@ -36,15 +39,13 @@ const ruRU: LocaleResource<typeof enUS> = {
       endpoint: 'Конечная точка',
       endpointHelp:
         'Только для совместимого сервиса. Для Amazon S3 оставьте пустым.',
-      serverCredentials:
-        'Оставьте оба ключа пустыми, чтобы использовать облачную роль сервера.',
       secretAccessKey: 'Секретный ключ доступа',
       cdnUrl: 'Публичный адрес скачивания',
       cdnUrlHelp:
         'CDN или домен перед бакетом, который используется в ссылках на открытые файлы.',
       forcePathStyle: 'Адреса с бакетом в пути',
       forcePathStyleHelp:
-        'Включите для MinIO и других сервисов, которые указывают бакет в пути.',
+        'Выключено: https://bucket.s3.example.com/file. Включено: https://s3.example.com/bucket/file (обычно требуется для MinIO).',
       encryption: 'Шифрование на стороне сервера',
       encryptionHelp: 'Способ, которым хранилище шифрует новые файлы.',
       credentials: 'Учётные данные',
@@ -62,8 +63,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Введите адрес https без пути.',
       publicAddress:
         'Введите адрес http или https без имени пользователя и пароля либо путь, начинающийся с /.',
-      keyPair:
-        'Введите оба ключа или оставьте оба пустыми, чтобы использовать облачную роль сервера.',
       webAddress:
         'Введите адрес http или https без имени пользователя и пароля.',
     },

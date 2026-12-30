@@ -211,6 +211,11 @@ export interface DiskFieldDescription {
     readonly field: string;
     readonly equals: string | boolean;
   } | null;
+  /**
+   * A choice of the form alone, which decides what other fields are asked for and is never sent: `otherwise` is
+   * chosen while an existing disk has none of the fields whose `when` names it.
+   */
+  readonly formOnly: { readonly otherwise: string } | null;
   /** What an unset field means. */
   readonly default: DiskFieldValue | null;
   readonly min: number | null;

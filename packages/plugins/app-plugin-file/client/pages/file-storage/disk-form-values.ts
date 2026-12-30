@@ -1,4 +1,8 @@
-import { fieldApplies, fieldValue } from '../../../shared/disk-fields.js';
+import {
+  fieldApplies,
+  fieldValue,
+  formChoices,
+} from '../../../shared/disk-fields.js';
 import type {
   DiskDriverDescription,
   DiskFieldDescription,
@@ -15,13 +19,25 @@ export function initialValues(
   driver: DiskDriverDescription | undefined,
   disk?: StorageDisk,
 ): DiskFormValues {
+  const fields = driver?.fields ?? [];
   const saved = disk?.management.values ?? {};
-  return Object.fromEntries(
-    (driver?.fields ?? []).map((field) => {
-      const value = field.secret ? null : fieldValue(saved, field.path);
-      return [field.path, value === null ? emptyValue(field) : draftOf(value)];
-    }),
-  );
+  const secrets = disk?.management.secrets ?? {};
+  return {
+    ...Object.fromEntries(
+      fields.map((field) => {
+        const value = field.secret ? null : fieldValue(saved, field.path);
+        return [
+          field.path,
+          value === null ? emptyValue(field) : draftOf(value),
+        ];
+      }),
+    ),
+    ...(disk &&
+      formChoices(
+        fields,
+        (path) => secrets[path] === true || fieldValue(saved, path) !== null,
+      )),
+  };
 }
 
 /** A number is edited as text, so an unfinished one is kept as it was typed. */
@@ -78,13 +94,27 @@ export function valueErrors(
 
 /** What to send: every value of a new disk, or what changed of an existing one. */
 export function changedValues(
-  fields: readonly DiskFieldDescription[],
+  driver: DiskDriverDescription | undefined,
   values: DiskFormValues,
   initial: DiskFormValues,
+  secrets: Readonly<Record<string, boolean>>,
   creating: boolean,
 ): Record<string, DiskFieldValue | null> {
   const changes: Record<string, DiskFieldValue | null> = {};
-  for (const field of fields) {
+  const all = driver?.fields ?? [];
+  const shown = shownFields(driver, values);
+  // The server never hears of a choice that exists only here, so what the choice left behind is cleared by name.
+  for (const field of creating ? [] : all) {
+    const choice = all.find((item) => item.path === field.when?.field);
+    if (
+      choice?.formOnly &&
+      !shown.includes(field) &&
+      (secrets[field.path] || (initial[field.path] ?? '') !== '')
+    )
+      changes[field.path] = null;
+  }
+  for (const field of shown) {
+    if (field.formOnly) continue;
     const value = values[field.path] ?? null;
     const empty =
       value === null || (typeof value === 'string' && value.trim() === '');
@@ -103,4 +133,25 @@ export function changedValues(
           : value;
   }
   return changes;
+}
+
+/** Refusals by field path, with one of a field that a choice of the form hides moved to that choice. */
+export function placedErrors(
+  errors: Readonly<Record<string, string>>,
+  driver: DiskDriverDescription | undefined,
+  shown: readonly DiskFieldDescription[],
+): Readonly<Record<string, string>> {
+  const fields = driver?.fields ?? [];
+  return Object.fromEntries(
+    Object.entries(errors).map(([path, message]) => {
+      const field = fields.find((item) => item.path === path);
+      const choice =
+        field && !shown.includes(field)
+          ? fields.find(
+              (item) => item.formOnly && item.path === field.when?.field,
+            )
+          : undefined;
+      return [choice?.path ?? path, message];
+    }),
+  );
 }

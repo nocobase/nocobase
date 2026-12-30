@@ -14,15 +14,18 @@ const viVN: LocaleResource<typeof enUS> = {
       label: 'Lưu trữ tương thích S3',
       description:
         'Amazon S3, MinIO, Cloudflare R2 và các dịch vụ tương thích khác.',
+      iamRole: 'Vai trò IAM của máy chủ (thông tin xác thực mặc định)',
+      credentialsHelp:
+        'Chọn vai trò IAM nếu máy chủ đã được gán vai trò, chẳng hạn trên AWS EC2 hoặc EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Dịch vụ lưu trữ đối tượng của Alibaba Cloud.',
-      accessKeys: 'Khóa truy cập',
       ramRole: 'Vai trò RAM của máy chủ ECS',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Khóa truy cập',
       bucket: 'Bucket',
       accessKeyId: 'ID khóa truy cập',
       supportsACL: 'Đặt quyền truy cập cho từng tệp (ACL)',
@@ -36,15 +39,13 @@ const viVN: LocaleResource<typeof enUS> = {
       endpoint: 'Điểm cuối',
       endpointHelp:
         'Chỉ dành cho dịch vụ tương thích. Để trống khi dùng Amazon S3.',
-      serverCredentials:
-        'Để trống cả hai khóa để dùng vai trò đám mây của máy chủ.',
       secretAccessKey: 'Khóa truy cập bí mật',
       cdnUrl: 'Địa chỉ tải xuống công khai',
       cdnUrlHelp:
         'CDN hoặc tên miền đặt trước bucket, dùng cho liên kết đến tệp công khai.',
       forcePathStyle: 'Địa chỉ dạng đường dẫn',
       forcePathStyleHelp:
-        'Bật cho MinIO và các dịch vụ khác đặt bucket trong đường dẫn.',
+        'Tắt: https://bucket.s3.example.com/file. Bật: https://s3.example.com/bucket/file (thường cần cho MinIO).',
       encryption: 'Mã hóa phía máy chủ',
       encryptionHelp: 'Phương thức mà kho lưu trữ dùng để mã hóa tệp mới.',
       credentials: 'Thông tin xác thực',
@@ -64,8 +65,6 @@ const viVN: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Nhập địa chỉ https không có đường dẫn.',
       publicAddress:
         'Nhập địa chỉ http hoặc https không có tên người dùng và mật khẩu, hoặc đường dẫn bắt đầu bằng /.',
-      keyPair:
-        'Nhập cả hai khóa, hoặc để trống cả hai để dùng vai trò đám mây của máy chủ.',
       webAddress:
         'Nhập địa chỉ http hoặc https không có tên người dùng và mật khẩu.',
     },

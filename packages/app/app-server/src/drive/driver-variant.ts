@@ -41,7 +41,9 @@ export function defineDriveDriverVariant<C extends DriveDiskSettings>(
     },
     maxFileSizeMb: { type: 'number', advanced: true, writable: true },
     ...Object.fromEntries(
-      fields.map((field) => [field.path, configField(field)]),
+      fields.flatMap((field) =>
+        field.formOnly ? [] : [[field.path, configField(field)]],
+      ),
     ),
   };
   for (const [path, field] of Object.entries(options.fields ?? {}))

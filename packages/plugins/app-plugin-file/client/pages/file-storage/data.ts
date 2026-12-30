@@ -330,8 +330,8 @@ export function configSnippet(
 function snippetFields(fields: readonly DiskFieldDescription[]): string[] {
   const lines: string[] = [];
   let parents: readonly string[] = [];
-  for (const { path, advanced, when, label } of fields) {
-    if (advanced || when || path === 'visibility') continue;
+  for (const { path, advanced, when, formOnly, label } of fields) {
+    if (advanced || when || formOnly || path === 'visibility') continue;
     const keys = path.split('.');
     const name = keys.pop()!;
     for (const [depth, key] of keys.entries())

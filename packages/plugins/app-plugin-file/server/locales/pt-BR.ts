@@ -14,15 +14,18 @@ const ptBR: LocaleResource<typeof enUS> = {
       label: 'Armazenamento compatível com S3',
       description:
         'Amazon S3, MinIO, Cloudflare R2 e outros serviços compatíveis.',
+      iamRole: 'Função do IAM do servidor (credenciais padrão)',
+      credentialsHelp:
+        'Escolha a função do IAM se o servidor tiver uma atribuída, como no AWS EC2 ou EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Armazenamento de objetos da Alibaba Cloud.',
-      accessKeys: 'Chaves de acesso',
       ramRole: 'Função RAM do servidor ECS',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Chaves de acesso',
       bucket: 'Bucket',
       accessKeyId: 'ID da chave de acesso',
       supportsACL: 'Definir o acesso por arquivo (ACL)',
@@ -36,15 +39,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       endpoint: 'Endpoint',
       endpointHelp:
         'Somente para um serviço compatível. Deixe vazio para o Amazon S3.',
-      serverCredentials:
-        'Deixe as duas chaves vazias para usar a função de nuvem do servidor.',
       secretAccessKey: 'Chave de acesso secreta',
       cdnUrl: 'Endereço público de download',
       cdnUrlHelp:
         'Uma CDN ou um domínio à frente do bucket, usado nos links de arquivos públicos.',
       forcePathStyle: 'Endereços com o bucket no caminho',
       forcePathStyleHelp:
-        'Ative para o MinIO e outros serviços que colocam o bucket no caminho.',
+        'Desativado: https://bucket.s3.example.com/file. Ativado: https://s3.example.com/bucket/file (geralmente necessário para o MinIO).',
       encryption: 'Criptografia no servidor',
       encryptionHelp:
         'O método com que o armazenamento criptografa novos arquivos.',
@@ -65,8 +66,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Informe um endereço https sem caminho.',
       publicAddress:
         'Informe um endereço http ou https sem usuário nem senha, ou um caminho que comece com /.',
-      keyPair:
-        'Informe as duas chaves ou deixe ambas vazias para usar a função de nuvem do servidor.',
       webAddress: 'Informe um endereço http ou https sem usuário nem senha.',
     },
   },

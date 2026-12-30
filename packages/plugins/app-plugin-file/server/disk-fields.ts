@@ -5,7 +5,11 @@ import {
   type DriveText,
 } from '@nocobase/drive';
 
-import { fieldApplies, fieldValue } from '../shared/disk-fields.js';
+import {
+  fieldApplies,
+  fieldValue,
+  formChoices,
+} from '../shared/disk-fields.js';
 import type {
   DiskDriverDescription,
   DiskFieldValue,
@@ -47,6 +51,13 @@ const MAX_FILE_SIZE: DriveDriverField = {
   unit: text('disk.megabytes', 'MB'),
 };
 
+/** The fields of a disk's form that are part of its entry. */
+export function entryFields(
+  definition: DriveDriverDefinition,
+): readonly DriveDriverField[] {
+  return diskFields(definition).filter((field) => !field.formOnly);
+}
+
 /** Every field of a disk's form: the driver's own between those every disk has. */
 export function diskFields(
   definition: DriveDriverDefinition,
@@ -84,6 +95,7 @@ export function describeDriver(
           label: translate(label),
         })) ?? null,
       when: field.when ?? null,
+      formOnly: field.formOnly ?? null,
       default: field.default ?? null,
       min: field.min ?? null,
       max: field.max ?? null,
@@ -127,7 +139,8 @@ export function resolveValues(
   translate: RequestText,
   current?: Readonly<Record<string, unknown>>,
 ): DiskFieldValues {
-  const fields = diskFields(definition);
+  const form = diskFields(definition);
+  const fields = entryFields(definition);
   const immutable = immutableDriveFields(definition);
   const values: Record<string, DiskFieldValue | null> = {};
   for (const [path, value] of Object.entries(input)) {
@@ -157,10 +170,14 @@ export function resolveValues(
     effective[path] = Object.hasOwn(values, path)
       ? values[path]
       : ((valueAt(current, path) as DiskFieldValue | undefined) ?? null);
+  Object.assign(
+    effective,
+    formChoices(form, (path) => fieldValue(effective, path) !== null),
+  );
   for (const field of fields) {
     const { path } = field;
     const value = fieldValue(effective, path);
-    if (!fieldApplies(field, fields, effective)) {
+    if (!fieldApplies(field, form, effective)) {
       if (value === null) continue;
       if (fieldValue(values, path) !== null)
         throw invalidField(

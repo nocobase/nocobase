@@ -62,6 +62,7 @@ function field(
     immutable: false,
     options: null,
     when: null,
+    formOnly: null,
     default: null,
     min: null,
     max: null,
@@ -102,6 +103,25 @@ const FS = driver(
 );
 const OSS = driver('oss', 'Alibaba Cloud OSS', [
   field('bucket', { label: 'Bucket' }),
+]);
+const S3 = driver('s3', 'S3-compatible storage', [
+  field('bucket', { label: 'Bucket', required: true, immutable: true }),
+  field('credentialSource', {
+    label: 'Credentials',
+    formOnly: { otherwise: 'server' },
+    options: [
+      { value: '', label: 'Access keys' },
+      { value: 'server', label: 'IAM role' },
+    ],
+  }),
+  ...['accessKeyId', 'secretAccessKey'].map((key) =>
+    field(`credentials.${key}`, {
+      label: key,
+      secret: true,
+      required: true,
+      when: { field: 'credentialSource', equals: '' },
+    }),
+  ),
 ]);
 /** A driver of a third-party plugin, known to the page only by what the server says about it. */
 const SHELF = driver('shelf', 'Shelf', [
@@ -191,7 +211,7 @@ function storageView(
       writable: true,
       readonlyReason: null,
       defaultWritable: true,
-      drivers: [FS, OSS, SHELF],
+      drivers: [FS, S3, OSS, SHELF],
     },
     disks: [
       disk('local', { isDefault: true }),
@@ -876,6 +896,133 @@ describe('disk settings', () => {
     ]);
     // The page reads the disks again.
     await waitFor(() => expect(api.reads).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks for both keys of a new S3 disk, or for none with the role of the server', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/', api.fetch);
+    await addDisk('S3-compatible storage');
+    expect(screen.getByLabelText('Credentials')).toHaveTextContent(
+      'Access keys',
+    );
+    type(/^Name/, 'cloud');
+    type(/^Bucket/, 'files');
+    type(/^accessKeyId/, 'id');
+    press('Add');
+    expect(await screen.findAllByText('Enter a value.')).toHaveLength(1);
+    expect(screen.getByLabelText(/^secretAccessKey/)).toHaveFocus();
+    type(/^secretAccessKey/, 'secret');
+    press('Test connection');
+    await waitFor(() => expect(api.requests).toHaveLength(1));
+    await choose('Credentials', 'IAM role');
+    expect(screen.queryByLabelText(/^accessKeyId/)).toBeNull();
+    expect(screen.queryByLabelText(/^secretAccessKey/)).toBeNull();
+    press('Add');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      api.requests.map(({ body }) => (body as { values: unknown }).values),
+    ).toEqual([
+      {
+        bucket: 'files',
+        'credentials.accessKeyId': 'id',
+        'credentials.secretAccessKey': 'secret',
+      },
+      { bucket: 'files' },
+    ]);
+  });
+
+  it.each([
+    [true, 'Access keys', 'IAM role'],
+    [false, 'IAM role', 'Access keys'],
+  ])(
+    'switches the credentials of an S3 disk (keys saved: %s)',
+    async (saved, current, next) => {
+      const secrets = {
+        'credentials.accessKeyId': saved,
+        'credentials.secretAccessKey': saved,
+      };
+      const api = settingsServer(() => {
+        const view = configurable({ values: { bucket: 'files' }, secrets });
+        return {
+          ...view,
+          disks: view.disks.map((item) =>
+            item.name === 'attic' ? { ...item, driver: 's3' } : item,
+          ),
+        };
+      });
+      await renderPage('/', api.fetch);
+      await screen.findByRole('link', { name: 'attic' });
+      await rowAction('attic', 'Edit');
+      expect(await screen.findByLabelText('Credentials')).toHaveTextContent(
+        current,
+      );
+      await choose('Credentials', next);
+      if (saved) {
+        // Back and forth again: the saved keys stay as they are until the other choice is saved.
+        await choose('Credentials', current);
+        expect(screen.getByLabelText(/^accessKeyId/)).toHaveAttribute(
+          'placeholder',
+          'Set. Leave empty to keep it.',
+        );
+        await choose('Credentials', next);
+      } else {
+        press('Save');
+        expect(await screen.findAllByText('Enter a value.')).toHaveLength(2);
+        type(/^accessKeyId/, 'id');
+        type(/^secretAccessKey/, 'secret');
+      }
+      press('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(api.requests.map(({ body }) => body)).toEqual([
+        {
+          revision: 'r1',
+          values: {
+            'credentials.accessKeyId': saved ? null : 'id',
+            'credentials.secretAccessKey': saved ? null : 'secret',
+          },
+        },
+      ]);
+    },
+  );
+
+  it('says at the credentials that keys of the deployment cannot be removed here', async () => {
+    const message = 'The deployment sets this value.';
+    const api = settingsServer(
+      () => {
+        const view = configurable({
+          values: { bucket: 'files' },
+          secrets: {
+            'credentials.accessKeyId': true,
+            'credentials.secretAccessKey': true,
+          },
+        });
+        return {
+          ...view,
+          disks: view.disks.map((item) =>
+            item.name === 'attic' ? { ...item, driver: 's3' } : item,
+          ),
+        };
+      },
+      () =>
+        refused('DISK_FIELD_READONLY', {
+          fieldViolations: [
+            { field: 'credentials.accessKeyId', description: 'English only' },
+          ],
+          localizedMessage: { locale: 'en-US', message },
+        }),
+    );
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    await screen.findByLabelText('Credentials');
+    await choose('Credentials', 'IAM role');
+    press('Save');
+    await screen.findByText(message);
+    expect(screen.getByLabelText('Credentials')).toHaveAccessibleDescription(
+      message,
+    );
+    await choose('Credentials', 'Access keys');
+    expect(screen.queryByText(message)).toBeNull();
   });
 
   it('shows where a local disk keeps its files instead of asking for a path', async () => {

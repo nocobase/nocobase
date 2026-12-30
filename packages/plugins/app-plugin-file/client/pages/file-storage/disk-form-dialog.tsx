@@ -21,7 +21,6 @@ import type {
   DiskFieldValue,
 } from '../../../shared/storage.js';
 import { BrandLoadingMark } from '../../components/brand-loading-mark.js';
-import { PendingButton } from '../../components/pending-button.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import {
   AlertDialog,
@@ -62,6 +61,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import { Spinner } from '../../components/ui/spinner.js';
 import type { DiskFormValues } from '../../drivers.js';
 import { clientDriveDriversToken } from '../../token.js';
 import {
@@ -74,6 +74,7 @@ import { DiskFeedback } from './disk-feedback.js';
 import { DiskField } from './disk-field.js';
 import {
   changedValues,
+  placedErrors,
   DISK_NAME_PATTERN,
   initialValues,
   shownFields,
@@ -246,7 +247,13 @@ export function DiskFormDialog({
       reveal(Object.keys(invalid));
       return;
     }
-    const values = changedValues(shown, form.values, initial.values, creating);
+    const values = changedValues(
+      driver,
+      form.values,
+      initial.values,
+      secrets,
+      creating,
+    );
     if (action === 'save' && !creating && !Object.keys(values).length) {
       onClose();
       return;
@@ -266,7 +273,11 @@ export function DiskFormDialog({
             : await api.update(disk.name, changes, revision),
         );
     } catch (cause) {
-      const reason = diskFailure(cause, t, locale);
+      const refusal = diskFailure(cause, t, locale);
+      const reason = {
+        ...refusal,
+        fields: placedErrors(refusal.fields, driver, shown),
+      };
       setFailure(reason);
       reveal(Object.keys(reason.fields));
       if (reason.outdated) onOutdated();
@@ -275,10 +286,16 @@ export function DiskFormDialog({
     }
   };
 
+  // A choice of the form alone is as fixed as the fields it would clear.
+  const isDeployed = ({ path, formOnly }: DiskFieldDescription): boolean =>
+    fixedByDeployment.has(path) ||
+    (formOnly !== null &&
+      (driver?.fields ?? []).some(
+        (field) =>
+          field.when?.field === path && fixedByDeployment.has(field.path),
+      ));
   const isDisabled = (field: DiskFieldDescription): boolean =>
-    busy !== undefined ||
-    (!creating && field.immutable) ||
-    fixedByDeployment.has(field.path);
+    busy !== undefined || (!creating && field.immutable) || isDeployed(field);
   const renderField = (field: DiskFieldDescription): ReactElement => (
     <DiskField
       key={field.path}
@@ -290,7 +307,7 @@ export function DiskFormDialog({
       note={
         !creating && field.immutable
           ? t('storage.form.fixed')
-          : fixedByDeployment.has(field.path)
+          : isDeployed(field)
             ? t('storage.form.setByDeployment')
             : undefined
       }
@@ -313,7 +330,7 @@ export function DiskFormDialog({
       }}
       disablePointerDismissal={busy !== undefined}
     >
-      <DialogContent className='flex flex-col'>
+      <DialogContent className='flex flex-col sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>
             {t(creating ? 'storage.form.addTitle' : 'storage.form.editTitle')}
@@ -340,82 +357,84 @@ export function DiskFormDialog({
             void run('save');
           }}
         >
-          <FieldGroup>
+          <FieldGroup className='gap-4'>
             {creating ? (
               <>
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-driver`}>
-                    {t('storage.form.type')}
-                  </FieldLabel>
-                  <Select
-                    items={creatable.map((item) => ({
-                      value: item.driver,
-                      label: item.label,
-                    }))}
-                    value={form.driver}
-                    disabled={busy !== undefined}
-                    onValueChange={(next) => {
-                      if (typeof next !== 'string' || next === form.driver)
-                        return;
-                      setSubmitted(false);
-                      change({
-                        driver: next,
-                        values: initialValues(
-                          drivers.find((item) => item.driver === next),
-                        ),
-                      });
-                    }}
-                  >
-                    <SelectTrigger
-                      id={`${formId}-driver`}
-                      className='w-full font-normal'
-                      aria-describedby={
-                        driver?.description
-                          ? `${formId}-driver-description`
-                          : undefined
-                      }
+                <div className='grid items-start gap-4 sm:grid-cols-2'>
+                  <Field>
+                    <FieldLabel htmlFor={`${formId}-driver`}>
+                      {t('storage.form.type')}
+                    </FieldLabel>
+                    <Select
+                      items={creatable.map((item) => ({
+                        value: item.driver,
+                        label: item.label,
+                      }))}
+                      value={form.driver}
+                      disabled={busy !== undefined}
+                      onValueChange={(next) => {
+                        if (typeof next !== 'string' || next === form.driver)
+                          return;
+                        setSubmitted(false);
+                        change({
+                          driver: next,
+                          values: initialValues(
+                            drivers.find((item) => item.driver === next),
+                          ),
+                        });
+                      }}
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {creatable.map((item) => (
-                        <SelectItem key={item.driver} value={item.driver}>
-                          <DriverIcon
-                            driver={item.driver}
-                            className='size-4 text-muted-foreground'
-                          />
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {driver?.description ? (
-                    <FieldDescription id={`${formId}-driver-description`}>
-                      {driver.description}
+                      <SelectTrigger
+                        id={`${formId}-driver`}
+                        className='w-full font-normal'
+                        aria-describedby={
+                          driver?.description
+                            ? `${formId}-driver-description`
+                            : undefined
+                        }
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {creatable.map((item) => (
+                          <SelectItem key={item.driver} value={item.driver}>
+                            <DriverIcon
+                              driver={item.driver}
+                              className='size-4 text-muted-foreground'
+                            />
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {driver?.description ? (
+                      <FieldDescription id={`${formId}-driver-description`}>
+                        {driver.description}
+                      </FieldDescription>
+                    ) : null}
+                  </Field>
+                  <Field data-invalid={nameError ? true : undefined}>
+                    <FieldLabel htmlFor={`${formId}-name`} required>
+                      {t('storage.form.name')}
+                    </FieldLabel>
+                    <Input
+                      id={`${formId}-name`}
+                      aria-invalid={nameError ? true : undefined}
+                      aria-describedby={`${formId}-name-description`}
+                      autoComplete='off'
+                      spellCheck={false}
+                      disabled={busy !== undefined}
+                      value={form.name}
+                      onChange={(event) =>
+                        change({ name: event.target.value }, 'name')
+                      }
+                    />
+                    <FieldDescription id={`${formId}-name-description`}>
+                      {t('storage.form.nameHelp')}
                     </FieldDescription>
-                  ) : null}
-                </Field>
-                <Field data-invalid={nameError ? true : undefined}>
-                  <FieldLabel htmlFor={`${formId}-name`} required>
-                    {t('storage.form.name')}
-                  </FieldLabel>
-                  <Input
-                    id={`${formId}-name`}
-                    aria-invalid={nameError ? true : undefined}
-                    aria-describedby={`${formId}-name-description`}
-                    autoComplete='off'
-                    spellCheck={false}
-                    disabled={busy !== undefined}
-                    value={form.name}
-                    onChange={(event) =>
-                      change({ name: event.target.value }, 'name')
-                    }
-                  />
-                  <FieldDescription id={`${formId}-name-description`}>
-                    {t('storage.form.nameHelp')}
-                  </FieldDescription>
-                  {nameError ? <FieldError>{nameError}</FieldError> : null}
-                </Field>
+                    {nameError ? <FieldError>{nameError}</FieldError> : null}
+                  </Field>
+                </div>
                 {driver?.hint ? (
                   <Alert role='note'>
                     <Info
@@ -480,7 +499,7 @@ export function DiskFormDialog({
                       />
                       {t('storage.form.advanced')}
                     </CollapsibleTrigger>
-                    <CollapsibleContent className='mt-4 grid gap-5'>
+                    <CollapsibleContent className='mt-4 grid gap-4'>
                       {advanced.map(renderField)}
                     </CollapsibleContent>
                   </Collapsible>
@@ -497,17 +516,17 @@ export function DiskFormDialog({
           </FieldGroup>
         </form>
         <DialogFooter>
-          <PendingButton
+          <Button
             type='button'
             variant='outline'
             className='sm:mr-auto'
-            busy={busy === 'test'}
-            disabled={busy === 'save'}
-            pendingLabel={t('storage.form.testing')}
+            aria-busy={busy === 'test' || undefined}
+            disabled={busy !== undefined}
             onClick={() => void run('test')}
           >
+            {busy === 'test' ? <Spinner aria-hidden /> : null}
             {t('storage.form.test')}
-          </PendingButton>
+          </Button>
           <Button
             type='button'
             variant='outline'
@@ -516,15 +535,15 @@ export function DiskFormDialog({
           >
             {t('storage.form.cancel')}
           </Button>
-          <PendingButton
+          <Button
             type='submit'
             form={formId}
-            busy={busy === 'save'}
-            disabled={busy === 'test'}
-            pendingLabel={t('storage.form.saving')}
+            aria-busy={busy === 'save' || undefined}
+            disabled={busy !== undefined}
           >
+            {busy === 'save' ? <Spinner aria-hidden /> : null}
             {t(creating ? 'storage.form.add' : 'storage.form.save')}
-          </PendingButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
       <AlertDialog

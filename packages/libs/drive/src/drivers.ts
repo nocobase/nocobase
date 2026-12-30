@@ -46,6 +46,12 @@ export interface DriveDriverField {
    * field whose condition no longer holds.
    */
   readonly when?: { readonly field: string; readonly equals: string | boolean };
+  /**
+   * A choice of the form alone, never part of a disk's entry and no field of the API: it decides which of the fields
+   * whose `when` names it are asked for. A new disk starts at the option with an empty value. For an existing one it
+   * stands at the `when` value of whichever of those fields is set, and at `otherwise` while none is.
+   */
+  readonly formOnly?: { readonly otherwise: string };
   /** What an unset field means, so a switch can show it. It is never saved. */
   readonly default?: string | number | boolean;
   readonly min?: number;

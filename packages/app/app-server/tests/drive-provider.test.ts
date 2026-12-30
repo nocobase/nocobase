@@ -254,6 +254,12 @@ it('checks, seals and applies the disks of a driver a plugin adds', async () => 
     fields: [
       { path: 'shelf', type: 'string', label: 'Shelf', required: true },
       { path: 'access.pin', type: 'string', label: 'PIN', secret: true },
+      {
+        path: 'access.kind',
+        type: 'string',
+        label: 'Access',
+        formOnly: { otherwise: 'open' },
+      },
     ],
     parse(entry) {
       if (String(entry.shelf).includes('/'))
@@ -290,6 +296,8 @@ it('checks, seals and applies the disks of a driver a plugin adds', async () => 
       [{ ...attic, shelf: '' }, 'is required.'],
       [{ ...attic, visibility: 'open' }, 'must be an allowed value.'],
       [{ ...attic, driver: 'cupboard' }, 'a supported discriminator'],
+      // A choice of the form alone is no part of the configuration.
+      [{ ...attic, access: { kind: 'open' } }, 'entry or field'],
     ] as const)
       await expect(add(structuredClone(invalid))).rejects.toThrow(message);
 

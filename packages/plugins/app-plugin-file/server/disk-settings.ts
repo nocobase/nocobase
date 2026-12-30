@@ -42,7 +42,7 @@ import type {
 import { invalidField } from './disk-errors.js';
 import {
   describeDriver,
-  diskFields,
+  entryFields,
   nestValues,
   resolveValues,
   valueAt,
@@ -183,7 +183,7 @@ function currentValues(
 } {
   const values: Record<string, DiskFieldValue> = {};
   const secrets: Record<string, boolean> = {};
-  for (const { path: field, secret } of diskFields(driver)) {
+  for (const { path: field, secret } of entryFields(driver)) {
     const value = valueAt(definition, field);
     const set = value !== undefined && value !== null && value !== '';
     const full = `${DISKS}.${name}.${field}`;

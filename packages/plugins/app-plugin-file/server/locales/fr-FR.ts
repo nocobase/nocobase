@@ -14,15 +14,18 @@ const frFR: LocaleResource<typeof enUS> = {
       label: 'Stockage compatible S3',
       description:
         'Amazon S3, MinIO, Cloudflare R2 et d’autres services compatibles.',
+      iamRole: 'Rôle IAM du serveur (identifiants par défaut)',
+      credentialsHelp:
+        'Choisissez le rôle IAM si le serveur en possède un, par exemple sur AWS EC2 ou EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Stockage d’objets d’Alibaba Cloud.',
-      accessKeys: 'Clés d’accès',
       ramRole: 'Rôle RAM du serveur ECS',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Clés d’accès',
       bucket: 'Bucket',
       accessKeyId: 'ID de clé d’accès',
       supportsACL: 'Définir l’accès par fichier (ACL)',
@@ -37,15 +40,13 @@ const frFR: LocaleResource<typeof enUS> = {
       endpoint: 'Point de terminaison',
       endpointHelp:
         'Uniquement pour un service compatible. Laissez vide pour Amazon S3.',
-      serverCredentials:
-        'Laissez les deux clés vides pour utiliser le rôle cloud du serveur.',
       secretAccessKey: 'Clé d’accès secrète',
       cdnUrl: 'Adresse publique de téléchargement',
       cdnUrlHelp:
         'Un CDN ou un domaine placé devant le bucket, utilisé pour les liens vers les fichiers publics.',
       forcePathStyle: 'Adresses avec le bucket dans le chemin',
       forcePathStyleHelp:
-        'À activer pour MinIO et les autres services qui placent le bucket dans le chemin.',
+        'Désactivé : https://bucket.s3.example.com/file. Activé : https://s3.example.com/bucket/file (généralement nécessaire pour MinIO).',
       encryption: 'Chiffrement côté serveur',
       encryptionHelp:
         'La méthode avec laquelle le stockage chiffre les nouveaux fichiers.',
@@ -66,8 +67,6 @@ const frFR: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Saisissez une adresse https sans chemin.',
       publicAddress:
         'Saisissez une adresse http ou https sans nom d’utilisateur ni mot de passe, ou un chemin commençant par /.',
-      keyPair:
-        'Saisissez les deux clés, ou laissez-les vides pour utiliser le rôle cloud du serveur.',
       webAddress:
         'Saisissez une adresse http ou https sans nom d’utilisateur ni mot de passe.',
     },

@@ -14,15 +14,18 @@ const deDE: LocaleResource<typeof enUS> = {
       label: 'S3-kompatibler Speicher',
       description:
         'Amazon S3, MinIO, Cloudflare R2 und andere kompatible Dienste.',
+      iamRole: 'IAM-Rolle des Servers (Standard-Zugangsdaten)',
+      credentialsHelp:
+        'Wählen Sie die IAM-Rolle, wenn dem Server eine zugewiesen ist, etwa auf AWS EC2 oder EKS.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Objektspeicher von Alibaba Cloud.',
-      accessKeys: 'Zugriffsschlüssel',
       ramRole: 'RAM-Rolle des ECS-Servers',
     },
     units: { ms: 'ms' },
     fields: {
+      accessKeys: 'Zugriffsschlüssel',
       bucket: 'Bucket',
       accessKeyId: 'Zugriffsschlüssel-ID',
       supportsACL: 'Zugriff pro Datei festlegen (ACL)',
@@ -37,15 +40,13 @@ const deDE: LocaleResource<typeof enUS> = {
       endpoint: 'Endpunkt',
       endpointHelp:
         'Nur für einen kompatiblen Dienst. Für Amazon S3 leer lassen.',
-      serverCredentials:
-        'Lassen Sie beide Schlüssel leer, um die Cloud-Rolle des Servers zu verwenden.',
       secretAccessKey: 'Geheimer Zugriffsschlüssel',
       cdnUrl: 'Öffentliche Download-Adresse',
       cdnUrlHelp:
         'Ein CDN oder eine Domain vor dem Bucket, verwendet für Links zu öffentlichen Dateien.',
       forcePathStyle: 'Adressen mit Bucket im Pfad',
       forcePathStyleHelp:
-        'Aktivieren für MinIO und andere Dienste, die den Bucket im Pfad angeben.',
+        'Aus: https://bucket.s3.example.com/file. Ein: https://s3.example.com/bucket/file (für MinIO meist erforderlich).',
       encryption: 'Serverseitige Verschlüsselung',
       encryptionHelp:
         'Das Verfahren, mit dem der Speicher neue Dateien verschlüsselt.',
@@ -66,8 +67,6 @@ const deDE: LocaleResource<typeof enUS> = {
       httpsOrigin: 'Geben Sie eine https-Adresse ohne Pfad ein.',
       publicAddress:
         'Geben Sie eine http- oder https-Adresse ohne Benutzernamen und Passwort oder einen mit / beginnenden Pfad ein.',
-      keyPair:
-        'Geben Sie beide Schlüssel ein oder lassen Sie beide leer, um die Cloud-Rolle des Servers zu verwenden.',
       webAddress:
         'Geben Sie eine http- oder https-Adresse ohne Benutzernamen und Passwort ein.',
     },

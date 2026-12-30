@@ -169,14 +169,6 @@ describe('settings of the built-in drivers', () => {
     [{ ...s3, endpoint: 's3.example.com' }, 'endpoint'],
     [{ ...s3, endpoint: 'https://user:pass@s3.example.com' }, 'endpoint'],
     [{ ...s3, cdnUrl: 'ftp://cdn.example.com' }, 'cdnUrl'],
-    [
-      { ...s3, credentials: { accessKeyId: 'id' } },
-      'credentials.secretAccessKey',
-    ],
-    [
-      { ...s3, credentials: { secretAccessKey: 's' } },
-      'credentials.accessKeyId',
-    ],
     [{ ...fs, url: 'javascript:alert(1)' }, 'url'],
     [{ ...fs, url: '//evil.example.com' }, 'url'],
   ])('refuses %j at %s', (disk, field) => {

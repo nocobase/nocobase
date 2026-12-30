@@ -13,15 +13,18 @@ const koKR: LocaleResource<typeof enUS> = {
     s3: {
       label: 'S3 호환 스토리지',
       description: 'Amazon S3, MinIO, Cloudflare R2 및 기타 호환 서비스.',
+      iamRole: '서버의 IAM 역할(기본 자격 증명)',
+      credentialsHelp:
+        'AWS EC2, EKS처럼 IAM 역할이 연결된 서버에서는 IAM 역할을 선택하세요.',
     },
     oss: {
       label: 'Alibaba Cloud OSS',
       description: 'Alibaba Cloud의 객체 스토리지입니다.',
-      accessKeys: '액세스 키',
       ramRole: 'ECS 서버의 RAM 역할',
     },
     units: { ms: '밀리초' },
     fields: {
+      accessKeys: '액세스 키',
       bucket: '버킷',
       accessKeyId: '액세스 키 ID',
       supportsACL: '파일별 접근 권한 설정(ACL)',
@@ -35,14 +38,13 @@ const koKR: LocaleResource<typeof enUS> = {
       endpoint: '엔드포인트',
       endpointHelp:
         '호환 서비스에만 필요합니다. Amazon S3를 사용할 때는 비워 두세요.',
-      serverCredentials:
-        '두 키를 모두 비워 두면 서버의 클라우드 역할을 사용합니다.',
       secretAccessKey: '시크릿 액세스 키',
       cdnUrl: '공개 다운로드 주소',
       cdnUrlHelp:
         '버킷 앞에 있는 CDN 또는 도메인으로, 공개 파일의 링크에 사용됩니다.',
       forcePathStyle: '경로 방식 주소',
-      forcePathStyleHelp: 'MinIO처럼 버킷을 경로에 넣는 서비스에서는 켜세요.',
+      forcePathStyleHelp:
+        '끄기: https://bucket.s3.example.com/file, 켜기: https://s3.example.com/bucket/file (MinIO 같은 호환 서비스에서는 보통 켜야 합니다).',
       encryption: '서버 측 암호화',
       encryptionHelp: '스토리지가 새 파일을 암호화하는 방식입니다.',
       credentials: '자격 증명',
@@ -61,8 +63,6 @@ const koKR: LocaleResource<typeof enUS> = {
       httpsOrigin: '경로가 없는 https 주소를 입력하세요.',
       publicAddress:
         '사용자 이름과 비밀번호가 없는 http 또는 https 주소나 /로 시작하는 경로를 입력하세요.',
-      keyPair:
-        '두 키를 모두 입력하거나, 모두 비워 두어 서버의 클라우드 역할을 사용하세요.',
       webAddress:
         '사용자 이름과 비밀번호가 없는 http 또는 https 주소를 입력하세요.',
     },

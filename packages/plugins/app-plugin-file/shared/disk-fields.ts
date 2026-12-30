@@ -6,6 +6,7 @@ interface ConditionalField {
     readonly field: string;
     readonly equals: string | boolean;
   } | null;
+  readonly formOnly?: { readonly otherwise: string } | null;
   readonly default?: DiskFieldValue | null;
 }
 
@@ -31,4 +32,20 @@ export function fieldApplies(
     fields.find((item) => item.path === path)?.default ??
     (typeof equals === 'boolean' ? false : '');
   return value === equals;
+}
+
+/** What each choice that exists only in the form stands at, for a disk with these fields set. */
+export function formChoices(
+  fields: readonly ConditionalField[],
+  isSet: (path: string) => boolean,
+): Record<string, string> {
+  return Object.fromEntries(
+    fields.flatMap(({ path, formOnly }) => {
+      if (!formOnly) return [];
+      const dependent = fields.find(
+        (field) => field.when?.field === path && isSet(field.path),
+      );
+      return [[path, String(dependent?.when?.equals ?? formOnly.otherwise)]];
+    }),
+  );
 }
