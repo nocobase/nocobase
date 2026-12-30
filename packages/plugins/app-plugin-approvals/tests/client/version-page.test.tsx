@@ -28,7 +28,7 @@ import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -464,6 +464,14 @@ async function open(
   );
 }
 
+/** The switch between the views of the flow; a step's details beside it have an Events tab of their own. */
+const flowViews = () =>
+  within(
+    within(screen.getByRole('region', { name: 'Flow' })).getAllByRole(
+      'tablist',
+    )[0]!,
+  );
+
 describe('community version page', () => {
   it('opens the dialog an extension deletes an approval with', async () => {
     function WithDeleteDialog(): ReactElement {
@@ -517,7 +525,6 @@ describe('community version page', () => {
       'Form fields',
       'Flow design',
       'Notifications',
-      'Events',
     ]);
     expect(screen.queryByText('Read only')).toBeNull();
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
@@ -1098,11 +1105,19 @@ describe('community version page', () => {
   });
 
   it('shows the events a version defines in flow order, with nothing to change', async () => {
-    await open('/settings/approvals/flows/trip/1/events', {
+    await open('/settings/approvals/flows/trip/1/flow?node=lead', {
       flows: ['view', 'publish', 'manage', 'configure', 'code'],
       calls: [],
       details: { 1: withEvents() },
     });
+    await screen.findByRole('complementary', { name: 'Team lead' });
+    const views = flowViews();
+    expect(views.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Diagram',
+      'Node list',
+      'Events',
+    ]);
+    fireEvent.click(views.getByRole('tab', { name: 'Events' }));
     const moments = await screen.findByRole('navigation', { name: 'Events' });
     expect(
       within(moments)
@@ -1146,15 +1161,75 @@ describe('community version page', () => {
     expect(
       screen.queryByRole('button', { name: /add|edit|agent|delete|save/i }),
     ).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    // The step chosen before the events is not kept: the list opens on the start.
+    fireEvent.click(views.getByRole('tab', { name: 'Node list' }));
+    expect(
+      await screen.findByRole('complementary', { name: 'Applicant' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+    fireEvent.click(views.getByRole('tab', { name: 'Diagram' }));
+    expect(
+      await screen.findByRole('region', { name: 'Flow diagram' }),
+    ).toBeVisible();
+  });
+
+  it('opens a link to the former events tab in the flow, on the same moment, and keeps the events between versions', async () => {
+    function Address(): ReactElement {
+      const { pathname, search } = useLocation();
+      return <output aria-label='Address'>{pathname + search}</output>;
+    }
+    await open(
+      '/settings/approvals/flows/trip/1/events?moment=node.lead.afterAct',
+      {
+        flows: ['view'],
+        calls: [],
+        details: { ...defaultDetails(), 1: withEvents() },
+        versions: [V2, V1],
+      },
+      <>
+        <Routes>
+          <Route
+            element={<VersionPage />}
+            path='/settings/approvals/flows/:key/:version?/:tab?'
+          />
+        </Routes>
+        <Address />
+      </>,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Record the decision' }),
+    ).toBeVisible();
+    const address = screen.getByRole('status', { name: 'Address' });
+    expect(address).toHaveTextContent(
+      '/settings/approvals/flows/trip/1/flow?moment=node.lead.afterAct&view=events',
+    );
+    expect(screen.getByRole('tab', { name: 'Flow design' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Version history' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Version history',
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'View' }));
+    await waitFor(() =>
+      expect(address).toHaveTextContent(
+        '/settings/approvals/flows/trip/2/flow?view=events',
+      ),
+    );
   });
 
   it('says so when a version defines no events, and asks for no function titles', async () => {
     const calls: ApiCall[] = [];
-    await open('/settings/approvals/flows/trip/1/events', {
+    await open('/settings/approvals/flows/trip/1/flow?view=events', {
       flows: ['view'],
       calls,
     });
     expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
     expect(calls.map(({ path }) => path)).not.toContain(
       'approvalFlows/functions',
@@ -2054,6 +2129,10 @@ describe('people of a version in this environment', () => {
     // Going elsewhere asks before the change is lost.
     await user.click(screen.getByText('General manager'));
     await user.click(await screen.findByRole('button', { name: 'Stay' }));
+    // So do the events, which have no step beside them; the node list keeps the step.
+    await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+    await user.click(await screen.findByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
     await user.click(within(copied).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved()).toEqual([
@@ -2063,6 +2142,40 @@ describe('people of a version in this environment', () => {
         },
       ]),
     );
+  });
+
+  it('leaves the events for the diagram when a used version is copied to adjust its people', async () => {
+    const used = view(1, {
+      current: true,
+      frozen: true,
+      firstUsedAt: '2026-12-02',
+    });
+    const { user } = await people('1/flow?view=events', {
+      flows: configurer,
+      details: { 1: detail(used, { nodes: { lead: { users: [ALICE] } } }) },
+    });
+    await screen.findByText('No events yet');
+    await user.click(screen.getByRole('button', { name: 'Adjust people' }));
+    expect(
+      await screen.findByRole('region', { name: 'Flow diagram' }),
+    ).toBeVisible();
+  });
+
+  it('asks before the events replace the start whose people are being changed', async () => {
+    const { user } = await people('2/flow', { flows: configurer });
+    const start = await panel('Applicant');
+    await user.click(
+      within(start).getByRole('button', { name: 'Change people' }),
+    );
+    await user.click(within(start).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 
   it('sends whoever may not publish to a new version of the one in use', async () => {
