@@ -210,10 +210,12 @@ export function directoryFields({
                 id={index === 0 ? `${id}-url` : undefined}
                 aria-label={t('authenticator.server', { index: index + 1 })}
                 aria-required={index === 0 || undefined}
+                // The first one stands for all of them when only the server knows which one is wrong.
                 aria-invalid={
-                  (problem && isWrongServer(server)) ||
-                  (index === 0 &&
-                    Boolean(problem && !servers.some((item) => item.trim()))) ||
+                  (problem &&
+                    (servers.some(isWrongServer)
+                      ? isWrongServer(server)
+                      : index === 0)) ||
                   undefined
                 }
                 aria-describedby={`${id}-url-problem ${id}-url-hint`}

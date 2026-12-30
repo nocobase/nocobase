@@ -226,10 +226,22 @@ async function open(
               disabledReason: item.id === 'd2' ? 'syncedBySource' : null,
             })),
           };
-        if (path.endsWith('/previewDefaults'))
-          return {
-            data: { options: { baseDn: 'dc=corp' }, secretFields: [] },
+        if (path.endsWith('/previewDefaults')) {
+          // As on the server, a connection that is not filled in yet has no base DN.
+          const { authenticator, connection } = call.json as {
+            authenticator?: string;
+            connection?: { server?: string };
           };
+          return {
+            data: {
+              options:
+                authenticator || connection?.server
+                  ? { baseDn: 'dc=corp' }
+                  : {},
+              secretFields: [],
+            },
+          };
+        }
         if (path === 'sources/testConnection' || call.method === 'DELETE')
           return new Response(null, { status: 204 });
         return { data: source };

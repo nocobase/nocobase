@@ -500,6 +500,24 @@ describe('the connection form of a sync source', () => {
     ).not.toBeRequired();
   });
 
+  it.each([
+    ['a port that is out of range', 'ldaps://dc2.example.com:70000', [1]],
+    ['what only the server refuses', 'ldaps://dc2.example.com:x', [0]],
+    ['no address at all', '', [0]],
+  ])('marks the server that is wrong: %s', async (_case, second, wrong) => {
+    await open({
+      value: { url: [second && 'ldaps://dc1.example.com:636', second] },
+      problems: { url: 'Enter the addresses.' },
+    });
+    expect(
+      screen
+        .getAllByRole('textbox', { name: /^Server \d/u })
+        .flatMap((server, index) =>
+          server.getAttribute('aria-invalid') === 'true' ? [index] : [],
+        ),
+    ).toEqual(wrong);
+  });
+
   it('keeps the external ID of a source whose data was written, whatever the directory type', async () => {
     const value = await open({
       value: {

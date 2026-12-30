@@ -64,8 +64,15 @@ export function serversOf(value: Values): readonly string[] {
   return saved.length ? saved : [''];
 }
 
-export const isWrongServer = (server: string): boolean =>
-  Boolean(server.trim()) && !SERVER_URL.test(server.trim());
+export function isWrongServer(server: string): boolean {
+  const address = server.trim();
+  if (!address) return false;
+  const port = /:(\d+)\/?$/u.exec(address)?.[1];
+  return (
+    !SERVER_URL.test(address) ||
+    (port !== undefined && (Number(port) < 1 || Number(port) > 65_535))
+  );
+}
 
 /** The values after another directory type is chosen: what still is a default of the old type becomes one of the new. */
 export function withDirectoryType(
