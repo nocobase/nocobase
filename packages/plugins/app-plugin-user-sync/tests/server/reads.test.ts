@@ -10,15 +10,11 @@ const settings = {
 };
 
 describe('what a source type reads of an authenticator', () => {
-  const cases: [string, (entry: any) => unknown][] = [
-    ['picks', ({ url, attributes }) => [url, attributes.id]],
-    [
-      'copies the rest and picks from it',
-      ({ users: _users, ...rest }) => [rest.url, rest.attributes.id],
-    ],
-  ];
-  it.each(cases)('is noticed when it %s', (_, look) => {
-    const reads = readsOf(settings, look);
+  it('is noticed when it picks what it needs', () => {
+    const reads = readsOf(settings, ({ url, attributes }) => [
+      url,
+      (attributes as Values).id,
+    ]);
     const differs = (change: Values) =>
       readsDiffer(reads, settings, { ...settings, ...change });
     expect(JSON.stringify(reads)).not.toMatch(/objectGUID|example/u);
@@ -29,6 +25,9 @@ describe('what a source type reads of an authenticator', () => {
     expect(differs({ attributes: { id: 'objectGUID', name: 'sn' } })).toBe(
       false,
     );
+    // Also when there was nothing about users before.
+    const { url, attributes } = settings;
+    expect(readsDiffer(reads, { url, attributes }, settings)).toBe(false);
   });
 
   it('includes settings that are missing, asked for or listed', () => {

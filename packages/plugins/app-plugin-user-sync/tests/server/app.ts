@@ -161,7 +161,14 @@ export const directory: UserSyncSourceType = {
   ],
   authenticator: {
     type: 'corp',
-    toConnection: (entry) => entry,
+    // Only what the connection needs. `startTls` is on no form of a source.
+    toConnection: ({ urls, bind, startTls, idAttribute, baseDn }) => ({
+      urls,
+      bind,
+      startTls,
+      idAttribute,
+      baseDn,
+    }),
     accountPolicy: ({ updateEmail, permissionSets }) => ({
       updateEmail: updateEmail === true,
       permissionSets: Array.isArray(permissionSets)
@@ -174,6 +181,15 @@ export const directory: UserSyncSourceType = {
     received.push(connection);
     return Promise.resolve();
   },
+  read: (connection, context) => directoryAnswer.read(connection, context),
+};
+
+/** Only linked to an authenticator, and without anything that says which of its settings are secret. */
+export const gateway: UserSyncSourceType = {
+  type: 'gateway',
+  label: text('gateway', 'Gateway'),
+  optionFields: [],
+  authenticator: { type: 'corp', toConnection: ({ bind }) => ({ bind }) },
   read: (connection, context) => directoryAnswer.read(connection, context),
 };
 
@@ -333,6 +349,8 @@ export function userSyncServer(
               label: { type: 'string', writable: true },
               baseDn: { type: 'string', writable: true },
               idAttribute: { type: 'string', writable: true },
+              'bind.password': { type: 'string', secret: true, writable: true },
+              startTls: { type: 'boolean', writable: true },
               updateEmail: { type: 'boolean', writable: true },
               permissionSets: { type: 'array', writable: true },
             },

@@ -3,13 +3,12 @@
  * the source, in Authentication, by another instance or by a `config` command. Changing the settings back does not
  * bring the draft back.
  */
-import { isDeepStrictEqual } from 'node:util';
-
 import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { errorDetails } from './connection-test.js';
 import type { SourceCatalog } from './catalog.js';
+import { matchesFingerprint } from './fingerprint.js';
 import { invalidateDraft, openDrafts, type OpenDraft } from './runs.js';
 
 export interface SourceDraftsOptions {
@@ -19,8 +18,11 @@ export interface SourceDraftsOptions {
   readonly warn: (details: object, message: string) => void;
 }
 
-/** For each source one change of the configuration moved on, which drafts it left behind. */
-type Ended = ReadonlyMap<string, (draft: OpenDraft) => boolean>;
+/** For each source, whether a draft was left behind by one change of the configuration. */
+type Ended = ReadonlyMap<
+  string,
+  (draft: OpenDraft) => boolean | Promise<boolean>
+>;
 
 export class SourceDrafts {
   /** Changes whose drafts are still to be ended, oldest first. One stays until the database took it. */
@@ -42,29 +44,34 @@ export class SourceDrafts {
       config.subscribe<unknown>(section, async ({ previous }) => {
         const before = catalog.withSection(section, previous);
         const revision = config.revisions?.().store;
-        const ended = new Map<string, (draft: OpenDraft) => boolean>();
+        const ended = new Map<
+          string,
+          (draft: OpenDraft) => boolean | Promise<boolean>
+        >();
         for (const [id, entry] of before.configured()) {
           const now = catalog.configured().get(id);
-          if (before.understands(entry) && (!now || catalog.understands(now))) {
-            const old = before.settingsOf(entry, id);
-            if (
-              old &&
-              !isDeepStrictEqual(old, now && catalog.settingsOf(now, id))
-            )
-              ended.set(id, ({ settings }) => settings.sourceKey === old.key);
-          } else if (!now || before.movedOn(entry, { catalog, entry: now }))
-            // The key cannot be worked out here, but a draft that started after the change knows its revision.
+          if (!now) ended.set(id, () => true);
+          else if (catalog.understands(now)) {
+            // Compared with the draft instead of `before`: when both sections change at once, `before` has the new
+            // values of the other one. A draft that started with the new settings matches them.
+            const settings = catalog.settingsOf(now, id);
+            ended.set(
+              id,
+              async (draft) =>
+                !(await matchesFingerprint(settings, draft.settings.sourceKey)),
+            );
+          } else if (before.movedOn(entry, { catalog, entry: now }))
+            // Nothing to compare with here, but a draft that started after the change knows its revision.
             ended.set(
               id,
               ({ settings }) =>
                 (revision === undefined ||
                   settings.configRevision !== revision) &&
-                (!now ||
-                  before.movedOn(
-                    entry,
-                    { catalog, entry: now },
-                    settings.authenticatorReads,
-                  )),
+                before.movedOn(
+                  entry,
+                  { catalog, entry: now },
+                  settings.authenticatorReads,
+                ),
             );
         }
         if (!ended.size) return;
@@ -88,7 +95,8 @@ export class SourceDrafts {
       for (let ended = this.pending[0]; ended; ended = this.pending[0]) {
         for (const draft of await openDrafts(this.options.connection()))
           // Only drafts of the settings that were replaced: one of the new settings may have started already.
-          if (ended.get(draft.sourceId)?.(draft)) await this.end(draft.id);
+          if (await ended.get(draft.sourceId)?.(draft))
+            await this.end(draft.id);
         this.pending.shift();
       }
     });
@@ -106,7 +114,10 @@ export class SourceDrafts {
       if (
         draft.invalidReason !== null ||
         !entry ||
-        catalog.sourceKey(entry, draft.sourceId) !== draft.settings.sourceKey
+        !(await matchesFingerprint(
+          catalog.settingsOf(entry, draft.sourceId),
+          draft.settings.sourceKey,
+        ))
       )
         await this.end(draft.id);
     }

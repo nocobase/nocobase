@@ -51,6 +51,11 @@ function: Syncing users
     "expected": "The waiting sync stays invalid, also when both commands ran before the application noticed: the page says that the source changed, nobody is created or changed, and nothing that was read is kept. Renaming the source or its authenticator, or changing how the authenticator updates accounts, with a command does not end the sync."
   },
   {
+    "key": "user-sync-run.secret-changed-in-file",
+    "title": "An operator changes the password or key a source connects with in the configuration file and restarts the application while a sync waits for confirmation",
+    "expected": "After the restart the waiting sync is invalid: the page says that the source changed, nobody is created or changed, and nothing that was read is kept. Changing only how the authenticator updates accounts does not end the sync."
+  },
+  {
     "key": "user-sync-run.changed-after-preview",
     "title": "An account is changed or its username is taken after the preview",
     "expected": "That user is reported as changed after the review and is not written. All others are written, and the next sync handles the user again."

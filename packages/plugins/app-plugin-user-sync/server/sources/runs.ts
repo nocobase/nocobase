@@ -206,7 +206,7 @@ export interface OpenDraft {
   readonly sourceId: string;
   readonly invalidReason: string | null;
   readonly settings: {
-    readonly sourceKey?: string;
+    readonly sourceKey?: string | null;
     readonly configRevision?: string;
     readonly authenticatorReads?: SettingReads;
   };

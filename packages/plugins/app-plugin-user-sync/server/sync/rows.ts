@@ -33,8 +33,11 @@ export interface RunSettings {
   readonly identity: Values;
   readonly identityKey: string;
   readonly providerId: string;
-  /** Everything the draft depends on, as a hash. When the source has another one, the draft is over. */
-  readonly sourceKey: string;
+  /**
+   * A fingerprint of everything the draft depends on, secrets included. When it does not match the source any more, the
+   * draft is over. `null` once the sync writes.
+   */
+  readonly sourceKey: string | null;
   /** The revision of the configuration store the source was opened with. */
   readonly configRevision?: string;
   /** Which settings of the authenticator the source depends on. Paths only. */

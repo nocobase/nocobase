@@ -567,7 +567,10 @@ export function createSourceService(
         await config.reload();
         const now = configured().get(id);
         // An error does not prove that nothing was saved.
-        if (now && catalog.sourceKey(now, id) === catalog.sourceKey(saved, id))
+        if (
+          now &&
+          catalog.settingsOf(now, id) === catalog.settingsOf(saved, id)
+        )
           await releaseDraft(db, runId, hold);
         else await invalidateDraft(db, runId);
       });

@@ -44,6 +44,7 @@ import { UserSyncSourceError } from '../source-types.js';
 import { describeFailure, errorDetails } from '../sources/connection-test.js';
 import type { OpenSource, SourceCatalog } from '../sources/catalog.js';
 import type { SourceDrafts } from '../sources/drafts.js';
+import { fingerprintOf, matchesFingerprint } from '../sources/fingerprint.js';
 import {
   closeDraft,
   hasWritten,
@@ -291,11 +292,11 @@ export function createRunService(options: RunServiceOptions): RunService {
   };
 
   /** Whether the source still has the settings the draft was read with. The newest ones must be loaded. */
-  const sameSource = (run: RunRow): boolean => {
+  const sameSource = async (run: RunRow): Promise<boolean> => {
     const entry = catalog.configured().get(run.sourceId);
-    return (
-      !!entry &&
-      catalog.sourceKey(entry, run.sourceId) === run.settings.sourceKey
+    return matchesFingerprint(
+      entry && catalog.settingsOf(entry, run.sourceId),
+      run.settings.sourceKey,
     );
   };
 
@@ -308,7 +309,7 @@ export function createRunService(options: RunServiceOptions): RunService {
   /** Ends the draft and removes what was read for it when the source has other settings now, or is gone. */
   const invalidatedByChange = async (run: RunRow): Promise<boolean> => {
     await reload();
-    if (sameSource(run)) return false;
+    if (await sameSource(run)) return false;
     await invalidateDraft(connection(), run.id);
     return true;
   };
@@ -663,6 +664,8 @@ export function createRunService(options: RunServiceOptions): RunService {
       .set({
         status: 'writing',
         phase: null,
+        // Only a draft is compared with its source.
+        settings: { ...run.settings, sourceKey: null },
         confirmedAt: now,
         deadlineAt: new Date(now.getTime() + USER_DEADLINE_MS),
         updatedAt: now,
@@ -692,7 +695,7 @@ export function createRunService(options: RunServiceOptions): RunService {
       await reload();
       const revision = config.revisions?.().store;
       await checkpoint('confirm:configRead');
-      if (!sameSource(run)) {
+      if (!(await sameSource(run))) {
         await invalidateDraft(db, run.id);
         return;
       }
@@ -853,7 +856,8 @@ export function createRunService(options: RunServiceOptions): RunService {
 
   return {
     async start(text, sourceId, actor) {
-      await config.reload();
+      // What an earlier change left to do must not end the new draft.
+      await reload();
       const entry = requireEntry(text, sourceId);
       const problems = await options.problems(sourceId, entry);
       if (problems.length)
@@ -902,7 +906,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         identity: source.identity.values,
         identityKey: source.identity.key,
         providerId: source.providerId,
-        sourceKey: source.sourceKey,
+        sourceKey: await fingerprintOf(source.settings),
         configRevision,
         authenticatorReads: source.authenticatorReads,
         syncUsers: true,
@@ -1105,7 +1109,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         await reload();
         const revision = config.revisions?.().store;
         await checkpoint('confirm:configRead');
-        if (!sameSource(first)) {
+        if (!(await sameSource(first))) {
           await invalidateDraft(db, runId);
           throw sourceChanged(text, first.sourceId);
         }

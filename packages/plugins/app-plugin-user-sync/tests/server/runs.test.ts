@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -30,6 +31,7 @@ import type { RunItem, RunView, UserChoice } from '../../shared/runs.js';
 import {
   directory,
   directoryAnswer,
+  gateway,
   memoryStore,
   refuses,
   userSyncServer,
@@ -373,9 +375,10 @@ beforeAll(async () => {
       auth: { secret: randomUUID() },
     },
   });
-  testApp.application.container
-    .resolve(userSyncSourceTypesToken)
-    .register(directory);
+  for (const type of [directory, gateway])
+    testApp.application.container
+      .resolve(userSyncSourceTypesToken)
+      .register(type);
   admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   await testApp.fetch(
     new Request('http://localhost/main/api/auth/sign-up/email', {
@@ -1739,30 +1742,73 @@ describe('a source that changes during a sync', () => {
       'transaction',
     ).mockImplementation(() => Promise.reject(new Error('stopped')));
   };
-  it.each(['is started', 'is started after the old settings are back'])(
-    'never goes on when a command could not remove it and the application %s',
-    async (when) => {
-      const source = await addSource();
+  /** Another start of the application, which knows nothing of what this one was told. */
+  const restart = async () => {
+    const restarted = await userSyncServer(store, {
+      sources: [directory, gateway],
+    })({
+      rootDir: import.meta.dirname,
+      viteDevUrl: false,
+      configPath: testApp.config.path,
+      env: {
+        APP_STORAGE_DIR: `${testApp.config.directory}/restart-${randomUUID()}`,
+      },
+    });
+    await restarted.close();
+  };
+  const viaGateway = { sourceType: 'gateway', options: {} };
+
+  it.each<[string, string, object, (id: string) => [string, unknown, unknown]]>(
+    [
+      [
+        'the external ID attribute',
+        'is started',
+        {},
+        () => [`${corp}.idAttribute`, 'entryUUID', 'objectGUID'],
+      ],
+      [
+        'the external ID attribute',
+        'is started after the old settings are back',
+        {},
+        () => [`${corp}.idAttribute`, 'entryUUID', 'objectGUID'],
+      ],
+      [
+        'the password of its connection',
+        'is started',
+        ownConnection(),
+        (id) => [
+          `${sourcePath(id)}.connection.bind.password`,
+          'other',
+          'first-secret',
+        ],
+      ],
+      [
+        'the password of its authenticator',
+        'is started',
+        {},
+        () => [`${corp}.bind.password`, 'other', undefined],
+      ],
+      [
+        'the password of its authenticator, without connection fields',
+        'is started',
+        viaGateway,
+        () => [`${corp}.bind.password`, 'other', undefined],
+      ],
+    ],
+  )(
+    'never goes on when a command changed %s, could not remove it and the application %s',
+    async (_, when, settings, change) => {
+      const source = await addSource(settings);
       has([person('ada')]);
       const { id, shown } = await ready(source);
-      await byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }, failing);
+      const [path, changed, old] = change(source.id);
+      await byCommand({ [path]: changed }, failing);
       // What the test is about: the change is saved, and the draft is still there.
       expect(await select('userSyncRunItems')).toHaveLength(1);
-      if (when !== 'is started')
-        await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
-      const restarted = await userSyncServer(store, {
-        sources: [directory],
-      })({
-        rootDir: import.meta.dirname,
-        viteDevUrl: false,
-        configPath: testApp.config.path,
-        env: {
-          APP_STORAGE_DIR: `${testApp.config.directory}/restart-${randomUUID()}`,
-        },
-      });
-      await restarted.close();
+      if (when !== 'is started') await byCommand({ [path]: old });
+      await restart();
       expect(await select('userSyncRunItems')).toEqual([]);
-      await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
+      await byCommand({ [path]: old });
       await expectCleared(id, 'sourceChanged');
       expect(await confirm(id, shown)).toMatchObject(
         refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
@@ -1770,6 +1816,137 @@ describe('a source that changes during a sync', () => {
       expect(await userOf({ username: 'ada' })).toBeUndefined();
     },
   );
+
+  it.each<[string, object, object, boolean]>([
+    ['the password', {}, { bind: { password: 'other' } }, true],
+    [
+      'the password of a source without connection fields',
+      viaGateway,
+      { bind: { password: 'other' } },
+      true,
+    ],
+    [
+      'the name and how accounts are updated',
+      {},
+      { updateEmail: true, label: 'Renamed' },
+      false,
+    ],
+  ])(
+    'is checked again when the application starts with another configuration file (%s)',
+    async (_, settings, change, ends) => {
+      const file = testApp.config.path;
+      const original = await readFile(file, 'utf8');
+      const save = (values: object) => {
+        const content = JSON.parse(original);
+        content.auth.authenticators = {
+          filed: {
+            type: 'corp',
+            label: 'From the file',
+            baseDn: 'dc=corp',
+            idAttribute: 'objectGUID',
+            bind: { password: 'first-secret' },
+            ...values,
+          },
+        };
+        return writeFile(file, JSON.stringify(content));
+      };
+      release.push(() => testApp.application.config.reload());
+      try {
+        await save({});
+        await testApp.application.config.reload();
+        const source = await addSource({ ...settings, authenticator: 'filed' });
+        has([person('ada')]);
+        const { id, shown } = await ready(source);
+        await save(change);
+        await restart();
+        await save({});
+        if (ends) await expectCleared(id, 'sourceChanged');
+        expect((await confirm(id, shown)).status).toBe(ends ? 409 : 202);
+        if (!ends)
+          expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+      } finally {
+        await writeFile(file, original);
+      }
+    },
+  );
+
+  it.each<[string, (id: string) => object, (id: string) => object]>([
+    [
+      'a connection setting that no form of a source has',
+      () => ({ [`${corp}.startTls`]: true }),
+      () => ({ [`${corp}.startTls`]: false }),
+    ],
+    [
+      'the authenticator of the source together with its settings',
+      (id) => ({
+        [`${corp}.idAttribute`]: 'entryUUID',
+        [`${sourcePath(id)}.authenticator`]: 'spare',
+      }),
+      (id) => ({
+        [`${corp}.idAttribute`]: 'objectGUID',
+        [`${sourcePath(id)}.authenticator`]: 'corp',
+      }),
+    ],
+  ])(
+    'never goes on once another instance changed %s at once, also when it is changed back',
+    async (_, change, undo) => {
+      await configure(authenticator('corp', { startTls: false }));
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      for (const values of [change(source.id), undo(source.id)]) {
+        const { revision } = await store.read();
+        await store.write(
+          Object.entries(values).map(([path, value]) => ({
+            op: 'set' as const,
+            path,
+            value: value as string,
+          })),
+          { expectedRevision: revision },
+        );
+        await testApp.application.config.reload();
+      }
+      await expectCleared(id, 'sourceChanged');
+      expect(await confirm(id, shown)).toMatchObject(
+        refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+      );
+    },
+  );
+
+  it('goes on being read when a command changes how accounts are updated', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const held = holdAt('read:beforeSave');
+    const id = await start(source);
+    await held.reached;
+    await byCommand({ [`${corp}.updateEmail`]: true });
+    held.release();
+    expect(await read(id)).toMatchObject({
+      phase: 'ready',
+      invalidReason: null,
+    });
+    expect((await confirm(id, await preview(id))).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+  });
+
+  it('keeps nothing a password could be guessed from quickly, and nothing at all once it writes', async () => {
+    const source = await addSource(ownConnection());
+    has([person('ada')]);
+    const seen = async (id: string) =>
+      (await select<{ settings: any }>('userSyncRuns', { id }))[0].settings;
+    const first = await ready(source);
+    const { sourceKey } = await seen(first.id);
+    const { id, shown } = await ready(source);
+    const settings = await seen(id);
+    // The same settings, and still another value: it is salted for each sync.
+    expect(settings.sourceKey).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/u);
+    expect(settings.sourceKey).not.toBe(sourceKey);
+    expect(JSON.stringify(settings)).not.toContain('first-secret');
+    expect(JSON.stringify(await get(id))).not.toContain(settings.sourceKey);
+    expect((await confirm(id, shown)).status).toBe(202);
+    await finished(id);
+    expect((await seen(id)).sourceKey).toBeNull();
+  });
 
   it.each([
     ['its name', (id: string) => save(update(id, { name: 'Renamed' }))],

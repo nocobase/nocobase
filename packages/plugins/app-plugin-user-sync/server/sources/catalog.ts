@@ -11,6 +11,7 @@ import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import type { ConnectionMode } from '../../shared/contracts.js';
 import {
   isEmpty,
+  isGroup,
   valueAt,
   withValue,
   type Values,
@@ -36,21 +37,14 @@ export interface SourceIdentity {
   readonly key: string;
 }
 
-/** What a draft depends on. When any of it changes, the draft is over. */
-export interface SourceSettings {
-  /** A hash of everything that is not secret. It is kept with the draft. */
-  readonly key: string;
-  /** Only ever compared in memory: a hash of a password could be guessed. */
-  readonly secrets: Values;
-}
-
 /** A source ready to be read. */
 export interface OpenSource {
   readonly type: UserSyncSourceType;
   readonly connection: Values;
   readonly options: Values;
   readonly identity: SourceIdentity;
-  readonly sourceKey: string;
+  /** See `settingsOf`. */
+  readonly settings: string;
   readonly authenticatorReads: SettingReads | undefined;
   /** Accounts are bound under it when people sign in; otherwise it only keeps placeholder emails apart. */
   readonly providerId: string;
@@ -157,8 +151,7 @@ export class SourceCatalog {
       connection,
       options,
       identity: identityOf(type, entry, connection),
-      sourceKey: this.settingsFrom(id, entry, type, authenticator, connection)
-        .key,
+      settings: this.settingsFrom(id, entry, type, authenticator, connection),
       authenticatorReads: this.authenticatorReads(
         id,
         entry,
@@ -184,11 +177,11 @@ export class SourceCatalog {
     }
   }
 
-  /** What a draft of the source depends on now, or `undefined` while that cannot be told. */
-  public settingsOf(
-    entry: SourceEntry,
-    id: string,
-  ): SourceSettings | undefined {
+  /**
+   * What a draft of the source depends on now, or `undefined` while that cannot be told. When any of it changes, the
+   * draft is over. It holds secrets: keep `fingerprintOf` it instead, and never log it.
+   */
+  public settingsOf(entry: SourceEntry, id: string): string | undefined {
     try {
       const { type, authenticator, connection } = this.connect(entry);
       return this.settingsFrom(id, entry, type, authenticator, connection);
@@ -261,41 +254,20 @@ export class SourceCatalog {
     };
   }
 
-  public sourceKey(entry: SourceEntry, id: string): string | undefined {
-    return this.settingsOf(entry, id)?.key;
-  }
-
   private settingsFrom(
     id: string,
     entry: SourceEntry,
     type: UserSyncSourceType,
     authenticator: AuthenticatorEntry | undefined,
     connection: Values,
-  ): SourceSettings {
-    // An authenticator has settings that are none of the connection, such as its name.
-    const fields = (type.connectionFields ?? []).map(
-      ({ path, secret }) =>
-        [path, valueAt(connection, path) ?? null, secret === true] as const,
-    );
-    const values = fields.flatMap(([path, value, secret]) =>
-      secret ? [] : [[path, value]],
-    );
-    return {
-      key: digest([
-        identityOf(type, entry, connection).key,
-        entry.connectionVersion ?? null,
-        this.providerId(id, entry, authenticator),
-        values,
-      ]),
-      // Without fields nothing tells what is secret.
-      secrets: fields.length
-        ? Object.fromEntries(
-            fields.flatMap(([path, value, secret]) =>
-              secret ? [[path, value]] : [],
-            ),
-          )
-        : connection,
-    };
+  ): string {
+    return textOf([
+      identityOf(type, entry, connection).key,
+      entry.connectionVersion ?? null,
+      this.providerId(id, entry, authenticator),
+      // All of it, as a source may use settings that are on no form.
+      connection,
+    ]);
   }
 
   /** Which settings of its authenticator a source depends on, found out by watching them being used. */
@@ -309,15 +281,13 @@ export class SourceCatalog {
     if (!authenticator || !support) return undefined;
     try {
       return readsOf(authenticator, (settings) =>
-        // Written out, so that whatever the answer contains counts as read.
-        JSON.stringify(
-          this.settingsFrom(
-            id,
-            entry,
-            type,
-            settings as AuthenticatorEntry,
-            support.toConnection(settings),
-          ),
+        // Written out as text, so that whatever the connection contains counts as read.
+        this.settingsFrom(
+          id,
+          entry,
+          type,
+          settings as AuthenticatorEntry,
+          support.toConnection(settings),
         ),
       );
     } catch {
@@ -338,6 +308,18 @@ export class SourceCatalog {
     );
   }
 }
+
+/** The same text for the same values, in whatever order their keys are. */
+const textOf = (value: unknown): string =>
+  JSON.stringify(value, (_, part: unknown) =>
+    isGroup(part)
+      ? Object.fromEntries(
+          Object.keys(part)
+            .sort()
+            .map((key) => [key, part[key]]),
+        )
+      : part,
+  );
 
 const digest = (value: unknown): string =>
   createHash('sha256')
