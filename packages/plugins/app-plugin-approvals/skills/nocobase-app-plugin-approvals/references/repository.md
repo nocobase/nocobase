@@ -6,7 +6,7 @@ Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It valid
 
 In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-Review changes and assignees before publishing. With `approvalFlows.flows/view` and `approvalFlows.flows/publish`, use **Use this version** or the confirmed remote commands `approvals versions enable` and `approvals settings update`. Direct edits to an enabled flow’s current version require publish in addition to the edit permission. Once used for submissions, a version stays frozen.
+Leave a verified candidate for a human with view and publish access to review assignments, choose **Use this version** and enable submissions in the designer. Online agents cannot confirm publication. Versions used for submissions stay frozen.
 
 ## Before you start
 
