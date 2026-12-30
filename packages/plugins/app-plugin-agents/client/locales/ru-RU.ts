@@ -1995,6 +1995,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     restoreSize: 'Вернуть в боковую панель',
     openPage: 'Открыть на весь экран',
     openInPanel: 'Открыть в боковой панели',
+    openInPanelSending: 'Откроется в боковой панели после отправки сообщения',
     openPageSending: 'Откроется на весь экран после отправки сообщения',
     focusPageComposer: 'Перейти к полю сообщения',
     pageReadOnly: 'Общий диалог доступен только для чтения',

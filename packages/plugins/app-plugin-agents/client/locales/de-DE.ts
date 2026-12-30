@@ -1957,6 +1957,8 @@ const deDE: LocaleResource<typeof enUS> = {
     restoreSize: 'Zurück zum Seitenpanel',
     openPage: 'Im Vollbild öffnen',
     openInPanel: 'Im Seitenpanel öffnen',
+    openInPanelSending:
+      'Öffnet im Seitenpanel, sobald die Nachricht gesendet ist',
     openPageSending: 'Öffnet im Vollbild, sobald die Nachricht gesendet ist',
     focusPageComposer: 'Zum Eingabefeld',
     pageReadOnly: 'Diese geteilte Unterhaltung ist schreibgeschützt',
