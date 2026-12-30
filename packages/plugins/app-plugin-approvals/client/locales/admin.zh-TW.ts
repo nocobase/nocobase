@@ -3,15 +3,14 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-TW.js';
 import flowView from './flow-view.zh-TW.js';
+import hookEvents from './hook-events.zh-TW.js';
 import versionPage from './version-page.zh-TW.js';
 
 const adminZhTW: LocaleResource<typeof admin> = {
   flowView,
   designerView,
   versionPage,
-  events: {
-    refKey: '設定業務編號',
-  },
+  events: hookEvents,
   status: {
     enabled: '已啟用',
     disabled: '已停用',

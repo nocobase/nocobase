@@ -88,7 +88,7 @@ function: Departments and members
   {
     "key": "department-members.empty",
     "title": "A department manager opens Departments & members before any department exists",
-    "expected": "The page says there are no departments yet and what to do first, on the page background without a frame, tree or member list. Add department appears once, in the page header before Refresh; a reader sees no button and is told whom to ask.",
+    "expected": "The page says there are no departments yet and what to do first, on the page background without a frame, tree or member list. Add department appears once, in the page header before Refresh, preceded only by the actions another plugin offers for an empty organization; without such a plugin there is none; a reader sees no button and is told whom to ask.",
     "permission": true
   },
   {

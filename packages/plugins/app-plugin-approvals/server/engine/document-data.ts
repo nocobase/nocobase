@@ -17,6 +17,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
 import { COLLECTIONS } from '../../shared/names.js';
 import type { FlowModel } from '../compiler/index.js';
+import { DocumentAccess } from '../documents/views/context.js';
+import type { EngineActor } from './types.js';
 import { bindAttachments } from '../documents/attachments.js';
 import {
   checkValues,
@@ -134,7 +136,7 @@ export class DocumentData {
     model: FlowModel,
     documentId: string,
     column: string,
-    actorId: string,
+    actor: EngineActor,
     values: JsonObject,
     required: boolean,
     document?: DocumentRow,
@@ -147,7 +149,7 @@ export class DocumentData {
       model,
       document,
       column,
-      actorId,
+      actor,
       values,
       required,
       trusted,
@@ -180,7 +182,7 @@ export class DocumentData {
     model: FlowModel,
     document: DocumentRow,
     column: string,
-    actorId: string,
+    actor: EngineActor,
     values: JsonObject,
     required: boolean,
     trusted = false,
@@ -201,8 +203,14 @@ export class DocumentData {
       db,
       model,
       String(document.id),
-      actorId,
+      actor.id,
       values,
+      async () => {
+        const context = await new DocumentAccess(
+          this.ctx.options,
+        ).attachmentAccess(db, document, actor, model);
+        return context ? context.ids() : new Set<string>();
+      },
       trusted,
     );
     // A draft keeps null for a required field the applicant emptied; for the checks that field is missing.

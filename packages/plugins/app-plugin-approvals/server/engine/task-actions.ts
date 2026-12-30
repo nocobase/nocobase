@@ -546,7 +546,7 @@ export class TaskActions {
             op.model,
             document,
             node.key,
-            op.actor.id,
+            op.actor,
             values,
             required,
           )

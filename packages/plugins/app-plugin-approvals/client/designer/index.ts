@@ -64,6 +64,13 @@ export {
 } from './primitives.js';
 export { NodePanelFrame } from './node-panel-frame.js';
 export { FlowWorkspace } from './flow-workspace.js';
+export {
+  HookCount,
+  HookEvents,
+  type HookEventsProps,
+  type HookMoment,
+} from './hook-events.js';
+export { blockingPhase, hookStep, stepHooks } from './hook-steps.js';
 export { FlowListView } from './flow-list-view.js';
 export {
   DesignerHeaderLayout,
