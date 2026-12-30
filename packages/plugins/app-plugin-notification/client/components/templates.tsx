@@ -458,22 +458,24 @@ export function NotificationKinds({
                           onClick={() => onSelect(item.id)}
                         >
                           <TableCell className={cn(CELL, 'min-w-48')}>
-                            <Button
-                              variant='link'
-                              className='h-auto p-0 text-left font-medium whitespace-normal text-foreground'
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onSelect(item.id);
-                              }}
-                            >
-                              {text(item.name)}
-                            </Button>
-                            {item.deliveryMode === 'direct-only' ? (
-                              <ToneBadge className='ml-2'>
-                                <LockIcon aria-hidden />
-                                {t('templates.directOnly')}
-                              </ToneBadge>
-                            ) : null}
+                            <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                              <Button
+                                variant='link'
+                                className='h-auto p-0 text-left font-medium whitespace-normal text-foreground'
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSelect(item.id);
+                                }}
+                              >
+                                {text(item.name)}
+                              </Button>
+                              {item.deliveryMode === 'direct-only' ? (
+                                <ToneBadge>
+                                  <LockIcon aria-hidden />
+                                  {t('templates.directOnly')}
+                                </ToneBadge>
+                              ) : null}
+                            </div>
                             <p className='text-xs text-muted-foreground'>
                               {text(item.trigger)}
                             </p>
@@ -1090,8 +1092,7 @@ function KindDetail({
                 <p>{t('templates.conflictHint')}</p>
                 <Button
                   variant='outline'
-                  size='sm'
-                  className='h-auto min-h-7 text-foreground whitespace-normal'
+                  className='h-auto min-h-10 text-foreground whitespace-normal'
                   onClick={() => {
                     setConflict(false);
                     setDraft(undefined);
@@ -1126,6 +1127,7 @@ function KindDetail({
             <span className='flex gap-2'>
               <Button
                 variant='outline'
+                className='h-10'
                 disabled={
                   saving ||
                   previewLoading ||
@@ -1140,6 +1142,7 @@ function KindDetail({
                 {t('templates.restore')}
               </Button>
               <Button
+                className='h-10'
                 disabled={
                   saving ||
                   previewLoading ||
