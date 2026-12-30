@@ -41,6 +41,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Mis conversaciones',
   fileUsage: 'Adjuntos del chat',
+  skillFileUsage: 'Archivos de habilidades',
   modelSuggestions: {
     design:
       'Razonamiento más potente: propuestas, arquitectura, investigaciones difíciles y revisión de cambios importantes; también implementación habitual y cambios entre paquetes.',

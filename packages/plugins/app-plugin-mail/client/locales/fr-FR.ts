@@ -6,6 +6,7 @@ import pagesFrFR from '../../shared/locales/pages.fr-FR.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   ...pagesFrFR,
+  fileUsage: 'Pièces jointes des e-mails',
   content: {
     memberSyncPending:
       'Le corps n’est pas encore entièrement téléchargé. Il sera lisible après la prochaine synchronisation du membre.',

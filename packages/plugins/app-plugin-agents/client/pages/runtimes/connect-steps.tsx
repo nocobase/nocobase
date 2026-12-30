@@ -9,9 +9,24 @@
  * Installing the runner, creating its credential and starting it at login are one command here.
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import {
+  useNavigationGuard,
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2Icon, ChevronRightIcon } from 'lucide-react';
-import { useState, type FormEvent, type ReactElement } from 'react';
+import {
+  AlertCircleIcon,
+  CheckCircle2Icon,
+  ChevronRightIcon,
+} from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
 
 import {
   AGENT_TOOLS,
@@ -28,6 +43,8 @@ import { RUNNERS_TOPIC } from '../../../shared/realtime.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgentPromptCallout } from '../../components/agent-prompt-callout.js';
 import { CommandLine } from '../../components/command-line.js';
+import { UnsavedChangesBoundary } from '../../components/unsaved-changes.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import {
@@ -57,7 +74,7 @@ import {
 import { useRouteOverlay } from '../../components/use-route-overlay.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { useNotify } from '../../hooks/use-notify.js';
+import { errorText } from '../../hooks/use-notify.js';
 import { useRealtimeTopic } from '../../hooks/use-realtime-topic.js';
 import { useServerUrl } from '../../hooks/use-server-url.js';
 import { noCodingToolsFound } from '../../lib/runner-tools.js';
@@ -74,29 +91,48 @@ import { ToolSlotsFields } from './tool-slots-fields.js';
 /** How often the dialog asks for runners while it waits, besides the realtime announcement. */
 const WAIT_POLL_MS = 3000;
 
+/** What the form starts with: the coding tools checked, and how many runs at once. */
+const DEFAULT_TOOLS: readonly AgentTool[] = DEFAULT_AGENT_TOOLS;
+const DEFAULT_SLOTS = '3';
+
 const TRUST_LEVELS: readonly RunnerTrust[] = ['ownerOnly', 'team'];
 
 /** Render the runtimesConnect workflow, including its data and mutations. */
 export function AddRunnerSteps(): ReactElement {
   const { close } = useRouteOverlay();
   const canShare = useSetting('agents.runners', 'manage');
-  return <RunnerSetup personal={!canShare} close={() => void close()} />;
+  const guard = useUnsavedChangesGuard();
+  const [creating, setCreating] = useState(false);
+  // Closing the dialog is a navigation too, so this one guard covers Cancel, ×, Escape, the backdrop, browser back and
+  // links. Nothing leaves while the command is generated: a failed try still needs the form.
+  useNavigationGuard(() => (creating ? false : guard.confirmDiscard()));
+  return (
+    <UnsavedChangesBoundary guard={guard}>
+      <RunnerSetup
+        personal={!canShare}
+        close={() => void close()}
+        onCreating={setCreating}
+      />
+    </UnsavedChangesBoundary>
+  );
 }
 export function RunnerSetup({
   personal,
   close,
+  onCreating,
 }: {
   personal: boolean;
   close: () => void;
+  /** Told when generating the command starts and ends, which keeps the dialog around it open meanwhile. */
+  onCreating: (creating: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi(personal ? 'me' : 'settings');
-  const notify = useNotify();
   const canShare = !personal;
   const [trust, setTrust] = useState<RunnerTrust>('ownerOnly');
-  const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_AGENT_TOOLS);
+  const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_TOOLS);
   const [toolsMissing, setToolsMissing] = useState(false);
-  const [slots, setSlots] = useState('3');
+  const [slots, setSlots] = useState(DEFAULT_SLOTS);
   const [slotsInvalid, setSlotsInvalid] = useState(false);
   const [toolSlots, setToolSlots] = useState<ToolSlotsDraft>({});
   const [toolSlotsInvalid, setToolSlotsInvalid] = useState(false);
@@ -117,8 +153,25 @@ export function RunnerSetup({
       setKnown(new Set(before.map((runner) => runner.id)));
       return token;
     },
-    onError: (error) => notify.error(error),
+    onMutate: () => onCreating(true),
+    onSettled: () => onCreating(false),
   });
+  // The command's token cannot be shown again, but it is not input: once it is there, closing does not ask.
+  useUnsavedChanges(
+    !create.isSuccess &&
+      (trust !== 'ownerOnly' ||
+        slots !== DEFAULT_SLOTS ||
+        AGENT_TOOLS.some(
+          (tool) =>
+            tools.includes(tool) !== DEFAULT_TOOLS.includes(tool) ||
+            Boolean(toolSlots[tool]?.trim()),
+        )),
+  );
+  // The button that sent the form is below it: bring why it failed into view, and to a screen reader.
+  const failureRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (create.error) failureRef.current?.focus();
+  }, [create.error]);
 
   if (create.data && known)
     return (
@@ -146,6 +199,14 @@ export function RunnerSetup({
 
   return (
     <form onSubmit={submit} className='space-y-4'>
+      {create.error ? (
+        <Alert ref={failureRef} variant='destructive' tabIndex={-1}>
+          <AlertCircleIcon />
+          <AlertDescription>
+            {errorText(t, create.error, t('common.requestFailed'))}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {canShare ? (
         <FieldSet>
           <FieldLegend variant='label'>{t('runtimes.trust.label')}</FieldLegend>

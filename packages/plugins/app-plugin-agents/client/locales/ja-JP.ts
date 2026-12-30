@@ -41,6 +41,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',
+  skillFileUsage: 'スキルのファイル',
   modelSuggestions: {
     design:
       '推論力が最も高いモデルです。方針の検討、アーキテクチャ設計、難しい問題の調査、重要な変更のレビューに向いています。通常の実装、複数パッケージにまたがる変更、提案書の作成もできます。',

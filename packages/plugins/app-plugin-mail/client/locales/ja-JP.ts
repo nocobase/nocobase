@@ -5,6 +5,7 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
+  fileUsage: 'メールの添付ファイル',
   content: {
     memberSyncPending:
       '本文のダウンロードが完了していません。メンバーの次回の同期後に閲覧できます。',

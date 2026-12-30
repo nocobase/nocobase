@@ -172,6 +172,11 @@ export interface ProposalService {
   ): Promise<KnowledgeProposal>;
   /** A one-time ticket to send the file of a proposal later; the proposal is checked again when it arrives. */
   ticket(viewer: KnowledgeReader, input: TicketInput): Promise<ProposalTicket>;
+  /**
+   * Whether a ticket may still be redeemed, to refuse a request before its file is read: the same 401. It spends
+   * nothing; only `redeem` does.
+   */
+  checkTicket(ticketId: string, token: string | null): Promise<void>;
   /** The file of a ticket: proposes it as the ticket's reader. 401 for a ticket unknown, used or expired. */
   redeem(
     ticketId: string,
@@ -605,6 +610,33 @@ export function createProposalService(
         'Knowledge proposals are disabled.',
       );
   };
+
+  const invalidTicket = () =>
+    new KnowledgeError(
+      401,
+      'INVALID_TICKET',
+      'The upload ticket is invalid, used or expired.',
+    );
+
+  /** The ticket `token` opens, unused and unexpired; 401 otherwise. */
+  async function redeemableTicket(ticketId: string, token: string | null) {
+    if (!token) throw invalidTicket();
+    const ticket = await ticketsRepo(context.read()).findOne({
+      filter: { id: ticketId },
+    });
+    const expected = Buffer.from(ticket?.tokenHash ?? '');
+    const given = Buffer.from(sha256(token));
+    if (
+      !ticket ||
+      expected.length !== given.length ||
+      !timingSafeEqual(expected, given) ||
+      ticket.usedAt ||
+      new Date(ticket.expiresAt).getTime() <= context.now().getTime()
+    )
+      throw invalidTicket();
+    return ticket;
+  }
+
   const service: ProposalService = {
     enabled,
     async propose(viewer, input) {
@@ -1118,38 +1150,20 @@ export function createProposalService(
       return { id, token, expiresAt };
     },
 
+    async checkTicket(ticketId, token) {
+      requireEnabled();
+      await redeemableTicket(ticketId, token);
+    },
+
     async redeem(ticketId, token, file) {
       requireEnabled();
-      const conn = context.read();
-      const ticket = await ticketsRepo(conn).findOne({
-        filter: { id: ticketId },
-      });
-      const expected = Buffer.from(ticket?.tokenHash ?? '');
-      const given = Buffer.from(token ? sha256(token) : '');
-      const valid =
-        ticket !== undefined &&
-        ticket !== null &&
-        expected.length === given.length &&
-        timingSafeEqual(expected, given) &&
-        !ticket.usedAt &&
-        new Date(ticket.expiresAt).getTime() > context.now().getTime();
-      if (!valid)
-        throw new KnowledgeError(
-          401,
-          'INVALID_TICKET',
-          'The upload ticket is invalid, used or expired.',
-        );
-      const taken = await ticketsRepo(conn).updateMany({
+      const ticket = await redeemableTicket(ticketId, token);
+      const taken = await ticketsRepo(context.read()).updateMany({
         filter: (f) =>
           f.and([f.string('id').eq(ticketId), f.date('usedAt').empty()]),
         values: { usedAt: context.now().toISOString() },
       });
-      if (taken.updatedCount !== 1)
-        throw new KnowledgeError(
-          401,
-          'INVALID_TICKET',
-          'The upload ticket is invalid, used or expired.',
-        );
+      if (taken.updatedCount !== 1) throw invalidTicket();
       const reader: KnowledgeReader = {
         userId: ticket.userId,
         ...(ticket.actorKind && ticket.actorId

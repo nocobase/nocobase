@@ -41,6 +41,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',
+  skillFileUsage: 'Skill-Dateien',
   modelSuggestions: {
     design:
       'Stärkstes Schlussfolgern: Vorschläge, Architektur, schwierige Untersuchungen und Prüfung wichtiger Änderungen; auch Routineumsetzung, paketübergreifende Änderungen und Vorschläge.',
