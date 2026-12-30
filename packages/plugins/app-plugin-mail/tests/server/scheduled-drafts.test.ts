@@ -468,13 +468,23 @@ describe('scheduled draft lifecycle', () => {
       scheduledAt: undefined,
     };
     const draft = await service.saveDraft(actor, immediate);
+    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
+    const enqueue = store.createScheduledSubmission.bind(store);
+    vi.spyOn(store, 'createScheduledSubmission').mockImplementationOnce(
+      async (...args) => {
+        const first = await enqueue(...args);
+        await deliver(first.id);
+        await expect(
+          service.saveDraft(actor, { ...immediate, draftMessageId: draft.id }),
+        ).rejects.toThrow();
+        return first;
+      },
+    );
     const batch = await service.sendBulk(actor, {
       ...immediate,
       recipients,
       sourceDraftMessageId: draft.id,
     });
-    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
-    await deliver(batch[0].id);
     await expect(
       service.saveDraft(actor, { ...immediate, draftMessageId: draft.id }),
     ).rejects.toThrow();

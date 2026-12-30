@@ -901,6 +901,26 @@ describe('Mail composer completion through the actual hook', () => {
     ).toEqual([]);
   });
 
+  it('does not overwrite a refused draft when composing a different message', async () => {
+    mail.sendMessage.mockResolvedValueOnce({
+      ...submission('failed', 'failed'),
+      error: rejection,
+    });
+    const first = await mountComposer(props());
+    act(() => first.result.current.sendComposer());
+    await waitFor(() => expect(first.result.current.error).toBeTruthy());
+    act(() => first.result.current.closeComposer());
+    first.unmount();
+    const next = await mountComposer(props());
+    expect(next.result.current.recoveryOffer).toBeDefined();
+    act(() => next.result.current.discardRecovery());
+    act(() => next.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
+    expect(mail.saveDraft.mock.calls[1][0].draftKey).not.toBe(
+      mail.saveDraft.mock.calls[0][0].draftKey,
+    );
+  });
+
   it('keeps rejected mail editable and resends the saved draft with a fresh key', async () => {
     mail.sendMessage.mockResolvedValueOnce({
       ...submission('failed', 'failed'),

@@ -80,6 +80,7 @@ async function releaseDraft(
   query: QueryAdapter,
   accountId: string,
   draftId: string,
+  batch?: MailComposeInput['sourceDraft'],
 ): Promise<void> {
   const active = await query
     .selectFrom<SubmissionRow>('mailSubmissions')
@@ -88,14 +89,26 @@ async function releaseDraft(
     .where('draftMessageId', '=', draftId)
     .where('status', 'in', ['pending', 'submitting'])
     .executeTakeFirst();
-  if (!active)
-    await query
-      .updateTable<MessageRow>('mailMessages')
-      .set({ scheduledSubmissionId: null })
+  if (active) return;
+  // Children are enqueued in order. A fast refusal can precede creation of the next child.
+  const lastKey = batch?.submissionKeys.at(-1);
+  if (
+    lastKey &&
+    !(await query
+      .selectFrom<SubmissionRow>('mailSubmissions')
+      .select('id')
       .where('accountId', '=', accountId)
-      .where('id', '=', draftId)
-      .where('draft', '=', true)
-      .execute();
+      .where('idempotencyKey', '=', lastKey)
+      .executeTakeFirst())
+  )
+    return;
+  await query
+    .updateTable<MessageRow>('mailMessages')
+    .set({ scheduledSubmissionId: null })
+    .where('accountId', '=', accountId)
+    .where('id', '=', draftId)
+    .where('draft', '=', true)
+    .execute();
 }
 
 export class MailSubmissionsStore {
@@ -323,11 +336,23 @@ export class MailSubmissionsStore {
     try {
       await this.database.transaction(async ({ query }) => {
         await lockWritableAccount(query, submission.accountId);
-        if (input?.draftMessageId)
+        // An autosave may already exist when the sender still knows only its key.
+        let draftMessageId = input?.draftMessageId;
+        if (!draftMessageId && input?.draftKey) {
+          const draft = await query
+            .selectFrom<MessageRow>('mailMessages')
+            .select('id')
+            .where('accountId', '=', submission.accountId)
+            .where('draft', '=', true)
+            .where('providerMessageId', '=', `local-draft:${input.draftKey}`)
+            .executeTakeFirst<MessageRow>();
+          draftMessageId = draft?.id;
+        }
+        if (draftMessageId)
           await reserveDraft(
             query,
             submission.accountId,
-            input.draftMessageId,
+            draftMessageId,
             submission.id,
           );
         await query
@@ -338,7 +363,7 @@ export class MailSubmissionsStore {
             requestFingerprint,
             requestedBy: actorId,
             composeInput: input ? input : null,
-            draftMessageId: input?.draftMessageId ?? null,
+            draftMessageId: draftMessageId ?? null,
             error: jsonOrNull(submission.error),
             createdAt: now,
             updatedAt: now,
@@ -565,7 +590,12 @@ export class MailSubmissionsStore {
       const draftId =
         existing.input.draftMessageId ?? existing.input.sourceDraft?.messageId;
       if (result.updatedCount === 1 && draftId)
-        await releaseDraft(query, existing.submission.accountId, draftId);
+        await releaseDraft(
+          query,
+          existing.submission.accountId,
+          draftId,
+          existing.input.sourceDraft,
+        );
     });
   }
 
@@ -790,7 +820,7 @@ export class MailSubmissionsStore {
         ) {
           const stored = await connection.query
             .selectFrom<SubmissionRow>('mailSubmissions')
-            .select('composeInput')
+            .select(['composeInput', 'draftMessageId'])
             .where('id', '=', submission.id)
             .executeTakeFirst<SubmissionRow>();
           if (stored?.composeInput) {
@@ -799,19 +829,22 @@ export class MailSubmissionsStore {
               'outgoing content',
             );
             const draftId =
-              input.draftMessageId ?? input.sourceDraft?.messageId;
+              stored.draftMessageId ??
+              input.draftMessageId ??
+              input.sourceDraft?.messageId;
             if (submission.status === 'failed') {
               if (draftId)
                 await releaseDraft(
                   connection.query,
                   submission.accountId,
                   draftId,
+                  input.sourceDraft,
                 );
             } else
               await closeDrafts(
                 connection.query,
                 submission.accountId,
-                input.draftMessageId ?? input.sourceDraft?.messageId,
+                draftId,
                 input.draftKey,
               );
           }

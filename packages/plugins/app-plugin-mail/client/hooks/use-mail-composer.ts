@@ -230,14 +230,11 @@ export function useMailComposer({
   const failedFingerprintRef = useRef<string | undefined>(undefined);
   const composerSessionRef = useRef(0);
   const pendingSaveRef = useRef<Promise<MailMessage> | undefined>(undefined);
+  // A recovery offer belongs to another draft until the user explicitly restores it.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [initialDraftKey] = useState(
-    () => initialRecovery?.draftKey ?? createUuid(),
-  );
+  const [initialDraftKey] = useState(() => createUuid());
   const draftKeyRef = useRef(initialDraftKey);
-  const draftRevisionRef = useRef(
-    initialRecovery?.draftRevision ?? request.value.draftRevision ?? 0,
-  );
+  const draftRevisionRef = useRef(request.value.draftRevision ?? 0);
   const dirtySinceRef = useRef<number | undefined>(undefined);
   const endingRef = useRef(false);
   const copiedAttachmentsRef = useRef(new Map<string, string>());
