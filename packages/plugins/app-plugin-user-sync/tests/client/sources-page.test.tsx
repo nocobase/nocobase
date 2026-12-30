@@ -764,24 +764,6 @@ describe('Source form', () => {
     );
   });
 
-  it('keeps creating accounts on while no way of linking is', async () => {
-    await open(`${LIST}/s1`);
-    await openForm('Edit sync source');
-    const create = screen.getByRole('switch', {
-      name: 'Create accounts for new users',
-    });
-    await userEvent.click(create);
-    await userEvent.click(
-      screen.getByRole('switch', { name: 'Link users by username' }),
-    );
-    expect(create).not.toBeChecked();
-    await userEvent.click(
-      screen.getByRole('switch', { name: 'Link users by email' }),
-    );
-    expect(create).toBeChecked();
-    expect(create).toHaveAttribute('aria-disabled', 'true');
-  });
-
   it.each([
     { linkByUsername: false, linkByEmail: false, createAccounts: true },
     { linkByUsername: false, linkByEmail: true, createAccounts: false },
@@ -833,6 +815,24 @@ describe('Source form', () => {
     await waitFor(() =>
       expect(sent('PATCH', 'sources/s1')).toMatchObject([{ users }]),
     );
+  });
+
+  it('keeps creating accounts on while no way of linking is', async () => {
+    await open(`${LIST}/s1`);
+    await openForm('Edit sync source');
+    const create = screen.getByRole('switch', {
+      name: 'Create accounts for new users',
+    });
+    await userEvent.click(create);
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Link users by username' }),
+    );
+    expect(create).not.toBeChecked();
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Link users by email' }),
+    );
+    expect(create).toBeChecked();
+    expect(create).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('keeps a saved secret, and asks for it where the server needs it again', async () => {
