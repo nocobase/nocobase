@@ -9,6 +9,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from './ui/input-group.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** A password input with a button that shows or hides what was typed. */
 export function PasswordInput({
@@ -17,19 +18,29 @@ export function PasswordInput({
 }: Omit<ComponentProps<'input'>, 'type'>): ReactElement {
   const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
   const [visible, setVisible] = useState(false);
+  const action = t(visible ? 'login.hidePassword' : 'login.showPassword');
   return (
     <InputGroup className={className} data-disabled={props.disabled}>
       <InputGroupInput {...props} type={visible ? 'text' : 'password'} />
       <InputGroupAddon align='inline-end'>
-        <InputGroupButton
-          size='icon-xs'
-          disabled={props.disabled}
-          aria-label={t(visible ? 'login.hidePassword' : 'login.showPassword')}
-          aria-pressed={visible}
-          onClick={() => setVisible((value) => !value)}
-        >
-          {visible ? <EyeOffIcon /> : <EyeIcon />}
-        </InputGroupButton>
+        <Tooltip>
+          <TooltipTrigger
+            closeOnClick={false}
+            render={
+              <InputGroupButton
+                size='icon-xs'
+                className='size-7'
+                disabled={props.disabled}
+                aria-label={action}
+                aria-pressed={visible}
+                onClick={() => setVisible((value) => !value)}
+              />
+            }
+          >
+            {visible ? <EyeOffIcon /> : <EyeIcon />}
+          </TooltipTrigger>
+          <TooltipContent>{action}</TooltipContent>
+        </Tooltip>
       </InputGroupAddon>
     </InputGroup>
   );

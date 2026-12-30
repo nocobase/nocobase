@@ -165,7 +165,7 @@ function ModeField({
           {t(`mode.${mode}`)}
           {badge ? <StatusBadge tone='info'>{badge}</StatusBadge> : null}
         </span>
-        <span className='text-xs text-muted-foreground'>
+        <span className='text-sm text-muted-foreground'>
           {t(`mode.${mode}Hint`)}
         </span>
       </span>

@@ -24,7 +24,7 @@ const zhCN: UserSyncClientLocale = {
       mode: '连接方式',
       scope: '同步内容',
       result: '同步结果',
-      lastRun: '上次同步',
+      lastRun: '最近同步',
     },
     never: '尚未同步',
     syncing: '正在同步',

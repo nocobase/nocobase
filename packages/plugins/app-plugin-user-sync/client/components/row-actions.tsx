@@ -1,4 +1,10 @@
-import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import {
+  useId,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { EllipsisVerticalIcon } from 'lucide-react';
 import { Button } from './ui/button.js';
 import {
@@ -9,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** One action on a table row or phone card. */
 export interface RowAction {
@@ -23,7 +30,7 @@ export interface RowAction {
   readonly destructive?: boolean;
   /** Unavailable for now, such as while the action runs; hide what the viewer may never do instead. */
   readonly disabled?: boolean;
-  /** Why the action is unavailable, shown under its label in the menu while it is `disabled`. */
+  /** Why the action is unavailable, shown beside the menu on hover, focus and tap while it is `disabled`. */
   readonly disabledReason?: ReactNode;
 }
 
@@ -128,24 +135,51 @@ function RowActionItem({
 }: {
   readonly action: RowAction;
 }): ReactElement {
+  const reasonId = useId();
+  const [explained, setExplained] = useState<'tap' | 'hover' | false>(false);
   const reason = action.disabled ? action.disabledReason : undefined;
-  return (
+  const item = (
     <DropdownMenuItem
       variant={action.destructive ? 'destructive' : 'default'}
       disabled={action.disabled}
       onClick={action.onClick}
       render={action.render}
-      // The reason has to stay readable, so only the label is dimmed.
-      className={reason ? 'data-disabled:opacity-100' : undefined}
+      {...(reason
+        ? {
+            'aria-describedby': reasonId,
+            className: 'data-disabled:pointer-events-auto',
+            // A tooltip does not open for a finger by itself.
+            onPointerUp: ({ pointerType }) => {
+              if (pointerType === 'touch') setExplained('tap');
+            },
+          }
+        : {})}
     >
+      {action.label}
       {reason ? (
-        <span className='flex max-w-64 flex-col'>
-          <span className='opacity-50'>{action.label}</span>
-          <span className='text-xs text-muted-foreground'>{reason}</span>
+        <span id={reasonId} hidden>
+          {reason}
         </span>
-      ) : (
-        action.label
-      )}
+      ) : null}
     </DropdownMenuItem>
+  );
+  if (!reason) return item;
+  return (
+    <Tooltip
+      open={!!explained}
+      onOpenChange={(open, { reason: cause }) => {
+        // After a tap the browser says that the mouse has left.
+        if (!open && explained === 'tap' && cause === 'trigger-hover') return;
+        setExplained(open && 'hover');
+      }}
+    >
+      <TooltipTrigger closeOnClick={false} delay={0} render={item} />
+      <TooltipContent
+        side='left'
+        className='max-w-[min(20rem,var(--available-width))]'
+      >
+        {reason}
+      </TooltipContent>
+    </Tooltip>
   );
 }
