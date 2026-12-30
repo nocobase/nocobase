@@ -15,6 +15,7 @@ describe('aiConversations access', () => {
   let owner: ExtendedAgent;
   let other: ExtendedAgent;
   let ownerId: number;
+  let otherId: number;
   let sessionId: string;
   const employee = { username: 'chat-assistant', nickname: 'Assistant', avatar: 'nocobase-015-male' };
   const modelSettings = { llmService: 'test-service', model: 'test-model' };
@@ -29,8 +30,9 @@ describe('aiConversations access', () => {
     const ownerUser = await users.create({ values: { nickname: 'Conversation owner' } });
     const otherUser = await users.create({ values: { nickname: 'Other user' } });
     ownerId = ownerUser.id;
+    otherId = otherUser.id;
     owner = await app.agent().login(ownerId);
-    other = await app.agent().login(otherUser.id);
+    other = await app.agent().login(otherId);
     await app.db.getRepository('aiEmployees').create({
       values: { ...employee, about: 'Internal instructions', skillSettings: { skills: ['test'] } },
     });
@@ -218,5 +220,87 @@ describe('aiConversations access', () => {
       values: { columns },
     });
     expect(exportedByOwner.status).toBe(403);
+  });
+
+  async function readUsersAndRoles() {
+    const users = await app.db.getModel('users').findAll({ attributes: ['id', 'nickname'], order: ['id'], raw: true });
+    const memberships = await app.db.getModel('rolesUsers').findAll({
+      attributes: ['userId', 'roleName'],
+      order: ['userId', 'roleName'],
+      raw: true,
+    });
+    return { users, memberships };
+  }
+
+  describe('generic conversation uploads', () => {
+    beforeAll(() => {
+      // Resources inherit global actions at definition time. File Manager can load after AI in the test preset.
+      const resource = app.resourcer.getResource('aiConversations');
+      const upload = app.resourcer.getRegisteredHandler('upload');
+      expect(upload).toBeTypeOf('function');
+      if (!resource.actions.has('upload')) {
+        resource.addAction('upload', upload);
+      }
+    });
+
+    async function expectUploadDenied(values: Record<string, unknown>, updateAssociationValues?: string[]) {
+      const conversations = app.db.getRepository('aiConversations');
+      const count = await conversations.count();
+      const before = await readUsersAndRoles();
+
+      const response = await other.resource('aiConversations').upload({ values, updateAssociationValues });
+
+      expect(response.status).toBe(403);
+      expect(await conversations.count()).toBe(count);
+      expect(await readUsersAndRoles()).toEqual(before);
+    }
+
+    it('denies uploads for signed-in users without upload permission', async () => {
+      await expectUploadDenied({ title: 'Uploaded conversation' });
+    });
+
+    it('does not create a user or role membership', async () => {
+      await expectUploadDenied({ user: { nickname: 'New participant', roles: ['member'] } });
+    });
+
+    it('does not update an existing user', async () => {
+      await expectUploadDenied({ user: { id: ownerId, nickname: 'Renamed participant' } }, ['user']);
+    });
+  });
+
+  it('lets the owner create, rename and delete a conversation', async () => {
+    const resource = owner.resource('aiConversations');
+    const created = await resource.create({ values: { aiEmployee: { username: employee.username } } });
+    expect(created.status).toBe(200);
+    const filterByTk = created.body.data.sessionId;
+    expect(filterByTk).toBeTruthy();
+    const conversations = app.db.getRepository('aiConversations');
+    expect((await conversations.findOne({ filterByTk })).get('userId')).toBe(ownerId);
+
+    const updated = await resource.update({ filterByTk, values: { title: 'Renamed chat' } });
+    expect(updated.status).toBe(200);
+    expect((await conversations.findOne({ filterByTk })).get('title')).toBe('Renamed chat');
+
+    const deleted = await resource.destroy({ filterByTk });
+    expect(deleted.status).toBe(200);
+    expect(await conversations.findOne({ filterByTk })).toBeNull();
+  });
+
+  it('creates conversations for the signed-in user without writing supplied user associations', async () => {
+    const before = await readUsersAndRoles();
+    const created = await other.resource('aiConversations').create({
+      values: {
+        aiEmployee: { username: employee.username },
+        userId: ownerId,
+        user: { id: ownerId, nickname: 'Renamed participant' },
+      },
+      updateAssociationValues: ['user'],
+    });
+    expect(created.status).toBe(200);
+    const filterByTk = created.body.data.sessionId;
+    expect(filterByTk).toBeTruthy();
+    const conversation = await app.db.getRepository('aiConversations').findOne({ filterByTk });
+    expect(conversation.get('userId')).toBe(otherId);
+    expect(await readUsersAndRoles()).toEqual(before);
   });
 });
