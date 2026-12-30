@@ -378,21 +378,21 @@ describe('skill storage', () => {
     h = await createHarness();
     const { tx } = h.services;
     const disks = { local: memoryDisk(), archive: memoryDisk() };
-    let current: keyof typeof disks | undefined;
+    const chosen: { disk?: keyof typeof disks } = {};
     // No cache, as in a process that has not read the contents yet.
     const open = () =>
       createSkillBlobs({
         tx,
         clock: h.clock,
         cacheBytes: 0,
-        diskName: () => current,
+        diskName: () => chosen.disk,
         disk: (name) => disks[(name as keyof typeof disks) ?? 'local'],
       });
     // Stored by a release that recorded no disk, then recorded when the application starts.
     const old = await open().store(Buffer.from('before the upgrade'));
     await recordSkillBlobDisk(tx.read(), 'local');
 
-    current = 'archive';
+    chosen.disk = 'archive';
     const fresh = await open().store(Buffer.from('after the switch'));
     await recordSkillBlobDisk(tx.read(), 'archive');
     expect(disks.local.keys()).toEqual([`skills/blobs/${old.hash}`]);
