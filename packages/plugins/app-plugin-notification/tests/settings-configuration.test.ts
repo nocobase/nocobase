@@ -14,6 +14,7 @@ import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 
 import type { NotificationSettingsGroup } from '@nocobase/notification';
+import serverText from '../server/locales/en-US.js';
 import {
   channelConfigViews,
   createNotificationChannel,
@@ -993,4 +994,25 @@ describe('notification settings saved at runtime', () => {
       ),
     ).toEqual([]);
   });
+});
+
+it('has a translation for every text of the runtime settings', () => {
+  const texts = NOTIFICATION_RUNTIME_SETTINGS.flatMap((group) => [
+    group.title,
+    ...group.fields.flatMap(({ label, description, unit }) => [
+      label,
+      description,
+      unit,
+    ]),
+  ]);
+  for (const text of texts) {
+    if (!text || typeof text === 'string') continue;
+    const translated = text.key
+      .split('.')
+      .reduce<unknown>(
+        (value, key) => (value as Record<string, unknown> | undefined)?.[key],
+        serverText,
+      );
+    expect([text.key, translated]).toEqual([text.key, text.defaultValue]);
+  }
 });

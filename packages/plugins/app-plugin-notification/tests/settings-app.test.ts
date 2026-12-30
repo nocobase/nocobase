@@ -1,3 +1,4 @@
+import { notificationServiceToken as currentServiceToken } from '@nocobase/notification';
 import { notificationRuntimeToken } from '../server/runtime.js';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -666,6 +667,47 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
   expect(JSON.stringify(dispatch.skipped)).not.toContain(
     'no-mail@example.test',
   );
+  // The filter finds a send that reached nobody, pages by number, and the detail names the people left out.
+  await runtime.savePreferences(person.user.id, [
+    { kind: 'fixture.assigned', channelType: 'fixture-user', enabled: false },
+  ]);
+  const { notificationId } = await app.container
+    .resolve(currentServiceToken)
+    .send({
+      to: { users: [person.user.id] },
+      template: 'fixture.assigned',
+      data: { title: 'Skipped' },
+    });
+  const filtered = await person.fetch(
+    '/notifications/dispatches?skipped=true&pageSize=1&q=' + notificationId,
+  );
+  expect(await filtered.json()).toMatchObject({
+    data: [
+      {
+        log: { id: notificationId },
+        deliveries: [],
+        skippedSummary: { preference: 1 },
+      },
+    ],
+    meta: { total: 1, page: 1, pageSize: 1 },
+  });
+  expect(
+    (
+      await (
+        await person.fetch('/notifications/dispatches/' + notificationId)
+      ).json()
+    ).data.skipped,
+  ).toEqual([
+    {
+      userId: person.user.id,
+      userName: expect.any(String),
+      channelType: 'fixture-user',
+      reason: 'preference',
+    },
+  ]);
+  expect(
+    (await person.fetch('/notifications/dispatches?skipped=maybe')).status,
+  ).toBe(400);
   const old = await person.fetch('/notifications/kinds/fixture.editable');
   expect(old.headers.get('Deprecation')).toBe('true');
   expect(old.headers.get('Link')).toContain(

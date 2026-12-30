@@ -812,13 +812,15 @@ function KindDetail({
   const policies = detail && declaredPolicies(detail);
   const configured = configuredFamilies(channels);
   // A kind its sender sends lists the channels it uses; each one's family comes from the configured channels.
+  // A direct-only template that declares policies names its families there.
   const senderFamilies = [
     ...new Set(
-      (detail?.channels ?? []).map(
-        (entry) =>
-          channels?.find((channel) => channel.name === entry.name)
-            ?.channelType ?? entry.type,
-      ),
+      detail?.policies?.map(({ type }) => type) ??
+        (detail?.channels ?? []).map(
+          (entry) =>
+            channels?.find((channel) => channel.name === entry.name)
+              ?.channelType ?? entry.type,
+        ),
     ),
   ];
   return (

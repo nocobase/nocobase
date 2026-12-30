@@ -139,6 +139,53 @@ describe('DatabaseNotificationDeliveryStore', () => {
       bundle: { log: { skipped, status: 'completed' }, deliveries: [] },
     });
   });
+  it('lists the dispatches that skipped somebody, filtered and paged with their total', async () => {
+    const base = createBundle().log;
+    const skipped = [
+      { userId: 'u1', channelType: 'email', reason: 'preference' },
+    ] as const;
+    for (const [id, log] of Object.entries({
+      a: { skipped, kind: 'orders.ready', sourceLabel: 'PO-1' },
+      b: { skipped, kind: 'orders.ready', sourceReferenceId: 'PO-1' },
+      c: { skipped, kind: 'orders.late' },
+      sent: { kind: 'orders.ready' },
+    }))
+      await store.createOrGetByIdempotency(
+        withIdempotency(
+          {
+            log: {
+              ...base,
+              ...log,
+              id,
+              createdAt: `2026-08-2${id === 'a' ? 1 : 2}T00:00:00.000Z`,
+            },
+            deliveries: [],
+          },
+          id,
+          id,
+        ),
+      );
+    const ids = async (
+      ...args: Parameters<typeof store.listDispatchLog>
+    ): Promise<unknown> => {
+      const { items, total } = await store.listDispatchLog(...args);
+      return [items.map(({ id }) => id), total];
+    };
+    expect(await ids({ skipped: true }, 2)).toEqual([['c', 'b'], 3]);
+    expect(await ids({ skipped: true }, 2, 2)).toEqual([['a'], 3]);
+    expect(await ids({ skipped: true, kind: 'orders.ready' }, 5)).toEqual([
+      ['b', 'a'],
+      2,
+    ]);
+    expect(await ids({ search: 'PO-1' }, 5)).toEqual([['b', 'a'], 2]);
+    expect(
+      await ids({ skipped: true, to: '2026-08-22T00:00:00.000Z' }, 5),
+    ).toEqual([['a'], 1]);
+    expect(await ids({ from: '2026-08-22T00:00:00.000Z' }, 5)).toEqual([
+      ['sent', 'c', 'b'],
+      3,
+    ]);
+  });
 
   // Errors whose original text must never be stored or shown. `secrets` are the parts that would leak it.
   const unsafeErrors: readonly {

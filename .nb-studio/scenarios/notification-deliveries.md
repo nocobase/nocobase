@@ -7,13 +7,13 @@ function: Notification delivery log
   {
     "key": "notifications.skipped",
     "title": "An administrator investigates recipients skipped in a dispatch",
-    "expected": "The dispatch shows reasons and counts even if nobody received the message. Email addresses and phone numbers are masked.",
+    "expected": "The Skipped filter of the delivery log lists the sends that left people out, with the reasons and counts, even if nobody received the message. Opening one shows what each reason means and who was skipped on which channel; a delivery of the same send leads there and back. Email addresses and phone numbers are masked and the message text is not shown.",
     "permission": true
   },
   {
     "key": "notifications.retention",
     "title": "An administrator sets how long notification history is kept",
-    "expected": "The saved retention period survives a reload. Zero disables cleanup and invalid periods leave the previous value unchanged.",
+    "expected": "Under Delivery log in Runtime settings, the saved number of days survives a reload. Zero keeps records forever. A negative number is reported as out of range and a fraction as not a whole number, and the previous value stays.",
     "permission": true
   },
   {
