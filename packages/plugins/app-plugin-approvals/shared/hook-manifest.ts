@@ -1,4 +1,8 @@
-import { NODE_TYPES, nodeHookPhases } from './definition/node-types.js';
+import {
+  NODE_TYPES,
+  nodeHookPhases,
+  type PluginNodeHooks,
+} from './definition/node-types.js';
 export { NODE_HOOK_PHASES, CC_HOOK_PHASES } from './definition/node-types.js';
 import type { HookMetadata } from './hooks.js';
 
@@ -25,8 +29,11 @@ export interface HookManifestItem extends Partial<HookMetadata> {
 
 export type HookManifest = readonly HookManifestItem[];
 
-/** The hook actions installed extensions' task actions report, for `beforeAct` and `afterAct` or `afterAct` only. */
+/** What installed extensions add to hooks. */
 export interface ExtensionHookActions {
+  /** The plugin step types with hooks. */
+  readonly nodeTypes?: ReadonlyMap<string, PluginNodeHooks>;
+  /** The hook actions their task actions report, for `beforeAct` and `afterAct` or `afterAct` only. */
   readonly act?: readonly string[];
   readonly afterAct?: readonly string[];
 }
@@ -47,8 +54,18 @@ export function hookConditions(
       (nodeType === undefined || type.type === nodeType) &&
       type.hooks.some((hook) => hook === phase),
   );
-  if (phase === 'afterLeave')
-    outcome.push(...new Set(types.flatMap((type) => type.hookOutcomes)));
+  if (phase === 'afterLeave') {
+    const plugins = [...(extensions.nodeTypes ?? [])].filter(
+      ([type, { hooks }]) =>
+        (nodeType === undefined || type === nodeType) && hooks.includes(phase),
+    );
+    outcome.push(
+      ...new Set([
+        ...types.flatMap((type) => type.hookOutcomes),
+        ...plugins.flatMap(([, { outcomes }]) => outcomes),
+      ]),
+    );
+  }
   if (types.length && (phase === 'beforeAct' || phase === 'afterAct')) {
     action.push(
       ...new Set(types.flatMap((type) => type.hookActions)),
@@ -66,7 +83,12 @@ export function appliesToNode(
   extensions?: ExtensionHookActions,
 ): boolean {
   const phase = item.moment.split('.').at(-1);
-  if (!nodeHookPhases(nodeType).some((hook) => hook === phase)) return false;
+  if (
+    !nodeHookPhases(nodeType, extensions?.nodeTypes).some(
+      (hook) => hook === phase,
+    )
+  )
+    return false;
   const allowed = hookConditions(item.moment, nodeType, extensions);
   return (
     (!item.when?.action ||

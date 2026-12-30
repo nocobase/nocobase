@@ -74,7 +74,12 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-hook-check",
     "title": "An author checks an approval that assigns a hook to a plugin step",
-    "expected": "Activation is blocked. Each unsupported hook file has one error naming the step and suggesting afterEnter on the next approval or handling step or afterEnd on the entire approval."
+    "expected": "Activation is blocked. When the step supports no events, each hook file has one error naming the step and suggesting afterEnter on the next approval or handling step or afterEnd on the entire approval."
+  },
+  {
+    "key": "approvals.plugin-hook-step",
+    "title": "An author records when requests enter and leave a plugin step that supports events",
+    "expected": "Each request leaves one record of entering the step and one of leaving it, with the step's own result or whether it was rejected, returned or cancelled. An event the step does not support blocks activation, and the error names the events it supports."
   },
   {
     "key": "approvals.plugin-settings",

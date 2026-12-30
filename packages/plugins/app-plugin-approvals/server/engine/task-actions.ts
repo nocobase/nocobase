@@ -508,7 +508,7 @@ export class TaskActions {
         );
         await this.ctx.store.finishNodeRun(op, nodeRun, 'cancelled', null);
         await this.ctx.hooks.afterLeave(op, node, nodeRun, 'returned', target);
-        await this.ctx.progression.finishChild(op, nodeRun, true);
+        await this.ctx.progression.finishChild(op, nodeRun, target);
         if (target === 'applicant') {
           op.conclusion = 'return';
           return;
@@ -546,7 +546,7 @@ export class TaskActions {
             op.model,
             document,
             node.key,
-            op.actor.id,
+            op.actor,
             values,
             required,
           )

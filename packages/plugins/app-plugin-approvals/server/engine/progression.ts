@@ -237,7 +237,7 @@ export class Progression {
         op.model,
         document,
         nodeRun.nodeKey,
-        op.run.initiatorId,
+        { id: op.run.initiatorId },
         result.save,
         false,
         true,
@@ -294,6 +294,18 @@ export class Progression {
     );
     if (!this.ctx.options.simulateNodes)
       await plugin.leave?.({ ...context, nodeRun: ended }, 'completed');
+    const node = op.model.places.get(nodeRun.nodeKey)?.node;
+    if (node?.type !== 'plugin') return;
+    if (result.kind === 'complete')
+      await this.ctx.hooks.afterLeave(op, node, ended, result.outcome);
+    else
+      op.leaving = {
+        node,
+        run: ended,
+        ...(result.kind === 'return'
+          ? { outcome: 'returned', target: 'applicant' }
+          : { outcome: result.kind === 'reject' ? 'rejected' : 'cancelled' }),
+      };
   }
   public async resume({
     nodeRunId,
@@ -417,8 +429,9 @@ export class Progression {
           row,
           null,
         );
-        if (!plugin || (this.ctx.options.simulateNodes && !plugin.container))
-          return 'wait';
+        if (!plugin) return 'wait';
+        await this.ctx.hooks.afterEnter(op, node, row);
+        if (this.ctx.options.simulateNodes && !plugin.container) return 'wait';
         const context = await this.pluginContext(op, row, node.compiled);
         const result = await plugin.enter(context);
         if (result.kind === 'wait') return 'wait';
@@ -612,7 +625,7 @@ export class Progression {
         }
         op.conclusion = 'reject';
         op.conclusionComment = rejectionComment;
-        op.leaving = { node, run: nodeRun };
+        op.leaving = { node, run: nodeRun, outcome: 'rejected' };
         return false;
       }
       let changed = false;
@@ -779,12 +792,13 @@ export class Progression {
       op.position = node.key;
       return;
     }
-    if (settled) await this.finishChild(op, nodeRun, false);
+    if (settled) await this.finishChild(op, nodeRun);
   }
   public async finishChild(
     op: Operation,
     child: NodeRunRow,
-    returned: boolean,
+    /** Where the child returned the document, which closes the container. */
+    returnedTo?: string,
   ): Promise<void> {
     const id = child.ext?.containerRunId;
     if (!id) return;
@@ -799,11 +813,18 @@ export class Progression {
     )
       fail('FEATURE_UNAVAILABLE', 'Missing active container.');
     const context = await this.pluginContext(op, parent, node.compiled);
-    if (returned) {
+    if (returnedTo !== undefined) {
       await this.cancelChildren(op, parent);
       await this.ctx.store.finishNodeRun(op, parent, 'cancelled', null);
       if (!this.ctx.options.simulateNodes)
         await plugin.leave?.(context, 'cancelled');
+      await this.ctx.hooks.afterLeave(
+        op,
+        node,
+        parent,
+        'cancelled',
+        returnedTo,
+      );
       return;
     }
     const result = await plugin.container.onChildSettle(

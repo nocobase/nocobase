@@ -28,7 +28,8 @@ export default class ApprovalFlowsVerify extends AppCommand {
       await import('../server/definitions/manifest.js');
     const { checkApprovalPackage } =
       await import('../server/definitions/check.js');
-    const { approvalExtensions } = await import('./extensions.ts');
+    const { approvalExtensions, readRegistrations, usesPluginScopes } =
+      await import('./extensions.ts');
     const { appDefaultLocale, gitCommit } = await import('./local.ts');
     const out =
       args.dir === undefined
@@ -54,6 +55,7 @@ export default class ApprovalFlowsVerify extends AppCommand {
     const extensions = await approvalExtensions(this.rootDir);
     const defaultLocale = await appDefaultLocale(this.rootDir);
     const invalid = [];
+    let userScopes: import('./extensions.ts').ApprovalRegistrations['userScopes'];
     const declared = indexApprovals(manifest.approvals);
     const delivered = await findApprovalDirectories(out);
     const actual = new Map(delivered.map((dir) => [path.basename(dir), dir]));
@@ -83,8 +85,16 @@ export default class ApprovalFlowsVerify extends AppCommand {
         problems.push(key + ': missing or changed definition in the archive.');
       else {
         // Inspect the extracted data without executing archive code. Environment files are outside the hash.
+        if (
+          !userScopes &&
+          (await usesPluginScopes(deliveredPackage, extensions))
+        )
+          ({ userScopes } = await this.withApp(({ app }) =>
+            readRegistrations(app),
+          ));
         const errors = checkApprovalPackage(deliveredPackage, {
           ...(defaultLocale ? { defaultLocale } : {}),
+          ...(userScopes ? { userScopes } : {}),
           extensions,
         }).filter((p) => p.level === 'error');
         if (errors.length) invalid.push({ key, problems: errors });

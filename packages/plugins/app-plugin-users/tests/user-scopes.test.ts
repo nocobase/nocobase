@@ -31,6 +31,8 @@ import { createPluginRouter } from './helpers/plugin-router.js';
 import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
 import { createUserRoleScopeRegistry } from '../server/services/users.js';
 import {
+  declaredUserScopes,
+  declareUserScope,
   UserScopeError,
   userManagementServiceToken,
   userScopeServiceToken,
@@ -1066,5 +1068,27 @@ describe('user scopes', () => {
         'user:scope:types',
       ]);
     });
+  });
+});
+
+describe('declared user scopes', () => {
+  it('checks conditions declared in register() without any service', () => {
+    const container = new ServiceContainer();
+    const declaration = {
+      key: 'team.members',
+      title: { key: 'team.members', defaultMessage: 'Team members' },
+      params: z.strictObject({ team: z.string() }),
+    };
+    declareUserScope(container, declaration);
+    const scopes = declaredUserScopes(container);
+    expect(scopes.has('users')).toBe(true);
+    expect(scopes.has('team.members')).toBe(true);
+    expect(scopes.has('team.leaders')).toBe(false);
+    expect(() =>
+      scopes.validate([{ type: 'team.members', params: { team: 1 } }]),
+    ).toThrow(UserScopeError);
+    expect(() => declareUserScope(container, declaration)).toThrow(
+      'already declared',
+    );
   });
 });

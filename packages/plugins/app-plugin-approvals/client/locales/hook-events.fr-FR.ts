@@ -1,0 +1,107 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+import type admin from './admin.en-US.js';
+
+const hookEventsFrFR: LocaleResource<typeof admin.events> = {
+  definedSlot: 'Défini',
+  undefinedSlot: 'Non défini',
+  noDescription: 'Cette version ne décrit pas le rôle de cette action.',
+  condition: 'Condition de déclenchement, {{conditions}}',
+  blockingSubmission: 'Cet événement peut refuser la soumission en cours.',
+  blockingAction: 'Cet événement peut refuser l’action en cours sur la tâche.',
+  read: 'Lire {{name}}',
+  write: 'Écrire dans {{name}}',
+  call: 'Appeler {{name}}',
+  set: 'Définir {{name}}',
+  refKey: 'Définir la clé de référence',
+  empty: 'Aucun événement défini',
+  onlyDefined: 'Définis uniquement',
+  separator: '; ',
+  sentence: '{{first}}.',
+  sentences: '{{first}}. {{second}}.',
+  when: 'S’exécute quand',
+  blockable: 'Peut bloquer',
+  blocks: 'Bloque',
+  effects: 'Effets',
+  noEffects: 'Ne lit ni n’écrit aucune table métier',
+  viewCode: 'Voir le code',
+  hideCode: 'Masquer le code',
+  moments: 'Moments',
+  definedEvents: 'Événements définis',
+  kind: {
+    validate: 'Valider',
+    compute: 'Calculer',
+    write: 'Écrire',
+    function: 'Appeler une fonction',
+    custom: 'Personnalisé',
+  },
+  about: {
+    beforeStart:
+      'S’exécute quand le demandeur clique sur Soumettre et peut refuser la soumission',
+    afterStart: 'S’exécute après l’enregistrement de la soumission',
+    afterEnter: 'S’exécute une fois au démarrage du nœud',
+    beforeAct:
+      'S’exécute avant l’enregistrement d’une action sur la tâche et peut refuser cette action',
+    afterAct: 'S’exécute après l’enregistrement d’une action sur la tâche',
+    afterLeave:
+      'S’exécute une fois quand le nœud se termine et que le circuit continue',
+    afterEnd:
+      'S’exécute une fois après l’approbation, le refus, l’annulation ou l’interruption de la demande',
+  },
+  more: {
+    beforeStart:
+      'S’exécute aussi quand une demande renvoyée ou retirée est soumise à nouveau',
+    afterStart:
+      'S’exécute aussi quand une demande renvoyée ou retirée est soumise à nouveau',
+    beforeAct: 'S’exécute pour chaque action de chaque approbateur',
+    afterAct: 'S’exécute pour chaque action de chaque approbateur',
+  },
+  short: {
+    beforeStart: 'Avant',
+    afterStart: 'Après',
+    afterEnter: 'Entrée',
+    beforeAct: 'Avant',
+    afterAct: 'Après',
+    afterLeave: 'Sortie',
+    afterEnd: 'Après',
+  },
+  act: {
+    start: 'Soumettre',
+    approve: 'Approuver',
+    handle: 'Traiter',
+    cc: 'Copie',
+    end: 'Fin',
+  },
+  loop: { approve: 'Chaque approbateur', handle: 'Chaque personne chargée' },
+  beforeStart: 'Avant l’envoi',
+  afterStart: 'Après l’envoi',
+  afterEnd: 'Après la fin',
+  afterEnter: 'Après l’entrée dans le nœud',
+  beforeAct: 'Avant l’action',
+  afterAct: 'Après l’action',
+  afterLeave: 'Après la sortie du nœud',
+  approved: 'Approuvé',
+  rejected: 'Refusé',
+  withdrawn: 'Annulé',
+  terminated: 'Interrompu',
+  returned: 'Renvoyé',
+  cancelled: 'Annulé',
+  approve: 'Approuver',
+  reject: 'Refuser',
+  done: 'Terminer',
+  return: 'Renvoyer',
+  addSigner: 'Ajouter un approbateur',
+  agree: 'Accepter',
+  disagree: 'Refuser',
+  transfer: 'Transférer',
+  assign: 'Attribuer',
+  autoApprove: 'Approuver automatiquement',
+  code: 'Code',
+  none: 'Aucun événement',
+  noneHint:
+    'Les événements exécutent du code lors d’une soumission, d’une action d’un responsable ou à la fin de l’approbation.',
+  without: 'Moments sans événement',
+  withoutEmpty: 'Ce nœud n’a aucun événement. Ses moments de déclenchement :',
+};
+
+export default hookEventsFrFR;

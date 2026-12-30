@@ -210,10 +210,14 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
   const auth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) =>
     authenticate(c, async () => {
       if (extensions) c.set('approvalExtensions', extensions);
-      const credential = c.get('auth')?.credential;
+      const session = c.get('auth')!;
+      const credential = session.credential;
       if (credential) {
         c.set('approvalRunActions', await credentialActions(c, credential));
         if (credential.scheme === 'runToken') c.set('viaAgent', true);
+      } else if (await authentication.isScopedSession(session, c.req.raw)) {
+        // Same-as-me keys also carry keyScope, but retain their owner's personal access.
+        c.set('approvalScopedKey', true);
       }
       await next();
     });
@@ -229,6 +233,11 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
     personalAuth,
     authz: (c, next) =>
       authorize(c, async () => {
+        if (c.get('approvalScopedKey') && !c.get('authz')?.identity.keyScope)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'The key scope is unavailable.',
+          );
         // A route may also allow a participant in person. An issued credential
         // must hold the declared management action on both sides of its scope.
         if (c.get('approvalRunActions')) {

@@ -89,7 +89,15 @@ export default class ApprovalFlowsTest extends AppCommand {
         pkg: await readApprovalPackage(directory),
       })),
     );
-    const registrations = packages.some(
+    const { approvalExtensions, readRegistrations, usesPluginScopes } =
+      await import('./extensions.ts');
+    const extensions = await approvalExtensions(this.rootDir);
+    const pluginScopes = (
+      await Promise.all(
+        packages.map(({ pkg }) => usesPluginScopes(pkg, extensions)),
+      )
+    ).some(Boolean);
+    const services = packages.some(
       ({ pkg }) =>
         pkg.files.has(FUNCTIONS_FILE) ||
         pkg.files.get('flow.json')?.includes('"extensions"'),
@@ -99,6 +107,7 @@ export default class ApprovalFlowsTest extends AppCommand {
             app.container.instance(approvalLocalSyncToken, true);
           await app.start();
           return {
+            userScopes: (await readRegistrations(app)).userScopes,
             functions: app.container.resolve(approvalFunctionsToken),
             actions: app.container.has(approvalActionsToken)
               ? app.container.resolve(approvalActionsToken)
@@ -106,13 +115,17 @@ export default class ApprovalFlowsTest extends AppCommand {
           };
         })
       : undefined;
-    const { approvalExtensions } = await import('./extensions.ts');
-    const extensions = await approvalExtensions(this.rootDir);
+    const userScopes = !pluginScopes
+      ? undefined
+      : (services?.userScopes ??
+        (await this.withApp(({ app }) => readRegistrations(app))).userScopes);
     const approvals: ApprovalTestResult['approvals'][number][] = [];
     for (const { directory, pkg } of packages) {
       const report = await runPackageTests(pkg, {
         defaultLocale,
-        ...registrations,
+        functions: services?.functions,
+        actions: services?.actions,
+        userScopes,
         extensions,
         ...(flags.only === undefined ? {} : { only: flags.only }),
         ...(flags.tag === undefined ? {} : { tag: flags.tag }),

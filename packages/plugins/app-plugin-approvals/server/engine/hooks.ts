@@ -16,10 +16,11 @@ import type {
   NodeContext,
   UserRef,
 } from '../../shared/hooks.js';
+import type { NodeHookPhase } from '../../shared/definition/node-types.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { hookCanSetField } from '../code/hook-set.js';
 import { hasHook, isHookFile } from '../code/hooks.js';
-import type { CompiledCcNode, FlowModel } from '../compiler/index.js';
+import type { FlowModel } from '../compiler/index.js';
 import { fieldChanges } from '../documents/changes.js';
 import {
   checkValues,
@@ -42,6 +43,7 @@ import { modelText } from './titles.js';
 import {
   type EngineActor,
   type HookAction,
+  type HookedNode,
   type Operation,
   type Prepared,
   type TaskActionInput,
@@ -234,7 +236,7 @@ export class EngineHooks {
       model,
       document,
       column,
-      actor.id,
+      actor,
       values,
       true,
       trusted,
@@ -371,12 +373,14 @@ export class EngineHooks {
 
   private nodeContext(
     op: Operation,
-    node: WorkNode | CompiledCcNode,
+    node: HookedNode,
     nodeRun: NodeRunRow,
     tasks: readonly TaskRow[],
     refs: ReadonlyMap<string, UserRef>,
     vacant: Map<string, string> = new Map<string, string>(),
-  ): Pick<NodeContext<object>, 'node' | 'round' | 'assignees'> {
+  ): Pick<NodeContext<object>, 'round' | 'assignees'> & {
+    node: Omit<NodeContext<object>['node'], 'type'> & { type: string };
+  } {
     const replaced = new Set(
       tasks.flatMap((task) =>
         task.fromTaskId == null ? [] : [String(task.fromTaskId)],
@@ -399,7 +403,7 @@ export class EngineHooks {
     return {
       node: {
         key: node.key,
-        type: node.type,
+        type: node.type === 'plugin' ? node.pluginType : node.type,
         name: modelText(op.model, node.name, op.actor.locale),
         ...this.ctx.progression.completion(node, tasks),
       },
@@ -411,8 +415,16 @@ export class EngineHooks {
   public async hasNodeHook(
     model: FlowModel,
     key: string,
-    moment: string,
+    moment: NodeHookPhase,
   ): Promise<boolean> {
+    const node = model.places.get(key)?.node;
+    if (
+      node?.type === 'plugin' &&
+      !this.ctx.options.extensions?.nodeTypes
+        .get(node.pluginType)
+        ?.hooks?.some((phase) => phase === moment)
+    )
+      return false;
     return (
       this.hooksEnabled(model) &&
       (await hasHook(model.files, `node.${key}.${moment}`))
@@ -421,7 +433,7 @@ export class EngineHooks {
 
   public async afterEnter(
     op: Operation,
-    node: WorkNode | CompiledCcNode,
+    node: HookedNode,
     nodeRun: NodeRunRow,
     vacant: Map<string, string> = new Map<string, string>(),
   ): Promise<void> {
@@ -442,9 +454,10 @@ export class EngineHooks {
 
   public async afterLeave(
     op: Operation,
-    node: WorkNode | CompiledCcNode,
+    node: HookedNode,
     nodeRun: NodeRunRow,
-    outcome: LeaveContext<object>['outcome'],
+    /** A plugin step's own outcome, besides those of the other steps. */
+    outcome: string,
     target?: string,
   ): Promise<void> {
     if (!(await this.hasNodeHook(op.model, node.key, 'afterLeave'))) return;
