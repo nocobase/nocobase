@@ -26,8 +26,6 @@ it('delivers recovery steps through the CLI without losing error details', () =>
     'CODE_NOT_ALLOWED',
     'DRAFT_HAS_ERRORS',
     'DEFINITION_INVALID',
-    'HAS_DOCUMENTS',
-    'VERSION_IS_CURRENT',
   ] as const) {
     const details = {
       key: 'expense',
@@ -42,6 +40,30 @@ it('delivers recovery steps through the CLI without losing error details', () =>
       expect(steps?.[0]?.message).toContain('manager');
   }
 });
+
+it.each([
+  [
+    'HAS_DOCUMENTS',
+    { key: 'expense', documents: 1 },
+    'approvals settings update expense --enabled=false',
+  ],
+  ['HAS_DOCUMENTS', { key: 'expense', no: 1 }, 'Keep this version'],
+  [
+    'VERSION_IS_CURRENT',
+    { key: 'expense', no: 2 },
+    'approvals versions enable expense <other-no> --revision <revision> --enable-flow=false',
+  ],
+] as const)(
+  'explains a refused deletion for %s with %j',
+  (code, details, expected) => {
+    const error = toApiError(new ApprovalFlowsError(code, 'Failed', details));
+    expect(error.metadata).toMatchObject(details);
+    const message = apiSuggestionsOf(error.metadata)?.[0]?.message;
+    expect(message).toContain(expected);
+    if ('no' in details)
+      expect(message).not.toMatch(/disable|settings update/i);
+  },
+);
 
 describe('approval business actions', () => {
   it('describes community operations to extensions, one or several actions each', () => {

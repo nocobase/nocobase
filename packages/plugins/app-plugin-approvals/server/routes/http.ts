@@ -140,8 +140,11 @@ function recoveryMessage(
     case 'DEFINITION_INVALID':
       return `Run pnpm nocobase approvals check approvals/${flow} locally or approvals check ${version} in Pro. Fix all errors before retrying.`;
     case 'HAS_DOCUMENTS':
+      if (typeof no === 'number' || versionNo !== undefined)
+        return 'Keep this version. An approval document or run still references it.';
+      return `Disable submissions instead with approvals settings update ${flow} --enabled=false --revision <settingsRevision>.`;
     case 'VERSION_IS_CURRENT':
-      return `Disable submissions with approvals settings update ${flow} --enabled=false --revision <settingsRevision>, or enable another version before deleting an unused current version.`;
+      return `Select another version first with approvals versions enable ${flow} <other-no> --revision <revision> --enable-flow=false.`;
     default:
       return undefined;
   }

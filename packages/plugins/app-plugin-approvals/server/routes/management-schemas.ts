@@ -450,7 +450,11 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
   .object({
     ...versionFields,
     inFlight: z.number().int(),
-    filePaths: z.array(z.string()),
+    filePaths: z
+      .array(z.string())
+      .describe(
+        'All file paths in sorted order, regardless of namesOnly or paths.',
+      ),
     files: z.record(z.string(), z.string()),
     env: EnvViewSchema,
     latestTest: TestSummarySchema,

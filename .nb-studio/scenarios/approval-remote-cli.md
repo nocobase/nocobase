@@ -5,6 +5,11 @@ function: Remote approval commands
 ```json
 [
   {
+    "key": "approvals.remote.deletion",
+    "title": "An administrator decides what to do after a refused deletion",
+    "expected": "Only a whole approval with documents gets a suggestion to stop submissions. A referenced version must be kept, and an unreferenced current version requires selecting another version first."
+  },
+  {
     "key": "approvals.remote.roles",
     "title": "A flow viewer looks up role keys for assignments",
     "expected": "The CLI lists role keys and titles only for callers with permission to view flows.",
