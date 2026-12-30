@@ -757,7 +757,7 @@ export class ApprovalDefinitionsService {
       values: {
         enabled,
         revision: row.revision + 1,
-        updatedById: actorId,
+        updatedById: actorId || null,
         updatedAt: now,
       },
     });

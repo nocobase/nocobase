@@ -26,6 +26,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'A redefinição de senha de autoatendimento não está habilitada. Entre em contato com um administrador para redefinir sua senha.',
     PASSWORD_TOO_LONG: 'Esta senha é muito longa.',
+    verificationEmailSent:
+      'Verifique seu e-mail antes de entrar. Um e-mail de verificação foi enviado; confira sua caixa de entrada.',
+    verificationEmailResent:
+      'O e-mail de verificação foi enviado novamente. Confira sua caixa de entrada.',
     EMAIL_NOT_VERIFIED:
       'Verifique seu endereço de e-mail antes de fazer login.',
     INVALID_TOKEN: 'Este link é inválido ou expirou.',
@@ -292,6 +296,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       config: 'Configurado em {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Este link de verificação é inválido ou expirou. Entre com sua senha para receber um novo.',
       failed: 'Não foi possível entrar. Tente novamente.',
       notLinked:
         'Esta conta ainda não está vinculada a um usuário. Entre de outra forma e vincule-a em Conta e segurança.',

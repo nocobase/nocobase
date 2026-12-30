@@ -17,6 +17,7 @@ import { contentHash } from '../../server/definitions/env.js';
 import {
   approvalDefinitionsServiceToken,
   approvalPackagesToken,
+  approvalExtensionsToken,
 } from '../../server/tokens.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
@@ -124,10 +125,22 @@ test('import.skip import.auto env.import.file: the directory is imported once on
   writeApproval('travel', files);
 
   const packages = app.container.resolve(approvalPackagesToken);
+  const prepare = vi.fn(async () => {});
+  app.container.resolve(approvalExtensionsToken).beforeImportDirectory =
+    prepare;
   const [created] = await packages.importDirectory({
     keys: [KEY],
     startup: true,
   });
+  expect(prepare).toHaveBeenCalledWith(path.join(root, KEY), null);
+  await packages.importDirectory({
+    keys: [KEY],
+    authorId: people['pkgfirst']!,
+  });
+  expect(prepare).toHaveBeenLastCalledWith(
+    path.join(root, KEY),
+    people['pkgfirst'],
+  );
   // import.auto: a new approval's first version is current, but waits for an administrator to open it.
   expect(created).toMatchObject({
     key: 'travel',

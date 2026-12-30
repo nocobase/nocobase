@@ -85,12 +85,6 @@ export default class ApprovalFlowsCheck extends AppCommand {
     const { findApprovalDirectories, readApprovalPackage } =
       await import('../server/definitions/directory.js');
 
-    if (flags.offline && args.dir === undefined)
-      throw new CommandError('--offline needs the directory to check.', {
-        code: 'INVALID_USAGE',
-        exit: 2,
-      });
-
     const { approvalExtensions, readRegistrations, usesPluginScopes } =
       await import('./extensions.ts');
     const extensions = flags.offline
@@ -148,7 +142,9 @@ export default class ApprovalFlowsCheck extends AppCommand {
       const defaultLocale = await appDefaultLocale(this.rootDir);
       let userScopes: import('./extensions.ts').ApprovalRegistrations['userScopes'];
       return check(
-        path.resolve(args.dir!),
+        args.dir === undefined
+          ? path.join(this.rootDir, 'approvals')
+          : path.resolve(args.dir),
         pageExtension?.checkPages
           ? (pkg) => pageExtension.checkPages!(pkg, this.rootDir)
           : undefined,
@@ -241,6 +237,9 @@ export default class ApprovalFlowsCheck extends AppCommand {
         `${result.errors} error(s) and ${result.warnings} warning(s) in the approvals.`,
         {
           code: 'APPROVALS_CHECK_FAILED',
+          suggestions: [
+            'Fix the reported problems and run pnpm nocobase approvals check again.',
+          ],
           details: result,
         },
       );

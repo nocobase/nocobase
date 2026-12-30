@@ -22,6 +22,8 @@ const passwordLoginAction = vi.hoisted(() => ({
   error: undefined as { message: string } | undefined,
   isPending: false,
   submit: vi.fn(),
+  emailVerification: undefined as
+    { isSent: boolean; isPending: boolean; resend: () => void } | undefined,
 }));
 
 const passwordAvailable = vi.hoisted(() => ({ value: true }));
@@ -114,6 +116,28 @@ describe('application authentication pages', () => {
     expect(
       screen.getByRole('link', { name: 'Forgot password?' }),
     ).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it('offers to send the verification email again once a sign-in asked for it', () => {
+    const resend = vi.fn();
+    passwordLoginAction.error = { message: 'Check your inbox.' };
+    passwordLoginAction.emailVerification = {
+      isSent: true,
+      isPending: false,
+      resend,
+    };
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.getByRole('status')).toHaveTextContent('Check your inbox.');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Resend verification email' }),
+      );
+      expect(resend).toHaveBeenCalledOnce();
+    } finally {
+      passwordLoginAction.error = undefined;
+      passwordLoginAction.emailVerification = undefined;
+    }
   });
 
   it('shows the forms and buttons of enabled authenticators beside the password form', () => {

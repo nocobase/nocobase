@@ -118,8 +118,13 @@ describe('approvals check', () => {
     expect(Object.keys(cliPlugin.commands)).toEqual(['check']);
     expect(Object.keys(cliPlugin.devCommands).sort()).toEqual([
       'build',
+      'disable',
+      'enable',
+      'import',
+      'list',
       'test',
       'verify',
+      'versions:list',
     ]);
   });
   it.each(DEPARTMENT_ASSIGNEES)(
@@ -347,13 +352,11 @@ describe('approvals check', () => {
     expect(run.exitCode).toBe(2);
   });
 
-  it('needs a directory to check offline', async () => {
+  it('defaults to the application approvals directory offline', async () => {
+    await writePackage('purchase');
     const run = await runAppCommand(bindCheck(), ['--offline', '--json']);
-
-    expect(run.exitCode).toBe(2);
     expect(run.json()).toMatchObject({
-      ok: false,
-      error: { code: 'INVALID_USAGE' },
+      result: { approvals: [{ key: 'purchase' }] },
     });
   });
 });

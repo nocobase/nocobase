@@ -1,3 +1,4 @@
+import { condition, scopeAst } from '../../server/database/scope.js';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { expect, it } from 'vitest';
 
@@ -29,6 +30,7 @@ it('offers a settings page the labelled records of a collection a page at a time
     });
     const authorization = {
       require: () => Promise.resolve(),
+      authorize: async () => ({ effect: 'permit', reasons: [] }),
     } as unknown as AuthorizationContext;
     const request = (path: string): Promise<Response> =>
       Promise.resolve(
@@ -48,6 +50,30 @@ it('offers a settings page the labelled records of a collection a page at a time
     await expect(records('customers?page=2&pageSize=1')).resolves.toEqual({
       data: [{ id: 'bob', label: 'Bob', description: 'bob' }],
       meta: { page: 2, pageSize: 1, total: 2 },
+    });
+    Object.assign(authorization, {
+      authorize: async () => ({
+        effect: 'conditional',
+        reasons: [],
+        conditions: {
+          type: 'database',
+          collection: 'customers',
+          action: 'read',
+          fields: ['id'],
+          scope: scopeAst('customers', condition('id', '$eq', 'bob')),
+        },
+      }),
+    });
+    await expect(records('customers?pageSize=1')).resolves.toEqual({
+      data: [{ id: 'bob', label: 'bob' }],
+      meta: { page: 1, pageSize: 1, total: 1 },
+    });
+    Object.assign(authorization, {
+      authorize: async () => ({ effect: 'deny', reasons: [] }),
+    });
+    await expect(records('customers')).resolves.toMatchObject({
+      data: [],
+      meta: { total: 0 },
     });
     const tooLarge = await request('customers?pageSize=101');
     expect(tooLarge.status).toBe(400);

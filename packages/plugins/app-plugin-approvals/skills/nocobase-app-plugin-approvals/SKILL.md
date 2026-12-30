@@ -10,7 +10,7 @@ metadata:
 
 **Designer conversation (Pro)** — Start with `/skills/nocobase-app-plugin-approvals-pro/references/quick.md` for ordinary approvals. For events, subflows or custom pages, follow the Pro entry instead. Use the session CLI and stop at a verified candidate. Skip local setup, repository commands and delivery scripts.
 
-**Repository work** — This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions copy`, `versions env set`).
+**Repository work** — This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `list`, `versions list`, `import`, `enable`, `disable`), plus people and version copies through the remote CLI (`approvals versions env set`, `approvals versions copy`).
 
 ## Package layout
 
@@ -39,7 +39,7 @@ When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Poin
 - Use installed selection types. Locally run `approvals check`. Online inspect the saved `result.data.problems`. Resolve any unsupported type at the reported path.
 - Pro-only config keys: `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
 
-If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and local workspace sync (`pull` / `push` / `status` / `diff` / `simulate`).
+If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and local workspace sync (`sync pull` / `sync push` / `sync status` / `diff` / `simulate`).
 
 ## Approval center
 

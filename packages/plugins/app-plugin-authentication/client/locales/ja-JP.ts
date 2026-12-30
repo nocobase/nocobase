@@ -29,6 +29,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '自分でパスワードをリセットする機能は無効になっています。管理者に依頼してください。',
     PASSWORD_TOO_LONG: 'パスワードが長すぎます。',
+    verificationEmailSent:
+      'ログインする前にメールアドレスの確認が必要です。確認メールを送信しました。受信トレイをご確認ください。',
+    verificationEmailResent:
+      '確認メールを再送信しました。受信トレイをご確認ください。',
     EMAIL_NOT_VERIFIED:
       'サインインする前に、メールアドレスの確認を完了してください。',
     INVALID_TOKEN: 'リンクが正しくないか、有効期限が切れています。',
@@ -287,6 +291,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       config: '設定場所：{{path}}',
     },
     signIn: {
+      verificationLink:
+        '確認リンクが無効か、有効期限が切れています。パスワードでログインすると、新しい確認メールが届きます。',
       failed: 'サインインできませんでした。もう一度お試しください。',
       notLinked:
         'このアカウントはまだユーザーと連携されていません。別の方法でサインインし、「アカウントとセキュリティ」で連携してください。',

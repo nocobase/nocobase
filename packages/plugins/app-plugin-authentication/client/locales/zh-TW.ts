@@ -23,6 +23,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     PASSWORD_TOO_SHORT: '該密碼太短。',
     RESET_PASSWORD_DISABLED: '自助密碼重設未啟用。請聯絡管理員重設您的密碼。',
     PASSWORD_TOO_LONG: '該密碼太長。',
+    verificationEmailSent: '登入前需要先驗證電子郵件。驗證郵件已寄出，請查收。',
+    verificationEmailResent: '驗證郵件已重新寄出，請查收。',
     EMAIL_NOT_VERIFIED: '登入前驗證您的電子郵件地址。',
     INVALID_TOKEN: '此連結無效或已過期。',
     TOKEN_EXPIRED: '此連結已過期。',
@@ -256,6 +258,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       config: '設定於 {{path}}',
     },
     signIn: {
+      verificationLink:
+        '驗證連結無效或已過期。使用密碼登入即可重新收到驗證郵件。',
       failed: '登入失敗，請重試。',
       notLinked:
         '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全」中綁定。',

@@ -27,6 +27,10 @@ const koKR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '직접 비밀번호를 재설정하는 기능이 꺼져 있습니다. 관리자에게 비밀번호 재설정을 요청해 주세요.',
     PASSWORD_TOO_LONG: '비밀번호가 너무 깁니다.',
+    verificationEmailSent:
+      '로그인하기 전에 이메일 주소를 인증해야 합니다. 인증 메일을 보냈으니 받은 편지함을 확인하세요.',
+    verificationEmailResent:
+      '인증 메일을 다시 보냈습니다. 받은 편지함을 확인하세요.',
     EMAIL_NOT_VERIFIED: '로그인하기 전에 이메일 주소를 인증해 주세요.',
     INVALID_TOKEN: '링크가 올바르지 않거나 만료되었습니다.',
     TOKEN_EXPIRED: '링크가 만료되었습니다.',
@@ -275,6 +279,8 @@ const koKR: LocaleResource<typeof enUS> = {
       config: '설정 위치: {{path}}',
     },
     signIn: {
+      verificationLink:
+        '인증 링크가 유효하지 않거나 만료되었습니다. 비밀번호로 로그인하면 새 인증 메일을 받을 수 있습니다.',
       failed: '로그인할 수 없습니다. 다시 시도하세요.',
       notLinked:
         '이 계정은 아직 사용자와 연결되지 않았습니다. 다른 방법으로 로그인한 다음 계정 및 보안에서 연결하세요.',

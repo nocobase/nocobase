@@ -5,6 +5,12 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.visible-roles",
+    "title": "A flow designer chooses an approval role",
+    "expected": "The list offers ordinary roles and excludes hidden system key roles.",
+    "permission": true
+  },
+  {
     "key": "approvals.container-preview",
     "title": "An applicant checks the expected route for a group with conditional steps",
     "expected": "The route includes matching steps and steps whose conditions cannot be evaluated. Later steps reflect the resulting group outcome and count, including when no steps match."

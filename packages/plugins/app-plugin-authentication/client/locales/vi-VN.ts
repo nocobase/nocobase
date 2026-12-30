@@ -27,6 +27,10 @@ const viVN: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'Đặt lại mật khẩu tự phục vụ không được bật. Liên hệ với quản trị viên để đặt lại mật khẩu của bạn.',
     PASSWORD_TOO_LONG: 'Mật khẩu này quá dài.',
+    verificationEmailSent:
+      'Hãy xác minh địa chỉ email trước khi đăng nhập. Email xác minh đã được gửi, hãy kiểm tra hộp thư đến.',
+    verificationEmailResent:
+      'Email xác minh đã được gửi lại. Hãy kiểm tra hộp thư đến.',
     EMAIL_NOT_VERIFIED: 'Xác minh địa chỉ email của bạn trước khi đăng nhập.',
     INVALID_TOKEN: 'Liên kết này không hợp lệ hoặc đã hết hạn.',
     TOKEN_EXPIRED: 'Liên kết này đã hết hạn.',
@@ -280,6 +284,8 @@ const viVN: LocaleResource<typeof enUS> = {
       config: 'Cấu hình trong {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Liên kết xác minh này không hợp lệ hoặc đã hết hạn. Đăng nhập bằng mật khẩu để nhận liên kết mới.',
       failed: 'Không thể đăng nhập. Vui lòng thử lại.',
       notLinked:
         'Tài khoản này chưa được liên kết với người dùng. Hãy đăng nhập bằng cách khác rồi liên kết trong Tài khoản và bảo mật.',

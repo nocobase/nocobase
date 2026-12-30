@@ -1,3 +1,4 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -375,9 +376,13 @@ test('env.edit env.readonly: reassign an imported candidate; only new submission
   expect(allPeople.map((user) => user.id)).toContain(envsecond.id);
   expect(allPeople.map((user) => user.id)).not.toContain(envfirst.id);
   // The read-only version page names roles by their titles, without Approvals Pro too.
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({ key: 'internal', grants: [] });
+  sets.protect({ owner: 'test', keys: ['internal'], hidden: true, allow: [] });
   const roles = await data<{ key: string; title?: unknown }[]>(
     await get(envstaff.session, '/approvalFlows/roles'),
   );
+  expect(roles.map((role) => role.key)).not.toContain('internal');
   expect(roles).toContainEqual(
     expect.objectContaining({ key: 'staff', title: 'staff' }),
   );

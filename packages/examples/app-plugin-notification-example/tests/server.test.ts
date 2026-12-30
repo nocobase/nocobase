@@ -375,6 +375,16 @@ it('does not expose or accept disabled and deleted users as assignees', async ()
     vi.fn(async () => undefined),
   );
 
+  await users.createOne({
+    values: {
+      id: 'system',
+      kind: 'service',
+      name: 'System',
+      email: 'system@example.test',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
   const usersResponse = await request(router, 'GET', 'u1', '/assignees');
   expect(usersResponse.status).toBe(200);
   expect(await usersResponse.json()).toEqual({
@@ -382,7 +392,7 @@ it('does not expose or accept disabled and deleted users as assignees', async ()
     meta: { total: 1 },
   });
 
-  for (const assigneeId of ['u2', 'u3']) {
+  for (const assigneeId of ['u2', 'u3', 'system']) {
     const response = await request(router, 'POST', 'u1', '/tasks', {
       title: 'Should be rejected',
       description: 'The assignee is not active.',
