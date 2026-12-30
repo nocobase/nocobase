@@ -59,7 +59,6 @@ import {
   forgetSource,
   hasWritten,
   holdDraft,
-  invalidateDraft,
   lastRunOf,
   releaseDraft,
   writingRun,
@@ -552,7 +551,6 @@ export function createSourceService(
    * can start any more. `onFailure` gets what to do when the change is not saved after all.
    */
   const holdConfirmedSync = async (
-    id: string,
     saved: SourceEntry,
     refuse: () => Promise<void>,
     onFailure: (undo: () => Promise<void>) => void,
@@ -561,18 +559,14 @@ export function createSourceService(
     await refuse();
     const db = options.connection();
     const runId = saved.confirmedRunId;
-    const hold = runId && (await holdDraft(db, runId));
-    if (runId && hold)
+    const hold = {
+      id: randomUUID(),
+      revision: config.revisions?.().store ?? null,
+    };
+    // When the change may have been saved in spite of an error, `SourceDrafts` holds the draft as well and keeps it.
+    if (runId && (await holdDraft(db, runId, hold)))
       onFailure(async () => {
-        await config.reload();
-        const now = configured().get(id);
-        // An error does not prove that nothing was saved.
-        if (
-          now &&
-          catalog.settingsOf(now, id) === catalog.settingsOf(saved, id)
-        )
-          await releaseDraft(db, runId, hold);
-        else await invalidateDraft(db, runId);
+        await releaseDraft(db, runId, [hold.id]);
       });
     await checkpoint('change:draftHeld');
     await refuse();
@@ -616,7 +610,7 @@ export function createSourceService(
         try {
           for (const step of undo) await step();
         } catch (failure) {
-          // The draft stays held, so nothing is written from it, until another sync starts or the application does.
+          // The draft stays held, so nothing is written from it, until `SourceDrafts.resolve` decides about it.
           options.warn(
             errorDetails(failure),
             'A user sync could not go on after a change of its source failed.',
@@ -714,7 +708,6 @@ export function createSourceService(
           next = { ...next, connectionVersion: randomUUID() };
           const identity = changesIdentity(saved, next);
           await holdConfirmedSync(
-            id,
             saved,
             async () => {
               // A sync that writes has read everything, so a new address or password does not matter to it.
@@ -739,7 +732,6 @@ export function createSourceService(
           throw changedError(text);
         version = saved.version ?? '';
         await holdConfirmedSync(
-          id,
           saved,
           () => refuseWhileWriting(text, id),
           onFailure,

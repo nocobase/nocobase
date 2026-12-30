@@ -119,8 +119,9 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     } catch (error) {
       this.log('warn')(
         errorDetails(error),
-        'Unfinished user syncs could not be checked at startup.',
+        'A user sync that was not confirmed could not be checked, so the application does not start.',
       );
+      throw error;
     }
   }
 

@@ -124,7 +124,7 @@ export interface Actor {
 export interface RunServiceOptions {
   readonly config: AppConfigAccessor;
   readonly catalog: SourceCatalog;
-  readonly drafts: Pick<SourceDrafts, 'settle' | 'onEnded'>;
+  readonly drafts: Pick<SourceDrafts, 'settle' | 'resolve' | 'onEnded'>;
   readonly connection: () => DatabaseConnection;
   readonly auth: () => Pick<Auth, 'withTransaction'>;
   readonly permissionSets: () => PermissionSetsApi;
@@ -265,12 +265,21 @@ export function createRunService(options: RunServiceOptions): RunService {
       params: { name: sourceName },
       metadata: { sourceName },
     });
+  /** Reads a sync once it is known what earlier changes mean for it, as far as that can be known yet. */
+  const settledRun = async (runId: string): Promise<RunRow | undefined> => {
+    await drafts.settle();
+    const run = await readRun(connection(), runId);
+    return run?.status === 'draft' &&
+      isHeld(run.invalidReason) &&
+      (await drafts.resolve(run))
+      ? readRun(connection(), runId)
+      : run;
+  };
   const requireRun = async (
     text: RequestText,
     runId: string,
   ): Promise<RunRow> => {
-    await drafts.settle();
-    const run = await readRun(connection(), runId);
+    const run = await settledRun(runId);
     if (!run)
       throw userSyncError(text, {
         status: 'NOT_FOUND',
@@ -320,8 +329,7 @@ export function createRunService(options: RunServiceOptions): RunService {
     runId: string,
     actor: Actor,
   ): Promise<RunRow> => {
-    await drafts.settle();
-    const run = await readRun(connection(), runId);
+    const run = await settledRun(runId);
     if (!run || run.actorId !== actor.id || run.status !== 'draft')
       throw await superseded(text);
     if (isHeld(run.invalidReason)) throw configBusy(text);
@@ -447,9 +455,7 @@ export function createRunService(options: RunServiceOptions): RunService {
       };
       const draft = await prepare(db, readRow, snapshot.users);
       await checkpoint('read:beforeSave');
-      // The source may have changed while it was read: nothing of the other directory is stored then.
-      if (await invalidatedByChange(run)) return;
-      const saved = await db.transaction(async (transaction) => {
+      const save = async (transaction: DatabaseConnection) => {
         const updated = await updateOne(
           transaction.query
             .updateTable('userSyncRuns')
@@ -471,8 +477,18 @@ export function createRunService(options: RunServiceOptions): RunService {
         if (updated)
           await insertAll(transaction, 'userSyncRunItems', draft.items);
         return updated;
-      });
-      if (!saved) return;
+      };
+      for (;;) {
+        // The source may have changed while it was read: nothing of the other directory is stored then.
+        if (await invalidatedByChange(run)) return;
+        if (await db.transaction(save)) break;
+        // A change that is still being saved may fail, and then the sync goes on.
+        const now = await settledRun(run.id);
+        if (now?.phase !== 'reading') return;
+        if (now.invalidReason && !isHeld(now.invalidReason)) return;
+        controller.signal.throwIfAborted();
+        await sleep(HOLD_POLL_MS);
+      }
       log.info(
         {
           runId: run.id,
@@ -699,7 +715,7 @@ export function createRunService(options: RunServiceOptions): RunService {
         await invalidateDraft(db, run.id);
         return;
       }
-      const draft = await readRun(db, run.id);
+      const draft = await settledRun(run.id);
       if (!draft || draft.status !== 'draft') return;
       const held = isHeld(draft.invalidReason);
       if (draft.invalidReason && !held) return;

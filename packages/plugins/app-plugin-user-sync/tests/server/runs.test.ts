@@ -1743,7 +1743,9 @@ describe('a source that changes during a sync', () => {
     ).mockImplementation(() => Promise.reject(new Error('stopped')));
   };
   /** Another start of the application, which knows nothing of what this one was told. */
-  const restart = async () => {
+  const restart = async (
+    use?: (application: TestApp['application']) => Promise<void>,
+  ) => {
     const restarted = await userSyncServer(store, {
       sources: [directory, gateway],
     })({
@@ -1754,7 +1756,11 @@ describe('a source that changes during a sync', () => {
         APP_STORAGE_DIR: `${testApp.config.directory}/restart-${randomUUID()}`,
       },
     });
-    await restarted.close();
+    try {
+      await use?.(restarted.application);
+    } finally {
+      await restarted.close();
+    }
   };
   const viaGateway = { sourceType: 'gateway', options: {} };
 
@@ -1817,6 +1823,329 @@ describe('a source that changes during a sync', () => {
     },
   );
 
+  /** Runs `use` with an authenticator `filed` in the configuration file, which `save` changes there. */
+  const withFile = async (
+    use: (save: (values: object) => Promise<void>) => Promise<void>,
+  ) => {
+    const file = testApp.config.path;
+    const original = await readFile(file, 'utf8');
+    const save = (values: object) => {
+      const content = JSON.parse(original);
+      content.auth.authenticators = {
+        filed: {
+          type: 'corp',
+          label: 'From the file',
+          baseDn: 'dc=corp',
+          idAttribute: 'objectGUID',
+          bind: { password: 'first-secret' },
+          ...values,
+        },
+      };
+      return writeFile(file, JSON.stringify(content));
+    };
+    release.push(() => testApp.application.config.reload());
+    try {
+      await save({});
+      await testApp.application.config.reload();
+      await use(save);
+    } finally {
+      await writeFile(file, original);
+    }
+  };
+  /** Refused, and nothing is left of it but the reason. */
+  const expectOver = async (id: string, shown: { planVersion: string }) => {
+    expect(await confirm(id, shown)).toMatchObject(
+      refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
+    );
+    await expectCleared(id, 'sourceChanged');
+    expect(await userOf({ username: 'ada' })).toBeUndefined();
+  };
+  const expectWritten = async (id: string, shown: { planVersion: string }) => {
+    expect(await get(id)).toMatchObject({
+      phase: 'ready',
+      invalidReason: null,
+      planVersion: shown.planVersion,
+    });
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+  };
+  /** Whoever held the draft has been gone for long. */
+  const holdLongAgo = async (id: string) => {
+    const [{ settings }] = await select<{ settings: any }>('userSyncRuns', {
+      id,
+    });
+    await testApp.connection.query
+      .updateTable('userSyncRuns')
+      .set({
+        settings: {
+          ...settings,
+          holds: settings.holds.map((hold: object) => ({
+            ...hold,
+            since: '2026-01-01T00:00:00.000Z',
+          })),
+        },
+      })
+      .where('id', '=', id)
+      .execute();
+  };
+
+  const twice: [string, object, (id: string) => [string, unknown, unknown]][] =
+    [
+      [
+        'the external ID attribute',
+        {},
+        () => [`${corp}.idAttribute`, 'entryUUID', 'objectGUID'],
+      ],
+      [
+        'a password that is set and removed again',
+        {},
+        () => [`${corp}.bind.password`, 'other', undefined],
+      ],
+      [
+        'the password of its connection',
+        ownConnection(),
+        (id) => [
+          `${sourcePath(id)}.connection.bind.password`,
+          'other',
+          'first-secret',
+        ],
+      ],
+      [
+        'a password, without connection fields',
+        viaGateway,
+        () => [`${corp}.bind.password`, 'other', undefined],
+      ],
+    ];
+  it.each(
+    twice.flatMap((change) =>
+      ([false, true] as const).map((reading) => [...change, reading] as const),
+    ),
+  )(
+    'never goes on when commands changed %s and changed it back and neither could remove it',
+    async (_, settings, change, reading) => {
+      const source = await addSource(settings);
+      has([person('ada')]);
+      const held = reading ? holdAt('read:beforeSave') : undefined;
+      const { id, shown } = held
+        ? { id: await start(source), shown: { planVersion: randomUUID() } }
+        : await ready(source);
+      await held?.reached;
+      const [path, changed, old] = change(source.id);
+      await byCommand({ [path]: changed }, failing);
+      await byCommand({ [path]: old }, failing);
+      // What the test is about: the old settings are back, and the draft is still there.
+      expect(
+        (await select<any>('userSyncRuns', { id }))[0].invalidReason,
+      ).not.toBe('sourceChanged');
+      if (!held) expect(await select('userSyncRunItems')).toHaveLength(1);
+      await restart();
+      held?.release();
+      await expectOver(id, shown);
+      expect(await sync(source)).toMatchObject({ counts: { created: 1 } });
+    },
+  );
+
+  it('never goes on after two such commands without a start of the application either', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    await byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }, failing);
+    await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' }, failing);
+    // The commands may still be at it, as far as the application knows.
+    expect(await confirm(id, shown)).toMatchObject(
+      refusal(409, 'USER_SYNC_SOURCE_CHANGED'),
+    );
+    await holdLongAgo(id);
+    await expectOver(id, shown);
+  });
+
+  it.each(['is started again', 'goes on running'])(
+    'goes on when a change was not saved and something else is saved later, and the application %s',
+    async (then) => {
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      store.beforeWrite = () => Promise.reject(new Error('stopped'));
+      await expect(
+        byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }),
+      ).rejects.toThrow();
+      await byCommand({ 'auth.authenticators.spare.idAttribute': 'entryUUID' });
+      await byCommand({ [`${corp}.label`]: 'Renamed' });
+      if (then === 'is started again') await restart();
+      await expectWritten(id, shown);
+    },
+  );
+
+  it.each([
+    ['ends when it may have been saved', true],
+    ['goes on when it was not', false],
+  ])(
+    'waits for a change whose command was killed, and %s',
+    async (_, saved) => {
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      const killed = Promise.withResolvers<void>();
+      const write = store.write.bind(store);
+      const writing = vi
+        .spyOn(store, 'write')
+        .mockImplementationOnce(async (...change) => {
+          if (saved) await write(...change);
+          killed.resolve();
+          return new Promise(() => {});
+        });
+      // It never gets an answer, so it says nothing more about the draft.
+      const command = await userSyncServer(store, { command: true })({
+        rootDir: import.meta.dirname,
+        configPath: testApp.config.path,
+        env: {
+          APP_STORAGE_DIR: `${testApp.config.directory}/command-${randomUUID()}`,
+        },
+      });
+      const { config } = command.application;
+      void config.update!(
+        [{ op: 'set', path: `${corp}.idAttribute`, value: 'entryUUID' }],
+        { expectedRevision: config.status!().revision },
+      );
+      await killed.promise;
+      await command.close();
+      writing.mockRestore();
+      if (saved) await byCommand({ [`${corp}.idAttribute`]: 'objectGUID' });
+      expect((await confirm(id, shown)).status).toBe(409);
+      if (!saved) await holdLongAgo(id);
+      if (saved) await expectOver(id, shown);
+      else await expectWritten(id, shown);
+    },
+  );
+
+  it.each<[string, object, object]>([
+    ['the external ID attribute', {}, { idAttribute: 'entryUUID' }],
+    ['the password', viaGateway, { bind: { password: 'other' } }],
+  ])(
+    'never goes on when %s was changed in the file and back while the application ran, and neither reload could remove it',
+    (_, settings, change) =>
+      withFile(async (save) => {
+        const source = await addSource({ ...settings, authenticator: 'filed' });
+        has([person('ada')]);
+        const { id, shown } = await ready(source);
+        // In a process of its own, so that nothing but the database remembers it.
+        await restart(async (application) => {
+          failing(application);
+          for (const values of [change, {}]) {
+            await save(values);
+            await application.config.reload();
+          }
+        });
+        expect(await select('userSyncRunItems')).toHaveLength(1);
+        await restart();
+        await expectOver(id, shown);
+      }),
+  );
+
+  it('goes on when only names and account rules were changed in the file and reloaded', () =>
+    withFile(async (save) => {
+      const source = await addSource({ authenticator: 'filed' });
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      for (const values of [{ updateEmail: true, label: 'Renamed' }, {}]) {
+        await save(values);
+        await testApp.application.config.reload();
+      }
+      await restart();
+      await expectWritten(id, shown);
+    }));
+
+  /** The database takes no change of a sync, so that a draft cannot even be held. */
+  const holdsFail = () => {
+    const { query } = testApp.connection;
+    const update = query.updateTable.bind(query);
+    const spy = vi
+      .spyOn(Object.getPrototypeOf(query), 'updateTable')
+      .mockImplementation(function (this: typeof query, table: unknown) {
+        if (table === 'userSyncRuns') throw new Error('stopped');
+        return update(table as string);
+      } as never);
+    release.push(() => spy.mockRestore());
+    return () => spy.mockRestore();
+  };
+
+  it('refuses a change whose sync cannot be held, and changes nothing', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    const before = await store.read();
+    const { config } = testApp.application;
+    const settle = holdsFail();
+    await expect(
+      config.update!(
+        [
+          { op: 'set', path: `${corp}.idAttribute`, value: 'entryUUID' },
+          { op: 'set', path: `${corp}.label`, value: 'Renamed' },
+        ],
+        { expectedRevision: before.revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_CHANGE_REFUSED' });
+    expect(await store.read()).toEqual(before);
+    expect(config.get(corp)).toMatchObject({
+      idAttribute: 'objectGUID',
+      label: 'Directory corp',
+    });
+    // What does not matter to the sync is saved all the same.
+    await config.update!(
+      [{ op: 'set', path: `${corp}.label`, value: 'Renamed' }],
+      { expectedRevision: before.revision },
+    );
+    settle();
+    await expectWritten(id, shown);
+  });
+
+  it('keeps the old settings when a sync cannot be held for a reload', () =>
+    withFile(async (save) => {
+      const source = await addSource({ authenticator: 'filed' });
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      const { config } = testApp.application;
+      const settle = holdsFail();
+      await save({ idAttribute: 'entryUUID', label: 'Renamed' });
+      await expect(config.reload()).rejects.toMatchObject({
+        code: 'CONFIG_CHANGE_REFUSED',
+      });
+      expect(config.get('auth.authenticators.filed')).toMatchObject({
+        idAttribute: 'objectGUID',
+        label: 'From the file',
+      });
+      await save({});
+      settle();
+      await config.reload();
+      await expectWritten(id, shown);
+    }));
+
+  it('goes on being read when a change is being saved meanwhile and fails', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const held = holdAt('read:beforeSave');
+    const id = await start(source);
+    await held.reached;
+    const saving = Promise.withResolvers<void>();
+    const fail = Promise.withResolvers<void>();
+    store.beforeWrite = async () => {
+      saving.resolve();
+      await fail.promise;
+      throw new Error('stopped');
+    };
+    const change = expect(
+      byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }),
+    ).rejects.toThrow();
+    await saving.promise;
+    held.release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await get(id)).toMatchObject({ phase: 'reading' });
+    fail.resolve();
+    await change;
+    await read(id);
+    await expectWritten(id, await preview(id));
+  });
+
   it.each<[string, object, object, boolean]>([
     ['the password', {}, { bind: { password: 'other' } }, true],
     [
@@ -1833,41 +2162,17 @@ describe('a source that changes during a sync', () => {
     ],
   ])(
     'is checked again when the application starts with another configuration file (%s)',
-    async (_, settings, change, ends) => {
-      const file = testApp.config.path;
-      const original = await readFile(file, 'utf8');
-      const save = (values: object) => {
-        const content = JSON.parse(original);
-        content.auth.authenticators = {
-          filed: {
-            type: 'corp',
-            label: 'From the file',
-            baseDn: 'dc=corp',
-            idAttribute: 'objectGUID',
-            bind: { password: 'first-secret' },
-            ...values,
-          },
-        };
-        return writeFile(file, JSON.stringify(content));
-      };
-      release.push(() => testApp.application.config.reload());
-      try {
-        await save({});
-        await testApp.application.config.reload();
+    (_, settings, change, ends) =>
+      withFile(async (save) => {
         const source = await addSource({ ...settings, authenticator: 'filed' });
         has([person('ada')]);
         const { id, shown } = await ready(source);
         await save(change);
         await restart();
         await save({});
-        if (ends) await expectCleared(id, 'sourceChanged');
-        expect((await confirm(id, shown)).status).toBe(ends ? 409 : 202);
-        if (!ends)
-          expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
-      } finally {
-        await writeFile(file, original);
-      }
-    },
+        if (ends) await expectOver(id, shown);
+        else await expectWritten(id, shown);
+      }),
   );
 
   it.each<[string, (id: string) => object, (id: string) => object]>([
@@ -2098,17 +2403,18 @@ describe('a source that changes during a sync', () => {
           .where('id', '=', id)
           .execute();
       const { corp, spare } = config.get<any>('auth.authenticators');
-      const catalog = new SourceCatalog(
-        config,
-        container.resolve(userSyncSourceTypesToken),
-        () => undefined,
-      ).withSection('auth', {
-        authenticators: {
+      const now: Record<string, unknown> = {
+        'auth.authenticators': {
           spare,
           corp:
             state === 'changed' ? { ...corp, idAttribute: 'entryUUID' } : corp,
         },
-      });
+      };
+      const catalog = new SourceCatalog(
+        { get: <T>(key: string) => (now[key] ?? config.get(key)) as T },
+        container.resolve(userSyncSourceTypesToken),
+        () => undefined,
+      );
       await new SourceDrafts({
         config,
         catalog,
@@ -2118,6 +2424,53 @@ describe('a source that changes during a sync', () => {
       if (state === 'as it was')
         expect(await get(id)).toMatchObject({ invalidReason: null });
       else await expectCleared(id, 'sourceChanged');
+    },
+  );
+
+  it.each(['its clean-up fails', 'it cannot be held'])(
+    'does not forget at the start of the application that the source changed (%s)',
+    async (failure) => {
+      const { SourceDrafts } = await import('../../server/sources/drafts.js');
+      const { SourceCatalog } = await import('../../server/sources/catalog.js');
+      const { config, container } = testApp.application;
+      const source = await addSource();
+      has([person('ada')]);
+      const { id, shown } = await ready(source);
+      const { corp, spare } = config.get<any>('auth.authenticators');
+      const changed: Record<string, unknown> = {
+        'auth.authenticators': {
+          spare,
+          corp: { ...corp, idAttribute: 'entryUUID' },
+        },
+      };
+      const starting = new SourceDrafts({
+        config,
+        catalog: new SourceCatalog(
+          { get: <T>(key: string) => (changed[key] ?? config.get(key)) as T },
+          container.resolve(userSyncSourceTypesToken),
+          () => undefined,
+        ),
+        connection: () => testApp.connection,
+        warn: () => {},
+      });
+      if (failure === 'it cannot be held') {
+        const settle = holdsFail();
+        // The application does not start, so the changed settings are never used.
+        await expect(starting.recover()).rejects.toThrow('stopped');
+        settle();
+        await restart();
+        await expectWritten(id, shown);
+      } else {
+        const refused = vi
+          .spyOn(testApp.connection, 'transaction')
+          .mockImplementation(() => Promise.reject(new Error('stopped')));
+        await starting.recover();
+        refused.mockRestore();
+        expect(await select('userSyncRunItems')).toHaveLength(1);
+        // Started once more, with the old settings.
+        await restart();
+        await expectOver(id, shown);
+      }
     },
   );
 

@@ -39,6 +39,37 @@ export type AppConfigChangeListener<TValue> = (
   change: AppConfigChange<TValue>,
 ) => void | Promise<void>;
 
+/** A change of the running configuration that has not been made yet. */
+export interface AppConfigUpcomingChange {
+  /** An `update` saves to the store first. A `reload` applies what the files, the environment and the store hold. */
+  readonly kind: 'update' | 'reload';
+  /** The store revision an update is saved on top of, or the one a reload applies. */
+  readonly revision: string;
+  /** The sections that change. */
+  readonly namespaces: readonly string[];
+  readonly previous: Pick<AppConfigAccessor, 'get'>;
+  readonly next: Pick<AppConfigAccessor, 'get'>;
+}
+
+/**
+ * What became of one upcoming change. `committed`: the store took the update, or the reload was applied. `rolledBack`:
+ * it certainly was not. `unknown`: the store failed in a way that leaves open whether it took the update.
+ */
+export type AppConfigChangeOutcome = 'committed' | 'rolledBack' | 'unknown';
+
+/** Is told, once, what became of the change it was returned for. A failure is reported as a warning. */
+export type AppConfigChangeSettled = (
+  outcome: AppConfigChangeOutcome,
+) => void | Promise<void>;
+
+/**
+ * Prepares for a change, which waits for it. When it throws, the change is refused: nothing is saved and the running
+ * configuration stays as it is. It must not reload, update or attach the configuration.
+ */
+export type AppConfigBeforeChangeListener = (
+  change: AppConfigUpcomingChange,
+) => void | AppConfigChangeSettled | Promise<void | AppConfigChangeSettled>;
+
 export interface AppConfigReloadResult {
   readonly changedNamespaces: readonly string[];
 }
@@ -137,6 +168,12 @@ export interface AppConfigAccessor {
     namespace: string,
     listener: AppConfigChangeListener<TValue>,
   ): () => void;
+  /**
+   * Calls `listener` before an update is saved or a reload is applied, whenever that changes the running configuration.
+   * A dry run, a change that waits for a restart and the first load do not call it. Use `subscribe` to follow changes;
+   * this is for what must be recorded before a change can take effect. An accessor may omit it.
+   */
+  beforeChange?(listener: AppConfigBeforeChangeListener): () => void;
 }
 
 /**

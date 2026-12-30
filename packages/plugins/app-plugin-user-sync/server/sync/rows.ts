@@ -23,6 +23,7 @@ import type {
   UserReview,
 } from '../plan/types.js';
 import type { SettingReads } from '../sources/reads.js';
+import type { Hold } from '../sources/runs.js';
 import type { UserSyncText } from '../source-types.js';
 
 /** The settings of the source when the sync started, without anything secret. */
@@ -42,6 +43,8 @@ export interface RunSettings {
   readonly configRevision?: string;
   /** Which settings of the authenticator the source depends on. Paths only. */
   readonly authenticatorReads?: SettingReads;
+  /** The changes being saved that keep the draft from going on. */
+  readonly holds?: readonly Hold[];
   readonly syncUsers: boolean;
   readonly syncDepartments: boolean;
   readonly plan: PlanSettings;

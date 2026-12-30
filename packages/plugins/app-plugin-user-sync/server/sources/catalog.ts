@@ -59,18 +59,9 @@ export class SourceCatalog {
       Pick<AuthenticatorTypeRegistry, 'get'> | undefined,
   ) {}
 
-  /** The same catalog, with other values in one section of the configuration. */
-  public withSection(section: string, values: unknown): SourceCatalog {
-    return new SourceCatalog(
-      {
-        get: <T>(key: string) =>
-          (key.startsWith(`${section}.`)
-            ? valueAt(values, key.slice(section.length + 1))
-            : this.config.get(key)) as T | undefined,
-      },
-      this.types,
-      this.authenticatorTypes,
-    );
+  /** The same catalog for another configuration, such as the one a change leads to. */
+  public of(config: Pick<AppConfigAccessor, 'get'>): SourceCatalog {
+    return new SourceCatalog(config, this.types, this.authenticatorTypes);
   }
 
   public hasType({ sourceType }: Pick<SourceEntry, 'sourceType'>): boolean {

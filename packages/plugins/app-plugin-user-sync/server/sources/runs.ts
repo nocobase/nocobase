@@ -11,7 +11,7 @@ import {
 import type { SettingReads } from './reads.js';
 
 const SOURCE_CHANGED = 'sourceChanged';
-/** Before the random part that tells one change being saved from another. */
+/** Before a random part. What the draft is held for is in its settings. */
 const HELD = 'changing:';
 
 /** The finished sync that started last, or `null`. */
@@ -159,47 +159,95 @@ export const invalidateDraft = (
   runId: string,
 ): Promise<boolean> => closeDraft(db, runId, { invalidReason: SOURCE_CHANGED });
 
-/**
- * Keeps a draft from being confirmed while a change of its source is saved, without removing anything yet: the save can
- * still fail. Returns what `releaseDraft` needs, or `undefined` when there is no draft left to keep.
- */
-export async function holdDraft(
-  db: DatabaseConnection,
-  runId: string,
-): Promise<string | undefined> {
-  const hold = `${HELD}${randomBytes(8).toString('hex')}`;
-  const { updatedCount } = await db.query
-    .updateTable('userSyncRuns')
-    .set({ invalidReason: hold, updatedAt: new Date() })
-    .where('id', '=', runId)
-    .where('status', '=', 'draft')
-    .where('phase', '!=', 'readFailed')
-    .where('invalidReason', 'is', null)
-    .execute();
-  if (updatedCount) return hold;
-  // Held by another change, which may fail and release it while this one is saved: neither can have it back then.
-  await invalidateDraft(db, runId);
-  return undefined;
+/** One change that keeps a draft from going on until it is known whether the change was saved. */
+export interface Hold {
+  readonly id: string;
+  /**
+   * The revision of the configuration store the change is saved on top of: while the store still has it, nothing was
+   * saved. `null` when only whoever made the hold can tell, and nobody can after a restart.
+   */
+  readonly revision: string | null;
+  readonly since: string;
 }
 
-/** Lets the draft go on after the change it was held for was not saved. */
-export async function releaseDraft(
+/** How long a change may take to be saved. Whoever makes it is gone when it still has not said how it ended. */
+const HOLD_MS = 30_000;
+
+/**
+ * Notes a change on a draft, in one statement and without removing anything yet: the change can still fail. Until it is
+ * released, nobody can go on with the draft, also after a restart. Returns `false` when there is no draft left to hold.
+ */
+export const holdDraft = (
   db: DatabaseConnection,
   runId: string,
-  hold: string,
-): Promise<void> {
-  await db.query
-    .updateTable('userSyncRuns')
-    .set({ invalidReason: null, updatedAt: new Date() })
-    .where('id', '=', runId)
-    .where('status', '=', 'draft')
-    .where('invalidReason', '=', hold)
-    .execute();
+  hold: Pick<Hold, 'id' | 'revision'>,
+): Promise<boolean> =>
+  changeHolds(db, runId, (holds) => [
+    ...holds,
+    { ...hold, since: new Date().toISOString() },
+  ]);
+
+/** Lets the draft go on after changes were not saved, unless another one holds it too. */
+export const releaseDraft = (
+  db: DatabaseConnection,
+  runId: string,
+  holdIds: readonly string[],
+): Promise<boolean> =>
+  changeHolds(db, runId, (holds) =>
+    holds.filter(({ id }) => !holdIds.includes(id)),
+  );
+
+/** Changes the holds of an open draft. `invalidReason` gets a new random part each time, so that no hold is lost. */
+async function changeHolds(
+  db: DatabaseConnection,
+  runId: string,
+  change: (holds: readonly Hold[]) => readonly Hold[],
+): Promise<boolean> {
+  for (;;) {
+    const draft = (await openDrafts(db)).find(({ id }) => id === runId);
+    if (!draft) return false;
+    const { invalidReason, settings } = draft;
+    const before = settings.holds ?? [];
+    const holds = change(before);
+    if (holds.length === before.length) return true;
+    const update = db.query
+      .updateTable('userSyncRuns')
+      .set({
+        invalidReason: holds.length
+          ? `${HELD}${randomBytes(8).toString('hex')}`
+          : null,
+        settings: { ...settings, holds },
+        updatedAt: new Date(),
+      })
+      .where('id', '=', runId)
+      .where('status', '=', 'draft');
+    const { updatedCount } = await (
+      invalidReason === null
+        ? update.where('invalidReason', 'is', null)
+        : update.where('invalidReason', '=', invalidReason)
+    ).execute();
+    if (updatedCount) return true;
+  }
 }
 
 /** Whether a change of the source is being saved, so that it is not known yet whether the draft goes on. */
 export const isHeld = (invalidReason: string | null): boolean =>
   invalidReason?.startsWith(HELD) === true;
+
+/** Whether the changes a draft is held for had long enough to be saved. */
+export const holdsAreOver = ({
+  settings: { holds = [] },
+}: Pick<OpenDraft, 'settings'>): boolean =>
+  holds.every(({ since }) => Date.now() - Date.parse(since) >= HOLD_MS);
+
+/** Whether a change that holds a draft may have been saved, judging by the revision the store has now. */
+export const mayBeSaved = (
+  { settings: { holds = [] } }: Pick<OpenDraft, 'settings'>,
+  revision: string | undefined,
+): boolean =>
+  !holds.length ||
+  revision === undefined ||
+  holds.some((hold) => hold.revision !== revision);
 
 export interface OpenDraft {
   readonly id: string;
@@ -209,10 +257,11 @@ export interface OpenDraft {
     readonly sourceKey?: string | null;
     readonly configRevision?: string;
     readonly authenticatorReads?: SettingReads;
+    readonly holds?: readonly Hold[];
   };
 }
 
-/** The drafts that were not ended. There is one at most, which may be held. */
+/** The drafts that can still go on. There is one at most, which may be held. */
 export async function openDrafts(
   db: DatabaseConnection,
 ): Promise<readonly OpenDraft[]> {
@@ -220,6 +269,7 @@ export async function openDrafts(
     .selectFrom('userSyncRuns')
     .select(['id', 'sourceId', 'invalidReason', 'settings'])
     .where('status', '=', 'draft')
+    .where('phase', '!=', 'readFailed')
     .execute<OpenDraft>();
   return drafts.filter(({ invalidReason }) => invalidReason !== SOURCE_CHANGED);
 }
