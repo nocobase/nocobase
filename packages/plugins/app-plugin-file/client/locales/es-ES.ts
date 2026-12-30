@@ -17,16 +17,13 @@ const esES: LocaleResource<typeof enUS> = {
     longWait: 'Está tardando más de lo habitual. Puedes seguir esperando.',
     working: 'Procesando…',
   },
-  status: {
-    loading: 'Cargando',
-    refreshing: 'Actualizando',
-  },
+  status: { loading: 'Cargando', refreshing: 'Actualizando' },
   storage: {
     title: 'Almacenamiento de archivos',
     navDescription:
       'Dónde se guardan los archivos subidos y qué funciones los guardan',
     description:
-      'Consulta la configuración del almacenamiento y las funciones que usan cada disco.',
+      'Gestiona dónde se guardan los archivos y consulta las funciones que usan cada disco.',
     checkAction: 'Comprobar almacenamiento',
     refresh: 'Actualizar',
     refreshErrors: {
@@ -64,12 +61,7 @@ const esES: LocaleResource<typeof enUS> = {
     usageCount_one: '{{count}} función',
     usageCount_many: '{{count}} funciones',
     usageCount_other: '{{count}} funciones',
-    drivers: {
-      fs: 'Disco local',
-      s3: 'Almacenamiento compatible con S3',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'Controlador personalizado',
-    },
+    drivers: { custom: 'Controlador personalizado' },
     location: {
       inApp: '{{path}} (en el directorio de la aplicación)',
       outsideApp: 'Fuera del directorio de la aplicación',
@@ -77,6 +69,7 @@ const esES: LocaleResource<typeof enUS> = {
       endpoint: 'endpoint {{host}}',
       domain: 'dominio {{host}}',
       unknown: 'Definido en el código',
+      notDescribed: 'Sin descripción de su plugin',
     },
     visibility: {
       private: 'Privado',
@@ -107,11 +100,14 @@ const esES: LocaleResource<typeof enUS> = {
         'las credenciales mezclan dos orígenes o no son válidas',
       SETTINGS_INVALID: 'timeout o domain no es válido',
       NOT_LOADED: 'la aplicación no lo ha cargado',
+      DRIVER_NOT_REGISTERED:
+        'el plugin que ofrece este tipo de almacenamiento no está instalado o activado',
     },
     sources: {
       code: 'Código',
       config: 'Configuración',
       default: 'Valor predeterminado',
+      store: 'Página de ajustes',
     },
     settings: {
       driver: 'Tipo',
@@ -159,11 +155,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Se han comprobado todos los discos. Correctos: {{ok}}. Con fallos o sin ejecutar: {{failed}}.',
       leftBehind:
         'El archivo temporal {{key}} sigue en el disco. Elimínalo manualmente.',
-      stepStatus: {
-        passed: 'Correcto',
-        failed: 'Fallido',
-        skipped: 'Omitido',
-      },
+      stepStatus: { passed: 'Correcto', failed: 'Fallido', skipped: 'Omitido' },
       running: 'Comprobando…',
       failed: 'No se pudo ejecutar la comprobación.',
       never:
@@ -175,6 +167,7 @@ const esES: LocaleResource<typeof enUS> = {
         read: 'Leerlo y comparar',
         url: 'Crear un enlace de descarga',
         delete: 'Eliminar el archivo temporal',
+        existing: 'Leer un archivo existente',
       },
       details: {
         bytes: '{{bytes}} bytes coinciden',
@@ -183,6 +176,7 @@ const esES: LocaleResource<typeof enUS> = {
         SIGNED: 'URL firmada creada',
         deleted: 'Eliminado',
         skipped: 'Omitido',
+        existing: 'Los archivos existentes se pueden leer',
       },
       reasons: {
         CONFIG_INCOMPLETE: 'Configuración incompleta: {{detail}}',
@@ -193,6 +187,10 @@ const esES: LocaleResource<typeof enUS> = {
         URL_FAILED: 'No se pudo crear ningún enlace',
         DELETE_FAILED: 'Falló la eliminación',
         unknown: 'Fallido',
+        EXISTING_FILE_UNREADABLE:
+          'No se pudo leer un archivo existente con estos ajustes',
+        EXISTING_FILES_UNKNOWN:
+          'No se pudieron enumerar los archivos que ya hay en este disco',
       },
     },
     usedBy: 'Funciones que usan este disco',
@@ -231,6 +229,130 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'No hay ningún disco configurado',
       description:
         'Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
+    },
+    filesOnDisk: 'En {{disk}}: {{files}}',
+    actions: {
+      add: 'Añadir almacenamiento',
+      edit: 'Editar',
+      default: 'Establecer como predeterminado',
+      restore: 'Restaurar los ajustes del despliegue',
+      delete: 'Eliminar',
+    },
+    readonly: {
+      storeDisabled:
+        'El almacenamiento no se puede cambiar aquí porque esta aplicación tiene desactivado el guardado de ajustes durante la ejecución. Cambia `config.yml` y vuelve a desplegarla.',
+      locked:
+        'El almacenamiento no se puede cambiar aquí porque el despliegue bloquea estos ajustes.',
+      notWritable:
+        'El almacenamiento no se puede cambiar aquí porque el despliegue no permite guardar estos ajustes.',
+    },
+    reasons: {
+      builtin: 'Este disco está integrado en la aplicación.',
+      code: 'Este disco está definido en el código de la aplicación.',
+      incomplete: 'Completa primero sus ajustes en el despliegue.',
+      driver:
+        'El plugin que ofrece este tipo de almacenamiento no está instalado o activado.',
+      locked: 'El despliegue bloquea estos ajustes.',
+      storeDisabled:
+        'El guardado de ajustes durante la ejecución está desactivado.',
+      notWritable: 'Estos ajustes no se pueden guardar aquí.',
+      deployment: 'Este disco está definido en el despliegue. Quítalo allí.',
+      readonly: 'Este disco no se puede cambiar aquí.',
+      default: 'Es el disco predeterminado. Elige otro primero.',
+      referenced: 'Lo usan los ajustes {{settings}}. Cámbialos primero.',
+      written: 'Una función guarda sus archivos nuevos en este disco.',
+      hasFiles: 'Todavía hay archivos guardados en este disco.',
+      unknown: 'No se pudieron contar los archivos de este disco.',
+      notPrivate: 'Solo un disco privado puede ser el predeterminado.',
+      notConfigured: 'Completa primero sus ajustes.',
+    },
+    failures: {
+      network:
+        'No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.',
+      conflict:
+        'Otra persona ha cambiado los ajustes. Se han cargado los más recientes: revísalos e inténtalo de nuevo.',
+      check: 'No se ha guardado: el almacenamiento no superó la comprobación.',
+      overlap:
+        'Este directorio se solapa con el del disco {{disk}}. Elige otro nombre.',
+      notDeletable: 'El disco no se ha eliminado. {{reason}}',
+      notFound: 'Este disco ya no existe.',
+      notPrivate: 'Solo un disco privado puede ser el predeterminado.',
+      readonly: 'Este disco no se puede cambiar aquí.',
+      busy: 'Se está guardando otro cambio. Inténtalo de nuevo en un momento.',
+      unsealed:
+        'No se pueden guardar las credenciales porque esta aplicación no tiene una clave para cifrarlas. Pide al administrador del servidor que configure una.',
+      forbidden:
+        'No tienes permiso para cambiar el almacenamiento de archivos.',
+      unauthenticated: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+      failed: 'Algo ha salido mal. No se ha guardado nada.',
+    },
+    form: {
+      addTitle: 'Añadir almacenamiento',
+      editTitle: 'Editar almacenamiento',
+      addDescription:
+        'Los ajustes se comprueban en el almacenamiento antes de guardarse.',
+      type: 'Tipo de almacenamiento',
+      name: 'Nombre',
+      namePlaceholder: 'nombre',
+      nameHelp:
+        'Letras, números, guiones y guiones bajos, empezando por una letra. No se puede cambiar después.',
+      advanced: 'Ajustes avanzados',
+      choose: 'Elegir',
+      fixed: 'No se puede cambiar una vez creado el disco.',
+      setByDeployment: 'El despliegue define este valor.',
+      secretSet: 'Definido. Déjalo vacío para conservarlo.',
+      secretRemoved: 'Se quitará al guardar',
+      removeSecret: 'Quitar',
+      removeSecretOf: 'Quitar {{field}}',
+      keepSecret: 'Conservar',
+      keepSecretOf: 'Conservar {{field}}',
+      test: 'Probar conexión',
+      testing: 'Probando…',
+      testOk: 'La conexión funciona.',
+      testFailed: 'La prueba de conexión ha fallado.',
+      close: 'Cerrar',
+      cancel: 'Cancelar',
+      add: 'Añadir',
+      save: 'Guardar',
+      saving: 'Comprobando y guardando…',
+      discardTitle: '¿Descartar los cambios sin guardar?',
+      discardDescription: 'Tus cambios no se han guardado y se perderán.',
+      discard: 'Descartar cambios',
+      keepEditing: 'Seguir editando',
+      errors: {
+        required: 'Introduce un valor.',
+        name: 'Empieza por una letra y usa solo letras, números, guiones y guiones bajos, hasta 100 caracteres.',
+        nameTaken: 'Ya existe un disco con este nombre.',
+        number: 'Introduce un número.',
+        min: 'Introduce {{min}} o más.',
+        max: 'Introduce {{max}} o menos.',
+      },
+    },
+    confirm: {
+      default: {
+        title: '¿Establecer {{disk}} como predeterminado?',
+        description:
+          'Las nuevas subidas que usan el disco predeterminado irán a {{disk}} en lugar de a {{current}}. Los archivos existentes no se mueven. Antes se comprueba el disco.',
+      },
+      restore: {
+        title: '¿Restaurar los ajustes del despliegue de {{disk}}?',
+        description:
+          'Se descartan los cambios guardados en esta página y se vuelven a aplicar los ajustes del despliegue. Antes se comprueba el disco.',
+      },
+      delete: {
+        title: '¿Eliminar {{disk}}?',
+        description:
+          'Solo se eliminan los ajustes. El contenido del propio almacenamiento se conserva.',
+      },
+    },
+    saved: {
+      added: 'Almacenamiento {{disk}} añadido',
+      updated: 'Almacenamiento {{disk}} actualizado',
+      default: '{{disk}} es ahora el disco predeterminado',
+      restore: 'Ajustes del despliegue de {{disk}} restaurados',
+      delete: 'Almacenamiento {{disk}} eliminado',
+      later: 'Surte efecto cuando se reinicie la aplicación.',
+      shadowed: 'El despliegue define otro valor, que se sigue aplicando.',
     },
   },
   'files.ooxmlLoadFailed': 'No se puede procesar este archivo Office Open XML.',

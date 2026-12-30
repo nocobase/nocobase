@@ -1,0 +1,589 @@
+import { cn } from 'cn';
+import { useService } from '@nocobase/app-client';
+import { ChevronRight } from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
+
+import type {
+  CreateDiskValues,
+  DiskChange,
+  DiskChanges,
+  DiskFieldDescription,
+  DiskFieldValue,
+} from '../../../shared/storage.js';
+import { BrandLoadingMark } from '../../components/brand-loading-mark.js';
+import { PendingButton } from '../../components/pending-button.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../components/ui/alert-dialog.js';
+import { Button } from '../../components/ui/button.js';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../../components/ui/collapsible.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog.js';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '../../components/ui/field.js';
+import { Input } from '../../components/ui/input.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select.js';
+import type { DiskFormValues } from '../../drivers.js';
+import { clientDriveDriversToken } from '../../token.js';
+import {
+  useDiskSettingsApi,
+  type CheckResult,
+  type FileStorageView,
+  type StorageDisk,
+} from './data.js';
+import { DiskFeedback } from './disk-feedback.js';
+import { DiskField } from './disk-field.js';
+import {
+  changedValues,
+  DISK_NAME_PATTERN,
+  initialValues,
+  shownFields,
+  valueErrors,
+} from './disk-form-values.js';
+import { diskFailure, type DiskFailure, type Translate } from './disk-text.js';
+import { DriverIcon } from './driver-icon.js';
+
+interface FormState {
+  readonly driver: string;
+  readonly name: string;
+  readonly values: DiskFormValues;
+}
+
+const NO_FAILURE: DiskFailure = { fields: {}, outdated: false };
+
+/** Adds a disk, or changes one, after its settings passed a check of the storage itself. */
+export function DiskFormDialog({
+  disk,
+  view,
+  onClose,
+  onSaved,
+  onOutdated,
+  t,
+  locale,
+}: {
+  /** The disk to change; absent to add one. */
+  readonly disk?: StorageDisk;
+  readonly view: FileStorageView;
+  readonly onClose: () => void;
+  readonly onSaved: (change: DiskChange) => void;
+  /** Someone else changed the settings: read them again. */
+  readonly onOutdated: () => void;
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement {
+  const api = useDiskSettingsApi();
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const creating = disk === undefined;
+  const { drivers, revision } = view.configuration;
+  const creatable = drivers.filter((item) => item.creatable);
+  const [state, setState] = useState(() => {
+    const driver = disk?.driver ?? creatable[0]?.driver ?? '';
+    const start: FormState = {
+      driver,
+      name: disk?.name ?? '',
+      values: initialValues(
+        drivers.find((item) => item.driver === driver),
+        disk,
+      ),
+    };
+    return { initial: start, form: start, revision };
+  });
+  // Someone else saved first: start from the disk as it is now, and keep what was typed here.
+  if (state.revision !== revision) {
+    const { initial, form } = state;
+    const latest = creating
+      ? initial.values
+      : initialValues(
+          drivers.find((item) => item.driver === disk.driver),
+          disk,
+        );
+    const typed = Object.fromEntries(
+      Object.entries(form.values).filter(
+        ([path, value]) => value !== initial.values[path],
+      ),
+    );
+    setState({
+      initial: { ...initial, values: latest },
+      form: creating ? form : { ...form, values: { ...latest, ...typed } },
+      revision,
+    });
+  }
+  const { initial, form } = state;
+  const driver = drivers.find((item) => item.driver === form.driver);
+  const secrets = disk?.management.secrets ?? {};
+  const fixedByDeployment = new Set(disk?.management.readonlyFields ?? []);
+  const shown = shownFields(driver, form.values);
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'test'>();
+  const [failure, setFailure] = useState(NO_FAILURE);
+  const [tested, setTested] = useState<CheckResult>();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  // Counts refused submissions; each one moves the focus to the first field that is wrong.
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused)
+      formRef.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+  }, [refused]);
+
+  const name = form.name.trim();
+  const invalid: Record<string, string> = {
+    ...valueErrors(
+      creating ? shown : shown.filter((field) => !field.immutable),
+      form.values,
+      secrets,
+      t,
+    ),
+  };
+  if (creating) {
+    if (!name) invalid.name = t('storage.form.errors.required');
+    else if (!DISK_NAME_PATTERN.test(name))
+      invalid.name = t('storage.form.errors.name');
+    else if (view.disks.some((item) => item.name === name))
+      invalid.name = t('storage.form.errors.nameTaken');
+  }
+  const errors: Readonly<Record<string, string>> = {
+    ...(submitted ? invalid : {}),
+    ...failure.fields,
+  };
+  // What the server refused in a field this form does not show, such as one of a driver's own form.
+  const unplaced = Object.entries(failure.fields)
+    .filter(
+      ([path]) =>
+        path !== 'name' && !shown.some((field) => field.path === path),
+    )
+    .map(([path, message]) => `${path}: ${message}`);
+  const message = failure.message ?? unplaced[0];
+
+  const change = (next: Partial<FormState>, path?: string) => {
+    setTested(undefined);
+    setFailure(({ fields }) => ({
+      ...NO_FAILURE,
+      // Changing one field settles only what was said about it.
+      fields:
+        path === undefined
+          ? {}
+          : Object.fromEntries(
+              Object.entries(fields).filter(([field]) => field !== path),
+            ),
+    }));
+    setState((current) => ({
+      ...current,
+      form: { ...current.form, ...next },
+    }));
+  };
+  const setValue = (path: string, value: DiskFieldValue | null) => {
+    change({}, path);
+    // Merged with the latest values, since a driver's own form may change several fields at once.
+    setState((current) => ({
+      ...current,
+      form: {
+        ...current.form,
+        values: { ...current.form.values, [path]: value },
+      },
+    }));
+  };
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const close = () => {
+    if (busy) return;
+    if (dirty) setDiscarding(true);
+    else onClose();
+  };
+  const reveal = (paths: readonly string[]) => {
+    if (shown.some((field) => field.advanced && paths.includes(field.path)))
+      setAdvancedOpen(true);
+    setRefused((count) => count + 1);
+  };
+  const run = async (action: 'save' | 'test'): Promise<void> => {
+    if (busy) return;
+    setSubmitted(true);
+    setFailure(NO_FAILURE);
+    setTested(undefined);
+    if (Object.keys(invalid).length) {
+      reveal(Object.keys(invalid));
+      return;
+    }
+    const values = changedValues(shown, form.values, initial.values, creating);
+    if (action === 'save' && !creating && !Object.keys(values).length) {
+      onClose();
+      return;
+    }
+    const added: CreateDiskValues = { name, driver: form.driver, values };
+    const changes: DiskChanges = { values };
+    setBusy(action);
+    try {
+      if (action === 'test')
+        setTested(
+          await api.test(creating ? added : { disk: disk.name, ...changes }),
+        );
+      else
+        onSaved(
+          creating
+            ? await api.create(added, revision)
+            : await api.update(disk.name, changes, revision),
+        );
+    } catch (cause) {
+      const reason = diskFailure(cause, t, locale);
+      setFailure(reason);
+      reveal(Object.keys(reason.fields));
+      if (reason.outdated) onOutdated();
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const isDisabled = (field: DiskFieldDescription): boolean =>
+    busy !== undefined ||
+    (!creating && field.immutable) ||
+    fixedByDeployment.has(field.path);
+  const renderField = (field: DiskFieldDescription): ReactElement => (
+    <DiskField
+      key={field.path}
+      field={field}
+      id={`${formId}-${field.path}`}
+      value={form.values[field.path] ?? null}
+      onChange={(value) => setValue(field.path, value)}
+      disabled={isDisabled(field)}
+      note={
+        !creating && field.immutable
+          ? t('storage.form.fixed')
+          : fixedByDeployment.has(field.path)
+            ? t('storage.form.setByDeployment')
+            : undefined
+      }
+      error={errors[field.path]}
+      secretSet={secrets[field.path] === true}
+      t={t}
+    />
+  );
+  const advanced = shown.filter((field) => field.advanced);
+  const loadForm = useService(clientDriveDriversToken).get(
+    form.driver,
+  )?.settingsForm;
+  const SettingsForm = useMemo(() => loadForm && lazy(loadForm), [loadForm]);
+  const nameError = errors.name;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      disablePointerDismissal={busy !== undefined}
+    >
+      <DialogContent className='flex flex-col'>
+        <DialogHeader>
+          <DialogTitle>
+            {t(creating ? 'storage.form.addTitle' : 'storage.form.editTitle')}
+          </DialogTitle>
+          <DialogDescription>
+            {creating ? (
+              t('storage.form.addDescription')
+            ) : (
+              <>
+                {driver?.label ?? form.driver},{' '}
+                <code className='break-all'>{disk.name}</code>
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          ref={formRef}
+          id={formId}
+          noValidate
+          className='-mx-6 -mb-5 min-h-0 overflow-y-auto px-6 pt-1 pb-5'
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void run('save');
+          }}
+        >
+          <FieldGroup>
+            {creating ? (
+              <>
+                <Field>
+                  <FieldLabel htmlFor={`${formId}-driver`}>
+                    {t('storage.form.type')}
+                  </FieldLabel>
+                  <Select
+                    items={creatable.map((item) => ({
+                      value: item.driver,
+                      label: item.label,
+                    }))}
+                    value={form.driver}
+                    disabled={busy !== undefined}
+                    onValueChange={(next) => {
+                      if (typeof next !== 'string' || next === form.driver)
+                        return;
+                      setSubmitted(false);
+                      change({
+                        driver: next,
+                        values: initialValues(
+                          drivers.find((item) => item.driver === next),
+                        ),
+                      });
+                    }}
+                  >
+                    <SelectTrigger
+                      id={`${formId}-driver`}
+                      className='w-full font-normal'
+                      aria-describedby={
+                        driver?.description
+                          ? `${formId}-driver-description`
+                          : undefined
+                      }
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {creatable.map((item) => (
+                        <SelectItem key={item.driver} value={item.driver}>
+                          <DriverIcon
+                            driver={item.driver}
+                            className='size-4 text-muted-foreground'
+                          />
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {driver?.description ? (
+                    <FieldDescription id={`${formId}-driver-description`}>
+                      {driver.description}
+                    </FieldDescription>
+                  ) : null}
+                </Field>
+                <Field data-invalid={nameError ? true : undefined}>
+                  <FieldLabel htmlFor={`${formId}-name`} required>
+                    {t('storage.form.name')}
+                  </FieldLabel>
+                  <Input
+                    id={`${formId}-name`}
+                    aria-invalid={nameError ? true : undefined}
+                    aria-describedby={`${formId}-name-description`}
+                    autoComplete='off'
+                    spellCheck={false}
+                    disabled={busy !== undefined}
+                    value={form.name}
+                    onChange={(event) =>
+                      change({ name: event.target.value }, 'name')
+                    }
+                  />
+                  <FieldDescription id={`${formId}-name-description`}>
+                    {t('storage.form.nameHelp')}
+                  </FieldDescription>
+                  {nameError ? <FieldError>{nameError}</FieldError> : null}
+                </Field>
+                {driver?.hint ? (
+                  <Alert role='note'>
+                    <DriverIcon driver={driver.driver} />
+                    <AlertDescription className='wrap-anywhere'>
+                      {driver.hint.replaceAll(
+                        '{{name}}',
+                        name || t('storage.form.namePlaceholder'),
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+              </>
+            ) : null}
+            {driver && SettingsForm ? (
+              <Suspense
+                fallback={<BrandLoadingMark className='mx-auto size-5' />}
+              >
+                {/* eslint-disable-next-line react-hooks/static-components -- The driver's own form is loaded once per type, not created on each render. */}
+                <SettingsForm
+                  driver={driver}
+                  name={name}
+                  creating={creating}
+                  values={form.values}
+                  onChange={setValue}
+                  secrets={secrets}
+                  errors={errors}
+                  isDisabled={(path) => {
+                    const field = driver.fields.find(
+                      (item) => item.path === path,
+                    );
+                    return field ? isDisabled(field) : busy !== undefined;
+                  }}
+                />
+              </Suspense>
+            ) : (
+              <>
+                {shown.filter((field) => !field.advanced).map(renderField)}
+                {advanced.length ? (
+                  <Collapsible
+                    open={advancedOpen}
+                    onOpenChange={setAdvancedOpen}
+                  >
+                    <CollapsibleTrigger
+                      render={
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          className='-ml-2 text-muted-foreground'
+                        />
+                      }
+                    >
+                      <ChevronRight
+                        aria-hidden='true'
+                        className={cn(
+                          'transition-transform motion-reduce:transition-none',
+                          advancedOpen && 'rotate-90',
+                        )}
+                      />
+                      {t('storage.form.advanced')}
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className='mt-4 grid gap-5'>
+                      {advanced.map(renderField)}
+                    </CollapsibleContent>
+                  </Collapsible>
+                ) : null}
+              </>
+            )}
+            <FormOutcome
+              message={message}
+              check={failure.check}
+              tested={tested}
+              t={t}
+              locale={locale}
+            />
+          </FieldGroup>
+        </form>
+        <DialogFooter>
+          <PendingButton
+            type='button'
+            variant='outline'
+            className='sm:mr-auto'
+            busy={busy === 'test'}
+            disabled={busy === 'save'}
+            pendingLabel={t('storage.form.testing')}
+            onClick={() => void run('test')}
+          >
+            {t('storage.form.test')}
+          </PendingButton>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={busy !== undefined}
+            onClick={close}
+          >
+            {t('storage.form.cancel')}
+          </Button>
+          <PendingButton
+            type='submit'
+            form={formId}
+            busy={busy === 'save'}
+            disabled={busy === 'test'}
+            pendingLabel={t('storage.form.saving')}
+          >
+            {t(creating ? 'storage.form.add' : 'storage.form.save')}
+          </PendingButton>
+        </DialogFooter>
+      </DialogContent>
+      <AlertDialog
+        open={discarding}
+        onOpenChange={(open) => {
+          if (!open) setDiscarding(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('storage.form.discardTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('storage.form.discardDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('storage.form.keepEditing')}
+            </AlertDialogCancel>
+            <AlertDialogAction variant='destructive' onClick={onClose}>
+              {t('storage.form.discard')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Dialog>
+  );
+}
+
+/** What the last save or test answered, brought into view at the end of a form that may be longer than the screen. */
+function FormOutcome({
+  message,
+  check,
+  tested,
+  t,
+  locale,
+}: {
+  readonly message?: string;
+  readonly check?: CheckResult;
+  readonly tested?: CheckResult;
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement | null {
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = message ?? tested?.checkedAt;
+  useEffect(() => {
+    if (shown) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [shown, check]);
+  if (!shown) return null;
+  return (
+    <div ref={ref}>
+      <DiskFeedback
+        title={
+          message ??
+          t(tested?.ok ? 'storage.form.testOk' : 'storage.form.testFailed')
+        }
+        check={message ? check : tested}
+        t={t}
+        locale={locale}
+      />
+    </div>
+  );
+}

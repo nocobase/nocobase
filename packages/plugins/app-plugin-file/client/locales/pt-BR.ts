@@ -18,16 +18,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Está demorando mais que o normal. Você pode continuar aguardando.',
     working: 'Processando…',
   },
-  status: {
-    loading: 'Carregando',
-    refreshing: 'Atualizando',
-  },
+  status: { loading: 'Carregando', refreshing: 'Atualizando' },
   storage: {
     title: 'Armazenamento de arquivos',
     navDescription:
       'Onde os arquivos enviados são armazenados e quais recursos os armazenam',
     description:
-      'Veja as configurações de armazenamento e os recursos que usam cada disco.',
+      'Gerencie onde os arquivos são armazenados e veja os recursos que usam cada disco.',
     checkAction: 'Verificar armazenamento',
     refresh: 'Atualizar',
     refreshErrors: {
@@ -65,12 +62,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     usageCount_one: '{{count}} recurso',
     usageCount_many: '{{count}} recursos',
     usageCount_other: '{{count}} recursos',
-    drivers: {
-      fs: 'Disco local',
-      s3: 'Armazenamento compatível com S3',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'Driver personalizado',
-    },
+    drivers: { custom: 'Driver personalizado' },
     location: {
       inApp: '{{path}} (no diretório da aplicação)',
       outsideApp: 'Fora do diretório da aplicação',
@@ -78,6 +70,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       endpoint: 'endpoint {{host}}',
       domain: 'domínio {{host}}',
       unknown: 'Definido no código',
+      notDescribed: 'Sem descrição do plugin',
     },
     visibility: {
       private: 'Privado',
@@ -108,11 +101,14 @@ const ptBR: LocaleResource<typeof enUS> = {
         'as credenciais misturam duas origens ou são inválidas',
       SETTINGS_INVALID: 'timeout ou domain é inválido',
       NOT_LOADED: 'não carregado pela aplicação',
+      DRIVER_NOT_REGISTERED:
+        'o plugin que fornece este tipo de armazenamento não está instalado ou ativado',
     },
     sources: {
       code: 'Código',
       config: 'Configuração',
       default: 'Valor padrão',
+      store: 'Página de configurações',
     },
     settings: {
       driver: 'Tipo',
@@ -158,11 +154,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Todos os discos foram verificados. OK: {{ok}}. Com falha ou não executados: {{failed}}.',
       leftBehind:
         'O arquivo temporário {{key}} ainda está no disco. Remova-o manualmente.',
-      stepStatus: {
-        passed: 'Aprovado',
-        failed: 'Falhou',
-        skipped: 'Ignorado',
-      },
+      stepStatus: { passed: 'Aprovado', failed: 'Falhou', skipped: 'Ignorado' },
       running: 'Verificando…',
       failed: 'Não foi possível executar a verificação.',
       never:
@@ -174,6 +166,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         read: 'Ler de volta e comparar',
         url: 'Criar um link de download',
         delete: 'Excluir o arquivo temporário',
+        existing: 'Ler um arquivo existente',
       },
       details: {
         bytes: '{{bytes}} bytes conferem',
@@ -182,6 +175,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         SIGNED: 'URL assinada criada',
         deleted: 'Excluído',
         skipped: 'Ignorado',
+        existing: 'Os arquivos existentes podem ser lidos',
       },
       reasons: {
         CONFIG_INCOMPLETE: 'Configuração incompleta: {{detail}}',
@@ -192,14 +186,15 @@ const ptBR: LocaleResource<typeof enUS> = {
         URL_FAILED: 'Não foi possível criar um link',
         DELETE_FAILED: 'Falha na exclusão',
         unknown: 'Falhou',
+        EXISTING_FILE_UNREADABLE:
+          'Não foi possível ler um arquivo existente com estas configurações',
+        EXISTING_FILES_UNKNOWN:
+          'Não foi possível listar os arquivos que já estão neste disco',
       },
     },
     usedBy: 'Recursos que usam este disco',
     noUsagesOnDisk: 'Nenhum recurso armazena arquivos neste disco.',
-    download: {
-      authenticated: 'Login e permissão',
-      public: 'Link público',
-    },
+    download: { authenticated: 'Login e permissão', public: 'Link público' },
     diskDefault: 'Padrão ({{disk}})',
     diskConfig: '{{path}} → {{disk}}',
     diskConfigDefault: '{{path}} → Padrão ({{disk}})',
@@ -229,6 +224,129 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Nenhum disco está configurado',
       description:
         'Adicione um em `drive.disks` no `config.yml` e implante novamente.',
+    },
+    filesOnDisk: 'Em {{disk}}: {{files}}',
+    actions: {
+      add: 'Adicionar armazenamento',
+      edit: 'Editar',
+      default: 'Definir como padrão',
+      restore: 'Restaurar configurações da implantação',
+      delete: 'Excluir',
+    },
+    readonly: {
+      storeDisabled:
+        'O armazenamento não pode ser alterado aqui, porque salvar configurações durante a execução está desativado nesta aplicação. Altere `config.yml` e implante novamente.',
+      locked:
+        'O armazenamento não pode ser alterado aqui, porque a implantação bloqueia estas configurações.',
+      notWritable:
+        'O armazenamento não pode ser alterado aqui, porque a implantação não permite salvar estas configurações.',
+    },
+    reasons: {
+      builtin: 'Este disco é integrado à aplicação.',
+      code: 'Este disco é definido no código da aplicação.',
+      incomplete: 'Complete primeiro as configurações na implantação.',
+      driver:
+        'O plugin que fornece este tipo de armazenamento não está instalado ou ativado.',
+      locked: 'A implantação bloqueia estas configurações.',
+      storeDisabled: 'Salvar configurações durante a execução está desativado.',
+      notWritable: 'Estas configurações não podem ser salvas aqui.',
+      deployment: 'Este disco é definido pela implantação. Remova-o lá.',
+      readonly: 'Este disco não pode ser alterado aqui.',
+      default: 'Este é o disco padrão. Escolha outro padrão primeiro.',
+      referenced: 'Usado pelas configurações {{settings}}. Altere-as primeiro.',
+      written: 'Um recurso armazena seus novos arquivos neste disco.',
+      hasFiles: 'Ainda há arquivos armazenados neste disco.',
+      unknown: 'Não foi possível contar os arquivos deste disco.',
+      notPrivate: 'Somente um disco privado pode ser o padrão.',
+      notConfigured: 'Complete primeiro as configurações.',
+    },
+    failures: {
+      network:
+        'Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.',
+      conflict:
+        'Outra pessoa alterou as configurações. As mais recentes foram carregadas: confira e tente novamente.',
+      check: 'Não salvo: o armazenamento não passou na verificação.',
+      overlap:
+        'Este diretório se sobrepõe ao do disco {{disk}}. Escolha outro nome.',
+      notDeletable: 'O disco não foi excluído. {{reason}}',
+      notFound: 'Este disco não existe mais.',
+      notPrivate: 'Somente um disco privado pode ser o padrão.',
+      readonly: 'Este disco não pode ser alterado aqui.',
+      busy: 'Outra alteração está sendo salva. Tente novamente em instantes.',
+      unsealed:
+        'As credenciais não podem ser salvas, porque esta aplicação não tem uma chave para criptografá-las. Peça ao administrador do servidor para definir uma.',
+      forbidden:
+        'Você não tem permissão para alterar o armazenamento de arquivos.',
+      unauthenticated: 'Sua sessão expirou. Entre novamente.',
+      failed: 'Algo deu errado. Nada foi salvo.',
+    },
+    form: {
+      addTitle: 'Adicionar armazenamento',
+      editTitle: 'Editar armazenamento',
+      addDescription:
+        'As configurações são verificadas no armazenamento antes de serem salvas.',
+      type: 'Tipo de armazenamento',
+      name: 'Nome',
+      namePlaceholder: 'nome',
+      nameHelp:
+        'Letras, números, hifens e sublinhados, começando com uma letra. Não pode ser alterado depois.',
+      advanced: 'Configurações avançadas',
+      choose: 'Escolher',
+      fixed: 'Não pode ser alterado depois que o disco é criado.',
+      setByDeployment: 'A implantação define este valor.',
+      secretSet: 'Definido. Deixe em branco para manter.',
+      secretRemoved: 'Será removido ao salvar',
+      removeSecret: 'Remover',
+      removeSecretOf: 'Remover {{field}}',
+      keepSecret: 'Manter',
+      keepSecretOf: 'Manter {{field}}',
+      test: 'Testar conexão',
+      testing: 'Testando…',
+      testOk: 'A conexão funciona.',
+      testFailed: 'O teste de conexão falhou.',
+      close: 'Fechar',
+      cancel: 'Cancelar',
+      add: 'Adicionar',
+      save: 'Salvar',
+      saving: 'Verificando e salvando…',
+      discardTitle: 'Descartar alterações não salvas?',
+      discardDescription: 'Suas alterações não foram salvas e serão perdidas.',
+      discard: 'Descartar alterações',
+      keepEditing: 'Continuar editando',
+      errors: {
+        required: 'Informe um valor.',
+        name: 'Comece com uma letra e use apenas letras, números, hifens e sublinhados, com até 100 caracteres.',
+        nameTaken: 'Já existe um disco com este nome.',
+        number: 'Informe um número.',
+        min: 'Informe {{min}} ou mais.',
+        max: 'Informe {{max}} ou menos.',
+      },
+    },
+    confirm: {
+      default: {
+        title: 'Definir {{disk}} como padrão?',
+        description:
+          'Os novos uploads que seguem o padrão vão para {{disk}} em vez de {{current}}. Os arquivos existentes não são movidos. O disco é verificado antes.',
+      },
+      restore: {
+        title: 'Restaurar as configurações da implantação de {{disk}}?',
+        description:
+          'As alterações salvas nesta página são descartadas, e as configurações da implantação voltam a valer. O disco é verificado antes.',
+      },
+      delete: {
+        title: 'Excluir {{disk}}?',
+        description:
+          'Somente as configurações são excluídas. O conteúdo do próprio armazenamento é mantido.',
+      },
+    },
+    saved: {
+      added: 'Armazenamento {{disk}} adicionado',
+      updated: 'Armazenamento {{disk}} atualizado',
+      default: '{{disk}} agora é o disco padrão',
+      restore: 'Configurações da implantação de {{disk}} restauradas',
+      delete: 'Armazenamento {{disk}} excluído',
+      later: 'Entra em vigor depois que a aplicação for reiniciada.',
+      shadowed: 'A implantação define outro valor, que continua valendo.',
     },
   },
   'files.ooxmlLoadFailed':

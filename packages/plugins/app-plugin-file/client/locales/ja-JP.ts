@@ -17,16 +17,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     longWait: '通常より時間がかかっています。このままお待ちください。',
     working: '処理中…',
   },
-  status: {
-    loading: '読み込み中',
-    refreshing: '再読み込み中',
-  },
+  status: { loading: '読み込み中', refreshing: '再読み込み中' },
   storage: {
     title: 'ファイルストレージ',
     navDescription:
       'アップロードしたファイルの保存先と、ファイルを保存している機能を確認します。',
     description:
-      'ストレージの設定と、各ディスクを使っている機能を確認できます。',
+      'ファイルの保存先を管理し、各ディスクを使っている機能を確認できます。',
     checkAction: 'ストレージを確認',
     refresh: '再読み込み',
     refreshErrors: {
@@ -63,12 +60,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     default: '既定',
     usageCount_one: '{{count}}個の機能',
     usageCount_other: '{{count}}個の機能',
-    drivers: {
-      fs: 'ローカルディスク',
-      s3: 'S3 互換ストレージ',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'カスタムドライバー',
-    },
+    drivers: { custom: 'カスタムドライバー' },
     location: {
       inApp: '{{path}}（アプリケーションディレクトリ内）',
       outsideApp: 'アプリケーションディレクトリの外',
@@ -76,6 +68,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       endpoint: 'エンドポイント {{host}}',
       domain: 'ドメイン {{host}}',
       unknown: 'コードで設定',
+      notDescribed: 'プラグインによる説明がありません',
     },
     visibility: {
       private: '非公開',
@@ -105,8 +98,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       CREDENTIALS_INVALID: '認証情報の指定が不正、または2種類が混在',
       SETTINGS_INVALID: 'timeout または domain の値が不正',
       NOT_LOADED: 'アプリケーションに未読み込み',
+      DRIVER_NOT_REGISTERED:
+        'このストレージの種類を提供するプラグインがインストールされていないか、有効になっていません',
     },
-    sources: { code: 'コード', config: '設定ファイル', default: '既定値' },
+    sources: {
+      code: 'コード',
+      config: '設定ファイル',
+      default: '既定値',
+      store: '設定画面',
+    },
     settings: {
       driver: '種類',
       location: '場所',
@@ -152,11 +152,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すべてのディスクを確認しました。正常：{{ok}}件、失敗または未実行：{{failed}}件。',
       leftBehind:
         '一時ファイル「{{key}}」がディスクに残っています。手動で削除してください。',
-      stepStatus: {
-        passed: '成功',
-        failed: '失敗',
-        skipped: 'スキップ済み',
-      },
+      stepStatus: { passed: '成功', failed: '失敗', skipped: 'スキップ済み' },
       running: '確認中…',
       failed: '確認を実行できませんでした。',
       never:
@@ -168,6 +164,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         read: '読み取って内容を照合',
         url: 'ダウンロードリンクを作成',
         delete: '一時ファイルを削除',
+        existing: '既存のファイルを読み取り',
       },
       details: {
         bytes: '{{bytes}}バイトが一致しました',
@@ -176,6 +173,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         SIGNED: '署名付き URL を作成しました',
         deleted: '削除しました',
         skipped: 'スキップ済み',
+        existing: '既存のファイルを読み取れます',
       },
       reasons: {
         CONFIG_INCOMPLETE: '設定に不足があります：{{detail}}',
@@ -186,14 +184,15 @@ const jaJP: LocaleResource<typeof enUS> = {
         URL_FAILED: 'リンクを作成できませんでした',
         DELETE_FAILED: '削除できませんでした',
         unknown: '失敗',
+        EXISTING_FILE_UNREADABLE:
+          'この設定では既存のファイルを読み取れませんでした',
+        EXISTING_FILES_UNKNOWN:
+          'このディスクにある既存のファイルを一覧できませんでした',
       },
     },
     usedBy: 'このディスクを使っている機能',
     noUsagesOnDisk: 'このディスクにファイルを保存している機能はありません',
-    download: {
-      authenticated: 'サインインと権限が必要',
-      public: '公開リンク',
-    },
+    download: { authenticated: 'サインインと権限が必要', public: '公開リンク' },
     diskDefault: '既定（{{disk}}）',
     diskConfig: '{{path}} → {{disk}}',
     diskConfigDefault: '{{path}} → 既定（{{disk}}）',
@@ -224,6 +223,130 @@ const jaJP: LocaleResource<typeof enUS> = {
       title: 'ディスクが設定されていません',
       description:
         '`config.yml` の `drive.disks` に追加し、再デプロイしてください。',
+    },
+    filesOnDisk: '{{disk}}：{{files}}',
+    actions: {
+      add: 'ストレージを追加',
+      edit: '編集',
+      default: '既定に設定',
+      restore: 'デプロイ時の設定に戻す',
+      delete: '削除',
+    },
+    readonly: {
+      storeDisabled:
+        'このアプリケーションでは実行中の設定の保存が無効なため、ここではストレージを変更できません。`config.yml` を変更して再デプロイしてください。',
+      locked:
+        'デプロイ時の設定でロックされているため、ここではストレージを変更できません。',
+      notWritable:
+        'デプロイ時の設定で保存が許可されていないため、ここではストレージを変更できません。',
+    },
+    reasons: {
+      builtin: 'アプリケーションに組み込まれたディスクです。',
+      code: 'アプリケーションのコードで定義されたディスクです。',
+      incomplete: '先にデプロイ時の設定の不足を補ってください。',
+      driver:
+        'このストレージの種類を提供するプラグインがインストールされていないか、有効になっていません。',
+      locked: 'デプロイ時の設定でロックされています。',
+      storeDisabled: '実行中の設定の保存が無効です。',
+      notWritable: 'この設定はここでは保存できません。',
+      deployment:
+        'デプロイ時の設定で定義されたディスクです。そちらで削除してください。',
+      readonly: 'このディスクはここでは変更できません。',
+      default: '既定のディスクです。先に別のディスクを既定にしてください。',
+      referenced:
+        '設定 {{settings}} で使われています。先にその設定を変更してください。',
+      written: '新しいファイルをこのディスクに保存している機能があります。',
+      hasFiles: 'このディスクにはまだファイルがあります。',
+      unknown: 'このディスクのファイルを集計できませんでした。',
+      notPrivate: '既定にできるのは非公開のディスクだけです。',
+      notConfigured: '先に設定の不足を補ってください。',
+    },
+    failures: {
+      network:
+        'サーバーに接続できませんでした。接続を確認して、もう一度お試しください。',
+      conflict:
+        'ほかのユーザーが設定を変更しました。最新の設定を読み込んだので、確認してからもう一度お試しください。',
+      check: '保存していません。ストレージの確認で問題が見つかりました。',
+      overlap:
+        'このディレクトリはディスク「{{disk}}」のディレクトリと重なっています。別の名前にしてください。',
+      notDeletable: 'ディスクを削除していません。{{reason}}',
+      notFound: 'このディスクはもう存在しません。',
+      notPrivate: '既定にできるのは非公開のディスクだけです。',
+      readonly: 'このディスクはここでは変更できません。',
+      busy: '別の変更を保存しています。しばらくしてからもう一度お試しください。',
+      unsealed:
+        '暗号化に使うキーがこのアプリケーションにないため、認証情報を保存できません。サーバーの管理者に設定を依頼してください。',
+      forbidden: 'ファイルストレージを変更する権限がありません。',
+      unauthenticated:
+        'セッションが切れました。もう一度サインインしてください。',
+      failed: 'エラーが発生しました。何も保存されていません。',
+    },
+    form: {
+      addTitle: 'ストレージを追加',
+      editTitle: 'ストレージを編集',
+      addDescription: '保存する前に、この設定でストレージを実際に確認します。',
+      type: 'ストレージの種類',
+      name: '名前',
+      namePlaceholder: '名前',
+      nameHelp:
+        '英字で始め、英数字、ハイフン、アンダースコアを使えます。後から変更できません。',
+      advanced: '詳細設定',
+      choose: '選択してください',
+      fixed: 'ディスクの作成後は変更できません。',
+      setByDeployment: 'この値はデプロイ時の設定で決まっています。',
+      secretSet: '設定済み。空のままにすると変更しません。',
+      secretRemoved: '保存すると削除されます',
+      removeSecret: '削除',
+      removeSecretOf: '{{field}}を削除',
+      keepSecret: '残す',
+      keepSecretOf: '{{field}}を残す',
+      test: '接続をテスト',
+      testing: 'テストしています…',
+      testOk: '接続できました。',
+      testFailed: '接続テストに失敗しました。',
+      close: '閉じる',
+      cancel: 'キャンセル',
+      add: '追加',
+      save: '保存',
+      saving: '確認して保存しています…',
+      discardTitle: '保存していない変更を破棄しますか？',
+      discardDescription:
+        '変更はまだ保存されていません。破棄すると失われます。',
+      discard: '変更を破棄',
+      keepEditing: '編集を続ける',
+      errors: {
+        required: '値を入力してください。',
+        name: '英字で始め、英数字、ハイフン、アンダースコアだけを使って、100文字以内で入力してください。',
+        nameTaken: '同じ名前のディスクがすでにあります。',
+        number: '数値を入力してください。',
+        min: '{{min}}以上の値を入力してください。',
+        max: '{{max}}以下の値を入力してください。',
+      },
+    },
+    confirm: {
+      default: {
+        title: '「{{disk}}」を既定に設定しますか？',
+        description:
+          '既定のディスクを使う新しいアップロードは、「{{current}}」ではなく「{{disk}}」に保存されます。既存のファイルは移動しません。設定する前にディスクを確認します。',
+      },
+      restore: {
+        title: '「{{disk}}」をデプロイ時の設定に戻しますか？',
+        description:
+          'この画面で保存した変更を破棄し、デプロイ時の設定を再び使います。戻す前にディスクを確認します。',
+      },
+      delete: {
+        title: '「{{disk}}」を削除しますか？',
+        description: '削除するのは設定だけです。ストレージの中身は残ります。',
+      },
+    },
+    saved: {
+      added: 'ストレージ「{{disk}}」を追加しました',
+      updated: 'ストレージ「{{disk}}」を更新しました',
+      default: '「{{disk}}」を既定のディスクに設定しました',
+      restore: '「{{disk}}」をデプロイ時の設定に戻しました',
+      delete: 'ストレージ「{{disk}}」を削除しました',
+      later: 'アプリケーションの再起動後に反映されます。',
+      shadowed: 'デプロイ時の設定に別の値があり、引き続きその値が使われます。',
     },
   },
   'files.ooxmlLoadFailed':

@@ -16,20 +16,15 @@ import {
   FolderOpen,
   HardDrive,
   Info,
-  Minus,
+  Pencil,
+  Plus,
   ShieldCheck,
-  X,
 } from 'lucide-react';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Link, useNavigate } from 'react-router';
 
 import { BrandLoadingMark } from '../../components/brand-loading-mark.js';
+import { CodeText } from '../../components/code-text.js';
 import {
   ListFeedback,
   ListFeedbackActions,
@@ -78,7 +73,6 @@ import {
   formatBytes,
   formatCount,
   formatDuration,
-  formatList,
   formatMegabytes,
   configSnippet,
   useFileStorage,
@@ -87,11 +81,16 @@ import {
   type StorageDisk,
   type StorageUsage,
 } from './data.js';
-
+import { CheckSteps } from './check-steps.js';
+import {
+  useDiskActions,
+  type FileStorageDiskActions,
+} from './use-disk-actions.js';
+import { DriverIcon } from './driver-icon.js';
+import { diskProblems, driverLabel, type Translate } from './disk-text.js';
 import type { FileStorageChecks, RunCheck } from './use-file-storage-checks.js';
 import type { FileStorageTab } from './use-file-storage-navigation.js';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 type SettingSource = StorageDisk['sources']['driver'];
 
 /** Optional page-level refresh: the page reloads the inventory and passes the answer of the latest read. */
@@ -242,6 +241,7 @@ export function FileStorageOverview({
   locale,
   check,
   checks: pageChecks,
+  diskActions,
   reloadError,
 }: {
   readonly view: FileStorageView;
@@ -256,6 +256,8 @@ export function FileStorageOverview({
    * passes only `check` keeps "Check all disks" above the list.
    */
   readonly checks?: FileStorageChecks;
+  /** The page's own `useDiskActions`; adds what can be changed to each disk's menu. */
+  readonly diskActions?: FileStorageDiskActions;
 } & Pick<FileStorageReloadProps, 'reloadError'>): ReactElement {
   const ownChecks = useFileStorageChecks(check, t);
   const checks = pageChecks ?? ownChecks;
@@ -291,6 +293,7 @@ export function FileStorageOverview({
               <FileStorageCheckAllButton view={view} checks={checks} t={t} />
             </div>
           )}
+          {diskActions && <ReadonlyNotice view={view} t={t} />}
           <Hints view={view} t={t} locale={locale} />
           <DiskList
             view={view}
@@ -298,6 +301,7 @@ export function FileStorageOverview({
             locale={locale}
             checks={checks}
             canCheck={canCheck}
+            diskActions={diskActions}
           />
           {view.disks.length > 1 && (
             <p className='text-sm text-muted-foreground'>
@@ -343,6 +347,113 @@ export function FileStorageOverview({
   );
 }
 
+/** The notice saying why nothing can be changed; a disabled button points at it. */
+const READONLY_NOTICE_ID = 'file-storage-readonly';
+
+/** "Add storage", for the page header; nothing for someone who may not configure disks. */
+export function FileStorageAddDiskButton({
+  view,
+  actions,
+  t,
+}: {
+  readonly view: FileStorageView;
+  readonly actions: FileStorageDiskActions;
+  readonly t: Translate;
+}): ReactElement | null {
+  const { canConfigure, writable } = view.configuration;
+  if (!canConfigure) return null;
+  return (
+    <Button
+      type='button'
+      disabled={!writable}
+      focusableWhenDisabled
+      aria-describedby={writable ? undefined : READONLY_NOTICE_ID}
+      onClick={() => {
+        if (writable) actions.add();
+      }}
+    >
+      <Plus aria-hidden='true' />
+      {t('storage.actions.add')}
+    </Button>
+  );
+}
+
+/** Why nothing can be changed here, for someone who otherwise could. */
+function ReadonlyNotice({
+  view,
+  t,
+}: {
+  readonly view: FileStorageView;
+  readonly t: Translate;
+}): ReactElement | null {
+  const { canConfigure, readonlyReason } = view.configuration;
+  if (!canConfigure || !readonlyReason) return null;
+  return (
+    <Alert role='note' id={READONLY_NOTICE_ID}>
+      <Info aria-hidden='true' className='text-muted-foreground' />
+      <AlertDescription>
+        <CodeText text={t(`storage.readonly.${readonlyReason}`)} />
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Every file on a disk, whichever feature it belongs to and wherever that feature stores new files now. */
+function StoredFiles({
+  disk,
+  view,
+  t,
+  locale,
+}: {
+  readonly disk: StorageDisk;
+  readonly view: FileStorageView;
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement {
+  if (view.usages.some((usage) => usage.stats === null))
+    return (
+      <span className='text-muted-foreground'>
+        {t('storage.filesUnavailable')}
+      </span>
+    );
+  const held = view.usages.map((usage) => statsOn(usage, disk.name));
+  return (
+    <>
+      {filesText(
+        {
+          files: held.reduce((sum, item) => sum + item.files, 0),
+          bytes: held.reduce((sum, item) => sum + item.bytes, 0),
+        },
+        t,
+        locale,
+      )}
+    </>
+  );
+}
+
+interface FileCount {
+  readonly files: number;
+  readonly bytes: number;
+}
+
+/** What a feature holds on one disk. */
+function statsOn(usage: StorageUsage, disk: string): FileCount {
+  return (
+    usage.stats?.disks.find((item) => item.disk === disk) ?? {
+      files: 0,
+      bytes: 0,
+    }
+  );
+}
+
+function filesText(stats: FileCount, t: Translate, locale: string): string {
+  return t('storage.filesValue', {
+    count: stats.files,
+    files: formatCount(stats.files, locale),
+    size: formatBytes(stats.bytes, locale),
+  });
+}
+
 function Hints({
   view,
   t,
@@ -366,7 +477,7 @@ function Hints({
             <li key={disk.name} className='wrap-anywhere'>
               {t('storage.hints.incomplete', {
                 disk: disk.name,
-                problems: problemsText(disk, t, locale),
+                problems: diskProblems(disk, t, locale),
               })}
             </li>
           ))}
@@ -385,12 +496,14 @@ function DiskList({
   locale,
   checks,
   canCheck,
+  diskActions,
 }: {
   readonly view: FileStorageView;
   readonly t: Translate;
   readonly locale: string;
   readonly checks: FileStorageChecks;
   readonly canCheck: boolean;
+  readonly diskActions?: FileStorageDiskActions;
 }): ReactElement {
   if (view.disks.length === 0)
     return (
@@ -410,6 +523,7 @@ function DiskList({
             <TableHead>{t('storage.columns.visibility')}</TableHead>
             <TableHead>{t('storage.columns.maxFileSize')}</TableHead>
             <TableHead>{t('storage.columns.usages')}</TableHead>
+            <TableHead>{t('storage.columns.files')}</TableHead>
             <TableHead>{t('storage.columns.status')}</TableHead>
             <TableHead>
               <span className='sr-only'>{t('storage.columns.actions')}</span>
@@ -436,7 +550,13 @@ function DiskList({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div>{t(`storage.drivers.${disk.driver}`)}</div>
+                  <div className='flex items-center gap-1.5'>
+                    <DriverIcon
+                      driver={disk.driver}
+                      className='size-4 shrink-0 text-muted-foreground'
+                    />
+                    {driverLabel(disk.driver, view, t)}
+                  </div>
                   <div
                     className='max-w-80 truncate text-xs text-muted-foreground'
                     title={location}
@@ -459,6 +579,9 @@ function DiskList({
                       (usage) => usage.disk === disk.name,
                     ).length,
                   })}
+                </TableCell>
+                <TableCell>
+                  <StoredFiles disk={disk} view={view} t={t} locale={locale} />
                 </TableCell>
                 <TableCell>
                   <DiskStatus
@@ -501,6 +624,7 @@ function DiskList({
                         ),
                         render: <Link to={{ search }} />,
                       },
+                      ...(diskActions?.menu(disk) ?? []),
                     ]}
                   />
                 </TableCell>
@@ -583,7 +707,7 @@ function DiskStatus({
   const note = running
     ? null
     : !disk.complete
-      ? problemsText(disk, t, locale)
+      ? diskProblems(disk, t, locale)
       : disk.lastCheck && checkedAgo(disk.lastCheck, t, locale);
   return (
     <div className='space-y-0.5'>
@@ -603,12 +727,15 @@ function UsageList({
   t,
   locale,
   label,
+  disk,
 }: {
   readonly usages: readonly StorageUsage[];
   readonly view: FileStorageView;
   readonly t: Translate;
   readonly locale: string;
   readonly label: string;
+  /** Counts the files on this disk only, on the disk's own page. */
+  readonly disk?: string;
 }): ReactElement {
   return (
     <div className={tableFrame}>
@@ -650,11 +777,25 @@ function UsageList({
               </TableCell>
               <TableCell className='text-right tabular-nums'>
                 {usage.stats ? (
-                  t('storage.filesValue', {
-                    count: usage.stats.files,
-                    files: formatCount(usage.stats.files, locale),
-                    size: formatBytes(usage.stats.bytes, locale),
-                  })
+                  <>
+                    {filesText(statsOn(usage, disk ?? usage.disk), t, locale)}
+                    {disk === undefined &&
+                      usage.stats.disks
+                        .filter(
+                          (item) => item.disk !== usage.disk && item.files,
+                        )
+                        .map((item) => (
+                          <div
+                            key={item.disk}
+                            className='text-xs text-muted-foreground'
+                          >
+                            {t('storage.filesOnDisk', {
+                              disk: item.disk,
+                              files: filesText(item, t, locale),
+                            })}
+                          </div>
+                        ))}
+                  </>
                 ) : (
                   <span className='text-muted-foreground'>
                     {t('storage.filesUnavailable')}
@@ -731,7 +872,21 @@ function DiskDetail({
   readonly t: Translate;
   readonly locale: string;
 } & FileStorageReloadProps): ReactElement {
-  const usages = view.usages.filter((usage) => usage.disk === disk.name);
+  // A feature that stores new files elsewhere may have left some here, which still need this disk.
+  const usages = view.usages.filter(
+    (usage) => usage.disk === disk.name || statsOn(usage, disk.name).files > 0,
+  );
+  const navigate = useNavigate();
+  const diskActions = useDiskActions({
+    view,
+    reload: onReload,
+    onDeleted: () => void navigate({ search: '' }, { replace: true }),
+    t,
+    locale,
+  });
+  const menu = onReload
+    ? diskActions.menu(disk).filter((action) => action.key !== 'edit')
+    : [];
   const diskCheck = useDiskCheck(disk, check, t);
   return (
     <div className='space-y-6'>
@@ -751,7 +906,7 @@ function DiskDetail({
               </span>
             </span>
           }
-          description={`${t(`storage.drivers.${disk.driver}`)} · ${
+          description={`${driverLabel(disk.driver, view, t)} · ${
             disk.isDefault
               ? t('storage.defaultSubtitle')
               : t('storage.notDefaultSubtitle')
@@ -766,6 +921,14 @@ function DiskDetail({
                     onCheck={diskCheck.run}
                   />
                 )}
+                {onReload &&
+                  view.configuration.canConfigure &&
+                  disk.management.editable && (
+                    <Button onClick={() => diskActions.edit(disk)}>
+                      <Pencil aria-hidden='true' />
+                      {t('storage.actions.edit')}
+                    </Button>
+                  )}
                 {onReload && (
                   <FileStorageRefreshButton
                     onReload={onReload}
@@ -773,13 +936,17 @@ function DiskDetail({
                     t={t}
                   />
                 )}
+                <RowActions
+                  label={t('storage.rowActions', { disk: disk.name })}
+                  actions={menu}
+                />
               </>
             ) : undefined
           }
         />
       </div>
       <RefreshError error={reloadError} t={t} />
-      <DiskConfiguration disk={disk} t={t} locale={locale} />
+      <DiskConfiguration disk={disk} view={view} t={t} locale={locale} />
       <CheckPanel disk={disk} state={diskCheck} t={t} locale={locale} />
       <section className='space-y-3' aria-label={t('storage.usedBy')}>
         <div className='flex flex-wrap items-baseline gap-x-2'>
@@ -799,6 +966,7 @@ function DiskDetail({
         ) : (
           <UsageList
             label={t('storage.usedBy')}
+            disk={disk.name}
             usages={usages}
             view={view}
             t={t}
@@ -806,17 +974,20 @@ function DiskDetail({
           />
         )}
       </section>
+      {diskActions.dialogs}
     </div>
   );
 }
 
-/** The disk's settings, each with where its value comes from, and how to change them. */
+/** The disk's settings, each with where its value comes from, and how to change them when it is not done here. */
 function DiskConfiguration({
   disk,
+  view,
   t,
   locale,
 }: {
   readonly disk: StorageDisk;
+  readonly view: FileStorageView;
   readonly t: Translate;
   readonly locale: string;
 }): ReactElement {
@@ -824,7 +995,7 @@ function DiskConfiguration({
   const items: [label: string, value: string, source: SettingSource][] = [
     [
       'driver',
-      `${t(`storage.drivers.${disk.driver}`)} (\`${disk.driver}\`)`,
+      `${driverLabel(disk.driver, view, t)} (\`${disk.driver}\`)`,
       sources.driver,
     ],
     ['location', locationText(disk, t, asCode), sources.location],
@@ -848,20 +1019,22 @@ function DiskConfiguration({
         <CardTitle>
           <h2>{t('storage.configuration')}</h2>
         </CardTitle>
-        <CardAction className='row-span-1 self-center'>
-          <CollapsibleTrigger
-            render={
-              <Button variant='ghost' size='sm' className='group/how-to' />
-            }
-          >
-            <CodeXml aria-hidden='true' />
-            {t('storage.howToChange')}
-            <ChevronDown
-              aria-hidden='true'
-              className='transition-transform group-aria-expanded/how-to:rotate-180 motion-reduce:transition-none'
-            />
-          </CollapsibleTrigger>
-        </CardAction>
+        {!disk.management.editable && (
+          <CardAction className='row-span-1 self-center'>
+            <CollapsibleTrigger
+              render={
+                <Button variant='ghost' size='sm' className='group/how-to' />
+              }
+            >
+              <CodeXml aria-hidden='true' />
+              {t('storage.howToChange')}
+              <ChevronDown
+                aria-hidden='true'
+                className='transition-transform group-aria-expanded/how-to:rotate-180 motion-reduce:transition-none'
+              />
+            </CollapsibleTrigger>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className='@container'>
         <dl className='grid gap-x-6 gap-y-4 @xl:grid-cols-2 @4xl:grid-cols-3'>
@@ -885,7 +1058,16 @@ function DiskConfiguration({
               text={t('storage.howToChangeIntro', { disk: disk.name })}
             />
           </p>
-          <ConfigSnippet text={configSnippet(disk, t)} t={t} />
+          <ConfigSnippet
+            text={configSnippet(
+              disk,
+              t,
+              view.configuration.drivers.find(
+                (item) => item.driver === disk.driver,
+              )?.fields,
+            )}
+            t={t}
+          />
           <p className='text-xs text-muted-foreground'>
             <CodeText text={t('storage.howToChangeNote')} />
           </p>
@@ -1036,21 +1218,13 @@ function CheckPanel({
             </CardAction>
           </CardHeader>
           <CardContent className='@container space-y-4'>
-            <ol className='grid gap-x-6 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-4'>
-              {result.steps.map((step) => (
-                <li key={step.step} className='flex min-w-0 items-start gap-2'>
-                  <StepIcon status={step.status} t={t} />
-                  <div className='min-w-0'>
-                    <div>{t(`storage.check.steps.${step.step}`)}</div>
-                    <div
-                      className={`text-xs wrap-anywhere ${step.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}
-                    >
-                      {stepDetail(step, disk, t, locale)}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <CheckSteps
+              result={result}
+              messages={disk.problemMessages}
+              className='@xl:grid-cols-2 @4xl:grid-cols-4'
+              t={t}
+              locale={locale}
+            />
             <p className='text-xs text-muted-foreground'>
               <CodeText text={t('storage.check.scope')} />
             </p>
@@ -1069,90 +1243,6 @@ function CheckPanel({
       )}
     </section>
   );
-}
-
-function StepIcon({
-  status,
-  t,
-}: {
-  readonly status: CheckResult['steps'][number]['status'];
-  readonly t: Translate;
-}): ReactElement {
-  const base =
-    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-xs';
-  const label = t(`storage.check.stepStatus.${status}`);
-  if (status === 'passed')
-    return (
-      <span
-        role='img'
-        aria-label={label}
-        className={`${base} bg-(--status-success-background) text-(--status-success)`}
-      >
-        <Check className='size-3' aria-hidden='true' />
-      </span>
-    );
-  if (status === 'failed')
-    return (
-      <span
-        role='img'
-        aria-label={label}
-        className={`${base} bg-destructive/10 text-destructive`}
-      >
-        <X className='size-3' aria-hidden='true' />
-      </span>
-    );
-  return (
-    <span
-      role='img'
-      aria-label={label}
-      className={`${base} bg-muted text-muted-foreground`}
-    >
-      <Minus className='size-3' aria-hidden='true' />
-    </span>
-  );
-}
-
-function stepDetail(
-  step: CheckResult['steps'][number],
-  disk: StorageDisk,
-  t: Translate,
-  locale: string,
-): ReactNode {
-  if (step.status === 'failed') {
-    const reason = step.reason ?? 'unknown';
-    const detail =
-      reason === 'CONFIG_INCOMPLETE'
-        ? problemsText(disk, t, locale)
-        : undefined;
-    const text = t(`storage.check.reasons.${reason}`, {
-      detail,
-      defaultValue: t('storage.check.reasons.unknown'),
-    });
-    const summary = step.errorName ? `${text} (${step.errorName})` : text;
-    // A failed delete leaves the temporary file behind; its key lets the operator remove it by hand.
-    if (reason === 'DELETE_FAILED' && step.detail)
-      return (
-        <>
-          {summary}
-          <br />
-          <CodeText
-            text={t('storage.check.leftBehind', { key: `\`${step.detail}\`` })}
-          />
-        </>
-      );
-    return summary;
-  }
-  if (step.status === 'skipped') return t('storage.check.details.skipped');
-  switch (step.step) {
-    case 'write':
-      return step.detail ?? '';
-    case 'read':
-      return t('storage.check.details.bytes', { bytes: step.detail });
-    case 'url':
-      return t(`storage.check.details.${step.detail ?? 'APPLICATION'}`);
-    default:
-      return t('storage.check.details.deleted');
-  }
 }
 
 function Notes({
@@ -1179,44 +1269,6 @@ function DefaultBadge({ t }: { readonly t: Translate }): ReactElement {
   return <StatusBadge tone='info'>{t('storage.default')}</StatusBadge>;
 }
 
-/** Renders `code` spans written in backticks inside a translated sentence; `plain` leaves out their ground. */
-function CodeText({
-  text,
-  plain = false,
-}: {
-  readonly text: string;
-  readonly plain?: boolean;
-}): ReactElement {
-  // Keyed by where each part starts in the sentence, which stays the same while the sentence does.
-  const parts = text
-    .split('`')
-    .reduce<{ part: string; code: boolean; start: number }[]>(
-      (list, part, position) => {
-        const previous = list.at(-1);
-        const start = previous ? previous.start + previous.part.length + 1 : 0;
-        return [...list, { part, code: position % 2 === 1, start }];
-      },
-      [],
-    );
-  return (
-    <>
-      {parts.map(({ part, code, start }) =>
-        code ? (
-          <code
-            key={start}
-            className={`${plain ? 'font-mono' : codeClass} wrap-anywhere`}
-          >
-            {part}
-          </code>
-        ) : (
-          <span key={start}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-const codeClass = 'rounded bg-muted px-1 py-px font-mono text-xs';
 /** Marks an identifier for `CodeText`. */
 function asCode(text: string): string {
   return `\`${text}\``;
@@ -1235,10 +1287,14 @@ function locationText(
       : t('storage.problems.LOCATION_MISSING');
   }
   if (disk.driver === 'custom') return t('storage.location.unknown');
-  return [
+  const cloud = disk.driver === 's3' || disk.driver === 'oss';
+  const parts = [
+    location.summary && mark(location.summary),
+    location.outsideApp && t('storage.location.outsideApp'),
+    location.path && mark(location.path),
     location.bucket
       ? mark(location.bucket)
-      : t('storage.location.bucketMissing'),
+      : cloud && t('storage.location.bucketMissing'),
     location.region && mark(location.region),
     location.endpointHost &&
       t(
@@ -1247,16 +1303,8 @@ function locationText(
           : 'storage.location.endpoint',
         { host: mark(location.endpointHost) },
       ),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-function problemsText(disk: StorageDisk, t: Translate, locale: string): string {
-  return formatList(
-    disk.problems.map((problem) => t(`storage.problems.${problem}`)),
-    locale,
-  );
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : t('storage.location.notDescribed');
 }
 
 function usageTitle(usage: StorageUsage, t: Translate): string {

@@ -1,5 +1,8 @@
+import type { ClientApplication } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   act,
   fireEvent,
@@ -7,10 +10,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import file from '../client/index.js';
+import file, {
+  clientDriveDriversToken,
+  type DiskSettingsFormProps,
+} from '../client/index.js';
 import {
   FileStorageDiskDetail,
   FileStorageOverview,
@@ -31,8 +38,96 @@ import {
   type StorageDisk,
 } from '../client/pages/file-storage/data.js';
 
+import type {
+  DiskDriverDescription,
+  DiskFieldDescription,
+} from '../shared/storage.js';
+
 const NAMESPACE = '@nocobase/app-plugin-file';
 const NOW = Date.parse('2026-12-13T08:00:00.000Z');
+
+function field(
+  path: string,
+  overrides: Partial<DiskFieldDescription> = {},
+): DiskFieldDescription {
+  return {
+    path,
+    type: 'string',
+    label: path,
+    description: null,
+    placeholder: null,
+    required: false,
+    secret: false,
+    advanced: false,
+    immutable: false,
+    options: null,
+    when: null,
+    default: null,
+    min: null,
+    max: null,
+    unit: null,
+    ...overrides,
+  };
+}
+
+function driver(
+  name: string,
+  label: string,
+  fields: readonly DiskFieldDescription[],
+  hint: string | null = null,
+): DiskDriverDescription {
+  return {
+    driver: name,
+    label,
+    description: null,
+    hint,
+    creatable: true,
+    fields,
+  };
+}
+
+const FS = driver(
+  'fs',
+  'Local disk',
+  [
+    field('maxFileSizeMb', {
+      type: 'number',
+      label: 'Maximum size per file',
+      default: 20,
+      min: 1,
+      advanced: true,
+    }),
+  ],
+  'Files are stored in storage/uploads/{{name}}.',
+);
+const OSS = driver('oss', 'Alibaba Cloud OSS', [
+  field('bucket', { label: 'Bucket' }),
+]);
+/** A driver of a third-party plugin, known to the page only by what the server says about it. */
+const SHELF = driver('shelf', 'Shelf', [
+  field('shelf', { label: 'Shelf name', required: true, immutable: true }),
+  field('access.kind', {
+    label: 'Access',
+    default: 'open',
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'pin', label: 'With a PIN' },
+    ],
+  }),
+  field('access.pin', {
+    label: 'PIN',
+    secret: true,
+    when: { field: 'access.kind', equals: 'pin' },
+  }),
+  field('dusty', { label: 'Dusty', type: 'boolean', advanced: true }),
+  field('rows', {
+    label: 'Rows',
+    type: 'number',
+    min: 1,
+    max: 9,
+    advanced: true,
+  }),
+]);
 
 function disk(name: string, overrides: Partial<StorageDisk> = {}): StorageDisk {
   return {
@@ -44,6 +139,7 @@ function disk(name: string, overrides: Partial<StorageDisk> = {}): StorageDisk {
       bucket: null,
       region: null,
       endpointHost: null,
+      summary: null,
     },
     visibility: 'private',
     maxFileSizeMb: 20,
@@ -51,6 +147,19 @@ function disk(name: string, overrides: Partial<StorageDisk> = {}): StorageDisk {
     isDefault: false,
     complete: true,
     problems: [],
+    problemMessages: {},
+    source: 'code',
+    management: {
+      editable: false,
+      readonlyReason: 'builtin',
+      restorable: false,
+      deletable: false,
+      deleteRefusal: 'builtin',
+      references: [],
+      readonlyFields: [],
+      values: null,
+      secrets: null,
+    },
     sources: {
       driver: 'code',
       location: 'code',
@@ -69,6 +178,14 @@ function storageView(
   return {
     defaultDisk: 'local',
     canCheck: true,
+    configuration: {
+      revision: 'r1',
+      canConfigure: false,
+      writable: true,
+      readonlyReason: null,
+      defaultWritable: true,
+      drivers: [FS, OSS, SHELF],
+    },
     disks: [
       disk('local', { isDefault: true }),
       disk('archive', {
@@ -79,6 +196,7 @@ function storageView(
           bucket: 'archive-bucket',
           region: 'oss-cn-hangzhou',
           endpointHost: 'files.example.com',
+          summary: null,
         },
         urls: 'signed',
         sources: {
@@ -607,6 +725,455 @@ describe('file storage page', () => {
       expect(features).toHaveAttribute('aria-selected', 'true'),
     );
     expect(await screen.findByText('No feature stores files yet')).toBeTruthy();
+  });
+});
+
+/** A view for an administrator, with an editable disk of the plugin's driver that nothing uses yet. */
+function configurable(
+  overrides: Partial<StorageDisk['management']> = {},
+  configuration: Partial<FileStorageView['configuration']> = {},
+): FileStorageView {
+  const view = storageView();
+  return {
+    ...view,
+    configuration: {
+      ...view.configuration,
+      canConfigure: true,
+      ...configuration,
+    },
+    disks: [
+      ...view.disks,
+      disk('attic', {
+        driver: 'shelf',
+        source: 'store',
+        management: {
+          editable: true,
+          readonlyReason: null,
+          restorable: false,
+          deletable: true,
+          deleteRefusal: null,
+          references: [],
+          readonlyFields: [],
+          values: { shelf: 'top', 'access.kind': 'pin', dusty: false, rows: 3 },
+          secrets: { 'access.pin': true },
+          ...overrides,
+        },
+      }),
+    ],
+  };
+}
+
+/** Serves the page and the requests that change disks; `answer` replies to those, and each is recorded. */
+function settingsServer(
+  view: () => FileStorageView,
+  answer: (method: string, path: string) => Response | Promise<Response> = () =>
+    json({
+      data: { disk: 'attic', revision: 'r2', check: null, takesEffect: 'now' },
+    }),
+) {
+  const requests: { method: string; path: string; body: unknown }[] = [];
+  const reads = vi.fn();
+  const fetch = async (request: Request) => {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/api/file/storage') {
+      reads();
+      return json({ data: view() });
+    }
+    const path = url.pathname.replace('/api/file', '') + url.search;
+    const text = await request.text();
+    requests.push({
+      method: request.method,
+      path,
+      body: text ? JSON.parse(text) : null,
+    });
+    return answer(request.method, path);
+  };
+  return { fetch, requests, reads };
+}
+
+function refused(
+  reason: string,
+  error: Record<string, unknown> = {},
+  status = 422,
+): Response {
+  return json({ error: { message: 'English only', reason, ...error } }, status);
+}
+
+function type(label: string | RegExp, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function press(name: string | RegExp): void {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+async function choose(label: string, option: string): Promise<void> {
+  await userEvent.click(screen.getByLabelText(label));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+/** Opens "Add storage" and chooses a type. */
+async function addDisk(label: string): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add storage' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add storage' });
+  await choose('Storage type', label);
+  return dialog;
+}
+
+describe('disk settings', () => {
+  it('adds a disk of a plugin driver with the fields its server part describes', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/', api.fetch);
+    await addDisk('Shelf');
+    press('Add');
+    // Nothing is sent while a required value is missing, and the first one gets the focus.
+    expect(await screen.findAllByText('Enter a value.')).toHaveLength(2);
+    expect(screen.getByLabelText(/^Name/)).toHaveFocus();
+    expect(api.requests).toEqual([]);
+    type(/^Name/, 'attic');
+    expect(
+      screen.getByText('A disk with this name already exists.'),
+    ).toBeTruthy();
+    type(/^Name/, 'cellar');
+    type(/^Shelf name/, ' low ');
+    // A field that depends on another one shows only with it.
+    expect(screen.queryByLabelText('PIN')).toBeNull();
+    await choose('Access', 'With a PIN');
+    type('PIN', '1234');
+    press('Advanced settings');
+    type('Rows', '12');
+    press('Add');
+    expect(await screen.findByText('Enter 9 or less.')).toBeTruthy();
+    type('Rows', '4');
+    press('Add');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.requests).toEqual([
+      {
+        method: 'POST',
+        path: '/disks',
+        body: {
+          revision: 'r1',
+          name: 'cellar',
+          driver: 'shelf',
+          values: {
+            shelf: 'low',
+            'access.kind': 'pin',
+            'access.pin': '1234',
+            rows: 4,
+          },
+        },
+      },
+    ]);
+    // The page reads the disks again.
+    await waitFor(() => expect(api.reads).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows where a local disk keeps its files instead of asking for a path', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/', api.fetch);
+    await addDisk('Local disk');
+    type(/^Name/, 'reports');
+    expect(
+      screen.getByText('Files are stored in storage/uploads/reports.'),
+    ).toBeTruthy();
+  });
+
+  it('changes only what was edited, and never shows or resends a saved credential', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    await screen.findByRole('dialog', { name: 'Edit storage' });
+    expect(screen.getByLabelText(/^Shelf name/)).toBeDisabled();
+    const pin = screen.getByLabelText('PIN');
+    expect(pin).toHaveValue('');
+    expect(pin).toHaveAttribute('placeholder', 'Set. Leave empty to keep it.');
+    press('Advanced settings');
+    type('Rows', '5');
+    press('Test connection');
+    await waitFor(() => expect(api.requests).toHaveLength(1));
+    press('Remove PIN');
+    expect(pin).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    );
+    press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.requests).toEqual([
+      {
+        method: 'POST',
+        path: '/disks/check',
+        body: { disk: 'attic', values: { rows: 5 } },
+      },
+      {
+        method: 'PATCH',
+        path: '/disks/attic',
+        body: { revision: 'r1', values: { rows: 5, 'access.pin': null } },
+      },
+    ]);
+  });
+
+  it('keeps the dialog open with the failed step, or the message under its field', async () => {
+    let answer = refused('DISK_CHECK_FAILED', {
+      metadata: { check: checkResult('attic', false) },
+    });
+    const api = settingsServer(configurable, () => answer);
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    press('Advanced settings');
+    type('Rows', '5');
+    press('Save');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Not saved: the storage did not pass the check.',
+    );
+    expect(within(alert).getByText(/Deleting failed/)).toBeTruthy();
+    // Folded away again, the field a refusal names is brought back.
+    press('Advanced settings');
+    await waitFor(() => expect(screen.queryByLabelText('Rows')).toBeNull());
+    answer = refused('DISK_SETTING_INVALID', {
+      fieldViolations: [{ field: 'values.rows', description: 'Bad.' }],
+      localizedMessage: { locale: 'en-US', message: 'Too many rows.' },
+    });
+    press('Save');
+    const message = await screen.findByText('Too many rows.');
+    expect(screen.getByLabelText('Rows')).toHaveAccessibleDescription(
+      message.textContent!,
+    );
+  });
+
+  it('keeps what was typed when someone else saved first, and saves on top of it', async () => {
+    let revision = 'r1';
+    let rows = 3;
+    const api = settingsServer(
+      () => {
+        const view = configurable(
+          {
+            values: { shelf: 'top', 'access.kind': 'pin', dusty: true, rows },
+          },
+          { revision },
+        );
+        return view;
+      },
+      () =>
+        revision === 'r1'
+          ? ((revision = 'r2'),
+            (rows = 7),
+            refused('CONFIG_REVISION_CONFLICT', {}, 409))
+          : json({
+              data: {
+                disk: 'attic',
+                revision: 'r3',
+                check: null,
+                takesEffect: 'now',
+              },
+            }),
+    );
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    type('PIN', '9876');
+    press('Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Someone else changed the settings.',
+    );
+    press('Advanced settings');
+    await waitFor(() => expect(screen.getByLabelText('Rows')).toHaveValue('7'));
+    press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.requests.at(-1)?.body).toEqual({
+      revision: 'r2',
+      values: { 'access.pin': '9876' },
+    });
+  });
+
+  it('asks before unsaved changes are lost', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/', api.fetch);
+    await addDisk('Shelf');
+    type(/^Name/, 'cellar');
+    press('Cancel');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep editing' }),
+    );
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('cellar');
+    press('Cancel');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it("shows a plugin's own form for its driver, with the dialog's validation and saving", async () => {
+    function ShelfForm({
+      values,
+      onChange,
+      errors,
+    }: DiskSettingsFormProps): ReactElement {
+      return (
+        <label>
+          Pick a shelf
+          <input
+            value={String(values.shelf ?? '')}
+            onChange={(event) => onChange('shelf', event.target.value)}
+          />
+          <span>{errors.shelf}</span>
+        </label>
+      );
+    }
+    class ShelfProvider extends ServiceProvider<ClientApplication> {
+      public readonly name: string = '@example/plugin-shelf';
+      public override boot(): Promise<void> {
+        this.app.container.resolve(clientDriveDriversToken).register({
+          driver: 'shelf',
+          settingsForm: () => Promise.resolve({ default: ShelfForm }),
+        });
+        return Promise.resolve();
+      }
+    }
+    const shelf = defineClientPlugin({
+      packageName: '@example/plugin-shelf',
+      serviceProviders: [ShelfProvider],
+    });
+    const api = settingsServer(configurable);
+    await renderWithApp(<FileStoragePage />, {
+      plugins: [file(), shelf()],
+      namespace: NAMESPACE,
+      fetch: api.fetch,
+    });
+    await addDisk('Shelf');
+    type(/^Name/, 'cellar');
+    await screen.findByLabelText(/Pick a shelf/);
+    expect(screen.queryByLabelText(/^Shelf name/)).toBeNull();
+    press('Add');
+    expect(await screen.findByText('Enter a value.')).toBeTruthy();
+    type(/Pick a shelf/, 'low');
+    press('Add');
+    await waitFor(() => expect(api.requests).toHaveLength(1));
+    expect(api.requests[0]?.body).toMatchObject({
+      name: 'cellar',
+      values: { shelf: 'low' },
+    });
+  });
+
+  it.each([
+    [
+      'Set as default',
+      { method: 'PUT', path: '/storage/default' },
+      { disk: 'attic', revision: 'r1' },
+    ],
+    [
+      'Restore deployment settings',
+      { method: 'PATCH', path: '/disks/attic' },
+      { restore: true, revision: 'r1' },
+    ],
+    ['Delete', { method: 'DELETE', path: '/disks/attic?revision=r1' }, null],
+  ])('asks before "%s" and reloads', async (action, request, body) => {
+    const api = settingsServer(() => configurable({ restorable: true }));
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', action);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(api.requests).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: action }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(api.requests).toEqual([{ ...request, body }]);
+    await waitFor(() => expect(api.reads).toHaveBeenCalledTimes(2));
+  });
+
+  it('says in the confirmation why a deletion was refused', async () => {
+    const api = settingsServer(configurable, () =>
+      refused('DISK_NOT_DELETABLE', {
+        metadata: { refusal: 'referenced', references: ['knowledge.disk'] },
+      }),
+    );
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Delete');
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The disk was not deleted. Used by the settings knowledge.disk. Change them first.',
+    );
+  });
+
+  it('disables what a disk does not allow, with the reason', async () => {
+    const api = settingsServer(() =>
+      configurable({ deletable: false, deleteRefusal: 'hasFiles' }),
+    );
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for attic' }));
+    const remove = await screen.findByRole('menuitem', { name: /^Delete/ });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(remove).toHaveTextContent('Files are still stored on this disk.');
+    // Nothing overrides the deployment here, so there is nothing to restore.
+    expect(
+      screen.queryByRole('menuitem', { name: /deployment settings/ }),
+    ).toBeNull();
+  });
+
+  it('explains a read-only configuration instead of offering to add a disk', async () => {
+    const api = settingsServer(() =>
+      configurable({}, { writable: false, readonlyReason: 'storeDisabled' }),
+    );
+    await renderPage('/', api.fetch);
+    const add = await screen.findByRole('button', { name: 'Add storage' });
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).toHaveAccessibleDescription(/turned off for this application/);
+    fireEvent.click(add);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps "How to change" for disks that cannot be edited here', async () => {
+    const api = settingsServer(configurable);
+    await renderPage('/?disk=attic', api.fetch);
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'How to change' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'archive' }));
+    expect(
+      await screen.findByRole('button', { name: 'How to change' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('counts the files a disk still holds for features that moved to another one', async () => {
+    const view = storageView();
+    const api = settingsServer(() => ({
+      ...view,
+      usages: [
+        {
+          id: 'reports',
+          title: 'Reports',
+          plugin: null,
+          collection: 'reports',
+          connection: null,
+          disk: 'local',
+          diskSource: 'default',
+          configPath: null,
+          followsDefault: true,
+          download: 'authenticated',
+          stats: {
+            files: 1,
+            bytes: 1024,
+            disks: [
+              { disk: 'local', files: 1, bytes: 1024 },
+              { disk: 'archive', files: 3, bytes: 2048 },
+            ],
+          },
+        },
+      ],
+    }));
+    await renderPage('/', api.fetch);
+    const row = (await screen.findByRole('link', { name: 'archive' })).closest(
+      'tr',
+    )!;
+    expect(within(row).getByText('3 files · 2 kB')).toBeTruthy();
+    expect(within(row).getByText('0 features')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Features/ }));
+    expect(await screen.findByText(/^On archive: 3 files/)).toBeTruthy();
   });
 });
 

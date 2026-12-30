@@ -1,7 +1,14 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { CheckResult, FileStorageView } from '../../../shared/storage.js';
+import type {
+  CheckResult,
+  CreateDiskValues,
+  DiskChange,
+  DiskChanges,
+  DiskFieldDescription,
+  FileStorageView,
+} from '../../../shared/storage.js';
 
 export type { CheckResult, FileStorageView };
 export type StorageDisk = FileStorageView['disks'][number];
@@ -85,6 +92,55 @@ export function useFileStorage(): FileStorageState {
     [api],
   );
   return { data, error, loading, reload, check };
+}
+
+/** The requests that change disks. Each change carries the revision it was made from. */
+export interface DiskSettingsApi {
+  readonly create: (
+    disk: CreateDiskValues,
+    revision: string,
+  ) => Promise<DiskChange>;
+  readonly update: (
+    disk: string,
+    changes: DiskChanges,
+    revision: string,
+  ) => Promise<DiskChange>;
+  readonly remove: (disk: string, revision: string) => Promise<void>;
+  readonly setDefault: (disk: string, revision: string) => Promise<DiskChange>;
+  /** Tries settings without saving them. */
+  readonly test: (
+    settings: CreateDiskValues | (DiskChanges & { readonly disk: string }),
+  ) => Promise<CheckResult>;
+}
+
+export function useDiskSettingsApi(): DiskSettingsApi {
+  const api = useApiClient();
+  return useMemo(() => {
+    const send = async <T>(
+      method: 'POST' | 'PATCH' | 'PUT',
+      path: string,
+      json: object,
+    ): Promise<T> =>
+      (await api.request<{ data: T }>({ method, path, json })).data;
+    const diskPath = (disk: string) =>
+      `/file/disks/${encodeURIComponent(disk)}`;
+    return {
+      create: (disk, revision) =>
+        send('POST', '/file/disks', { ...disk, revision }),
+      update: (disk, changes, revision) =>
+        send('PATCH', diskPath(disk), { ...changes, revision }),
+      remove: async (disk, revision) => {
+        await api.request({
+          method: 'DELETE',
+          path: diskPath(disk),
+          query: { revision },
+        });
+      },
+      setDefault: (disk, revision) =>
+        send('PUT', '/file/storage/default', { disk, revision }),
+      test: (settings) => send('POST', '/file/disks/check', settings),
+    };
+  }, [api]);
 }
 
 /** Puts each check answered during a read in place of the read's own latest check, unless the read's is newer. */
@@ -214,6 +270,7 @@ export function formatAgo(
 export function configSnippet(
   disk: StorageDisk,
   t: (key: string) => string,
+  fields: readonly DiskFieldDescription[] = [],
 ): string {
   const comment = (key: string) => `# ${t(`storage.snippet.${key}`)}`;
   const lines = [
@@ -246,6 +303,13 @@ export function configSnippet(
       '      visibility: private',
     );
   if (disk.driver === 'custom') lines.push(`      ${comment('custom')}`);
+  if (!['fs', 's3', 'oss', 'custom'].includes(disk.driver))
+    lines.push(
+      `      driver: ${disk.driver}`,
+      '      visibility: private',
+      // The plugin's own settings, nested as the file nests them.
+      ...snippetFields(fields),
+    );
   lines.push(`      maxFileSizeMb: 20 ${comment('maxFileSize')}`);
   if (disk.driver === 's3')
     lines.push(
@@ -260,4 +324,23 @@ export function configSnippet(
       '        accessKeySecret: replace-with-the-access-key-secret',
     );
   return lines.join('\n');
+}
+
+/** The settings most disks of a plugin's driver need, with a placeholder for each value. */
+function snippetFields(fields: readonly DiskFieldDescription[]): string[] {
+  const lines: string[] = [];
+  let parents: readonly string[] = [];
+  for (const { path, advanced, when, label } of fields) {
+    if (advanced || when || path === 'visibility') continue;
+    const keys = path.split('.');
+    const name = keys.pop()!;
+    for (const [depth, key] of keys.entries())
+      if (parents[depth] !== key)
+        lines.push(`${' '.repeat(6 + depth * 2)}${key}:`);
+    parents = keys;
+    lines.push(
+      `${' '.repeat(6 + keys.length * 2)}${name}: replace-with-your-value # ${label}`,
+    );
+  }
+  return lines;
 }

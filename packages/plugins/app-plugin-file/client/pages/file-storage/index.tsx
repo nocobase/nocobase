@@ -1,9 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useFileStorage,
+  useDiskActions,
   useFileStorageChecks,
   useFileStorageNavigation,
   useStorageUsageTranslations,
+  FileStorageAddDiskButton,
   FileStorageCheckAllButton,
   FileStorageStatus,
   FileStorageOverview,
@@ -67,6 +69,12 @@ function FileStorageList({
   readonly locale: string;
 }): ReactElement {
   const checks = useFileStorageChecks(storage.check, t);
+  const diskActions = useDiskActions({
+    view: storage.data,
+    reload: storage.reload,
+    t,
+    locale,
+  });
   return (
     <PageContainer>
       <PageHeader
@@ -76,11 +84,18 @@ function FileStorageList({
           storage.data ? (
             <>
               {tab === 'disks' ? (
-                <FileStorageCheckAllButton
-                  view={storage.data}
-                  checks={checks}
-                  t={t}
-                />
+                <>
+                  <FileStorageCheckAllButton
+                    view={storage.data}
+                    checks={checks}
+                    t={t}
+                  />
+                  <FileStorageAddDiskButton
+                    view={storage.data}
+                    actions={diskActions}
+                    t={t}
+                  />
+                </>
               ) : null}
               <FileStorageRefreshButton
                 onReload={storage.reload}
@@ -99,11 +114,13 @@ function FileStorageList({
           t={t}
           locale={locale}
           checks={checks}
+          diskActions={diskActions}
           reloadError={storage.error}
         />
       ) : (
         <FileStorageStatus storage={storage} t={t} />
       )}
+      {diskActions.dialogs}
     </PageContainer>
   );
 }

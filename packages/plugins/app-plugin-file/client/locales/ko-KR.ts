@@ -17,15 +17,12 @@ const koKR: LocaleResource<typeof enUS> = {
     longWait: '평소보다 오래 걸리고 있습니다. 조금 더 기다려 주세요.',
     working: '처리 중…',
   },
-  status: {
-    loading: '불러오는 중',
-    refreshing: '새로 고치는 중',
-  },
+  status: { loading: '불러오는 중', refreshing: '새로 고치는 중' },
   storage: {
     title: '파일 스토리지',
     navDescription:
       '업로드한 파일의 저장 위치와 파일을 저장하는 기능을 확인합니다.',
-    description: '스토리지 설정과 디스크별 사용 기능을 확인합니다.',
+    description: '파일의 저장 위치를 관리하고 디스크별 사용 기능을 확인합니다.',
     checkAction: '스토리지 점검',
     refresh: '새로 고침',
     refreshErrors: {
@@ -61,12 +58,7 @@ const koKR: LocaleResource<typeof enUS> = {
     default: '기본값',
     usageCount_one: '기능 {{count}}개',
     usageCount_other: '기능 {{count}}개',
-    drivers: {
-      fs: '로컬 디스크',
-      s3: 'S3 호환 스토리지',
-      oss: 'Alibaba Cloud OSS',
-      custom: '사용자 정의 드라이버',
-    },
+    drivers: { custom: '사용자 정의 드라이버' },
     location: {
       inApp: '{{path}}(애플리케이션 디렉터리 내)',
       outsideApp: '애플리케이션 디렉터리 외부',
@@ -74,6 +66,7 @@ const koKR: LocaleResource<typeof enUS> = {
       endpoint: '엔드포인트 {{host}}',
       domain: '도메인 {{host}}',
       unknown: '코드에서 설정',
+      notDescribed: '플러그인에서 제공한 설명 없음',
     },
     visibility: {
       private: '비공개',
@@ -103,8 +96,15 @@ const koKR: LocaleResource<typeof enUS> = {
       CREDENTIALS_INVALID: '자격 증명이 잘못되었거나 두 가지 방식이 섞여 있음',
       SETTINGS_INVALID: 'timeout 또는 domain 값이 잘못됨',
       NOT_LOADED: '애플리케이션에서 불러오지 못함',
+      DRIVER_NOT_REGISTERED:
+        '이 스토리지 유형을 제공하는 플러그인이 설치되지 않았거나 사용 설정되지 않음',
     },
-    sources: { code: '코드', config: '설정 파일', default: '기본값' },
+    sources: {
+      code: '코드',
+      config: '설정 파일',
+      default: '기본값',
+      store: '설정 페이지',
+    },
     settings: {
       driver: '유형',
       location: '위치',
@@ -149,11 +149,7 @@ const koKR: LocaleResource<typeof enUS> = {
         '모든 디스크를 점검했습니다. 정상 {{ok}}개, 실패 또는 미실행 {{failed}}개.',
       leftBehind:
         '“{{key}}” 임시 파일이 디스크에 남아 있습니다. 직접 삭제해 주세요.',
-      stepStatus: {
-        passed: '통과',
-        failed: '실패',
-        skipped: '건너뜀',
-      },
+      stepStatus: { passed: '통과', failed: '실패', skipped: '건너뜀' },
       running: '점검 중…',
       failed: '점검을 실행하지 못했습니다.',
       never: '이 인스턴스가 시작된 이후 점검한 적이 없는 디스크입니다.',
@@ -164,6 +160,7 @@ const koKR: LocaleResource<typeof enUS> = {
         read: '다시 읽어 내용 비교',
         url: '다운로드 링크 만들기',
         delete: '임시 파일 삭제',
+        existing: '기존 파일 읽기',
       },
       details: {
         bytes: '{{bytes}}바이트가 일치합니다',
@@ -172,6 +169,7 @@ const koKR: LocaleResource<typeof enUS> = {
         SIGNED: '서명된 URL을 만들었습니다',
         deleted: '삭제했습니다',
         skipped: '건너뜀',
+        existing: '기존 파일을 읽을 수 있습니다',
       },
       reasons: {
         CONFIG_INCOMPLETE: '설정이 완료되지 않았습니다: {{detail}}',
@@ -182,14 +180,14 @@ const koKR: LocaleResource<typeof enUS> = {
         URL_FAILED: '링크를 만들지 못했습니다',
         DELETE_FAILED: '파일을 삭제하지 못했습니다',
         unknown: '실패',
+        EXISTING_FILE_UNREADABLE: '이 설정으로는 기존 파일을 읽지 못했습니다',
+        EXISTING_FILES_UNKNOWN:
+          '이 디스크의 기존 파일 목록을 가져오지 못했습니다',
       },
     },
     usedBy: '이 디스크를 사용하는 기능',
     noUsagesOnDisk: '이 디스크에 파일을 저장하는 기능이 없습니다',
-    download: {
-      authenticated: '로그인 및 권한 필요',
-      public: '공개 링크',
-    },
+    download: { authenticated: '로그인 및 권한 필요', public: '공개 링크' },
     diskDefault: '기본값({{disk}})',
     diskConfig: '{{path}} → {{disk}}',
     diskConfigDefault: '{{path}} → 기본값({{disk}})',
@@ -219,6 +217,128 @@ const koKR: LocaleResource<typeof enUS> = {
       title: '설정된 디스크가 없습니다',
       description:
         '`config.yml` 파일의 `drive.disks`에 디스크를 추가한 후 다시 배포하세요.',
+    },
+    filesOnDisk: '{{disk}}: {{files}}',
+    actions: {
+      add: '스토리지 추가',
+      edit: '편집',
+      default: '기본값으로 설정',
+      restore: '배포 설정 복원',
+      delete: '삭제',
+    },
+    readonly: {
+      storeDisabled:
+        '이 애플리케이션은 실행 중 설정 저장이 꺼져 있어 여기에서 스토리지를 변경할 수 없습니다. `config.yml`을 변경한 후 다시 배포하세요.',
+      locked:
+        '배포에서 이 설정을 잠갔기 때문에 여기에서 스토리지를 변경할 수 없습니다.',
+      notWritable:
+        '배포에서 이 설정의 저장을 허용하지 않기 때문에 여기에서 스토리지를 변경할 수 없습니다.',
+    },
+    reasons: {
+      builtin: '애플리케이션에 내장된 디스크입니다.',
+      code: '애플리케이션 코드에서 정의한 디스크입니다.',
+      incomplete: '먼저 배포에서 설정을 완료하세요.',
+      driver:
+        '이 스토리지 유형을 제공하는 플러그인이 설치되지 않았거나 사용 설정되지 않았습니다.',
+      locked: '배포에서 이 설정을 잠갔습니다.',
+      storeDisabled: '실행 중 설정 저장이 꺼져 있습니다.',
+      notWritable: '이 설정은 여기에서 저장할 수 없습니다.',
+      deployment: '배포에서 정의한 디스크입니다. 배포에서 제거하세요.',
+      readonly: '이 디스크는 여기에서 변경할 수 없습니다.',
+      default: '기본 디스크입니다. 먼저 다른 기본 디스크를 선택하세요.',
+      referenced:
+        '{{settings}} 설정에서 사용 중입니다. 먼저 해당 설정을 변경하세요.',
+      written: '새 파일을 이 디스크에 저장하는 기능이 있습니다.',
+      hasFiles: '이 디스크에 아직 파일이 있습니다.',
+      unknown: '이 디스크의 파일 수를 확인하지 못했습니다.',
+      notPrivate: '비공개 디스크만 기본값으로 설정할 수 있습니다.',
+      notConfigured: '먼저 설정을 완료하세요.',
+    },
+    failures: {
+      network: '서버에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+      conflict:
+        '다른 사용자가 설정을 변경했습니다. 최신 설정을 불러왔으니 확인한 후 다시 시도하세요.',
+      check: '저장하지 않았습니다. 스토리지가 점검을 통과하지 못했습니다.',
+      overlap:
+        '이 디렉터리는 “{{disk}}” 디스크의 디렉터리와 겹칩니다. 다른 이름을 선택하세요.',
+      notDeletable: '디스크를 삭제하지 않았습니다. {{reason}}',
+      notFound: '이 디스크는 더 이상 존재하지 않습니다.',
+      notPrivate: '비공개 디스크만 기본값으로 설정할 수 있습니다.',
+      readonly: '이 디스크는 여기에서 변경할 수 없습니다.',
+      busy: '다른 변경 사항을 저장하고 있습니다. 잠시 후 다시 시도하세요.',
+      unsealed:
+        '이 애플리케이션에 암호화 키가 없어 자격 증명을 저장할 수 없습니다. 서버 관리자에게 설정을 요청하세요.',
+      forbidden: '파일 스토리지를 변경할 권한이 없습니다.',
+      unauthenticated: '세션이 만료되었습니다. 다시 로그인하세요.',
+      failed: '문제가 발생했습니다. 저장된 내용이 없습니다.',
+    },
+    form: {
+      addTitle: '스토리지 추가',
+      editTitle: '스토리지 편집',
+      addDescription: '저장하기 전에 이 설정으로 스토리지를 실제로 점검합니다.',
+      type: '스토리지 유형',
+      name: '이름',
+      namePlaceholder: '이름',
+      nameHelp:
+        '영문자로 시작하고 영문자, 숫자, 하이픈, 밑줄을 사용할 수 있습니다. 나중에 변경할 수 없습니다.',
+      advanced: '고급 설정',
+      choose: '선택하세요',
+      fixed: '디스크를 만든 후에는 변경할 수 없습니다.',
+      setByDeployment: '배포에서 설정한 값입니다.',
+      secretSet: '설정됨. 비워 두면 그대로 유지됩니다.',
+      secretRemoved: '저장하면 제거됩니다',
+      removeSecret: '제거',
+      removeSecretOf: '{{field}} 제거',
+      keepSecret: '유지',
+      keepSecretOf: '{{field}} 유지',
+      test: '연결 테스트',
+      testing: '테스트하는 중…',
+      testOk: '정상적으로 연결됩니다.',
+      testFailed: '연결 테스트에 실패했습니다.',
+      close: '닫기',
+      cancel: '취소',
+      add: '추가',
+      save: '저장',
+      saving: '점검하고 저장하는 중…',
+      discardTitle: '저장하지 않은 변경 사항을 취소할까요?',
+      discardDescription:
+        '변경 사항이 아직 저장되지 않았으며 취소하면 사라집니다.',
+      discard: '변경 사항 취소',
+      keepEditing: '계속 편집',
+      errors: {
+        required: '값을 입력하세요.',
+        name: '영문자로 시작하고 영문자, 숫자, 하이픈, 밑줄만 사용하여 100자 이내로 입력하세요.',
+        nameTaken: '같은 이름의 디스크가 이미 있습니다.',
+        number: '숫자를 입력하세요.',
+        min: '{{min}} 이상의 값을 입력하세요.',
+        max: '{{max}} 이하의 값을 입력하세요.',
+      },
+    },
+    confirm: {
+      default: {
+        title: '“{{disk}}” 디스크를 기본값으로 설정할까요?',
+        description:
+          '기본 디스크를 사용하는 새 업로드는 “{{current}}” 대신 “{{disk}}”에 저장됩니다. 기존 파일은 이동하지 않습니다. 설정하기 전에 디스크를 점검합니다.',
+      },
+      restore: {
+        title: '“{{disk}}” 디스크의 배포 설정을 복원할까요?',
+        description:
+          '이 페이지에서 저장한 변경 사항을 버리고 배포 설정을 다시 사용합니다. 복원하기 전에 디스크를 점검합니다.',
+      },
+      delete: {
+        title: '“{{disk}}” 디스크를 삭제할까요?',
+        description:
+          '설정만 삭제합니다. 스토리지에 있는 내용은 그대로 유지됩니다.',
+      },
+    },
+    saved: {
+      added: '“{{disk}}” 스토리지를 추가했습니다',
+      updated: '“{{disk}}” 스토리지를 업데이트했습니다',
+      default: '“{{disk}}” 디스크를 기본값으로 설정했습니다',
+      restore: '“{{disk}}” 디스크의 배포 설정을 복원했습니다',
+      delete: '“{{disk}}” 스토리지를 삭제했습니다',
+      later: '애플리케이션을 다시 시작하면 적용됩니다.',
+      shadowed: '배포에서 다른 값을 설정하여 해당 값이 계속 적용됩니다.',
     },
   },
   'files.ooxmlLoadFailed':

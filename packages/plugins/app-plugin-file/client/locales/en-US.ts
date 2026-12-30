@@ -13,15 +13,13 @@ export default {
     longWait: 'This is taking longer than usual. You can keep waiting.',
     working: 'Working…',
   },
-  status: {
-    loading: 'Loading',
-    refreshing: 'Refreshing',
-  },
+  status: { loading: 'Loading', refreshing: 'Refreshing' },
   storage: {
     title: 'File storage',
     navDescription:
       'Where uploaded files are stored, and which features store them',
-    description: 'View storage settings and the features that use each disk.',
+    description:
+      'Manage where files are stored, and see the features that use each disk.',
     checkAction: 'Check storage',
     refresh: 'Refresh',
     refreshErrors: {
@@ -57,12 +55,7 @@ export default {
     default: 'Default',
     usageCount_one: '{{count}} feature',
     usageCount_other: '{{count}} features',
-    drivers: {
-      fs: 'Local disk',
-      s3: 'S3-compatible storage',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'Custom driver',
-    },
+    drivers: { custom: 'Custom driver' },
     location: {
       inApp: '{{path}} (in the application directory)',
       outsideApp: 'Outside the application directory',
@@ -70,6 +63,7 @@ export default {
       endpoint: 'endpoint {{host}}',
       domain: 'domain {{host}}',
       unknown: 'Set in code',
+      notDescribed: 'Not described by its plugin',
     },
     visibility: {
       private: 'Private',
@@ -99,11 +93,14 @@ export default {
       CREDENTIALS_INVALID: 'credentials mix two sources or are invalid',
       SETTINGS_INVALID: 'timeout or domain is invalid',
       NOT_LOADED: 'not loaded by the application',
+      DRIVER_NOT_REGISTERED:
+        'the plugin providing this storage type is not installed or enabled',
     },
     sources: {
       code: 'Code',
       config: 'Configuration',
       default: 'Default value',
+      store: 'Settings page',
     },
     settings: {
       driver: 'Type',
@@ -149,11 +146,7 @@ export default {
         'All disks checked. OK: {{ok}}. Failed or not run: {{failed}}.',
       leftBehind:
         'The temporary file {{key}} is still on the disk. Remove it by hand.',
-      stepStatus: {
-        passed: 'Passed',
-        failed: 'Failed',
-        skipped: 'Skipped',
-      },
+      stepStatus: { passed: 'Passed', failed: 'Failed', skipped: 'Skipped' },
       running: 'Checking…',
       failed: 'The check could not be run.',
       never:
@@ -165,6 +158,7 @@ export default {
         read: 'Read it back and compare',
         url: 'Create a download link',
         delete: 'Delete the temporary file',
+        existing: 'Read an existing file',
       },
       details: {
         bytes: '{{bytes}} bytes match',
@@ -173,6 +167,7 @@ export default {
         SIGNED: 'Signed URL created',
         deleted: 'Deleted',
         skipped: 'Skipped',
+        existing: 'Existing files can be read',
       },
       reasons: {
         CONFIG_INCOMPLETE: 'Configuration incomplete: {{detail}}',
@@ -183,6 +178,10 @@ export default {
         URL_FAILED: 'No link could be created',
         DELETE_FAILED: 'Deleting failed',
         unknown: 'Failed',
+        EXISTING_FILE_UNREADABLE:
+          'An existing file could not be read with these settings',
+        EXISTING_FILES_UNKNOWN:
+          'The files already on this disk could not be listed',
       },
     },
     usedBy: 'Features using this disk',
@@ -219,6 +218,128 @@ export default {
     noDisks: {
       title: 'No disk is configured',
       description: 'Add one under `drive.disks` in `config.yml` and redeploy.',
+    },
+    filesOnDisk: 'On {{disk}}: {{files}}',
+    actions: {
+      add: 'Add storage',
+      edit: 'Edit',
+      default: 'Set as default',
+      restore: 'Restore deployment settings',
+      delete: 'Delete',
+    },
+    readonly: {
+      storeDisabled:
+        'Storage cannot be changed here, because saving settings at runtime is turned off for this application. Change `config.yml` and redeploy instead.',
+      locked:
+        'Storage cannot be changed here, because the deployment locks these settings.',
+      notWritable:
+        'Storage cannot be changed here, because the deployment does not allow these settings to be saved.',
+    },
+    reasons: {
+      builtin: 'This disk is built into the application.',
+      code: 'This disk is defined in the application’s code.',
+      incomplete: 'Complete its settings in the deployment first.',
+      driver:
+        'The plugin providing this storage type is not installed or enabled.',
+      locked: 'The deployment locks these settings.',
+      storeDisabled: 'Saving settings at runtime is turned off.',
+      notWritable: 'These settings cannot be saved here.',
+      deployment: 'The deployment defines this disk. Remove it there.',
+      readonly: 'This disk cannot be changed here.',
+      default: 'This is the default disk. Choose another default first.',
+      referenced: 'Used by the settings {{settings}}. Change them first.',
+      written: 'A feature stores its new files on this disk.',
+      hasFiles: 'Files are still stored on this disk.',
+      unknown: 'The files on this disk could not be counted.',
+      notPrivate: 'Only a private disk can be the default.',
+      notConfigured: 'Complete its settings first.',
+    },
+    failures: {
+      network:
+        'The server could not be reached. Check your connection and try again.',
+      conflict:
+        'Someone else changed the settings. The latest ones are loaded, so check them and try again.',
+      check: 'Not saved: the storage did not pass the check.',
+      overlap:
+        'This directory overlaps the one of disk {{disk}}. Choose another name.',
+      notDeletable: 'The disk was not deleted. {{reason}}',
+      notFound: 'This disk no longer exists.',
+      notPrivate: 'Only a private disk can be the default.',
+      readonly: 'This disk cannot be changed here.',
+      busy: 'Another change is being saved. Try again in a moment.',
+      unsealed:
+        'Credentials cannot be saved, because this application has no key to encrypt them. Ask the administrator of the server to set one.',
+      forbidden: 'You do not have permission to change file storage.',
+      unauthenticated: 'Your session has expired. Sign in again.',
+      failed: 'Something went wrong. Nothing was saved.',
+    },
+    form: {
+      addTitle: 'Add storage',
+      editTitle: 'Edit storage',
+      addDescription:
+        'The settings are checked against the storage before they are saved.',
+      type: 'Storage type',
+      name: 'Name',
+      namePlaceholder: 'name',
+      nameHelp:
+        'Letters, digits, hyphens and underscores, starting with a letter. It cannot change later.',
+      advanced: 'Advanced settings',
+      choose: 'Choose',
+      fixed: 'This cannot change once the disk exists.',
+      setByDeployment: 'The deployment sets this value.',
+      secretSet: 'Set. Leave empty to keep it.',
+      secretRemoved: 'Removed when you save',
+      removeSecret: 'Remove',
+      removeSecretOf: 'Remove {{field}}',
+      keepSecret: 'Keep',
+      keepSecretOf: 'Keep {{field}}',
+      test: 'Test connection',
+      testing: 'Testing…',
+      testOk: 'The connection works.',
+      testFailed: 'The connection test failed.',
+      close: 'Close',
+      cancel: 'Cancel',
+      add: 'Add',
+      save: 'Save',
+      saving: 'Checking and saving…',
+      discardTitle: 'Discard unsaved changes?',
+      discardDescription: 'Your changes have not been saved and will be lost.',
+      discard: 'Discard changes',
+      keepEditing: 'Keep editing',
+      errors: {
+        required: 'Enter a value.',
+        name: 'Start with a letter, and use only letters, digits, hyphens and underscores, up to 100 characters.',
+        nameTaken: 'A disk with this name already exists.',
+        number: 'Enter a number.',
+        min: 'Enter {{min}} or more.',
+        max: 'Enter {{max}} or less.',
+      },
+    },
+    confirm: {
+      default: {
+        title: 'Set {{disk}} as the default?',
+        description:
+          'New uploads that follow the default go to {{disk}} instead of {{current}}. Existing files are not moved. The disk is checked first.',
+      },
+      restore: {
+        title: 'Restore the deployment settings of {{disk}}?',
+        description:
+          'The changes saved on this page are dropped, and the settings of the deployment apply again. The disk is checked first.',
+      },
+      delete: {
+        title: 'Delete {{disk}}?',
+        description:
+          'Only the settings are deleted. Anything in the storage itself is kept.',
+      },
+    },
+    saved: {
+      added: 'Storage {{disk}} added',
+      updated: 'Storage {{disk}} updated',
+      default: '{{disk}} is now the default disk',
+      restore: 'Deployment settings of {{disk}} restored',
+      delete: 'Storage {{disk}} deleted',
+      later: 'It takes effect after the application restarts.',
+      shadowed: 'The deployment sets another value, which still applies.',
     },
   },
   'files.ooxmlLoadFailed': 'Unable to render this Office Open XML file.',
