@@ -198,8 +198,11 @@ function CommunityVersionViewer({
   const [search] = useSearchParams();
   const location = useLocation();
   const [copying, setCopying] = useState(false);
-  // A change of people is unfinished or could not be saved; every way of leaving it asks first.
+  // A change of people is unfinished or could not be saved.
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(0);
+  // Every way of leaving asks first; a save on its way may still fail, and only its step can try it again.
+  const unsaved = dirty || saving > 0;
   const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
 
@@ -235,7 +238,7 @@ function CommunityVersionViewer({
   const editedPath = location.pathname;
   const editedStep = search.get('node');
   const guard = useLeaveGuard(
-    dirty,
+    unsaved,
     // The other view of the flow keeps the same step beside it; the events have no step beside them.
     useCallback(
       (destination: { pathname?: string; search?: string }) => {
@@ -253,21 +256,26 @@ function CommunityVersionViewer({
   const editable = Boolean(
     version && access.configure && !version.frozen && (!live || access.publish),
   );
-  const [saving, setSaving] = useState(0);
   const lastSave = useRef<Promise<void>>(Promise.resolve());
   const save = useCallback(
     (patch: EnvPatch): Promise<void> => {
       const send = async (): Promise<void> => {
         if (targetNo === undefined) return;
         try {
+          const queryKey = ['approvalFlows', 'version', flowKey, targetNo];
           const revision =
-            queryClient.getQueryData<ApprovalVersionDetail>([
-              'approvalFlows',
-              'version',
-              flowKey,
-              targetNo,
-            ])?.revision ?? 0;
-          await api.patchEnv(flowKey, { revision, ...patch }, targetNo);
+            queryClient.getQueryData<ApprovalVersionDetail>(queryKey)
+              ?.revision ?? 0;
+          const saved = await api.patchEnv(
+            flowKey,
+            { revision, ...patch },
+            targetNo,
+          );
+          // The next change needs it even when the page shows another version by then and does not read this one again.
+          queryClient.setQueryData<ApprovalVersionDetail>(
+            queryKey,
+            (current) => current && { ...current, revision: saved.revision },
+          );
         } finally {
           // A refusal may mean that someone else changed or used the version meanwhile.
           await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
@@ -393,12 +401,12 @@ function CommunityVersionViewer({
 
   /** Asks to finish a change of people before a version takes new requests; false while there are any. */
   const peopleFinished = (): boolean => {
-    if (dirty)
+    if (unsaved)
       toaster.show({
         type: 'warning',
         title: t('admin.environmentPeople.finishEditing'),
       });
-    return !dirty;
+    return !unsaved;
   };
 
   /** Copies the version and shows the copy where the person was. */
@@ -440,7 +448,7 @@ function CommunityVersionViewer({
     version,
     editable,
     save,
-    dirty,
+    dirty: unsaved,
     setDirty,
   };
   const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
@@ -487,11 +495,7 @@ function CommunityVersionViewer({
                 <Button
                   size='sm'
                   disabled={
-                    activating ||
-                    flowSwitch.busy ||
-                    dirty ||
-                    saving > 0 ||
-                    unresolved
+                    activating || flowSwitch.busy || unsaved || unresolved
                   }
                   title={
                     dirty
@@ -536,7 +540,10 @@ function CommunityVersionViewer({
                   aria-live='polite'
                   className='mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground'
                 >
-                  <SaveIcon aria-hidden className='size-3.5' />
+                  <SaveIcon
+                    aria-hidden
+                    className={saving ? 'size-3.5 animate-spin' : 'size-3.5'}
+                  />
                   {t(`admin.environmentPeople.${saveState}`)}
                 </span>
               ) : null}

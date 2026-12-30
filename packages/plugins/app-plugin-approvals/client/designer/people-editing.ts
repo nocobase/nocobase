@@ -11,9 +11,9 @@ export interface PeopleEditing {
   readonly editable: boolean;
   /** Saves a change; a failure is thrown after the latest version has been read. */
   readonly save: (patch: EnvPatch) => Promise<void>;
-  /** A change of people is unfinished or could not be saved. */
+  /** A change of people is unfinished, on its way or could not be saved. */
   readonly dirty: boolean;
-  /** Tells the page about such a change. */
+  /** Tells the page about a change that is unfinished or could not be saved. */
   readonly setDirty: (dirty: boolean) => void;
 }
 

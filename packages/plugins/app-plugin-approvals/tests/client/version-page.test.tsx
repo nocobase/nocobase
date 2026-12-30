@@ -217,6 +217,8 @@ interface Server {
   readonly versions?: readonly ApprovalVersionView[];
   /** How many of the next saves of people fail. */
   failingSaves?: number;
+  /** Saves of people wait for it, as on a slow network. */
+  slowSaves?: Promise<void>;
 }
 
 const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
@@ -317,7 +319,7 @@ function saveEnv(
   };
 }
 
-const answer = (server: Server) => (call: ApiCall) => {
+const answer = (server: Server) => async (call: ApiCall) => {
   server.calls.push(call);
   const { path } = call;
   if (path === 'authorization/permissions')
@@ -351,12 +353,17 @@ const answer = (server: Server) => (call: ApiCall) => {
       details[3] = copy;
       return { data: copy };
     }
+    await server.slowSaves;
     if (server.failingSaves) {
       server.failingSaves -= 1;
       return Response.json({ error: { status: 500 } }, { status: 500 });
     }
-    details[source.no] = saveEnv(source, call.json as EnvPatch);
-    return { data: {} };
+    // Read again: another save may have come first while this one waited.
+    const before = details[source.no]!;
+    const patch = call.json as EnvPatch & { revision: number };
+    if (patch.revision !== before.revision)
+      return Response.json({ error: { status: 409 } }, { status: 409 });
+    return { data: (details[source.no] = saveEnv(before, patch)) };
   }
   if (path === 'approvalFlows' && server.list)
     return { data: server.list, meta: {} };
@@ -2333,6 +2340,120 @@ describe('people of a version in this environment', () => {
     ).toBeVisible();
     expect(within(gm).queryByText('The change was not saved.')).toBeNull();
     expect(saved()).toHaveLength(3);
+  });
+
+  /** Changes the general manager's step of version 2 twice while the first save is still on its way. */
+  async function changeQuickly(
+    server: Partial<Server> = {},
+  ): Promise<
+    Awaited<ReturnType<typeof people>> & { gm: HTMLElement; finish: () => void }
+  > {
+    let finish = (): void => {};
+    const opened = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        1: detail(V1, { nodes: { lead: { users: [ALICE] } } }),
+        2: detail(V2, {
+          scopePeople: [CAROL],
+          nodes: { lead: { users: [BOB] } },
+        }),
+      },
+      slowSaves: new Promise((resolve) => {
+        finish = resolve;
+      }),
+      ...server,
+    });
+    const { user, saved } = opened;
+    const gm = await panel('General manager');
+    await user.click(
+      await within(gm).findByRole('button', { name: 'Add people' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    await user.click(
+      await within(gm).findByRole('button', { name: /^Remove 1\./ }),
+    );
+    expect(screen.getByText('Saving…')).toBeVisible();
+    return { ...opened, gm, finish };
+  }
+  const departmentOnly = [
+    { type: 'department', params: { departmentIds: ['sales'] } },
+  ];
+  const closesQuietly = () =>
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+  it('asks before leaving a version whose people are still being saved, and saves every change after leaving', async () => {
+    const { user, saved, page, finish } = await changeQuickly();
+    expect(closesQuietly()).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Switch version' }));
+    await user.click(await screen.findByRole('menuitem', { name: /V1/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Leave' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copy as new version' }),
+    ).toBeVisible();
+    finish();
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    await waitFor(() => expect(closesQuietly()).toBe(true));
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        nodes: { gm: { assignee: [named('13'), ...departmentOnly] } },
+      },
+      { revision: 3, nodes: { gm: { assignee: departmentOnly } } },
+    ]);
+    expect(page.toasts()).toEqual([]);
+  });
+
+  it('asks before another step replaces the one being saved, which keeps a failed change to try again', async () => {
+    const { user, gm, saved, finish } = await changeQuickly({
+      failingSaves: 2,
+    });
+    await user.click(flowViews().getByRole('tab', { name: 'Node list' }));
+    expect(
+      await screen.findByRole('button', { name: 'Replace people' }),
+    ).toBeDisabled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Team lead/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Stay' }));
+    finish();
+    expect(
+      await within(gm).findByText('The change was not saved.'),
+    ).toBeVisible();
+    await user.click(within(gm).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(gm).findByText('Modified in this environment'),
+    ).toBeVisible();
+    expect(saved().at(-1)).toEqual({
+      revision: 2,
+      nodes: { gm: { assignee: departmentOnly } },
+    });
+    // Everything is saved: another step opens without a question.
+    await waitFor(() => expect(closesQuietly()).toBe(true));
+    await user.click(screen.getByRole('button', { name: /Team lead/ }));
+    expect(await panel('Team lead')).toBeVisible();
+  });
+
+  it('asks to finish changing people before the version being saved is used', async () => {
+    const { user, page } = await changeQuickly({
+      flows: [...configurer, 'publish'],
+    });
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Actions of V2' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Use this version' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map(({ title }) => title)).toEqual([
+        'Finish your people changes first.',
+      ]),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('never saves a step without people', async () => {

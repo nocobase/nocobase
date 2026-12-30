@@ -67,6 +67,11 @@ function: Community approval people by environment
     "key": "approvals.people-finish-first",
     "title": "A publisher enables an approval while its people are still being changed",
     "expected": "Enable approval flow in the More menu and Use this version in the version history ask to finish the people changes first, and the approval stays as it was. After the selection is completed or removed, both work. Only looking at people never asks."
+  },
+  {
+    "key": "approvals.people-leave-while-saving",
+    "title": "A configurer leaves a step while a change of its people is still being saved",
+    "expected": "While the page says Saving…, choosing another step or version, opening another page or closing the tab asks first. Staying keeps the change on the step: it is saved, or says it was not saved and offers Retry and Discard. Several quick changes are all there when the version is reopened, also after leaving for another version."
   }
 ]
 ```
