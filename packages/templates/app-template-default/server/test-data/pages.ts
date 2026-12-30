@@ -164,8 +164,11 @@ export function pageData(data: Fixtures, mode: 'quality' | 'perf') {
     },
     { id: modelService },
   );
-  for (let n = 1; n <= (perf ? 20 : 1); n++) {
-    keys(data, n, mode);
+  for (let n = 1; n <= (perf ? 20 : 1); n++) keys(data, n, mode);
+  // Settings lists service agents and omits system agents. Keep all original system IDs.
+  const serviceNumber = perf ? 21 : 1;
+  for (let n = 1; n <= serviceNumber; n++) {
+    const service = n === serviceNumber;
     const id = mode + '-agent-' + n;
     data.add(
       'ag_agents',
@@ -173,13 +176,15 @@ export function pageData(data: Fixtures, mode: 'quality' | 'perf') {
         id,
         name: 'Agent ' + n,
         type: 'online',
-        source: 'system',
+        source: service ? 'service' : 'system',
+        model: service ? model : null,
         owner_user_id: data.admin,
         model_entries: JSON.stringify([{ modelService, model }]),
         ...dates,
       },
       { id, modelService, ownerUserId: data.admin },
     );
+    if (service) data.values.chatAgentId = id;
     if (n === 1) data.values.agentId = id;
   }
   for (let n = 1; n <= (perf ? 30 : 1); n++) skill(data, n, mode);

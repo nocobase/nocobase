@@ -2225,6 +2225,7 @@ describe('isolated application test data', () => {
     const routes = [
       'agents/conversations/' + v.conversationId + '/messages',
       'agents/services',
+      'settings/agents',
       'apiKeys/' + v.keyId,
       'systemApiKeys/' + v.identityId,
       'settings/agents/' + v.agentId,
@@ -2283,6 +2284,7 @@ describe('isolated application test data', () => {
         headers: { cookie },
       });
       if (
+        route === 'settings/agents' ||
         route.endsWith('/messages') ||
         route.startsWith('approvalFlows/tasks?') ||
         route.startsWith('mail/messages?')
@@ -2350,7 +2352,7 @@ describe('isolated application test data', () => {
       authorization_permission_set_assignments: 10020,
       authorization_sharing_rules: 20,
       authorization_restriction_rules: 20,
-      ag_agents: 20,
+      ag_agents: 21,
       ag_conversations: 50,
       ag_skill_versions: 30,
       apikey: 40,
