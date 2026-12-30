@@ -42,6 +42,7 @@ const notificationsJaJP: LocaleResource<typeof notificationsEnUS> = {
       rollback: '承認フローをロールバック',
       deleteFlow: '承認フローを削除',
       settings: '承認フローの設定を変更',
+      copyVersion: '承認フローのバージョンをコピー',
       versionEnv: '承認フローのバージョンの担当者を設定',
       importPackages: '承認パッケージをインポート',
       retryExternalSync: '承認の外部同期を再試行',

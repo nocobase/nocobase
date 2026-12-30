@@ -1073,9 +1073,7 @@ describe('check.semantic', () => {
     const env = baseFiles()['env.json'] as object;
     expect(list(check(scoped))).toMatchInlineSnapshot(`
       [
-        "ENV_UNUSED 24 /start/users start users",
-        "ENV_MISSING 23 start scope",
-        "ENV_MISSING 23 mgr scope",
+        "ENV_MISSING 23 /nodes mgr users",
       ]
     `);
     expect(
@@ -1095,6 +1093,78 @@ describe('check.semantic', () => {
         "ENV_UNUSED 24 /start/users start users",
       ]
     `);
+  });
+
+  it('22, 24: the people that replace the defaults follow the rules of their position', () => {
+    const list = (problems: ReturnType<typeof check>) =>
+      problems.map(({ level, code, path }) => `${level} ${code} ${path}`);
+    const role = { type: 'role', params: { roles: ['gm'] } };
+    const envWith = (start: object, nodes: object) => ({
+      'env.json': {
+        start: { users: ['lin.xiao'], ...start },
+        nodes: {
+          fin: { users: ['li.min'] },
+          cc: { users: ['lin.xiao'] },
+          ...nodes,
+        },
+      },
+    });
+    expect(
+      list(
+        check(
+          envWith(
+            { initiators: [role] },
+            {
+              mgr: { assignee: [role] },
+              office: { assignee: [role, { type: 'applicant' }] },
+              cc: { to: [role, { type: 'applicant' }] },
+            },
+          ),
+        ),
+      ),
+    ).toEqual(['warning ENV_UNUSED /start/users']);
+    expect(
+      list(
+        check(
+          envWith(
+            { initiators: [{ type: 'applicant' }] },
+            {
+              mgr: { assignee: [{ type: 'env' }, { type: 'envScope' }] },
+              fin: { assignee: [{ type: 'nobody.knows' }], to: [role] },
+              cc: { to: [{ type: 'role', params: { roles: [] } }] },
+            },
+          ),
+        ),
+      ).filter((problem) => problem.startsWith('error')),
+    ).toEqual([
+      'error ENV_FIELD_UNDECLARED /nodes/fin/to',
+      'error ENV_SCHEMA /start/initiators/0/type',
+      'error ENV_SCHEMA /nodes/mgr/assignee/0/type',
+      'error ENV_SCHEMA /nodes/mgr/assignee/1/type',
+      'error ENV_SCHEMA /nodes/fin/assignee/0/type',
+      'error ENV_SCHEMA /nodes/cc/to/0/params/roles',
+    ]);
+    // An environment only narrows who can start: it cannot open the approval to everyone.
+    expect(list(check(envWith({ allUsers: true }, {})))).toContainEqual(
+      expect.stringContaining('error ENV_SCHEMA /start'),
+    );
+  });
+
+  it('warns about people flow.json names by id, which other environments do not have', () => {
+    const named = { type: 'users', params: { userIds: ['1'] } };
+    const problems = check({
+      'flow.json': changedFlow((f) => {
+        f.start.initiators.push(named);
+        f.nodes[0].assignee = named;
+        f.nodes.at(-1).to.push(named);
+      }),
+    }).filter((problem) => problem.code === 'PEOPLE_NOT_PORTABLE');
+    expect(problems.map(({ level, params }) => [level, params?.node])).toEqual([
+      ['warning', 'start'],
+      ['warning', 'mgr'],
+      ['warning', 'cc'],
+    ]);
+    expect(problems[0]?.message).toContain('{"type":"env"}');
   });
 
   it('checks the stored values instead of the file, without asking for what they lack', () => {

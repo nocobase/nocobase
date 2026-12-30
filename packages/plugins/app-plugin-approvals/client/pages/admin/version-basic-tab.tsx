@@ -1,14 +1,11 @@
-import { useFlowDescribers } from '#hooks/use-flow-describers';
 /**
  * The basic tab of the community version page (ui.md 5.8–5.9): the same sections as the Approvals Pro designer, the
- * start entry, who can start and the approval display, with nothing to change.
+ * start entry, who can start, which can be changed for this environment, and the approval display.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
 
-import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import { useManagementApi } from '#hooks/use-management-api';
-import { scopeSummary } from '#lib/flow-describe';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import type { PackageText } from '#lib/package-text';
 import {
@@ -17,6 +14,8 @@ import {
   BasicInformationLayout,
   documentFieldTitle,
   fieldInterface,
+  PeopleEditor,
+  stepPeople,
 } from '../../designer/index.js';
 import type { ApprovalDisplayField } from '../../designer/approval-display.js';
 import {
@@ -53,9 +52,7 @@ function Initiators({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
-  const flowDescribers = useFlowDescribers();
-  const start = flow?.start;
-  const all = start?.allUsers === true;
+  const all = flow && stepPeople(flow, version.env, 'start')?.everyone;
   const count = useQuery({
     queryKey: [
       'approvalFlows',
@@ -71,48 +68,23 @@ function Initiators({
     return (
       <p className='text-destructive'>{t('admin.designerView.unreadable')}</p>
     );
-  const people = start?.initiators?.length
-    ? scopeSummary(
-        t,
-        version.env,
-        'start',
-        roleTitle,
-        start.initiators,
-        flowDescribers,
-      )
-    : '';
   return (
     <div
       className='grid w-full min-w-0 max-w-xl gap-3'
       data-slot='approval-initiators'
     >
-      <RadioGroup
-        value={all ? 'all' : 'selected'}
-        disabled
-        aria-label={t('admin.start.who')}
-        className='flex flex-wrap gap-x-5 gap-y-2'
-      >
-        <label className='inline-flex items-center gap-2 text-sm'>
-          <RadioGroupItem value='all' />
-          {t('admin.start.allUsers')}
-        </label>
-        <label className='inline-flex items-center gap-2 text-sm'>
-          <RadioGroupItem value='selected' />
-          {t('admin.start.selectedUsers')}
-        </label>
-      </RadioGroup>
-      {all ? null : people ? (
-        <>
-          <p className='rounded-lg border px-3 py-2 text-sm'>{people}</p>
-          <p className='text-xs text-muted-foreground' aria-live='polite'>
-            {count.data
-              ? t('admin.start.canStart', { count: count.data.meta.total })
-              : t('admin.start.canStartPending')}
-          </p>
-        </>
-      ) : (
-        <p className='text-sm text-(--status-warning)'>
-          {t('admin.basic.initiatorsEmpty')}
+      <PeopleEditor
+        flow={flow}
+        env={version.env}
+        stepKey='start'
+        name={t('admin.start.who')}
+        roleTitle={roleTitle}
+      />
+      {all ? null : (
+        <p className='text-xs text-muted-foreground' aria-live='polite'>
+          {count.data
+            ? t('admin.start.canStart', { count: count.data.meta.total })
+            : t('admin.start.canStartPending')}
         </p>
       )}
     </div>

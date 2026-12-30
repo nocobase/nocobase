@@ -17,6 +17,7 @@ export {
   serializeDocumentModel,
   type SnapshotColumn,
 } from './definition/field-model.js';
+export { applyEnv, defaultPeople } from './definition/environment.js';
 export { flattenMessages } from './definition/locale.js';
 export {
   FIELD_NAME,
@@ -109,6 +110,7 @@ export {
   testReviewKey,
   type CollectionSource,
   type ImportedFields,
+  type EnvFieldsPatch,
   type EnvPatch,
   type ImportNotice,
   type ApprovalVersionDetail,
@@ -155,6 +157,11 @@ export {
 } from './notifications/templates.js';
 export { type TestCaseResult } from './test-report.js';
 export {
+  envOverride,
+  isEnvPlaceholder,
+  isPeopleField,
+  peopleField,
+  PEOPLE_FIELDS,
   userConditions,
   roleCondition,
   scopeValues,

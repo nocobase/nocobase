@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.es-ES.js';
+import environmentPeople from './environment-people.es-ES.js';
 import flowView from './flow-view.es-ES.js';
 import hookEvents from './hook-events.es-ES.js';
 import versionPage from './version-page.es-ES.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.es-ES.js';
 const adminEsES: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {

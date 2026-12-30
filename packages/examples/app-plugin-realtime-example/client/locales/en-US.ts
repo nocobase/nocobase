@@ -23,6 +23,8 @@ const enUS = {
     close: 'Close',
     cancel: 'Cancel',
     create: 'Create',
+    createdWithoutNotification:
+      'Task created, but the notification could not be sent.',
     created: 'Created task "{{title}}"',
     status: {
       open: 'To do',

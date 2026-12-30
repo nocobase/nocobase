@@ -21,6 +21,8 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
         readBack: '/api/approvalFlows/documents/' + id,
         boundary: 'personal',
       });
+    const fileId = '00000000-0000-4000-8000-000000000146';
+    const attachment = data.attachment(fileId);
     version(data, key, id);
 
     data.add(
@@ -32,19 +34,32 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
         status: 'draft',
         lifecycle: 'approvalFlows:document:v1',
         title: 'Fixture request',
-        data: '{}',
+        // A download needs a visible field of the document to hold the file.
+        data: JSON.stringify(
+          mode === 'quality'
+            ? {
+                attachments: [
+                  {
+                    fileId,
+                    filename: attachment.filename,
+                    mimeType: attachment.mime_type,
+                    size: attachment.size,
+                  },
+                ],
+              }
+            : {},
+        ),
         ...dates,
       },
       { id, key, applicantId },
     );
     if (mode === 'perf') documents(data, key, id);
     if (mode === 'quality') {
-      const fileId = '00000000-0000-4000-8000-000000000146';
       data.values.fileId = fileId;
       data.add(
         'approval_flow_attachments',
         {
-          ...data.attachment(fileId),
+          ...attachment,
           document_id: id,
           uploaded_by_id: data.admin,
         },
@@ -61,6 +76,7 @@ function version(data: Fixtures, key: string, id: number) {
       fields: [
         { name: 'title', type: 'string' },
         { name: 'owner', type: 'belongsTo', target: 'users' },
+        { name: 'attachments', type: 'hasMany', target: 'files' },
       ],
     }),
     'flow.json': JSON.stringify({
@@ -83,6 +99,7 @@ function version(data: Fixtures, key: string, id: number) {
       fields: {
         owner: { start: 'edit', review: 'read', copy: 'read' },
         title: { start: 'edit', review: 'read', copy: 'read' },
+        attachments: { start: 'edit', review: 'read', copy: 'read' },
       },
     }),
   };

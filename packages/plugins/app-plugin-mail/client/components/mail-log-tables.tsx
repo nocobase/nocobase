@@ -29,10 +29,18 @@ export function MailErrorReason({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   if (!error) return null;
   const description = mailErrorDescription(error);
+  const recipients = error.recipients;
   return (
     <span className='text-xs text-muted-foreground wrap-anywhere'>
-      {description
-        ? t(description.key, { defaultValue: description.defaultValue })
+      {recipients?.rejected.length && recipients.accepted.length
+        ? t('workspace.submissionPartial', {
+            recipients: recipients.rejected.join(', '),
+          })
+        : description
+          ? t(description.key, { defaultValue: description.defaultValue })
+          : null}{' '}
+      {recipients && !recipients.accepted.length
+        ? recipients.rejected.join(', ')
         : null}{' '}
       <code className='rounded bg-muted px-1'>{error.code}</code>
     </span>

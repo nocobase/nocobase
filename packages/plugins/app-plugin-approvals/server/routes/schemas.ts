@@ -293,10 +293,22 @@ export const PeopleQuery: z.ZodType<{
   q?: string | undefined;
   disabled?: boolean | undefined;
   approvalKey?: string | undefined;
+  ids?: string[] | undefined;
 }> = z.object({
   approvalKey: z.string().regex(APPROVAL_KEY_PATTERN).optional().meta({
     description: 'An approval the caller can start, to fill a people field.',
   }),
+  ids: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => [...new Set(value.split(',').filter(Boolean))])
+    .pipe(z.array(z.string().max(64)).max(MAX_PAGE_SIZE))
+    .optional()
+    .meta({
+      description:
+        'Comma-separated user ids: only the active people among them, whatever `pageSize` says. For who configures approvals or manages documents.',
+    }),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
   q: z.string().trim().min(1).max(100).optional().meta({
     description: 'Part of a nickname, username or email.',

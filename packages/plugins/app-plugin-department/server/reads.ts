@@ -278,11 +278,18 @@ async function page(
       : undefined;
   let query = activePeople(db);
   if (q.userId) query = query.where('id', '=', q.userId);
-  if (q.search)
+  const search = q.search;
+  const pattern = search
+    ? `%${search.replace(db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&')}%`
+    : undefined;
+  if (pattern)
     query = query.where((eb) =>
       eb.or([
-        eb('name', 'like', '%' + q.search + '%'),
-        eb('username', 'like', '%' + q.search + '%'),
+        eb.fn.escapedLike(eb.fn.lower('name'), eb.fn.lower(eb.val(pattern))),
+        eb.fn.escapedLike(
+          eb.fn.lower('username'),
+          eb.fn.lower(eb.val(pattern)),
+        ),
       ]),
     );
   if (q.assignment === 'unassigned' || q.scope === 'unassigned')

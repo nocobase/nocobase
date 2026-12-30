@@ -360,7 +360,7 @@ describe('scheduled draft lifecycle', () => {
     expect((await drafts()).items[0].scheduledSend).toBeUndefined();
   });
 
-  it('rejects cancellation after sending starts and consumes failed drafts', async () => {
+  it('rejects cancellation after sending starts and unlocks failed drafts', async () => {
     const submission = await service.sendMessage(actor, input);
     send.mockImplementationOnce(async () => {
       await expect(
@@ -382,15 +382,197 @@ describe('scheduled draft lifecycle', () => {
     await expect(deliver(submission.id)).resolves.toMatchObject({
       status: 'failed',
     });
-    expect((await drafts()).items).toEqual([]);
+    expect((await drafts()).items[0]).toMatchObject({ subject: input.subject });
+    expect((await drafts()).items[0].scheduledSend).toBeUndefined();
     expect(
       (await store.getScheduledSubmission(submission.id))?.input.text,
     ).toBe(input.text);
     await service.retrySubmission(actor, submission.id);
-    expect((await drafts()).items).toEqual([]);
+    expect((await drafts()).items[0].scheduledSend?.status).toBe('pending');
     await expect(deliver(submission.id)).resolves.toMatchObject({
       status: 'accepted',
     });
+    expect((await drafts()).items).toEqual([]);
+  });
+
+  const refusal = {
+    status: 'failed',
+    error: {
+      code: 'REJECTED',
+      category: 'recipient',
+      message: 'Rejected',
+      retryable: false,
+    },
+  } as const;
+
+  it.each(['gmail', 'microsoft', 'imap-smtp'] as const)(
+    'protects a corrected %s draft against a simultaneous activity retry',
+    async (type) => {
+      const account = await store.getAccount(input.accountId);
+      await store.saveAccount({ ...account!, provider: { type, name: type } });
+      const immediate = { ...input, scheduledAt: undefined };
+      const draft = await service.saveDraft(actor, immediate);
+      const original = { ...immediate, draftMessageId: draft.id };
+      send.mockResolvedValueOnce(refusal);
+      const failed = await service.sendMessage(actor, original);
+      expect(failed.status).toBe('failed');
+      expect((await drafts()).items[0].id).toBe(draft.id);
+      send.mockImplementationOnce(async () => {
+        await expect(
+          service.retrySubmission(actor, failed.id),
+        ).rejects.toThrow();
+        return { status: 'accepted', providerMessageId: 'corrected' };
+      });
+      const corrected = {
+        ...original,
+        to: [{ address: 'correct@example.test' }],
+        idempotencyKey: 'corrected',
+      };
+      expect((await service.sendMessage(actor, corrected)).status).toBe(
+        'accepted',
+      );
+      await expect(service.retrySubmission(actor, failed.id)).rejects.toThrow();
+      expect((await drafts()).items).toEqual([]);
+      expect(send).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('keeps a cancelled failure editable and blocks sending while activity owns a retry', async () => {
+    const immediate = { ...input, scheduledAt: undefined };
+    const draft = await service.saveDraft(actor, immediate);
+    const original = { ...immediate, draftMessageId: draft.id };
+    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
+    const first = await service.sendMessage(actor, original);
+    await service.cancelSubmission(actor, first.id);
+    expect((await drafts()).items[0].id).toBe(draft.id);
+    const second = await service.sendMessage(actor, {
+      ...original,
+      idempotencyKey: 'second',
+    });
+    await service.retrySubmission(actor, second.id);
+    const third = { ...original, idempotencyKey: 'third' };
+    await expect(service.sendMessage(actor, third)).rejects.toThrow();
+    expect((await deliver(second.id)).status).toBe('accepted');
+    await expect(service.sendMessage(actor, third)).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(3);
+    expect((await drafts()).items).toEqual([]);
+  });
+
+  async function schedulePair() {
+    const recipients = [...input.to, ...input.cc!];
+    const message = { ...input, to: recipients, cc: [], bcc: [] };
+    const draft = await service.saveDraft(actor, {
+      ...message,
+      scheduledAt: undefined,
+    });
+    return service.sendBulk(actor, {
+      ...message,
+      recipients,
+      sourceDraftMessageId: draft.id,
+    });
+  }
+
+  it('cancels every pending delivery from the scheduled draft', async () => {
+    const batch = await schedulePair();
+    await service.cancelSubmission(
+      actor,
+      (await drafts()).items[0].scheduledSend!.id,
+      'draft',
+    );
+    for (const child of batch) {
+      expect(
+        (await store.getScheduledSubmission(child.id))?.submission.status,
+      ).toBe('cancelled');
+      expect(
+        await store.claimSubmission(child.id, 'worker', input.scheduledAt!),
+      ).toBe(false);
+    }
+    expect((await drafts()).items[0].scheduledSend).toBeUndefined();
+  });
+
+  it('reports acceptance when cancelling the remaining deliveries from a stale draft', async () => {
+    const [first, second] = await schedulePair();
+    await deliver(first.id);
+    await expect(
+      service.cancelSubmission(actor, first.id, 'draft'),
+    ).resolves.toMatchObject({ status: 'accepted' });
+    expect(
+      (await store.getScheduledSubmission(second.id))?.submission.status,
+    ).toBe('cancelled');
+    expect((await drafts()).items).toHaveLength(0);
+  });
+
+  it('retires a pre-upgrade scheduled failure when the draft is resent', async () => {
+    const queued = await service.sendMessage(actor, input);
+    const draft = (await drafts()).items[0];
+    await database
+      .query()
+      .updateTable('mailSubmissions')
+      .set({ draftMessageId: null })
+      .where('id', '=', queued.id)
+      .execute();
+    send.mockResolvedValueOnce(refusal);
+    await deliver(queued.id);
+    await service.sendMessage(actor, {
+      ...input,
+      scheduledAt: undefined,
+      draftMessageId: draft.id,
+      idempotencyKey: 'corrected',
+    });
+    await expect(service.retrySubmission(actor, queued.id)).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('queues sibling retries together while keeping the source draft locked', async () => {
+    const batch = await schedulePair();
+    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
+    for (const child of batch) await deliver(child.id);
+    for (const child of batch) await service.retrySubmission(actor, child.id);
+    await service.cancelSubmission(actor, batch[0].id);
+    expect((await drafts()).items[0].scheduledSend?.id).toBe(batch[1].id);
+    await deliver(batch[1].id);
+    expect((await drafts()).items).toHaveLength(0);
+  });
+  it('unlocks a batch only after every child fails', async () => {
+    const recipients = [...input.to, ...input.cc!];
+    const immediate = {
+      ...input,
+      to: recipients,
+      cc: [],
+      bcc: [],
+      scheduledAt: undefined,
+    };
+    const draft = await service.saveDraft(actor, immediate);
+    send.mockResolvedValueOnce(refusal).mockResolvedValueOnce(refusal);
+    const enqueue = store.createScheduledSubmission.bind(store);
+    vi.spyOn(store, 'createScheduledSubmission').mockImplementationOnce(
+      async (...args) => {
+        const first = await enqueue(...args);
+        await deliver(first.id);
+        await expect(
+          service.saveDraft(actor, { ...immediate, draftMessageId: draft.id }),
+        ).rejects.toThrow();
+        return first;
+      },
+    );
+    const batch = await service.sendBulk(actor, {
+      ...immediate,
+      recipients,
+      sourceDraftMessageId: draft.id,
+    });
+    await expect(
+      service.saveDraft(actor, { ...immediate, draftMessageId: draft.id }),
+    ).rejects.toThrow();
+    await deliver(batch[1].id);
+    expect((await drafts()).items[0].scheduledSend).toBeUndefined();
+    await service.sendMessage(actor, {
+      ...immediate,
+      draftMessageId: draft.id,
+      idempotencyKey: 'corrected',
+    });
+    for (const child of batch)
+      await expect(service.retrySubmission(actor, child.id)).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it('preserves uncertain outgoing content without a draft or unsafe retry', async () => {

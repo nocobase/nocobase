@@ -79,6 +79,7 @@ export interface TaskBody {
   readonly title: string;
   readonly description: string;
   readonly status: TaskStatus;
+  readonly notificationFailed?: boolean | undefined;
   readonly creatorId: string;
   readonly assigneeId: string;
   readonly createdAt: string;
@@ -92,6 +93,12 @@ export const Task: z.ZodType<TaskBody> = z
     title: z.string(),
     description: z.string(),
     status: z.enum(TASK_STATUSES),
+    notificationFailed: z
+      .boolean()
+      .optional()
+      .describe(
+        'True when the task was created but the assignment notification failed.',
+      ),
     creatorId: z.string(),
     assigneeId: z.string(),
     createdAt: z.iso.datetime(),

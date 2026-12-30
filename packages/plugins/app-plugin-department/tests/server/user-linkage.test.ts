@@ -128,6 +128,9 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     (await call('/members?' + query)).data.map(
       (row: { user: { id: string } }) => row.user.id,
     );
+  expect(await found('search=EMBE')).toEqual([id]);
+  expect(await found('search=_')).toEqual([]);
+  expect(await found('search=%25')).toEqual([]);
   expect(await found('search=embe')).toEqual([id]);
   expect(await found('search=embe&assignment=unassigned')).toEqual([]);
   expect(await found(`search=owner&departmentId=${b}`)).toEqual([]);

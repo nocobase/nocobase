@@ -59,7 +59,7 @@ export function DefaultPanelHeader(): ReactElement {
   const stacked = phone && Boolean(nav?.stacked);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const store = useContext(PageDraftStoreContext);
+  const store = useContext(PageDraftStoreContext)?.panel;
   const { chatPath } = useContext(AgentsOptionsContext);
   // The draft opens the conversation list, which the application may have left out.
   const { list: hasChatList } = useChatPages(chatPath);
@@ -81,20 +81,11 @@ export function DefaultPanelHeader(): ReactElement {
     setOpenError(null);
     try {
       const context = await store.readers.context?.();
-      const editor = store.readers.editor?.();
-      if (editor === null) return;
-      const key = store.save({
-        id: panel.conversationId,
+      const key = store.move('page', panel.conversationId, {
         agent: panel.newAgentId,
-        model: null,
-        thinking: undefined,
-        search: false,
-        ...store.readers.choices?.(),
-        text: editor?.text ?? '',
-        files: editor?.files ?? [],
-        ...(editor?.uploaded ? { uploaded: editor.uploaded } : {}),
         ...(context ? { context } : {}),
       });
+      if (!key) return;
       const search = new URLSearchParams(
         panel.conversationId
           ? { conversation: panel.conversationId }
@@ -113,6 +104,7 @@ export function DefaultPanelHeader(): ReactElement {
       panel.closeChat();
       panel.selectConversation(null);
     } catch {
+      store.cancelMove();
       setOpenError(errorKey);
     } finally {
       openingRef.current = false;

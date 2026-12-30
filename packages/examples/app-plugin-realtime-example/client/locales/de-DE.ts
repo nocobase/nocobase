@@ -25,6 +25,8 @@ const deDE: LocaleResource<typeof enUS> = {
     close: 'Schließen',
     cancel: 'Abbrechen',
     create: 'Erstellen',
+    createdWithoutNotification:
+      'Aufgabe erstellt, aber die Benachrichtigung konnte nicht gesendet werden.',
     created: 'Aufgabe „{{title}}“ erstellt',
     status: {
       open: 'Zu tun',

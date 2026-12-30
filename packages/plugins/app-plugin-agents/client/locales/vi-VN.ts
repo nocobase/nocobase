@@ -1899,6 +1899,7 @@ const viVN: LocaleResource<typeof enUS> = {
     restoreSize: 'Quay lại bảng bên',
     openPage: 'Mở toàn màn hình',
     openInPanel: 'Mở trong bảng bên',
+    openInPanelSending: 'Mở trong bảng bên sau khi tin nhắn được gửi',
     openPageSending: 'Mở toàn màn hình sau khi tin nhắn được gửi',
     focusPageComposer: 'Đến ô nhập tin nhắn',
     pageReadOnly: 'Cuộc trò chuyện được chia sẻ này chỉ đọc',

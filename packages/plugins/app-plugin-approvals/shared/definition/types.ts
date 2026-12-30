@@ -1,4 +1,8 @@
-import type { UserScopeCondition } from '../user-scope.js';
+import type {
+  ApprovalScopes,
+  EnvFields,
+  UserScopeCondition,
+} from '../user-scope.js';
 import type { EventOverrides } from '../notifications/templates.js';
 import type {
   ApprovalApproveFields,
@@ -96,15 +100,11 @@ export interface CcNode extends NodeBase {
 
 // env.json / env.<name>.json: the specific people of one environment (env.md). A version is flow.json plus these values; not exported with the package.
 export interface FlowEnv {
-  scopes?: Record<string, UserScopeCondition[]>;
+  /** Retired and read for older versions only: `modernEnv` turns it into `initiators` and `assignee`. */
+  scopes?: ApprovalScopes;
   $schema?: string;
-  start?: NodeEnv; // Initiators and extension lists by username.
-  nodes?: Record<string, NodeEnv>; // node key -> its type's x-env fields
-}
-
-// Official node types declare users. Extensions may declare independent lists.
-export interface NodeEnv {
-  [field: string]: string[]; // usernames; approve / handle when assignee.type is env (order = seq order), cc when to contains env
+  start?: EnvFields; // `users` by username, `initiators` in place of the defaults, and extension lists.
+  nodes?: Record<string, EnvFields>; // node key -> its people: `users`, `assignee` or `to`, and extension lists
 }
 
 /** How many fields a document's card shows from `summary`. */

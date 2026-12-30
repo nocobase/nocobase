@@ -165,8 +165,8 @@ export {
   settlementLabel,
   startUsers,
   stepCounts,
-  userConditions,
 } from './lib/flow-describe.js';
+export { userConditions } from '../shared/user-scope.js';
 export { useFlowDescribers } from './hooks/use-flow-describers.js';
 export {
   isLocaleKey,

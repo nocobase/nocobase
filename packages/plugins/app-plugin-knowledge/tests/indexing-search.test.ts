@@ -318,7 +318,9 @@ it.each(['active', 'failed-target'] as const)(
     const doc = await f.create();
     if (phase === 'failed-target')
       f.embed.mockRejectedValueOnce(
-        new Error('Fixture permanent model failure.'),
+        Object.assign(new Error('Invalid model configuration.'), {
+          code: 'config',
+        }),
       );
     const receipt = await f.enable();
     if (phase === 'active') await f.settled(doc.id);

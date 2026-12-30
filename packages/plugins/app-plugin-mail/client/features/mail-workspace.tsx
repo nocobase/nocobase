@@ -711,24 +711,44 @@ export function MailWorkspaceView({
   const cancellingScheduledRef = useRef(false);
   const cancelScheduledDraft = async (
     message: MailMessage,
-  ): Promise<MailMessage> => {
-    if (!message.scheduledSend) return message;
+  ): Promise<boolean> => {
+    if (!message.scheduledSend) return true;
     if (!canSendMail) throw new Error(t('access.denied'));
-    try {
-      await mail.cancelSubmission(message.scheduledSend.id);
-    } catch {
+    const result = await mail
+      .cancelSubmission(message.scheduledSend.id, 'draft')
+      .catch(() => {
+        setReloadVersion((version) => version + 1);
+        throw new Error(
+          t('workspace.scheduledCancelFailed', {
+            defaultValue:
+              'Sending has started or the status has changed. Refresh to check the sending status.',
+          }),
+        );
+      });
+    if (result.status !== 'cancelled' && result.status !== 'failed') {
       setReloadVersion((version) => version + 1);
-      throw new Error(
-        t('workspace.scheduledCancelFailed', {
-          defaultValue:
-            'Sending has started or the status has changed. Refresh to check the sending status.',
-        }),
-      );
+      toaster.show({
+        type: 'warning',
+        title:
+          result.status === 'accepted'
+            ? t('workspace.scheduledAlreadyAccepted', {
+                subject: message.subject,
+              })
+            : t('workspace.scheduledCancelFailed'),
+      });
+      return false;
     }
+    if (result.bulk)
+      toaster.show({
+        type: 'success',
+        title: t('workspace.scheduledBatchCancelled', {
+          subject: message.subject,
+        }),
+      });
     const restored = { ...message, scheduledSend: undefined };
     updateVisibleMessage(restored);
     setReloadVersion((version) => version + 1);
-    return restored;
+    return true;
   };
   const editScheduledDraft = (
     message: MailMessage,
@@ -736,13 +756,12 @@ export function MailWorkspaceView({
   ): void => {
     if (cancellingScheduledRef.current) return;
     cancellingScheduledRef.current = true;
-    void mail
-      .getMessage(message.accountId, message.id)
-      .then((latest) => {
+    // Cancel by the displayed submission even if a worker has just removed the draft.
+    void cancelScheduledDraft(message)
+      .then(async (editable) => {
+        if (!editable) return;
+        const latest = await mail.getMessage(message.accountId, message.id);
         if (!latest?.draft) throw new Error(t('errors.messageNotFound'));
-        return cancelScheduledDraft(latest);
-      })
-      .then(async (latest) => {
         updateVisibleMessage(latest);
         const forwardId = latest.draftSource?.forwardOfMessageId;
         const source = forwardId
@@ -1883,14 +1902,22 @@ export function MailWorkspaceView({
                               todo: !message.todo,
                             }),
                           ),
-                        saveNote: (message, note) =>
-                          mutateMessage(
-                            mail.updateMessage({
+                        // The note's dialog shows a failure itself.
+                        saveNote: async (message, note) => {
+                          updateVisibleMessage(
+                            await mail.updateMessage({
                               accountId: message.accountId,
                               messageId: message.id,
                               note: note.trim() || null,
                             }),
-                          ),
+                          );
+                          toaster.show({
+                            type: 'success',
+                            title: t('workspace.noteSaved', {
+                              defaultValue: 'Note saved',
+                            }),
+                          });
+                        },
                         toggleLabel: selectedMessageCanUseLabels
                           ? (message, labelId, assigned) =>
                               mutateMessage(

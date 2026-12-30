@@ -1925,6 +1925,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     restoreSize: 'サイドパネルに戻す',
     openPage: '全画面で開く',
     openInPanel: 'サイドパネルで開く',
+    openInPanelSending: 'メッセージの送信が終わるとサイドパネルで開けます',
     openPageSending: 'メッセージの送信が終わると全画面で開きます',
     focusPageComposer: '入力欄へ移動',
     pageReadOnly: '共有された会話は閲覧のみ可能です',

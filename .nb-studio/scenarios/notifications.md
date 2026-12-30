@@ -5,6 +5,11 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-delivery-failure",
+    "title": "A user assigns a task from Notification examples when delivery is unavailable",
+    "expected": "The saved task opens and a warning confirms that the task was created but the notification could not be sent."
+  },
+  {
     "key": "notifications.task-assignees",
     "title": "A member chooses someone to receive a task notification",
     "expected": "The task example offers active people as assignees and excludes service accounts.",

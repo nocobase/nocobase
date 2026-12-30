@@ -5,6 +5,16 @@ function: Knowledge spaces and documents
 ```json
 [
   {
+    "key": "knowledge.long-document",
+    "title": "An administrator indexes a collection containing an oversized document",
+    "expected": "The oversized document is marked as failed while other documents continue to be indexed."
+  },
+  {
+    "key": "knowledge.rebuild-stopped",
+    "title": "An administrator diagnoses a rebuild stopped by invalid credentials, exhausted quota, or a missing vector extension",
+    "expected": "The rebuild stops and keeps showing the reason until the administrator intervenes."
+  },
+  {
     "key": "knowledge.browse",
     "title": "A reader finds a document in an accessible space",
     "expected": "The reader can open the selected document and see its title and content.",

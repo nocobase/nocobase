@@ -43,6 +43,7 @@ const notificationsRuRU: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Откат маршрута согласования',
       deleteFlow: 'Удаление маршрута согласования',
       settings: 'Изменение настроек маршрута согласования',
+      copyVersion: 'Копирование версии маршрута согласования',
       versionEnv: 'Назначение участников для версии маршрута',
       importPackages: 'Импорт пакетов согласования',
       retryExternalSync: 'Повтор внешней синхронизации заявки',
