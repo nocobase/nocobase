@@ -30,7 +30,7 @@ Run local commands below after `pnpm nocobase approvals` from the app root. Use 
 
 ## Minimum access
 
-Local commands use application database privileges. Restrict checkout access to trusted developers. Remote CLI discovery and execution use the caller’s permissions intersected with the credential’s grants. Check `/api/cli/manifest`. Give users and Agents only the actions they need under System settings. All flow actions require `flows/view`. Grant sensitive `flows/manage` for design, simulation, testing and importing candidates without code. Add high-risk `flows/code` for writing or importing hooks and custom pages. Hooks have system-level database access. Grant `flows/configure` for personnel, `flows/delete` for deletion and high-risk `flows/publish` for publication. On upgrade only existing roles with manage gain code and publish. Existing Agent and restricted API key grants stay unchanged.
+Local commands use application database privileges. Restrict checkout access to trusted developers. Remote CLI discovery and execution use the caller’s permissions intersected with the credential’s grants. Use `<cli> approvals --help` to discover available commands. Give users and Agents only the actions they need under System settings. All flow actions require `flows/view`. Grant sensitive `flows/manage` for design, simulation, testing and importing candidates without code. Add high-risk `flows/code` for writing or importing hooks and custom pages. Hooks have system-level database access. Grant `flows/configure` for personnel, `flows/delete` for deletion and high-risk `flows/publish` for publication. On upgrade only existing roles with manage gain code and publish. Existing Agent and restricted API key grants stay unchanged.
 
 ## Rules
 

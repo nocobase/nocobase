@@ -8,7 +8,7 @@ metadata:
 
 # NocoBase Approvals (Community Edition)
 
-**Designer conversation (Pro)** — Start with `/skills/nocobase-app-plugin-approvals-pro/references/quick.md` for ordinary approvals. For events or subflows, follow the Pro entry instead. Use the session CLI and stop at a verified candidate. Skip local setup, repository commands and delivery scripts.
+**Designer conversation (Pro)** — Start with `/skills/nocobase-app-plugin-approvals-pro/references/quick.md` for ordinary approvals. For events, subflows or custom pages, follow the Pro entry instead. Use the session CLI and stop at a verified candidate. Skip local setup, repository commands and delivery scripts.
 
 **Repository work** — This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions env set`).
 
