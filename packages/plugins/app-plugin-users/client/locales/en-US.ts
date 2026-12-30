@@ -391,6 +391,11 @@ const messages = {
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
     signOutAndSignIn: 'Sign out and go to sign in',
+    verifyEmail:
+      'Your account has been created. A verification email has been sent to {{email}}. Open the link in it, then sign in.',
+    resendVerification: 'Resend verification email',
+    verificationResent:
+      'The verification email has been sent again to {{email}}. Open the link in it, then sign in.',
     accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',

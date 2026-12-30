@@ -411,6 +411,11 @@ const frFR: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Vous avez déjà un compte ? Connectez-vous',
     goToLogin: 'Allez vous connecter',
     signOutAndSignIn: 'Se déconnecter et aller se connecter',
+    verifyEmail:
+      'Votre compte a été créé. Un e-mail de vérification a été envoyé à {{email}}. Ouvrez le lien qu’il contient, puis connectez-vous.',
+    resendVerification: 'Renvoyer l’e-mail de vérification',
+    verificationResent:
+      'L’e-mail de vérification a été renvoyé à {{email}}. Ouvrez le lien qu’il contient, puis connectez-vous.',
     accountCreated: 'Votre compte a été créé. Connectez-vous pour continuer.',
     errors: {
       notFound: "Ce lien d'invitation n'est pas valide.",

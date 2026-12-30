@@ -130,7 +130,12 @@ describe('user account state routes', () => {
     database,
     connection,
   }) => {
-    const app = createApplication('allowed', service, { limitedRoles: true });
+    const sendVerificationEmail = vi.fn(() => Promise.resolve());
+    const app = createApplication('allowed', service, {
+      limitedRoles: true,
+      requestLocale: 'zh-CN',
+      sendVerificationEmail,
+    });
     app.container.instance(databaseManagerToken, database);
     app.container.instance(repositoryIdempotencyToken, {
       required: false,
@@ -167,7 +172,13 @@ describe('user account state routes', () => {
     expect(first.status).toBe(201);
     const replay = await create({}, key);
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
-    expect(await replay.json()).toEqual(await first.json());
+    const body = await first.json();
+    expect(await replay.json()).toEqual(body);
+    // Neither the rolled back creation nor the replayed answer sends one.
+    expect(sendVerificationEmail).toHaveBeenCalledExactlyOnceWith(
+      body.data.id,
+      { locale: 'zh-CN' },
+    );
   });
 
   it('paginates a large role in directory order without an unbounded ID filter', async ({
@@ -2051,10 +2062,13 @@ function createApplication(
     readonly logger?: { info: ReturnType<typeof vi.fn> };
     /** What the i18n middleware would have resolved for the request. */
     readonly requestLocale?: string;
+    readonly sendVerificationEmail?: Auth['sendVerificationEmail'];
   } = {},
 ): AppPluginApplication {
   const container = new ServiceContainer();
   container.instance(authenticationToken, {
+    sendVerificationEmail:
+      options.sendVerificationEmail ?? (() => Promise.resolve()),
     isScopedSession: () => Promise.resolve(options.scopedSession ?? false),
     optional: () => async (context, next) => {
       context.set(

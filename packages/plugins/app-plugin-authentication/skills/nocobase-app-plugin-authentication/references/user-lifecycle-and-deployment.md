@@ -144,6 +144,14 @@ auth:
 
 The sender is chosen again for each email, so a mailer added or changed at runtime is used without a restart. `auth.passwordReset.template` replaces the default English and Chinese message. While `emailAndPassword.requireEmailVerification` is on and the code sets no `emailVerification.sendVerificationEmail`, the plugin sends the verification email through the same mailer. Inline `auth.email` and the deprecated `auth.passwordReset.emailChannel` remain only for older applications; [authentication email](authentication-email.md) has the precedence, the environment variables and the migration.
 
+While verification is required, these accounts get the email without a step of their own:
+
+- **Sign-up** sends it, as before.
+- **Sign-in with the right password** to an unverified account sends it again, by email address or username (`emailVerification.sendOnSignIn`, on unless the code sets it to `false`). This covers accounts created by an invitation, accounts from before verification was required and a changed email address. The `403` `EMAIL_NOT_VERIFIED` body then carries `verificationEmailSent: true`; it is absent when nothing was sent, such as for a `.invalid` placeholder address or a disabled account.
+- **`POST /api/users`** sends it once the account is committed. Server code that creates accounts itself calls `auth.sendVerificationEmail(userId, { locale })` after its transaction commits; it does nothing when verification is not required and never rejects.
+
+The links of the last two lead to `/login`, which says so when a link is invalid or has expired. `POST /api/auth/send-verification-email` sends another one and answers the same whether or not the address has an account.
+
 A custom sender in `server/config/auth.ts` takes precedence and is the exception, for an application that must send through its own service:
 
 ```ts

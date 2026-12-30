@@ -6,6 +6,7 @@ import {
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
   useAuthenticationErrorResolver,
+  useVerificationEmail,
   type AuthenticationActionError,
 } from '@nocobase/app-plugin-authentication/client/actions';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -180,6 +181,43 @@ export function InvitationSignInAgain(): ReactElement {
   );
 }
 
+/** The account exists, and its owner has to open the link sent to `email` before signing in. */
+function InvitationVerifyEmail({
+  email,
+}: {
+  readonly email: string;
+}): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  const verification = useVerificationEmail();
+  return (
+    <div className='space-y-5'>
+      <p role='status' className='text-sm wrap-anywhere'>
+        {t(
+          verification.isSuccess
+            ? 'accept.verificationResent'
+            : 'accept.verifyEmail',
+          { email },
+        )}
+      </p>
+      {verification.error ? (
+        <InvitationProblem>{verification.error.message}</InvitationProblem>
+      ) : null}
+      <Button
+        className='w-full'
+        variant='outline'
+        disabled={verification.isPending}
+        onClick={() => void verification.submit({ email })}
+      >
+        {verification.isPending ? (
+          <Spinner data-icon='inline-start' aria-label={t('page.loading')} />
+        ) : null}
+        {t('accept.resendVerification')}
+      </Button>
+      <InvitationLoginLink />
+    </div>
+  );
+}
+
 /** No answer says what became of the request: it was lost, timed out or failed on the server. */
 function outcomeUnknown(error: unknown): boolean {
   if (!(error instanceof ApiClientError)) return true;
@@ -219,7 +257,9 @@ export function InvitationAcceptForm({
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<InvitationMessage>();
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<'signedUp' | 'existing' | 'created'>();
+  const [done, setDone] = useState<
+    'signedUp' | 'existing' | 'created' | 'unverified'
+  >();
   // What was sent when its result was lost: the only thing "Retry" sends until the result is known. The fields stay
   // locked on it meanwhile, so a refusal of the retry always matches what they show.
   const [uncertain, setUncertain] = useState<AcceptUserInvitationInput>();
@@ -293,6 +333,10 @@ export function InvitationAcceptForm({
       </div>
     );
 
+  // The refused sign-in sent the verification email; the link in it leads to the sign-in page.
+  if (done === 'unverified')
+    return <InvitationVerifyEmail email={invitation.email} />;
+
   if (done === 'existing')
     return (
       <div className='space-y-5'>
@@ -340,7 +384,9 @@ export function InvitationAcceptForm({
       await refresh();
     } catch (error) {
       page.forgetJoin();
-      setLoginError(resolveLoginError(error));
+      const reason = resolveLoginError(error);
+      if (reason?.verificationEmailSent) setDone('unverified');
+      else setLoginError(reason);
       return;
     } finally {
       setSigningIn(false);
