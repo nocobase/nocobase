@@ -15,6 +15,7 @@ import {
 } from '@nocobase/app-server/router';
 import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { expect, vi } from 'vitest';
+import { z } from 'zod';
 import {
   departmentExtensionsToken,
   type DirectoryChange,
@@ -403,6 +404,200 @@ for (const other of ['rename', 'removal'])
       release();
     }
   });
+/** Runs `other` once, after the next save has committed and released the directory lock but before it answers. */
+async function afterNextSave(app: TestApp, other: () => Promise<void>) {
+  const manager = await app.application.container
+    .resolve(concurrencyServiceToken)
+    .getManager();
+  const create = manager.createSynchronous.bind(manager);
+  let pending = true;
+  const spy = vi
+    .spyOn(manager, 'createSynchronous')
+    .mockImplementation(async (name, ...rest) => {
+      const lock = await create(name, ...rest);
+      if (name !== 'department:directory' || !pending) return lock;
+      pending = false;
+      const tryRun = lock.tryRun.bind(lock);
+      vi.spyOn(lock, 'tryRun').mockImplementationOnce(async (fn, ms) => {
+        const outcome = await tryRun(fn, ms);
+        await other();
+        return outcome;
+      });
+      return lock;
+    });
+  return () => spy.mockRestore();
+}
+/** An administrator whose saves another administrator's request can follow before they answer. */
+async function racingAdmin(app: TestApp) {
+  const admin = await account(app, 'Saver', ['read', 'manage']);
+  const send = (path: string, method: string, body?: object) =>
+    admin.fetch('/departments' + path, json(method, body));
+  return {
+    id: admin.user.id,
+    send,
+    create: async (name: string): Promise<string> =>
+      (await (await send('', 'POST', { name, parentId: null })).json()).data.id,
+    department: (name: string) =>
+      app.connection.query
+        .selectFrom('departments')
+        .where('name', '=', name)
+        .select(['id', 'deletedAt'])
+        .executeTakeFirstOrThrow<{ id: string; deletedAt: unknown }>(),
+    async remove(id: string) {
+      const { data } = await (await send('/' + id, 'GET')).json();
+      const removed = await send('/' + id + '/remove', 'POST', {
+        members: {
+          expected: { count: data.memberCount, version: data.membersVersion },
+          groups: [],
+          default: 'leave',
+        },
+        records: { mode: 'archive' },
+      });
+      expect(removed.status).toBe(204);
+    },
+    async raced(save: () => Promise<Response>, other: () => Promise<void>) {
+      let ran = false;
+      const restore = await afterNextSave(app, async () => {
+        await other();
+        ran = true;
+      });
+      try {
+        const response = await save();
+        expect(ran).toBe(true);
+        return { status: response.status, body: await response.json() };
+      } finally {
+        restore();
+      }
+    },
+  };
+}
+test('answers a created department that is deleted right after', async ({
+  testApp,
+}) => {
+  const admin = await racingAdmin(testApp);
+  const name = 'Short-lived';
+  expect(
+    await admin.raced(
+      () => admin.send('', 'POST', { name, parentId: null }),
+      async () => admin.remove((await admin.department(name)).id),
+    ),
+  ).toMatchObject({ status: 201, body: { data: { name, path: name } } });
+  expect((await admin.department(name)).deletedAt).not.toBeNull();
+});
+test('answers an updated department that is deleted right after', async ({
+  testApp,
+}) => {
+  const admin = await racingAdmin(testApp);
+  const id = await admin.create('Old name');
+  expect(
+    await admin.raced(
+      () => admin.send('/' + id, 'PATCH', { name: 'New name' }),
+      () => admin.remove(id),
+    ),
+  ).toMatchObject({ status: 200, body: { data: { id, name: 'New name' } } });
+  expect((await admin.department('New name')).deletedAt).not.toBeNull();
+});
+test('answers the saved assignments of an account that is deleted right after', async ({
+  testApp,
+}) => {
+  const admin = await racingAdmin(testApp);
+  const userId = (await account(testApp, 'Leaver')).user.id;
+  const departmentId = await admin.create('Last team');
+  const users = testApp.application.container.resolve(
+    userAdministrationServiceToken,
+  );
+  expect(
+    await admin.raced(
+      () =>
+        admin.send('/users/' + userId + '/replaceAssignments', 'POST', {
+          assignments: [
+            {
+              departmentId,
+              jobTitleId: null,
+              isPrimary: true,
+              isLeader: false,
+            },
+          ],
+        }),
+      () => users.remove(userId, admin.id),
+    ),
+  ).toMatchObject({
+    status: 200,
+    body: { data: { assignments: [{ departmentId }] } },
+  });
+  expect(
+    await testApp.connection.query
+      .selectFrom('departmentAssignments')
+      .where('departmentId', '=', departmentId)
+      .pluck<string>('userId'),
+  ).toEqual([userId]);
+});
+test('writes nothing when a save fails, also while reading its answer', async ({
+  testApp,
+}) => {
+  const admin = await account(testApp, 'Refused', ['read', 'manage']);
+  const id = admin.user.id;
+  const send = async (path: string, method: string, body?: object) => {
+    const response = await admin.fetch(
+      '/departments' + path,
+      json(method, body),
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const stored = async () => ({
+    departments: await testApp.connection.query
+      .selectFrom('departments')
+      .select(['id', 'name', 'parentId'])
+      .orderBy('id')
+      .execute(),
+    assignments: await testApp.connection.query
+      .selectFrom('departmentAssignments')
+      .where('userId', '=', id)
+      .select(['id', 'departmentId', 'endedAt'])
+      .execute(),
+    primary: await testApp.connection.query
+      .selectFrom('user')
+      .where('id', '=', id)
+      .value('departmentId'),
+  });
+  const create = (name: string) => send('', 'POST', { name, parentId: null });
+  await create('Taken');
+  const { data: own } = (await create('Own')).body;
+  const assign = (departmentId: string) =>
+    send('/users/' + id + '/replaceAssignments', 'POST', {
+      assignments: [
+        { departmentId, jobTitleId: null, isPrimary: true, isLeader: false },
+      ],
+    });
+  const before = await stored();
+  expect(await create('Taken')).toMatchObject({
+    status: 409,
+    body: { error: { reason: 'DEPARTMENT_NAME_TAKEN' } },
+  });
+  expect(await send('/' + own.id, 'PATCH', { name: 'Taken' })).toMatchObject({
+    status: 409,
+    body: { error: { reason: 'DEPARTMENT_NAME_TAKEN' } },
+  });
+  expect((await assign('missing')).status).toBe(400);
+  const { memberEditor } = testApp.application.container.resolve(
+    departmentExtensionsToken,
+  );
+  const unregister = memberEditor.register({
+    key: 'unreadable',
+    schema: z.unknown(),
+    load: async () => {
+      throw new Error('unreadable');
+    },
+    apply: async () => undefined,
+  });
+  try {
+    expect((await assign(own.id)).status).toBe(500);
+  } finally {
+    unregister();
+  }
+  expect(await stored()).toEqual(before);
+  expect((await assign(own.id)).status).toBe(200);
+});
 test('rejects a mixed reporting cycle and rolls back the proposed leader', async ({
   testApp,
 }) => {

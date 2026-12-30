@@ -160,6 +160,8 @@ export async function mutate<T>(
     notify?: Set<string>;
     /** Passed to change listeners; `extension` when omitted. */
     operation?: string;
+    /** Reads the answer inside the transaction, once everything is saved, instead of taking what `fn` returned. */
+    answer?: (db: Db) => Promise<T>;
   } = {},
 ): Promise<T> {
   if (!container.has(concurrencyServiceToken))
@@ -263,7 +265,7 @@ export async function mutate<T>(
       };
       for (const listener of listeners) await listener(change, db);
     }
-    return result;
+    return options.answer ? options.answer(db) : result;
   }
   const outcome = await lock.tryRun(
     () =>
