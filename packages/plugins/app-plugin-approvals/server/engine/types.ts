@@ -57,6 +57,8 @@ export type Seat = Pick<TaskRow, 'assigneeId' | 'seat'> & {
 
 /** Who acts. `admin` is set by a route that checked `approvalFlows.documents/manage` or an extension's administrator action. */
 export interface EngineActor {
+  readonly canView?: boolean;
+  readonly canManage?: boolean;
   readonly authorization?:
     | import('@nocobase/app-plugin-authorization').AuthorizationContext
     | undefined;

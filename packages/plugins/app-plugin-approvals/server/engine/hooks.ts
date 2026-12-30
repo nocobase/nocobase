@@ -236,7 +236,7 @@ export class EngineHooks {
       model,
       document,
       column,
-      actor.id,
+      actor,
       values,
       true,
       trusted,

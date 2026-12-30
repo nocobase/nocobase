@@ -237,7 +237,7 @@ export class Progression {
         op.model,
         document,
         nodeRun.nodeKey,
-        op.run.initiatorId,
+        { id: op.run.initiatorId },
         result.save,
         false,
         true,

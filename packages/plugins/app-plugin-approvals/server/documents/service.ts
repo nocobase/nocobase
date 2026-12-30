@@ -70,6 +70,8 @@ export class ApprovalDocuments {
   ): EngineActor {
     return {
       id: viewer.id,
+      canView: viewer.canView === true,
+      canManage: viewer.canManage === true,
       authorization: viewer.authorization,
       timeZone: viewer.timeZone,
       ...(admin ? { admin: true } : {}),

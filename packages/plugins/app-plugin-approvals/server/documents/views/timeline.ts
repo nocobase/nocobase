@@ -10,7 +10,6 @@ import {
   modelText,
 } from '../../engine/engine.js';
 import {
-  PARTICIPANT_EVENTS,
   type EventRow,
   type NodeRunRow,
   type TaskRow,
@@ -63,33 +62,13 @@ export async function events(
   if (runs.length === 0) return { data: [], meta: {} };
   const after = decodeToken(page.pageToken);
   const events = ctx.options.extensions?.events;
-  // Removed extensions may have written manager-only events. Filter before pagination.
-  const visible = new Set<string>(PARTICIPANT_EVENTS);
-  visible.add('resolve');
-  for (const [name, policy] of events ?? []) {
-    if (policy.managersOnly) visible.delete(name);
-    else visible.add(name);
-  }
-  const rows = await db.repository<EventRow>(COLLECTIONS.events).findMany({
-    filter: (f) =>
-      f.and([
-        f.or(runs.map((run) => f.number('runId').eq(run.id))),
-        ...(viewer.canManage
-          ? []
-          : [
-              f.or(
-                Array.from(visible, (action) => f.string('action').eq(action)),
-              ),
-            ]),
-        // A database may still contain external effects after the plugin has been removed.
-        ...(ctx.options.extensions?.events.has('hook_outbox')
-          ? []
-          : [f.string('action').ne('hook_outbox')]),
-        ...(after ? [f.number('id').gt(after)] : []),
-      ]),
-    sort: (s) => s.field('id').asc(),
-    limit: page.pageSize + 1,
-  });
+  const rows = await ctx.visibleEvents(
+    db,
+    runs,
+    viewer,
+    after,
+    page.pageSize + 1,
+  );
   const more = rows.length > page.pageSize;
   const shown = rows.slice(0, page.pageSize);
   const payloads = shown.map((row) => JSON.parse(row.data) as Row);
