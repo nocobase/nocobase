@@ -552,7 +552,6 @@ const esES: UserSyncClientLocale = {
     discardHint: 'Los cambios no guardados se perderán.',
     edit: 'Editar',
     loading: 'Cargando',
-    refresh: 'Actualizar',
     view: 'Ver',
   },
   dataTable: {

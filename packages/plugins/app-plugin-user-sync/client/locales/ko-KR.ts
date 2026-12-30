@@ -526,7 +526,6 @@ const koKR: UserSyncClientLocale = {
     discardHint: '저장하지 않은 변경 사항은 사라집니다.',
     edit: '편집',
     loading: '불러오는 중',
-    refresh: '새로 고침',
     view: '보기',
   },
   dataTable: {

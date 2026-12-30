@@ -565,7 +565,6 @@ const frFR: UserSyncClientLocale = {
     discardHint: 'Les modifications non enregistrées seront perdues.',
     edit: 'Modifier',
     loading: 'Chargement',
-    refresh: 'Actualiser',
     view: 'Afficher',
   },
   dataTable: {

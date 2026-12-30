@@ -531,7 +531,6 @@ const jaJP: UserSyncClientLocale = {
     discardHint: '保存していない変更は失われます。',
     edit: '編集',
     loading: '読み込み中',
-    refresh: '再読み込み',
     view: '表示',
   },
   dataTable: {

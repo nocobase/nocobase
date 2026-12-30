@@ -32,15 +32,13 @@ export function UserSyncTabs(): ReactElement {
   );
 }
 
-/** What both tabs share: the header, whose actions are the tab's own, and the tabs. */
+/** What both tabs share: the header and the tabs. */
 export function TabFrame({
   tab,
-  actions,
   children,
   after,
 }: {
   readonly tab: Tab;
-  readonly actions?: ReactNode;
   readonly children: ReactNode;
   /** The tab's `<Outlet />`. Beside the tabs, so that a page covering them keeps the focus out of them. */
   readonly after: ReactNode;
@@ -57,11 +55,7 @@ export function TabFrame({
   }, [switched]);
   return (
     <PageContainer>
-      <PageHeader
-        title={t('title')}
-        description={t('description')}
-        actions={actions}
-      />
+      <PageHeader title={t('title')} description={t('description')} />
       <Tabs
         className='gap-6'
         value={tab}

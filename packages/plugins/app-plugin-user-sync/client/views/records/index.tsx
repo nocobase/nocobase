@@ -2,7 +2,7 @@ import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
 import { HistoryIcon, SearchXIcon } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { RUN_RESULTS, type RunResult } from '../../../shared/contracts.js';
@@ -13,7 +13,6 @@ import {
   DataTableFilter,
 } from '../../components/data-table/index.js';
 import { RecordLink } from '../../components/record-link.js';
-import { RefreshButton } from '../../components/refresh-button.js';
 import { RowActions } from '../../components/row-actions.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import {
@@ -81,25 +80,9 @@ export function RecordsView(): ReactElement {
       },
       { replace: true },
     );
-  const [refreshing, setRefreshing] = useState(false);
-  if (refreshing && !list.loading) setRefreshing(false);
   const { columns, columnLabel } = useRecordColumns();
   return (
-    <TabFrame
-      tab='records'
-      actions={
-        <RefreshButton
-          label={t('common.refresh')}
-          refreshing={refreshing && list.loading}
-          onRefresh={() => {
-            setRefreshing(true);
-            list.reload();
-            sources.reload();
-          }}
-        />
-      }
-      after={<Outlet />}
-    >
+    <TabFrame tab='records' after={<Outlet />}>
       <section aria-label={t('tabs.records')}>
         <DataTable
           {...table}

@@ -481,7 +481,6 @@ const zhTW: UserSyncClientLocale = {
     discardHint: '未儲存的修改將會遺失。',
     edit: '編輯',
     loading: '載入中',
-    refresh: '重新整理',
     view: '查看',
   },
   dataTable: {

@@ -548,7 +548,6 @@ const ptBR: UserSyncClientLocale = {
     discardHint: 'As alterações não salvas serão perdidas.',
     edit: 'Editar',
     loading: 'Carregando',
-    refresh: 'Atualizar',
     view: 'Ver',
   },
   dataTable: {

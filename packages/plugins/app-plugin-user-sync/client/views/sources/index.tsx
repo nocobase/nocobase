@@ -12,7 +12,6 @@ import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 import type { SourceOrder, SourceSummary } from '../../../shared/contracts.js';
 import { useConfirm } from '../../components/confirm.js';
 import { DataTable } from '../../components/data-table/index.js';
-import { RefreshButton } from '../../components/refresh-button.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -72,8 +71,6 @@ export function SourcesView(): ReactElement {
 
   const { reload } = list;
   const writing = known?.writing ?? undefined;
-  const [refreshing, setRefreshing] = useState(false);
-  if (refreshing && !list.loading) setRefreshing(false);
   useEffect(() => {
     if (!writing || list.loading) return;
     let active = true;
@@ -103,21 +100,6 @@ export function SourcesView(): ReactElement {
   return (
     <TabFrame
       tab='sources'
-      actions={
-        <>
-          {known?.hasSourceTypes ? (
-            <AddSource disabled={!storeWritable} />
-          ) : null}
-          <RefreshButton
-            label={t('common.refresh')}
-            refreshing={refreshing && list.loading}
-            onRefresh={() => {
-              setRefreshing(true);
-              reload();
-            }}
-          />
-        </>
-      }
       after={
         <>
           {removal.element}
@@ -131,6 +113,12 @@ export function SourcesView(): ReactElement {
           <AlertDescription>{t('sources.readOnly')}</AlertDescription>
         </Alert>
       )}
+      {/* Holds its place during the first load, so that the table does not move down when the button appears. */}
+      {(known?.hasSourceTypes ?? (list.loading && !list.error)) ? (
+        <div className='flex min-h-8 justify-end'>
+          {known ? <AddSource disabled={!storeWritable} /> : null}
+        </div>
+      ) : null}
       {empty && !known.hasSourceTypes ? (
         <NoSourceTypes />
       ) : empty ? (
@@ -184,11 +172,10 @@ export function SourcesView(): ReactElement {
 function AddSource({ disabled }: { readonly disabled: boolean }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const { search } = useLocation();
-  const label = t('sources.add');
   const content = (
     <>
       <PlusIcon aria-hidden='true' />
-      <span className='max-sm:sr-only'>{label}</span>
+      {t('sources.add')}
     </>
   );
   return disabled ? (

@@ -525,7 +525,6 @@ const enUS = {
     discardHint: 'Your unsaved changes will be lost.',
     edit: 'Edit',
     loading: 'Loading',
-    refresh: 'Refresh',
     view: 'View',
   },
   dataTable: {

@@ -463,6 +463,22 @@ describe('Source list', () => {
     await screen.findByText('Interns');
   }, 15_000);
 
+  it.each([
+    ['above the table', [summary()], 'Staff'],
+    ['in the same place of an empty list', [], 'No sync sources yet'],
+  ])('offers to add a source %s', async (_, sources, text) => {
+    await open(LIST, { sources });
+    await screen.findByText(text);
+    const add = screen.getAllByRole('button', { name: 'Add source' });
+    expect(add).toHaveLength(1);
+    expect(screen.getByRole('tabpanel')).toContainElement(add[0]!);
+    expect(
+      add[0]!.compareDocumentPosition(screen.getByText(text)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
   it('offers no change while the application cannot save settings', async () => {
     await open(LIST, {
       sources: [summary()],

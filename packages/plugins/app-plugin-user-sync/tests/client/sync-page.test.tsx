@@ -1013,7 +1013,7 @@ describe('History', () => {
     ).toMatchObject({ result: 'partial,failed' });
   });
 
-  it('reads the list again silently, and says so when a filter loads', async () => {
+  it('is read again on return to its tab, and says so when a filter loads', async () => {
     let answers: Promise<unknown> | undefined;
     const hold = () => {
       const held = Promise.withResolvers<unknown>();
@@ -1029,12 +1029,11 @@ describe('History', () => {
       answer: ({ path }) => (path === 'userSync/runs' ? answers : undefined),
     });
     await screen.findByText('Root');
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+    await waitFor(() => expect(screen.queryByText('Root')).toBeNull());
     let release = hold();
-    await click('Refresh');
-    // Longer than it takes until loading is shown.
-    await new Promise((done) => setTimeout(done, 600));
-    expect(screen.queryByRole('status', { name: 'Refreshing' })).toBeNull();
-    expect(screen.getByText('Root')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
     release('Ada');
     await screen.findByText('Ada');
 

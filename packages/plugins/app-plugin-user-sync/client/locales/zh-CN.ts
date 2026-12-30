@@ -477,7 +477,6 @@ const zhCN: UserSyncClientLocale = {
     discardHint: '未保存的修改将丢失。',
     edit: '编辑',
     loading: '加载中',
-    refresh: '刷新',
     view: '查看',
   },
   dataTable: {

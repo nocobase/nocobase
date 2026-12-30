@@ -546,7 +546,6 @@ const ruRU: UserSyncClientLocale = {
     discardHint: 'Несохранённые изменения будут потеряны.',
     edit: 'Изменить',
     loading: 'Загрузка',
-    refresh: 'Обновить',
     view: 'Открыть',
   },
   dataTable: {

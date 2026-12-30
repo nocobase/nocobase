@@ -546,7 +546,6 @@ const idID: UserSyncClientLocale = {
     discardHint: 'Perubahan yang belum disimpan akan hilang.',
     edit: 'Edit',
     loading: 'Memuat',
-    refresh: 'Muat ulang',
     view: 'Lihat',
   },
   dataTable: {

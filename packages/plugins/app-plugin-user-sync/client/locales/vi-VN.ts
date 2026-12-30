@@ -527,7 +527,6 @@ const viVN: UserSyncClientLocale = {
     discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
     edit: 'Sửa',
     loading: 'Đang tải',
-    refresh: 'Làm mới',
     view: 'Xem',
   },
   dataTable: {

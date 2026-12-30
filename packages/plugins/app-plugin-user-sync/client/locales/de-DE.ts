@@ -572,7 +572,6 @@ const deDE: UserSyncClientLocale = {
     discardHint: 'Ungespeicherte Änderungen gehen verloren.',
     edit: 'Bearbeiten',
     loading: 'Wird geladen',
-    refresh: 'Aktualisieren',
     view: 'Anzeigen',
   },
   dataTable: {
