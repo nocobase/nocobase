@@ -39,6 +39,11 @@ function: File upload and storage
     "permission": true
   },
   {
+    "key": "files.storage-disk-back",
+    "title": "An administrator returns from a storage's details to the storage list",
+    "expected": "The details show no back link above their title. On a desktop the File storage level of the page header's breadcrumb, and on a phone the back arrow in the page header, returns to the storage list. An address naming a storage that is not configured says so and offers Back to file storage."
+  },
+  {
     "key": "files.storage-new-app",
     "title": "An administrator opens File storage in a new application",
     "expected": "Only the local storage is listed, marked as the default and complete, with no incomplete-storage warning."

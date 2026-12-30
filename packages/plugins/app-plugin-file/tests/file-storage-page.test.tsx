@@ -1,4 +1,8 @@
-import type { ClientApplication } from '@nocobase/app-client';
+import {
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+  type ClientApplication,
+} from '@nocobase/app-client';
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -12,6 +16,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import file, {
@@ -334,12 +339,31 @@ function renderPage(
   route: string,
   fetch: (request: Request) => Response | Promise<Response>,
 ) {
-  return renderWithApp(<FileStoragePage />, {
-    plugins: [file()],
-    namespace: NAMESPACE,
-    route,
-    fetch,
-  });
+  return renderWithApp(
+    <PageBreadcrumbProvider>
+      <HeaderTrail />
+      <FileStoragePage />
+    </PageBreadcrumbProvider>,
+    { plugins: [file()], namespace: NAMESPACE, route, fetch },
+  );
+}
+
+/** The trail the page declares, as an application's header renders it. */
+function HeaderTrail(): ReactElement {
+  const levels = usePageBreadcrumbLevels() ?? [];
+  return (
+    <nav aria-label='Breadcrumb'>
+      {levels.map(({ label, to }) =>
+        to ? (
+          <Link key={label} to={to}>
+            {label}
+          </Link>
+        ) : (
+          <span key={label}>{label}</span>
+        ),
+      )}
+    </nav>
+  );
 }
 
 describe('formatting', () => {
@@ -627,7 +651,7 @@ describe('file storage page', () => {
     expect(await row('fine').findByText('Not checked')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'broken' }));
     await screen.findByRole('heading', { level: 1, name: /broken/ });
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     await screen.findByRole('link', { name: 'broken' });
     expect(api.checks.mock.calls).toEqual([['fine'], ['broken']]);
   });
@@ -758,7 +782,7 @@ describe('file storage page', () => {
     expect(await screen.findByRole('link', { name: 'local' })).toBeTruthy();
   });
 
-  it('loads a disk opened directly without showing the list header first, and offers a way back', async () => {
+  it('loads a disk opened directly without showing the list header first, and leads back through the breadcrumb alone', async () => {
     let answer: (value: Response) => void = () => {};
     const api = server({
       storage: () => new Promise<Response>((resolve) => (answer = resolve)),
@@ -775,7 +799,10 @@ describe('file storage page', () => {
     const urls = screen.getByText('Download links').closest('div')!;
     expect(within(urls).getByText('Configuration')).toBeTruthy();
     expect(screen.getByText('files.example.com')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    expect(
+      screen.queryByRole('link', { name: 'Back to file storage' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'File storage' }),
     ).toBeTruthy();
@@ -1771,7 +1798,7 @@ describe('disk settings', () => {
     await renderPage('/?disk=attic', api.fetch);
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'How to change' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     fireEvent.click(await screen.findByRole('link', { name: 'archive' }));
     expect(
       await screen.findByRole('button', { name: 'How to change' }),
