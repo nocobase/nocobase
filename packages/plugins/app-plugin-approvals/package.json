@@ -357,6 +357,7 @@
     "@babel/types": "catalog:",
     "typescript6": "catalog:",
     "@base-ui/react": "catalog:",
+    "@nocobase/app-cli-client": "workspace:*",
     "@nocobase/app-plugin-authentication": "workspace:*",
     "@nocobase/app-plugin-department": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",
