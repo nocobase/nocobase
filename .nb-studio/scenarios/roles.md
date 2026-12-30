@@ -5,6 +5,12 @@ function: Roles and permission inspection
 ```json
 [
   {
+    "key": "roles.delegation",
+    "title": "A delegated administrator grants access within their own scope",
+    "expected": "Creating, expanding, or assigning a role beyond the caller’s actions or data scope leaves access unchanged, including for scoped keys that assign roles through user management or invitations. Delegates can still grant access within their scope, reduce grants, and revoke ordinary roles. Only unrestricted administrators can assign or revoke unrestricted roles.",
+    "permission": true
+  },
+  {
     "key": "roles.list",
     "title": "An administrator reviews configured roles",
     "expected": "The Roles page lists built-in and application roles with their scopes. Non-root administrators see controls to create, edit, delete, and assign custom roles only for the actions they have been granted.",
@@ -156,7 +162,7 @@ function: Roles and permission inspection
   {
     "key": "roles.read-only-viewer",
     "title": "A role that may open Roles and view roles sees them read-only",
-    "expected": "An identity holding access to the Roles page and Roles & permissions · View sees Roles under Roles & permissions and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. An identity holding only Assign members can add and remove members of a role through the API without being able to read roles. A member without these grants does not see Roles at all.",
+    "expected": "An identity holding access to the Roles page and Roles & permissions · View sees Roles under Roles & permissions and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. An identity holding only Assign members can add and remove members of an empty role through the API without being able to read roles. A member without these grants does not see Roles at all.",
     "permission": true
   },
   {

@@ -5,6 +5,12 @@ function: Default access, sharing, and restrictions
 ```json
 [
   {
+    "key": "data-rules.picker-access",
+    "title": "A rule editor selects a readable record",
+    "expected": "Default access, sharing, and restriction rule pickers show only readable records and fields from eligible tables. The total excludes inaccessible records.",
+    "permission": true
+  },
+  {
     "key": "data-access.default-create",
     "title": "An administrator adds a default access rule",
     "expected": "The rule's eligible users can read records that match the saved rule.",

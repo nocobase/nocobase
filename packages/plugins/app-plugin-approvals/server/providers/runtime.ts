@@ -293,17 +293,16 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
           }
           return groups;
         },
-        roles: async () =>
-          container.has(authorizationToken)
-            ? (
-                await container
-                  .resolve(authorizationToken)
-                  .permissionSets.list()
-              ).map((set) => ({
-                key: set.key,
-                ...(set.title === undefined ? {} : { title: set.title }),
-              }))
-            : [],
+        roles: async () => {
+          if (!container.has(authorizationToken)) return [];
+          const { permissionSets } = container.resolve(authorizationToken);
+          return (await permissionSets.list())
+            .filter((set) => !permissionSets.protection(set.key)?.hidden)
+            .map((set) => ({
+              key: set.key,
+              ...(set.title === undefined ? {} : { title: set.title }),
+            }));
+        },
         engine: () => container.resolve(approvalEngineToken),
         deleteAttachment: (file) =>
           container.resolve(driveManagerToken).use(file.disk).delete(file.key),

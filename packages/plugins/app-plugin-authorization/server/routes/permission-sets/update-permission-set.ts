@@ -11,6 +11,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  checkDelegation,
   PERMISSION_SETS_SETTINGS,
   ROLE_ACTIONS,
   settingsRouteError,
@@ -108,6 +109,25 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
       async (context) => {
         const { key } = context.req.valid('param');
         const changes = context.req.valid('json');
+        // Checked before the write transaction, which owns the only connection on SQLite; the check reads the caller's
+        // own roles and rules. Saving at the revision it compared with keeps a concurrent edit from invalidating it.
+        let checkedRevision: string | undefined;
+        if (changes.grants !== undefined) {
+          const current = await api.get(key);
+          if (!current) throw notFound(key);
+          const input = permissionSetInput({
+            key: current.key,
+            grants: changes.grants,
+          });
+          validateGrants(host, input);
+          await checkDelegation(
+            host,
+            context.var.authz,
+            input.grants,
+            current.grants,
+          );
+          checkedRevision = current.revision;
+        }
         const data = await submitSettingsMutation(
           changes,
           async (transaction) => {
@@ -144,7 +164,11 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
               }
             return summarize(
               bound,
-              await bound.update(key, input, changes.expectedRevision),
+              await bound.update(
+                key,
+                input,
+                changes.expectedRevision ?? checkedRevision,
+              ),
             );
           },
           () => context.var.authz.require(ROLE_ACTIONS.view),
