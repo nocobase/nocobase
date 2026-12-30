@@ -1,5 +1,6 @@
 import type { MailSignature } from '../mail-client.js';
 
+import { parseInertHtml } from './mail-html-safety.js';
 import { htmlToPlainText, sanitizeMailHtml } from './mail-template.js';
 
 export interface MailSignatureContent {
@@ -13,14 +14,7 @@ export function replaceMailSignatureContent(
   signatures: readonly MailSignature[],
   signatureId: string,
 ): MailSignatureContent {
-  const html = stripKnownSuffix(
-    content.html,
-    signatures
-      .map((signature) => signatureHtmlSuffix(signature))
-      .filter(Boolean),
-  );
-  // Editing rebuilds plain text without the signature separator. Only the
-  // unchanged HTML suffix still identifies the managed part of the message.
+  const html = stripManagedSignatures(content.html, signatures);
   const text = content.html
     ? html === content.html
       ? content.text
@@ -36,20 +30,40 @@ export function replaceMailSignatureContent(
           signatureId ? item.id === signatureId : item.isDefault,
         );
   if (!signature) return { text, html };
-  const signatureHtml = signatureHtmlSuffix(signature);
+  const signatureHtml = signatureContentHtml(signature);
   return {
     text: signature.text.trim() ? `${text}\n\n-- \n${signature.text}` : text,
-    html: signatureHtml ? `${html}${signatureHtml}` : html,
+    html: signatureHtml.trim()
+      ? `${html}<br><br><div class="nocobase-mail-signature">${signatureHtml}</div>`
+      : html,
   };
 }
 
-function signatureHtmlSuffix(signature: MailSignature): string {
-  const content = sanitizeMailHtml(
+function signatureContentHtml(signature: MailSignature): string {
+  return sanitizeMailHtml(
     signature.html ?? escapeHtmlForSignature(signature.text),
   );
-  return content.trim()
-    ? `<br><br><div class="nocobase-mail-signature">${content}</div>`
-    : '';
+}
+
+function stripManagedSignatures(
+  html: string,
+  signatures: readonly MailSignature[],
+): string {
+  if (!html.includes('nocobase-mail-signature')) return html;
+  const { body } = parseInertHtml(html);
+  const known = new Set(signatures.map(signatureContentHtml));
+  let removed = false;
+  for (const block of body.querySelectorAll('div.nocobase-mail-signature')) {
+    // Enter can nest the block in a paragraph or consume a separator.
+    // Keep signatures the author edited, even if the marker remains.
+    if (!known.has(block.innerHTML)) continue;
+    for (let i = 0; i < 2 && block.previousSibling?.nodeName === 'BR'; i++) {
+      block.previousSibling.remove();
+    }
+    block.remove();
+    removed = true;
+  }
+  return removed ? body.innerHTML : html;
 }
 
 function stripKnownSuffix(value: string, suffixes: readonly string[]): string {

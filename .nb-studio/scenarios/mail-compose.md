@@ -50,12 +50,12 @@ function: Mail drafts and sending
   {
     "key": "mail-compose.remove-signature",
     "title": "A user sends an edited message without the default signature",
-    "expected": "The recipient sees the full body and quoted content in both plain text and HTML, without the removed signature, even after reopening a draft.",
+    "expected": "The recipient sees all the text of a multiline body and the quoted content in both plain text and HTML, without the removed signature, even after reopening a draft.",
     "requires": ["mail"]
   },
   {
     "key": "mail-compose.switch-signature",
-    "title": "A user changes the signature after writing a message",
+    "title": "A user changes the signature after writing a multiline message",
     "expected": "The recipient sees only the final signature, exactly once in both plain text and HTML, even after repeated selections.",
     "requires": ["mail"]
   },
