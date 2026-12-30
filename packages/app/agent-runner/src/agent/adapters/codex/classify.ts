@@ -37,6 +37,16 @@ const ERROR_INFO: Readonly<Record<string, FailureReason>> = {
   sandboxError: 'toolProcess',
 };
 
+/**
+ * Signed in with ChatGPT, the app-server looks up the account's workspace before
+ * it calls a model. It reports a failure of that lookup only in the message
+ * (`codexErrorInfo` is `other`, or an RPC error -32603), and folds every cause
+ * except a 401 into "failed".
+ */
+const ROUTING_UNREACHABLE = /workspace routing discovery (?:failed|timed out)/i;
+const ROUTING_SIGN_IN =
+  /workspace routing discovery unauthorized \(401\)|selected workspace missing from routing discovery|workspace routing requires a ChatGPT account id|Sign in to a government workspace to use the configured government backend/i;
+
 function infoKey(info: CodexErrorInfo | null | undefined): string | undefined {
   if (!info) return undefined;
   if (typeof info === 'string') return info;
@@ -54,6 +64,10 @@ export function classifyCodexFailure(
 ): ClassifiedFailure {
   const message = signal.message || 'Codex run failed';
   if (signal.aborted) return { reason: 'cancelled', message };
+
+  if (ROUTING_SIGN_IN.test(message)) return { reason: 'toolAuth', message };
+  if (ROUTING_UNREACHABLE.test(message))
+    return { reason: 'toolNetwork', message };
 
   const key = infoKey(signal.codexErrorInfo);
   if (key === 'usageLimitExceeded' || usageExhausted(message))

@@ -471,31 +471,6 @@ describe('Mail settings saved at runtime', () => {
     ).toBe(201);
   });
 
-  it('protects both servers while accounts are connected', async () => {
-    const { patch } = await settings({ accounts: { deployed: 1 } });
-    for (const protocol of ['imap', 'smtp']) {
-      for (const edit of [
-        { host: 'other.example.com' },
-        { port: 1234 },
-        { secure: false },
-        { rejectUnauthorized: false },
-      ]) {
-        expect(
-          await patch('providers/deployed', {
-            [protocol]: { ...server, ...edit },
-          }),
-        ).toMatchObject({
-          status: 400,
-          body: { error: { reason: 'MAIL_PROVIDER_IN_USE' } },
-        });
-      }
-    }
-    expect(
-      (await patch('providers/deployed', { imap: server, title: 'Personal' }))
-        .status,
-    ).toBe(200);
-  });
-
   it('keeps Providers in use in place', async () => {
     const { call, overview, mail } = await settings({
       accounts: { google: 2 },

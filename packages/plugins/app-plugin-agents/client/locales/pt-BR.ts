@@ -127,7 +127,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         'Este agente não aceita o nível de raciocínio escolhido. Escolha outro.',
       MODEL_KEY_REQUIRED:
-        'Insira a chave de API novamente após alterar o provedor ou a URL base.',
+        'Insira a chave de API novamente após alterar o provedor, o protocolo, o host ou a porta.',
       MODEL_UNAVAILABLE: 'Este modelo não está disponível.',
       NO_CHAT_AGENT: 'Não há nenhum Chat Agent que você possa usar.',
       SERVICE_UNAVAILABLE:

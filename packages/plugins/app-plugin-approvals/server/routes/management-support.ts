@@ -61,7 +61,7 @@ export const notFound: Record<number, ApiResponseObject> = {
 export const draftChanged: Record<number, ApiResponseObject> = {
   409: apiErrorResponse(
     409,
-    'The version changed (DRAFT_CHANGED), was frozen (VERSION_FROZEN), is in use and cannot be edited by an agent (VERSION_ACTIVE), or is busy (APPROVAL_BUSY).',
+    'The version changed (DRAFT_CHANGED), was frozen (VERSION_FROZEN), is in use and requires publish permission (VERSION_ACTIVE), or is busy (APPROVAL_BUSY).',
   ),
 };
 export const precondition = (
@@ -96,13 +96,14 @@ export async function actorOf(
     canActivate: await holds(
       c,
       'approvalFlows.flows/view',
-      'approvalFlows.flows/manage',
+      'approvalFlows.flows/publish',
     ),
-    // Interface code is an extension's: without one there is nothing that writes it.
-    canCode:
-      (await c
-        .get('approvalExtensions')
-        ?.canCode?.((...keys) => holds(c, ...keys))) === true,
+    canCode: await holds(
+      c,
+      'approvalFlows.flows/view',
+      'approvalFlows.flows/manage',
+      'approvalFlows.flows/code',
+    ),
     viaAgent: c.get('viaAgent') === true,
     ...(viewer.locale ? { locale: viewer.locale } : {}),
   };

@@ -1453,6 +1453,12 @@ describe('authenticators of a running application', () => {
       const discoveryUrl = idpOrigin + '/cross';
       const values = { discoveryUrl, clientSecret: 'fixture' };
       expect(
+        await manage('POST', 'corp/test', { values: { discoveryUrl } }),
+      ).toMatchObject({
+        body: { data: { ok: false, code: 'DISCOVERY_INVALID' } },
+      });
+      expect(strangerReceived).toEqual([]);
+      expect(
         await write('PATCH', 'corp', { values: { discoveryUrl } }),
       ).toMatchObject({
         status: 400,

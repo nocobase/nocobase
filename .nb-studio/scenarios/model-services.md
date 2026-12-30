@@ -7,7 +7,7 @@ function: Agent model services
   {
     "key": "model-services.change-endpoint",
     "title": "An operator changes the destination of a model service with a saved API key",
-    "expected": "Testing or saving a different base URL asks for the API key again. The saved service keeps its original address until a replacement key is supplied.",
+    "expected": "Changing only the path works with the saved key. Testing, fetching models, or saving after a change of protocol, host, or port prompts for the key again. A blank URL uses the provider’s default.",
     "permission": true
   },
   {

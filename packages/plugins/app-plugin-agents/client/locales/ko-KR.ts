@@ -127,7 +127,7 @@ const koKR: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         '이 에이전트는 선택한 추론 수준을 지원하지 않습니다. 다른 수준을 선택해 주세요.',
       MODEL_KEY_REQUIRED:
-        '제공업체 또는 기본 URL을 변경한 후 API 키를 다시 입력하세요.',
+        '제공업체, 프로토콜, 호스트 또는 포트를 변경한 후 API 키를 다시 입력하세요.',
       MODEL_UNAVAILABLE: '이 모델을 사용할 수 없습니다.',
       NO_CHAT_AGENT: '사용할 수 있는 Chat Agent가 없습니다.',
       SERVICE_UNAVAILABLE: '이 모델 서비스가 없거나 비활성 상태입니다.',

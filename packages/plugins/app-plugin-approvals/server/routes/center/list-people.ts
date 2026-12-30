@@ -83,11 +83,15 @@ const approvalFlowsListPeople: AppApiRouteContribution<AppPluginApplication> =
           ));
         if (
           !detailed &&
-          !(await views().hasOpenTask(viewer)) &&
-          !(
-            query.approvalKey &&
-            (await views().hasStartablePeopleField(query.approvalKey, viewer))
-          )
+          (viewer.scopedKey ||
+            (!(await views().hasOpenTask(viewer)) &&
+              !(
+                query.approvalKey &&
+                (await views().hasStartablePeopleField(
+                  query.approvalKey,
+                  viewer,
+                ))
+              )))
         )
           throw new ApprovalFlowsError(
             'PERMISSION_DENIED',

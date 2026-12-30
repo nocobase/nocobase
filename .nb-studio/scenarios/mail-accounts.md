@@ -5,12 +5,6 @@ function: Connected mail accounts
 ```json
 [
   {
-    "key": "mail-accounts.server-changed",
-    "title": "A member connects a mailbox while the administrator changes its server",
-    "expected": "The member is asked to connect again, and the mailbox does not appear in the account list.",
-    "requires": ["mail"]
-  },
-  {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
     "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. If refreshing the account list fails, the error is shown and Refresh works again. A member without Mail access sees no Mail settings link in the Mail sidebar, and Personal settings never lists My mailboxes.",

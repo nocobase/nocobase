@@ -66,10 +66,7 @@ const viVN: LocaleResource<typeof enUS> = {
     settingsRejected:
       'Cấu hình không chấp nhận các cài đặt này. Hãy kiểm tra giá trị rồi thử lại.',
     providerNameTaken: 'Tên này đã được sử dụng.',
-    providerChanged:
-      'Cài đặt máy chủ thư đã thay đổi. Hãy kết nối lại tài khoản.',
-    providerInUse:
-      'Ngắt kết nối tất cả tài khoản trước khi thay đổi cài đặt máy chủ hoặc xóa nhà cung cấp này.',
+    providerInUse: 'Vẫn còn tài khoản kết nối qua nhà cung cấp này.',
     providerNotDeletable:
       'Nhà cung cấp này thuộc cấu hình triển khai nên chỉ có thể tắt.',
     providerNotFound: 'Nhà cung cấp này không còn tồn tại.',

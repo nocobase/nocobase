@@ -106,8 +106,8 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
     show: (item, section) => go({ item, section }, section !== undefined),
     open,
     staysOnItem: ({ pathname = page, search = '' }) => {
-      // Any other page leaves the item, whatever its query; the guides below this page only cover it.
-      if (!matchPath({ path: page, end: false }, pathname)) return false;
+      // Any other page leaves the item, whatever its query.
+      if (!matchPath(page, pathname)) return false;
       const next = placeOf(search);
       return (
         next.tab === place.tab &&

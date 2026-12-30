@@ -449,6 +449,40 @@ describe('available models groups', () => {
     ]);
   });
 
+  it.each([
+    { name: 'with its reason', statusReason: 'notLoggedIn' as const },
+    { name: 'from an older runner without a reason', statusReason: undefined },
+  ])(
+    'puts a missing sign-in $name before a root refusal',
+    async ({ statusReason }) => {
+      h = await createHarness();
+      const report = (name: string, info: Partial<ToolInfo>) =>
+        h.registerRunner({
+          name,
+          enabledTools: ['claude'],
+          tools: [{ kind: 'claude', authenticated: false, ...info }],
+        });
+      await report('root', { status: 'failed', statusReason: 'rootUser' });
+      const groups = async () =>
+        (
+          await h.request('GET', '/agents/availableModels', {
+            user: 'admin',
+            can: ['agents.agents/read'],
+          })
+        ).body.data;
+      expect(await groups()).toEqual([
+        expect.objectContaining({ status: 'failed', statusReason: 'rootUser' }),
+      ]);
+      await report('signed-out', {
+        status: 'needsLogin',
+        ...(statusReason ? { statusReason } : {}),
+      });
+      const [group] = await groups();
+      expect(group).toMatchObject({ status: 'needsSetup', runnerCount: 2 });
+      expect(group.statusReason).toBe(statusReason);
+    },
+  );
+
   it('keeps unconfirmed sign-in in detection failure rather than claiming setup is missing', async () => {
     h = await createHarness();
     await h.registerRunner({

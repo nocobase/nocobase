@@ -129,7 +129,7 @@ const deDE: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         'Dieser Agent unterstützt den gewählten Denkaufwand nicht. Wählen Sie einen anderen.',
       MODEL_KEY_REQUIRED:
-        'Geben Sie den API-Schlüssel nach einer Änderung des Anbieters oder der Basis-URL erneut ein.',
+        'Geben Sie den API-Schlüssel nach einer Änderung von Anbieter, Protokoll, Host oder Port erneut ein.',
       MODEL_UNAVAILABLE: 'Dieses Modell ist nicht verfügbar.',
       NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
       SERVICE_UNAVAILABLE:

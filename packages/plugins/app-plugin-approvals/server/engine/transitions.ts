@@ -126,9 +126,10 @@ export class Transitions {
         !(transition === 'terminate' && end?.skipHooks) &&
         this.ctx.hooks.hooksEnabled(op.model);
       const rows = runHooks
-        ? await op.db
-            .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-            .findMany({ filter: { runId: op.run.id, status: 'active' } })
+        ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+            filter: { runId: op.run.id, status: 'active' },
+            sort: (s) => s.field('id').asc(),
+          })
         : [];
       await this.firing(String(op.run.documentId), op, () =>
         op.tx.fire(
@@ -148,11 +149,17 @@ export class Transitions {
           op.db,
           String(op.run.documentId),
         );
-        for (const active of rows) {
+        // As on a return, a container leaves after its child steps.
+        const held = rows.filter((row) => row.ext?.containerRunId);
+        for (const active of [
+          ...held,
+          ...rows.filter((row) => !row.ext?.containerRunId),
+        ]) {
           const activeNode = op.model.places.get(active.nodeKey)?.node;
           if (
             activeNode &&
-            (activeNode.type === 'approve' || activeNode.type === 'handle')
+            activeNode.type !== 'branch' &&
+            !active.ext?.missingAtEntry
           )
             await this.ctx.hooks.afterLeave(
               op,
@@ -314,7 +321,8 @@ export class Transitions {
           op,
           op.leaving.node,
           op.leaving.run,
-          'rejected',
+          op.leaving.outcome,
+          op.leaving.target,
         );
       }
       if (op.conclusion !== 'return') {

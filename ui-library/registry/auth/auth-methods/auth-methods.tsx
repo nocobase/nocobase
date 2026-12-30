@@ -16,6 +16,8 @@ export interface AuthSsoProvider {
   readonly id: string;
   /** The provider's name. It labels the button, and names it when the group shows icons only. */
   readonly label: string;
+  /** The whole text of the button, in place of `continueWith` with the provider's name. */
+  readonly text?: string;
   readonly icon?: ReactNode;
   /** Renders a link instead of a button. */
   readonly href?: string;
@@ -121,7 +123,8 @@ export function AuthSsoButtons({
       )}
     >
       {providers.map((provider) => {
-        const text = continueWith.replace('{provider}', provider.label);
+        const text =
+          provider.text ?? continueWith.replace('{provider}', provider.label);
         const content = (
           <>
             {provider.icon ? (

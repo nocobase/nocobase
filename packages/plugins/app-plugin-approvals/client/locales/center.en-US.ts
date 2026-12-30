@@ -99,6 +99,7 @@ const messages = {
     next: 'Next',
     page: 'Page {{page}} of {{pages}}',
     read: 'Read',
+    step: 'Step',
     applicant: 'Applicant',
     number: 'Number',
     submitted: 'Submitted',
@@ -294,6 +295,8 @@ const messages = {
     forbidden: 'You do not have permission to view this approval',
     notFound: 'The approval does not exist or has been deleted',
     refresh: 'Refresh',
+    updated:
+      'This approval has been updated. Refreshing shows the latest version and may clear what you entered.',
     handle: 'Your action',
     handleHint:
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
@@ -490,7 +493,7 @@ const messages = {
     ENV_MISSING:
       'Required assignees are missing. Assign them before using this version.',
     CODE_NOT_ALLOWED:
-      'Editing interface code requires the “Manage approval flows” permission.',
+      'Editing interface code requires the “Edit approval code” permission.',
     VERSION_NOT_PENDING:
       'This version has already been processed. Refresh to view the latest status.',
     APPROVAL_DISABLED: 'This approval flow is disabled.',

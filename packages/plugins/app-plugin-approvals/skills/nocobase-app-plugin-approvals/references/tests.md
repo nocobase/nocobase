@@ -54,6 +54,8 @@ After pushing or importing a candidate, select it in the designer and open **Mor
 
 `actors` are aliases with the roles the flow names. `env` stands in for `env.json`: the people a step or the start names directly, by alias. `defaultApplicant` starts documents when a case or step names nobody.
 
+The test people have no departments or other relations, so a step assigned by another plugin's condition, such as `department.leaders`, finds nobody and a case that submits the flow fails with `The fixture has no provider for this condition type`. Check such a flow with `approvals check` and try it in a running application.
+
 ## documents.json
 
 ```json
@@ -130,4 +132,4 @@ Inside `data` and other values, `{ "$any": true }`, `{ "$absent": true }`, `{ "$
 | `localOnly`    | Test code, `*.test.ts(x)`: run it locally or in CI.                                                                                 |
 | `unsupported`  | Uses a planned assertion such as `changes`; `missing` identifies the missing capability.                                            |
 
-In Pro online sessions, after editing cases run `approvals check <key> <no>` and `approvals test run <key> --version <no> --json`. Read `approvals test get <run-id> --json` for the final report. Follow a failed step back to its original requirement and fix the draft or a mistaken fixture, then rerun that case and the full candidate suite. Record failing, skipped, browser-only and unsupported cases with their actual status.
+In Pro online sessions, save cases with the definition in one `versions edit`. Inspect `result.data.problems` and resolve errors. Run `approvals check <key> <no> --json` separately only for missing or truncated diagnostics or after personnel changes. Simulate each branch, then run `approvals test run <key> --version <no> --json`. Read `approvals test get <run-id> --json` for the final report. Follow a failed step back to its original requirement and fix the draft or a mistaken fixture, then rerun that case and the full candidate suite. Record failing, skipped, browser-only and unsupported cases with their actual status.

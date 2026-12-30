@@ -102,7 +102,7 @@
       }
     }
   },
-  "version": "3.0.0-beta.6",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -358,6 +358,7 @@
     "typescript6": "catalog:",
     "@base-ui/react": "catalog:",
     "@nocobase/app-plugin-authentication": "workspace:*",
+    "@nocobase/app-plugin-department": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",
     "@nocobase/app-plugin-notification-in-app": "workspace:*",
     "@nocobase/app-plugin-notification-providers": "workspace:*",

@@ -4,11 +4,7 @@ import type { DatabaseConnection, RepositoryFilter } from '@nocobase/db';
 import type { JsonObject, LifecycleTransaction } from '@nocobase/lifecycle';
 
 import type { ActContext, LeaveContext } from '../../shared/hooks.js';
-import type {
-  CompiledCcNode,
-  CompiledNode,
-  FlowModel,
-} from '../compiler/index.js';
+import type { CompiledNode, FlowModel } from '../compiler/index.js';
 
 import type {
   AutoReason,
@@ -24,6 +20,7 @@ import type {
 
 import type {
   Id,
+  HookedNode,
   WorkNode,
   HookAction,
   AutoDecision,
@@ -120,13 +117,13 @@ export interface ApprovalKernel {
   ) => Promise<void>;
   readonly afterEnter: (
     op: Operation,
-    node: WorkNode | CompiledCcNode,
+    node: HookedNode,
     nodeRun: NodeRunRow,
     vacant?: Map<string, string>,
   ) => Promise<void>;
   readonly afterLeave: (
     op: Operation,
-    node: WorkNode | CompiledCcNode,
+    node: HookedNode,
     nodeRun: NodeRunRow,
     outcome: LeaveContext<object>['outcome'],
     target?: string,

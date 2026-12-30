@@ -24,17 +24,3 @@ export interface ImapSmtpMailProviderConfig extends MailProviderConfig {
   readonly trashFolder?: string;
   readonly draftsFolder?: string;
 }
-
-/** Compare only the transport settings that determine where and how credentials are sent. */
-export function mailServersChanged(before: object, after: object): boolean {
-  return (['imap', 'smtp'] as const).some((protocol) => {
-    const a = (before as Partial<ImapSmtpMailProviderConfig>)[protocol];
-    const b = (after as Partial<ImapSmtpMailProviderConfig>)[protocol];
-    return (
-      a?.host !== b?.host ||
-      a?.port !== b?.port ||
-      a?.secure !== b?.secure ||
-      (a?.rejectUnauthorized ?? true) !== (b?.rejectUnauthorized ?? true)
-    );
-  });
-}

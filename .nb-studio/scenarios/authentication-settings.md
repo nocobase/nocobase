@@ -78,14 +78,14 @@ function: Authentication settings
   },
   {
     "key": "authentication-settings.configure-passkeys",
-    "title": "An administrator enables passkey sign-in",
-    "expected": "The saved policy enables the passkey option on the sign-in page.",
+    "title": "An administrator adds passkey sign-in with the passkey plugin registered",
+    "expected": "Passkey is added without filling in anything: the page has only the switch and the name shown by the browser, whose empty field shows the application's name, and no Advanced settings. The sign-in page offers Sign in with a passkey, and Passkey is no longer offered under Add an authenticator. Turning it off with the switch at the top applies at once and removes the button. A passkey is never the last way to sign in: turning off the last other method is refused.",
     "permission": true
   },
   {
     "key": "authentication-settings.enroll-passkey",
     "title": "A user adds a passkey to their account",
-    "expected": "The new passkey is listed under that account's security settings.",
+    "expected": "The new passkey is listed on Account and security under the name the person gave it, with its device type, whether it is backed up and when it was added; it can be renamed there.",
     "permission": true,
     "requires": ["device"]
   },
@@ -99,13 +99,13 @@ function: Authentication settings
   {
     "key": "authentication-settings.remove-passkey",
     "title": "A user removes a passkey",
-    "expected": "The removed passkey disappears from the account's security page.",
+    "expected": "After confirming in a dialog, the passkey disappears from Account and security and no longer signs in.",
     "permission": true
   },
   {
-    "key": "authentication-settings.open-method-guide",
-    "title": "An administrator opens the passkey guide by its address",
-    "expected": "The guide shows in place of the Authentication page, matching the address and breadcrumb; going back shows the Authentication page. The page itself does not offer passkeys."
+    "key": "authentication-settings.passkey-not-registered",
+    "title": "An administrator chooses Passkey while the passkey plugin is not registered",
+    "expected": "Add an authenticator offers Passkey and shows one line with the command that registers the plugin and a button that copies it. Nothing can be saved, and the sign-in page and Account and security show no passkey."
   },
   {
     "key": "authentication-settings.linkable-providers",
@@ -153,7 +153,7 @@ function: Authentication settings
   {
     "key": "auth.settings-access",
     "title": "A member opens the Authentication settings",
-    "expected": "One Authentication entry opens the settings. Without page access its URL and that of the passkey guide show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
+    "expected": "One Authentication entry opens the settings. Without page access its URL shows Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
     "permission": true
   },
   {
@@ -204,7 +204,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.former-addresses",
     "title": "An administrator opens a saved address of the former Authentication page",
-    "expected": "The address of the former registration or password tab opens that part of Email & password, and the one of the single sign-on guide opens the Authenticators tab.",
+    "expected": "The address of the former registration or password tab opens that part of Email & password.",
     "permission": true
   }
 ]

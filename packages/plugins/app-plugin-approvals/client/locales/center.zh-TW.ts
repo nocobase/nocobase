@@ -100,6 +100,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     next: '下一頁',
     page: '第 {{page}} / {{pages}} 頁',
     read: '已讀',
+    step: '關卡',
     applicant: '申請人',
     number: '編號',
     submitted: '提交時間',
@@ -289,6 +290,8 @@ const centerZhTW: LocaleResource<typeof center> = {
     forbidden: '您沒有檢視此簽核的權限',
     notFound: '此簽核不存在或已刪除',
     refresh: '重新整理',
+    updated:
+      '此簽核已更新。重新整理後會顯示最新內容，您填寫的內容可能會被清除。',
     handle: '待您處理',
     handleHint:
       '您負責處理「{{node}}」。可編輯的欄位即為此關卡要填寫或修改的內容。',
@@ -469,7 +472,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     NOT_ASSIGNEE: '此任務並未指派給您。',
     PERMISSION_DENIED: '您沒有執行此操作的權限。',
     ENV_MISSING: '部分關卡缺少處理人，請指定後再使用此版本。',
-    CODE_NOT_ALLOWED: '編輯介面程式碼需要「管理簽核流程」權限。',
+    CODE_NOT_ALLOWED: '編輯介面程式碼需要「編輯簽核程式碼」權限。',
     VERSION_NOT_PENDING: '此版本已處理過，請重新整理以檢視最新狀態。',
     APPROVAL_DISABLED: '此簽核流程已停用。',
     APPROVAL_FLOW_NOT_FOUND: '此簽核流程不存在。',

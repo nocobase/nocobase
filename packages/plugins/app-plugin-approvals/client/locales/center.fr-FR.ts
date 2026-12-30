@@ -103,6 +103,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     next: 'Suivant',
     page: 'Page {{page}} sur {{pages}}',
     read: 'Lu',
+    step: 'Étape',
     applicant: 'Demandeur',
     number: 'Numéro',
     submitted: 'Soumise le',
@@ -309,6 +310,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     forbidden: 'Vous n’avez pas l’autorisation de voir cette demande',
     notFound: 'La demande n’existe pas ou a été supprimée',
     refresh: 'Actualiser',
+    updated:
+      'La demande a été mise à jour. L’actualisation affiche la dernière version et peut effacer votre saisie.',
     handle: 'Votre intervention',
     handleHint:
       'Vous intervenez à l’étape « {{node}} ». Les champs modifiables sont ceux à remplir ou à modifier à cette étape.',
@@ -507,7 +510,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Il manque des personnes chargées. Désignez-les avant d’utiliser cette version.',
     CODE_NOT_ALLOWED:
-      'Modifier le code de l’interface nécessite l’autorisation « Gérer les circuits d’approbation ».',
+      'Modifier le code de l’interface nécessite l’autorisation « Modifier le code d’approbation ».',
     VERSION_NOT_PENDING:
       'Cette version a déjà été traitée. Actualisez la page pour voir son état actuel.',
     APPROVAL_DISABLED: 'Ce circuit d’approbation est désactivé.',

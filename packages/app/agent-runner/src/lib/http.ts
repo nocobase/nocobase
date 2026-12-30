@@ -76,6 +76,9 @@ export function dataOf(body: unknown): unknown {
     : body;
 }
 
+/** The request deadline elapsed independently of caller cancellation. */
+export class RequestTimeoutError extends ApiError {}
+
 export interface ApiClientOptions {
   server: string;
   headers: Record<string, string>;
@@ -314,7 +317,11 @@ export class ApiClient {
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new ApiError(
+      const Failure =
+        timeout.aborted && !options.signal?.aborted
+          ? RequestTimeoutError
+          : ApiError;
+      throw new Failure(
         0,
         'NETWORK',
         `Could not reach ${url.origin}: ${reason}`,

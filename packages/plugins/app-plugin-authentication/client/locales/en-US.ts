@@ -46,7 +46,6 @@ const messages = {
     },
     methods: {
       missingSettings: '{{provider}} is missing {{settings}}',
-      migration: 'Database migration',
       password: {
         title: 'Password',
         descriptionEmail: 'Email and a password',
@@ -207,147 +206,6 @@ const messages = {
       },
     },
   },
-  guide: {
-    handOver: 'Hand over to an agent',
-    promptHint:
-      'Filled in from this application’s configuration; edit it before copying if needed.',
-    publicOriginMissing:
-      'app.publicOrigin is not set, so the prompt uses the address you are browsing ({{origin}}). Confirm it is the public address.',
-    notes: 'Notes',
-    after: 'After deploying',
-    passkey: {
-      title: 'Turn on passkeys',
-      description:
-        'Once it is on, people add a passkey (fingerprint, face or security key) in Account and security, and the sign-in page offers “Sign in with a passkey”. It takes a code change, a database migration and a redeployment: give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). This page saves nothing.',
-      note1:
-        'Passkeys only work over HTTPS (localhost excepted); otherwise the browser refuses them.',
-      note2:
-        'Changing the domain after deployment invalidates every passkey already added.',
-      after:
-        'The sign-in page offers “Sign in with a passkey”, and Account and security shows a Passkeys section.',
-    },
-  },
-  prompt: {
-    title: 'Prompt',
-    copy: 'Copy prompt',
-    label: 'Prompt for your development agent',
-    followSignIn:
-      'Follow the “Adding sign-in methods” reference of the nocobase-app-plugin-authentication Skill:',
-    followPlugin:
-      'Follow the “Enabling an official Better Auth plugin” reference of the nocobase-app-plugin-authentication Skill:',
-    discoveryUnknown:
-      '(the OIDC discovery URL {{name}} publishes, ending in /.well-known/openid-configuration)',
-    sso: {
-      intro:
-        'Turn on single sign-on with {{name}} in this NocoBase application (auth.authenticators, type: oidc).',
-      add: 'In server/config/auth.ts, add {{id}} with type: oidc and discoveryUrl {{discovery}} to authenticators, keeping the entries already there.',
-    },
-    application: 'The application is {{appName}}, reached at {{origin}}.',
-    oauth: {
-      intro:
-        'Turn on sign-in with {{name}} in this NocoBase application. type: social does not cover {{name}}, so connect it under auth.authenticators with type: oidc, which also takes the endpoints of an OAuth 2.0 provider.',
-      add: 'In server/config/auth.ts, add {{id}} with type: oidc to authenticators, keeping the entries already there. If {{name}} publishes OIDC discovery, set its discoveryUrl. Otherwise set authorizationUrl, tokenUrl and userInfoUrl from {{name}}’s documentation; the user info then has to return the account id as sub or id, and an email. If {{name}} works differently, register an authenticator type for it as “Provide a type from the application” in the Skill’s authenticators reference describes.',
-    },
-    social: {
-      intro:
-        'Turn on sign-in with {{name}} in this NocoBase application (auth.authenticators, type: social).',
-      add: 'In server/config/auth.ts, add {{id}} with type: social and provider: {{id}} to authenticators, keeping the entries already there.',
-    },
-    custom: {
-      intro:
-        'Turn on single sign-on with {{name}} in this NocoBase application. The sign-in of {{name}} does not follow the OIDC standard, so type: oidc cannot connect it: register an authenticator type for it and configure it under auth.authenticators.',
-      add: 'As “Provide a type from the application” in the Skill’s authenticators reference describes, register the type {{type}} through authenticatorTypesToken in server/providers/{{id}}-sign-in.ts and add that provider to server/providers/index.ts. Then add {{id}} with this type to authenticators in server/config/auth.ts, keeping the entries already there.',
-      feishu:
-        'The client ID is the App ID and the client secret the App Secret; accounts are identified by union_id. To receive email addresses, enable the permission contact:user.email:readonly in the Feishu app and request it in scopes.',
-      dingtalk:
-        'The client ID and client secret are those of the DingTalk app, which needs the permission Contact.User.Read; accounts are identified by unionId. To admit only your own organization, request the scopes openid and corpid and refuse a token with another corpId.',
-      wecom:
-        'The client ID is the corporation’s CorpID, the client secret the app’s Secret, and agentId the app’s AgentId; accounts are identified by userid. In the WeCom admin console, set the domain of {{origin}} as the app’s callback domain for web sign-in and add the server’s outbound IP address to the trusted IPs.',
-    },
-    credentials:
-      'Map clientId and clientSecret in env from the environment variables {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET; never write them into code.',
-    firstSignIn: {
-      create:
-        'First sign-in: create an account automatically, with the same roles as self-registration (signUp: create).',
-      existing:
-        'First sign-in: existing accounts only (signUp: existing). People are invited in Users first and link {{name}} in Account and security before signing in with it.',
-    },
-    matching:
-      'Authenticators match accounts by the provider’s identity and never merge them into an existing user by email, so leave account.accountLinking as it is.',
-    callback:
-      'The callback URL is {{callback}}. Make sure app.publicOrigin is {{origin}}.',
-    checkProvider:
-      'Check that the sign-in page shows “Sign in with {{name}}” and that Account and security can link and unlink {{name}}. Both list authenticators by themselves, so client/plugins.ts stays as it is; only a sign-in page that does not call useAuthenticatorSignInButtons() yet has to add it.',
-    testsProvider:
-      'Add a sign-in flow test and run lint, typecheck, test and build. No database migration is needed.',
-    configIntro: 'Configuration to start from:',
-    config: {
-      merge:
-        'merge into the existing defineAuthConfig() and keep the entries already there',
-      discovery: 'A. The provider publishes OIDC discovery.',
-      endpoints:
-        'B. Plain OAuth 2.0: use this entry instead. The user info has to return sub or id, and email.',
-      placeholderEmail:
-        'Better Auth requires an email address; one ending in .invalid never receives mail.',
-      authCode:
-        'DingTalk sends the code back as authCode; Better Auth reads code.',
-      corpToken:
-        'Never return the corporation’s access token: Better Auth would store it as this person’s own.',
-    },
-    doneProvider:
-      'When you are done, tell me which files you changed and which environment variables the deployment must set.',
-    passkey: {
-      intro:
-        'Turn on passkeys in this NocoBase application (the official Better Auth plugin passkey, from the @better-auth/passkey package).',
-      add: "Install @better-auth/passkey at the same version as better-auth. In server/config/auth.ts, add passkey from @better-auth/passkey to the plugins with rpName {{appName}}, reading rpID (the host name) and origin from app.publicOrigin instead of hard-coding them; the public address is {{origin}}, so set app.publicOrigin to it. Pass schema: { passkey: { fields: { credentialID: 'credentialId' } } }, because snake_case column names cannot spell credentialID back. In client/config/auth.ts, add passkeyClient from @better-auth/passkey/client, keeping the plugins already there.",
-      migration:
-        'Add a migration in database/main/migrations/ that follows the passkey schema of the installed version (the Skill has the one for 1.7.21), storing credentialID as credentialId: create the passkey table, with a down. Do not run better-auth’s own migrate or schema generation.',
-      account:
-        'Add a Passkeys section to Account and security (extend the page or replace it with authentication({ accountSecurityComponentLoader })) where people add, rename and delete their passkeys.',
-      signIn:
-        'Add “Sign in with a passkey” to the sign-in page (signIn.passkey).',
-      tests:
-        'Confirm Account and security shows the Passkeys section and the sign-in page shows the passkey button. Add a migration test and run lint, typecheck, test and build.',
-    },
-    doneMethod:
-      'When you are done, tell me which files you changed and what to watch for when deploying.',
-  },
-  sso: {
-    breadcrumb: 'Turn on single sign-on or social sign-in',
-    title: 'Turn on single sign-on (OIDC)',
-    socialTitle: 'Turn on social sign-in',
-    description:
-      'Create an application with the identity provider, then give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). The client secret stays in the deployment’s environment variables and is never entered here. This page saves nothing.',
-    provider: 'Identity provider',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'Other',
-    id: 'Identifier',
-    idLocked:
-      'The id of {{name}}, which is part of the callback URL. For another provider, choose Other.',
-    idHint:
-      'Part of the callback URL. Do not change it after deployment, or linked accounts stop working.',
-    createApp: '1. Create the application in {{name}}',
-    copy: 'Copy',
-    copied: 'Copied',
-    callbackHint:
-      'Enter this callback URL as the redirect URL in {{name}}’s developer console, and note the client ID and client secret.',
-    publicOriginMissing:
-      'app.publicOrigin is not set, so the callback URL uses the address you are browsing. Confirm it is the public address.',
-    firstSignIn: '2. First sign-in',
-    create: 'Create an account automatically',
-    createHint:
-      'The first sign-in with {{name}} creates a new user, with the same roles as self-registration.',
-    existing: 'Existing accounts only',
-    existingHint:
-      'Invite people in Users first; they link {{name}} in Account and security before signing in with it.',
-    handOver: '3. Hand over to an agent',
-    promptHint:
-      'Updates with the choices above; edit it before copying if needed.',
-    deploy: '4. Deploy',
-    deployDescription:
-      'Set {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET in the deployment and redeploy. Under Authenticators it is on, and the sign-in page shows “Sign in with {{name}}”.',
-    back: 'Back',
-  },
 
   authenticatorUi: {
     listFailed: 'Could not load the authenticators.',
@@ -361,6 +219,8 @@ const messages = {
       config: 'Configured in {{path}}',
     },
     signIn: {
+      verificationLink:
+        'This verification link is invalid or has expired. Sign in with your password to get a new one.',
       failed: 'Could not sign in. Please try again.',
       notLinked:
         'This account is not linked to a user yet. Sign in another way, then link it in Account & security.',
@@ -437,10 +297,6 @@ const messages = {
       description:
         'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in {{link}}.',
     },
-    activation: {
-      title: 'Activate {{name}}',
-      hint: 'Give this line to your development agent. Once the application is redeployed, this type can be added here.',
-    },
     remove: {
       title: 'Delete {{name}}?',
       description:
@@ -450,6 +306,13 @@ const messages = {
       action: 'Delete',
       done: '{{name}} was deleted',
       failed: 'Could not delete {{name}}. Please try again.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'Passkey',
+      prompt:
+        'Run pnpm nocobase plugin register auth-passkey to enable the passkey plugin.',
     },
   },
   twoFactorSignIn: {

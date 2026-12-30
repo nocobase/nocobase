@@ -1,6 +1,6 @@
 /**
  * The node panel of the community version page (ui.md 5.5): the designer's panel for the step chosen on the flow, with
- * its settings and its field permissions shown as the designer shows them, and nothing that changes them.
+ * its settings, its field permissions and its events shown as the designer shows them, and nothing that changes them.
  */
 import { Info } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
@@ -11,7 +11,6 @@ import { Label } from '#components/ui/label';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import {
   assigneeSummary,
-  findFlowNode,
   nodeName,
   scopeSummary,
 } from '../lib/flow-describe.js';
@@ -23,10 +22,14 @@ import type {
   FieldPermissions,
   Flow,
   FlowNode,
+  HookManifestItem,
   ReturnTarget,
 } from '../../shared/definition.js';
 import { allowsDraft } from '../../shared/definition.js';
 import type { ApprovalEnvView } from '../../shared/management-views.js';
+import { containerBranches, findNode, placedNodes } from './flow-model.js';
+import { HookEvents } from './hook-events.js';
+import { stepHooks } from './hook-steps.js';
 import { AccessSegments } from './access-control.js';
 import { accessChoices } from './access.js';
 import type { FlowDescriber, SettingView } from '../extensions/slots.js';
@@ -43,7 +46,7 @@ import {
   Toggles,
 } from './primitives.js';
 
-type ReadOnlyTab = 'settings' | 'fields';
+type ReadOnlyTab = 'settings' | 'fields' | 'events';
 type HandlingNode = Extract<FlowNode, { type: 'approve' | 'handle' }>;
 
 const RETURN_TARGETS: readonly ReturnTarget[] = [
@@ -81,7 +84,7 @@ function ExtensionToggles({
 
 export interface ReadOnlyNodePanelProps {
   readonly flow: Flow;
-  /** `start` or a step's key. */
+  /** `start`, `end` or a step's key. */
   readonly nodeKey: string;
   readonly env: ApprovalEnvView | undefined;
   readonly permissions: FieldPermissions | undefined;
@@ -89,6 +92,10 @@ export interface ReadOnlyNodePanelProps {
   readonly fieldTitle: (name: string) => string;
   readonly text: PackageText;
   readonly roleTitle: (key: string) => string;
+  /** The version's files and events, for the code and effects of the step's events. */
+  readonly files: Readonly<Record<string, string>>;
+  readonly hooks: readonly HookManifestItem[];
+  readonly functionTitle?: (name: string) => string;
   readonly variant?: NodePanelVariant;
 }
 
@@ -207,6 +214,22 @@ function StartSettings({
   );
 }
 
+/** When a container's child takes part, for a child that has a condition. */
+function childCondition(flow: Flow, key: string): string | undefined {
+  for (const { node } of placedNodes(flow.nodes))
+    for (const child of containerBranches(node))
+      if (child.node.key === key) return child.when;
+  return undefined;
+}
+
+function Condition({ when }: { readonly when: string }): ReactElement {
+  return (
+    <code className='rounded-md bg-muted px-2 py-1.5 font-mono text-xs break-words'>
+      {when}
+    </code>
+  );
+}
+
 function HandlingSettings({
   node,
   flow,
@@ -218,6 +241,7 @@ function HandlingSettings({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const flowDescribers = useFlowDescribers(fieldTitle);
+  const when = childCondition(flow, node.key);
   const approve = node.type === 'approve';
   const actions = (node.actions ?? {}) as NonNullable<
     HandlingNode['actions']
@@ -253,6 +277,11 @@ function HandlingSettings({
     (settlementMode(node) === 'all' ? 'all' : 'any');
   return (
     <>
+      {when ? (
+        <Section title={t('admin.flowView.details.condition')}>
+          <Condition when={when} />
+        </Section>
+      ) : null}
       <Section
         title={t(
           approve
@@ -420,9 +449,7 @@ function BranchSettings({
             </span>
           </div>
           <Row label={t('admin.flowView.details.condition')}>
-            <code className='rounded-md bg-muted px-2 py-1.5 font-mono text-xs break-words'>
-              {branch.when ?? 'true'}
-            </code>
+            <Condition when={branch.when ?? 'true'} />
           </Row>
         </div>
       ))}
@@ -509,17 +536,51 @@ export function ReadOnlyNodePanel({
   fieldTitle,
   text,
   roleTitle,
+  files,
+  hooks,
+  functionTitle,
   variant = 'embedded',
 }: ReadOnlyNodePanelProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
   const node: FlowNode | undefined =
-    nodeKey === 'start' ? undefined : findFlowNode(flow.nodes, nodeKey);
+    nodeKey === 'start' || nodeKey === 'end'
+      ? undefined
+      : findNode(flow, nodeKey)?.node;
   const tabs = [
     { value: 'settings' as const, label: t('admin.designerView.tabSettings') },
     { value: 'fields' as const, label: t('admin.designerView.tabFields') },
+    {
+      value: 'events' as const,
+      label: t('admin.tabs.events'),
+      count: stepHooks(hooks, nodeKey).length,
+    },
   ];
+  const events = (
+    <HookEvents
+      node={nodeKey}
+      flow={flow}
+      env={env}
+      items={hooks}
+      files={files}
+      text={text}
+      fieldTitle={fieldTitle}
+      {...(functionTitle ? { functionTitle } : {})}
+    />
+  );
   const slots = useApprovalSlots();
+  // Only events happen after the approval ends.
+  if (nodeKey === 'end')
+    return (
+      <NodePanelFrame
+        variant={variant}
+        title={t('admin.flowView.diagram.end')}
+        showClose={false}
+        onClose={ignore}
+      >
+        {events}
+      </NodePanelFrame>
+    );
   if (nodeKey !== 'start' && !node)
     return (
       <NodePanelFrame
@@ -552,7 +613,9 @@ export function ReadOnlyNodePanel({
       showClose={false}
       onClose={ignore}
     >
-      {shown === 'fields' ? (
+      {shown === 'events' ? (
+        events
+      ) : shown === 'fields' ? (
         <FieldsTab
           column={nodeKey}
           cc={type === 'cc'}

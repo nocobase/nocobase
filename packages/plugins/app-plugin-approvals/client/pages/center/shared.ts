@@ -1,6 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { COUNTS_QUERY_KEY } from '../../hooks/use-task-counts.js';
+import type { NavigationAttempt } from '@nocobase/app-client';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
+import { useLocation } from 'react-router';
+
+import {
+  COUNTS_QUERY_KEY,
+  DOCUMENT_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../lib/query-keys.js';
+
+export {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../lib/query-keys.js';
+
 /**
  * Where a document page returns to: the list it was opened from, with its filters (ui.md 4.4). An extension's list
  * (`ApprovalTaskBoxView`) names its own box, the menu entry to keep selected and the box's name for the breadcrumb.
@@ -31,10 +45,6 @@ export function openedFromList(state: unknown): boolean {
   );
 }
 
-export const TASKS_QUERY_KEY = ['approvalFlows', 'tasks', 'list'] as const;
-export const MINE_QUERY_KEY = ['approvalFlows', 'documents', 'mine'] as const;
-export const DOCUMENT_QUERY_KEY = ['approvalFlows', 'document'] as const;
-
 // Query's focus manager observes tab visibility. Two side-by-side windows can both stay visible.
 export function useCopyFocus(enabled: boolean, documentId?: string): void {
   const client = useQueryClient();
@@ -53,4 +63,41 @@ export function useCopyFocus(enabled: boolean, documentId?: string): void {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [client, enabled, documentId]);
+}
+
+/**
+ * Whether a navigation leaves the document where it is beside its list, such as choosing its row again. The list starts
+ * over for another approval or tab, and the document with it.
+ */
+export function useStaysOnDocument(
+  id: string | undefined,
+  taskId: string | undefined,
+): (destination: NonNullable<NavigationAttempt['destination']>) => boolean {
+  const { pathname, search } = useLocation();
+  return useCallback(
+    (destination) => {
+      const from = new URLSearchParams(search);
+      const to = new URLSearchParams(destination.search);
+      return (
+        destination.pathname === pathname &&
+        id !== undefined &&
+        to.get('item') === id &&
+        (to.get('task') ?? undefined) === taskId &&
+        ['approval', 'status'].every((name) => to.get(name) === from.get(name))
+      );
+    },
+    [pathname, search, id, taskId],
+  );
+}
+
+/** Tells the document's owner while it holds input, or an action under way, that a newer version must not replace. */
+export function useHoldDocument(
+  holds: boolean,
+  onHold: ((holds: boolean) => void) | undefined,
+): void {
+  useLayoutEffect(() => {
+    if (!holds || !onHold) return undefined;
+    onHold(true);
+    return () => onHold(false);
+  }, [holds, onHold]);
 }

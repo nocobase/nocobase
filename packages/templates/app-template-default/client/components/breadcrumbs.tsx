@@ -169,7 +169,10 @@ export function Breadcrumbs({
               className='inline-flex size-9 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
               render={<Link to={parent.to!} replace />}
             >
-              <ArrowLeftIcon aria-hidden='true' className='size-4' />
+              <ArrowLeftIcon
+                aria-hidden='true'
+                className='size-4 rtl:rotate-180'
+              />
             </BreadcrumbLink>
           </BreadcrumbItem>
         ) : null}

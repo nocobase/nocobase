@@ -313,10 +313,9 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
     expect(methods.sso?.incompleteProviders).toBeUndefined();
     expect(methods.twoFactor?.status).toBe('notConfigured');
-    // Code stays code; the migration it also needs is a translatable note.
     expect(methods.passkey).toMatchObject({
-      config: 'passkey()',
-      configNote: { key: 'settings.methods.migration' },
+      config: 'auth.authenticators.passkey',
+      status: 'notConfigured',
     });
     // Only the API keys plugin adds its row; this application does not register it.
     expect(methods['api-key']).toBeUndefined();
@@ -379,10 +378,10 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       const settings = await read<AuthenticationSettings>(
         '/api/authentication/settings',
       );
-      // The only single sign-on provider is internal, so the row stays unconfigured and keeps its guide.
+      // The only single sign-on provider is internal, so the row stays unconfigured.
       expect(
         settings.methods.find((method) => method.id === 'sso'),
-      ).toMatchObject({ status: 'notConfigured', providers: [], guide: 'sso' });
+      ).toMatchObject({ status: 'notConfigured', providers: [] });
       expect(JSON.stringify(settings)).not.toContain('acme-sso');
       expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
         { id: 'github', name: 'GitHub', type: 'social' },

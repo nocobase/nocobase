@@ -54,9 +54,7 @@ const zhCN: MailServerResource = {
       '请先在 config.yml 中设置 secrets.keys，再在此保存密钥。',
     settingsRejected: '配置未被接受，请检查填写的内容后重试。',
     providerNameTaken: '此名称已被使用。',
-    providerChanged: '邮件服务器设置已更改，请重新连接邮箱账号。',
-    providerInUse:
-      '请先断开所有已连接的邮箱账号，再修改服务器设置或删除服务商。',
+    providerInUse: '仍有账号通过此服务商连接。',
     providerNotDeletable: '此服务商由部署配置提供，只能停用，不能删除。',
     providerNotFound: '此服务商已不存在。',
   },

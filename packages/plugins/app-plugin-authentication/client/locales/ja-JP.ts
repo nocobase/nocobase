@@ -29,6 +29,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '自分でパスワードをリセットする機能は無効になっています。管理者に依頼してください。',
     PASSWORD_TOO_LONG: 'パスワードが長すぎます。',
+    verificationEmailSent:
+      'ログインする前にメールアドレスの確認が必要です。確認メールを送信しました。受信トレイをご確認ください。',
+    verificationEmailResent:
+      '確認メールを再送信しました。受信トレイをご確認ください。',
     EMAIL_NOT_VERIFIED:
       'サインインする前に、メールアドレスの確認を完了してください。',
     INVALID_TOKEN: 'リンクが正しくないか、有効期限が切れています。',
@@ -115,7 +119,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '「{{provider}}」に不足している設定：{{settings}}',
-      migration: 'データベースのマイグレーション',
       password: {
         title: 'パスワード',
         descriptionEmail: 'メールアドレスとパスワード',
@@ -275,148 +278,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: 'エージェントに依頼',
-    promptHint:
-      'このアプリケーションの設定をもとに作成しています。必要に応じて編集してからコピーしてください。',
-    publicOriginMissing:
-      'app.publicOrigin が設定されていないため、プロンプトでは現在表示中のアドレス（{{origin}}）を使っています。公開アドレスと同じか確認してください。',
-    notes: '注意事項',
-    after: 'デプロイ後',
-    passkey: {
-      title: 'パスキーを有効にする',
-      description:
-        '有効にすると、「アカウントとセキュリティ」でパスキー（指紋、顔、セキュリティキー）を追加でき、サインインページに「パスキーでサインイン」が表示されます。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
-      note1:
-        'パスキーは HTTPS でのみ使えます（localhost は例外）。それ以外では、ブラウザーに拒否されます。',
-      note2:
-        'デプロイ後にドメインを変更すると、追加済みのパスキーはすべて使えなくなります。',
-      after:
-        'サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
-    },
-  },
-  prompt: {
-    title: 'プロンプト',
-    copy: 'プロンプトをコピー',
-    label: '開発用エージェントへのプロンプト',
-    followSignIn:
-      'nocobase-app-plugin-authentication スキルのリファレンス「Adding sign-in methods」に従ってください：',
-    followPlugin:
-      'nocobase-app-plugin-authentication スキルのリファレンス「Enabling an official Better Auth plugin」に従ってください：',
-    discoveryUnknown:
-      '（{{name}} が公開している OIDC ディスカバリー URL。末尾は /.well-known/openid-configuration）',
-    sso: {
-      intro:
-        'この NocoBase アプリケーションで、{{name}} によるシングルサインオンを有効にしてください（auth.authenticators、type: oidc）。',
-      add: 'server/config/auth.ts の authenticators に、type: oidc、discoveryUrl {{discovery}} の {{id}} を追加し、すでにある項目は残してください。',
-    },
-    application:
-      'アプリケーション名は {{appName}}、アドレスは {{origin}} です。',
-    oauth: {
-      intro:
-        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください。type: social は {{name}} に対応していないため、auth.authenticators で type: oidc を使って接続します。これは OAuth 2.0 プロバイダーのエンドポイントも受け付けます。',
-      add: 'server/config/auth.ts の authenticators に type: oidc の {{id}} を追加し、すでにある項目は残してください。{{name}} が OIDC ディスカバリーを公開している場合は discoveryUrl を設定します。公開していない場合は、{{name}} のドキュメントに従って authorizationUrl、tokenUrl、userInfoUrl を設定してください。この場合、ユーザー情報はアカウント ID を sub または id で返し、メールアドレスも返す必要があります。{{name}} の仕様がこれと異なる場合は、Skill の authenticators リファレンスの「Provide a type from the application」に従って、専用の認証方法のタイプを登録してください。',
-    },
-    social: {
-      intro:
-        'この NocoBase アプリケーションで、{{name}} によるサインインを有効にしてください（auth.authenticators、type: social）。',
-      add: 'server/config/auth.ts の authenticators に、type: social、provider: {{id}} の {{id}} を追加し、すでにある項目は残してください。',
-    },
-    custom: {
-      intro:
-        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください。{{name}} のサインインは OIDC 標準に従っていないため、type: oidc では接続できません。専用の認証方法のタイプを登録し、auth.authenticators で設定してください。',
-      add: 'Skill の authenticators リファレンスの「Provide a type from the application」に従い、server/providers/{{id}}-sign-in.ts で authenticatorTypesToken を通じてタイプ {{type}} を登録し、そのプロバイダーを server/providers/index.ts に追加してください。次に、server/config/auth.ts の authenticators にこのタイプの {{id}} を追加し、すでにある項目は残してください。',
-      feishu:
-        'クライアント ID は Feishu アプリの App ID、クライアントシークレットは App Secret です。アカウントは union_id で識別します。メールアドレスが必要な場合は、Feishu アプリで権限 contact:user.email:readonly を有効にし、scopes で要求してください。',
-      dingtalk:
-        'クライアント ID とクライアントシークレットは DingTalk アプリのものを使います。アプリには権限 Contact.User.Read が必要です。アカウントは unionId で識別します。自分の組織だけに限定する場合は、scopes で openid と corpid を要求し、corpId が異なるトークンを拒否してください。',
-      wecom:
-        'クライアント ID は企業の CorpID、クライアントシークレットはアプリの Secret、agentId はアプリの AgentId です。アカウントは userid で識別します。WeCom の管理コンソールで、{{origin}} のドメインをアプリの Web サインイン用コールバックドメインに設定し、サーバーの送信元 IP アドレスを信頼済み IP に追加してください。',
-    },
-    credentials:
-      'clientId と clientSecret は、env で環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から割り当て、コードには決して書き込まないでください。',
-    firstSignIn: {
-      create:
-        '初回サインイン：アカウントを自動で作成し、セルフ登録と同じロールを割り当てます（signUp: create）。',
-      existing:
-        '初回サインイン：既存のアカウントのみ許可します（signUp: existing）。先に「ユーザー」で招待し、本人が「アカウントとセキュリティ」で {{name}} を連携してからサインインします。',
-    },
-    matching:
-      'authenticators はプロバイダー側の ID でアカウントを照合し、メールアドレスで既存ユーザーに統合することはありません。account.accountLinking は変更しないでください。',
-    callback:
-      'コールバック URL は {{callback}} です。app.publicOrigin が {{origin}} であることを確認してください。',
-    checkProvider:
-      'サインインページに「{{name}} でサインイン」が表示されることと、アカウントとセキュリティで {{name}} の連携と連携解除ができることを確認してください。どちらにも自動で表示されるため、client/plugins.ts の変更は不要です。サインインページがまだ useAuthenticatorSignInButtons() を呼び出していない場合だけ、追加してください。',
-    testsProvider:
-      'サインインの流れを確認するテストを追加し、lint、typecheck、test、build を実行してください。データベースのマイグレーションは不要です。',
-    configIntro: '設定例：',
-    config: {
-      merge: '既存の defineAuthConfig() に統合し、すでにある項目は残す',
-      discovery: 'A. プロバイダーが OIDC discovery を公開している場合。',
-      endpoints:
-        'B. 通常の OAuth 2.0: 代わりにこの項目を使います。ユーザー情報は sub または id と、email を返す必要があります。',
-      placeholderEmail:
-        'Better Auth にはメールアドレスが必要です。.invalid で終わるアドレスにメールは届きません。',
-      authCode:
-        'DingTalk は認可コードを authCode で返しますが、Better Auth は code を読み取ります。',
-      corpToken:
-        '企業のアクセストークンは返さないでください。Better Auth が本人のトークンとして保存してしまいます。',
-    },
-    doneProvider:
-      '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
-    passkey: {
-      intro:
-        'この NocoBase アプリケーションでパスキーを有効にしてください（Better Auth の公式プラグイン passkey、パッケージは @better-auth/passkey）。',
-      add: "better-auth と同じバージョンの @better-auth/passkey をインストールしてください。server/config/auth.ts の plugins に @better-auth/passkey の passkey を追加し、rpName は {{appName}} とします。rpID（ホスト名）と origin はコードに直接書かず、app.publicOrigin から読み取ってください。公開アドレスは {{origin}} なので、app.publicOrigin にはこの値を設定します。snake_case の列名からは credentialID という名前に戻せないため、schema: { passkey: { fields: { credentialID: 'credentialId' } } } を渡してください。client/config/auth.ts には @better-auth/passkey/client の passkeyClient を追加します。既存のプラグインは残してください。",
-      migration:
-        'インストール済みのバージョンの passkey スキーマ（1.7.21 用はスキルに記載）に沿ったマイグレーションを database/main/migrations/ に追加してください。credentialID は credentialId として保存します。passkey テーブルを作成し、down も実装してください。better-auth 自体の migrate やスキーマ生成は実行しないでください。',
-      account:
-        '「アカウントとセキュリティ」に「パスキー」のセクションを追加し（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で差し替え）、パスキーの追加、名前の変更、削除をできるようにしてください。',
-      signIn:
-        'サインインページに「パスキーでサインイン」を追加してください（signIn.passkey）。',
-      tests:
-        '「アカウントとセキュリティ」に「パスキー」、サインインページにパスキーのボタンが表示されることを確認してください。マイグレーションのテストを追加し、lint、typecheck、test、build を実行してください。',
-    },
-    doneMethod:
-      '完了したら、変更したファイルと、デプロイ時の注意点を教えてください。',
-  },
-  sso: {
-    breadcrumb:
-      'シングルサインオンまたは外部アカウントでのサインインを有効にする',
-    title: 'シングルサインオン（OIDC）を有効にする',
-    socialTitle: 'ソーシャルアカウントでのサインインを有効にする',
-    description:
-      'ID プロバイダーでアプリケーションを作成してから、次のプロンプトをアプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。クライアントシークレットはデプロイ環境の環境変数に保存し、ここには入力しません。このページでは何も保存されません。',
-    provider: 'ID プロバイダー',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'その他',
-    id: '識別子',
-    idLocked:
-      '{{name}} の ID で、コールバック URL の一部になります。別のプロバイダーを使う場合は「その他」を選んでください。',
-    idHint:
-      'コールバック URL の一部になります。デプロイ後に変更すると、連携済みのアカウントが使えなくなります。',
-    createApp: '1. {{name}} でアプリケーションを作成',
-    copy: 'コピー',
-    copied: 'コピーしました',
-    callbackHint:
-      '{{name}} の開発者コンソールで、このコールバック URL をリダイレクト URL に設定し、クライアント ID とクライアントシークレットを控えておいてください。',
-    publicOriginMissing:
-      'app.publicOrigin が設定されていないため、コールバック URL には現在表示中のアドレスを使っています。公開アドレスと同じか確認してください。',
-    firstSignIn: '2. 初回サインイン',
-    create: 'アカウントを自動で作成',
-    createHint:
-      '{{name}} で初めてサインインすると、セルフ登録と同じロールで新しいユーザーを作成します。',
-    existing: '既存のアカウントのみ',
-    existingHint:
-      '先に「ユーザー」で招待します。招待された人は「アカウントとセキュリティ」で {{name}} を連携すると、サインインに使えるようになります。',
-    handOver: '3. エージェントに依頼',
-    promptHint:
-      '上で選んだ内容が反映されます。必要に応じて編集してからコピーしてください。',
-    deploy: '4. デプロイ',
-    deployDescription:
-      'デプロイ環境に {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET を設定し、再デプロイしてください。「サインイン方法」の該当する行が「有効」になり、サインインページに「{{name}} でサインイン」が表示されます。',
-    back: '戻る',
-  },
   authenticatorUi: {
     listFailed: '認証方法を読み込めませんでした。',
     loadFailed: 'ページのこの部分を読み込めませんでした。',
@@ -430,6 +291,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       config: '設定場所：{{path}}',
     },
     signIn: {
+      verificationLink:
+        '確認リンクが無効か、有効期限が切れています。パスワードでログインすると、新しい確認メールが届きます。',
       failed: 'サインインできませんでした。もう一度お試しください。',
       notLinked:
         'このアカウントはまだユーザーと連携されていません。別の方法でサインインし、「アカウントとセキュリティ」で連携してください。',
@@ -506,10 +369,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       description:
         'パスワードに続けてワンタイムコードを入力します。利用は任意で、各自が「{{link}}」で設定します。',
     },
-    activation: {
-      title: '{{name}} を利用できるようにする',
-      hint: 'この行を開発エージェントに渡してください。アプリケーションを再デプロイすると、この種類をここで追加できます。',
-    },
     remove: {
       title: '{{name}} を削除しますか？',
       description:
@@ -519,6 +378,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       action: '削除',
       done: '{{name}} を削除しました',
       failed: '{{name}} を削除できませんでした。もう一度お試しください。',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'パスキー',
+      prompt:
+        'pnpm nocobase plugin register auth-passkey を実行して、パスキープラグインを有効にします。',
     },
   },
   twoFactorSignIn: {

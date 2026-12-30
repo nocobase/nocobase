@@ -71,10 +71,7 @@ const frFR: LocaleResource<typeof enUS> = {
     settingsRejected:
       "La configuration n'a pas accepté ces paramètres. Vérifiez les valeurs, puis réessayez.",
     providerNameTaken: 'Ce nom est déjà utilisé.',
-    providerChanged:
-      'Les paramètres du serveur de messagerie ont changé. Reconnectez le compte.',
-    providerInUse:
-      'Déconnectez tous les comptes avant de modifier les paramètres du serveur ou de supprimer ce fournisseur.',
+    providerInUse: 'Des comptes sont encore connectés via ce fournisseur.',
     providerNotDeletable:
       'Ce fournisseur fait partie du déploiement et peut seulement être désactivé.',
     providerNotFound: "Ce fournisseur n'existe plus.",

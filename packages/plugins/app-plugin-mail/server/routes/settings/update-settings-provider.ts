@@ -44,7 +44,7 @@ const mailUpdateSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
           description:
             'Changes the given fields of a Provider and leaves the others as they are: `null` removes the saved value of an optional field, returning to the one config.yml gives if there is one, and a `clientSecret` left out is kept. Changes to a Provider from config.yml are saved over it without editing the file. `enabled: false` stops its accounts from synchronizing and sending. `takesEffect` tells whether the saved values are in use: with `shadowed`, the environment variables listed there still win.',
           errors: {
-            400: 'Connected accounts prevent changes to IMAP or SMTP server settings (`MAIL_PROVIDER_IN_USE`). A setting is not valid for its type (`CONFIG_INVALID`) or the deployment locks it (`CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
+            400: 'A setting is not valid for its type (`CONFIG_INVALID`) or the deployment locks it (`CONFIG_PATH_NOT_WRITABLE`), the application has no configuration store (`CONFIG_STORE_DISABLED`) or cannot seal secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
             404: true,
             409: 'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
           },

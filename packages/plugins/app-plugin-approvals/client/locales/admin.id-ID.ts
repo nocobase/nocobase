@@ -3,15 +3,14 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.id-ID.js';
 import flowView from './flow-view.id-ID.js';
+import hookEvents from './hook-events.id-ID.js';
 import versionPage from './version-page.id-ID.js';
 
 const adminIdID: LocaleResource<typeof admin> = {
   flowView,
   designerView,
   versionPage,
-  events: {
-    refKey: 'Atur kunci referensi',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Aktif',
     disabled: 'Nonaktif',

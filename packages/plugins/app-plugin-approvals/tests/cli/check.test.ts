@@ -19,6 +19,10 @@ import {
   approvalPackage,
   changedFlow,
 } from '../fixtures/approval-package.js';
+import {
+  DEPARTMENT_ASSIGNEES,
+  registrationsApp,
+} from '../helpers/registrations.js';
 
 let root: string;
 
@@ -96,6 +100,7 @@ function bindCheck() {
   const app = {
     container,
     config: { get: () => undefined },
+    registerProviders: vi.fn(),
     start: vi.fn(async () => undefined),
     shutdown: vi.fn(async () => undefined),
   };
@@ -113,10 +118,69 @@ describe('approvals check', () => {
     expect(Object.keys(cliPlugin.commands)).toEqual(['check']);
     expect(Object.keys(cliPlugin.devCommands).sort()).toEqual([
       'build',
+      'disable',
+      'enable',
+      'import',
+      'list',
       'test',
       'verify',
+      'versions:list',
     ]);
   });
+  it.each(DEPARTMENT_ASSIGNEES)(
+    'offline: checks $assignee.type $assignee.params against the department plugin without a database',
+    async ({ assignee, field }) => {
+      const directory = await writePackage('purchase', {
+        'flow.json': communityFlow((f) => {
+          f.nodes[0].assignee = assignee;
+        }),
+      });
+      const check = async (department: boolean) =>
+        (
+          await runAppCommand(
+            bindAppCommand(ApprovalFlowsCheck, {
+              id: `${cliPlugin.topic}:check`,
+              rootDir: root,
+              loadRuntime: async () =>
+                ({
+                  env: {},
+                  scope: { destroy: async () => undefined },
+                }) as never,
+              createApp: () => registrationsApp({ department }) as never,
+            }),
+            [directory, '--offline', '--json'],
+          )
+        ).json();
+      expect(await check(false)).toMatchObject({
+        error: {
+          details: {
+            approvals: [{ problems: [{ code: 'FEATURE_UNAVAILABLE' }] }],
+          },
+        },
+      });
+      expect(await check(true)).toMatchObject(
+        field
+          ? {
+              error: {
+                details: {
+                  approvals: [
+                    {
+                      problems: [
+                        {
+                          code: 'SCHEMA',
+                          path: '/nodes/0/assignee' + field,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            }
+          : { ok: true },
+      );
+    },
+  );
+
   it('reports FEATURE_UNAVAILABLE for Pro-only features in Community edition', async () => {
     const directory = await writePackage('purchase', {
       'connections/erp/client.ts': 'export {};',
@@ -288,13 +352,11 @@ describe('approvals check', () => {
     expect(run.exitCode).toBe(2);
   });
 
-  it('needs a directory to check offline', async () => {
+  it('defaults to the application approvals directory offline', async () => {
+    await writePackage('purchase');
     const run = await runAppCommand(bindCheck(), ['--offline', '--json']);
-
-    expect(run.exitCode).toBe(2);
     expect(run.json()).toMatchObject({
-      ok: false,
-      error: { code: 'INVALID_USAGE' },
+      result: { approvals: [{ key: 'purchase' }] },
     });
   });
 });

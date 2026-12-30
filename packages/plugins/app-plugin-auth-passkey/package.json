@@ -1,0 +1,154 @@
+{
+  "name": "@nocobase/app-plugin-auth-passkey",
+  "displayName": "Passkey Authentication",
+  "description": "Sign in to NocoBase applications with a passkey, built on Better Auth.",
+  "version": "3.0.0-beta.1",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-only",
+    "title": {
+      "en-US": "Passkey sign-in",
+      "zh-CN": "通行密钥登录",
+      "zh-TW": "通行金鑰登入",
+      "ja-JP": "パスキーでのサインイン",
+      "ko-KR": "패스키 로그인",
+      "ru-RU": "Вход по ключу доступа",
+      "de-DE": "Anmeldung mit Passkey",
+      "es-ES": "Inicio de sesión con clave de acceso",
+      "fr-FR": "Connexion par clé d'accès",
+      "pt-BR": "Login com passkey",
+      "id-ID": "Masuk dengan passkey",
+      "vi-VN": "Đăng nhập bằng khóa truy cập"
+    },
+    "description": {
+      "en-US": "Sign in with a fingerprint, face or security key",
+      "zh-CN": "用指纹、面容或安全密钥登录",
+      "zh-TW": "使用指紋、臉部或安全金鑰登入",
+      "ja-JP": "指紋、顔、セキュリティキーでサインイン",
+      "ko-KR": "지문, 얼굴, 보안 키로 로그인",
+      "ru-RU": "Вход по отпечатку пальца, лицу или ключу безопасности",
+      "de-DE": "Mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel anmelden",
+      "es-ES": "Inicia sesión con una huella dactilar, el rostro o una llave de seguridad",
+      "fr-FR": "Se connecter avec une empreinte digitale, le visage ou une clé de sécurité",
+      "pt-BR": "Faça login com impressão digital, rosto ou chave de segurança",
+      "id-ID": "Masuk dengan sidik jari, wajah, atau kunci keamanan",
+      "vi-VN": "Đăng nhập bằng vân tay, khuôn mặt hoặc khóa bảo mật"
+    }
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./client": {
+      "types": "./client/index.ts",
+      "import": "./client/index.ts"
+    },
+    "./client/plugin": {
+      "types": "./client/plugin.ts",
+      "import": "./client/plugin.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    }
+  },
+  "files": [
+    "client",
+    "locales",
+    "dist",
+    "README.md",
+    "README.zh-CN.md",
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "import": "./client/index.ts"
+      },
+      "./client/plugin": {
+        "types": "./dist/client/plugin.d.ts",
+        "import": "./client/plugin.ts"
+      },
+      "./package.json": "./package.json"
+    },
+    "imports": {
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      }
+    }
+  },
+  "scripts": {
+    "clean": "node ./scripts/clean-dist.mjs",
+    "build": "pnpm clean && tsc -p tsconfig.json && tsc -p tsconfig.migrations.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.migrations.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "@better-auth/core": "catalog:",
+    "@better-auth/passkey": "catalog:",
+    "@better-auth/utils": "0.5.1",
+    "@better-fetch/fetch": "1.3.3",
+    "better-auth": "catalog:",
+    "better-call": "1.4.5",
+    "nanostores": "^1.0.1"
+  },
+  "peerDependencies": {
+    "@base-ui/react": "catalog:",
+    "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "^19.0.0",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "jsdom": "catalog:",
+    "prettier": "catalog:",
+    "react-dom": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

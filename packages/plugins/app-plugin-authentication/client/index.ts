@@ -8,6 +8,9 @@ export {
   type AuthenticationPermissionRequirement,
 } from './tokens.js';
 export type * from './authenticators.js';
+export { AuthenticatorError } from './authenticators.js';
+export { PasskeyIcon } from './provider-icons.js';
+export { passkeyPlaceholder } from './authenticator-placeholders.js';
 export * from './types.js';
 export * from './actions/index.js';
 export {
@@ -34,9 +37,6 @@ export { usePasswordResetCapability } from './password-reset-capability.js';
 export {
   ACCOUNT_SECURITY_ROUTE_ID,
   AUTHENTICATION_SETTINGS_ROUTE_ID,
-  AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
-  AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-  AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
 } from './routes.js';
 export type { AuthenticationClientOptions } from './plugin.js';
 

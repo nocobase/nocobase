@@ -102,6 +102,7 @@ const centerIdID: LocaleResource<typeof center> = {
     next: 'Berikutnya',
     page: 'Halaman {{page}} dari {{pages}}',
     read: 'Sudah dibaca',
+    step: 'Langkah',
     applicant: 'Pemohon',
     number: 'Nomor',
     submitted: 'Dikirim',
@@ -303,6 +304,8 @@ const centerIdID: LocaleResource<typeof center> = {
     forbidden: 'Anda tidak memiliki izin untuk melihat pengajuan ini',
     notFound: 'Pengajuan tidak ada atau telah dihapus',
     refresh: 'Muat ulang',
+    updated:
+      'Pengajuan telah diperbarui. Memuat ulang akan menampilkan versi terbaru dan dapat menghapus isian Anda.',
     handle: 'Tindakan Anda',
     handleHint:
       'Anda menangani “{{node}}”. Bidang yang dapat diedit adalah yang perlu diisi atau diubah pada langkah ini.',
@@ -498,7 +501,7 @@ const centerIdID: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Penanggung jawab yang diperlukan belum ada. Tetapkan sebelum menggunakan versi ini.',
     CODE_NOT_ALLOWED:
-      'Mengedit kode antarmuka memerlukan izin “Kelola alur persetujuan”.',
+      'Mengedit kode antarmuka memerlukan izin “Edit kode persetujuan”.',
     VERSION_NOT_PENDING:
       'Versi ini sudah diproses. Muat ulang untuk melihat status terbaru.',
     APPROVAL_DISABLED: 'Alur persetujuan ini dinonaktifkan.',

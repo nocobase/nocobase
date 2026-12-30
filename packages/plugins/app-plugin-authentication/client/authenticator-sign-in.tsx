@@ -26,7 +26,10 @@ export interface AuthenticatorSignInMethod {
 /** A button of the sign-in page, as the template's `AuthMethods` takes its `providers`. */
 export interface AuthenticatorSignInButton {
   readonly id: string;
+  /** The provider's name, which the page puts in a text of its own. */
   readonly label: string;
+  /** The whole text of the button, in place of the page's own. */
+  readonly text?: string;
   readonly icon?: ReactNode;
   readonly disabled?: boolean;
   readonly onClick?: () => void;
@@ -37,11 +40,16 @@ const loadTwoFactorForm = () =>
 const NO_ENTRIES: readonly AuthenticatorReference[] = [];
 const NO_BUTTONS: readonly AuthenticatorSignInButton[] = [];
 
-/** Why a provider's sign-in came back without a session, by the `error` in the address of the sign-in page. */
+/** Why a provider or an email verification link came back without a session, by the `error` in the address of the sign-in page. */
 const CALLBACK_ERRORS: Readonly<Record<string, string>> = {
   account_not_linked: 'notLinked',
   signup_disabled: 'signUpDisabled',
   access_denied: 'cancelled',
+  // The email verification link comes back to the same page.
+  TOKEN_EXPIRED: 'verificationLink',
+  INVALID_TOKEN: 'verificationLink',
+  // The address was changed after the link was sent.
+  USER_NOT_FOUND: 'verificationLink',
 };
 
 /** Reads the session once an authenticator has signed the person in; the guest route then leaves the page. */
@@ -208,6 +216,14 @@ export function useAuthenticatorSignInButtons(
         {
           id: authenticator.name,
           label: authenticator.label,
+          ...(type?.signInText
+            ? {
+                text: t(type.signInText.key, {
+                  ns: type.signInText.ns,
+                  defaultValue: type.signInText.defaultValue,
+                }),
+              }
+            : {}),
           ...(Icon ? { icon: <Icon className='size-4' /> } : {}),
           disabled: busy !== undefined,
           onClick: () =>

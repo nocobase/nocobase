@@ -126,7 +126,7 @@ const viVN: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         'Tác nhân này không hỗ trợ mức suy luận đã chọn. Hãy chọn mức khác.',
       MODEL_KEY_REQUIRED:
-        'Nhập lại khóa API sau khi thay đổi nhà cung cấp hoặc URL cơ sở.',
+        'Nhập lại khóa API sau khi đổi nhà cung cấp, giao thức, máy chủ hoặc cổng.',
       MODEL_UNAVAILABLE: 'Mô hình này không khả dụng.',
       NO_CHAT_AGENT: 'Không có Chat Agent nào bạn có thể dùng.',
       SERVICE_UNAVAILABLE: 'Dịch vụ mô hình này không tồn tại hoặc đang tắt.',

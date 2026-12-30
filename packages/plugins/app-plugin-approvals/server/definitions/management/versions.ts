@@ -1,5 +1,5 @@
 import { deleteDraftAttachments } from '../../documents/attachments.js';
-import { hookDataAccess, versionMap } from '../../code/hooks.js';
+import { hookDataAccess, hookManifest, versionMap } from '../../code/hooks.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, flowLockName } from '../../../shared/names.js';
 import { parse } from '../version-labels.js';
@@ -87,7 +87,6 @@ export async function remove(
           );
         await deleteDraftAttachments(tx, ids, ctx.options);
       }
-      await ctx.options.extensions?.removeFlow?.(tx, key);
       await ctx.options.extensions?.definitionHooks?.removing?.(tx, key);
       for (const collection of [
         COLLECTIONS.settings,
@@ -208,9 +207,13 @@ export async function versionDetail(
   const env = versionEnv(version, ctx.usesScope);
   const refs = await userRefs(db, envIds(env));
   const flow = parse<Flow>(version.files['flow.json']);
+  const sources = versionMap(version.files, version.compiledHooks);
   return {
     ...view,
-    latestTest: (await ctx.review(db, version)) ?? {
+    latestTest: (await ctx.options.extensions?.definitionHooks?.review?.(
+      db,
+      version,
+    )) ?? {
       runId: null,
       status: 'notRun',
       revision: version.revision,
@@ -223,10 +226,8 @@ export async function versionDetail(
     firstUsedAt: iso(version.firstUsedAt),
     frozen: Boolean(version.firstUsedAt),
     files: version.files,
-    dataAccess: await hookDataAccess(
-      versionMap(version.files, version.compiledHooks),
-      db,
-    ),
+    dataAccess: await hookDataAccess(sources, db),
+    hookManifest: await hookManifest(sources),
     env: envView(env, refs),
     missing: flow
       ? missingEnv(flow, version.env, ctx.usesScope).map((item) => ({
@@ -263,14 +264,18 @@ export async function activate(
       version.env,
       version.compiledHooks,
     );
-    const test: ApprovalTestSummary = (await ctx.review(db, version)) ?? {
-      runId: null,
-      status: 'notRun',
-      revision: version.revision,
-      passed: 0,
-      failed: 0,
-      incomplete: false,
-    };
+    const test: ApprovalTestSummary =
+      (await ctx.options.extensions?.definitionHooks?.review?.(
+        db,
+        version,
+      )) ?? {
+        runId: null,
+        status: 'notRun',
+        revision: version.revision,
+        passed: 0,
+        failed: 0,
+        incomplete: false,
+      };
     if (reviewedTest !== undefined && reviewedTest !== testReviewKey(test))
       throw draftChanged(key, version.revision);
     await ctx.options.definitions.activateLocked(
@@ -280,7 +285,11 @@ export async function activate(
       enableFlow,
       test,
     );
-    ctx.activated(key, version.files, version.id);
+    ctx.options.extensions?.definitionHooks?.activated?.(
+      key,
+      version.files,
+      version.id,
+    );
     return ctx.version(key, no);
   });
   return view;

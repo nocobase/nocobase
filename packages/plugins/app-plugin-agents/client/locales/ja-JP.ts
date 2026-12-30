@@ -130,7 +130,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         'このエージェントは選択した推論レベルに対応していません。別のレベルを選択してください。',
       MODEL_KEY_REQUIRED:
-        'プロバイダーまたはベース URL を変更した場合は、API キーを再入力してください。',
+        'プロバイダー、プロトコル、ホスト、ポートのいずれかを変更した場合は、API キーを再入力してください。',
       MODEL_UNAVAILABLE: 'このモデルは利用できません。',
       NO_CHAT_AGENT: '利用できる Chat Agent がありません。',
       SERVICE_UNAVAILABLE:

@@ -147,9 +147,11 @@ export function DocumentsTable({
     q: search.get('q') ?? '',
     page: mobile ? 1 : Math.max(1, Number(search.get('page')) || 1),
     fixed: fixedKey !== undefined,
-    queue: access.manage
-      ? adminQueues.find((queue) => queue.box === search.get('status'))
-      : undefined,
+    queue: adminQueues.find(
+      (queue) =>
+        queue.box === search.get('status') &&
+        (access.manage || (access.documents && queue.visibleToViewers)),
+    ),
   };
   const update: Update = (next) => {
     const params = new URLSearchParams(search);
@@ -479,7 +481,9 @@ function Toolbar({
   const options = useFilterOptions(view);
   const access = useFlowAccess();
   const { adminQueues } = useApprovalSlots();
-  const queues = access.manage ? adminQueues : [];
+  const queues = adminQueues.filter(
+    (queue) => access.manage || (access.documents && queue.visibleToViewers),
+  );
   const taskCounts = useTaskCounts();
   const tabs = (
     <Tabs

@@ -260,10 +260,12 @@ export async function chatRoles(
   container: Container,
 ): Promise<readonly ChatRole[]> {
   const authorization = container.resolve(authorizationToken);
-  return (await authorization.permissionSets.list()).map((set) => ({
-    key: set.key,
-    title: set.title ?? null,
-  }));
+  return (await authorization.permissionSets.list())
+    .filter((set) => !authorization.permissionSets.protection(set.key)?.hidden)
+    .map((set) => ({
+      key: set.key,
+      title: set.title ?? null,
+    }));
 }
 
 import { loggingToken } from '@nocobase/app-server/logging';

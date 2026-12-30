@@ -66,10 +66,7 @@ const ownEnUS = {
     settingsRejected:
       'The configuration did not accept these settings. Check the values and try again.',
     providerNameTaken: 'This name is already in use.',
-    providerChanged:
-      'The mail server settings changed. Connect the account again.',
-    providerInUse:
-      'Disconnect all accounts before changing server settings or deleting this provider.',
+    providerInUse: 'Accounts are still connected through this Provider.',
     providerNotDeletable:
       'This Provider is part of the deployment and can only be disabled.',
     providerNotFound: 'This Provider no longer exists.',

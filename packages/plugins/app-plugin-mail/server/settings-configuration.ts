@@ -1,4 +1,3 @@
-import { mailServersChanged } from './adapters/imap-smtp/config.js';
 import { withProviderLock } from './provider-lock.js';
 import type { AuthSession } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
@@ -6,7 +5,6 @@ import {
   commitNamedEntryChanges,
   namedEntryConfig,
   planLeafPatch,
-  previewNamedEntries,
   type AppConfigAccessor,
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
@@ -148,40 +146,15 @@ export async function updateMailSettingsProvider(
   { revision, ...fields }: MailUpdateSettingsProviderInput,
   actor: string,
 ): Promise<MailSettingsChange> {
-  return withProviderLock(app, name, async () => {
-    requireProvider(app, name);
-    if (fields.title !== undefined)
-      assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
-    const config = requireWritable(app.config);
-    const entries = namedEntryConfig(config, 'mail.providers');
-    const plan = entries.planPatch(name, fields);
-    const current = providersOf(app)[name];
-    if (current.type === 'imap-smtp' && (fields.imap || fields.smtp)) {
-      const next = previewNamedEntries(config, 'mail.providers', plan)[
-        name
-      ] as Record<string, unknown>;
-      if (mailServersChanged(current, next))
-        await requireUnusedProvider(app, name, { actorId: actor });
-    }
-    return mailSettingsChange(
-      await entries.commit(plan, { expectedRevision: revision, actor }),
-    );
-  });
-}
-
-async function requireUnusedProvider(
-  app: SettingsApplication,
-  name: string,
-  context: { readonly actorId: string },
-): Promise<void> {
-  const counts = await app.container
-    .resolve(mailServiceToken)
-    .countAccountsByProvider(context);
-  if (counts.some((count) => count.providerName === name && count.count > 0))
-    throw mailFailedPrecondition(
-      'MAIL_PROVIDER_IN_USE',
-      `Accounts are still connected through "${name}".`,
-    );
+  requireProvider(app, name);
+  if (fields.title !== undefined)
+    assertDisplayNameFree(providersOf(app), fields.title, 'title', name);
+  const config = requireWritable(app.config);
+  const entries = namedEntryConfig(config, 'mail.providers');
+  const plan = entries.planPatch(name, fields);
+  return mailSettingsChange(
+    await entries.commit(plan, { expectedRevision: revision, actor }),
+  );
 }
 
 /**
@@ -207,7 +180,14 @@ export async function deleteMailSettingsProvider(
           `"${name}" is configured by the deployment; disable it instead.`,
         );
     }
-    await requireUnusedProvider(app, name, context);
+    const counts = await app.container
+      .resolve(mailServiceToken)
+      .countAccountsByProvider(context);
+    if (counts.some((count) => count.providerName === name && count.count > 0))
+      throw mailFailedPrecondition(
+        'MAIL_PROVIDER_IN_USE',
+        `Accounts are still connected through "${name}".`,
+      );
     // Let the configuration service report a disabled store or locked path in its own terms.
     await entries.commit(
       plan.ok

@@ -24,7 +24,7 @@ department({
 });
 ```
 
-Dialogs and drawers are child routes (`departments/new`, `departments/:departmentId`, `departments/:departmentId/remove`, `add`, `users/:userId`, `actions/:actionKey`; `new` and `:jobTitleId` for job titles), so they can be linked and closed with Back. Another plugin adds a button and panel to the member list through `memberListActions` (opened at `actions/:actionKey`) and a section to the member editor through `memberEditorSections`.
+Dialogs and drawers are child routes (`departments/new`, `departments/:departmentId`, `departments/:departmentId/remove`, `add`, `users/:userId`, `actions/:actionKey`; `new` and `:jobTitleId` for job titles), so they can be linked and closed with Back. Another plugin adds a button and panel to the member list through `memberListActions` (opened at `actions/:actionKey`; with `availableWhenEmpty: true` also offered beside Add department while no department exists) and a section to the member editor through `memberEditorSections`.
 
 A host shows the pages over its own source, read-only or with its own saving through `DepartmentWorkspaceProvider`, and keeps their drawers to one region with `OverlayScopeProvider`; another plugin adds a tab through `moduleTabs`. See [Place Department pages](skills/nocobase-app-plugin-department/references/pages-and-menu.md).
 

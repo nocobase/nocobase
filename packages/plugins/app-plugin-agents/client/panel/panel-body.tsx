@@ -50,7 +50,7 @@ export function ConversationPanelBody({
       <div
         className={
           expanded
-            ? cn('flex min-h-0 w-[264px] flex-col border-r', historyClassName)
+            ? cn('flex min-h-0 w-[264px] flex-col border-e', historyClassName)
             : showHistory
               ? 'flex min-h-0 flex-1 flex-col'
               : 'hidden'
@@ -83,7 +83,7 @@ export function ConversationPanelBody({
             side='right'
             showCloseButton={false}
             initialFocus={() => conversationDrawerRef.current}
-            className='w-full gap-0 border-l-0 bg-background text-foreground shadow-none max-md:pb-0'
+            className='w-full gap-0 border-s-0 bg-background text-foreground shadow-none max-md:pb-0'
             data-testid='chat-panel-conversation-drawer'
           >
             <DrawerTitle className='sr-only'>{t('chat.title')}</DrawerTitle>

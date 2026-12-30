@@ -441,6 +441,10 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
       description:
         'Business data operations inferred from this version’s hook code. Dynamic names are marked with *.',
     }),
+    hookManifest: z.array(manifestItemSchema).optional().meta({
+      description:
+        'The events this version defines: the moment each one runs at, its name and description, whether it can block, and what it reads, writes and calls.',
+    }),
     missing,
   })
   .meta({ ref: 'ApprovalFlowsVersionDetail' });
@@ -476,7 +480,7 @@ const environment = {
   }),
   agent: z.boolean().meta({
     description:
-      'Whether approvals.agent permits agent writes, subject to user permissions.',
+      'Whether the online designer is installed. Grants determine access.',
   }),
 };
 
@@ -839,7 +843,7 @@ export function designerOptionsSchema(
     .object({
       agent: z.boolean().optional().meta({
         description:
-          'Whether agents may create approvals and write drafts in this application (`approvals.agent`).',
+          'Whether the online designer is installed. Grants determine access.',
       }),
       noticeDocumentUrl: z.string().optional(),
       noticeChannelDisplays: z

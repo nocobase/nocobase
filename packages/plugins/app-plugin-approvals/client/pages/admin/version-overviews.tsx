@@ -14,6 +14,7 @@ import {
   NoticeTable,
   parseFile,
   PERMISSIONS_FILE,
+  placedNodes,
 } from '../../designer/index.js';
 import type {
   FieldPermissions,
@@ -28,13 +29,9 @@ import {
 
 /** The steps a field permission is set for, in the order the flow reaches them: approving, handling and copying. */
 function permissionSteps(nodes: readonly FlowNode[]): FlowNode[] {
-  return nodes.flatMap((node) =>
-    node.type === 'branch'
-      ? (node.branches ?? []).flatMap((branch) => permissionSteps(branch.nodes))
-      : ['approve', 'handle', 'cc'].includes(node.type)
-        ? [node]
-        : [],
-  );
+  return [...placedNodes(nodes)]
+    .map(({ node }) => node)
+    .filter((node) => ['approve', 'handle', 'cc'].includes(node.type));
 }
 
 /**

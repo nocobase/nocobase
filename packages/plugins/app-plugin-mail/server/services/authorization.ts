@@ -20,12 +20,7 @@ import {
 import { type MailService } from '../contracts/service.js';
 import { toMailAccountView } from '../views.js';
 import { type MailServiceDependencies } from './dependencies.js';
-import { mailServersChanged } from '../adapters/imap-smtp/config.js';
-import {
-  mailFailedPrecondition,
-  MailError,
-  MailProviderRequestError,
-} from './errors.js';
+import { MailError, MailProviderRequestError } from './errors.js';
 import { hashState, normalizeAddress, normalizeMailSyncDate } from './input.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
 import {
@@ -99,7 +94,6 @@ export class MailAuthorizationService {
       result.value,
       initialSyncReceivedAfter,
       input.syncFolderIds ?? undefined,
-      config,
     );
   }
 
@@ -308,7 +302,6 @@ export class MailAuthorizationService {
     authorized: import('../contracts/provider.js').MailAuthorizedAccount,
     initialSyncReceivedAfter: string,
     syncFolderIds: readonly string[] | undefined,
-    verified?: MailProviderConfig,
   ): Promise<MailAccountView> {
     const { credentials } = this.authorizationDependencies();
     let account: MailAccount;
@@ -401,16 +394,7 @@ export class MailAuthorizationService {
         });
       }
       const save = async () => {
-        const current =
-          this.authorizationDependencies().resolveProviderConfig(provider);
-        if (
-          verified?.type === 'imap-smtp' &&
-          mailServersChanged(verified, current)
-        )
-          throw mailFailedPrecondition(
-            'MAIL_PROVIDER_CHANGED',
-            'The mail server settings changed. Connect the account again.',
-          );
+        this.authorizationDependencies().resolveProviderConfig(provider);
         await this.dependencies.store.saveAuthorizedAccount(
           account,
           identities,

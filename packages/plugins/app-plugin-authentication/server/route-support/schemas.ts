@@ -123,7 +123,6 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         title: TextSchema,
         description: TextSchema.optional(),
         config: z.string().optional(),
-        configNote: TextSchema.optional(),
         status: z.enum([
           'enabled',
           'incomplete',
@@ -163,7 +162,6 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
             description:
               'The authenticators of this method the application leaves out, with the reason.',
           }),
-        guide: z.enum(['sso', 'social', 'passkey']).optional(),
       }),
     ),
     signInPage: z.object({

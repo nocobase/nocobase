@@ -127,7 +127,7 @@ const frFR: LocaleResource<typeof enUS> = {
       EFFORT_UNSUPPORTED:
         'Cet agent ne prend pas en charge le niveau de raisonnement choisi. Choisissez-en un autre.',
       MODEL_KEY_REQUIRED:
-        'Saisissez à nouveau la clé API après avoir changé de fournisseur ou modifié l’URL de base.',
+        'Saisissez à nouveau la clé API après avoir changé de fournisseur, de protocole, d’hôte ou de port.',
       MODEL_UNAVAILABLE: 'Ce modèle n’est pas disponible.',
       NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
       SERVICE_UNAVAILABLE:

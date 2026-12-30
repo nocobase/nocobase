@@ -10,6 +10,10 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import { createMigrator } from '@nocobase/db';
+import {
+  createAuthEndpoint,
+  sensitiveSessionMiddleware,
+} from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -18,6 +22,18 @@ import { apiKey } from '../server/api-keys.js';
 const require = createRequire(import.meta.url);
 const BASE_URL = 'http://localhost/api/auth';
 const PASSWORD = 'password-at-least-8';
+
+/** Stands in for `passkey()` of `@nocobase/app-plugin-auth-passkey`, whose package this plugin does not install. */
+const passkeyProbe = {
+  id: 'passkey',
+  endpoints: {
+    verifyRegistration: createAuthEndpoint(
+      '/passkey/verify-registration',
+      { method: 'POST', use: [sensitiveSessionMiddleware] },
+      (context) => Promise.resolve(context.json({ added: true })),
+    ),
+  },
+};
 
 describe('unscoped API key endpoint reachability', () => {
   let testDatabase: TestDatabase;
@@ -88,6 +104,7 @@ describe('unscoped API key endpoint reachability', () => {
           { configId: 'default' },
         ]),
         bearer(),
+        passkeyProbe,
       ],
       emailAndPassword: { enabled: true, autoSignIn: true },
       session: { storeSessionInDatabase: true },
@@ -141,6 +158,24 @@ describe('unscoped API key endpoint reachability', () => {
 
   afterAll(async () => {
     await testDatabase.destroy();
+  });
+
+  it('adds no passkey, which would outlive the key', async () => {
+    const response = await withKey('/passkey/verify-registration', 'POST', {});
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: 'API_KEY_SESSION_FORBIDDEN',
+    });
+    expect(
+      (
+        await request(
+          '/passkey/verify-registration',
+          'POST',
+          { cookie, origin: 'http://localhost' },
+          {},
+        )
+      ).status,
+    ).toBe(200);
   });
 
   it.each([
