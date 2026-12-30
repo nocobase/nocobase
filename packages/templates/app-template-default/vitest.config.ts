@@ -31,7 +31,7 @@ export default defineConfig({
               inline: [
                 /@nocobase\/app-testing\/(?:dist\/)?src\/client\//u,
                 /@nocobase\/app-client\//u,
-                /@[^/]+\/app-plugin-[^/]+\/(?:dist\/)?client\//u,
+                /@[^/]+\/app-(?:plugin|portal)-[^/]+\/(?:dist\/)?client(?:\/|$)/u,
               ],
             },
           },
