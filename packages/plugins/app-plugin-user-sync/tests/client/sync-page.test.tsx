@@ -626,15 +626,62 @@ describe('Current sync', () => {
       });
       await screen.findByRole('heading', { name: title });
       expect(screen.getByText(description)).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          screen.queryAllByRole('heading', { name: 'Ignore this time' }),
-        ).toHaveLength(once),
-      );
+      expect(
+        screen.queryAllByRole('heading', { name: 'Ignore this time' }),
+      ).toHaveLength(once);
       // It still counts.
       expect(
         screen.getByText('Ignored', { selector: 'dt' }).nextSibling,
       ).toHaveTextContent(String(some.ignored));
+    },
+  );
+
+  it.each([
+    { what: 'something was written', counts: { updated: 1, ignored: 1 } },
+    { what: 'something had an error', counts: { errors: 1, ignored: 1 } },
+    {
+      what: '"Always ignore" was just chosen',
+      counts: { ignored: 1 },
+      choose: true,
+    },
+  ])(
+    'lists what was ignored this time only once it is known, when $what',
+    async ({ counts: some, choose = false }) => {
+      const done = finished({ counts: counts(some) });
+      let view = choose ? run({ reviewCount: 1 }) : done;
+      const waiting: ((answer: unknown) => void)[] = [];
+      await open(choose ? SYNC : `${SYNC}?run=r1`, {
+        run: () => view,
+        users: duplicates.slice(0, 1),
+        answer: ({ path, query }) => {
+          if (path.endsWith('/confirm')) view = done;
+          return path.endsWith('/items') && query.note === 'IGNORED_ONCE'
+            ? new Promise((resolve) => waiting.push(resolve))
+            : undefined;
+        },
+      });
+      if (choose) {
+        await act('Ann', /^Always ignore/u);
+        await click('Next');
+        await click(/^Confirm/u);
+      }
+      const list = () =>
+        screen.queryByRole('heading', { name: 'Ignore this time' });
+      await waitFor(() => expect(waiting).toHaveLength(1));
+      await screen.findByText('Ignored', { selector: 'dt' });
+      expect(list()).toBeNull();
+
+      // It can be read again when that failed.
+      waiting[0]?.(refuse(500, 'INTERNAL'));
+      await click('Retry');
+      expect(list()).toBeInTheDocument();
+      await waitFor(() => expect(waiting).toHaveLength(2));
+      waiting[1]?.({
+        data: [item({ result: 'ignore', notes: [{ code: 'IGNORED_ONCE' }] })],
+        meta: { total: 1, page: 1, pageSize: 10, results: {} },
+      });
+      await screen.findByText('Dee');
+      expect(list()).toBeInTheDocument();
     },
   );
 });

@@ -56,7 +56,8 @@ export function DoneContent({
           description={t('done.errorsHint')}
         />
       ) : null}
-      {counts.ignored ? (
+      {/* Hidden while it loads: what was ignored may all be ignored for good. */}
+      {ignoredOnce.data?.total || ignoredOnce.error ? (
         <ItemList
           title={t('action.ignoreOnce')}
           description={t('done.ignoredHint')}
@@ -131,12 +132,10 @@ function ItemList({
   readonly list: ItemsLoaded;
   /** Whether the items differ in what happened to them. */
   readonly outcomes?: boolean;
-}): ReactElement | null {
+}): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
   const total = list.data?.total;
-  // Everything was ignored for good, which needs no reminder.
-  if (total === 0) return null;
   const more = (total ?? 0) - LISTED;
   return (
     <section className='space-y-3'>
