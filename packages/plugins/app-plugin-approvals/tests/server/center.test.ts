@@ -2133,10 +2133,11 @@ describe('notice.channels', () => {
           ),
         ),
       );
-      await submit();
+      const secondDoc = await submit();
       await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(2));
       expect(mail.mock.calls[1]![0].message.content.text).toBe(
-        'Review Trip\n\nhttps://app.example.test/team/approvals/' + doc.id,
+        'Review Trip\n\nhttps://app.example.test/team/approvals/' +
+          secondDoc.id,
       );
     } finally {
       devices.mockRestore();
