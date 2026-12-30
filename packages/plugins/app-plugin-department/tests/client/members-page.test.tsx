@@ -1402,6 +1402,53 @@ describe('Departments & members', () => {
     });
   });
 
+  it('moves the tree into the switcher on a tablet and keeps people in a table with the toolbar above it', async () => {
+    // 900 pixels: wider than a phone, narrower than the tree and the list side by side.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: 900 <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? 0),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await renderDepartmentPage(MEMBERS);
+      await rowOf('Avery Collins');
+      expect(screen.queryByRole('tree')).toBeNull();
+      expect(searchBox()).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add members' })).toBeTruthy();
+      const bar = () =>
+        screen.getByRole('button', { name: 'Switch department' });
+      await userEvent.click(bar());
+      await userEvent.click(
+        within(await dialog()).getByRole('treeitem', {
+          name: 'Operations/Legal Affairs',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(bar().textContent).toBe('Legal Affairs');
+      expect(await screen.findByText('People: 1')).toBeTruthy();
+      expect(
+        screen.getByRole('switch', { name: /Include sub-departments/ }),
+      ).toBeTruthy();
+      // The switcher closes for the drawer an action in its tree opens.
+      await userEvent.click(bar());
+      await userEvent.click(
+        within(await dialog()).getByLabelText(
+          'More actions for Human Resources',
+        ),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Edit' }),
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Department details' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: 'Departments' })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('review regressions', () => {
     it('waits for typing to pause before searching and never shows results for older words', async () => {
       const { calls } = await renderDepartmentPage(MEMBERS);
