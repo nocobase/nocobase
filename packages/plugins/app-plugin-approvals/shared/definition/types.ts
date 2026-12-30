@@ -119,6 +119,7 @@ export interface ApprovalInfo {
   category?: string; // locale key or literal text
   refKey?: string; // optional business reference template
   title?: string; // title template with {{field}} and {{applicant.field}}
+  numbering?: string; // document number template, such as CG-{{YYYYMM}}-{{0000}} (numbering.ts)
   localizedTitles?: Readonly<Record<string, string>>;
   startFormOrder?: string[]; // optional order of top-level fields in the default start and resubmit forms
   summary?: string[]; // fields on a document's card

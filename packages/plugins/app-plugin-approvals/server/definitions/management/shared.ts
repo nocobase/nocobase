@@ -91,6 +91,7 @@ export interface ManagementOptions extends Pick<
   readonly config: ApprovalEnvironment & {
     readonly connections?: readonly string[];
     readonly defaultLocale?: string;
+    readonly timeZone?: string;
   };
   /** The roles (permission sets) a flow may name; none when the application has no authorization. */
   readonly roleMembers?: () => Promise<ReadonlyMap<string, readonly string[]>>;

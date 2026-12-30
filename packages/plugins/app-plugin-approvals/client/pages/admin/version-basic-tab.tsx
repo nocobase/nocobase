@@ -100,9 +100,12 @@ export function VersionBasicTab({
   text,
   language,
   roleTitle,
+  timeZone,
 }: {
   readonly flowKey: string;
   readonly version: ApprovalVersionDetail;
+  /** The application's zone for the dates in document numbers. */
+  readonly timeZone: string | undefined;
   /** `approval.json`, undefined when it cannot be read. */
   readonly info: ApprovalInfo | undefined;
   readonly flow: Flow | undefined;
@@ -176,6 +179,7 @@ export function VersionBasicTab({
           fields={fields}
           languages={languages}
           text={text}
+          timeZone={timeZone}
           canDesign={false}
         />
       }

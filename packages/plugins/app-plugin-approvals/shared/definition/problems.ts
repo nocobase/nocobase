@@ -27,6 +27,8 @@ export type ApprovalProblemCode =
   | 'FIELD_UNKNOWN'
   /** approval.json lists more summary fields than a document card shows (`MAX_SUMMARY_FIELDS`). */
   | 'SUMMARY_TOO_MANY'
+  /** approval.json's `numbering` is not a valid template; `params` say why (`NumberingProblem`). */
+  | 'NUMBERING_INVALID'
   /** fields.json gives a field a widget its type cannot use; the field is shown as inferred. */
   | 'FIELD_WIDGET_TYPE'
   // flow-json.md section 4, checks 1-11

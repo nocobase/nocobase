@@ -535,6 +535,9 @@ const overviewObject = z.object({
   missingPeopleVersion: z.number().optional(),
   uiBroken: z.unknown(),
   inFlight: z.number().int(),
+  timeZone: z.string().optional().meta({
+    description: 'The time zone of the dates in document numbers.',
+  }),
 });
 
 export const OverviewSchema: z.ZodType<ApprovalFlowOverview> =

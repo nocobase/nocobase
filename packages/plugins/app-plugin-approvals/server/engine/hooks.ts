@@ -114,6 +114,7 @@ export class EngineHooks {
         id: String(document.id),
         title: document.title,
         refKey: document.refKey,
+        documentNo: document.documentNo ?? null,
         applicant,
         status: document.status,
         version: model.versionNo,

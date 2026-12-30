@@ -601,7 +601,7 @@ export class Transitions {
     };
     const applicant = await person(op.run.initiatorId);
     const actor = await person(op.action?.actorId);
-    const { id, title, localizedTitles, refKey, data } =
+    const { id, title, localizedTitles, refKey, documentNo, data } =
       await this.documentOf(op);
     const owner =
       !extension && type === 'todo'
@@ -626,6 +626,7 @@ export class Transitions {
         title,
         ...(localizedTitles ? { localizedTitles } : {}),
         refKey,
+        documentNo,
         data,
       },
       status:

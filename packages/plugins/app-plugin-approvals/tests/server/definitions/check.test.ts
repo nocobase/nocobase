@@ -808,6 +808,39 @@ describe('check.semantic', () => {
     ).toEqual(['SCHEMA']);
   });
 
+  it('reports a numbering that is not valid at its position, and takes documentNo in titles only with one', () => {
+    const problems = (approval: object) =>
+      check({ 'approval.json': { name: 'Purchase', ...approval } })
+        .filter((p) => p.level === 'error')
+        .map(({ code, path, line, params }) => ({ code, path, line, params }));
+    expect(problems({ numbering: 'CG-{{YYMM}}-{{0000}}' })).toEqual([
+      {
+        code: 'NUMBERING_INVALID',
+        path: '/numbering',
+        line: 3,
+        params: { reason: 'placeholder', position: 4, token: '{{YYMM}}' },
+      },
+    ]);
+    // The length is part of the same check, so the other problems of the file are still reported.
+    expect(
+      problems({
+        numbering: '{{0000}}' + 'x'.repeat(60),
+        title: '{{missing}}',
+      }).map(({ code, params }) => [code, params?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['NUMBERING_INVALID', 'tooLong'],
+        ['FIELD_UNKNOWN', undefined],
+      ]),
+    );
+    const title = 'Purchase {{documentNo}}';
+    const localizedTitles = { 'zh-CN': '采购 {{documentNo}}' };
+    expect(
+      problems({ numbering: 'CG-{{0000}}', title, localizedTitles }),
+    ).toEqual([]);
+    expect(problems({ title }).map((p) => p.code)).toEqual(['FIELD_UNKNOWN']);
+  });
+
   it('warns when the summary lists more fields than a card shows', () => {
     const problems = check({
       'approval.json': {

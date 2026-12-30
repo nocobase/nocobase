@@ -317,6 +317,20 @@ const adminKoKR: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: '등록된 요약 필드가 없습니다',
     notifyTitle: '새 결재 문서: {{name}}',
+    numbering: {
+      title: '문서 번호',
+      hint: '승인마다 문서가 처음 제출될 때 번호를 부여합니다. 비워 두면 문서 ID를 표시합니다.',
+      off: '설정되지 않았습니다. 문서 ID를 표시합니다.',
+      sequence: '일련번호',
+      date: { YYYY: '연도', YYYYMM: '연월', YYYYMMDD: '연월일' },
+      reset: {
+        year: '일련번호는 매년 1부터 다시 시작합니다.',
+        month: '일련번호는 매월 1부터 다시 시작합니다.',
+        day: '일련번호는 매일 1부터 다시 시작합니다.',
+        never: '일련번호는 초기화되지 않습니다.',
+      },
+      timeZone: '날짜는 {{timeZone}} 시간대를 사용합니다.',
+    },
     originalTitle: '기본 제목',
     pending: '처리 대기',
     preview: '처리할 문서 목록 미리 보기',
@@ -449,6 +463,16 @@ const adminKoKR: LocaleResource<typeof admin> = {
     switch: '버전 전환',
     conflictBadge: '마이그레이션 충돌 확인',
     problemReason: {
+      numbering: {
+        sequenceMissing: '{{sequence}}와 같은 일련번호를 추가하세요.',
+        sequenceMultiple:
+          '{{position}}번째 문자: “{{token}}”은(는) 두 번째 일련번호입니다. 하나만 남기세요.',
+        dateMultiple:
+          '{{position}}번째 문자: “{{token}}”은(는) 두 번째 날짜입니다. 날짜는 하나만 사용할 수 있습니다.',
+        placeholder:
+          '{{position}}번째 문자: “{{token}}”은(는) 지원되지 않습니다. {{sequence}}와 같은 일련번호 또는 {{dates}} 중 하나를 사용하세요.',
+        tooLong: '형식은 {{max}}자까지 입력할 수 있습니다.',
+      },
       summaryTooMany:
         '요약에 필드가 {{count}}개 있지만 결재 카드에는 처음 {{max}}개만 표시됩니다.',
     },
@@ -555,6 +579,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
       document: {
         url: '결재 문서 링크',
         id: '결재 문서 ID',
+        documentNo: '문서 번호',
         title: '결재 문서 제목',
         refKey: '업무 번호',
         status: '결재 상태',

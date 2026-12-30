@@ -199,6 +199,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         actions: container.resolve(approvalActionsToken),
         database,
         ...(defaultLocale ? { defaultLocale } : {}),
+        timeZone: container.resolve(approvalsConfigToken).timeZone,
         ...(logger ? { logger } : {}),
         hookRuntime: new ApprovalHookRuntime({
           reserved: extensions?.reservedHookCollections,
@@ -311,6 +312,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
             ? { connections: Object.keys(database.connections) }
             : {}),
           ...(defaultLocale ? { defaultLocale } : {}),
+          timeZone: config.timeZone,
         },
       });
     });

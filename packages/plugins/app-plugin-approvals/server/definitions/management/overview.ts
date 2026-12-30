@@ -253,7 +253,8 @@ export async function overview(
     locale,
     key,
   );
-  return result.overview;
+  const { timeZone } = ctx.options.config;
+  return { ...result.overview, ...(timeZone ? { timeZone } : {}) };
 }
 
 async function readOverviews(

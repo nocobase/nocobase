@@ -35,6 +35,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
+import { sampleDocumentNo } from '../lib/numbering.js';
 import type { PackageText } from '../lib/package-text.js';
 import {
   MAX_SUMMARY_FIELDS as MAX_SUMMARY,
@@ -46,6 +47,7 @@ import {
 } from '../../shared/definition.js';
 import type { ApprovalCollectionField } from '../../shared/management-views.js';
 import { fieldInterface } from './document-fields.js';
+import { DocumentNumbering } from './document-numbering.js';
 import { columnNodes } from './flow-model.js';
 
 /** A form field, with its kind as the Form fields tab names it; without one the kind follows from its value type. */
@@ -99,6 +101,7 @@ export function ApprovalDisplay({
   unused,
   languages,
   text,
+  timeZone,
   canDesign,
   writeInfo,
 }: {
@@ -113,8 +116,14 @@ export function ApprovalDisplay({
   /** The languages a title can be given in besides the original. */
   readonly languages: readonly string[];
   readonly text: PackageText;
+  /** The zone the application works out the dates in document numbers in; the browser's when absent. */
+  readonly timeZone?: string | undefined;
   /** Whether the title and summary can be changed here; without it everything reads only. */
   readonly canDesign: boolean;
+  /**
+   * Writes `approval.json`. The designer passes it for a locked version too, where `canDesign` is false; the community
+   * version page never edits a definition and passes none, so it leaves out the document number format.
+   */
   readonly writeInfo?: (next: ApprovalInfo) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
@@ -151,12 +160,17 @@ export function ApprovalDisplay({
     delete rest.title;
     writeInfo?.(template.trim() ? { ...rest, title: template } : rest);
   };
+  const hasField = (name: string) =>
+    allFields.some((field) => field.name === name);
+  const documentNo = sampleDocumentNo(info.numbering, timeZone);
   const fieldTitle = (name: string) =>
     name === 'applicant.nickname'
       ? t('admin.display.applicant')
       : name === 'createdAt'
         ? t('admin.display.createdAt')
-        : (allFields.find((field) => field.name === name)?.title ?? name);
+        : name === 'documentNo' && !hasField(name)
+          ? t('admin.display.numbering.title')
+          : (allFields.find((field) => field.name === name)?.title ?? name);
   const used = new Set(
     segments.flatMap((segment) =>
       segment.kind === 'var' ? [segment.name] : [],
@@ -165,6 +179,7 @@ export function ApprovalDisplay({
   const variables = [
     'applicant.nickname',
     'createdAt',
+    ...(info.numbering && !hasField('documentNo') ? ['documentNo'] : []),
     ...fields
       .filter((field) => !field.relation && !field.system)
       .map((field) => field.name),
@@ -232,11 +247,15 @@ export function ApprovalDisplay({
     template.replace(VARIABLE, (_match, path: string) =>
       path === 'applicant.nickname'
         ? t('admin.display.sampleApplicant')
-        : `[${fieldTitle(path)}]`,
+        : path === 'documentNo' && documentNo && !hasField(path)
+          ? documentNo
+          : `[${fieldTitle(path)}]`,
     );
   const title =
     sample(templateOf(segments)).trim() ||
-    t('admin.display.defaultTitle', { name: text(info.name) });
+    (documentNo
+      ? `${text(info.name)} ${documentNo}`
+      : t('admin.display.defaultTitle', { name: text(info.name) }));
   const shownNode = nodes.find((node) => node.key === step) ?? nodes[0];
   return (
     <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]'>
@@ -405,6 +424,18 @@ export function ApprovalDisplay({
             ) : null}
           </CardContent>
         </Card>
+        {writeInfo ? (
+          <DocumentNumbering
+            value={info.numbering ?? ''}
+            timeZone={timeZone}
+            canDesign={canDesign}
+            onChange={(numbering) => {
+              const rest = { ...info };
+              delete rest.numbering;
+              writeInfo(numbering ? { ...rest, numbering } : rest);
+            }}
+          />
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>

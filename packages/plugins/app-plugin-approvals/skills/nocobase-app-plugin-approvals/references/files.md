@@ -3,7 +3,7 @@
 Each approval version is a directory of text files. `approvals check` validates every file against its schema and the rules below and reports each problem with its file, line and JSON path; trust it over this summary.
 
 ```
-approval.json        name, icon, category, document title, optional refKey, summary fields
+approval.json        name, icon, category, document title, optional number format and refKey, summary fields
 model.json           form fields, types, validation and display hints
 flow.json            the steps: nodes, branches, who handles them, what they may do
 permissions.json     field × column → hide / read / edit / req
@@ -25,13 +25,31 @@ To try the purchase example, copy the first JSON block under each of `approval.j
   "category": "Finance",
   "refKey": "purchases:{{orderNo}}",
   "title": "{{applicant.nickname}}: {{reason}}",
+  "numbering": "CG-{{YYYYMM}}-{{0000}}",
   "summary": ["amount", "reason"]
 }
 ```
 
 `name` is required. `name` and `category` are a locale key or literal text. `icon` is a lucide icon name. `refKey` optionally links a document to a business record. `summary` lists the form fields a document card shows, at most three; `approvals check` warns about more (`SUMMARY_TOO_MANY`), and the schema refuses more than six.
 
-For `title`, `localizedTitles` and `refKey`, each `{{field}}` must be visible at `start`, `resubmit` and every approval, handling and CC node. The example grants this access to `reason` and `orderNo` in `permissions.json`. If a field must stay private, omit it from the template. Only titles accept `{{applicant.nickname}}`, the sole supported applicant placeholder.
+For `title`, `localizedTitles` and `refKey`, each `{{field}}` must be visible at `start`, `resubmit` and every approval, handling and CC node. The example grants this access to `reason` and `orderNo` in `permissions.json`. If a field must stay private, omit it from the template. Only titles accept `{{applicant.nickname}}`, the sole supported applicant placeholder, and `{{documentNo}}`, the document's number on an approval with `numbering`. A form field named `documentNo` takes precedence over the number.
+
+### Document numbers
+
+`numbering` gives each document a number on its first submission. Without it, pages show the document's ID. The format is fixed text with these placeholders, 64 characters at most:
+
+| Placeholder                                | Value                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{{0000}}`                                 | The sequence, required exactly once. The zeros set its width. It starts at 1 and grows past the width without being cut.                    |
+| `{{YYYY}}`, `{{YYYYMM}}` or `{{YYYYMMDD}}` | The date of the submission, at most one. It also restarts the sequence each year, month or day. Without a date the sequence never restarts. |
+
+`"CG-{{YYYYMM}}-{{0000}}"` gives `CG-202612-0001` and restarts each month. `approvals check` reports any other placeholder, a missing or second sequence and a second date as `NUMBERING_INVALID`, with the position in the format.
+
+- Each approval counts on its own, and versions of one approval share the sequence of a period. Changing the format leaves existing numbers alone.
+- A draft has no number. A document keeps its number when it is returned, resubmitted, rejected or terminated, and no other document gets it. Numbers can have gaps, so do not use them as voucher numbers.
+- Documents submitted before `numbering` was set, or on a version without it, never get one.
+- Dates use the time zone in `approvals.timeZone` of the application's `config.yml` for every approval, and the server's by default.
+- The number appears in lists, the document page, prints and searches. Links and the API keep using the ID. The default title is the approval's name and the number. Notification templates use `{{document.documentNo}}`, which is `#` and the ID for a document without a number.
 
 Use `"startFormOrder": ["reason", "amount"]` to show those top-level fields first on the generated start and resubmit forms. Other visible fields follow in model order. Field access still comes from the current column of `permissions.json`.
 

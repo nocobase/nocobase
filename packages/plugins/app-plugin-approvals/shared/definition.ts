@@ -32,6 +32,15 @@ export {
   newFieldPermissions,
 } from './definition/model.js';
 export {
+  DEFAULT_SEQUENCE,
+  MAX_NUMBERING_LENGTH,
+  NUMBERING_DATES,
+  numberingExample,
+  parseNumbering,
+  type NumberingProblem,
+  type NumberingReset,
+} from './definition/numbering.js';
+export {
   renamePermissionColumns,
   nodeKeyChanges,
 } from './definition/node-key-changes.js';

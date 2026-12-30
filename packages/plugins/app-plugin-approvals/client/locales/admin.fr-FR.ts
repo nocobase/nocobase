@@ -336,6 +336,20 @@ const adminFrFR: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Aucun champ de résumé pour le moment',
     notifyTitle: 'Nouvelle approbation : {{name}}',
+    numbering: {
+      title: 'Numéro de la demande',
+      hint: 'Chaque approbation numérote ses demandes à leur première soumission. Laissez le format vide pour afficher l’ID de la demande.',
+      off: 'Non défini. Les demandes affichent leur ID.',
+      sequence: 'Numéro séquentiel',
+      date: { YYYY: 'Année', YYYYMM: 'Année et mois', YYYYMMDD: 'Date' },
+      reset: {
+        year: 'Le numéro séquentiel repart à 1 chaque année.',
+        month: 'Le numéro séquentiel repart à 1 chaque mois.',
+        day: 'Le numéro séquentiel repart à 1 chaque jour.',
+        never: 'Le numéro séquentiel ne repart jamais à 1.',
+      },
+      timeZone: 'Les dates utilisent le fuseau horaire {{timeZone}}.',
+    },
     originalTitle: 'Titre d’origine',
     pending: 'En attente',
     preview: 'Aperçu de la liste des tâches',
@@ -482,6 +496,17 @@ const adminFrFR: LocaleResource<typeof admin> = {
     switch: 'Changer de version',
     conflictBadge: 'Vérifier les conflits migrés',
     problemReason: {
+      numbering: {
+        sequenceMissing:
+          'Ajoutez un numéro séquentiel, par exemple {{sequence}}.',
+        sequenceMultiple:
+          'Caractère {{position}} : « {{token}} » est un deuxième numéro séquentiel. N’en gardez qu’un.',
+        dateMultiple:
+          'Caractère {{position}} : « {{token}} » est une deuxième date. Gardez-en une au maximum.',
+        placeholder:
+          'Caractère {{position}} : « {{token}} » n’est pas pris en charge. Utilisez un numéro séquentiel comme {{sequence}}, ou l’un de {{dates}}.',
+        tooLong: 'Le format peut contenir au maximum {{max}} caractères.',
+      },
       summaryTooMany:
         'Le résumé contient {{count}} champs ; une carte d’approbation n’affiche que les {{max}} premiers.',
     },
@@ -589,6 +614,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
       document: {
         url: 'Lien de l’approbation',
         id: 'ID de l’approbation',
+        documentNo: 'Numéro de la demande',
         title: 'Titre de l’approbation',
         refKey: 'Clé de référence',
         status: 'Statut de l’approbation',
