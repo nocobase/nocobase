@@ -40,6 +40,7 @@ export {
 import { COLLECTIONS } from '../shared/names.js';
 export const ATTACHMENT_COLLECTION: string = COLLECTIONS.attachments;
 export {
+  canUpload,
   attachmentRef,
   orphanAttachmentCutoff,
   type AttachmentRow,

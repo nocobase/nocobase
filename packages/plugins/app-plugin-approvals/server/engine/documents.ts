@@ -291,7 +291,7 @@ export class Documents {
               model,
               id,
               'start',
-              actor.id,
+              actor,
               values,
               false,
               document,
@@ -348,7 +348,7 @@ export class Documents {
         model,
         documentId,
         column,
-        actor.id,
+        actor,
         values,
         false,
       );

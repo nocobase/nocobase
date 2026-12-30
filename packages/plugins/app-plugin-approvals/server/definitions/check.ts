@@ -89,7 +89,17 @@ export type CheckFieldTypes = ReadonlyMap<string, string>;
 type ModelFieldTypes = ReadonlyMap<string, ValueType | 'relation'>;
 
 export interface ApprovalCheckContext {
-  readonly userScopes?: import('@nocobase/app-plugin-users/server/tokens').UserScopeService;
+  /**
+   * The condition types the application's plugins provide. Without `resolve`, as in checks that do not start the
+   * application, only the types and their parameters are checked, not whether what they name still exists.
+   */
+  readonly userScopes?: import('@nocobase/app-plugin-users/server/tokens').UserScopeValidator &
+    Partial<
+      Pick<
+        import('@nocobase/app-plugin-users/server/tokens').UserScopeService,
+        'resolve'
+      >
+    >;
   /** Version checks use stored IDs for unused-slot warnings without synthesizing a file. */
   readonly storedEnv?: StoredEnv;
   readonly actionExtensions?: readonly import('../../shared/actions.js').ActionOption[];
@@ -831,7 +841,7 @@ function selectionSchema(
 ): z.ZodType | undefined {
   if (resolver?.params) return resolver.params;
   if (type === 'env') return z.undefined();
-  // With the application at hand, the users plugin checks its own types.
+  // With the application's types at hand, the users plugin checks their parameters.
   if (context.userScopes) return undefined;
   return { role: offlineRoleParams, users: offlineUserParams }[type];
 }

@@ -23,10 +23,16 @@ const flowPath = (key: string, rest = ''): string =>
   `approvalFlows/${encodeURIComponent(key)}${rest}`;
 
 export const ROLES_KEY: readonly string[] = ['approvalFlows', 'roles'];
+export const FUNCTIONS_KEY: readonly string[] = ['approvalFlows', 'functions'];
 export const NOTICE_TEMPLATES_KEY: readonly string[] = [
   'approvalFlows',
   'noticeTemplates',
 ];
+
+export interface ApprovalFunctionTitle {
+  readonly name: string;
+  readonly title: string;
+}
 
 /** Approval management's list. */
 export interface ApprovalFlowList {
@@ -37,6 +43,8 @@ export interface ManagementApi {
   list(query?: { category?: string; q?: string }): Promise<ApprovalFlowList>;
   /** The roles flows can name, with their titles. */
   roles(): Promise<ApprovalRoleOption[]>;
+  /** The functions hooks can call, with their titles. */
+  functions(): Promise<readonly ApprovalFunctionTitle[]>;
   /** The application's templates of the built-in notifications. */
   noticeTemplates(): Promise<ApplicationNoticeTemplates>;
   overview(key: string): Promise<ApprovalFlowOverview>;
@@ -87,6 +95,12 @@ export function managementApi(client: ApiClient): ManagementApi {
       data(
         client.request<{ data: ApprovalRoleOption[] }>({
           path: 'approvalFlows/roles',
+        }),
+      ),
+    functions: () =>
+      data(
+        client.request<{ data: ApprovalFunctionTitle[] }>({
+          path: 'approvalFlows/functions',
         }),
       ),
     noticeTemplates: () =>

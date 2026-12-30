@@ -1584,6 +1584,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    const viaAgent = (url: string) =>
+      testApp.request(url, { headers: { 'x-test-agent': 'run-view' } });
+    const documentUrl = `/approvalFlows/documents/${other.id}`;
+    expect((await viaAgent(documentUrl)).status).toBe(200);
+    expect((await viaAgent(documentUrl + '/files/1')).status).toBe(403);
+    expect((await viaAgent('/approvalFlows/tasks')).status).toBe(403);
     // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
     const people = (agent: string) =>
       testApp.request('/approvalFlows/people?q=stafftest', {
@@ -3023,6 +3029,375 @@ const upload = (session: Session, query = '?approvalKey=leave') => {
   });
 };
 
+for (const mode of ['read', 'hide', 'absent'])
+  test(
+    'start disallows attachment upload: ' + mode,
+    async ({ app, testApp }) => {
+      const { staff } = await setUp(app, testApp, {
+        'approval.json': { name: 'Leave' },
+        ...(mode === 'absent'
+          ? { 'model.json': { fields: [{ name: 'reason', type: 'string' }] } }
+          : {}),
+        'permissions.json': {
+          fields: {
+            reason: { start: 'req', lead: 'read' },
+            ...(mode === 'absent'
+              ? {}
+              : { attachment: { start: mode, lead: 'read' } }),
+          },
+        },
+      });
+      expect((await upload(staff.session)).status).toBe(403);
+    },
+  );
+
+test('a read-only reviewer can download nested files but cannot upload, even after returning the request', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        {
+          name: 'group',
+          type: 'hasOne',
+          fields: [{ name: 'file', type: 'belongsTo', target: 'files' }],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'edit' },
+        group: { start: 'edit', lead: 'read', resubmit: 'read' },
+      },
+    },
+  });
+  const file = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', group: { file } },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(lead.session, path + '/files/' + file.fileId)).status).toBe(
+    200,
+  );
+  const view = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/return',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        target: 'applicant',
+        comment: 'Revise',
+      }),
+    ),
+  );
+  expect((await upload(staff.session, query)).status).toBe(403);
+  expect(
+    (await get(staff.session, path + '/files/' + file.fileId)).status,
+  ).toBe(200);
+});
+
+test('only visible attachments can be reused across fields and rounds', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp, auditor } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        { name: 'privateFile', type: 'belongsTo', target: 'files' },
+        { name: 'proofs', type: 'hasMany', target: 'files' },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'read' },
+        privateFile: { start: 'req' },
+        proofs: { lead: 'edit', resubmit: 'req' },
+      },
+    },
+  });
+  const privateFile = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', privateFile },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const hidden = path + '/files/' + privateFile.fileId;
+  expect((await get(staff.session, hidden)).status).toBe(200);
+  expect((await get(auditor.session, hidden)).status).toBe(200);
+  const denied = await get(lead.session, hidden);
+  expect(denied.status).toBe(404);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'ATTACHMENT_NOT_FOUND' },
+  });
+  const view = await data(await get(lead.session, path));
+  const task = '/approvalFlows/tasks/' + view.myTasks[0].id;
+  const decide = (action: string, proof: unknown) =>
+    lead.session.fetch(
+      task + '/' + action,
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { proofs: [proof] },
+        ...(action === 'return'
+          ? { target: 'applicant', comment: 'Please revise' }
+          : {}),
+      }),
+    );
+  const refused = await decide('approve', privateFile);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'INVALID_ARGUMENT' },
+  });
+  const proof = await data(await upload(lead.session, query), 201);
+  await data(await decide('return', proof));
+  expect((await get(lead.session, hidden)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(staff.session, hidden)).status).toBe(404);
+  const returned = await data(await get(staff.session, path));
+  const replacement = await data(await upload(staff.session, query), 201);
+  await data(
+    await staff.session.fetch(
+      path + '/resubmit',
+      request({
+        requestId: requestId(),
+        runId: returned.run.id,
+        revision: returned.run.revision,
+        values: { proofs: [replacement] },
+      }),
+    ),
+  );
+  for (const ref of [proof, replacement])
+    expect(
+      (await get(lead.session, path + '/files/' + ref.fileId)).status,
+    ).toBe(200);
+
+  const second = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + second.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: second.run.revision,
+        values: { proofs: [proof] },
+      }),
+    ),
+  );
+  expect(
+    (await get(staff.session, path + '/files/' + proof.fileId)).status,
+  ).toBe(404);
+});
+
+test('nested and related-record attachments stay with the accounts whose step shows them', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('customerFiles', (table) => {
+    table.string('id').primary().notNull();
+    for (const name of ['disk', 'key', 'filename', 'ext', 'mimeType'])
+      table.string(name).notNull();
+    table.bigInt('size').notNull();
+    table.datetimeTz('createdAt').notNull();
+    table.datetimeTz('updatedAt').notNull();
+  });
+  await db.builder.createCollection('fileCustomers', (table) => {
+    table.string('id').primary().notNull();
+    table.string('name').notNull();
+    table.string('contractId');
+    table
+      .belongsTo('contract', 'customerFiles')
+      .targetKey('id')
+      .foreignKey('contractId')
+      .constraints(false);
+  });
+  const { collections } = app.container.resolve(authorizationToken).database;
+  collections.add({ name: 'customerFiles', title: 'Customer files' });
+  collections.add({ name: 'fileCustomers', title: 'Customers' });
+  const fileRows = (name: string) => ({
+    name,
+    type: 'hasMany',
+    fields: [
+      { name: 'note', type: 'string' },
+      { name: 'files', type: 'hasMany', target: 'files' },
+    ],
+  });
+  const {
+    staff,
+    lead,
+    outsider: finance,
+    auditor,
+    stamp,
+  } = await setUp(
+    app,
+    testApp,
+    {
+      'approval.json': { name: 'Purchase' },
+      'model.json': {
+        fields: [
+          { name: 'reason', type: 'string' },
+          fileRows('quotes'),
+          {
+            name: 'customer',
+            type: 'belongsTo',
+            target: 'fileCustomers',
+            targetKey: 'id',
+            snapshot: [
+              { name: 'name', type: 'string' },
+              { name: 'contract', type: 'belongsTo', target: 'files' },
+            ],
+          },
+          fileRows('checks'),
+        ],
+      },
+      // The lead sees neither applicant file, finance sees both, and the applicant never sees the lead's checks.
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', lead: 'read', finance: 'read' },
+          quotes: { start: 'edit', finance: 'read' },
+          customer: { start: 'edit', finance: 'read' },
+          checks: { lead: 'edit', finance: 'read' },
+        },
+      },
+      'flow.json': {
+        ...leaveFlow,
+        nodes: [
+          ...leaveFlow.nodes,
+          {
+            key: 'finance',
+            type: 'approve',
+            name: 'Finance',
+            assignee: { type: 'role', params: { roles: ['outsiders'] } },
+          },
+        ],
+      },
+    },
+    {
+      staff: [
+        {
+          resource: { type: 'database.collection', id: 'fileCustomers' },
+          actions: [
+            {
+              action: 'read',
+              policy: {
+                type: 'database',
+                fields: ['id', 'name'],
+                recordAccess: ['allRecords'],
+                relations: { contract: { fields: '*' } },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  );
+  const quote = await data(await upload(staff.session), 201);
+  const stored = await db
+    .repository<AttachmentRow>(COLLECTIONS.attachments)
+    .findOne({ filter: { id: quote.fileId } });
+  const now = new Date();
+  await app.container
+    .resolve(driveManagerToken)
+    .use(stored!.disk)
+    .put('contract.txt', 'signed contract');
+  await db.repository('customerFiles').createOne({
+    values: {
+      id: 'contract',
+      disk: stored!.disk,
+      key: 'contract.txt',
+      filename: 'contract.txt',
+      ext: 'txt',
+      mimeType: 'text/plain',
+      size: 15,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await db.repository('fileCustomers').createOne({
+    values: { id: 'acme', name: 'Acme', contractId: 'contract' },
+  });
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: {
+          reason: 'Order',
+          quotes: [{ note: 'Quote', files: [quote] }],
+          customer: 'acme',
+        },
+      }),
+    ),
+    201,
+  );
+  const contract = started.values.customer.contract;
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const download = (session: Session, file: { fileId: string }) =>
+    get(session, path + '/files/' + file.fileId);
+  for (const { session } of [staff, auditor]) {
+    expect(await (await download(session, quote)).text()).toBe('quoted price');
+    expect(await (await download(session, contract)).text()).toBe(
+      'signed contract',
+    );
+  }
+
+  const view = await data(await get(lead.session, path));
+  const approve = (file: unknown) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { checks: [{ note: 'Checked', files: [file] }] },
+      }),
+    );
+  for (const hidden of [quote, contract]) {
+    expect((await download(lead.session, hidden)).status).toBe(404);
+    const refused = await approve(hidden);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { reason: 'INVALID_ARGUMENT' },
+    });
+  }
+  const check = await data(await upload(lead.session, query), 201);
+  await data(await approve(check));
+
+  for (const file of [quote, contract, check])
+    expect((await download(finance.session, file)).status).toBe(200);
+  expect((await upload(finance.session, query)).status).toBe(403);
+  expect((await download(staff.session, check)).status).toBe(404);
+  for (const hidden of [quote, contract])
+    expect((await download(lead.session, hidden)).status).toBe(404);
+});
+
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
   app,
   testApp,
@@ -3051,6 +3426,14 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
           attachment: { start: 'edit', lead: 'edit' },
         },
       },
+    },
+    {
+      lead: [
+        {
+          resource: { type: 'approvalFlows', id: 'approvalFlows.documents' },
+          actions: [{ action: 'view' }],
+        },
+      ],
     },
   );
   const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
@@ -3083,8 +3466,86 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   expect((await data(await get(copy, path))).values).not.toHaveProperty(
     'attachment',
   );
-  expect(await (await get(copy, download)).text()).toBe('quoted price');
+  expect((await get(copy, download)).status).toBe(404);
+  const query = '?documentId=' + started.id;
+  for (const session of [copy, staff.session, auditor.session])
+    expect((await upload(session, query)).status).toBe(403);
+  expect((await upload(lead.session, query)).status).toBe(201);
   const leadView = await data(await get(lead.session, path));
+  // Model both API-key provider hooks without installing another plugin in every center test.
+  app.container
+    .resolve(authenticationToken)
+    .addScopedCredentialCheck(async (_, req) =>
+      ['none', 'view'].includes(req.headers.get('x-test-key') ?? ''),
+    );
+  app.container.resolve(authorizationToken).use(async (req, next) => {
+    const key = req.http.req.header('x-test-key');
+    if (key)
+      req.keyScope = {
+        keyId: key,
+        permissions:
+          key === 'full'
+            ? null
+            : key === 'view'
+              ? [
+                  {
+                    resource: {
+                      type: 'resource',
+                      id: 'approvalFlows.documents',
+                    },
+                    actions: ['view'],
+                  },
+                ]
+              : [],
+        objects: () => 'all',
+        allows: (resource, action) =>
+          key === 'full' ||
+          (key === 'view' &&
+            resource.id === 'approvalFlows.documents' &&
+            action === 'view'),
+      };
+    await next();
+  });
+  const keyed = (session: Session, key: string): Session => ({
+    ...session,
+    fetch: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('x-test-key', key);
+      return session.fetch(url, { ...init, headers });
+    },
+  });
+  const approve = `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`;
+  for (const key of ['none', 'view']) {
+    const applicant = keyed(staff.session, key);
+    const handler = keyed(lead.session, key);
+    expect((await upload(applicant)).status).toBe(403);
+    expect((await handler.fetch(approve, request({}))).status).toBe(403);
+    for (const url of [
+      '/approvalFlows/tasks',
+      '/approvalFlows/people?q=staff',
+      '/approvalFlows?startable=true',
+      '/approvalFlows/documents?mine=true',
+      '/approvalFlows/leave/startForm',
+    ])
+      expect((await get(handler, url)).status).toBe(403);
+    for (const url of [
+      path,
+      path + '/events',
+      download,
+      '/approvalFlows/documents?refKey=test',
+    ]) {
+      // The applicant lacks the underlying view grant even when the key names it.
+      expect((await get(applicant, url)).status).toBe(403);
+      expect((await get(handler, url)).status).toBe(key === 'view' ? 200 : 403);
+    }
+  }
+  expect(
+    await data(await get(keyed(lead.session, 'view'), path)),
+  ).toMatchObject({ myTasks: [], actions: { comment: false } });
+  const full = keyed(staff.session, 'full');
+  expect((await get(full, '/approvalFlows/leave/startForm')).status).toBe(200);
+  expect(await (await get(full, download)).text()).toBe('quoted price');
+  expect((await get(full, path)).status).toBe(200);
   await data(
     await lead.session.fetch(
       `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`,
@@ -3122,7 +3583,9 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
     (await get(staff.session, draftPath + '/files/' + attachment.fileId))
       .status,
   ).toBe(404);
-  for (const session of [copy, auditor.session]) {
+  expect((await get(copy, download)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  for (const session of [lead.session, auditor.session]) {
     expect(await (await get(session, download)).text()).toBe('quoted price');
   }
   const rows = connection(app).repository<{

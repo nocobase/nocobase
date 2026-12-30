@@ -1,0 +1,176 @@
+name: V3 Pro Compatibility
+
+# Check the latest Pro develop against the latest v3 between releases. V3 Release refuses to publish while a commercial plugin fails with its open-source candidate, and Pro's own checks run against the older v3 commit its submodule pins, so without this an incompatibility is first seen in the middle of a release.
+#
+# It runs the checks of v3-release.yml's pro-check, in the same eight legs, against the unversioned sources of both branches. It publishes nothing and writes to no repository. Like the release jobs it checks out commercial source on public Actions minutes, so nothing leaves a job: no artifact is uploaded and no cache is saved. It has no pull request trigger, so code from a fork never runs with these secrets.
+
+on:
+  schedule:
+    # 06:23 in Shanghai, so the result is there before the working day, when releases are made.
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: v3-pro-compatibility
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The branch of nocobase/nocobase3-pro that Pro is developed on. v3-release.yml and v3-pro-release.yml name it too.
+  PRO_BRANCH: develop
+
+jobs:
+  select:
+    name: Select the commits
+    if: github.repository == 'nocobase/nocobase'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pro_sha: ${{ steps.pro.outputs.sha }}
+    steps:
+      - name: Create a read token for the Pro repository
+        id: checkout_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
+
+      # The open-source commit is this run's own, the tip of the default branch when it started; Pro's sync-release-oss.mjs rejects a commit that is not on it.
+      - name: Select the Pro commit
+        id: pro
+        env:
+          GH_TOKEN: ${{ steps.checkout_token.outputs.token }}
+        run: |
+          SHA=$(gh api "repos/nocobase/nocobase3-pro/commits/${PRO_BRANCH}" --jq .sha)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Checking Pro \`$SHA\` against \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+
+  # The matrix is the one of pro-check in v3-release.yml; tests/scripts/pro-release-workflow-policy.test.mjs keeps them equal.
+  check:
+    name: Test Pro with v3 (${{ matrix.part }})
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: build
+            command: pnpm release:build
+          - part: packages
+            command: pnpm release:test:packages
+          - part: enterprise checks
+            command: pnpm test:enterprise --part=checks
+          - part: enterprise 1/2
+            command: pnpm test:enterprise --part=main --shard=1/2
+          - part: enterprise 2/2
+            command: pnpm test:enterprise --part=main --shard=2/2
+          - part: smoke organization test
+            group: organization
+            phase: test
+          - part: smoke organization lifecycle
+            group: organization
+            phase: lifecycle
+          - part: smoke departments
+            group: departments
+            phase: all
+    env:
+      # Keep the open-source pnpm when Pro declares a different version, as the release does.
+      pnpm_config_pm_on_fail: ignore
+    steps:
+      # The Pro checkout below replaces the workspace; only pnpm's version is read from this one.
+      - name: Check out workflow tooling
+        uses: actions/checkout@v4
+        with:
+          path: .workflow-tools
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
+
+      - name: Create a read token for the Pro repository
+        id: checkout_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
+
+      - name: Check out the Pro commit
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/nocobase3-pro
+          ref: ${{ needs.select.outputs.pro_sha }}
+          fetch-depth: 0
+          submodules: recursive
+          token: ${{ steps.checkout_token.outputs.token }}
+          persist-credentials: false
+
+      - name: Validate the Pro npm registry
+        env:
+          PRO_NPM_REGISTRY: ${{ secrets.PRO_NPM_REGISTRY }}
+        run: |
+          node -e '
+            const value = process.env.PRO_NPM_REGISTRY?.trim();
+            if (!value) { console.error("::error::PRO_NPM_REGISTRY is not configured"); process.exit(1); }
+            let registry;
+            try { registry = new URL(value); } catch { console.error("::error::PRO_NPM_REGISTRY is not a valid URL"); process.exit(1); }
+            if (registry.hostname === "registry.npmjs.org") { console.error("::error::Commercial packages must not use public npm"); process.exit(1); }
+          '
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: ${{ secrets.PRO_NPM_REGISTRY }}
+          scope: '@nocobase'
+
+      # --branch names the open-source line the pointer follows (develop is v3 to Pro's scripts), not the Pro branch.
+      - name: Pin Pro to this v3 commit and install
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
+        run: node ./scripts/sync-release-oss.mjs --branch develop --sha "$GITHUB_SHA"
+
+      - name: Check this part of Pro
+        if: matrix.command
+        run: ${{ matrix.command }}
+
+      - name: Verify Pro packages in OSS Default
+        if: matrix.group
+        uses: ./.github/actions/verify-create-app
+        with:
+          group: ${{ matrix.group }}
+          phase: ${{ matrix.phase }}
+
+  notify-failure:
+    name: Notify an incompatibility
+    needs: [select, check]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out workflow tooling
+        uses: actions/checkout@v4
+
+      - name: Notify failure
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          TITLE: NocoBase 3 Pro 与最新 v3 的兼容检查失败
+          STATUS: failure
+          STATUS_TEXT_FAILURE: 需要在发版前修复
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CONTENT: |
+            最新的 Pro develop 用最新的 `v3` 没有通过构建、测试或冒烟，现在发版会在 Pro 检查这一步中断。失败的部分见 Actions 日志。
+            需要改插件时，在 Pro develop 上合并修复；是 `v3` 的问题时，在 `v3` 上修复。
+        run: ./scripts/feishu-notify.sh

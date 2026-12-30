@@ -130,18 +130,20 @@ export async function documentDetail(
   todo.forEach((step) => step.assignees.forEach((id) => people.add(id)));
   const refs = await userRefs(db, people);
 
-  const myOpen = run
-    ? runTasks.filter(
-        (task) =>
-          task.assigneeId === viewer.id &&
-          (task.status === 'pending' || task.status === 'waiting'),
-      )
-    : [];
+  const myOpen =
+    run && !viewer.scopedKey
+      ? runTasks.filter(
+          (task) =>
+            task.assigneeId === viewer.id &&
+            (task.status === 'pending' || task.status === 'waiting'),
+        )
+      : [];
   const selected = myOpen.find(
     (task) => task.status === 'pending' && String(task.id) === taskId,
   );
   const selection = selected ? [selected] : myOpen;
   const personalSession =
+    !viewer.scopedKey &&
     run?.status === 'running' &&
     !!ctx.options.extensions?.seatResolver &&
     (await viewer.personalSession?.()) === true;
@@ -340,18 +342,22 @@ export async function documentDetail(
     myCopies,
     actions: {
       ...baseActions,
-      ...(ctx.options.extensions?.actionViews.seatActions?.(
-        runTasks,
-        viewer.id,
-        personalSession,
-        exits,
-      ) ?? {}),
+      ...(viewer.scopedKey
+        ? {}
+        : (ctx.options.extensions?.actionViews.seatActions?.(
+            runTasks,
+            viewer.id,
+            personalSession,
+            exits,
+          ) ?? {})),
     },
     ...(model
       ? await formPage(
           ctx,
           model,
-          pageNode(ctx, status, identity, selection, runTasks, viewer),
+          viewer.scopedKey
+            ? null
+            : pageNode(ctx, status, identity, selection, runTasks, viewer),
           viewer.locale,
         )
       : { ui: null }),
@@ -393,7 +399,7 @@ async function actions(
     }
   }
   return {
-    ...(run && model
+    ...(run && model && !viewer.scopedKey
       ? {
           extensions: await ctx.options.engine.availableActions(
             db,

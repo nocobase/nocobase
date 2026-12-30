@@ -3,15 +3,14 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ko-KR.js';
 import flowView from './flow-view.ko-KR.js';
+import hookEvents from './hook-events.ko-KR.js';
 import versionPage from './version-page.ko-KR.js';
 
 const adminKoKR: LocaleResource<typeof admin> = {
   flowView,
   designerView,
   versionPage,
-  events: {
-    refKey: '업무 번호 설정',
-  },
+  events: hookEvents,
   status: {
     enabled: '활성',
     disabled: '비활성',

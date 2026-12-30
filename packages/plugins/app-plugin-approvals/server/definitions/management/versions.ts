@@ -1,5 +1,5 @@
 import { deleteDraftAttachments } from '../../documents/attachments.js';
-import { hookDataAccess, versionMap } from '../../code/hooks.js';
+import { hookDataAccess, hookManifest, versionMap } from '../../code/hooks.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, flowLockName } from '../../../shared/names.js';
 import { parse } from '../version-labels.js';
@@ -207,6 +207,7 @@ export async function versionDetail(
   const env = versionEnv(version, ctx.usesScope);
   const refs = await userRefs(db, envIds(env));
   const flow = parse<Flow>(version.files['flow.json']);
+  const sources = versionMap(version.files, version.compiledHooks);
   return {
     ...view,
     latestTest: (await ctx.options.extensions?.definitionHooks?.review?.(
@@ -225,10 +226,8 @@ export async function versionDetail(
     firstUsedAt: iso(version.firstUsedAt),
     frozen: Boolean(version.firstUsedAt),
     files: version.files,
-    dataAccess: await hookDataAccess(
-      versionMap(version.files, version.compiledHooks),
-      db,
-    ),
+    dataAccess: await hookDataAccess(sources, db),
+    hookManifest: await hookManifest(sources),
     env: envView(env, refs),
     missing: flow
       ? missingEnv(flow, version.env, ctx.usesScope).map((item) => ({

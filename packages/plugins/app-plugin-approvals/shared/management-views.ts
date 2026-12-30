@@ -8,6 +8,7 @@ import type {
   SnapshotColumn,
 } from './definition/field-model.js';
 import type { FieldFacts } from './field-display.js';
+import type { HookManifest } from './hook-manifest.js';
 import type { ApprovalProblem } from './definition/problems.js';
 import type { ApprovalPathStepView, ApprovalUserRef } from './views.js';
 
@@ -63,6 +64,8 @@ export interface ApprovalVersionView {
 
 export interface ApprovalVersionDetail extends ApprovalVersionView {
   readonly dataAccess: readonly import('./definition/access.js').HookAccess[];
+  /** The events this version defines, as its hook files declare them. */
+  readonly hookManifest?: HookManifest;
   readonly latestTest: ApprovalTestSummary;
   readonly files: Readonly<Record<string, string>>;
   readonly env: ApprovalEnvView;
@@ -267,7 +270,7 @@ export interface ApprovalEnvironment {
 }
 
 export interface ApprovalVersionEditor extends ApprovalEnvironment {
-  readonly hookManifest?: import('./hook-manifest.js').HookManifest;
+  readonly hookManifest?: HookManifest;
   readonly key: string;
   readonly version: { readonly id: string; readonly no: number };
   readonly revision: number;
