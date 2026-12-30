@@ -42,8 +42,8 @@ function: Syncing users
   },
   {
     "key": "user-sync-run.departments-not-written",
-    "title": "Departments cannot be written, for example because reporting lines would form a circle",
-    "expected": "No department or membership is written. Accounts are written, the page names the users whose departments are missing and the people in the circle, and the next sync writes the departments."
+    "title": "Departments cannot be written after the accounts were, for example because reporting lines would form a circle",
+    "expected": "Accounts are written and kept, and no department or membership changes. The page and the message after leaving it say that the sync partly succeeded, not that it finished. The page lists every user whose departments are missing, with whether the account was created, linked or updated and the reason, and names the people in the circle. The next sync writes the departments once the cause is resolved."
   },
   {
     "key": "user-sync-run.scope",
@@ -90,11 +90,6 @@ function: Syncing users
     "title": "Two administrators sync at the same time",
     "expected": "Starting a second sync of a source ends the first one that was not confirmed, and its page names who started the new one. While one source is being written, no other sync can start, and the menu names the source.",
     "permission": true
-  },
-  {
-    "key": "user-sync-run.departments-not-written",
-    "title": "The departments cannot be written after the accounts were, for example because two people would report to each other",
-    "expected": "The accounts are kept and no department or membership changes. The page and the message after leaving it say that the sync partly succeeded, not that it finished. Every user whose departments are missing is listed with what happened to the account and the reason, and people who would report to each other are named. The next sync writes the departments."
   },
   {
     "key": "user-sync-run.leave-while-writing",
