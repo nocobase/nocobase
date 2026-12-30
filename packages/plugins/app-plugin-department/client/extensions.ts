@@ -18,6 +18,11 @@ export interface DepartmentRoutes<Page extends string> {
 export interface MemberListAction {
   key: string;
   order: number;
+  /**
+   * Also offer the action while the organization has no department, beside the button that adds the first one. Set it
+   * only for an action that works without a department, such as an import; without it the action waits for one.
+   */
+  availableWhenEmpty?: boolean;
   render(props: { open: () => void }): ReactNode;
   /** The drawer's title; without one the drawer is titled "Member action". The drawer owns the only close button. */
   Title?: ComponentType;

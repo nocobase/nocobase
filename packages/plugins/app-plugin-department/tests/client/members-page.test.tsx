@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectoryDouble } from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
+import type { MemberListAction } from '../../client/index.js';
+
 import {
   answerDirectory,
   expectBackAsks,
@@ -1988,6 +1990,76 @@ describe('Departments & members', () => {
       );
       expect(await emptyHeading()).toBeTruthy();
     });
+
+    it.each([{ frameless: false }, { frameless: true }])(
+      'offers only the actions that work without a department, and shows what they create (frameless: $frameless)',
+      async ({ frameless }) => {
+        const directory = noDepartments();
+        const button =
+          (name: string): MemberListAction['render'] =>
+          ({ open }) => (
+            <button type='button' onClick={open}>
+              {name}
+            </button>
+          );
+        const { history } = await renderDepartmentPage(MEMBERS, {
+          directory,
+          frameless,
+          memberListActions: [
+            {
+              key: 'import',
+              order: 1,
+              availableWhenEmpty: true,
+              render: button('Import'),
+              Title: () => 'Import people',
+              Panel: ({ close, refresh }) => (
+                <button
+                  type='button'
+                  onClick={() => {
+                    directory.createDepartment({
+                      name: 'Head Office',
+                      parentId: null,
+                    });
+                    refresh();
+                    close();
+                  }}
+                >
+                  Confirm
+                </button>
+              ),
+            },
+            {
+              key: 'review',
+              order: 2,
+              render: button('Review members'),
+              Panel: () => null,
+            },
+          ],
+        });
+        await emptyHeading();
+        expect(
+          await screen.findByRole('button', { name: 'Add department' }),
+        ).toBeTruthy();
+        expect(
+          screen.queryByRole('button', { name: 'Review members' }),
+        ).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+        const drawer = await screen.findByRole('dialog', {
+          name: 'Import people',
+        });
+        expect(history.path()).toBe(`${MEMBERS}/actions/import`);
+        await userEvent.click(
+          within(drawer).getByRole('button', { name: 'Confirm' }),
+        );
+        expect(
+          await screen.findByRole('treeitem', { name: 'Head Office' }),
+        ).toBeTruthy();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        // The usual toolbar offers both, once each.
+        for (const name of ['Import', 'Review members'])
+          expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+      },
+    );
 
     it('shows the box without the action to a reader, and keeps a phone layout without overflow', async () => {
       const reader = await renderDepartmentPage(MEMBERS, {
