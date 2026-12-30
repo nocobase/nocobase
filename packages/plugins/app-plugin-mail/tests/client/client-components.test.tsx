@@ -23,6 +23,8 @@ import {
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
 import { getVirtualMailFolders } from '../../client/lib/mail-folders.js';
+import mailPlugin from '../../client/index.js';
+import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 import { TooltipProvider } from '../../client/components/ui/tooltip.js';
 import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
@@ -1359,6 +1361,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
         onLoadMore={vi.fn()}
         subject='Project update'
       />,
+      { plugins: [mailPlugin()], namespace: MAIL_PLUGIN_NS },
     );
 
     expect(

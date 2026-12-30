@@ -46,6 +46,12 @@ import {
 } from '../lib/mail-account-mark.js';
 import { parseInertHtml } from '../lib/mail-html-safety.js';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog.js';
+import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
