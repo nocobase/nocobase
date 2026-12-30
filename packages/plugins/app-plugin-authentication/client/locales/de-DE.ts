@@ -75,6 +75,19 @@ const deDE: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'Die Zwei-Faktor-Authentifizierung ist bereits eingerichtet. Laden Sie die Seite neu.',
   },
+  accountMail: {
+    category: 'Konten',
+    reset: 'Passwort zurücksetzen',
+    verify: 'E-Mail bestätigen',
+    request: 'Ein Benutzer fordert ein neues Passwort an.',
+    signup:
+      'Ein Benutzer registriert sich oder fordert einen Bestätigungslink an.',
+    recipient: 'E-Mail-Adresse des Kontos',
+    rule: 'Direktversand bei aktiviertem integriertem Versanddienst.',
+    language: 'Sprache der Anfrage, ersatzweise Englisch.',
+    app: 'Anwendungsname',
+    url: 'Einmaliger Link',
+  },
   settings: {
     title: 'Authentifizierung',
     navigationDescription:

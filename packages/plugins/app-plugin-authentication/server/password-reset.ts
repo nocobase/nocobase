@@ -1,4 +1,3 @@
-import type { MailSendView } from '@nocobase/app-server/mailers';
 import { assertAuthEmailConfig, type AuthEmailConfig } from './email-config.js';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -12,7 +11,7 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getIP } from 'better-auth/api';
 
-import { accountEmail } from './account-email.js';
+import { sendAccountEmail, type AccountSender } from './account-email.js';
 import { isPlaceholderEmail } from './placeholder-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
@@ -50,7 +49,7 @@ export interface PasswordResetConfig {
 
 export interface PasswordResetServices {
   /** A caller-created sender. Auth uses it but does not close or revalidate it. */
-  readonly sender?: MailSendView;
+  readonly sender?: AccountSender;
   /** Whether `sender` came from a deprecated notification channel. */
   readonly legacySender?: boolean;
   /** Legacy channels a standalone Auth selects from when no sender is given. */
@@ -148,26 +147,15 @@ export class PasswordResetPolicy {
         services.warning?.(
           'auth.email is unused for password reset; auth.emailAndPassword.sendResetPassword takes precedence.',
         );
-      if (
-        config.emailChannel !== undefined &&
-        (custom || config.mailer !== undefined || email !== undefined)
-      )
+      if (custom && config.emailChannel !== undefined)
         services.warning?.(
-          custom
-            ? 'auth.passwordReset.emailChannel is unused; auth.emailAndPassword.sendResetPassword takes precedence.'
-            : config.mailer !== undefined
-              ? 'auth.passwordReset.emailChannel is unused; auth.passwordReset.mailer takes precedence.'
-              : 'auth.passwordReset.emailChannel is unused; auth.email takes precedence.',
+          'auth.passwordReset.emailChannel is unused; auth.emailAndPassword.sendResetPassword takes precedence.',
         );
       if (custom && !configuredResetOrigin(options.baseURL))
         services.warning?.(
           'auth.emailAndPassword.sendResetPassword receives reset links built from the request Host header, because the application has no fixed public origin. Set app.publicOrigin, or check the link before sending it.',
         );
-      if (
-        this.automatic &&
-        email === undefined &&
-        services.legacySender === true
-      )
+      if (this.automatic && services.legacySender === true)
         services.warning?.(
           'auth.passwordReset.emailChannel is deprecated. Migrate to mailers and auth.passwordReset.mailer; legacy applications remain supported.',
         );
@@ -176,16 +164,18 @@ export class PasswordResetPolicy {
       ? (custom ??
         (async (data, request) => {
           const appName = options.appName ?? 'NocoBase';
-          const message = config.template
-            ? config.template(data, appName)
-            : await accountEmail(
+          const result = config.template
+            ? await selected!.send(config.template(data, appName), {
+                signal: request?.signal,
+              })
+            : await sendAccountEmail(
+                selected!,
                 'passwordResetEmail',
                 data,
                 appName,
                 this.requestLocale(),
+                request?.signal,
               );
-          const sendOptions = { signal: request?.signal };
-          const result = await selected!.send(message, sendOptions);
           if (result.status !== 'accepted')
             services.report?.(result.error.category);
         }))

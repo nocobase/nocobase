@@ -62,3 +62,4 @@ export {
   authenticationSettingsServiceToken,
   type AuthenticationSettingsService,
 } from './settings-service.js';
+export { matchingEmailChannel, sendTemplateMail } from './template-mail.js';

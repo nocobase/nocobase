@@ -1,4 +1,8 @@
-/** Invitation sender selection and bounded execution, with a lazy legacy Notification adapter. */
+import {
+  matchingEmailChannel,
+  sendTemplateMail,
+} from '@nocobase/app-plugin-authentication/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import { isPlaceholderEmail } from '@nocobase/app-plugin-authentication';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
@@ -76,6 +80,10 @@ export function createNotificationMailer(
   const select = (initial: boolean): InvitationSelection => {
     const config = app.config.get<UsersConfig>('users')?.invitations;
     const explicit = config?.mailer;
+    if (explicit !== undefined && config?.emailChannel !== undefined)
+      throw new Error(
+        'users.invitations.mailer and emailChannel are mutually exclusive.',
+      );
     const selected = selectInvitationEmailChannel(
       config,
       factory.defaultMailer,
@@ -121,11 +129,7 @@ export function createNotificationMailer(
           : {}),
       };
     }
-    if (explicit !== undefined && config?.emailChannel !== undefined)
-      warnOnce(
-        'users.invitations.emailChannel is unused; users.invitations.mailer takes precedence. Migrate legacy selections to mailers.',
-      );
-    else if (next.channel)
+    if (next.channel)
       warnOnce(
         'Legacy invitation email channels remain supported. Migrate users.invitations.emailChannel to mailers.',
       );
@@ -143,30 +147,52 @@ export function createNotificationMailer(
       const { sender, channel: name } = select(false);
       if (!sender && !name) return unconfiguredMailer.send(email);
       const execution = executions.submit(async (signal) => {
+        const { templateData, ...message } = email;
+        const notifications = app.container.has(notificationServiceToken)
+          ? app.container.resolve(notificationServiceToken)
+          : undefined;
+        const channel =
+          name ??
+          matchingEmailChannel(
+            app.config.get<{ channels?: Record<string, unknown> }>(
+              'notification',
+            )?.channels,
+            app.config.get<UsersConfig>('users')?.invitations?.mailer ??
+              factory.defaultMailer,
+            factory.defaultMailer,
+          );
+        if (notifications && templateData) {
+          const result = await sendTemplateMail(
+            { notifications, channel },
+            sender,
+            email.to,
+            'users.invitation',
+            templateData.locale,
+            templateData.data,
+            signal,
+          ).catch(() => {
+            throw new Error('The invitation email could not be submitted.');
+          });
+          if (result.status !== 'accepted')
+            throw new Error('Invitation email submission failed.');
+          return;
+        }
         if (sender) {
-          const result = await sender.send(email, { signal });
+          const result = await sender.send(message, { signal });
           if (result.status !== 'accepted')
             throw new Error(
               `Invitation email ${result.status} (${result.error.category}).`,
             );
           return;
         }
-        // Load Notification only for the legacy adapter. New applications need no Notification installation.
-        const { notificationServiceToken } =
-          await import('@nocobase/app-plugin-notification/server');
-        if (!app.container.has(notificationServiceToken))
+        if (!notifications || !channel)
           throw new Error('The invitation email channel is unavailable.');
-        const results = await app.container
-          .resolve(notificationServiceToken)
-          .sendTransient({ channel: name!, message: { ...email } })
-          .catch(() => {
-            throw new Error('The invitation email could not be submitted.');
-          });
-        const failure = results.find((result) => result.status !== 'accepted');
-        if (failure)
-          throw new Error(
-            `Invitation email ${failure.status} (${failure.error.category ?? 'unknown'}).`,
-          );
+        const { results } = await notifications.sendDirect({
+          to: { channel },
+          message,
+        });
+        if (results.length !== 1 || results[0].status !== 'accepted')
+          throw new Error('Invitation email submission failed.');
       });
       if (!execution)
         throw new Error('Invitation email submission capacity unavailable.');

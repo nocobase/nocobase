@@ -4590,6 +4590,9 @@ importers:
       '@nocobase/mailer':
         specifier: workspace:^
         version: link:../../libs/mailer
+      '@nocobase/notification':
+        specifier: workspace:^
+        version: link:../../libs/notification
       better-auth:
         specifier: 'catalog:'
         version: 1.7.21(@opentelemetry/api@1.9.0)(mysql2@3.27.0(@types/node@24.13.3))(pg@8.23.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(vitest@4.1.10)
@@ -6930,9 +6933,6 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:^
         version: link:../app-plugin-authorization
-      '@nocobase/app-plugin-notification':
-        specifier: workspace:^
-        version: link:../app-plugin-notification
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
@@ -6951,6 +6951,9 @@ importers:
       '@nocobase/mailer':
         specifier: workspace:^
         version: link:../../libs/mailer
+      '@nocobase/notification':
+        specifier: workspace:^
+        version: link:../../libs/notification
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
@@ -6994,6 +6997,9 @@ importers:
       '@nocobase/app-plugin-authz-sharing-rules':
         specifier: workspace:*
         version: link:../app-plugin-authz-sharing-rules
+      '@nocobase/app-plugin-notification':
+        specifier: workspace:*
+        version: link:../app-plugin-notification
       '@nocobase/app-plugin-notification-providers':
         specifier: workspace:*
         version: link:../app-plugin-notification-providers

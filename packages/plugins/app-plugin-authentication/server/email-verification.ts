@@ -1,4 +1,3 @@
-import type { MailSendView } from '@nocobase/app-server/mailers';
 import { MailExecutions } from '@nocobase/mailer';
 import {
   APIError,
@@ -7,7 +6,7 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
 
-import { accountEmail } from './account-email.js';
+import { sendAccountEmail, type AccountSender } from './account-email.js';
 import { isPlaceholderEmail } from './placeholder-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
@@ -26,7 +25,7 @@ export class EmailVerificationMail {
   private closePromise?: Promise<void>;
 
   private constructor(
-    private readonly sender: MailSendView,
+    private readonly sender: AccountSender,
     private readonly appName: string,
     private readonly requestLocale: () => string | undefined,
     private readonly report?: (category: string) => void,
@@ -41,7 +40,7 @@ export class EmailVerificationMail {
       BetterAuthOptions,
       'emailAndPassword' | 'emailVerification' | 'baseURL' | 'appName'
     >,
-    sender: MailSendView | undefined,
+    sender: AccountSender | undefined,
     requestLocale: () => string | undefined,
     report?: (category: string) => void,
   ): EmailVerificationMail | undefined {
@@ -70,14 +69,13 @@ export class EmailVerificationMail {
     if (isPlaceholderEmail(data.user.email)) return false;
     const locale = this.requestLocale();
     const execution = this.executions.submit(async (signal) => {
-      const result = await this.sender.send(
-        await accountEmail(
-          'emailVerificationEmail',
-          data,
-          this.appName,
-          locale,
-        ),
-        { signal },
+      const result = await sendAccountEmail(
+        this.sender,
+        'emailVerificationEmail',
+        data,
+        this.appName,
+        locale,
+        signal,
       );
       if (result.status !== 'accepted') this.report?.(result.error.category);
     });

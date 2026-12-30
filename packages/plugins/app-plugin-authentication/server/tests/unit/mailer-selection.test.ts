@@ -14,7 +14,7 @@ afterEach(() => vi.restoreAllMocks());
 it.each([
   { email: undefined, channel: undefined, expected: true },
   { email: undefined, channel: 'missing', expected: false },
-  { email: smtp, channel: 'missing', expected: true },
+  { email: smtp, channel: 'missing', expected: false },
 ])(
   'selects explicit configurations before the default: %j',
   async ({ email, channel, expected }) => {
@@ -106,9 +106,14 @@ it('selects the direct reference before inline, channel and default choices with
   const create = vi.spyOn(factory, 'create');
   const inline = vi.spyOn(factory, 'createFromConfig');
   const transport = vi.spyOn(transports, 'createMailTransport');
+  expect(() =>
+    createPasswordResetSender(factory, {
+      passwordReset: { mailer: 'other', emailChannel: 'legacy' },
+    }),
+  ).toThrow(/mutually exclusive/u);
   const { sender } = createPasswordResetSender(factory, {
     email: smtp,
-    passwordReset: { enabled: true, mailer: 'other', emailChannel: 'legacy' },
+    passwordReset: { enabled: true, mailer: 'other' },
   });
   expect(create).toHaveBeenCalledWith('other', 'auth.passwordReset.mailer');
   expect(inline).not.toHaveBeenCalled();

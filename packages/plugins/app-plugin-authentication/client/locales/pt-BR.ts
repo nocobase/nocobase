@@ -71,6 +71,18 @@ const ptBR: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'A autenticação em duas etapas já está configurada. Recarregue a página.',
   },
+  accountMail: {
+    category: 'Contas',
+    reset: 'Redefinição de senha',
+    verify: 'Verificação de e-mail',
+    request: 'Um usuário solicita a redefinição de senha.',
+    signup: 'Um usuário se cadastra ou solicita um link de verificação.',
+    recipient: 'E-mail da conta',
+    rule: 'Envio direto quando o serviço integrado está ativo.',
+    language: 'Idioma da solicitação ou inglês se não houver tradução.',
+    app: 'Nome do aplicativo',
+    url: 'Link de uso único',
+  },
   settings: {
     title: 'Autenticação',
     navigationDescription:

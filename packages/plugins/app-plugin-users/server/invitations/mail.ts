@@ -10,6 +10,16 @@ import type { UsersResource } from '../locales/en-US.js';
 import locales from '../locales/index.js';
 
 export interface InvitationEmail {
+  readonly templateData?: {
+    locale: string;
+    data: {
+      app: string;
+      inviter: string;
+      items: string;
+      date: string;
+      url: string;
+    };
+  };
   readonly to: string;
   readonly subject: string;
   readonly text: string;
@@ -146,6 +156,20 @@ export async function renderInvitationEmail(input: {
   const url = escapeHtml(input.url);
   return {
     to: input.to,
+    templateData: {
+      locale: languages[0].locale,
+      data: {
+        app: input.appTitle,
+        inviter: input.inviterName,
+        items: input.summary.length
+          ? fill(languages[0].texts.summary, {
+              items: input.summary.join(languages[0].texts.separator),
+            })
+          : '',
+        date: input.expiresAt(languages[0].locale),
+        url: input.url,
+      },
+    },
     subject: fill(languages[0].texts.subject, {
       inviter: input.inviterName,
       app: input.appTitle,

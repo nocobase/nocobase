@@ -174,8 +174,8 @@ describe('user preferences', () => {
 
   it('tells notify() the language each person chose', async () => {
     const { ServiceContainer } = await import('@nocobase/service-provider');
-    const { notificationUserLocalesToken } =
-      await import('@nocobase/app-plugin-notification/server');
+    const { notificationLocaleResolverToken } =
+      await import('@nocobase/notification');
     const { registerNotificationUserLocales } =
       await import('../server/preferences/notification-locales.js');
     await service.set('ann', 'i18n.locale', 'en-US');
@@ -185,7 +185,7 @@ describe('user preferences', () => {
       registerNotificationUserLocales({ container } as never, () => service),
     ).resolves.toBe(true);
     const found = await container
-      .resolve(notificationUserLocalesToken)
+      .resolve(notificationLocaleResolverToken)
       .resolve(['ann', 'bob', 'cid']);
     expect(Object.fromEntries(found)).toEqual({ ann: 'en-US' });
   });
