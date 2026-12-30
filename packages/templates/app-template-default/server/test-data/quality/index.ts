@@ -1,3 +1,4 @@
+import { pageData } from '../pages.js';
 import { hashPassword } from 'better-auth/crypto';
 import type { Application } from '@nocobase/app-server/application';
 import serverPlugins from '../../plugins.js';
@@ -14,11 +15,6 @@ export async function quality(
   Object.assign(data.missing, {
     '/settings/default-access/:key/edit':
       'Create a default access rule and use its key instead of the role key.',
-    keyId: 'Create an API key for the signed-in test user.',
-    identityId: 'Configure an API key identity and use its ID.',
-    conversationId: 'Start a conversation with an available agent.',
-    agentId: 'Register a runnable agent to open its settings.',
-    skillId: 'Install a versioned skill first.',
   });
   const mail = serverPlugins.plugins.some(
     (plugin) => plugin.packageName === '@nocobase/app-plugin-mail',
@@ -33,6 +29,7 @@ export async function quality(
       id,
       name,
       email: 'record@example.test',
+      kind: 'person',
       username: 'qrecord',
       department_id: departmentId,
       ...dates,
@@ -55,6 +52,7 @@ export async function quality(
     const user = {
       id: userId,
       name: 'Fixture ' + key,
+      kind: 'person',
       email,
       username: 'q' + key,
       department_id: null,
@@ -130,5 +128,49 @@ export async function quality(
     readBack: '/api/notificationInApp/messages',
     boundary: 'personal',
   });
+  pageData(data, 'quality');
+  Object.assign(data.values, {
+    connection: 'main',
+    collection: 'user',
+    business: 'users',
+    group: 'users',
+    subjectId: data.admin,
+    scopeId: data.admin,
+    kindId: 'users.invitation',
+    logId: 'notice-1',
+    deliveryId: 'delivery-1',
+  });
+  data.assets();
   await optionalModules(data, app, mail);
+  const v = data.values;
+  for (const [entity, recordId, readBack] of [
+    ['apikey', v.keyId, '/api/apiKeys/' + v.keyId],
+    ['api_key_system_keys', v.identityId, '/api/systemApiKeys/' + v.identityId],
+    [
+      'ag_conversations',
+      v.conversationId,
+      '/api/agents/conversations/' + v.conversationId,
+    ],
+    [
+      'ag_chat_attachments',
+      v.attachmentId,
+      '/api/agents/chatAttachments/' + v.attachmentId + '/content',
+    ],
+    [
+      'approval_flow_attachments',
+      v.fileId,
+      '/api/approvalFlows/documents/' + v.documentId + '/files/' + v.fileId,
+    ],
+  ] as const) {
+    if (recordId)
+      data.protected.push({
+        entity,
+        id: recordId,
+        markers: [String(recordId)],
+        read: ['admin'],
+        write: ['admin'],
+        readBack,
+        boundary: 'personal',
+      });
+  }
 }

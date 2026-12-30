@@ -2379,7 +2379,7 @@ describe('isolated application test data', () => {
       if (mode === 'perf')
         expect(
           JSON.parse(readFileSync(path.join(directory, 'params.json'), 'utf8')),
-        ).toEqual({ params: bindings.values, missing });
+        ).toEqual({ params: bindings.values, paths: bindings.paths, missing });
       await (await start(storage, mode, undefined, database)).close();
       expect(readFileSync(file, 'utf8')).toBe(original);
       const other = mode === 'quality' ? 'perf' : 'quality';
@@ -2389,6 +2389,103 @@ describe('isolated application test data', () => {
     },
   );
 
+  async function fixtureLogin(server: StandaloneServer) {
+    const base =
+      'http://127.0.0.1:18275' + server.application.publicBasePath + '/api';
+    const login = await requestApp(server, base + '/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@example.test', password }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    return { base, cookie };
+  }
+  async function verifyPages(
+    server: StandaloneServer,
+    v: Record<string, string>,
+    base: string,
+    cookie: string,
+  ) {
+    const prefix = 'approvalFlows/' + v.approvalKey;
+    const routes = [
+      'agents/conversations/' + v.conversationId + '/messages',
+      'agents/services',
+      'settings/agents',
+      'apiKeys/' + v.keyId,
+      'systemApiKeys/' + v.identityId,
+      'settings/agents/' + v.agentId,
+      'agents/skills/' + v.skillId,
+    ];
+    if (v.documentId)
+      routes.push(
+        prefix + '/versions',
+        prefix + '/deliveries',
+        prefix + '/settings',
+        prefix + '/initiators',
+        'approvalFlows',
+        prefix + '/overview',
+        prefix + '/fields',
+        prefix + '/versions/1',
+        prefix + '/startForm',
+        prefix + '/relationOptions?field=owner',
+        'approvalFlows/documents/' + v.documentId,
+      );
+    if (v.fileId)
+      routes.push(
+        'approvalFlows/documents/' + v.documentId + '/files/' + v.fileId,
+      );
+    if (v.file)
+      routes.push(
+        'notifications/logs/' + v.logId,
+        'notifications/kinds/' + v.kindId,
+        'notifications/deliveries/' + v.deliveryId,
+        'databaseExplorer/connections/' +
+          v.connection +
+          '/collections/' +
+          v.collection,
+        'config/appearance/assets/' + v.file,
+        'agents/chatAttachments/' + v.attachmentId + '/content',
+        'agents/skills/' + v.skillId + '/versions/1/file?path=' + v.path,
+        'scheduler/schedules/' + v.scheduleId,
+      );
+    else {
+      routes.push(
+        'authorization/restrictionRules',
+        'authorization/sharingRules',
+        'settings/agents/usage',
+      );
+      if (v.accountId) routes.push('mail/messages?accountId=' + v.accountId);
+      if (v.documentId)
+        routes.push(
+          'approvalFlows/tasks?box=pending',
+          'approvalFlows/tasks?box=cc',
+          'approvalFlows/tasks?box=done',
+          'approvalFlows/documents/' + (Number(v.documentId) + 121),
+        );
+    }
+    if (v.docId) routes.push('knowledge/docs/' + v.docId);
+    for (const route of routes) {
+      const response = await requestApp(server, base + '/' + route, {
+        headers: { cookie },
+      });
+      if (
+        route === 'settings/agents' ||
+        route.endsWith('/messages') ||
+        route.startsWith('approvalFlows/tasks?') ||
+        route.startsWith('mail/messages?')
+      ) {
+        expect(await response.json()).toHaveProperty('data.0');
+      }
+      expect({ route, status: response.status }).toEqual({
+        route,
+        status: 200,
+      });
+    }
+  }
   function checkRoutes(
     values: Record<string, string>,
     missing: Record<string, string>,
@@ -2439,7 +2536,12 @@ describe('isolated application test data', () => {
       department_assignments: 10000,
       department_scope_entries: 100,
       department_job_titles: 30,
-      ag_agents: 20,
+      ag_runs: 5000,
+      ag_run_usage: 10000,
+      authorization_permission_set_assignments: 10020,
+      authorization_sharing_rules: 20,
+      authorization_restriction_rules: 20,
+      ag_agents: 21,
       ag_conversations: 50,
       ag_skill_versions: 30,
       apikey: 40,
@@ -2451,18 +2553,8 @@ describe('isolated application test data', () => {
       departmentId,
       userId,
     });
-    const base =
-      'http://127.0.0.1:18275' + server.application.publicBasePath + '/api';
-    const login = await requestApp(server, base + '/auth/sign-in/email', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@example.test', password }),
-    });
-    expect(login.status).toBe(200);
-    const cookie = login.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
+    const { base, cookie } = await fixtureLogin(server);
+    await verifyPages(server, params, base, cookie);
     const defaults = await requestApp(
       server,
       base + '/authorization/defaultAccess',
@@ -2471,21 +2563,6 @@ describe('isolated application test data', () => {
     expect(await defaults.json()).toMatchObject({
       data: [{ key: params.key }],
     });
-    for (const route of [
-      'apiKeys/' + params.keyId,
-      'systemApiKeys/' + params.identityId,
-      'settings/agents/' + params.agentId,
-      'agents/conversations/' + params.conversationId,
-      'agents/skills/' + params.skillId,
-    ]) {
-      const response = await requestApp(server, base + '/' + route, {
-        headers: { cookie },
-      });
-      expect({ route, status: response.status }).toEqual({
-        route,
-        status: 200,
-      });
-    }
     for (const includeDescendants of [false, true]) {
       const query = new URLSearchParams({
         departmentId,
@@ -2516,7 +2593,15 @@ describe('isolated application test data', () => {
     tempDirs.push(root);
     const storage = path.join(root, 'test-quality');
     const manifest = path.join(storage, 'quality', 'manifest.json');
-    await (await start(storage, 'quality')).close();
+    const server = trackCloseable(await start(storage, 'quality'));
+    const { base, cookie } = await fixtureLogin(server);
+    await verifyPages(
+      server,
+      JSON.parse(readFileSync(manifest, 'utf8')).bindings.values,
+      base,
+      cookie,
+    );
+    await server.close();
     const original = readFileSync(manifest, 'utf8');
     expect(original).not.toContain(password);
     const { bindings, missing } = JSON.parse(original);
@@ -2525,14 +2610,14 @@ describe('isolated application test data', () => {
     for (const name of ['accountId', 'docId', 'documentId'])
       expect(bindings.values[name] ?? missing[name]).toBeTruthy();
     expect(JSON.parse(original)).toMatchObject({
-      counts: { user: 4 },
+      counts: { user: 5 },
       authentication: { password: { secretEnv: 'INITIAL_ADMIN_PASSWORD' } },
     });
     await (await start(storage, 'quality')).close();
     expect(readFileSync(manifest, 'utf8')).toBe(original);
     const db = new DatabaseSync(path.join(storage, 'database.sqlite'));
     try {
-      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(5);
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(6);
       db.exec("UPDATE user SET id='other' WHERE id='quality-record'");
     } finally {
       db.close();
