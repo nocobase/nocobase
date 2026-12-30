@@ -197,6 +197,7 @@ export async function versionDetail(
   ctx: ManagementContext,
   key: string,
   no: number,
+  paths?: readonly string[],
 ): Promise<ApprovalVersionDetail> {
   const db = ctx.db();
   const view = await ctx.version(key, no);
@@ -225,7 +226,20 @@ export async function versionDetail(
     hash: version.hash,
     firstUsedAt: iso(version.firstUsedAt),
     frozen: Boolean(version.firstUsedAt),
-    files: version.files,
+    filePaths: Object.keys(version.files).sort(),
+    files: paths
+      ? Object.fromEntries(
+          paths.map((path) => {
+            if (!Object.hasOwn(version.files, path))
+              throw new ApprovalFlowsError(
+                'INVALID_ARGUMENT',
+                'File does not exist.',
+                { field: 'paths', path },
+              );
+            return [path, version.files[path]];
+          }),
+        )
+      : version.files,
     dataAccess: await hookDataAccess(sources, db),
     hookManifest: await hookManifest(sources),
     env: envView(env, refs),
