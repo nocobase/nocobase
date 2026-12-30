@@ -1,14 +1,27 @@
 import { hookManifest, versionMap, compiledHooks } from '../../code/hooks.js';
 import { isCodeFile } from '../../../shared/definition/code-files.js';
 import { envFileName } from '../../settings/config.js';
-import { resolveApprovalScope } from '../../engine/people.js';
 import type { DatabaseConnection } from '@nocobase/db';
-import { listFields } from '../env.js';
+import {
+  flowCondition,
+  isPeopleField,
+  peopleField,
+  PEOPLE_FIELDS,
+  scopeValues,
+  type EnvFields,
+  type UserScopeCondition,
+} from '../../../shared/user-scope.js';
+import {
+  MODEL_FILE,
+  parseDocumentModel,
+} from '../../../shared/definition/model.js';
 
 import {
   isTestProblem,
   type ApprovalProblem,
 } from '../../../shared/definition/problems.js';
+import { defaultPeople } from '../../../shared/definition/environment.js';
+import { placedNodes } from '../../../shared/definition/node-paths.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, USER_COLLECTION } from '../../../shared/names.js';
 import { flowNodes, parse } from '../version-labels.js';
@@ -16,11 +29,16 @@ import type { StoredEnv } from '../../compiler/model.js';
 import { userRefs } from '../../documents/users.js';
 import type {
   ApprovalVersionEditor,
+  EnvFieldsPatch,
   EnvPatch,
 } from '../../../shared/management-views.js';
 import { ApprovalFlowsError } from '../../errors.js';
-import { checkApprovalPackageFully } from '../../code/check.js';
-import { type ApprovalPackage } from '../check.js';
+import {
+  checkApprovalPackageFully,
+  checkEnvConditions,
+  withEnvPeople,
+} from '../../code/check.js';
+import { checkEnvPeople, type ApprovalPackage } from '../check.js';
 import { normalizeEnv, fileChanges, fileHash } from '../version-files.js';
 import {
   definitionHash,
@@ -29,8 +47,12 @@ import {
   needsPeople,
   missingEnv,
   withStoredPeople,
-  scopeProblems,
+  listFields,
+  editableEnv,
+  envSelections,
+  isMissingReference,
 } from '../env.js';
+import { canonical } from '../../../shared/definition/canonical.js';
 import { lockFlow, type FlowRow, type VersionRow } from '../service.js';
 import {
   type ManagementContext,
@@ -46,7 +68,7 @@ export async function editorView(
   const db = ctx.db();
   const key = version.key;
   const { files } = version;
-  const env = versionEnv(version, ctx.usesScope);
+  const env = versionEnv(version, ctx.envLists);
   const meta = version.fileMeta ?? {};
   const refs = await userRefs(db, [
     ...envIds(env),
@@ -106,9 +128,10 @@ export async function checkDirectory(
     ctx,
     pkg.key,
     Object.fromEntries(pkg.files),
-    versionEnv(version, ctx.usesScope),
+    versionEnv(version, ctx.envLists),
     'directory',
     compiledHooks(pkg.files),
+    version,
   );
 }
 
@@ -134,6 +157,68 @@ async function checkVersion(
   return problems;
 }
 
+/**
+ * Where a version's `origin` records the steps whose people someone settled, each with the defaults they were settled
+ * against: a later change of those defaults is news again.
+ */
+export const KEPT_PEOPLE = 'keptPeople';
+
+export function keptPeople(
+  origin: VersionRow['origin'],
+): Readonly<Record<string, unknown>> {
+  const kept = origin?.[KEPT_PEOPLE];
+  return kept && typeof kept === 'object' && !Array.isArray(kept)
+    ? (kept as Record<string, unknown>)
+    : {};
+}
+
+/** Conditions as text to compare, whichever way a role names the application. */
+const conditionsText = (conditions: readonly UserScopeCondition[]): string =>
+  JSON.stringify(canonical(conditions.map(flowCondition)));
+
+/** The conditions `env` puts in place of the defaults of a step, as text to compare; undefined without any. */
+export function replacedPeople(
+  env: StoredEnv,
+  key: string,
+): string | undefined {
+  const fields = key === 'start' ? env.start : env.nodes?.[key];
+  const people = PEOPLE_FIELDS.map((field) => fields?.[field]).find(
+    (value) => value?.length,
+  );
+  return people && conditionsText(people);
+}
+
+/** The default people of the start or of a step, `allUsers` included, as text to compare. */
+export function defaultsText(flow: Flow | undefined, key: string): string {
+  if (key === 'start' && flow?.start?.allUsers) return 'true';
+  const owner =
+    key === 'start'
+      ? flow?.start
+      : [...placedNodes(flow?.nodes ?? [])].find((p) => p.node.key === key)
+          ?.node;
+  return conditionsText(defaultPeople(owner));
+}
+
+/** The steps of `after` whose people differ from those of `before`, or that `keep` names. */
+function settledPeople(
+  flow: Flow | undefined,
+  before: StoredEnv,
+  after: StoredEnv,
+  keep: readonly string[],
+): Record<string, string> {
+  return Object.fromEntries(
+    ['start', ...Object.keys(after.nodes ?? {})]
+      .filter((key) => {
+        const people = replacedPeople(after, key);
+        return (
+          people &&
+          (keep.includes(key) || people !== replacedPeople(before, key))
+        );
+      })
+      .map((key) => [key, defaultsText(flow, key)]),
+  );
+}
+
 export async function patchEnv(
   ctx: ManagementContext,
   actor: ManagementActor,
@@ -149,7 +234,15 @@ export async function patchEnv(
     input,
   );
   return ctx.editorView(
-    await ctx.saveVersion(actor, version, input.revision, version.files, env),
+    await ctx.saveVersion(
+      actor,
+      version,
+      input.revision,
+      version.files,
+      env,
+      false,
+      input.keep,
+    ),
   );
 }
 
@@ -190,6 +283,7 @@ export async function saveVersion(
   files: Record<string, string>,
   env: StoredEnv,
   resolveConflicts = false,
+  keep: readonly string[] = [],
 ): Promise<VersionRow> {
   const { key, id } = version;
   if (version.firstUsedAt)
@@ -237,13 +331,27 @@ export async function saveVersion(
     paths,
     now,
   });
-  const resolution =
-    resolveConflicts && version.legacyConflicts
-      ? {
-          legacyConflicts: null,
-          origin: { ...version.origin, unresolvedConflicts: false },
-        }
-      : {};
+  const resolved = resolveConflicts && Boolean(version.legacyConflicts);
+  const settled = settledPeople(
+    parse<Flow>(files['flow.json']),
+    editableEnv(version),
+    editableEnv({ files, env }),
+    keep,
+  );
+  const originChanges = {
+    ...(resolved ? { unresolvedConflicts: false } : {}),
+    ...(actor.source === 'cli' ? { cli: 'push' } : {}),
+    ...(Object.keys(settled).length
+      ? { [KEPT_PEOPLE]: { ...keptPeople(version.origin), ...settled } }
+      : {}),
+  };
+  const origin = Object.keys(originChanges).length
+    ? { origin: { ...version.origin, ...originChanges } }
+    : {};
+  const resolution = {
+    ...(resolved ? { legacyConflicts: null } : {}),
+    ...origin,
+  };
   const saved = {
     ...version,
     ...resolution,
@@ -269,28 +377,21 @@ export async function saveVersion(
           f.date('firstUsedAt').empty(),
         ]),
       values: {
-        ...(resolveConflicts && version.legacyConflicts
-          ? { origin: { ...version.origin, unresolvedConflicts: false } }
-          : {}),
+        ...origin,
         files: JSON.stringify(files),
         compiledHooks: artifact,
         hash: saved.hash,
-        needsPeople: needsPeople(files, env, ctx.usesScope),
+        needsPeople: needsPeople(files, env, ctx.envLists),
         env: { ...env },
         envHash: saved.envHash,
         revision: revision + 1,
-        ...(actor.source === 'cli'
-          ? { origin: { ...version.origin, cli: 'push' } }
-          : {}),
         updatedById: actor.id || null,
         updatedAt: now,
       },
     });
     if (written.updatedCount === 1 && ctx.options.extensions?.versionMeta) {
       await ctx.options.extensions.versionMeta.write(tx, String(id), {
-        ...(resolveConflicts && version.legacyConflicts
-          ? { legacyConflicts: null }
-          : {}),
+        ...(resolved ? { legacyConflicts: null } : {}),
         uiBroken: null,
         fileMeta,
         viaAgent: saved.viaAgent,
@@ -326,42 +427,39 @@ export async function applyEnvPatch(
   const violations: { field: string; description: string }[] = [];
   const nodes = new Map(flowNodes(files).map((node) => [node.key, node]));
   const startFields = new Set(
-    listFields(ctx.usesScope, 'start').map((field) => field.name),
+    listFields(ctx.envLists, 'start').map((field) => field.name),
   );
+  const current = editableEnv({ files, env });
   const next: {
-    start: Record<string, string[]>;
-    nodes: Record<string, Record<string, string[]>>;
+    start: Record<string, EnvFields[string]>;
+    nodes: Record<string, Record<string, EnvFields[string]>>;
   } = {
-    start: Object.fromEntries(
-      Object.entries(env.start ?? {}).map(([field, value]) => [
-        field,
-        [...(value ?? [])],
-      ]),
-    ),
+    start: { ...current.start },
     nodes: Object.fromEntries(
-      Object.entries(env.nodes ?? {}).map(([node, fields]) => [
+      Object.entries(current.nodes ?? {}).map(([node, fields]) => [
         node,
-        Object.fromEntries(
-          Object.entries(fields).map(([field, value]) => [
-            field,
-            [...((value as readonly string[] | undefined) ?? [])],
-          ]),
-        ),
+        { ...fields },
       ]),
     ),
   };
   const ids = new Set<string>();
   const set = (
-    target: Record<string, string[]>,
+    target: Record<string, EnvFields[string]>,
     field: string,
-    value: readonly string[] | null,
+    value: EnvFieldsPatch[string],
   ) => {
-    const unique = [...new Set(value ?? [])];
+    if (isPeopleField(field)) {
+      const conditions = (value ?? []) as readonly UserScopeCondition[];
+      scopeValues(conditions, 'users').forEach((id) => ids.add(id));
+      target[field] = conditions;
+      return;
+    }
+    const unique = [...new Set((value ?? []) as readonly string[])];
     unique.forEach((id) => ids.add(id));
     target[field] = unique;
   };
   for (const [field, value] of Object.entries(patch.start ?? {}))
-    if (!startFields.has(field))
+    if (!startFields.has(field) && field !== peopleField('start'))
       violations.push({
         field: `start.${field}`,
         description: `The start has no environment value "${field}".`,
@@ -377,16 +475,22 @@ export async function applyEnvPatch(
       continue;
     }
     const declared = new Set(
-      listFields(ctx.usesScope, node.type).map((field) => field.name),
+      listFields(ctx.envLists, node.type).map((field) => field.name),
     );
     for (const [field, value] of Object.entries(fields))
-      if (!declared.has(field))
+      if (!declared.has(field) && field !== peopleField(node.type))
         violations.push({
           field: `nodes.${nodeKey}.${field}`,
           description: `A ${node.type} node has no environment value "${field}".`,
         });
       else set((next.nodes[nodeKey] ??= {}), field, value);
   }
+  for (const [index, nodeKey] of (patch.keep ?? []).entries())
+    if (nodeKey !== 'start' && !nodes.has(nodeKey))
+      violations.push({
+        field: `keep.${index}`,
+        description: `The flow has no node "${nodeKey}".`,
+      });
   if (ids.size > 0) {
     const known = new Set(
       (
@@ -396,45 +500,67 @@ export async function applyEnvPatch(
         })
       ).map((row) => String(row.id)),
     );
-    const unknownIn = (owner: string, fields: EnvPatch['start']) => {
-      for (const [field, value] of Object.entries(fields ?? {}))
-        for (const id of value ?? [])
+    const unknownIn = (owner: string, fields: EnvFieldsPatch | undefined) => {
+      const check = (field: string, users: readonly string[]) => {
+        for (const id of users)
           if (!known.has(id))
             violations.push({
               field: `${owner}.${field}`,
               description: `There is no user "${id}".`,
             });
+      };
+      for (const [field, value] of Object.entries(fields ?? {}))
+        if (isPeopleField(field))
+          for (const [index, condition] of (
+            (value ?? []) as readonly UserScopeCondition[]
+          ).entries())
+            check(`${field}.${index}`, scopeValues([condition], 'users'));
+        else check(field, (value ?? []) as readonly string[]);
     };
     unknownIn('start', patch.start);
     for (const [nodeKey, fields] of Object.entries(patch.nodes ?? {}))
       unknownIn(`nodes.${nodeKey}`, fields);
   }
+  violations.push(...(await conditionViolations(ctx, files, patch)));
   if (violations.length > 0)
     throw new ApprovalFlowsError(
       'INVALID_ARGUMENT',
       'Some environment values are not valid.',
       { fieldViolations: violations },
     );
-  const scopes = { ...env.scopes };
-  for (const [key, conditions] of Object.entries(patch.scopes ?? {})) {
-    const node = nodes.get(key);
-    const declared =
-      key === 'start'
-        ? parse<Flow>(files['flow.json'])?.start?.initiators?.some((entry) =>
-            ctx.usesScope(entry.type),
-          )
-        : (node?.type === 'approve' || node?.type === 'handle') &&
-          [node.assignee].flat().some((entry) => ctx.usesScope(entry.type));
-    if (!declared && conditions.length)
-      throw new ApprovalFlowsError(
-        'INVALID_ARGUMENT',
-        'This step does not accept a user scope.',
-        { node: key },
-      );
-    if (conditions.length) scopes[key] = conditions;
-    else delete scopes[key];
-  }
-  return normalizeEnv({ ...next, scopes });
+  return normalizeEnv(next);
+}
+
+/**
+ * What is wrong with the conditions of a patch: a type or parameter the position does not take. A role or department that
+ * is gone is saved and reported as a problem of the version instead.
+ */
+async function conditionViolations(
+  ctx: ManagementContext,
+  files: Readonly<Record<string, string>>,
+  patch: EnvPatch,
+): Promise<{ field: string; description: string }[]> {
+  const flow = parse<Flow>(files['flow.json']);
+  // The patch holds these fields as the environment stores them, and only the fields it sets are checked.
+  const env = patch as StoredEnv;
+  if (!flow || ![...envSelections(flow, env)].length) return [];
+  const context = await ctx.options.checkContext();
+  const problems = [...checkEnvPeople(flow, env, context)];
+  if (!problems.length)
+    problems.push(
+      ...(await checkEnvConditions(
+        flow,
+        env,
+        context,
+        parseDocumentModel(files[MODEL_FILE]),
+      )),
+    );
+  return problems
+    .filter((problem) => !isMissingReference(problem))
+    .map((problem) => ({
+      field: (problem.path ?? '').split('/').slice(1).join('.'),
+      description: problem.message,
+    }));
 }
 
 /** `approvals check` on the draft's files, with the required people its stored values miss as errors. */
@@ -445,13 +571,15 @@ async function collectProblems(
   storedEnv: StoredEnv,
   source: 'version' | 'directory' = 'version',
   artifact?: string | null,
+  current?: VersionRow,
 ): Promise<ApprovalProblem[]> {
   const context = await ctx.options.checkContext();
   const pkg = { key, files: versionMap(files, artifact) };
-  const checked = await checkApprovalPackageFully(
+  let checked = await checkApprovalPackageFully(
     pkg,
     source === 'version' ? { ...context, storedEnv } : context,
   );
+  const flow = parse<Flow>(files['flow.json']);
   let env = storedEnv;
   if (source === 'directory') {
     const file = envFileName(context.envFile);
@@ -461,29 +589,19 @@ async function collectProblems(
           (p.file === file || p.file === 'flow.json') && p.level === 'error',
       )
     )
-      env = await ctx.options.definitions.directoryEnv(pkg, storedEnv);
+      env = await ctx.options.definitions.directoryEnv(pkg, current);
+    if (flow && Array.isArray(flow.nodes))
+      checked = await withEnvPeople(checked, flow, env, context, files);
   }
-  const flow = parse<Flow>(files['flow.json']);
   const problems =
     flow &&
     Array.isArray(flow.nodes) &&
     !checked.some((p) => p.file === 'flow.json' && p.level === 'error')
-      ? withStoredPeople(checked, missingEnv(flow, env, ctx.usesScope))
+      ? withStoredPeople(checked, missingEnv(flow, env, ctx.envLists))
       : checked;
   if (source === 'version')
     problems.push(
       ...((await ctx.options.uiCode?.().problems(key, files)) ?? []),
-    );
-  if (flow && Array.isArray(flow.nodes) && env.scopes)
-    problems.push(
-      ...(await scopeProblems(
-        flow,
-        env,
-        ctx.usesScope,
-        (conditions) => resolveApprovalScope(ctx.options.people, conditions),
-        context,
-        files['model.json'],
-      )),
     );
   return problems;
 }

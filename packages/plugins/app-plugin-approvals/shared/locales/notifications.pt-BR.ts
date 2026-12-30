@@ -42,6 +42,7 @@ const notificationsPtBR: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Reverter um fluxo de aprovação',
       deleteFlow: 'Excluir um fluxo de aprovação',
       settings: 'Alterar as configurações de um fluxo de aprovação',
+      copyVersion: 'Copiar versão de aprovação',
       versionEnv: 'Definir as pessoas de uma versão de aprovação',
       importPackages: 'Importar pacotes de aprovação',
       retryExternalSync:

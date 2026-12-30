@@ -1,4 +1,4 @@
-import type { ApprovalScopes } from './user-scope.js';
+import type { UserScopeCondition } from './user-scope.js';
 /**
  * The views approval management answers with (`docs/approval/spec/api.md` section 6), shared by the server, which
  * produces them, and the designer pages, which read them.
@@ -60,6 +60,8 @@ export interface ApprovalVersionView {
   readonly createdAt: string;
   /** Running and returned documents locked to this version. */
   readonly inFlight: number;
+  /** The version this copy was made from, while both have the same definition: only the people can differ. */
+  readonly sameDefinitionAs?: number;
 }
 
 export interface ApprovalVersionDetail extends ApprovalVersionView {
@@ -72,16 +74,37 @@ export interface ApprovalVersionDetail extends ApprovalVersionView {
   readonly env: ApprovalEnvView;
   /** Required people the version still misses, which keep it from being activated. */
   readonly missing: readonly { nodeKey: string; field: string }[];
+  /**
+   * `start` and the keys of the nodes whose people were carried over from the previous definition while flow.json
+   * changed their defaults since: worth a look, because this environment still replaces them.
+   */
+  readonly defaultsUpdated: readonly string[];
+  /**
+   * `start` and the keys of the nodes whose people name something this environment does not have, such as a department,
+   * which keeps the version from being activated. Empty for a version whose people can no longer change.
+   */
+  readonly unavailablePeople: readonly string[];
+}
+
+/**
+ * The people of the start or of a node in this environment. `initiators`, `assignee` and `to` are the conditions that
+ * replace the defaults of flow.json; every other field, such as `users`, is a list of people.
+ */
+export interface ApprovalEnvFieldsView {
+  readonly users?: readonly ApprovalUserRef[];
+  readonly initiators?: readonly UserScopeCondition[];
+  readonly assignee?: readonly UserScopeCondition[];
+  readonly to?: readonly UserScopeCondition[];
+  readonly [list: string]:
+    readonly ApprovalUserRef[] | readonly UserScopeCondition[] | undefined;
 }
 
 /** Environment values with the people's names: `start` and each node key to its fields. */
 export interface ApprovalEnvView {
+  /** The people the conditions name by id. */
   readonly scopePeople?: readonly ApprovalUserRef[];
-  readonly scopes?: ApprovalScopes;
-  readonly start?: Readonly<Record<string, readonly ApprovalUserRef[]>>;
-  readonly nodes: Readonly<
-    Record<string, Readonly<Record<string, readonly ApprovalUserRef[]>>>
-  >;
+  readonly start?: ApprovalEnvFieldsView;
+  readonly nodes: Readonly<Record<string, ApprovalEnvFieldsView>>;
 }
 
 export interface ApprovalFlowOverview {
@@ -389,13 +412,25 @@ export interface ApprovalSettingsView extends ApprovalEnvironment {
   readonly updatedAt: string | null;
 }
 
-/** People's ids by environment field, as the version editor and `PATCH …/versions/{no}/env` take them. */
+/** Conditions for `initiators`, `assignee` and `to`; people's ids for every other field. */
+export interface EnvFieldsPatch {
+  readonly users?: readonly string[] | null;
+  readonly initiators?: readonly UserScopeCondition[] | null;
+  readonly assignee?: readonly UserScopeCondition[] | null;
+  readonly to?: readonly UserScopeCondition[] | null;
+  readonly [list: string]:
+    readonly string[] | readonly UserScopeCondition[] | null | undefined;
+}
+
+/**
+ * The people of this environment, as the version editor and `PATCH …/versions/{no}/env` take them. Fields left out stay
+ * as they are; `null` or an empty list goes back to the defaults of flow.json.
+ */
 export interface EnvPatch {
-  readonly scopes?: ApprovalScopes;
-  readonly start?: Readonly<Record<string, readonly string[] | null>>;
-  readonly nodes?: Readonly<
-    Record<string, Readonly<Record<string, readonly string[] | null>>>
-  >;
+  readonly start?: EnvFieldsPatch;
+  readonly nodes?: Readonly<Record<string, EnvFieldsPatch>>;
+  /** `start` and node keys whose current people stay although flow.json changed their defaults (`defaultsUpdated`). */
+  readonly keep?: readonly string[];
 }
 
 /** A simulated submission of the draft (ui.md 5.14): the path, and whether the applicant could start it. */

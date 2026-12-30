@@ -80,7 +80,7 @@ describe('published schemas', () => {
     ).toEqual(NODE_TYPES.map((type) => type.type));
   });
 
-  it('env.schema.json holds exactly the x-env fields', () => {
+  it('env.schema.json holds the x-env fields and the people that replace the defaults', () => {
     const defs = envSchema['$defs'] as Record<string, JsonSchema>;
     const nodeFields = new Set(
       NODE_TYPES.flatMap((type) =>
@@ -89,13 +89,16 @@ describe('published schemas', () => {
     );
     expect(Object.keys(defs['nodeEnv']!['properties'] as object)).toEqual([
       ...nodeFields,
+      'assignee',
+      'to',
     ]);
     const start = (envSchema['properties'] as Record<string, JsonSchema>)[
       'start'
     ]!;
-    expect(Object.keys(start['properties'] as object)).toEqual(
-      envFields(START_CONFIG_SCHEMA).map((field) => field.name),
-    );
+    expect(Object.keys(start['properties'] as object)).toEqual([
+      ...envFields(START_CONFIG_SCHEMA).map((field) => field.name),
+      'initiators',
+    ]);
     for (const type of NODE_TYPES)
       for (const field of envFields(type.configSchema)) {
         const {

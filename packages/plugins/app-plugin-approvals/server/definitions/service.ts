@@ -6,8 +6,16 @@ import {
   legacyHooks,
   isHookFile,
 } from '../code/hooks.js';
-import type { UsesScope } from '../../shared/user-scope.js';
-import { scopeLookup } from '../engine/assignees.js';
+import {
+  envOverride,
+  envUsers,
+  peopleField,
+  type EnvFields,
+  type EnvLists,
+} from '../../shared/user-scope.js';
+import { modernEnv } from '../../shared/definition/environment.js';
+import { placedNodes } from '../../shared/definition/node-paths.js';
+import { environmentLists } from '../engine/assignees.js';
 import { randomUUID } from 'node:crypto';
 import { nodeNames, parse } from './version-labels.js';
 import {
@@ -36,7 +44,7 @@ import {
 import type { LockRunner } from '../lock.js';
 import type { FlowCompiler, FlowModel, StoredEnv } from '../compiler/index.js';
 import { ApprovalFlowsError } from '../errors.js';
-import { checkApprovalPackageFully } from '../code/check.js';
+import { checkApprovalPackageFully, withEnvPeople } from '../code/check.js';
 import type { ApprovalCheckContext, ApprovalPackage } from './check.js';
 import { readApprovalPackage } from './directory.js';
 import { createHash } from 'node:crypto';
@@ -45,7 +53,9 @@ import {
   definitionHash,
   envHash,
   missingEnv,
-  scopeProblems,
+  isMissingReference,
+  storedVersionEnv,
+  type VersionContent,
   needsPeople,
   referencedEnv,
   versionEnv,
@@ -176,15 +186,11 @@ export interface DefinitionsServiceOptions {
   readonly database: DatabaseManager;
   readonly compiler: FlowCompiler;
   /** Isolated simulations use schema extensions without the application's version stores. */
-  readonly usesScope?: UsesScope;
+  readonly envLists?: EnvLists;
   readonly nodeTypes?: import('../node-types.js').ApprovalNodeTypes | undefined;
   readonly lock: LockRunner;
   /** The check context for the given collections (`loadCheckContext`). */
   readonly checkContext: () => Promise<ApprovalCheckContext>;
-  readonly resolveScope?: (
-    conditions: readonly import('../../shared/user-scope.js').UserScopeCondition[],
-    connection: DatabaseConnection,
-  ) => Promise<readonly string[]>;
   readonly uiProblems?: (
     key: string,
     files: Record<string, string>,
@@ -264,30 +270,78 @@ function importChanges(
   };
 }
 
-/** Only inherit assignments still used by both versions. Local choices win over the file. */
+/**
+ * The people a new version starts with. What `current` uses in this environment wins over the package's file, step by
+ * step, as long as the step still exists; `users` and the conditions that replace the defaults are one choice. `users`
+ * that `current` only kept, because its flow did not read them, fill in where the file names nobody.
+ */
 function inheritEnv(
   flow: Flow,
-  current: StoredEnv,
+  current: VersionContent | undefined,
   file: StoredEnv,
-  usesScope: UsesScope,
+  envLists: EnvLists,
 ): StoredEnv {
+  const currentFlow = parse<Flow>(current?.files['flow.json']);
+  // The new flow comes first: a step that still uses the retired placeholder keeps the package's fixed conditions.
+  const kept = modernEnv(current?.env ?? {}, flow, currentFlow);
+  const used = currentFlow ? referencedEnv(currentFlow, kept, envLists) : {};
+  const incoming = modernEnv(file, flow);
+  const merge = (
+    type: string,
+    mine: EnvFields = {},
+    theirs: EnvFields = {},
+    spare: EnvFields = {},
+  ): EnvFields => {
+    const chosen =
+      envOverride(mine, type) || envUsers(mine).length ? mine : theirs;
+    const field = peopleField(type);
+    const merged: Record<string, EnvFields[string]> = { ...theirs, ...mine };
+    // Behind a replacement, the `users` of this environment stay the ones to go back to.
+    const own = envOverride(mine, type) ? spare : chosen;
+    merged.users = [own, theirs, spare].find(
+      (fields) => envUsers(fields).length,
+    )?.users;
+    if (field) merged[field] = envOverride(chosen, type);
+    return merged;
+  };
   return referencedEnv(
     flow,
     {
-      start: { ...file.start, ...current.start },
-      nodes: {
-        ...file.nodes,
-        ...Object.fromEntries(
-          Object.entries(current.nodes ?? {}).map(([key, lists]) => [
-            key,
-            { ...file.nodes?.[key], ...lists },
-          ]),
-        ),
-      },
-      scopes: { ...file.scopes, ...current.scopes },
+      start: merge('start', used.start, incoming.start, kept.start),
+      nodes: Object.fromEntries(
+        [...placedNodes(flow.nodes)].map(({ node: { key, type } }) => [
+          key,
+          merge(
+            type,
+            used.nodes?.[key],
+            incoming.nodes?.[key],
+            kept.nodes?.[key],
+          ),
+        ]),
+      ),
     },
-    usesScope,
+    envLists,
+    { keepUsers: true },
   );
+}
+
+/** Looks up people on the transaction's connection. */
+function contextOnConnection(
+  context: ApprovalCheckContext,
+  connection: DatabaseConnection,
+): ApprovalCheckContext {
+  const scopes = context.userScopes;
+  if (!scopes?.resolve) return context;
+  return {
+    ...context,
+    userScopes: {
+      has: scopes.has.bind(scopes),
+      list: scopes.list.bind(scopes),
+      validate: scopes.validate.bind(scopes),
+      resolve: (conditions, options) =>
+        scopes.resolve!(conditions, { ...options, connection }),
+    },
+  };
 }
 
 /** Serialize changes to the active pointer, writes to versions and the first run across processes. */
@@ -317,10 +371,10 @@ export async function ensureSettings(
 export function requireEnv(
   key: string,
   version: VersionRow,
-  usesScope: UsesScope,
+  envLists: EnvLists,
 ): void {
   const flow = JSON.parse(version.files['flow.json'] ?? '{}') as Flow;
-  const missing = missingEnv(flow, version.env, usesScope);
+  const missing = missingEnv(flow, version.env, envLists);
   if (missing.length > 0)
     throw new ApprovalFlowsError(
       'ENV_MISSING',
@@ -336,12 +390,12 @@ export function requireEnv(
 }
 
 export class ApprovalDefinitionsService {
-  private readonly usesScope: UsesScope;
+  private readonly envLists: EnvLists;
   private readonly clock: () => Date;
 
   public constructor(private readonly options: DefinitionsServiceOptions) {
-    this.usesScope =
-      options.usesScope ?? scopeLookup(options.extensions?.checks());
+    this.envLists =
+      options.envLists ?? environmentLists(options.extensions?.checks());
     this.clock = options.clock ?? (() => new Date());
   }
 
@@ -371,12 +425,12 @@ export class ApprovalDefinitionsService {
   /** Resolve the directory's personnel just as an import would, without writing a version. */
   public async directoryEnv(
     pkg: ApprovalPackage,
-    current?: StoredEnv,
+    current?: VersionContent,
   ): Promise<StoredEnv> {
     const flow = parse<Flow>(pkg.files.get('flow.json'));
     if (!Array.isArray(flow?.nodes)) return {};
     const stored = await this.readEnv(pkg, flow);
-    return inheritEnv(flow, current ?? {}, stored.env, this.usesScope);
+    return inheritEnv(flow, current, stored.env, this.envLists);
   }
 
   private readEnv(pkg: ApprovalPackage, flow: Flow) {
@@ -388,7 +442,7 @@ export class ApprovalDefinitionsService {
       referencedEnv(
         flow,
         parse<FlowEnv>(pkg.files.get(file)) ?? {},
-        this.usesScope,
+        this.envLists,
       ),
       (usernames) => this.userIds(usernames),
     );
@@ -422,7 +476,11 @@ export class ApprovalDefinitionsService {
       unknownUsers: [],
       missingEnv: [],
     };
-    if (hasErrors(problems) || !approval) {
+    // What a package names may not exist here yet: it lands as a candidate, and is fixed before it is used.
+    if (
+      hasErrors(problems.filter((problem) => !isMissingReference(problem))) ||
+      !approval
+    ) {
       const result = { ...base, status: 'invalid' } as const;
       if (await this.flow(pkg.key))
         await recordDelivery(
@@ -430,7 +488,7 @@ export class ApprovalDefinitionsService {
           options,
           result,
           this.clock(),
-          this.usesScope,
+          this.envLists,
         );
       return result;
     }
@@ -462,7 +520,7 @@ export class ApprovalDefinitionsService {
             options,
             result,
             this.clock(),
-            this.usesScope,
+            this.envLists,
             created,
             repeatedStartup,
           );
@@ -481,28 +539,25 @@ export class ApprovalDefinitionsService {
               values: { compiledHooks: artifact },
             });
         }
-        const currentEnv = current ? versionEnv(current, this.usesScope) : {};
-        const env = inheritEnv(flow, currentEnv, stored.env, this.usesScope);
-        if (env.scopes && this.options.resolveScope) {
-          const resolve = this.options.resolveScope;
-          const scopeIssues = await scopeProblems(
+        const env = inheritEnv(flow, current, stored.env, this.envLists);
+        problems.splice(
+          0,
+          problems.length,
+          ...(await withEnvPeople(
+            problems,
             flow,
             env,
-            this.usesScope,
-            (conditions) => resolve(conditions, tx),
-            context,
-            pkg.files.get('model.json'),
-          );
-          problems.push(...scopeIssues);
-          if (hasErrors(scopeIssues)) {
-            const invalid = { ...base, status: 'invalid' } as const;
-            return flowRow ? finish(invalid) : invalid;
-          }
-        }
-        const missing = missingEnv(flow, env, this.usesScope);
-        const effectiveEnvHash = envHash(env);
+            contextOnConnection(context, tx),
+            files,
+          )),
+        );
+        const missing = missingEnv(flow, env, this.envLists);
+        // Values the flow does not read tell no versions apart.
+        const applied = referencedEnv(flow, env, this.envLists);
+        const appliedHash = envHash(applied);
         const sameAsCurrent =
-          current?.hash === hash && envHash(currentEnv) === effectiveEnvHash;
+          current?.hash === hash &&
+          envHash(versionEnv(current, this.envLists)) === appliedHash;
         // Repeated startups cannot replace a manual selection, even if the old package still has a candidate.
         if (repeatedStartup)
           return finish({
@@ -512,14 +567,13 @@ export class ApprovalDefinitionsService {
             unknownUsers: stored.unknown,
             missingEnv: missing,
           });
-        const matching = await tx
+        const candidates = await tx
           .repository<StoredVersionRow>(COLLECTIONS.versions)
-          .findOne({
+          .findMany({
             filter: (f) =>
               f.and([
                 f.string('key').eq(pkg.key),
                 f.string('hash').eq(hash),
-                f.string('envHash').eq(effectiveEnvHash),
                 f.string('state').eq('pendingActivation'),
                 f.or([
                   f.string('source').eq('import'),
@@ -527,13 +581,20 @@ export class ApprovalDefinitionsService {
                 ]),
               ]),
           });
+        // Compare what the people mean: an older candidate still stores the retired `scopes`.
+        const matching = candidates.find(
+          (row) =>
+            envHash(versionEnv({ files, env: row.env }, this.envLists)) ===
+            appliedHash,
+        );
         const baseline = current
           ? await appliedDelivery(tx, pkg.key)
           : undefined;
         const online =
           current &&
           (current.hash !== baseline?.hash ||
-            envHash(currentEnv) !== baseline?.envHash);
+            envHash(storedVersionEnv(current, this.envLists)) !==
+              baseline?.envHash);
         const activate =
           options.activate === true &&
           !hasErrors(problems) &&
@@ -545,7 +606,13 @@ export class ApprovalDefinitionsService {
                 current,
                 files,
                 online
-                  ? revertedPaths(baseline, current, files, env, this.usesScope)
+                  ? revertedPaths(
+                      baseline,
+                      current,
+                      files,
+                      applied,
+                      this.envLists,
+                    )
                   : [],
                 options.locale,
               )
@@ -638,7 +705,7 @@ export class ApprovalDefinitionsService {
         );
       const problems = await checkApprovalPackageFully(
         { key, files: versionMap(version.files, version.compiledHooks) },
-        await this.options.checkContext(),
+        { ...(await this.options.checkContext()), storedEnv: version.env },
       );
       problems.push(
         ...((await this.options.uiProblems?.(key, version.files)) ?? []),
@@ -661,7 +728,7 @@ export class ApprovalDefinitionsService {
     enableFlow = true,
     _publishTest?: ApprovalTestSummary,
   ): Promise<void> {
-    requireEnv(key, version, this.usesScope);
+    requireEnv(key, version, this.envLists);
     await this.connection().transaction(async (tx) => {
       await this.makeCurrent(tx, key, version, _publishTest);
       if (enableFlow) await this.setEnabled(tx, key, actorId, true);
@@ -756,7 +823,7 @@ export class ApprovalDefinitionsService {
             f.number('versionNo').eq(version.no),
             f.string('hash').notEmpty(),
           ]),
-        values: { applied: true, ...deliveryBaseline(version, this.usesScope) },
+        values: { applied: true, ...deliveryBaseline(version, this.envLists) },
       });
     this.announce(tx, version, 'activated');
     if (activated.updatedCount !== 1)
@@ -809,7 +876,7 @@ export class ApprovalDefinitionsService {
       key: input.key,
       no,
       hash: definitionHash(input.files),
-      needsPeople: needsPeople(input.files, input.env, this.usesScope),
+      needsPeople: needsPeople(input.files, input.env, this.envLists),
       revision: 0,
       firstUsedAt: null,
       updatedAt: now,
@@ -1014,7 +1081,6 @@ export class ApprovalDefinitionsService {
   ): Promise<FlowModel> {
     const model = this.options.compiler.compile(
       version,
-      this.usesScope,
       this.options.extensions?.nodeTypes ?? this.options.nodeTypes,
     );
     if (

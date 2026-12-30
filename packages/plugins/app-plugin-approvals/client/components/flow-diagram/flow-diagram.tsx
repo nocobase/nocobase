@@ -17,6 +17,7 @@ import {
 import {
   useEffect,
   useRef,
+  useMemo,
   useState,
   type DragEvent,
   type ReactElement,
@@ -49,6 +50,7 @@ import type {
   FlowNode,
   PluginNode,
 } from '../../../shared/definition/types.js';
+import { applyEnv } from '../../../shared/definition/environment.js';
 import { allowsDraft } from '../../../shared/definition/types.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 import { scopeValues } from '../../../shared/user-scope.js';
@@ -163,7 +165,7 @@ interface DiagramContext {
 }
 
 export function FlowDiagram({
-  flow,
+  flow: definition,
   env,
   text,
   selected,
@@ -207,6 +209,7 @@ export function FlowDiagram({
           ? ZOOMS.find((value) => value > current)
           : [...ZOOMS].reverse().find((value) => value < current)) ?? current,
     );
+  const flow = useMemo(() => applyEnv(definition, env), [definition, env]);
   const context: DiagramContext = {
     flow,
     env,
