@@ -1,16 +1,164 @@
-import { validatePaths } from '../definitions/env.js';
-import { UserScopeError } from '@nocobase/app-plugin-users/server/tokens';
-import { selections } from '../engine/assignees.js';
 import {
-  flowCondition,
-  type UserScopeCondition,
-} from '../../shared/user-scope.js';
+  envSelections,
+  isMissingReference,
+  isReplaced,
+  validatePaths,
+} from '../definitions/env.js';
+import { parse } from '../definitions/version-labels.js';
+import { envFileName } from '../settings/config.js';
+import type { StoredEnv } from '../compiler/model.js';
+import { UserScopeError } from '@nocobase/app-plugin-users/server/tokens';
+import { selections, type ApprovalSelection } from '../engine/assignees.js';
+import { modernEnv } from '../../shared/definition/environment.js';
+import type { Flow } from '../../shared/definition/types.js';
+import { flowCondition } from '../../shared/user-scope.js';
 import { pointerSegment } from '../definitions/json-source.js';
 import { checkRelationTargets } from '../definitions/field-model-check.js';
 import {
   MODEL_FILE,
   parseDocumentModel,
 } from '../../shared/definition/model.js';
+const FLOW_FILE = 'flow.json';
+
+type ScopeService = NonNullable<ApprovalCheckContext['userScopes']>;
+
+/**
+ * Checks conditions with the users plugin: their parameters, and with `resolve` whether what they name exists here.
+ * A missing person, role or department is `REFERENCE_NOT_FOUND`, which stops running a version but not importing it.
+ */
+async function checkConditions(
+  entries: Iterable<ApprovalSelection>,
+  source: { readonly file: string; readonly code: 'SCHEMA' | 'ENV_SCHEMA' },
+  context: ApprovalCheckContext & { readonly userScopes: ScopeService },
+  document: ReturnType<typeof parseDocumentModel>,
+  inEffect: (selection: ApprovalSelection) => boolean = () => true,
+): Promise<ApprovalProblem[]> {
+  const service = context.userScopes;
+  const problems: ApprovalProblem[] = [];
+  const report = (
+    { key, field: owner, path }: ApprovalSelection,
+    code: ApprovalProblem['code'],
+    message: string,
+    field: string,
+  ) =>
+    problems.push({
+      file: source.file,
+      level: 'error',
+      code,
+      message,
+      path: path + '/' + field.split('.').map(pointerSegment).join('/'),
+      ...(source.code === 'ENV_SCHEMA' && owner
+        ? { params: { node: key, field: owner } }
+        : {}),
+    });
+  const pending = new Map<string, ApprovalSelection>();
+  for (const selection of entries) {
+    if (!service.has(selection.condition.type)) continue;
+    const condition = flowCondition(selection.condition);
+    try {
+      const [needs] = service.validate([condition], {
+        subject: true,
+        variables: selection.position !== 'initiator',
+      });
+      validatePaths(needs, condition, context, document);
+      if (needs.subject || needs.variables?.length) continue;
+    } catch (error) {
+      report(
+        selection,
+        source.code,
+        error instanceof Error ? error.message : 'Invalid condition',
+        error instanceof UserScopeError
+          ? (error.field ?? 'params')
+          : 'params.field',
+      );
+      continue;
+    }
+    const key = JSON.stringify(condition);
+    if (inEffect(selection) && !pending.has(key))
+      pending.set(key, { ...selection, condition });
+  }
+  // The users service validates all parameters before resolving, then filters active accounts in batches.
+  const conditions = [...pending.values()];
+  for (let start = 0; service.resolve && start < conditions.length;) {
+    try {
+      await service.resolve(
+        conditions.slice(start).map(({ condition }) => condition),
+      );
+      break;
+    } catch (error) {
+      if (!(error instanceof UserScopeError) || error.index === undefined)
+        throw error;
+      const entry = conditions[start + error.index];
+      if (!entry) throw error;
+      start += error.index + 1;
+      if (error.code === 'USER_SCOPE_SUBJECT_REQUIRED') continue;
+      const field = error.field ?? 'params';
+      report(
+        entry,
+        error.code === 'USER_SCOPE_REFERENCE_NOT_FOUND'
+          ? 'REFERENCE_NOT_FOUND'
+          : source.code,
+        field + ': ' + error.message,
+        field,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Checks the conditions an environment puts in place of the defaults, with the users plugin of this application. */
+export async function checkEnvConditions(
+  flow: Flow,
+  env: StoredEnv,
+  context: ApprovalCheckContext,
+  document: ReturnType<typeof parseDocumentModel>,
+  file = 'env.json',
+): Promise<ApprovalProblem[]> {
+  const { userScopes } = context;
+  if (!userScopes) return [];
+  return checkConditions(
+    envSelections(flow, env),
+    { file, code: 'ENV_SCHEMA' },
+    { ...context, userScopes },
+    document,
+  );
+}
+
+/**
+ * The problems of a package whose people come from `env` instead of its own file: what the file names and the defaults
+ * `env` replaces no longer matter, and what `env` names does.
+ */
+export async function withEnvPeople(
+  problems: readonly ApprovalProblem[],
+  flow: Flow,
+  env: StoredEnv,
+  context: ApprovalCheckContext,
+  files: Readonly<Record<string, string>>,
+): Promise<ApprovalProblem[]> {
+  const replaced = [...selections(flow, context.extensions)]
+    .filter((selection) => isReplaced(selection, env))
+    .map((selection) => selection.path + '/');
+  return [
+    ...problems.filter(
+      (problem) =>
+        !isMissingReference(problem) ||
+        (problem.file === FLOW_FILE &&
+          !replaced.some((path) => problem.path?.startsWith(path))),
+    ),
+    ...(await checkEnvConditions(
+      flow,
+      env,
+      context,
+      parseDocumentModel(files[MODEL_FILE]),
+    )),
+  ];
+}
+
+function readEnv(text: string | undefined, flow: Flow): StoredEnv | undefined {
+  const env = text === undefined ? undefined : parse<StoredEnv>(text);
+  return env && modernEnv(env, flow);
+}
+
 /**
  * Every check of an approval package: the structure and semantic checks of `server/definitions/check.ts`, then those
  * that compile its code, `hooks/*.ts`, and those of its test cases (`tests/`). Asynchronous because compiling is; `approvals check`, saving a draft, the draft
@@ -33,11 +181,7 @@ export async function checkApprovalPackageFully(
 ): Promise<ApprovalProblem[]> {
   const service = context.userScopes;
   const document = parseDocumentModel(pkg.files.get(MODEL_FILE));
-  const errors: ApprovalProblem[] = [];
-  const pending = new Map<
-    string,
-    { condition: UserScopeCondition; path: string }
-  >();
+  const flows: Flow[] = [];
   const checks: Promise<readonly ApprovalProblem[]>[] = [];
   const problems = [
     ...checkApprovalPackage(pkg, context, (flow) => {
@@ -57,81 +201,48 @@ export async function checkApprovalPackageFully(
             );
         }
       }
-      if (!service) return;
-      for (const { condition, path, position } of selections(
-        flow,
-        context.extensions,
-      )) {
-        if (!service.has(condition.type)) continue;
-        const normalized = flowCondition(condition);
-        try {
-          const [needs] = service.validate([normalized], {
-            subject: true,
-            variables: position !== 'initiator',
-          });
-          validatePaths(needs, condition, context, document);
-          if (needs.subject || needs.variables?.length) continue;
-        } catch (error) {
-          errors.push({
-            file: 'flow.json',
-            level: 'error',
-            code: 'SCHEMA',
-            message:
-              error instanceof Error ? error.message : 'Invalid condition',
-            path:
-              path +
-              '/' +
-              (error instanceof UserScopeError
-                ? (error.field ?? 'params')
-                : 'params.field'
-              )
-                .split('.')
-                .map(pointerSegment)
-                .join('/'),
-          });
-          continue;
-        }
-        const key = JSON.stringify(normalized);
-        if (!pending.has(key))
-          pending.set(key, { condition: normalized, path });
-      }
+      flows.push(flow);
     }),
   ];
   for (const result of await Promise.all(checks)) problems.push(...result);
-  problems.push(...errors);
-  // The users service validates all parameters before resolving, then filters active accounts in batches.
-  const entries = [...pending.values()];
-  for (let start = 0; service?.resolve && start < entries.length;) {
-    try {
-      await service.resolve(
-        entries.slice(start).map(({ condition }) => condition),
+  const [flow] = flows;
+  if (service && flow) {
+    const file = envFileName(context.envFile);
+    const stored = context.storedEnv && modernEnv(context.storedEnv, flow);
+    const references = await checkConditions(
+      selections(flow, context.extensions),
+      { file: FLOW_FILE, code: 'SCHEMA' },
+      { ...context, userScopes: service },
+      document,
+      // Nobody reads the defaults this environment replaces, so whom they name does not matter.
+      (selection) => !isReplaced(selection, stored),
+    );
+    problems.push(
+      ...references.filter(
+        // A role the application lacks is already reported as a warning.
+        (problem) =>
+          !isMissingReference(problem) ||
+          !problems.some(
+            (known) =>
+              known.code === 'ROLE_UNKNOWN' && known.path === problem.path,
+          ),
+      ),
+    );
+    const env =
+      stored ??
+      (problems.some((p) => p.file === file && p.level === 'error')
+        ? undefined
+        : readEnv(pkg.files.get(file), flow));
+    if (env)
+      problems.push(
+        ...(await checkEnvConditions(
+          flow,
+          env,
+          context,
+          document,
+          stored ? 'env.json' : file,
+        )),
       );
-      break;
-    } catch (error) {
-      if (!(error instanceof UserScopeError) || error.index === undefined)
-        throw error;
-      const entry = entries[start + error.index];
-      if (!entry) throw error;
-      start += error.index + 1;
-      if (error.code === 'USER_SCOPE_SUBJECT_REQUIRED') continue;
-      const field = error.field ?? 'params';
-      const path =
-        entry.path + '/' + field.split('.').map(pointerSegment).join('/');
-      if (
-        error.code === 'USER_SCOPE_REFERENCE_NOT_FOUND' &&
-        problems.some(
-          (problem) => problem.code === 'ROLE_UNKNOWN' && problem.path === path,
-        )
-      )
-        continue;
-      problems.push({
-        file: 'flow.json',
-        level: 'error',
-        code: 'SCHEMA',
-        message: field + ': ' + error.message,
-        path,
-      });
-    }
   }
   const model = parseDocumentModel(pkg.files.get(MODEL_FILE));
   const targetProblems =

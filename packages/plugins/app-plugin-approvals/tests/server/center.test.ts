@@ -1862,8 +1862,19 @@ test('every approval center route is declared in the API document', async ({
     }),
   );
   expect(
-    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy'],
-  ).toBeUndefined();
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy']
+      ?.post,
+  ).toMatchObject({
+    operationId: 'approvalFlowsCopyVersion',
+    'x-cli': {
+      command: 'approvals versions copy',
+      action: 'approvalFlows.flows/view',
+      requiresAny: [
+        'approvalFlows.flows/configure',
+        'approvalFlows.flows/manage',
+      ],
+    },
+  });
   expect(document.paths?.['/api/approvalFlows/{key}']?.delete).toBeDefined();
   expect(
     document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}']?.delete,
@@ -1911,7 +1922,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(15);
+  expect(commands).toHaveLength(16);
   expect(
     commands
       .filter(({ confirm }) => confirm)

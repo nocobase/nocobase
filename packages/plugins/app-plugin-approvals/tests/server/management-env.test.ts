@@ -41,7 +41,7 @@ async function failure(response: Response, status: number, reason: string) {
   return body.error;
 }
 
-test('env.edit env.readonly: copy a frozen version and reassign a candidate; only new submissions use the replacement', async ({
+test('env.edit env.readonly: reassign an imported candidate; only new submissions use the replacement', async ({
   app,
   testApp,
 }) => {
@@ -160,14 +160,6 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
     409,
     'VERSION_FROZEN',
   );
-  expect(
-    (
-      await envstaff.session.fetch(
-        '/approvalFlows/env/versions/1/copy',
-        request({}),
-      )
-    ).status,
-  ).toBe(404);
   const importedV2 = await app.container
     .resolve(approvalDefinitionsServiceToken)
     .importPackage(
@@ -197,7 +189,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
     await admin.fetch(
       '/approvalFlows/env/versions/2/env',
       request(
-        { revision: updated.revision, scopes: { fin: null } },
+        { revision: updated.revision, nodes: { fin: { assignee: [{}] } } },
         { method: 'PATCH' },
       ),
     ),
@@ -205,7 +197,9 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
     'INVALID_INPUT',
   );
   expect(malformed['fieldViolations']).toEqual(
-    expect.arrayContaining([expect.objectContaining({ field: 'scopes.fin' })]),
+    expect.arrayContaining([
+      expect.objectContaining({ field: 'nodes.fin.assignee.0.type' }),
+    ]),
   );
   // The people are checked against the node types and the users.
   const invalid = await failure(
@@ -412,4 +406,266 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
   expect(
     (await get(outsiderSession, '/approvalFlows/noticeTemplates')).status,
   ).toBe(403);
+});
+
+test('env.override version.copy: copy a frozen version, replace the people of every step here, and restore them', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const base = '/approvalFlows/override';
+  // One permission set for each combination a person can hold.
+  const people: Record<string, { id: string; session: Session }> = {};
+  for (const [username, actions] of Object.entries({
+    viewer: ['view'],
+    configurer: ['view', 'configure'],
+    manager: ['view', 'manage'],
+    nobody: [],
+    applicant: [],
+    first: [],
+    second: [],
+  })) {
+    await data(
+      await admin.fetch(
+        '/authorization/permissionSets',
+        request({
+          key: username,
+          title: username,
+          grants: actions.length
+            ? [
+                {
+                  resource: {
+                    type: 'approvalFlows',
+                    id: 'approvalFlows.flows',
+                  },
+                  actions: actions.map((action) => ({ action })),
+                },
+              ]
+            : [],
+        }),
+      ),
+      201,
+    );
+    const user = account('env' + username, username);
+    const { id } = await data<{ id: string }>(
+      await admin.fetch('/users', request(user)),
+      201,
+    );
+    people[username] = {
+      id: String(id),
+      session: await signIn(testApp, {
+        username: user.username,
+        password: user.password,
+      }),
+    };
+  }
+  const { viewer, configurer, manager, nobody, applicant, first, second } =
+    people as Record<string, { id: string; session: Session }>;
+  const role = (key: string) => ({
+    type: 'role',
+    params: { scope: 'app', roles: [key] },
+  });
+  const named = (...userIds: string[]) => ({
+    type: 'users',
+    params: { userIds },
+  });
+  const flow = {
+    start: { allUsers: true },
+    nodes: [
+      { key: 'fin', type: 'approve', name: 'Finance', assignee: role('first') },
+      { key: 'pay', type: 'handle', name: 'Pay', assignee: { type: 'env' } },
+      { key: 'copy', type: 'cc', name: 'Copy', to: [role('first')] },
+    ],
+  };
+  const packageWith = (definition: object) => ({
+    key: 'override',
+    files: new Map(
+      Object.entries({
+        'approval.json': { name: 'Override' },
+        'model.json': { fields: [{ name: 'reason', type: 'string' }] },
+        'flow.json': definition,
+        'permissions.json': {
+          fields: {
+            reason: {
+              start: 'req',
+              resubmit: 'edit',
+              fin: 'read',
+              pay: 'read',
+              copy: 'read',
+            },
+          },
+        },
+        'env.json': { nodes: { pay: { users: ['envfirst'] } } },
+      }).map(([file, value]) => [file, JSON.stringify(value)]),
+    ),
+  });
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  await definitions.importPackage(packageWith(flow), { activate: true });
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .repository(COLLECTIONS.settings)
+    .updateMany({ filter: { key: 'override' }, values: { enabled: true } });
+  const start = async (session: Session) => {
+    const form = await get(session, base + '/startForm');
+    if (!form.ok) return form;
+    const { versionId, revision } = await data(form);
+    return session.fetch(
+      base + '/documents',
+      request({
+        versionId,
+        revision,
+        values: { reason: 'Trip' },
+        submit: true,
+        requestId: randomUUID(),
+      }),
+    );
+  };
+  await data(await start(applicant.session), 201);
+
+  // Copying needs flows/view with flows/configure or flows/manage.
+  const copy = (session: Session, no = 1) =>
+    session.fetch(`${base}/versions/${no}/copy`, request({}));
+  for (const person of [viewer, nobody])
+    expect((await copy(person.session)).status).toBe(403);
+  await failure(await copy(admin, 99), 404, 'VERSION_NOT_FOUND');
+  expect(await data(await copy(manager.session), 201)).toMatchObject({
+    no: 2,
+  });
+  const copied = await data(await copy(configurer.session), 201);
+  expect(copied).toMatchObject({
+    no: 3,
+    source: 'copy',
+    state: 'pendingActivation',
+    frozen: false,
+    current: false,
+    sameDefinitionAs: 1,
+  });
+  const url = base + '/versions/3';
+  const detail = async (path = url) => data(await get(admin, path));
+  expect((await detail()).env.nodes.pay.users).toMatchObject([
+    { id: first.id },
+  ]);
+
+  let revision = 0;
+  const patch = async (body: object, session = configurer.session) =>
+    session.fetch(
+      url + '/env',
+      request({ revision, ...body }, { method: 'PATCH' }),
+    );
+  const refused = async (body: object) =>
+    (
+      (await failure(await patch(body), 400, 'INVALID_ARGUMENT'))[
+        'fieldViolations'
+      ] as { field: string }[]
+    ).map(({ field }) => field);
+  // Placeholders, fields of another kind of step and unknown people are refused.
+  expect(
+    await refused({ nodes: { fin: { assignee: [{ type: 'env' }] } } }),
+  ).toEqual(['nodes.fin.assignee.0.type']);
+  expect(await refused({ nodes: { fin: { to: [role('first')] } } })).toEqual([
+    'nodes.fin.to',
+  ]);
+  expect(await refused({ start: { initiators: [named('999999')] } })).toEqual([
+    'start.initiators.0',
+  ]);
+  for (const body of [
+    { start: { allUsers: true } },
+    { scopes: { fin: [role('first')] } },
+  ])
+    await failure(await patch(body), 400, 'INVALID_INPUT');
+
+  // A role that is gone is saved, and keeps the version from being used.
+  const gone = await data(
+    await patch({ nodes: { fin: { assignee: [role('gone')] } } }),
+  );
+  revision = gone.revision;
+  expect(gone.problems).toContainEqual(
+    expect.objectContaining({ level: 'error', code: 'REFERENCE_NOT_FOUND' }),
+  );
+  await failure(
+    await admin.fetch(url + '/enable', request({ revision })),
+    400,
+    'DEFINITION_INVALID',
+  );
+
+  const replaced = await data(
+    await patch({
+      start: { initiators: [named(applicant.id)] },
+      nodes: {
+        fin: { assignee: [named(second.id)] },
+        pay: { assignee: [role('second')] },
+        copy: { to: [{ type: 'applicant' }] },
+      },
+    }),
+  );
+  revision = replaced.revision;
+  expect(replaced.env).toMatchObject({
+    start: { initiators: [named(applicant.id)] },
+    nodes: { copy: { to: [{ type: 'applicant' }] } },
+    scopePeople: expect.arrayContaining([
+      expect.objectContaining({ id: second.id }),
+    ]),
+  });
+  expect(replaced.problems.filter((p: any) => p.level === 'error')).toEqual([]);
+  await data(await admin.fetch(url + '/enable', request({ revision })));
+  expect(
+    (await data<{ id: string }[]>(await get(admin, base + '/initiators'))).map(
+      ({ id }) => id,
+    ),
+  ).toEqual([applicant.id]);
+  const [listed] = await data(await get(admin, '/approvalFlows?q=override'));
+  expect(listed.initiators).toMatchObject({ users: [{ id: applicant.id }] });
+  expect(listed.initiators).not.toHaveProperty('allUsers');
+
+  // Everyone could start by default; here only the applicant can, and the steps go to the people set here.
+  expect((await start(nobody.session)).status).toBe(403);
+  const document = await data(await start(applicant.session), 201);
+  const pending = async (session: Session) =>
+    data<{ id: string; document: { id: string }; revision?: number }[]>(
+      await get(session, '/approvalFlows/tasks?box=pending'),
+    );
+  expect((await pending(second.session)).map((t) => t.document.id)).toEqual([
+    document.id,
+  ]);
+  expect(
+    (await pending(first.session)).map((t) => t.document.id),
+  ).not.toContain(document.id);
+
+  // The next package changes a default behind the people set here, who stay.
+  const next = await definitions.importPackage(
+    packageWith({
+      ...flow,
+      nodes: [
+        { ...flow.nodes[0], assignee: role('viewer') },
+        ...flow.nodes.slice(1),
+      ],
+    }),
+  );
+  const nextUrl = `${base}/versions/${next.versionNo}`;
+  const imported = await detail(nextUrl);
+  expect(imported.defaultsUpdated).toEqual(['fin']);
+  expect(imported.env.nodes.fin.assignee).toEqual([named(second.id)]);
+  expect(imported).not.toHaveProperty('sameDefinitionAs');
+  expect((await detail()).defaultsUpdated).toEqual([]);
+  // Clearing goes back to the defaults of the new flow.
+  const restored = await data(
+    await admin.fetch(
+      nextUrl + '/env',
+      request(
+        {
+          revision: imported.revision,
+          start: { initiators: null },
+          nodes: { fin: { assignee: [] }, pay: { assignee: null } },
+        },
+        { method: 'PATCH' },
+      ),
+    ),
+  );
+  expect(restored.env.start).toBeUndefined();
+  expect(restored.env.nodes).toEqual({
+    pay: { users: [expect.objectContaining({ id: first.id })] },
+    copy: { to: [{ type: 'applicant' }] },
+  });
+  expect((await detail(nextUrl)).defaultsUpdated).toEqual([]);
 });

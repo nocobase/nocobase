@@ -1,5 +1,9 @@
 import {
+  applyEnv,
+  peopleField,
+  PEOPLE_FIELDS,
   scopeValues,
+  userConditions,
   type ApproveNode,
   type HandleNode,
   type UserScopeCondition,
@@ -22,14 +26,13 @@ import {
 } from '../../shared/definition.js';
 import type { Translate } from '../lib/i18n.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
-import type { ApprovalEnvView, EnvPatch } from '../../shared/definition.js';
+import type {
+  ApprovalEnvView,
+  EnvFieldsPatch,
+  EnvPatch,
+} from '../../shared/definition.js';
 import type { ApprovalUserRef } from '../../shared/definition.js';
-import {
-  nodeName,
-  nodeUsers,
-  startUsers,
-  userConditions,
-} from '../lib/flow-describe.js';
+import { nodeName, nodeUsers, startUsers } from '../lib/flow-describe.js';
 import type { ApprovalClientNodeType } from '../extensions/slots.js';
 import type { PackageText } from '../lib/package-text.js';
 import type { FlowRoleMembers as RoleMembers } from '../components/flow-diagram/flow-diagram.js';
@@ -90,19 +93,23 @@ export function branchNames(
  */
 export function peopleSteps(
   t: Translate,
-  flow: Flow,
+  source: Flow,
   env: ApprovalEnvView | undefined,
   text: PackageText,
   nodeTypes: readonly ApprovalClientNodeType[] = [],
 ): PeopleStep[] {
+  const flow = applyEnv(source, env);
   const branches = branchNames(flow, text);
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
+  const replaced = (key: string) => {
+    const fields = key === 'start' ? env?.start : env?.nodes[key];
+    return PEOPLE_FIELDS.some((field) => fields?.[field]?.length);
+  };
   const scopeStep = (key: string, entries: readonly UserScopeCondition[]) => {
     const named = key === 'start' ? startUsers(env) : nodeUsers(env, key);
     const scope = userConditions(
       entries,
       named.map((p) => p.id),
-      env?.scopes?.[key],
     );
     const roles = scopeValues(scope, 'role');
     const people = scopeValues(scope, 'users').map(
@@ -119,7 +126,7 @@ export function peopleSteps(
       people,
       users: people.length > 0,
       anyOf: true,
-      inline: !entries.every((entry) => entry.type === 'envScope'),
+      inline: !replaced(key),
     };
   };
   const start: PeopleStep = {
@@ -304,11 +311,11 @@ export function replacePatch(
   to: ApprovalUserRef,
 ): EnvPatch {
   let start: EnvPatch['start'];
-  const nodes: Record<string, { users: string[] | null }> = {};
-  const scopes: Record<string, UserScopeCondition[]> = {};
+  const nodes: Record<string, EnvFieldsPatch> = {};
   for (const step of stepsWith(steps, from)) {
-    if (step.scope) {
-      scopes[step.key] = step.scope.map((condition) =>
+    const field = peopleField(step.type);
+    if (step.scope && field) {
+      const conditions = step.scope.map((condition) =>
         condition.type === 'users'
           ? {
               ...condition,
@@ -325,6 +332,8 @@ export function replacePatch(
             }
           : condition,
       );
+      if (step.key === 'start') start = { [field]: conditions };
+      else nodes[step.key] = { [field]: conditions };
       continue;
     }
     const ids: string[] = [];
@@ -336,7 +345,6 @@ export function replacePatch(
     else nodes[step.key] = { users: ids };
   }
   return {
-    ...(Object.keys(scopes).length ? { scopes } : {}),
     ...(start ? { start } : {}),
     ...(Object.keys(nodes).length ? { nodes } : {}),
   };
@@ -348,13 +356,10 @@ export function assignmentFieldNames(
   env: ApprovalEnvView | undefined,
 ): ReadonlySet<string | undefined> {
   return new Set(
-    (flow ? columnNodes(flow) : []).flatMap((node) => {
+    (flow ? columnNodes(applyEnv(flow, env)) : []).flatMap((node) => {
       if (node.type === 'branch') return [];
       const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
       return entries
-        .flatMap((entry) =>
-          entry.type === 'envScope' ? (env?.scopes?.[node.key] ?? []) : [entry],
-        )
         .filter((entry) => entry.type === scopeType)
         .map((entry) => (entry.params as { field?: string })?.field);
     }),

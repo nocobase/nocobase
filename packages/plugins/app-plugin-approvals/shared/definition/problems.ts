@@ -48,6 +48,10 @@ export type ApprovalProblemCode =
   | 'STEP_UNKNOWN'
   | 'LOCALE_KEY_MISSING'
   | 'ROLE_UNKNOWN'
+  /** Someone or something a selection names does not exist in this environment. An import still lands as a candidate. */
+  | 'REFERENCE_NOT_FOUND'
+  /** flow.json names people or departments by id, which other environments do not have. */
+  | 'PEOPLE_NOT_PORTABLE'
   | 'OPTIONAL_ASSIGNEE_FIELD'
   | 'UNRESTRICTED_USER_FIELD'
   | 'RETURN_NO_TARGET'

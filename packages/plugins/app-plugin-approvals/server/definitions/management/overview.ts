@@ -11,14 +11,15 @@ import {
   noticeEvents,
   type ApplicationNoticeTemplates,
 } from '../../../shared/notifications/templates.js';
-import { scopeValues, userConditions } from '../../../shared/user-scope.js';
+import { scopeValues } from '../../../shared/user-scope.js';
+import { startPeople } from '../env.js';
 import {
   MODEL_FILE,
   parseDocumentModel,
   modelFields,
 } from '../../../shared/definition/model.js';
 import type { DatabaseConnection } from '@nocobase/db';
-import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
+import type { ApprovalInfo } from '../../../shared/definition/types.js';
 import { COLLECTIONS } from '../../../shared/names.js';
 import { parse, textOf } from '../version-labels.js';
 import { userRefs } from '../../documents/users.js';
@@ -58,7 +59,6 @@ export async function list(
   const pending = [];
   for (const { overview, version } of candidates) {
     const files = version.files;
-    const env = version.env;
     const approval = parse<ApprovalInfo>(files['approval.json']);
     const category = textOf(files, approval?.category, locale);
     if (query.category !== undefined && category !== query.category) continue;
@@ -68,15 +68,7 @@ export async function list(
       !overview.key.toLowerCase().includes(q)
     )
       continue;
-    const start = parse<Flow>(files['flow.json'])?.start;
-    const entries = userConditions(
-      !start?.allUsers && Array.isArray(start?.initiators)
-        ? start.initiators
-        : [],
-      env.start?.users ?? [],
-      env.scopes?.start,
-      ctx.usesScope,
-    );
+    const { allUsers, conditions: entries } = startPeople(version);
     const roles = scopeValues(entries, 'role');
     const users = scopeValues(entries, 'users');
     const conditionTypes = new Set(
@@ -91,7 +83,7 @@ export async function list(
       approval,
       category,
       description,
-      start,
+      allUsers,
       conditionTypes,
       roles,
       users,
@@ -106,7 +98,7 @@ export async function list(
     approval,
     category,
     description,
-    start,
+    allUsers,
     conditionTypes,
     roles,
     users,
@@ -117,7 +109,7 @@ export async function list(
       category,
       ...(description ? { description } : {}),
       initiators: {
-        ...(start?.allUsers ? { allUsers: true } : {}),
+        ...(allUsers ? { allUsers: true } : {}),
         ...(conditionTypes.size ? { conditionTypes: [...conditionTypes] } : {}),
         roles: [...new Set(roles)],
         users: [...new Set(users)].map(

@@ -4,7 +4,21 @@ import {
   parseDocumentModel,
 } from '../../shared/definition/model.js';
 import type { ApprovalCheckContext } from './check.js';
-import type { UsesScope } from '../../shared/user-scope.js';
+import {
+  defaultPeople,
+  modernEnv,
+} from '../../shared/definition/environment.js';
+import {
+  envOverride,
+  envUsers,
+  isPeopleField,
+  LEGACY_ENV_SCOPE,
+  peopleField,
+  userConditions,
+  type EnvFields,
+  type EnvLists,
+} from '../../shared/user-scope.js';
+import type { ApprovalSelection } from '../engine/assignees.js';
 import { pointerSegment } from './json-source.js';
 import { canonical } from '../../shared/definition/canonical.js';
 import {
@@ -27,7 +41,7 @@ import {
   START_CONFIG_SCHEMA,
 } from '../../shared/definition/node-types.js';
 import type { Flow, FlowNode } from '../../shared/definition/types.js';
-import type { StoredLists, StoredEnv } from '../compiler/model.js';
+import type { StoredEnv } from '../compiler/model.js';
 
 /** `env.json` and `env.<name>.json`: never part of a version's files or content hash. */
 export const ENV_FILE: RegExp = /^env(?:\.[a-z0-9][a-z0-9_-]{0,63})?\.json$/;
@@ -86,19 +100,24 @@ export interface UnknownUser {
   readonly username: string;
 }
 
-/** Turns usernames into user ids; usernames nobody has are left out and reported. */
+/** The lists of user ids among an environment's fields; the people fields hold conditions instead. */
+const userLists = (fields: EnvFields | undefined) =>
+  Object.keys(fields ?? {})
+    .filter((name) => !isPeopleField(name))
+    .map((name) => [name, envUsers(fields, name)] as const);
+
+/** Turns usernames into user ids; usernames nobody has are left out and reported. Conditions stay as written. */
 export async function storeEnv(
   env: StoredEnv | undefined,
   lookup: (
     usernames: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>,
 ): Promise<{ readonly env: StoredEnv; readonly unknown: UnknownUser[] }> {
-  const usernames = new Set<string>([
-    ...Object.values(env?.start ?? {}).flat(),
-    ...Object.values(env?.nodes ?? {}).flatMap((node) =>
-      Object.values(node).flat(),
+  const usernames = new Set<string>(
+    [env?.start, ...Object.values(env?.nodes ?? {})].flatMap((fields) =>
+      userLists(fields).flatMap(([, users]) => users),
     ),
-  ]);
+  );
   const ids =
     usernames.size > 0
       ? await lookup([...usernames])
@@ -111,28 +130,35 @@ export async function storeEnv(
       unknown.push({ node, username });
       return [];
     });
-  const lists = (key: string, fields: StoredLists) =>
-    Object.fromEntries(
-      Object.entries(fields).map(([field, users]) => [
-        field,
-        convert(key, users),
-      ]),
-    );
-  const stored: { start?: StoredLists; nodes?: Record<string, StoredLists> } =
-    {};
-  if (env?.start && Object.keys(env.start).length)
-    stored.start = lists('start', env.start);
-  for (const [key, fields] of Object.entries(env?.nodes ?? {}))
-    if (Object.keys(fields).length)
-      (stored.nodes ??= {})[key] = lists(key, fields);
+  const stored = (key: string, fields: EnvFields): EnvFields => ({
+    ...fields,
+    ...Object.fromEntries(
+      userLists(fields).map(([name, users]) => [name, convert(key, users)]),
+    ),
+  });
+  const nodes = Object.entries(env?.nodes ?? {}).filter(
+    ([, fields]) => Object.keys(fields).length,
+  );
   return {
-    env: { ...stored, ...(env?.scopes ? { scopes: env.scopes } : {}) },
+    env: {
+      ...(env?.start && Object.keys(env.start).length
+        ? { start: stored('start', env.start) }
+        : {}),
+      ...(nodes.length
+        ? {
+            nodes: Object.fromEntries(
+              nodes.map(([key, fields]) => [key, stored(key, fields)]),
+            ),
+          }
+        : {}),
+      ...(env?.scopes ? { scopes: env.scopes } : {}),
+    },
     unknown,
   };
 }
 
 export function listFields(
-  usesScope: UsesScope,
+  envLists: EnvLists,
   owner: string,
 ): readonly import('../../shared/definition/node-types.js').EnvField[] {
   const schema =
@@ -141,7 +167,7 @@ export function listFields(
       : (nodeType(owner)?.configSchema ?? {});
   return [
     ...envFields(schema),
-    ...(usesScope.envLists ?? [])
+    ...envLists
       .filter((list) => list.owner === owner)
       .map(({ name, requiredWhen }) => ({
         name,
@@ -154,74 +180,145 @@ function* walk(nodes: readonly FlowNode[]): Generator<FlowNode> {
   for (const { node } of placedNodes(nodes)) yield node;
 }
 
-/** Only referenced slots participate in inheritance, delivery identity and the designer.
- * A start condition temporarily bypassed by allUsers remains configured.
+/** What a declared list depends on: the settings for the lists extensions add to the start, or the step itself. */
+export const listConfig = (
+  flow: Flow,
+  owner: Flow['start'] | FlowNode,
+  list: string,
+): unknown =>
+  owner && 'type' in owner
+    ? owner
+    : list === 'users'
+      ? flow.start
+      : flow.settings;
+
+export interface ReferencedEnvOptions {
+  /** Keep the `users` of a step that does not read them now, so a later version that does finds them. */
+  readonly keepUsers?: boolean;
+}
+
+/**
+ * The values `flow` can use: lists that apply, and conditions that replace the people of an existing step. They take
+ * part in inheritance and delivery identity. The retired `scopes` keep their stored form here, so the hashes of
+ * versions and deliveries made before stay equal; `versionEnv` reads them as people fields.
  */
 export function referencedEnv(
   flow: Flow,
   env: StoredEnv,
-  usesScope: UsesScope,
+  envLists: EnvLists,
+  options: ReferencedEnvOptions = {},
 ): StoredEnv {
-  const selected: {
-    start?: NonNullable<StoredEnv['start']>;
-    nodes?: Record<string, StoredLists>;
-    scopes?: Record<string, readonly UserScopeCondition[]>;
-  } = {};
-  const keepScope = (key: string) => {
+  const scopes: Record<string, readonly UserScopeCondition[]> = {};
+  const keep = (
+    key: string,
+    type: string,
+    owner: Flow['start'] | FlowNode,
+    fields: EnvFields | undefined,
+  ): EnvFields | undefined => {
     const scope = env.scopes?.[key];
-    if (scope?.length) (selected.scopes ??= {})[key] = scope;
-  };
-  if (flow.start?.initiators?.some((entry) => usesScope(entry.type)))
-    keepScope('start');
-  const keepLists = (
-    owner: string,
-    config: unknown,
-    lists: StoredLists | undefined,
-  ) => {
-    const entries = listFields(usesScope, owner).flatMap(({ name, env }) => {
-      const users = lists?.[name];
-      return users?.length &&
-        envApplies(
-          env,
-          owner === 'start' && name !== 'users' ? flow.settings : config,
-        )
-        ? [[name, users] as const]
-        : [];
-    });
-    return entries.length ? Object.fromEntries(entries) : undefined;
-  };
-  const start = keepLists('start', flow.start, env.start);
-  if (start) selected.start = start;
-  for (const node of walk(flow.nodes)) {
     if (
-      (node.type === 'approve' || node.type === 'handle') &&
-      node.assignee &&
-      [node.assignee].flat().some((entry) => usesScope(entry.type))
+      scope?.length &&
+      defaultPeople(owner).some((entry) => entry.type === LEGACY_ENV_SCOPE)
     )
-      keepScope(node.key);
-    const lists = keepLists(node.type, node, env.nodes?.[node.key]);
-    if (lists) (selected.nodes ??= {})[node.key] = lists;
+      scopes[key] = scope;
+    const kept: Record<string, EnvFields[string]> = {};
+    for (const { name, env: declaration } of listFields(envLists, type)) {
+      const users = envUsers(fields, name);
+      if (
+        users.length &&
+        ((options.keepUsers && name === 'users') ||
+          envApplies(declaration, listConfig(flow, owner, name)))
+      )
+        kept[name] = users;
+    }
+    const field = peopleField(type);
+    const override = envOverride(fields, type);
+    if (field && override) kept[field] = override;
+    return Object.keys(kept).length ? kept : undefined;
+  };
+  const start = keep('start', 'start', flow.start, env.start);
+  const nodes: Record<string, EnvFields> = {};
+  for (const node of walk(flow.nodes)) {
+    const fields = keep(node.key, node.type, node, env.nodes?.[node.key]);
+    if (fields) nodes[node.key] = fields;
   }
-  return selected;
+  return {
+    ...(start ? { start } : {}),
+    ...(Object.keys(nodes).length ? { nodes } : {}),
+    ...(Object.keys(scopes).length ? { scopes } : {}),
+  };
 }
 
-/** A draft may still have an incomplete flow. Never mutate the original assignments. */
-export function versionEnv(
-  version: {
-    files: Readonly<Record<string, string>>;
-    env: StoredEnv;
-  },
-  usesScope: UsesScope,
+export interface VersionContent {
+  readonly files: Readonly<Record<string, string>>;
+  readonly env: StoredEnv;
+}
+
+function versionFlow(version: VersionContent): Flow | undefined {
+  try {
+    return JSON.parse(version.files['flow.json'] ?? '{}') as Flow;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The values a version uses, in the form they are stored: for comparing with stored hashes and deliveries. */
+export function storedVersionEnv(
+  version: VersionContent,
+  envLists: EnvLists,
 ): StoredEnv {
   try {
     return referencedEnv(
-      JSON.parse(version.files['flow.json'] ?? '{}') as Flow,
+      versionFlow(version) ?? { nodes: [] },
       version.env,
-      usesScope,
+      envLists,
     );
+  } catch {
+    // A draft may still have an incomplete flow.
+    return {};
+  }
+}
+
+/** The values a version uses, with the retired `scopes` read as people fields. Never mutates the stored values. */
+export function versionEnv(
+  version: VersionContent,
+  envLists: EnvLists,
+): StoredEnv {
+  try {
+    const flow = versionFlow(version) ?? { nodes: [] };
+    return referencedEnv(flow, modernEnv(version.env, flow), envLists);
   } catch {
     return {};
   }
+}
+
+/** All values of a version, `scopes` read as people fields, including the ones its flow does not use now. */
+export function editableEnv(version: VersionContent): StoredEnv {
+  try {
+    return modernEnv(version.env, versionFlow(version));
+  } catch {
+    return {};
+  }
+}
+
+/** Who can start a version in its environment: everyone, or the people of these conditions. */
+export function startPeople(version: VersionContent): {
+  readonly allUsers: boolean;
+  readonly conditions: readonly UserScopeCondition[];
+} {
+  const flow = versionFlow(version);
+  const env = modernEnv(version.env, flow);
+  const replaced = envOverride(env.start, 'start');
+  const allUsers = !replaced && flow?.start?.allUsers === true;
+  return {
+    allUsers,
+    conditions: allUsers
+      ? []
+      : userConditions(
+          replaced ?? defaultPeople(flow?.start),
+          envUsers(env.start),
+        ),
+  };
 }
 
 /** A required environment value that is empty (env.md section 6). */
@@ -230,50 +327,34 @@ export interface MissingEnv {
   readonly field: string;
 }
 
-/** The required environment values `env` does not provide for `flow`. */
+/** The required environment values `env` does not provide for `flow`. Replaced people need no `users`. */
 export function missingEnv(
   flow: Flow,
-  env: StoredEnv,
-  usesScope: UsesScope,
+  stored: StoredEnv,
+  envLists: EnvLists,
 ): MissingEnv[] {
+  const env = modernEnv(stored, flow);
   const missing: MissingEnv[] = [];
-  const empty = (
-    owner: Readonly<Record<string, unknown>> | undefined,
-    field: string,
-  ): boolean => {
-    const values = owner?.[field];
-    return !Array.isArray(values) || values.length === 0;
-  };
-  if (
-    !flow.start?.allUsers &&
-    flow.start?.initiators?.some((entry) => usesScope(entry.type)) &&
-    !env.scopes?.start?.length
-  )
-    missing.push({ node: 'start', field: 'scope' });
-  for (const field of listFields(usesScope, 'start'))
-    if (
-      (field.name !== 'users' || !flow.start?.allUsers) &&
-      envRequired(
-        field.env,
-        field.name === 'users' ? flow.start : flow.settings,
-      ) &&
-      empty(env.start, field.name)
-    )
-      missing.push({ node: 'start', field: field.name });
-  for (const node of walk(flow.nodes)) {
-    if (
-      (node.type === 'approve' || node.type === 'handle') &&
-      [node.assignee].flat().some((entry) => usesScope(entry.type)) &&
-      !env.scopes?.[node.key]?.length
-    )
-      missing.push({ node: node.key, field: 'scope' });
-    for (const field of listFields(usesScope, node.type))
+  const check = (
+    key: string,
+    type: string,
+    owner: Flow['start'] | FlowNode,
+    fields: EnvFields | undefined,
+  ) => {
+    const covered =
+      Boolean(envOverride(fields, type)) ||
+      (type === 'start' && flow.start?.allUsers === true);
+    for (const { name, env: declaration } of listFields(envLists, type))
       if (
-        envRequired(field.env, node) &&
-        empty(env.nodes?.[node.key], field.name)
+        !(name === 'users' && covered) &&
+        envRequired(declaration, listConfig(flow, owner, name)) &&
+        !envUsers(fields, name).length
       )
-        missing.push({ node: node.key, field: field.name });
-  }
+        missing.push({ node: key, field: name });
+  };
+  check('start', 'start', flow.start, env.start);
+  for (const node of walk(flow.nodes))
+    check(node.key, node.type, node, env.nodes?.[node.key]);
   return missing;
 }
 
@@ -281,12 +362,12 @@ export function missingEnv(
 export function needsPeople(
   files: Readonly<Record<string, string>>,
   env: StoredEnv,
-  usesScope: UsesScope,
+  envLists: EnvLists,
 ): boolean {
   try {
     const flow = JSON.parse(files['flow.json'] ?? '{}') as Flow;
     return (
-      Array.isArray(flow.nodes) && missingEnv(flow, env, usesScope).length > 0
+      Array.isArray(flow.nodes) && missingEnv(flow, env, envLists).length > 0
     );
   } catch {
     // Incomplete candidate definitions receive structural diagnostics in the editor.
@@ -294,74 +375,48 @@ export function needsPeople(
   }
 }
 
-export async function scopeProblems(
+/** The conditions `env` puts in place of the defaults of `flow`, each as a selection with its path in the file. */
+export function* envSelections(
   flow: Flow,
   env: StoredEnv,
-  usesScope: UsesScope,
-  resolve: (
-    conditions: readonly UserScopeCondition[],
-  ) => Promise<readonly string[]>,
-  context?: ApprovalCheckContext,
-  source?: string,
-): Promise<ApprovalProblem[]> {
-  const problems: ApprovalProblem[] = [];
-  const keys = [...walk(flow.nodes)]
-    .filter(
-      (node) =>
-        (node.type === 'approve' || node.type === 'handle') &&
-        [node.assignee].flat().some((entry) => usesScope(entry.type)),
-    )
-    .map((node) => node.key);
-  if (
-    !flow.start?.allUsers &&
-    flow.start?.initiators?.some((entry) => usesScope(entry.type))
-  )
-    keys.push('start');
-  for (const node of keys) {
-    for (const [index, condition] of (env.scopes?.[node] ?? []).entries()) {
-      try {
-        if (context?.userScopes) {
-          if (
-            ['env', 'envScope', 'applicant', 'subjectId'].includes(
-              condition.type,
-            )
-          )
-            throw new UserScopeError(
-              'USER_SCOPE_REFERENCE_NOT_FOUND',
-              'This condition is not available here.',
-              { field: 'type' },
-            );
-          const [needs] = context.userScopes.validate([condition], {
-            subject: true,
-            variables: node !== 'start',
-          });
-          validatePaths(needs, condition, context, parseDocumentModel(source));
-          if (needs.subject || needs.variables?.length) continue;
-        }
-        await resolve([condition]);
-      } catch (error) {
-        if (!(error instanceof UserScopeError)) throw error;
-        if (error.code !== 'USER_SCOPE_SUBJECT_REQUIRED')
-          problems.push({
-            level: 'error',
-            code: 'ENV_SCHEMA',
-            file: 'env.json',
-            path:
-              '/scopes/' +
-              node +
-              '/' +
-              index +
-              (error.field
-                ? '/' + error.field.split('.').map(pointerSegment).join('/')
-                : ''),
-            message: error.message,
-            params: { node, field: 'scope' },
-          });
-      }
-    }
+): Generator<ApprovalSelection> {
+  const start = envOverride(env.start, 'start') ?? [];
+  for (const [index, condition] of start.entries())
+    yield {
+      condition,
+      path: `/start/initiators/${index}`,
+      position: 'initiator',
+      key: 'start',
+      field: 'initiators',
+    };
+  for (const node of walk(flow.nodes)) {
+    const field = peopleField(node.type);
+    const people = envOverride(env.nodes?.[node.key], node.type) ?? [];
+    if (field)
+      for (const [index, condition] of people.entries())
+        yield {
+          condition,
+          path: `/nodes/${pointerSegment(node.key)}/${field}/${index}`,
+          position: field === 'to' ? 'cc' : 'assignee',
+          key: node.key,
+          field,
+        };
   }
-  return problems;
 }
+
+/** Whether `env` replaces the people a selection of flow.json belongs to, so the selection has no effect. */
+export const isReplaced = (
+  { key, field }: ApprovalSelection,
+  env: StoredEnv | undefined,
+): boolean =>
+  field !== undefined &&
+  Boolean(
+    (field === 'initiators' ? env?.start : env?.nodes?.[key])?.[field]?.length,
+  );
+
+/** Whether a problem only says that something named here does not exist in this environment: it never stops an import. */
+export const isMissingReference = (problem: ApprovalProblem): boolean =>
+  problem.code === 'REFERENCE_NOT_FOUND';
 
 /** Replace file-only check 23 with the people still missing on the target version. */
 export function withStoredPeople(
@@ -375,13 +430,11 @@ export function withStoredPeople(
       code: 'ENV_MISSING',
       file: 'env.json',
       message:
-        field === 'scope'
-          ? `No user scope is configured for "${node}".`
-          : field !== 'users'
-            ? `${node === 'start' ? 'start' : 'nodes.' + node}.${field} is empty`
-            : node === 'start'
-              ? `Nobody is set as start.${field}: start.initiators names specific people.`
-              : `Nobody is set as nodes.${node}.${field}: the node is assigned to specific people.`,
+        field !== 'users'
+          ? `${node === 'start' ? 'start' : 'nodes.' + node}.${field} is empty`
+          : node === 'start'
+            ? `Nobody is set as start.${field}: start.initiators names specific people.`
+            : `Nobody is set as nodes.${node}.${field}: the node is assigned to specific people.`,
       params: { node, field },
     })),
   ];

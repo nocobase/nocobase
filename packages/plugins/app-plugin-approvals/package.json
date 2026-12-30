@@ -88,6 +88,7 @@
         "approvalFlowsListFields": "server/routes/management/list-fields.ts",
         "approvalFlowsGetFlow": "server/routes/management/get-flow.ts",
         "approvalFlowsDeleteFlow": "server/routes/management/delete-flow.ts",
+        "approvalFlowsCopyVersion": "server/routes/management/copy-version.ts",
         "approvalFlowsEditVersionEnv": "server/routes/management/edit-version-env.ts",
         "approvalFlowsListDeliveries": "server/routes/management/list-deliveries.ts",
         "approvalFlowsListVersions": "server/routes/management/list-versions.ts",

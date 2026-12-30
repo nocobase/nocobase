@@ -54,6 +54,8 @@ export interface ManagementApi {
     body: EnvPatch & { revision: number },
     no: number,
   ): Promise<ApprovalVersionEditor>;
+  /** Copies a version with its people as a candidate. */
+  copyVersion(key: string, no: number): Promise<ApprovalVersionView>;
   deleteVersion(key: string, no: number): Promise<unknown>;
   settings(key: string): Promise<ApprovalSettingsView>;
   patchSettings(
@@ -122,6 +124,13 @@ export function managementApi(client: ApiClient): ManagementApi {
           path: flowPath(key, `/versions/${no}/env`),
           method: 'PATCH',
           json: body,
+        }),
+      ),
+    copyVersion: (key, no) =>
+      data(
+        client.request<{ data: ApprovalVersionView }>({
+          path: flowPath(key, `/versions/${no}/copy`),
+          method: 'POST',
         }),
       ),
     deleteVersion: (key, no) =>

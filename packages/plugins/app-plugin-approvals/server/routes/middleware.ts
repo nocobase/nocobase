@@ -40,6 +40,7 @@ export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
     approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
     approvalFlowsListRoles: 'approvalFlows.flows/view',
     approvalFlowsListVersions: 'approvalFlows.flows/view',
+    approvalFlowsCopyVersion: 'approvalFlows.flows/view',
     approvalFlowsEnableVersion: 'approvalFlows.flows/publish',
     approvalFlowsPatchSettings: 'approvalFlows.flows/publish',
     approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
@@ -59,6 +60,11 @@ export const OPERATION_ALTERNATIVES: Readonly<
   approvalFlowsListPeople: [
     'approvalFlows.flows/configure',
     'approvalFlows.documents/manage',
+  ],
+  // Definitions can be read-only here, so configuring people is enough to copy a version for new ones.
+  approvalFlowsCopyVersion: [
+    'approvalFlows.flows/configure',
+    'approvalFlows.flows/manage',
   ],
 };
 
@@ -85,6 +91,7 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
     columns: ['no', 'source', 'state', 'current', 'createdAt'],
   },
   approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsCopyVersion: { command: 'approvals versions copy' },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',
     bodyFile: 'file',
@@ -125,15 +132,16 @@ export function communityRouteMetadata(operationId: string): {
   'x-cli': CliRouteOptions;
 } {
   const requiresAny = OPERATION_ALTERNATIVES[operationId];
+  const action = OPERATION_ACTIONS[operationId];
   if (requiresAny)
     return {
       security: credentialRouteSecurity,
       'x-cli': {
         ...(COMMANDS[operationId] ?? { hidden: true }),
+        ...(action ? { action } : {}),
         requiresAny,
       },
     };
-  const action = OPERATION_ACTIONS[operationId];
   if (!action)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],

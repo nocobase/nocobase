@@ -1,9 +1,16 @@
-import { scopeValues } from '../../../shared/user-scope.js';
+import {
+  envUsers,
+  isPeopleField,
+  PEOPLE_FIELDS,
+  scopeValues,
+  type EnvFields,
+} from '../../../shared/user-scope.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { StoredEnv } from '../../compiler/model.js';
 import { userRefs, type ApprovalUserRef } from '../../documents/users.js';
 import type {
+  ApprovalEnvFieldsView,
   ApprovalEnvView,
   ApprovalVersionView,
 } from '../../../shared/management-views.js';
@@ -19,44 +26,49 @@ import {
   notFound,
 } from './shared.js';
 
+const owners = (env: StoredEnv) => [
+  ...(env.start ? [env.start] : []),
+  ...Object.values(env.nodes ?? {}),
+];
+
+/** The people named by the conditions of an environment. */
+const conditionIds = (env: StoredEnv): string[] => [
+  ...new Set(
+    owners(env).flatMap((fields) =>
+      PEOPLE_FIELDS.flatMap((field) =>
+        scopeValues(fields[field] ?? [], 'users'),
+      ),
+    ),
+  ),
+];
+
 export function envIds(env: StoredEnv): string[] {
   return [
-    ...Object.values(env.scopes ?? {}).flatMap((scope) =>
-      scopeValues(scope, 'users'),
+    ...conditionIds(env),
+    ...owners(env).flatMap((fields) =>
+      Object.keys(fields)
+        .filter((name) => !isPeopleField(name))
+        .flatMap((name) => envUsers(fields, name)),
     ),
-    ...Object.values(env.start ?? {}).flat(),
-    ...Object.values(env.nodes ?? {}).flatMap((node) =>
-      Object.values(node).flat(),
-    ),
-  ].filter((id): id is string => typeof id === 'string');
+  ];
 }
 
 export function envView(
   env: StoredEnv,
   refs: ReadonlyMap<string, ApprovalUserRef>,
 ): ApprovalEnvView {
-  const people = (ids: readonly string[] | undefined) =>
-    (ids ?? []).map((id) => refs.get(id) ?? { id, nickname: id });
-  const fields = (owner: Readonly<Record<string, unknown>>) =>
+  const people = (ids: readonly string[]) =>
+    ids.map((id) => refs.get(id) ?? { id, nickname: id });
+  const fields = (owner: EnvFields): ApprovalEnvFieldsView =>
     Object.fromEntries(
-      Object.entries(owner).map(([field, ids]) => [
-        field,
-        people(ids as readonly string[]),
+      Object.keys(owner).map((name) => [
+        name,
+        isPeopleField(name) ? owner[name] : people(envUsers(owner, name)),
       ]),
     );
+  const named = conditionIds(env);
   return {
-    ...(env.scopes
-      ? {
-          scopes: env.scopes,
-          scopePeople: people([
-            ...new Set(
-              Object.values(env.scopes).flatMap((scope) =>
-                scopeValues(scope, 'users'),
-              ),
-            ),
-          ]),
-        }
-      : {}),
+    ...(named.length ? { scopePeople: people(named) } : {}),
     ...(env.start ? { start: fields(env.start) } : {}),
     nodes: Object.fromEntries(
       Object.entries(env.nodes ?? {}).map(([key, node]) => [key, fields(node)]),
@@ -202,6 +214,35 @@ export async function versionDetails(
   return { refs, metaById };
 }
 
+/** For each copy that still has the definition it was copied with, the number of the version it was copied from. */
+async function copiedFrom(
+  db: DatabaseConnection,
+  rows: readonly StoredVersion[],
+): Promise<Map<string, number>> {
+  const copies = rows.filter((row) => row.source === 'copy' && row.parentId);
+  const known = new Map(rows.map((row) => [String(row.id), row]));
+  const parents = new Map<string, Pick<StoredVersion, 'no' | 'hash'>>(known);
+  const absent = [...new Set(copies.map((row) => String(row.parentId)))].filter(
+    (id) => !known.has(id),
+  );
+  if (absent.length)
+    for (const row of await db
+      .repository<StoredVersion>(COLLECTIONS.versions)
+      .findMany({
+        filter: (f) => f.number('id').in(absent),
+        select: (s) => s.fields('id', 'no', 'hash'),
+      }))
+      parents.set(String(row.id), row);
+  return new Map(
+    copies.flatMap((row) => {
+      const parent = parents.get(String(row.parentId));
+      return parent?.hash === row.hash
+        ? [[String(row.id), parent.no] as const]
+        : [];
+    }),
+  );
+}
+
 export async function versionViews(
   ctx: ManagementContext,
   db: DatabaseConnection,
@@ -211,7 +252,9 @@ export async function versionViews(
   details?: Awaited<ReturnType<typeof versionDetails>>,
 ): Promise<ApprovalVersionView[]> {
   const { refs, metaById } = details ?? (await versionDetails(ctx, db, rows));
+  const origins = await copiedFrom(db, rows);
   return rows.map((row) => {
+    const sameDefinitionAs = origins.get(String(row.id));
     const meta = metaById?.get(String(row.id));
     return {
       id: String(row.id),
@@ -234,6 +277,7 @@ export async function versionViews(
       createdAt: iso(row.createdAt) ?? '',
       referenced: counts.has(String(row.id)),
       inFlight: counts.get(String(row.id)) ?? 0,
+      ...(sameDefinitionAs === undefined ? {} : { sameDefinitionAs }),
     };
   });
 }

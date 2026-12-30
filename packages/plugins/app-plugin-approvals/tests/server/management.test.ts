@@ -294,7 +294,7 @@ test('re-enabling a used flow skips built-in validation but checks for missing p
   }
 });
 
-test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({
+test('version.activate version.freeze settings: activate, rollback, enable switch and permission checks', async ({
   app,
   testApp,
 }) => {
@@ -358,10 +358,6 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     enabled: false,
   });
 
-  expect(
-    (await configurer.session.fetch(url + '/versions/1/copy', request({})))
-      .status,
-  ).toBe(404);
   const importedV2 = await definitions.importPackage(
     buildPackage('trip', 'Trip v2', {
       'flow.json': json({

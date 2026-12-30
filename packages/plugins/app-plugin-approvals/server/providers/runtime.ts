@@ -175,10 +175,6 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         compiler: new FlowCompiler(),
         lock: this.lock(),
         checkContext: () => loadCheckContext(this.app),
-        resolveScope: (conditions, connection) =>
-          container
-            .resolve(userScopeServiceToken)
-            .resolve(conditions, { connection }),
         envFile: config.env.file,
         extensions,
         ...(extensions?.uiCode?.problems

@@ -1,13 +1,14 @@
 // M1.1 definitions against a real database: importing an approval package creates a version and activates it without
 // changing its collection; versionFor gives the current version's model; a document's locked version keeps its own
 // model.
+import { UserScopeError } from '@nocobase/app-plugin-users/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApprovalExtensionRegistry, envDifferences } from '../../server/spi.js';
 import { FlowCompiler } from '../../server/compiler/index.js';
 import type { ApprovalCheckContext } from '../../server/definitions/check.js';
-import { envHash } from '../../server/definitions/env.js';
+import { envHash, versionEnv } from '../../server/definitions/env.js';
 import { ApprovalDefinitionsService } from '../../server/definitions/service.js';
 import { ApprovalFlowsError } from '../../server/errors.js';
 import { COLLECTIONS } from '../../shared/names.js';
@@ -159,7 +160,6 @@ describe('definitions', () => {
           },
         },
       }),
-      {},
     );
     expect(envDifferences(version.env, changed)).toEqual([
       { node: 'fin', field: 'firstList', before: ['u-liu'], after: ['u-lin'] },
@@ -773,9 +773,10 @@ describe('definitions', () => {
         .filter((p) => p.code === 'ENV_UNUSED')
         .map((p) => p.path),
     ).toEqual(['/nodes/cc/users']);
-    expect(
-      (await service.version(cleared.versionId!))?.env.nodes?.cc,
-    ).toBeUndefined();
+    // The kept person takes no part in the version, and gives way to the file once the step reads people again.
+    const kept = (await service.version(cleared.versionId!))!;
+    expect(kept.env.nodes?.cc).toEqual({ users: ['u-lin'] });
+    expect(versionEnv(kept, []).nodes?.cc).toBeUndefined();
     expect(
       (await service.model(original.versionId!)).places.get('cc')?.node,
     ).toMatchObject({ users: ['u-lin'] });
@@ -854,6 +855,182 @@ describe('definitions', () => {
     expect(
       (await service.version(third.versionId!))?.env.nodes?.['mgr'],
     ).toEqual({ users: ['u-li'] });
+  });
+
+  const appRole = (...roles: string[]) => ({
+    type: 'role',
+    params: { scope: 'app', roles },
+  });
+  const storeEnv = (id: string, env: Record<string, unknown>) =>
+    harness.testDatabase.connection
+      .repository(COLLECTIONS.versions)
+      .updateMany({
+        filter: { id },
+        values: { env, envHash: envHash(env) },
+      });
+
+  it('carries the people set here to the next version while their step exists', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage(), startup);
+    await service.activate('purchase', first.versionId!);
+    const base = (await service.version(first.versionId!))!.env;
+    await storeEnv(first.versionId!, {
+      start: { ...base.start, initiators: [appRole('member')] },
+      nodes: {
+        ...base.nodes,
+        mgr: { assignee: [appRole('gm')] },
+        it: { assignee: [appRole('member')] },
+      },
+    });
+    const next = await service.importPackage(
+      approvalPackage({
+        'flow.json': changedFlow((f) => {
+          f.nodes[0].assignee = appRole('it');
+          f.nodes[1].branches.splice(1, 1);
+          f.start = { allUsers: true };
+        }),
+        'permissions.json': {
+          fields: {
+            title: {
+              start: 'req',
+              resubmit: 'edit',
+              mgr: 'read',
+              ceo: 'read',
+              fin: 'read',
+              office: 'read',
+              cc: 'read',
+            },
+          },
+        },
+        'env.json': {
+          ...exampleEnv(),
+          nodes: { mgr: { assignee: [appRole('purchaser')] } },
+        },
+      }),
+      startup,
+    );
+    expect(next.problems.filter((p) => p.level === 'error')).toEqual([]);
+    const env = (await service.version(next.versionId!))!.env;
+    expect(env.start).toEqual({
+      ...base.start,
+      initiators: [appRole('member')],
+    });
+    expect(env.nodes).toEqual({
+      ...base.nodes,
+      mgr: { assignee: [appRole('gm')] },
+    });
+    const model = await service.model(next.versionId!);
+    expect(model.start).toMatchObject({ initiators: [appRole('member')] });
+    expect(model.start.allUsers).toBeUndefined();
+  });
+
+  it('reads the scopes of older versions without making new ones after the upgrade', async () => {
+    const service = definitions();
+    const files = {
+      'flow.json': changedFlow((f) => {
+        f.nodes[0].assignee = [appRole('gm'), { type: 'envScope' }];
+      }),
+    };
+    const first = await service.importPackage(approvalPackage(files), startup);
+    const base = (await service.version(first.versionId!))!.env;
+    const legacy = { ...base, scopes: { mgr: [appRole('member')] } };
+    await storeEnv(first.versionId!, legacy);
+    await service.activate('purchase', first.versionId!);
+    const people = [appRole('gm'), appRole('member')];
+    expect(
+      (await service.model(first.versionId!)).places.get('mgr')?.node,
+    ).toMatchObject({ assignee: people });
+    // The same package again, at startup or by hand, is what is running.
+    for (const options of [startup, {}])
+      expect(
+        await service.importPackage(approvalPackage(files), options),
+      ).toMatchObject({ status: 'skipped' });
+    // A candidate from before the upgrade is found again, in whichever form its people are stored.
+    const changed = approvalPackage({ ...files, 'note.md': 'Next' });
+    const candidate = await service.importPackage(changed, {});
+    expect(candidate).toMatchObject({ status: 'created', versionNo: 2 });
+    expect(candidate.changes?.reverted ?? []).toEqual([]);
+    expect((await service.version(candidate.versionId!))!.env).toEqual({
+      ...base,
+      nodes: { ...base.nodes, mgr: { assignee: people } },
+    });
+    await storeEnv(candidate.versionId!, legacy);
+    expect(await service.importPackage(changed, {})).toMatchObject({
+      skipReason: 'matchingCandidate',
+      versionNo: 2,
+    });
+    expect((await service.version(first.versionId!))!.env).toEqual(legacy);
+  });
+
+  it('imports a package that names something missing here, and runs it once its people are replaced', async () => {
+    const missing = new Set(['d-1']);
+    const service = definitions({
+      context: {
+        ...checkContext,
+        userScopes: {
+          has: (key) => key !== 'env' && key !== 'applicant',
+          list: () =>
+            ['role', 'users', 'department.members'].map((key) => ({
+              key,
+              title: key,
+            })) as never,
+          validate: (conditions) => conditions.map(() => ({ subject: false })),
+          resolve: async (conditions) => {
+            const index = conditions.findIndex(({ params }) =>
+              (
+                params as { departmentIds?: string[] } | undefined
+              )?.departmentIds?.some((id) => missing.has(id)),
+            );
+            if (index >= 0)
+              throw new UserScopeError(
+                'USER_SCOPE_REFERENCE_NOT_FOUND',
+                'The department does not exist.',
+                { index, field: 'params.departmentIds.0' },
+              );
+            return [];
+          },
+        },
+      },
+    });
+    const department = {
+      type: 'department.members',
+      params: { departmentIds: ['d-1'] },
+    };
+    const result = await service.importPackage(
+      approvalPackage({
+        'flow.json': changedFlow((f) => {
+          f.nodes[0].assignee = department;
+        }),
+      }),
+      { activate: true },
+    );
+    expect(result).toMatchObject({
+      status: 'created',
+      state: 'pendingActivation',
+      activated: false,
+    });
+    expect(result.problems.filter((p) => p.level === 'error')).toEqual([
+      expect.objectContaining({
+        code: 'REFERENCE_NOT_FOUND',
+        file: 'flow.json',
+        path: '/nodes/0/assignee/params/departmentIds/0',
+      }),
+    ]);
+    await expect(
+      service.activate('purchase', result.versionId!),
+    ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+    const { env } = (await service.version(result.versionId!))!;
+    const withManager = (assignee: unknown[]) => ({
+      ...env,
+      nodes: { ...env.nodes, mgr: { assignee } },
+    });
+    await storeEnv(result.versionId!, withManager([department]));
+    await expect(
+      service.activate('purchase', result.versionId!),
+    ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+    await storeEnv(result.versionId!, withManager([appRole('gm')]));
+    await service.activate('purchase', result.versionId!);
+    expect((await service.versionFor('purchase'))?.versionNo).toBe(1);
   });
 });
 

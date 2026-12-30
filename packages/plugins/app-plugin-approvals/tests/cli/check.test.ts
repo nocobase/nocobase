@@ -182,7 +182,7 @@ describe('approvals check', () => {
       'steps/start.tsx': 'export default function Start() { return null; }\n',
       'flow.json': communityFlow((f) => {
         f.settings.dedupe = true;
-        f.start.initiators = [{ type: 'envScope' }];
+        f.start.initiators = [{ type: 'manager' }];
         f.nodes[0].assignee = { type: 'manager' };
         f.nodes[2].mode = 'vote';
         f.nodes[2].actions.transfer = false;

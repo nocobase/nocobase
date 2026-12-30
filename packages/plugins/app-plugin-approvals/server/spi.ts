@@ -604,7 +604,12 @@ export { localizedNodeName } from './engine/engine.js';
 
 export { approvalKeyError } from './definitions/check.js';
 export { normalizeEnv, envDifferences } from './definitions/version-files.js';
-export { definitionHash, versionEnv } from './definitions/env.js';
+export {
+  definitionHash,
+  editableEnv,
+  versionEnv,
+  type VersionContent,
+} from './definitions/env.js';
 export { appliedDelivery, revertedPaths } from './definitions/deliveries.js';
 export {
   lockFlow,

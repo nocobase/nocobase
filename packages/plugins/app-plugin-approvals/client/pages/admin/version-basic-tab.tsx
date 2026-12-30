@@ -20,6 +20,7 @@ import {
 } from '../../designer/index.js';
 import type { ApprovalDisplayField } from '../../designer/approval-display.js';
 import {
+  applyEnv,
   readDocumentModel,
   type ApprovalInfo,
   type FieldPermissions,
@@ -54,7 +55,7 @@ function Initiators({
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
   const flowDescribers = useFlowDescribers();
-  const start = flow?.start;
+  const start = flow && applyEnv(flow, version.env).start;
   const all = start?.allUsers === true;
   const count = useQuery({
     queryKey: [

@@ -3,7 +3,7 @@
  * its settings, its field permissions and its events shown as the designer shows them, and nothing that changes them.
  */
 import { Info } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Checkbox } from '#components/ui/checkbox';
@@ -25,7 +25,7 @@ import type {
   HookManifestItem,
   ReturnTarget,
 } from '../../shared/definition.js';
-import { allowsDraft } from '../../shared/definition.js';
+import { allowsDraft, applyEnv } from '../../shared/definition.js';
 import type { ApprovalEnvView } from '../../shared/management-views.js';
 import { containerBranches, findNode, placedNodes } from './flow-model.js';
 import { HookEvents } from './hook-events.js';
@@ -529,7 +529,7 @@ function FieldsTab({
 }
 
 export function ReadOnlyNodePanel({
-  flow,
+  flow: definition,
   nodeKey,
   env,
   permissions,
@@ -543,6 +543,7 @@ export function ReadOnlyNodePanel({
 }: ReadOnlyNodePanelProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
+  const flow = useMemo(() => applyEnv(definition, env), [definition, env]);
   const node: FlowNode | undefined =
     nodeKey === 'start' || nodeKey === 'end'
       ? undefined
