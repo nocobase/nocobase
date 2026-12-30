@@ -24,7 +24,8 @@ type ScopeService = NonNullable<ApprovalCheckContext['userScopes']>;
 
 /**
  * Checks conditions with the users plugin: their parameters, and with `resolve` whether what they name exists here.
- * A missing person, role or department is `REFERENCE_NOT_FOUND`, which stops running a version but not importing it.
+ * A missing reference, such as a department, is `REFERENCE_NOT_FOUND`, which stops running a version but not importing it.
+ * The users plugin does not look up the ids of a `users` condition; `PEOPLE_NOT_PORTABLE` warns about those.
  */
 async function checkConditions(
   entries: Iterable<ApprovalSelection>,
