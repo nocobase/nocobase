@@ -235,6 +235,8 @@ A step that takes people by name declares `envUsers: { requiredWhen: { 'config.t
 
 Words shown to people belong to their reader. Instead of a `comment`, a result can carry `cause`, facts of your own such as `{ why: 'expired', orderId }`, stored in `run.ext.cause` and never sent to a page as they are. Return what the viewer may know of it from `view`, and word it for one recipient of the notice in `describe(run, { userId, locale })`, or answer `undefined` when they may not know. A `comment` beside a `cause` reaches hooks only.
 
+A result that rejects, returns or cancels the document can also carry `actorId`, the id of the user whose decision it was. The notice of the document's end then has that person as `{{actor.nickname}}`. Take it from a record on the server, not from user input. Without it the notice names nobody, even when somebody's action led to the result. It changes neither the activity nor the actor hooks see.
+
 Return `{ kind: 'cancel', comment }` to end the document as `withdrawn`. This calls `leave` with `completed` and uses termination notification settings. In a package test, supply a waiting step's result with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Tests simulate the step without running live callbacks.
 
 Implement `hasProcessed(db, nodeRun)` to count work performed outside the approval as a first action. Use `await kernel.hasProcessed(db, documentId)` with the supplied connection to check another document across all rounds. Approval (even automatic), processing actions, registered processing events and plugin predicates count. Drafting and submitting alone do not. Withdrawal checks the current round under its own rule. Avoid circular lookups.
