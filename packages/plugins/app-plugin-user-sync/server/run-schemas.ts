@@ -239,6 +239,9 @@ export const RunReviewSchema: z.ZodType<RunReview> = z.object({
           .string()
           .nullable()
           .describe('The other source that syncs it.'),
+        wasSynced: z
+          .boolean()
+          .describe('This source synced it and does not have it any more.'),
       }),
       canRename: z.boolean(),
       stays: z

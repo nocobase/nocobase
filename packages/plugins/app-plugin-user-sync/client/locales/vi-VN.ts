@@ -17,7 +17,6 @@ const viVN: UserSyncClientLocale = {
     add: 'Thêm nguồn',
     start: 'Bắt đầu đồng bộ',
     writingElsewhere: 'Đang ghi "{{name}}". Bạn có thể bắt đầu khi hoàn tất.',
-    usersOff: 'Bật "Đồng bộ người dùng" trong cài đặt để bắt đầu.',
     list: 'Nguồn đồng bộ',
     total: 'Tổng: {{count}}',
     columns: {
@@ -177,6 +176,8 @@ const viVN: UserSyncClientLocale = {
     usersNone: 'Kiểm tra người dùng (không có)',
     preview: 'Xem trước thay đổi',
     done: 'Xong',
+    departments: 'Kiểm tra phòng ban',
+    departmentsNone: 'Kiểm tra phòng ban (không có)',
   },
   sync: {
     title: 'Lần đồng bộ này',
@@ -194,7 +195,7 @@ const viVN: UserSyncClientLocale = {
     openSettings: 'Mở cài đặt nguồn',
     backToList: 'Quay lại Đồng bộ người dùng',
     partialRead:
-      'Một số mục không đọc được, nên lần này không kiểm tra người dùng bị thiếu',
+      'Một số mục không đọc được, nên lần này không kiểm tra các mục bị thiếu',
     partialItems: 'Chưa đọc: {{items}}',
     partialItemsMore: 'Chưa đọc: {{items}} và mục khác',
     next: 'Tiếp',
@@ -221,7 +222,7 @@ const viVN: UserSyncClientLocale = {
     nothingChanged: 'Không có gì thay đổi. Hãy bắt đầu đồng bộ lại.',
     interruptedTitle: 'Việc ghi từ "{{name}}" bị gián đoạn',
     interruptedDescription:
-      'Số người dùng đã ghi: {{value}}. Dữ liệu này được giữ lại và không bị tạo trùng. Nếu cần, hãy bắt đầu đồng bộ lại từ danh sách nguồn.',
+      'Số mục đã ghi: {{value}}. Dữ liệu này được giữ lại và không bị tạo trùng. Nếu cần, hãy bắt đầu đồng bộ lại từ danh sách nguồn.',
     toastFinished: 'Đã đồng bộ xong "{{name}}"',
     toastErrors: 'Đã đồng bộ xong "{{name}}", có lỗi',
     viewDetails: 'Xem chi tiết',
@@ -265,6 +266,33 @@ const viVN: UserSyncClientLocale = {
     ignoreAll: 'Luôn bỏ qua tất cả',
     ignoredAll: 'Số người dùng được đặt luôn bỏ qua: {{value}}',
   },
+  departments: {
+    description:
+      'Phòng ban có tên đã được dùng: {{value}}. Hãy chọn cách xử lý cho từng phòng ban; mặc định là bỏ qua lần này. Các phòng ban bên dưới phòng ban bị bỏ qua không được đồng bộ, nhưng người dùng vẫn được đồng bộ.',
+    bulkHint: '"Đổi tên hàng loạt" bỏ qua các phòng ban do nguồn khác đồng bộ.',
+    source: 'Phòng ban trong nguồn',
+    existing: 'Phòng ban hiện có trùng tên',
+    hint: 'Phòng ban màu xám không bị trùng. Chúng chỉ cho biết vị trí của các phòng ban khác.',
+    syncedBy: 'Do "{{name}}" đồng bộ',
+    syncedBefore: 'Trước đây do nguồn này đồng bộ',
+    renameInBulk: 'Đổi tên hàng loạt',
+    renamedInBulk: 'Số phòng ban hiện có được đặt tên mới: {{value}}',
+    ignoredAll: 'Số phòng ban được đặt luôn bỏ qua: {{value}}',
+    fate: {
+      synced: 'Đồng bộ',
+      once: 'Không đồng bộ lần này',
+      always: 'Không bao giờ đồng bộ',
+    },
+    newName: 'Tên mới của phòng ban hiện có "{{name}}"',
+    newNamePlaceholder: 'Tên mới của phòng ban hiện có',
+    problem: {
+      empty: 'Hãy nhập tên mới.',
+      slash: 'Tên không được chứa "/".',
+      long: 'Dùng tối đa 100 ký tự.',
+      same: 'Hãy dùng tên khác với phòng ban trong nguồn.',
+      taken: 'Cùng vị trí đã có phòng ban mang tên này.',
+    },
+  },
   action: {
     of: 'Cách xử lý cho "{{name}}"',
     link: 'Liên kết với tài khoản hiện có',
@@ -288,6 +316,19 @@ const viVN: UserSyncClientLocale = {
     ignoreOnceNote: 'Lần này không ghi. Lần đồng bộ sau sẽ hỏi lại.',
     ignoreAlways: 'Luôn bỏ qua',
     ignoreAlwaysNote: 'Các lần đồng bộ sau bỏ qua mà không hỏi',
+    rename: 'Đổi tên phòng ban hiện có',
+    renameNote:
+      'Phòng ban trong nguồn được đồng bộ. Phòng ban hiện có nhận tên mới và giữ nguyên thành viên và quyền.',
+    renameBlocked:
+      'Do "{{name}}" đồng bộ nên không thể đổi tên. Để giữ cả hai, hãy đặt phòng ban cấp trên cho một trong hai nguồn.',
+    departmentOnce:
+      'Phòng ban này và các phòng ban bên dưới không được đồng bộ lần này. Lần đồng bộ sau sẽ hỏi lại.',
+    departmentAlways:
+      'Phòng ban này và các phòng ban bên dưới không được đồng bộ, cả sau này',
+    stayOnce:
+      'Tạm giữ nguyên tên và vị trí. Phòng ban mới bên dưới không được đồng bộ. Lần đồng bộ sau sẽ hỏi lại.',
+    stayAlways:
+      'Luôn giữ nguyên tên và vị trí. Phòng ban mới bên dưới không được đồng bộ.',
   },
   preview: {
     willWrite: 'Số mục sẽ ghi: {{value}} ({{summary}}).',
@@ -311,6 +352,9 @@ const viVN: UserSyncClientLocale = {
     remindersHint:
       'Lần đồng bộ này không thay đổi các mục này. Hãy kiểm tra xem có cần vô hiệu hóa, kích hoạt hoặc xóa không.',
     more: 'Các mục khác trong "Xem chi tiết": {{value}}',
+    departmentsNotWritten: 'Phòng ban chưa được ghi',
+    departmentsNotWrittenHint:
+      'Số tài khoản được ghi mà không có phòng ban: {{value}}. Hãy xử lý theo ghi chú rồi đồng bộ lại.',
   },
   records: {
     columns: {
@@ -345,6 +389,24 @@ const viVN: UserSyncClientLocale = {
     gone: 'Lần đồng bộ này không còn tồn tại.',
     failed: 'Không thể tải lần đồng bộ.',
   },
+  tree: {
+    name: 'Phòng ban sau khi đồng bộ',
+    change: 'Thay đổi',
+    hint: 'Hiển thị theo cấu trúc sau khi đồng bộ. Phòng ban màu xám không thay đổi.',
+    hintRecord: 'Hiển thị theo cấu trúc. Phòng ban màu xám không thay đổi.',
+    showAll: 'Hiện phòng ban không thay đổi ({{value}})',
+    showChanged: 'Chỉ hiện phòng ban có thay đổi',
+    more: 'Hiện thêm {{value}}',
+    renamed: 'Đổi tên',
+    moved: 'Di chuyển',
+    was: 'Tên cũ: {{name}}',
+    wasUnder: 'Vị trí cũ: {{name}}',
+    top: 'cấp cao nhất',
+    renames:
+      'Phòng ban hiện có "{{name}}" (số thành viên: {{value}}), đổi tên do trùng tên',
+    renamedBefore: 'Tên cũ: {{name}} (đổi tên do trùng tên)',
+    container: 'Mọi phòng ban của nguồn này nằm dưới phòng ban này',
+  },
   item: {
     name: 'Tên',
     outcome: 'Kết quả',
@@ -356,6 +418,8 @@ const viVN: UserSyncClientLocale = {
     empty: 'Không thay đổi',
     noMatch: 'Không có mục phù hợp',
     noMatchHint: 'Hãy thử từ khóa hoặc bộ lọc khác.',
+    department: 'Phòng ban',
+    departments: 'Phòng ban',
   },
   outcome: {
     all: 'Tất cả kết quả',
@@ -375,6 +439,11 @@ const viVN: UserSyncClientLocale = {
     email: 'Email: {{from}} → {{to}}',
     none: 'trống',
     placeholder: 'tạm',
+    primaryDepartment: 'Phòng ban chính: {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Phòng ban chính: {{to}}',
+    primaryDepartmentEnded: 'Phòng ban chính: {{from}} → không có',
+    departmentAdded: 'Phòng ban kiêm nhiệm: {{to}}',
+    departmentEnded: 'Không còn thuộc: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -409,6 +478,29 @@ const viVN: UserSyncClientLocale = {
     EMAIL_TAKEN: 'Email đã được dùng. Dùng email tạm.',
     EMAIL_SHARED: 'Cùng email với "{{names}}" trong nguồn. Dùng email tạm.',
     EMAIL_KEPT: 'Email mới đang được tài khoản khác dùng. Giữ email hiện tại.',
+    DEPARTMENT_NAME_INVALID:
+      'Tên phòng ban quá dài hoặc bị trùng. Hãy đổi trong nguồn.',
+    REPORTING_CYCLE:
+      'Quan hệ báo cáo tạo thành vòng lặp nên không ghi phòng ban nào: {{people}}',
+    DEPARTMENT_RENAMED:
+      'Phòng ban hiện có trùng tên được đổi thành "{{newName}}"',
+    DEPARTMENT_MOVED_BACK:
+      'Đã bị di chuyển trong hệ thống này. Khôi phục về vị trí do nguồn quy định.',
+    DEPARTMENT_STAY: 'Giữ nguyên tên và vị trí',
+    DEPARTMENT_SKIPPED:
+      'Phòng ban "{{departments}}" không được đồng bộ. Chỉ đồng bộ tài khoản.',
+    DEPARTMENT_RECREATED: 'Đã xóa trong hệ thống này nhưng vẫn còn trong nguồn',
+    DEPARTMENT_NAME_CONVERTED: '"/" trong tên đã được đổi thành "／"',
+    PARENT_SKIPPED:
+      'Không đồng bộ vì phòng ban cấp trên "{{name}}" không được đồng bộ',
+    MEMBERSHIP_NOT_WRITTEN:
+      'Tài khoản đã được ghi nhưng phòng ban thì chưa. Hãy đồng bộ lại.',
+    MEMBERSHIP_KEPT: '{{departments}} được giữ làm phòng ban kiêm nhiệm',
+    LEADER_VACANT: '{{departments}} sẽ không còn người phụ trách',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      'Tên, email và phòng ban chính vẫn do "{{sourceName}}" cập nhật',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      'Tên, email và phòng ban chính nay do "{{sourceName}}" cập nhật',
   },
   errors: {
     failed: 'Đã xảy ra lỗi. Hãy thử lại.',

@@ -34,11 +34,17 @@ import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { useRunText, wasInterrupted, writtenCount } from '../runs/run-text.js';
 import { scopeText } from '../sources/shared.js';
 import { useCancelQuestion } from './cancel-question.js';
-import { DoneContent } from './done-step.js';
+import { DepartmentReviewContent } from './department-step.js';
+import { DepartmentsNotWritten, DoneContent } from './done-step.js';
 import { PreviewContent } from './preview-step.js';
 import { ReviewContent } from './review-step.js';
 import { StepIndicator } from './step-indicator.js';
-import { useDoneText, usePreviewText, useReviewText } from './step-text.js';
+import {
+  useDepartmentText,
+  useDoneText,
+  usePreviewText,
+  useReviewText,
+} from './step-text.js';
 import {
   recordPath,
   recordsPath,
@@ -46,13 +52,10 @@ import {
   type SyncProcess,
 } from './use-sync.js';
 
-const READ = 0;
-const REVIEW = 1;
-const PREVIEW = 2;
-const DONE = 4;
+type StepId = 'read' | 'departments' | 'users' | 'preview' | 'done';
 
 interface StepContent {
-  readonly step: number;
+  readonly step: StepId;
   readonly title: string;
   readonly description?: ReactNode;
   readonly content: ReactNode;
@@ -67,20 +70,30 @@ export function SyncView(): ReactElement {
   const guard = useLeaveGuard(sync);
   const { step, title, description, content, footer } = useStep(sync);
 
-  // The heading of the next step takes the focus its button had.
+  // The heading of the next step takes the focus its button had, unless there is something to correct.
+  const refused = sync.refusedDepartments.length > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownRef = useRef(title);
   useEffect(() => {
     if (shownRef.current === title) return;
     shownRef.current = title;
-    headingRef.current?.focus();
-  }, [title]);
+    if (!refused) headingRef.current?.focus();
+  }, [title, refused]);
 
-  const reviewed =
-    run &&
-    run.phase !== 'reading' &&
-    run.phase !== 'readFailed' &&
-    run.reviewCount === 0;
+  const read = !!run && run.phase !== 'reading' && run.phase !== 'readFailed';
+  const steps: readonly StepId[] = [
+    'read',
+    ...(run?.syncDepartments === false ? [] : (['departments'] as const)),
+    ...(run?.syncUsers === false ? [] : (['users'] as const)),
+    'preview',
+    'done',
+  ];
+  const stepLabel = (id: StepId): string => {
+    if (id === 'departments' && read && !run.departmentReviewCount)
+      return t('step.departmentsNone');
+    if (id === 'users' && read && !run.reviewCount) return t('step.usersNone');
+    return t(`step.${id}`);
+  };
   return (
     <RouteChildPage>
       <PageContainer>
@@ -102,13 +115,8 @@ export function SyncView(): ReactElement {
           }
         />
         <StepIndicator
-          current={step}
-          steps={[
-            t('step.read'),
-            t(reviewed && !sync.users ? 'step.usersNone' : 'step.users'),
-            t('step.preview'),
-            t('step.done'),
-          ]}
+          current={step === 'done' ? steps.length : steps.indexOf(step)}
+          steps={steps.map(stepLabel)}
         />
         {/* Not clipped, so that the footer can stay in sight. */}
         <Card className='overflow-visible'>
@@ -175,11 +183,12 @@ function useStep(sync: SyncProcess): StepContent {
   const reviewText = useReviewText(sync.users);
   const previewText = usePreviewText(sync);
   const doneText = useDoneText(sync);
-  const { run, startFailure, invalid, preview, users, pending } = sync;
+  const departmentText = useDepartmentText(sync.departments.departments);
+  const { run, startFailure, invalid, preview, stage, pending } = sync;
 
   if (startFailure)
     return {
-      step: READ,
+      step: 'read',
       title: t('step.read'),
       content: (
         <Stop
@@ -191,16 +200,10 @@ function useStep(sync: SyncProcess): StepContent {
       footer: <Back />,
     };
   if (invalid) {
-    const step = preview ? PREVIEW : users ? REVIEW : READ;
+    const step = preview ? 'preview' : (stage ?? 'read');
     return {
       step,
-      title: t(
-        step === PREVIEW
-          ? 'step.preview'
-          : step === REVIEW
-            ? 'step.users'
-            : 'step.read',
-      ),
+      title: t(`step.${step}`),
       content: (
         <Stop
           icon={<ClipboardXIcon />}
@@ -219,7 +222,7 @@ function useStep(sync: SyncProcess): StepContent {
   }
   if (run?.phase === 'readFailed' || sync.readStopped)
     return {
-      step: READ,
+      step: 'read',
       title: t('step.read'),
       content: (
         <Stop
@@ -258,22 +261,25 @@ function useStep(sync: SyncProcess): StepContent {
   if (run?.status === 'finished') {
     if (wasInterrupted(run))
       return {
-        step: PREVIEW,
+        step: 'preview',
         title: t('sync.write'),
         content: (
-          <Stop
-            icon={<TriangleAlertIcon />}
-            title={t('sync.interruptedTitle', { name: run.sourceName })}
-            description={t('sync.interruptedDescription', {
-              count: writtenCount(run.counts),
-              value: text.number(writtenCount(run.counts)),
-            })}
-          />
+          <>
+            <Stop
+              icon={<TriangleAlertIcon />}
+              title={t('sync.interruptedTitle', { name: run.sourceName })}
+              description={t('sync.interruptedDescription', {
+                count: writtenCount(run.counts),
+                value: text.number(writtenCount(run.counts)),
+              })}
+            />
+            <DepartmentsNotWritten run={run} />
+          </>
         ),
         footer: <Back />,
       };
     return {
-      step: DONE,
+      step: 'done',
       ...doneText,
       content: <DoneContent run={run} />,
       footer: (
@@ -297,7 +303,7 @@ function useStep(sync: SyncProcess): StepContent {
   }
   if (run?.status === 'writing')
     return {
-      step: PREVIEW,
+      step: 'preview',
       title: t('sync.write'),
       description: t('sync.writeHint'),
       content: (
@@ -309,22 +315,14 @@ function useStep(sync: SyncProcess): StepContent {
     };
   if (run && preview)
     return {
-      step: PREVIEW,
+      step: 'preview',
       ...previewText,
       content: <PreviewContent sync={sync} run={run} preview={preview} />,
       footer: (
         <>
           <CancelSync disabled={!!pending} />
           <span className='flex flex-wrap justify-end gap-2'>
-            {users ? (
-              <Button
-                variant='outline'
-                disabled={!!pending}
-                onClick={sync.back}
-              >
-                {t('sync.back')}
-              </Button>
-            ) : null}
+            <GoBack sync={sync} />
             <PendingButton
               busy={pending === 'confirm'}
               disabled={!!pending}
@@ -341,27 +339,35 @@ function useStep(sync: SyncProcess): StepContent {
         </>
       ),
     };
-  if (run && users)
+  if (run && stage)
     return {
-      step: REVIEW,
-      title: t('step.users'),
-      description: reviewText,
-      content: <ReviewContent sync={sync} users={users} />,
+      step: stage,
+      title: t(`step.${stage}`),
+      description: stage === 'departments' ? departmentText : reviewText,
+      content:
+        stage === 'departments' ? (
+          <DepartmentReviewContent sync={sync} />
+        ) : (
+          <ReviewContent sync={sync} users={sync.users} />
+        ),
       footer: (
         <>
           <CancelSync disabled={!!pending} />
-          <PendingButton
-            busy={pending === 'preview'}
-            disabled={!!pending}
-            onClick={sync.next}
-          >
-            {t('sync.next')}
-          </PendingButton>
+          <span className='flex flex-wrap justify-end gap-2'>
+            <GoBack sync={sync} />
+            <PendingButton
+              busy={pending === 'preview'}
+              disabled={!!pending}
+              onClick={sync.next}
+            >
+              {t('sync.next')}
+            </PendingButton>
+          </span>
         </>
       ),
     };
   return {
-    step: READ,
+    step: 'read',
     title: t('step.read'),
     description: t('sync.readHint'),
     content: (
@@ -404,6 +410,21 @@ function Stop({
   );
 }
 
+/** To what was reviewed before, with the choices as they were. */
+function GoBack({
+  sync: { canGoBack, back, pending },
+}: {
+  readonly sync: SyncProcess;
+}): ReactElement | null {
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  return canGoBack ? (
+    <Button variant='outline' disabled={!!pending} onClick={back}>
+      {t('sync.back')}
+    </Button>
+  ) : null;
+}
+
+/** To the list of sources. */
 function Back(): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const { pathname } = useLocation();

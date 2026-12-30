@@ -51,12 +51,11 @@ export function scopeText(
 /** Why a source cannot be synced now, or `undefined` when it can. */
 export function startBlocked(
   t: Translate,
-  source: Pick<SourceSummary, 'id' | 'problems' | 'syncUsers'>,
+  source: Pick<SourceSummary, 'id' | 'problems'>,
   writing: Pick<WritingRun, 'sourceId' | 'sourceName'> | undefined,
 ): string | undefined {
   const [problem] = source.problems;
   if (problem) return t(`problem.${problem}`);
-  if (!source.syncUsers) return t('sources.usersOff');
   if (!writing) return undefined;
   return writing.sourceId === source.id
     ? t('sources.writing')

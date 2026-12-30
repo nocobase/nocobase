@@ -26,15 +26,20 @@ import { describeError } from '../../lib/errors.js';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { OutcomeBadge } from './badges.js';
+import { ItemsHeading } from './items-heading.js';
 import { useRunText } from './run-text.js';
 
-/** A user of the source: the name, and below it what tells two people of the same name apart. */
+/** The name, and below it what tells two people, or two departments, of the same name apart. */
 export function ItemName({
-  item: { name, username, email, externalId },
+  item: { kind, name, username, email, externalId, path },
 }: {
-  readonly item: Pick<RunItem, 'name' | 'username' | 'email' | 'externalId'>;
+  readonly item: RunItem;
 }): ReactElement {
-  const more = [username, email].filter(Boolean);
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  const more =
+    kind === 'department'
+      ? [t('item.department'), path.join(' / ')].filter(Boolean)
+      : [username, email].filter(Boolean);
   return (
     <div className='flex min-w-0 flex-col whitespace-normal'>
       <span className='font-medium wrap-anywhere'>
@@ -49,12 +54,26 @@ export function ItemName({
 
 /** What changes, and why. */
 export function ItemNotes({
-  item: { changes, notes },
+  item: { kind, changes, notes },
 }: {
-  readonly item: Pick<RunItem, 'changes' | 'notes'>;
+  readonly item: RunItem;
 }): ReactElement {
   const text = useRunText();
-  const lines = [...changes.map(text.change), ...notes.map(text.note)];
+  return (
+    <Lines
+      lines={[
+        ...changes.map((change) => text.change(change, kind)),
+        ...notes.map(text.note),
+      ]}
+    />
+  );
+}
+
+export function Lines({
+  lines,
+}: {
+  readonly lines: readonly string[];
+}): ReactElement {
   return lines.length ? (
     <ul className='space-y-0.5 whitespace-normal'>
       {lines.map((line) => (
@@ -110,6 +129,10 @@ export function RunItems({
   const [results, setResults] = useState(list.data?.meta.results);
   if (list.data && list.data.meta.results !== results)
     setResults(list.data.meta.results);
+  // Everybody something happens to, whatever is searched for.
+  const [count, setCount] = useState<number>();
+  if (list.data && !q && !result && list.data.meta.total !== count)
+    setCount(list.data.meta.total);
   const options = ITEM_RESULTS.filter(
     (value) => value === result || (results?.[value] ?? 0) > 0,
   );
@@ -134,7 +157,8 @@ export function RunItems({
       {
         id: 'outcome',
         header: outcomeLabel,
-        cell: ({ row }) => <OutcomeBadge outcome={row.original.result} />,
+        cell: ({ row: { original } }) =>
+          original.result ? <OutcomeBadge outcome={original.result} /> : null,
       },
       {
         id: 'notes',
@@ -154,89 +178,94 @@ export function RunItems({
     first();
   };
   return (
-    <DataTable
-      columns={columns}
-      data={list.data?.data ?? []}
-      getRowId={(item) => item.externalId}
-      manualPagination
-      paginationState={pagination}
-      onPaginationChange={setPagination}
-      pageSizeOptions={PAGE_SIZES}
-      rowCount={list.data?.meta.total ?? 0}
-      showSelectedCount={false}
-      paginationSummary={
-        list.data ? t('item.total', { count: list.data.meta.total }) : undefined
-      }
-      loading={list.loading}
-      loadingIdentity={key}
-      listState={resolveListState(
-        {
-          data: list.data,
-          error: list.error,
-          isPending: list.loading && !list.data,
-        },
-        list.data?.meta.total ?? 0,
-        q !== '' || result !== undefined,
-      )}
-      placeholder={{
-        density: 'inline',
-        empty: { icon: <UsersIcon />, title: t('item.empty') },
-        noResults: {
-          icon: <SearchXIcon />,
-          title: t('item.noMatch'),
-          description: t('item.noMatchHint'),
-        },
-      }}
-      onRetry={list.reload}
-      filtered={q !== '' || result !== undefined}
-      onClearFilters={clear}
-      search={
-        <DataTableSearch
-          value={q}
-          label={t('item.search')}
-          onSearch={(value) => {
-            setQ(value);
-            first();
-          }}
-        />
-      }
-      filterCount={result ? 1 : 0}
-      filters={
-        <DataTableFilter label={outcomeLabel}>
-          <Select
-            value={result ?? ''}
-            onValueChange={(value) => {
-              setResult(ITEM_RESULTS.find((item) => item === value));
+    <section className='space-y-3'>
+      <ItemsHeading title={t('item.users')} count={count} />
+      <DataTable
+        columns={columns}
+        data={list.data?.data ?? []}
+        getRowId={(item) => item.externalId}
+        manualPagination
+        paginationState={pagination}
+        onPaginationChange={setPagination}
+        pageSizeOptions={PAGE_SIZES}
+        rowCount={list.data?.meta.total ?? 0}
+        showSelectedCount={false}
+        paginationSummary={
+          list.data
+            ? t('item.total', { count: list.data.meta.total })
+            : undefined
+        }
+        loading={list.loading}
+        loadingIdentity={key}
+        listState={resolveListState(
+          {
+            data: list.data,
+            error: list.error,
+            isPending: list.loading && !list.data,
+          },
+          list.data?.meta.total ?? 0,
+          q !== '' || result !== undefined,
+        )}
+        placeholder={{
+          density: 'inline',
+          empty: { icon: <UsersIcon />, title: t('item.empty') },
+          noResults: {
+            icon: <SearchXIcon />,
+            title: t('item.noMatch'),
+            description: t('item.noMatchHint'),
+          },
+        }}
+        onRetry={list.reload}
+        filtered={q !== '' || result !== undefined}
+        onClearFilters={clear}
+        search={
+          <DataTableSearch
+            value={q}
+            label={t('item.search')}
+            onSearch={(value) => {
+              setQ(value);
               first();
             }}
-          >
-            <SelectTrigger className='w-full' aria-label={outcomeLabel}>
-              <SelectValue>
-                {(value: string) =>
-                  value ? name(value as ItemResult) : t('outcome.all')
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent align='start' alignItemWithTrigger={false}>
-              <SelectItem value=''>{t('outcome.all')}</SelectItem>
-              {options.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {name(value)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </DataTableFilter>
-      }
-      renderCard={({ original: item }) => (
-        <article className='space-y-2 rounded-lg border p-4 text-sm'>
-          <div className='flex items-start justify-between gap-3'>
-            <ItemName item={item} />
-            <OutcomeBadge outcome={item.result} />
-          </div>
-          <ItemNotes item={item} />
-        </article>
-      )}
-    />
+          />
+        }
+        filterCount={result ? 1 : 0}
+        filters={
+          <DataTableFilter label={outcomeLabel}>
+            <Select
+              value={result ?? ''}
+              onValueChange={(value) => {
+                setResult(ITEM_RESULTS.find((item) => item === value));
+                first();
+              }}
+            >
+              <SelectTrigger className='w-full' aria-label={outcomeLabel}>
+                <SelectValue>
+                  {(value: string) =>
+                    value ? name(value as ItemResult) : t('outcome.all')
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align='start' alignItemWithTrigger={false}>
+                <SelectItem value=''>{t('outcome.all')}</SelectItem>
+                {options.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {name(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </DataTableFilter>
+        }
+        renderCard={({ original: item }) => (
+          <article className='space-y-2 rounded-lg border p-4 text-sm'>
+            <div className='flex items-start justify-between gap-3'>
+              <ItemName item={item} />
+              {item.result ? <OutcomeBadge outcome={item.result} /> : null}
+            </div>
+            <ItemNotes item={item} />
+          </article>
+        )}
+      />
+    </section>
   );
 }

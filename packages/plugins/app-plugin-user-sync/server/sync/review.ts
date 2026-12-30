@@ -158,6 +158,7 @@ export function departmentReviewOf(
   const names = new Map(
     directory.departments.map(({ id, name }) => [id, name]),
   );
+  const synced = new Set(Object.values(directory.mapped));
   const below = new Map<string, DepartmentItem[]>();
   for (const item of items) {
     const parentId = item.data?.department?.parentId;
@@ -217,6 +218,7 @@ export function departmentReviewOf(
           name: existingName,
           memberCount: directory.members[review.existingId] ?? 0,
           sourceName: review.owner,
+          wasSynced: synced.has(review.existingId),
         },
         canRename: review.owner === null,
         stays: data.plan.key !== null,

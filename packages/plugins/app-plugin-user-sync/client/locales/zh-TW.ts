@@ -16,7 +16,6 @@ const zhTW: UserSyncClientLocale = {
     add: '新增來源',
     start: '開始同步',
     writingElsewhere: '「{{name}}」正在寫入，完成後可開始',
-    usersOff: '請先在設定中開啟「同步使用者」，再開始同步',
     list: '同步來源',
     total: '共 {{count}} 個來源',
     columns: {
@@ -166,6 +165,8 @@ const zhTW: UserSyncClientLocale = {
     usersNone: '核對使用者（無需核對）',
     preview: '預覽變更',
     done: '完成',
+    departments: '核對部門',
+    departmentsNone: '核對部門（無需核對）',
   },
   sync: {
     title: '本次同步',
@@ -205,7 +206,7 @@ const zhTW: UserSyncClientLocale = {
     nothingChanged: '沒有修改任何資料，請重新開始同步。',
     interruptedTitle: '「{{name}}」寫入中斷',
     interruptedDescription:
-      '已寫入 {{value}} 個使用者，這些內容會保留，也不會重複建立。需要時請從來源清單再次開始同步。',
+      '已寫入 {{value}} 項，這些內容會保留，也不會重複建立。需要時請從來源清單再次開始同步。',
     toastFinished: '「{{name}}」同步完成',
     toastErrors: '「{{name}}」同步完成，有異常',
     viewDetails: '檢視詳細資料',
@@ -246,6 +247,29 @@ const zhTW: UserSyncClientLocale = {
     ignoreAll: '全部一律忽略',
     ignoredAll: '已將 {{value}} 個使用者設為一律忽略',
   },
+  departments: {
+    description:
+      '有 {{value}} 個同名部門。請選擇處理方式，預設本次忽略。忽略部門時其下級不同步，所屬使用者仍會同步。',
+    bulkHint: '「批次改名」將略過由其他來源同步的部門。',
+    source: '來源中的部門',
+    existing: '已有的同名部門',
+    hint: '灰色部門無衝突，僅用於標示層級位置。',
+    syncedBy: '由「{{name}}」同步',
+    syncedBefore: '曾由此來源同步',
+    renameInBulk: '批次改名',
+    renamedInBulk: '已為 {{value}} 個部門填入新名稱',
+    ignoredAll: '已將 {{value}} 個部門設為一律忽略',
+    fate: { synced: '同步', once: '本次不同步', always: '一律不同步' },
+    newName: '已有部門「{{name}}」的新名稱',
+    newNamePlaceholder: '輸入已有部門的新名稱',
+    problem: {
+      empty: '請輸入新名稱',
+      slash: '名稱不能包含「/」',
+      long: '名稱不能超過 100 個字元',
+      same: '新名稱不能與來源部門相同',
+      taken: '同級下已存在同名部門',
+    },
+  },
   action: {
     of: '「{{name}}」的處理方式',
     link: '關聯現有帳號',
@@ -267,6 +291,14 @@ const zhTW: UserSyncClientLocale = {
     ignoreOnceNote: '本次不寫入，下次同步再次詢問',
     ignoreAlways: '一律忽略',
     ignoreAlwaysNote: '以後同步時略過，不再詢問',
+    rename: '已有部門改名',
+    renameNote: '來源部門正常同步，已有部門改名且成員和權限不變',
+    renameBlocked:
+      '由「{{name}}」同步，不可改名；如需保留，請為任一來源設定上級部門',
+    departmentOnce: '本次不同步此部門及其下級，下次同步再次詢問',
+    departmentAlways: '後續均不同步此部門及其下級，不再詢問',
+    stayOnce: '本次保持原名稱和位置，新增的下級不同步，下次同步再次詢問',
+    stayAlways: '後續保持原名稱和位置，新增的下級不同步，不再詢問',
   },
   preview: {
     willWrite: '將寫入 {{value}} 項（{{summary}}）。',
@@ -288,6 +320,9 @@ const zhTW: UserSyncClientLocale = {
     ignoredHint: '本次忽略，下次同步再次詢問。',
     remindersHint: '本次同步沒有修改以下內容，請檢查是否需要停用、啟用或刪除。',
     more: '還有 {{value}} 項，請在「檢視詳細資料」中檢視',
+    departmentsNotWritten: '部門沒有寫入',
+    departmentsNotWrittenHint:
+      '{{value}} 個使用者的帳號已寫入，但部門沒有寫入。處理後請再次同步。',
   },
   records: {
     columns: {
@@ -320,6 +355,23 @@ const zhTW: UserSyncClientLocale = {
     gone: '此同步記錄已不存在。',
     failed: '無法載入同步記錄。',
   },
+  tree: {
+    name: '同步後的部門',
+    change: '變化',
+    hint: '按同步後的層級顯示，灰色部門無變化。',
+    hintRecord: '按層級顯示，灰色部門無變化。',
+    showAll: '顯示無變化部門（{{value}}）',
+    showChanged: '僅看有變化部門',
+    more: '再顯示 {{value}} 個',
+    renamed: '改名',
+    moved: '移動',
+    was: '原名：{{name}}',
+    wasUnder: '原位置：{{name}}',
+    top: '最上層',
+    renames: '已有部門「{{name}}」（{{value}} 人），因同名改名',
+    renamedBefore: '原名：{{name}}（因同名改名）',
+    container: '此來源的部門將同步至此部門下',
+  },
   item: {
     name: '名稱',
     outcome: '處理結果',
@@ -331,6 +383,8 @@ const zhTW: UserSyncClientLocale = {
     empty: '無變化',
     noMatch: '沒有符合的內容',
     noMatchHint: '請更換關鍵字或篩選條件。',
+    department: '部門',
+    departments: '部門',
   },
   outcome: {
     all: '全部處理結果',
@@ -350,6 +404,11 @@ const zhTW: UserSyncClientLocale = {
     email: '電子郵件：{{from}} → {{to}}',
     none: '空',
     placeholder: '預留電子郵件',
+    primaryDepartment: '主部門：{{from}} → {{to}}',
+    primaryDepartmentAdded: '主部門：{{to}}',
+    primaryDepartmentEnded: '主部門：{{from}} → 無',
+    departmentAdded: '兼任：{{to}}',
+    departmentEnded: '不再屬於：{{from}}',
   },
   note: {
     PERMISSION_SET_MISSING: '新帳號的權限集不存在，請在「身分驗證」中修改',
@@ -379,6 +438,22 @@ const zhTW: UserSyncClientLocale = {
     EMAIL_TAKEN: '電子郵件已被占用，使用預留電子郵件',
     EMAIL_SHARED: '與來源中「{{names}}」的電子郵件相同，使用預留電子郵件',
     EMAIL_KEPT: '新電子郵件已被其他帳號使用，保留原電子郵件',
+    DEPARTMENT_NAME_INVALID: '部門名稱過長或重複，請在來源中修改',
+    REPORTING_CYCLE: '匯報關係形成循環，本次不寫入部門：{{people}}',
+    DEPARTMENT_RENAMED: '已有的同名部門改名為「{{newName}}」',
+    DEPARTMENT_MOVED_BACK: '曾在本系統中移動，恢復至來源設定位置',
+    DEPARTMENT_STAY: '保持原名稱和位置',
+    DEPARTMENT_SKIPPED: '所屬部門「{{departments}}」未同步，僅同步帳號',
+    DEPARTMENT_RECREATED: '曾在本系統中刪除，來源中仍存在',
+    DEPARTMENT_NAME_CONVERTED: '名稱中的「/」已轉換為「／」',
+    PARENT_SKIPPED: '上級部門「{{name}}」未同步',
+    MEMBERSHIP_NOT_WRITTEN: '帳號已寫入，部門沒有寫入，請再次同步',
+    MEMBERSHIP_KEPT: '{{departments}}保留為兼任',
+    LEADER_VACANT: '移出後，{{departments}}將無負責人',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      '姓名、電子郵件和主部門仍由「{{sourceName}}」更新',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      '姓名、電子郵件和主部門改由「{{sourceName}}」更新',
   },
   errors: {
     failed: '操作失敗，請重試。',

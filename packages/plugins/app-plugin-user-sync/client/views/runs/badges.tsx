@@ -51,7 +51,17 @@ export function ResultBadge({
   );
 }
 
-/** What happens, or happened, to a user. */
+/** How a department changes. */
+export function ChangeBadge({
+  change,
+}: {
+  readonly change: 'renamed' | 'moved';
+}): ReactElement {
+  const { t } = useTranslation(USER_SYNC_NAMESPACE);
+  return <ToneBadge tone='info'>{t(`tree.${change}`)}</ToneBadge>;
+}
+
+/** What happens, or happened, to a user or a department. */
 export function OutcomeBadge({
   outcome,
 }: {

@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { RunResult } from '../../../shared/contracts.js';
 import type {
   ItemChange,
+  ItemKind,
   ItemNote,
   ItemResult,
   RunCounts,
@@ -46,7 +47,7 @@ export interface RunText {
   readonly number: (value: number) => string;
   readonly dateTime: (value: string) => string;
   readonly note: (note: ItemNote) => string;
-  readonly change: (change: ItemChange) => string;
+  readonly change: (change: ItemChange, kind?: ItemKind) => string;
   /** "Created 5, Linked 1", without the outcomes nothing had. */
   readonly tally: (counts: RunCounts, only?: readonly ItemResult[]) => string;
 }
@@ -65,12 +66,28 @@ export function useRunText(): RunText {
       dateTime: (value) => times.format(new Date(value)),
       note: ({ code, params }) => {
         const variant = VARIANTS[code];
+        const key = variant ? `${code}.${params?.[variant]}` : code;
         return t(
-          variant ? `note.${code}.${params?.[variant]}` : `note.${code}`,
+          params?.withDepartment
+            ? `note.${key}_WITH_DEPARTMENT`
+            : `note.${key}`,
           params,
         );
       },
-      change: ({ field, from, to }) => {
+      change: ({ field, from, to }, kind) => {
+        if (kind === 'department')
+          return t(field === 'parent' ? 'tree.wasUnder' : 'tree.was', {
+            name: from ?? t('tree.top'),
+          });
+        if (field === 'primaryDepartment' || field === 'department')
+          return t(
+            from === null
+              ? `change.${field}Added`
+              : to === null
+                ? `change.${field}Ended`
+                : `change.${field}`,
+            { from, to },
+          );
         const shown = (value: string | null) =>
           value ?? t(field === 'email' ? 'change.placeholder' : 'change.none');
         return t(`change.${field}`, { from: shown(from), to: shown(to) });

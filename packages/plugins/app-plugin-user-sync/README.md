@@ -14,17 +14,18 @@ pnpm nocobase plugin register user-sync
 - Connect a source through an authenticator from System settings › Authentication, or with connection settings of its own, as far as its plugin supports either. One authenticator serves one source.
 - Test the connection of a source with its own settings, including settings that are not saved yet.
 - Say on the list why a source cannot be used: its plugin is not enabled, its authenticator was removed, the attribute of its external ID was changed, its parent department was deleted, or the department plugin is not enabled.
-- Sync the users of a source: read them, review the ones that may already have an account, preview every change, and write only after a confirmation.
-- Keep a history of every confirmed sync, with what happened to each user.
-
-Departments can be chosen in the settings of a source, but are not read or written yet. A source that only syncs departments cannot start.
+- Sync the users and departments of a source: read them, review the departments whose name is taken and the users who may already have an account, preview every change, and write only after a confirmation.
+- Keep a history of every confirmed sync, with what happened to each department and user.
 
 ## A sync
 
 1. **Read.** The server reads everything from the source in the background and checks it. An incomplete or invalid answer ends the sync.
-2. **Review users.** A user of the source is matched by its external ID first, then by username and email. When the name matches too, an existing account is linked automatically. Everybody else who matches an account is listed, and is ignored this time unless the administrator links them, creates an account or always ignores them.
-3. **Preview.** Lists what is created, linked, updated and ignored, with reasons. Nothing is written before the confirmation, and leaving the page cancels the sync.
-4. **Write.** Each user is written in a transaction of its own and checked again right before. One that changed after the preview is reported as an error and handled by the next sync; the others are not affected. Writing goes on when the page is left.
+2. **Review departments.** Two departments in the same place cannot have the same name. Where an existing one has the name of a department of the source, the administrator gives the existing one another name, or ignores the department of the source this time or always. One that another source syncs cannot be renamed.
+3. **Review users.** A user of the source is matched by its external ID first, then by username and email. When the name matches too, an existing account is linked automatically. Everybody else who matches an account is listed, and is ignored this time unless the administrator links them, creates an account or always ignores them.
+4. **Preview.** Shows the departments as a tree the way they are after the sync, and lists what is created, linked, updated and ignored, with reasons. Nothing is written before the confirmation, and leaving the page cancels the sync.
+5. **Write.** Each user is written in a transaction of its own and checked again right before. One that changed after the preview is reported as an error and handled by the next sync; the others are not affected. Departments and memberships follow in one transaction, because the department plugin locks its directory while it changes: they are written together or not at all. When they fail, the accounts stay and the next sync writes the departments.
+
+The steps for departments or users are left out when the source does not sync them. Writing goes on when the page is left.
 
 A person who is missing from the source or disabled there is only reported. A sync never disables or deletes an account.
 
@@ -43,6 +44,13 @@ Every page and route needs a signed-in person who may manage user sync: the `use
 ## Departments
 
 Syncing departments needs `@nocobase/app-plugin-department`, an optional peer. Without it a source can only sync users.
+
+- A department is recognized by its external ID, so renaming or moving it in the source changes the same department here. Its members, leader and permissions stay.
+- The **Parent department** of a source says where its departments go. With **Create a department**, the first sync creates one below it for them, and later syncs find it again after it was renamed or moved.
+- The department a source gives a user becomes the primary one. Memberships added by hand stay as additional ones. When several sources give the same user departments, the one that updates the name and email decides the primary one.
+- A department that is missing from the source is only reported. A sync never deletes a department.
+- A department moved here goes back to where the source has it. One deleted here is created again.
+- Deleting a source, or turning off **Sync departments**, keeps the departments and memberships. They then count as added by hand.
 
 ## Writing a source plugin
 

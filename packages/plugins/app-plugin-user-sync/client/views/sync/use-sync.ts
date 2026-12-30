@@ -8,13 +8,27 @@ import {
   useSearchParams,
 } from 'react-router';
 
-import type { ReviewUser, RunCounts, RunView } from '../../../shared/runs.js';
-import { useUserSyncApi } from '../../lib/api.js';
+import type {
+  ReviewUser,
+  RunCounts,
+  RunReview,
+  RunView,
+} from '../../../shared/runs.js';
+import { useUserSyncApi, type ReviewChoices } from '../../lib/api.js';
 import { describeError, type UserSyncFailure } from '../../lib/errors.js';
 import { runWatcherToken } from '../../lib/run-watcher.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { wasInterrupted } from '../runs/run-text.js';
 import { choicesToSend, presetChoices, type Choices } from './choices.js';
+import {
+  decidable,
+  departmentsToSend,
+  nameProblems,
+  presetDepartments,
+  reviewLines,
+  type DepartmentChoices,
+  type DepartmentReview,
+} from './department-choices.js';
 
 /** How often progress is asked for: every second at first, then less often. */
 const POLL_MS = 1_000;
@@ -35,6 +49,23 @@ export interface Preview {
   readonly counts: RunCounts;
 }
 
+export type ReviewStage = 'departments' | 'users';
+
+const NOTHING: RunReview = { departments: [], levels: [], users: [] };
+
+/** Merges a change into what was chosen. Ignoring this time is what happens without a choice. */
+function merged<T extends { readonly action: string }>(
+  current: ReadonlyMap<number, T>,
+  change: ReadonlyMap<number, T>,
+): ReadonlyMap<number, T> {
+  return new Map(
+    [...current, ...change].filter(
+      ([position, { action }]) =>
+        (change.get(position)?.action ?? action) !== 'ignoreOnce',
+    ),
+  );
+}
+
 export interface SyncProcess {
   /** Unknown until the sync has started. */
   readonly run: RunView | undefined;
@@ -47,7 +78,16 @@ export interface SyncProcess {
   readonly readStopped: boolean;
   /** Reading has been going on for long. */
   readonly longRead: boolean;
-  readonly users: readonly ReviewUser[] | undefined;
+  /** What is being reviewed; stays while the preview is shown. Without it nothing has to be reviewed. */
+  readonly stage: ReviewStage | undefined;
+  readonly departments: DepartmentReview;
+  readonly departmentChoices: DepartmentChoices;
+  readonly chooseDepartments: (change: DepartmentChoices) => void;
+  /** Departments whose choice cannot be made. */
+  readonly refusedDepartments: readonly number[];
+  /** Counts the refusals of departments, so that each brings the first one into sight. */
+  readonly attempt: number;
+  readonly users: readonly ReviewUser[];
   readonly choices: Choices;
   readonly choose: (change: Choices) => void;
   /** Users whose choice the server refused. */
@@ -62,6 +102,7 @@ export interface SyncProcess {
   readonly problem: string | undefined;
   readonly next: () => void;
   readonly back: () => void;
+  readonly canGoBack: boolean;
   readonly confirm: () => void;
   /** Whether leaving ends the sync, because nothing was confirmed yet. */
   readonly cancellable: boolean;
@@ -90,7 +131,15 @@ export function useSync(): SyncProcess {
   const [invalid, setInvalid] = useState<InvalidReason>();
   const [disconnected, setDisconnected] = useState(false);
   const [longRead, setLongRead] = useState(false);
-  const [users, setUsers] = useState<readonly ReviewUser[]>();
+  const [review, setReview] = useState<RunReview>();
+  const [stage, setStage] = useState<ReviewStage>();
+  const [departmentChoices, setDepartmentChoices] = useState<DepartmentChoices>(
+    new Map(),
+  );
+  const [refusedDepartments, setRefusedDepartments] = useState<
+    readonly number[]
+  >([]);
+  const [attempt, setAttempt] = useState(0);
   const [choices, setChoices] = useState<Choices>(new Map());
   const [touched, setTouched] = useState(false);
   const [refused, setRefused] = useState<readonly number[]>([]);
@@ -164,18 +213,23 @@ export function useSync(): SyncProcess {
       run.status === 'writing' ||
       run.phase === 'reading' ||
       // Until the next step is known. Without anything to review or to write, the server ends the sync itself.
-      (run.phase === 'ready' && !users && !preview));
-  /** What comes after reading: the users to review, or the preview when there are none. */
+      (run.phase === 'ready' && !review && !preview));
+  /** What comes after reading: what has to be reviewed, or the preview when nothing has. */
   const prepare = async (view: RunView, active: () => boolean) => {
-    if (view.reviewCount === 0) {
-      const { planVersion, counts } = await api.preview(view.id, []);
+    if (!needsReview(view)) {
+      const { planVersion, counts } = await api.preview(view.id, {
+        departments: [],
+        users: [],
+      });
       if (active()) setPreview({ planVersion, counts });
       return;
     }
-    const review = await api.review(view.id);
+    const found = await api.review(view.id);
     if (!active()) return;
-    setUsers(review.users);
-    setChoices(presetChoices(review.users));
+    setReview(found);
+    setStage(found.departments.length ? 'departments' : 'users');
+    setDepartmentChoices(presetDepartments(found.departments));
+    setChoices(presetChoices(found.users));
   };
 
   const poll = useEffectEvent(async (id: string, active: () => boolean) => {
@@ -198,7 +252,7 @@ export function useSync(): SyncProcess {
       else if (
         next.status === 'draft' &&
         next.phase === 'ready' &&
-        (next.reviewCount > 0 || next.hasWrites)
+        (needsReview(next) || next.hasWrites)
       )
         await prepare(next, active);
     } catch (error) {
@@ -227,29 +281,70 @@ export function useSync(): SyncProcess {
     };
   }, [polling, runId]);
 
-  const showPreview = async (
-    id: string,
-    chosen: ReturnType<typeof choicesToSend>,
-  ) => {
+  const refuseDepartments = (items: readonly number[]) => {
+    setStage('departments');
+    setRefusedDepartments(items);
+    setAttempt((count) => count + 1);
+  };
+  /** Sends what was chosen, and shows what cannot be. */
+  const submit = async (send: () => Promise<() => void>) => {
     setPending('preview');
     setProblem(undefined);
     setRefused([]);
+    setRefusedDepartments([]);
     try {
-      const { planVersion, counts } = await api.preview(id, chosen);
-      if (goneRef.current) return;
-      setOutdated(false);
-      setPreview({ planVersion, counts });
+      const goOn = await send();
+      if (!goneRef.current) goOn();
     } catch (error) {
       if (goneRef.current) return;
       const failure = describe(error);
       if (invalidate(failure)) return;
-      const { items } = failure.metadata;
-      if (Array.isArray(items))
-        setRefused(items.filter((item) => typeof item === 'number'));
+      const { items, kind } = failure.metadata;
+      if (Array.isArray(items)) {
+        const positions = items.filter((item) => typeof item === 'number');
+        if (kind === 'department') refuseDepartments(positions);
+        else setRefused(positions);
+      }
       setProblem(failure.text);
     } finally {
       setPending(undefined);
     }
+  };
+
+  const showPreview = (id: string, chosen: ReviewChoices) =>
+    submit(async () => {
+      const { planVersion, counts } = await api.preview(id, chosen);
+      return () => {
+        setOutdated(false);
+        setPreview({ planVersion, counts });
+      };
+    });
+  const next = async () => {
+    if (!run || !review) return;
+    const counting = decidable(
+      // The order does not matter here.
+      reviewLines(review.departments, 'en'),
+      departmentChoices,
+    );
+    const departments = departmentsToSend(departmentChoices, counting);
+    if (stage === 'departments') {
+      const problems = nameProblems(review, departmentChoices, counting);
+      if (problems.size) {
+        refuseDepartments([...problems.keys()]);
+        return;
+      }
+      if (review.users.length) {
+        await submit(async () => {
+          await api.checkReview(run.id, departments);
+          return () => setStage('users');
+        });
+        return;
+      }
+    }
+    await showPreview(run.id, {
+      departments,
+      users: choicesToSend(review.users, choices),
+    });
   };
 
   const reloadPreview = async () => {
@@ -275,7 +370,9 @@ export function useSync(): SyncProcess {
     setOutdated(false);
     const confirmed = () => {
       setSavedAlways(
-        [...choices.values()].some(({ action }) => action === 'ignoreAlways'),
+        [...choices.values(), ...departmentChoices.values()].some(
+          ({ action }) => action === 'ignoreAlways',
+        ),
       );
       // Known before the next answer, so that leaving now does not cancel it.
       const writing: RunView = { ...run, status: 'writing', phase: null };
@@ -355,19 +452,23 @@ export function useSync(): SyncProcess {
     disconnected,
     readStopped,
     longRead: longRead && polling,
-    users,
+    stage,
+    departments: review ?? NOTHING,
+    departmentChoices,
+    chooseDepartments: (change) => {
+      setDepartmentChoices((current) => merged(current, change));
+      setTouched(true);
+      setRefusedDepartments((items) =>
+        items.filter((item) => !change.has(item)),
+      );
+      setProblem(undefined);
+    },
+    refusedDepartments,
+    attempt,
+    users: (review ?? NOTHING).users,
     choices,
     choose: (change) => {
-      setChoices(
-        (current) =>
-          new Map(
-            // Ignoring this time is what happens without a choice.
-            [...current, ...change].filter(
-              ([position, { action }]) =>
-                (change.get(position)?.action ?? action) !== 'ignoreOnce',
-            ),
-          ),
-      );
+      setChoices((current) => merged(current, change));
       setTouched(true);
       setRefused((items) => items.filter((item) => !change.has(item)));
       setProblem(undefined);
@@ -378,11 +479,13 @@ export function useSync(): SyncProcess {
     reloadPreview: () => void reloadPreview(),
     pending,
     problem,
-    next: () => {
-      if (run && users) void showPreview(run.id, choicesToSend(users, choices));
-    },
+    next: () => void next(),
+    canGoBack: preview
+      ? stage !== undefined
+      : stage === 'users' && !!review?.departments.length,
     back: () => {
-      setPreview(undefined);
+      if (preview) setPreview(undefined);
+      else setStage('departments');
       setProblem(undefined);
       setOutdated(false);
     },
@@ -401,6 +504,10 @@ export function useSync(): SyncProcess {
     savedAlways,
   };
 }
+
+/** Whether anything has to be reviewed before the preview. */
+const needsReview = ({ departmentReviewCount, reviewCount }: RunView) =>
+  departmentReviewCount + reviewCount > 0;
 
 /** The history, from the address of the page of a sync. */
 export function recordsPath(pathname: string): string {

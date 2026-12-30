@@ -14,9 +14,11 @@ import RecordPage from '../../client/pages/records/record.js';
 import SourcesPage from '../../client/pages/sources/index.js';
 import SyncPage from '../../client/pages/sources/sync.js';
 import userSync from '../../client/plugin.js';
+import { departmentLines, onlyNews } from '../../client/lib/department-tree.js';
 import { filterReview } from '../../client/views/sync/choices.js';
 import type {
   ReviewAccount,
+  ReviewDepartment,
   ReviewUser,
   RunCounts,
   RunItem,
@@ -53,6 +55,7 @@ const run = (more: Partial<RunView> = {}): RunView => ({
   planVersion: null,
   hasWrites: true,
   reviewCount: 0,
+  departmentReviewCount: 0,
   usersRead: 2,
   departmentsRead: null,
   complete: true,
@@ -114,7 +117,10 @@ const item = (more: Partial<RunItem> = {}): RunItem => ({
   name: 'Dee',
   username: 'dee',
   email: null,
+  path: [],
   result: 'create',
+  accountWritten: false,
+  departmentWritten: false,
   notes: [{ code: 'EMAIL_MISSING' }],
   changes: [],
   ...more,
@@ -144,6 +150,9 @@ interface Answers {
   /** The sync, read again on every request. */
   readonly run?: () => RunView;
   readonly users?: readonly ReviewUser[];
+  readonly departments?: readonly ReviewDepartment[];
+  /** What happens to the departments. */
+  readonly tree?: readonly RunItem[];
   readonly runs?: readonly RunSummary[];
   /** Answers a call before the defaults do. */
   readonly answer?: (call: ApiCall) => unknown;
@@ -151,7 +160,14 @@ interface Answers {
 
 async function open(
   route: string,
-  { run: read = () => run(), users = [], runs = [], answer }: Answers = {},
+  {
+    run: read = () => run(),
+    users = [],
+    departments = [],
+    tree = [],
+    runs = [],
+    answer,
+  }: Answers = {},
 ) {
   const calls: ApiCall[] = [];
   const page = (data: readonly unknown[], meta = {}) => ({
@@ -185,7 +201,15 @@ async function open(
           case 'POST sources/s1/startSync':
             return { data: { runId: 'r1' } };
           case 'GET runs/r1/review':
-            return { data: { users } };
+            return {
+              data: {
+                departments,
+                levels: [
+                  departments.flatMap(({ name }) => [name.toLowerCase()]),
+                ],
+                users,
+              },
+            };
           case 'POST runs/r1/preview':
             return {
               data: {
@@ -195,6 +219,8 @@ async function open(
               },
             };
           case 'GET runs/r1/items':
+            if (call.query.kind === 'department')
+              return page(tree, { results: {}, planVersion: 'p1', root: null });
             return page([item()], {
               results: { create: 1 },
               planVersion: 'p1',
@@ -207,6 +233,7 @@ async function open(
             };
           case 'POST runs/r1/cancel':
           case 'POST runs/r1/confirm':
+          case 'POST runs/r1/checkReview':
             return new Response(null, { status: 204 });
           default:
             return { data: read() };
@@ -266,6 +293,7 @@ describe('Current sync', () => {
     await screen.findByText('Dee');
     expect(sent('runs/r1/preview')).toEqual([
       {
+        departments: [],
         users: [
           { item: 0, action: 'link', targetId: 'a2' },
           { item: 1, action: 'link' },
@@ -412,7 +440,7 @@ describe('Current sync', () => {
         result: 'failed',
         counts: counts({ created: 7 }),
       },
-      /^Users written: 7\./u,
+      /^Items written: 7\./u,
     ],
   ])('ends when %s', async (_, answer, message, removed = false) => {
     const { sent } = await open(SYNC, {
@@ -453,6 +481,286 @@ describe('Current sync', () => {
     await screen.findByRole('heading', { name: 'Everything is up to date' });
     expect(sent('sources/s1/startSync')).toEqual([]);
   });
+});
+
+const department = (
+  position: number,
+  name: string,
+  more: Partial<ReviewDepartment> = {},
+): ReviewDepartment => ({
+  position,
+  externalId: `d-${position}`,
+  parentId: null,
+  name,
+  parentPath: [],
+  existing: {
+    id: `x-${position}`,
+    name,
+    memberCount: 2,
+    sourceName: null,
+    wasSynced: false,
+  },
+  canRename: true,
+  stays: false,
+  suggestedName: `${name} (old)`,
+  level: 0,
+  children: [],
+  preset: null,
+  ...more,
+});
+/** Sales has a team that is in the way too, and IT is synced by another source. */
+const taken = [
+  department(0, 'Sales', {
+    children: [{ externalId: 'c1', name: 'Field', parentId: 'd-0' }],
+  }),
+  department(1, 'East', { parentId: 'c1', parentPath: ['Sales', 'Field'] }),
+  department(2, 'IT', {
+    canRename: false,
+    existing: {
+      id: 'x-2',
+      name: 'IT',
+      memberCount: 1,
+      sourceName: 'AD',
+      wasSynced: false,
+    },
+  }),
+];
+const findRow = (name: string) =>
+  screen
+    .queryAllByRole('row')
+    .find((found) => found.querySelector('td')?.textContent === name);
+const row = (name: string) =>
+  waitFor(() => {
+    const found = findRow(name);
+    if (!found) throw new Error(`No row "${name}"`);
+    return found;
+  });
+
+describe('Departments of a sync', () => {
+  const both = (more: Partial<RunView> = {}) =>
+    run({
+      syncDepartments: true,
+      departmentReviewCount: 3,
+      reviewCount: 1,
+      ...more,
+    });
+  const newName = (name: string) =>
+    screen.findByRole('textbox', {
+      name: `New name for the existing department "${name}"`,
+    });
+
+  it('checks the new names, asks about users next and sends both together', async () => {
+    const { sent } = await open(SYNC, {
+      run: () => both(),
+      departments: taken,
+      users: [duplicates[1]],
+    });
+    await screen.findByRole('heading', { name: 'Review departments' });
+    expect(screen.getByText('Synced by "AD"')).toBeInTheDocument();
+    // Whatever is below an ignored department follows it.
+    expect(await row('East')).toHaveTextContent('Not synced this time');
+    await click('Rename in bulk');
+    expect(await newName('East')).toHaveValue('East (old)');
+    expect(
+      screen.getByRole('combobox', { name: 'Action for "IT"' }),
+    ).toHaveTextContent('Ignore this time');
+
+    const sales = await newName('Sales');
+    await userEvent.clear(sales);
+    await userEvent.type(sales, 'it');
+    expect(sales).toHaveAccessibleDescription(
+      'A department in the same place already has this name.',
+    );
+    await click('Next');
+    expect(sent('runs/r1/checkReview')).toEqual([]);
+    await waitFor(() => expect(sales).toHaveFocus());
+    await userEvent.clear(sales);
+    await userEvent.type(sales, 'Old sales');
+    await act('East', /^Always ignore/u);
+    await click('Next');
+
+    await screen.findByRole('heading', { name: 'Review users' });
+    const departments = [
+      { item: 0, action: 'rename', newName: 'Old sales' },
+      { item: 1, action: 'ignoreAlways' },
+    ];
+    expect(sent('runs/r1/checkReview')).toEqual([{ departments }]);
+    await click('Back');
+    expect(await newName('Sales')).toHaveValue('Old sales');
+    await click('Next');
+    await screen.findByRole('heading', { name: 'Review users' });
+    await click('Next');
+    await screen.findByRole('heading', { name: 'Preview changes' });
+    expect(sent('runs/r1/preview')).toEqual([{ departments, users: [] }]);
+  });
+
+  it('goes back to the departments the server refuses', async () => {
+    await open(SYNC, {
+      run: () => both(),
+      departments: taken,
+      users: [duplicates[1]],
+      answer: ({ path }) =>
+        path.endsWith('/preview')
+          ? refuse(400, 'USER_SYNC_CHOICE_INVALID', {
+              kind: 'department',
+              items: [0],
+            })
+          : undefined,
+    });
+    await act('Sales', /^Rename existing/u);
+    await click('Next');
+    await screen.findByRole('heading', { name: 'Review users' });
+    await click('Next');
+    await screen.findByText('Refused by the server.');
+    expect(await newName('Sales')).toHaveFocus();
+  });
+
+  it('leaves out the steps of what is not synced', async () => {
+    const { calls, sent } = await open(SYNC, {
+      run: () => both({ syncUsers: false, reviewCount: 0 }),
+      departments: [taken[2]],
+      tree: [
+        item({ kind: 'department', externalId: 'd', name: 'HR', notes: [] }),
+      ],
+    });
+    await screen.findByRole('heading', { name: 'Review departments' });
+    expect(screen.queryByText(/Review users/u)).toBeNull();
+    // One is chosen by itself.
+    expect(screen.queryByRole('button', { name: 'Rename in bulk' })).toBeNull();
+    await click('Next');
+    expect(await row('HR')).toHaveTextContent('Created');
+    expect(sent('runs/r1/checkReview')).toEqual([]);
+    expect(
+      calls
+        .filter(({ path }) => path.endsWith('/items'))
+        .map(({ query }) => query.kind),
+    ).toEqual(['department']);
+  });
+
+  it('shows the tree after the sync, and unchanged departments when asked', async () => {
+    await open(SYNC, {
+      run: () => both({ departmentReviewCount: 0, reviewCount: 0 }),
+      tree: [
+        item({
+          kind: 'department',
+          externalId: 'a',
+          name: 'Sales',
+          notes: [
+            {
+              code: 'DEPARTMENT_RENAMED',
+              params: {
+                oldName: 'Sales',
+                newName: 'Sales (old)',
+                memberCount: '2',
+              },
+            },
+          ],
+        }),
+        item({
+          kind: 'department',
+          externalId: 'b',
+          name: 'Web',
+          path: ['R&D'],
+          result: 'update',
+          notes: [{ code: 'DEPARTMENT_MOVED_BACK' }],
+          changes: [
+            { field: 'name', from: 'Site', to: 'Web' },
+            { field: 'parent', from: null, to: 'R&D' },
+          ],
+        }),
+        item({
+          kind: 'department',
+          externalId: 'c',
+          name: 'Legal',
+          result: null,
+          notes: [],
+        }),
+      ],
+    });
+    expect(await row('Sales (old)')).toHaveTextContent(
+      'Renamed' +
+        'Existing department "Sales" (members: 2), renamed because of the same name',
+    );
+    const web = await row('Web');
+    expect(web).toHaveTextContent('RenamedMoved');
+    expect(web).toHaveTextContent(
+      /Was: Site.*Was under: top level.*Moved in this system/u,
+    );
+    expect(findRow('Legal')).toBeUndefined();
+    await click('Show unchanged departments (1)');
+    expect(await row('Legal')).toBeDefined();
+  });
+
+  it('says whose departments were not written', async () => {
+    await open(`${SYNC}?run=r1`, {
+      run: () =>
+        finished({
+          syncDepartments: true,
+          result: 'partial',
+          counts: counts({ created: 1 }),
+        }),
+      answer: ({ path, query }) =>
+        path.endsWith('/items') && query.note === 'MEMBERSHIP_NOT_WRITTEN'
+          ? {
+              data: [
+                item({
+                  notes: [
+                    {
+                      code: 'REPORTING_CYCLE',
+                      params: { people: 'A → B → A' },
+                    },
+                    { code: 'MEMBERSHIP_NOT_WRITTEN' },
+                  ],
+                }),
+              ],
+              meta: { total: 1, page: 1, pageSize: 10, results: {} },
+            }
+          : undefined,
+    });
+    await screen.findByText(/^Accounts written without their departments: 1/u);
+    expect(
+      screen.getByText(/^Reporting lines form a cycle.*A → B → A$/u),
+    ).toBeInTheDocument();
+  });
+});
+
+it('places departments by the names above them, also below one that is left out', () => {
+  const of = (
+    name: string,
+    path: readonly string[],
+    more: Partial<RunItem> = {},
+  ): RunItem =>
+    item({
+      kind: 'department',
+      externalId: name,
+      name,
+      path,
+      notes: [],
+      ...more,
+    });
+  const lines = departmentLines(
+    [
+      // Gone from the source, and in the way of another one with its name.
+      of('Ops', [], { externalId: 'old', result: 'reminder' }),
+      of('Ops', [], { externalId: 'new', result: 'ignore' }),
+      of('Night', ['Ops'], {
+        result: null,
+        notes: [{ code: 'PARENT_SKIPPED', params: { name: 'Ops' } }],
+      }),
+      of('Day', ['Ops'], { result: null }),
+      of('Team', ['Site', 'Plant']),
+      of('', [], { externalId: 'gone', result: null }),
+    ],
+    { path: ['Site'], created: true },
+    'en-US',
+  );
+  const parent = (id: string) => lines.find((line) => line.id === id)?.parentId;
+  expect(parent('item:Night')).toBe('item:new');
+  expect(parent('item:Day')).toBe('item:old');
+  expect(parent('item:Team')).toBe('place:["Site","Plant"]');
+  expect(parent('place:["Site","Plant"]')).toBe('container');
+  expect(lines).toHaveLength(7);
+  expect(onlyNews(lines).map(({ name }) => name)).not.toContain('Day');
 });
 
 it('finds duplicates by either side, and by what is still to be chosen', () => {

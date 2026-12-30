@@ -195,6 +195,8 @@ export interface ReviewDepartment {
     readonly memberCount: number;
     /** The other source that syncs it. It cannot be renamed then. */
     readonly sourceName: string | null;
+    /** This source synced it before and does not have it any more. */
+    readonly wasSynced: boolean;
   };
   readonly canRename: boolean;
   /** Synced before, so ignoring it keeps its name and place. */

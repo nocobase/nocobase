@@ -16,6 +16,7 @@ import { useLoad, useUserSyncApi } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { ResultBadge } from '../runs/badges.js';
+import { DepartmentItems } from '../runs/department-items.js';
 import { PartialRead } from '../runs/partial-read.js';
 import { RunItems } from '../runs/run-items.js';
 import { useRunText, wasInterrupted } from '../runs/run-text.js';
@@ -128,10 +129,10 @@ function Details({
           {read.join(t('outcome.separator'))}
         </Field>
       </dl>
-      <section className='space-y-3'>
-        <h3 className='text-sm font-medium'>{t('item.users')}</h3>
+      {run.syncDepartments ? <DepartmentItems runId={run.id} /> : null}
+      {run.syncUsers ? (
         <RunItems runId={run.id} outcomeLabel={t('item.outcome')} />
-      </section>
+      ) : null}
     </div>
   );
 }

@@ -18,7 +18,6 @@ const idID: UserSyncClientLocale = {
     start: 'Mulai sinkronisasi',
     writingElsewhere:
       '"{{name}}" sedang ditulis. Anda dapat memulai setelah selesai.',
-    usersOff: 'Aktifkan "Sinkronkan pengguna" di pengaturan untuk memulai.',
     list: 'Sumber sinkronisasi',
     total: 'Total: {{count}}',
     columns: {
@@ -181,6 +180,8 @@ const idID: UserSyncClientLocale = {
     usersNone: 'Tinjau pengguna (tidak ada)',
     preview: 'Pratinjau perubahan',
     done: 'Selesai',
+    departments: 'Tinjau departemen',
+    departmentsNone: 'Tinjau departemen (tidak ada)',
   },
   sync: {
     title: 'Sinkronisasi saat ini',
@@ -199,7 +200,7 @@ const idID: UserSyncClientLocale = {
     openSettings: 'Buka pengaturan sumber',
     backToList: 'Kembali ke Sinkronisasi pengguna',
     partialRead:
-      'Beberapa item tidak dapat dibaca, sehingga pengguna yang hilang tidak diperiksa kali ini',
+      'Beberapa item tidak dapat dibaca, sehingga item yang hilang tidak diperiksa kali ini',
     partialItems: 'Tidak terbaca: {{items}}',
     partialItemsMore: 'Tidak terbaca: {{items}} dan lainnya',
     next: 'Berikutnya',
@@ -228,7 +229,7 @@ const idID: UserSyncClientLocale = {
     nothingChanged: 'Tidak ada yang diubah. Mulai sinkronisasi lagi.',
     interruptedTitle: 'Penulisan dari "{{name}}" terputus',
     interruptedDescription:
-      'Pengguna yang ditulis: {{value}}. Data ini dipertahankan dan tidak dibuat dua kali. Jika perlu, mulai sinkronisasi baru dari daftar sumber.',
+      'Item yang ditulis: {{value}}. Data ini dipertahankan dan tidak dibuat dua kali. Jika perlu, mulai sinkronisasi baru dari daftar sumber.',
     toastFinished: 'Sinkronisasi "{{name}}" selesai',
     toastErrors: 'Sinkronisasi "{{name}}" selesai dengan kesalahan',
     viewDetails: 'Lihat detail',
@@ -273,6 +274,34 @@ const idID: UserSyncClientLocale = {
     ignoreAll: 'Selalu abaikan semua',
     ignoredAll: 'Pengguna yang akan selalu diabaikan: {{value}}',
   },
+  departments: {
+    description:
+      'Departemen dengan nama yang sudah dipakai: {{value}}. Pilih tindakan untuk masing-masing; secara bawaan diabaikan kali ini. Departemen di bawah departemen yang diabaikan tidak disinkronkan, tetapi penggunanya tetap disinkronkan.',
+    bulkHint:
+      '"Ganti nama massal" melewati departemen yang disinkronkan sumber lain.',
+    source: 'Departemen di sumber',
+    existing: 'Departemen yang ada dengan nama ini',
+    hint: 'Departemen abu-abu tidak bentrok. Hanya menunjukkan letak departemen lain.',
+    syncedBy: 'Disinkronkan oleh "{{name}}"',
+    syncedBefore: 'Sebelumnya disinkronkan oleh sumber ini',
+    renameInBulk: 'Ganti nama massal',
+    renamedInBulk: 'Departemen yang ada dengan nama baru: {{value}}',
+    ignoredAll: 'Departemen yang disetel untuk selalu diabaikan: {{value}}',
+    fate: {
+      synced: 'Disinkronkan',
+      once: 'Tidak disinkronkan kali ini',
+      always: 'Tidak pernah disinkronkan',
+    },
+    newName: 'Nama baru untuk departemen yang ada "{{name}}"',
+    newNamePlaceholder: 'Nama baru untuk departemen yang ada',
+    problem: {
+      empty: 'Masukkan nama baru.',
+      slash: 'Nama tidak boleh berisi "/".',
+      long: 'Gunakan maksimal 100 karakter.',
+      same: 'Gunakan nama yang berbeda dari departemen di sumber.',
+      taken: 'Sudah ada departemen dengan nama ini di tempat yang sama.',
+    },
+  },
   action: {
     of: 'Tindakan untuk "{{name}}"',
     link: 'Tautkan ke akun yang ada',
@@ -297,6 +326,19 @@ const idID: UserSyncClientLocale = {
       'Tidak ditulis sekarang. Sinkronisasi berikutnya akan bertanya lagi.',
     ignoreAlways: 'Selalu abaikan',
     ignoreAlwaysNote: 'Sinkronisasi berikutnya melewatinya tanpa bertanya',
+    rename: 'Ganti nama yang ada',
+    renameNote:
+      'Departemen disinkronkan. Departemen yang ada mendapat nama baru dan tetap memiliki anggota serta izinnya.',
+    renameBlocked:
+      'Disinkronkan oleh "{{name}}", jadi namanya tidak dapat diganti. Untuk mempertahankan keduanya, tetapkan departemen induk untuk salah satu sumber.',
+    departmentOnce:
+      'Departemen ini dan yang di bawahnya tidak disinkronkan kali ini. Sinkronisasi berikutnya akan bertanya lagi.',
+    departmentAlways:
+      'Departemen ini dan yang di bawahnya tidak disinkronkan, sekarang maupun nanti',
+    stayOnce:
+      'Nama dan posisinya dipertahankan kali ini. Departemen baru di bawahnya tidak disinkronkan. Sinkronisasi berikutnya akan bertanya lagi.',
+    stayAlways:
+      'Nama dan posisinya selalu dipertahankan. Departemen baru di bawahnya tidak disinkronkan.',
   },
   preview: {
     willWrite: 'Item yang akan ditulis: {{value}} ({{summary}}).',
@@ -324,6 +366,9 @@ const idID: UserSyncClientLocale = {
     remindersHint:
       'Tidak diubah oleh sinkronisasi ini. Periksa apakah perlu dinonaktifkan, diaktifkan, atau dihapus.',
     more: 'Item lainnya di "Lihat detail": {{value}}',
+    departmentsNotWritten: 'Departemen yang tidak ditulis',
+    departmentsNotWrittenHint:
+      'Akun yang ditulis tanpa departemennya: {{value}}. Atasi masalah sesuai catatan, lalu sinkronkan lagi.',
   },
   records: {
     columns: {
@@ -358,6 +403,26 @@ const idID: UserSyncClientLocale = {
     gone: 'Sinkronisasi ini sudah tidak ada.',
     failed: 'Sinkronisasi tidak dapat dimuat.',
   },
+  tree: {
+    name: 'Departemen setelah sinkronisasi',
+    change: 'Perubahan',
+    hint: 'Ditampilkan menurut susunan setelah sinkronisasi. Departemen abu-abu tidak berubah.',
+    hintRecord:
+      'Ditampilkan menurut susunannya. Departemen abu-abu tidak berubah.',
+    showAll: 'Tampilkan departemen tanpa perubahan ({{value}})',
+    showChanged: 'Tampilkan yang berubah saja',
+    more: 'Tampilkan {{value}} lagi',
+    renamed: 'Nama diganti',
+    moved: 'Dipindahkan',
+    was: 'Sebelumnya: {{name}}',
+    wasUnder: 'Sebelumnya di bawah: {{name}}',
+    top: 'tingkat teratas',
+    renames:
+      'Departemen yang ada "{{name}}" (anggota: {{value}}), namanya diganti karena sama',
+    renamedBefore: 'Sebelumnya: {{name}} (diganti karena namanya sama)',
+    container:
+      'Semua departemen dari sumber ini ditempatkan di bawah departemen ini',
+  },
   item: {
     name: 'Nama',
     outcome: 'Hasil',
@@ -369,6 +434,8 @@ const idID: UserSyncClientLocale = {
     empty: 'Tidak ada perubahan',
     noMatch: 'Tidak ada yang cocok',
     noMatchHint: 'Coba kata kunci atau filter lain.',
+    department: 'Departemen',
+    departments: 'Departemen',
   },
   outcome: {
     all: 'Semua hasil',
@@ -388,6 +455,11 @@ const idID: UserSyncClientLocale = {
     email: 'Email: {{from}} → {{to}}',
     none: 'kosong',
     placeholder: 'sementara',
+    primaryDepartment: 'Departemen utama: {{from}} → {{to}}',
+    primaryDepartmentAdded: 'Departemen utama: {{to}}',
+    primaryDepartmentEnded: 'Departemen utama: {{from}} → tidak ada',
+    departmentAdded: 'Departemen tambahan: {{to}}',
+    departmentEnded: 'Tidak lagi di: {{from}}',
   },
   note: {
     PERMISSION_SET_MISSING:
@@ -424,6 +496,30 @@ const idID: UserSyncClientLocale = {
     EMAIL_SHARED:
       'Email sama dengan "{{names}}" di sumber. Email sementara digunakan.',
     EMAIL_KEPT: 'Email baru dipakai akun lain. Email saat ini dipertahankan.',
+    DEPARTMENT_NAME_INVALID:
+      'Nama departemen terlalu panjang atau ganda. Ubah di sumber.',
+    REPORTING_CYCLE:
+      'Garis pelaporan membentuk lingkaran, jadi tidak ada departemen yang ditulis: {{people}}',
+    DEPARTMENT_RENAMED:
+      'Departemen yang ada dengan nama ini diganti menjadi "{{newName}}"',
+    DEPARTMENT_MOVED_BACK:
+      'Dipindahkan di sistem ini. Dikembalikan ke posisi yang ditetapkan sumber.',
+    DEPARTMENT_STAY: 'Nama dan posisinya dipertahankan',
+    DEPARTMENT_SKIPPED:
+      'Departemen "{{departments}}" tidak disinkronkan. Hanya akunnya.',
+    DEPARTMENT_RECREATED: 'Dihapus di sistem ini, tetapi masih ada di sumber',
+    DEPARTMENT_NAME_CONVERTED: '"/" dalam nama diubah menjadi "／"',
+    PARENT_SKIPPED:
+      'Tidak disinkronkan karena departemen induk "{{name}}" juga tidak',
+    MEMBERSHIP_NOT_WRITTEN:
+      'Akun sudah ditulis, tetapi departemennya belum. Sinkronkan lagi.',
+    MEMBERSHIP_KEPT:
+      '{{departments}} dipertahankan sebagai departemen tambahan',
+    LEADER_VACANT: '{{departments}} tidak akan memiliki pemimpin',
+    PROFILE_KEPT_WITH_DEPARTMENT:
+      'Nama, email, dan departemen utama tetap diperbarui oleh "{{sourceName}}"',
+    PROFILE_TAKEN_WITH_DEPARTMENT:
+      'Nama, email, dan departemen utama kini diperbarui oleh "{{sourceName}}"',
   },
   errors: {
     failed: 'Terjadi kesalahan. Coba lagi.',

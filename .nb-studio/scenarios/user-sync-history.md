@@ -13,7 +13,7 @@ function: User sync history
   {
     "key": "user-sync-history.details",
     "title": "An administrator opens one sync",
-    "expected": "The details show who ran it and when, how many users were read, and for each user the outcome, the reason and what was changed. Users can be searched and filtered by outcome.",
+    "expected": "The details show who ran it and when, how many users and departments were read, the departments as a tree with what changed, and for each user the outcome, the reason and what was changed. Users can be searched and filtered by outcome.",
     "permission": true
   },
   {
@@ -28,8 +28,8 @@ function: User sync history
   },
   {
     "key": "user-sync-history.restore-ignored",
-    "title": "An administrator restores a user who is always ignored",
-    "expected": "The settings of the source list users who are always ignored, with who set it and when. Restoring one takes effect at once without saving the form, and the next sync asks about that user again.",
+    "title": "An administrator restores a user or a department that is always ignored",
+    "expected": "The settings of the source list who and what is always ignored, with who set it and when. Restoring one takes effect at once without saving the form, and the next sync asks about it again.",
     "permission": true
   },
   {

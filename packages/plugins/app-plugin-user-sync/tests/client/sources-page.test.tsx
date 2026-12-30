@@ -293,11 +293,6 @@ describe('Source list', () => {
       'The external ID attribute was changed',
     ],
     [
-      'users that are not synced',
-      { sources: [summary({ syncUsers: false, syncDepartments: true })] },
-      'Turn on "Sync users"',
-    ],
-    [
       'another source being written',
       {
         sources: [summary()],
