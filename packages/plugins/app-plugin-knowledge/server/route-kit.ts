@@ -120,13 +120,21 @@ const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/iu;
 const INLINE =
   /^(image\/(png|jpeg|gif|webp|avif|bmp)|application\/pdf|text\/plain|text\/markdown|text\/csv)$/u;
 
+/**
+ * Types a browser runs as a page or a script, served as plain bytes instead. SVG keeps its type, which an `<img>` needs
+ * and where it runs nothing; opened by itself it is a download under the sandbox policy below.
+ */
+const ACTIVE =
+  /^(text|application)\/(html|xsl|xml|[^/]+\+xml|(x-)?(java|ecma)script)$/u;
+
 /** The headers a file is served with: inline only for a safe image, a PDF or plain text, unless a download is asked for. */
 export function contentHeaders(
   file: KnowledgeFileInfo,
   download: boolean,
 ): Record<string, string> {
   const type = file.mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-  const safe = MIME.test(type) ? type : 'application/octet-stream';
+  const safe =
+    MIME.test(type) && !ACTIVE.test(type) ? type : 'application/octet-stream';
   return {
     'Content-Type': safe,
     'Content-Length': String(file.size),

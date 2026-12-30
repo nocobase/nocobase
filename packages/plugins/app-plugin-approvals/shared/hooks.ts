@@ -163,10 +163,18 @@ export interface HookAutoDecisions {
   readonly [functionTypes]?: never;
 }
 
+/** The types of the approval's plugin steps with hooks and their outcomes, generated from flow.json. */
+export interface HookNodeTypes {
+  readonly [functionTypes]?: never;
+}
+
 export interface NodeContext<V> extends BaseContext<V> {
   readonly node: {
     readonly key: string;
-    readonly type: 'approve' | 'handle' | 'cc';
+    readonly type: Extract<
+      'approve' | 'handle' | 'cc' | keyof HookNodeTypes,
+      string
+    >;
     readonly name: string;
     readonly policy?: {
       readonly name: string;
@@ -217,8 +225,19 @@ export interface ActContext<V> extends NodeContext<V>, HookActFields {
 }
 
 export interface LeaveContext<V> extends NodeContext<V> {
-  /** `cancelled`: the applicant withdrew the document, which may come back as a new round, or it was terminated. */
-  readonly outcome: 'approved' | 'rejected' | 'returned' | 'cancelled';
+  /**
+   * `cancelled`: the applicant withdrew the document, which may come back as a new round, or it was terminated. A step
+   * that holds others is also cancelled when one of them returns the document, with that return's `target`. A plugin
+   * step reports its own outcomes too.
+   */
+  readonly outcome: Extract<
+    | 'approved'
+    | 'rejected'
+    | 'returned'
+    | 'cancelled'
+    | HookNodeTypes[keyof HookNodeTypes],
+    string
+  >;
   /** Where a return goes: a node key or `'applicant'`. */
   readonly target?: { readonly node: string };
   readonly actions: readonly {
@@ -342,7 +361,7 @@ type FunctionHooks<V, N extends string> = {
   afterStart?: PostHook<StartContext<V>>;
   afterEnd?: PostHook<EndContext<V>>;
 } & {
-  /** Use an approve, handle or cc key from flow.json. */
+  /** Use an approve, handle or cc key from flow.json, or a plugin step's whose type has the hook. */
   [M in keyof NodeHooks<V> as `node.${N}.${M}`]?: NodeHooks<V>[M];
 };
 

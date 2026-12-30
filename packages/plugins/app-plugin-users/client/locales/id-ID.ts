@@ -398,6 +398,11 @@ const idID: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Sudah punya akun? Masuk',
     goToLogin: 'Pergi untuk masuk',
     signOutAndSignIn: 'Keluar lalu pergi untuk masuk',
+    verifyEmail:
+      'Akun Anda telah dibuat. Email verifikasi telah dikirim ke {{email}}. Buka tautan di dalamnya, lalu masuk.',
+    resendVerification: 'Kirim ulang email verifikasi',
+    verificationResent:
+      'Email verifikasi telah dikirim ulang ke {{email}}. Buka tautan di dalamnya, lalu masuk.',
     accountCreated: 'Akun Anda telah dibuat. Masuk untuk melanjutkan.',
     errors: {
       notFound: 'Tautan undangan ini tidak valid.',

@@ -24,7 +24,7 @@ export interface ApprovalBuildResult {
 export default class ApprovalFlowsBuild extends AppCommand {
   static override summary = 'Check the approvals and copy them into the build.';
   static override description =
-    "Checks each approval in the approvals directory against registered function signatures without starting services, and stops on an error. Then replaces dist/approvals with a copy of the directory and writes dist/approvals/manifest.json with each approval's content hash, the commit and the build time. Without an approvals directory there is nothing to do.";
+    "Checks each approval in the approvals directory against the functions and people conditions the application's plugins register, without starting services or opening the database, and stops on an error. Then replaces dist/approvals with a copy of the directory and writes dist/approvals/manifest.json with each approval's content hash, the commit and the build time. Without an approvals directory there is nothing to do.";
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %>',
@@ -70,24 +70,25 @@ export default class ApprovalFlowsBuild extends AppCommand {
       return { out: null, approvals: [], commit: null };
     }
 
-    const { approvalExtensions } = await import('./extensions.ts');
+    const { approvalExtensions, readRegistrations, usesPluginScopes } =
+      await import('./extensions.ts');
     const extensions = await approvalExtensions(this.rootDir);
     const pageExtension = extensions.find((extension) => extension.checkPages);
     const checked: ApprovalCheckEntry[] = [];
     const { isHookFile, compiledHooks } =
       await import('../server/code/hooks.js');
-    let functions: import('../server/definitions/check.js').ApprovalCheckContext['functions'];
+    let registrations:
+      import('./extensions.ts').ApprovalRegistrations | undefined;
     const approvals: { key: string; hash: string; compiledHooks?: string }[] =
       [];
     for (const directory of await findApprovalDirectories(dir)) {
       const pkg = await readApprovalPackage(directory);
-      if (!functions && [...pkg.files.keys()].some(isHookFile)) {
-        const { approvalFunctionsToken } = await import('../server/tokens.js');
-        functions = await this.withApp(async ({ app }) => {
-          app.registerProviders();
-          return app.container.resolve(approvalFunctionsToken).list();
-        });
-      }
+      if (
+        !registrations &&
+        ([...pkg.files.keys()].some(isHookFile) ||
+          (await usesPluginScopes(pkg, extensions)))
+      )
+        registrations = await this.withApp(({ app }) => readRegistrations(app));
       checked.push({
         key: pkg.key,
         directory,
@@ -95,7 +96,7 @@ export default class ApprovalFlowsBuild extends AppCommand {
           ...(await checkApprovalPackageFully(pkg, {
             ...(defaultLocale ? { defaultLocale } : {}),
             extensions,
-            ...(functions ? { functions } : {}),
+            ...registrations,
           })),
           ...(pageExtension?.checkPages
             ? await pageExtension.checkPages(pkg, this.rootDir)

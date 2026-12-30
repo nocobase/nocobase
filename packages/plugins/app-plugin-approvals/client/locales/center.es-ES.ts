@@ -104,6 +104,7 @@ const centerEsES: LocaleResource<typeof center> = {
     next: 'Siguiente',
     page: 'Página {{page}} de {{pages}}',
     read: 'Leída',
+    step: 'Paso',
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada',
@@ -311,6 +312,8 @@ const centerEsES: LocaleResource<typeof center> = {
     forbidden: 'No tienes permiso para ver esta solicitud',
     notFound: 'La solicitud no existe o se ha eliminado',
     refresh: 'Actualizar',
+    updated:
+      'La solicitud se ha actualizado. Al actualizar se muestra la última versión y puede borrarse lo que has introducido.',
     handle: 'Tu acción',
     handleHint:
       'Te encargas de «{{node}}». Los campos editables son los que se rellenan o cambian en este paso.',
@@ -507,7 +510,7 @@ const centerEsES: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Faltan personas asignadas. Asígnalas antes de usar esta versión.',
     CODE_NOT_ALLOWED:
-      'Editar el código de la interfaz requiere el permiso «Gestionar flujos de aprobación».',
+      'Editar el código de la interfaz requiere el permiso «Editar código de aprobación».',
     VERSION_NOT_PENDING:
       'Esta versión ya se ha procesado. Recarga la página para ver el estado más reciente.',
     APPROVAL_DISABLED: 'Este flujo de aprobación está desactivado.',

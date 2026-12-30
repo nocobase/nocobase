@@ -267,10 +267,12 @@ export function createAuthenticatorAdministration(
     name: string,
     next: AuthenticatorEntry,
     entered: Readonly<Record<string, unknown>>,
+    testing = false,
   ): readonly string[] =>
     secretsToEnterAgain({
       next,
       entered,
+      testing,
       known: [
         entryOf(name),
         previewNamedEntries(config, GROUP, {
@@ -416,6 +418,7 @@ export function createAuthenticatorAdministration(
     definition: AuthenticatorType,
     variants: NonNullable<ReturnType<typeof group>>['variants'],
   ): AuthenticatorFieldView[] => {
+    const { app } = options.context(definition.type);
     const declared = new Map(
       declaredFields(definition.type, variants).map((field) => [
         field.path,
@@ -431,7 +434,7 @@ export function createAuthenticatorAdministration(
     ]
       .filter((path) => declared.get(path)?.writable)
       .map((path) =>
-        describeField(text, declared.get(path)!, described.get(path)),
+        describeField(text, declared.get(path)!, described.get(path), app),
       );
   };
 
@@ -713,7 +716,7 @@ export function createAuthenticatorAdministration(
             )[name]
           : { ...draft, type: draftOf }
       ) as AuthenticatorEntry;
-      if (config.layers && secretsRequired(name, entry, draft).length)
+      if (config.layers && secretsRequired(name, entry, draft, true).length)
         return {
           ok: false,
           code: 'SECRET_REQUIRED',
@@ -735,7 +738,13 @@ export function createAuthenticatorAdministration(
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const { ok, code, message } = await Promise.race([
-          definition.test(entry, context),
+          definition.test(entry, {
+            ...context,
+            restrictDiscovery:
+              entry.type === 'oidc' &&
+              entry.clientSecret !== draft.clientSecret &&
+              entry.discoveryUrl !== saved?.discoveryUrl,
+          }),
           new Promise<never>((_resolve, reject) => {
             timer = setTimeout(
               () => reject(new Error('timeout')),
@@ -820,7 +829,12 @@ function describeField(
   text: RequestText,
   declared: ConfigNamedEntryField,
   described: AuthenticatorSettingField | undefined,
+  app: AuthenticatorBuildContext['app'],
 ): AuthenticatorFieldView {
+  const placeholder =
+    typeof described?.placeholder === 'function'
+      ? described.placeholder(app)
+      : described?.placeholder;
   const choices =
     described?.options ??
     declared.enum?.filter((value) => typeof value === 'string');
@@ -836,7 +850,7 @@ function describeField(
     required: described?.required ?? declared.required ?? false,
     secret: declared.secret ?? false,
     ...(declared.default === undefined ? {} : { default: declared.default }),
-    ...(described?.placeholder ? { placeholder: described.placeholder } : {}),
+    ...(placeholder ? { placeholder } : {}),
     ...(described?.advanced ? { advanced: true } : {}),
     ...(choices?.length
       ? {

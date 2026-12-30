@@ -17,8 +17,8 @@ import {
   BasicInformationLayout,
   documentFieldTitle,
   fieldInterface,
-  type ApprovalDisplayField,
 } from '../../designer/index.js';
+import type { ApprovalDisplayField } from '../../designer/approval-display.js';
 import {
   readDocumentModel,
   type ApprovalInfo,

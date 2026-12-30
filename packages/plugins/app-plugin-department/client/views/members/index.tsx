@@ -1,9 +1,4 @@
-import {
-  ListEmpty,
-  ListError,
-  resolveListState,
-  useService,
-} from '@nocobase/app-client';
+import { ListEmpty, ListError, resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -31,8 +26,6 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
-import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
-import { RefreshButton } from '../../components/refresh-button.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
@@ -45,7 +38,6 @@ import {
   SheetTitle,
 } from '../../components/ui/sheet.js';
 import { Switch } from '../../components/ui/switch.js';
-import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useDirectorySearch } from '../../hooks/use-directory-search.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
@@ -69,6 +61,7 @@ import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
+import { MemberActionButtons } from './member-action-buttons.js';
 import { MemberName } from './member-cells.js';
 import { useMemberColumns } from './use-member-columns.js';
 import type { MembersOutletContext } from './context.js';
@@ -151,7 +144,6 @@ export function MembersView(): ReactElement {
   const mobile = useIsMobile();
   const { createButton, addMembersButton, revision, highlight } =
     useDepartmentWorkspace();
-  const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
   const applySearch = (query: string) =>
     list.update(
@@ -262,41 +254,14 @@ export function MembersView(): ReactElement {
     () => void navigate({ pathname: 'departments/new', search: listSearch }),
     [navigate, listSearch],
   );
-  const addLabel = t('department.add');
-  const firstVariant = createButtonVariant(createButton, 'default');
-  const refreshLabel = t('common.refresh');
-  const refreshing = tree.loading || members.loading;
-  const headerActions = useMemo(
-    () =>
-      access.read ? (
-        <>
-          {/* The first department is added from the header; later ones beside the tree they join. */}
-          {canAddDepartment && noDepartments ? (
-            <Button variant={firstVariant} onClick={addDepartment}>
-              <PlusIcon />
-              {addLabel}
-            </Button>
-          ) : null}
-          <RefreshButton
-            label={refreshLabel}
-            refreshing={refreshing}
-            onRefresh={reload}
-          />
-        </>
-      ) : null,
-    [
-      access.read,
-      addDepartment,
-      addLabel,
-      canAddDepartment,
-      firstVariant,
-      noDepartments,
-      refreshLabel,
-      refreshing,
-      reload,
-    ],
+  const openAction = useCallback(
+    (key: string) =>
+      void navigate({
+        pathname: `actions/${encodeURIComponent(key)}`,
+        search: listSearch,
+      }),
+    [navigate, listSearch],
   );
-  const framed = useDepartmentFrameActions(headerActions);
   const { discard } = search;
   /** Selects in the tree, which leaves the search. */
   const select = useCallback(
@@ -339,7 +304,6 @@ export function MembersView(): ReactElement {
   const selectedDepartment = department
     ? index.byId.get(department)
     : undefined;
-  const actions = extensions.memberListActions.list();
   // Drawers keep the list's query, so closing one returns to the same department, filter and page.
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
@@ -407,17 +371,10 @@ export function MembersView(): ReactElement {
 
   const toolbarActions = (
     <>
-      {actions.map((action) => (
-        <span
-          key={action.key}
-          data-member-action={action.key}
-          className={cn(mobile && 'block empty:hidden')}
-        >
-          {action.render({
-            open: () => open(`actions/${encodeURIComponent(action.key)}`),
-          })}
-        </span>
-      ))}
+      <MemberActionButtons
+        onOpen={openAction}
+        className={cn(mobile && 'block empty:hidden')}
+      />
       {access.manage && membersRead ? (
         <Button
           // A workspace that styles only the buttons adding a department keeps this one secondary to them.
@@ -574,9 +531,9 @@ export function MembersView(): ReactElement {
 
   let layout: ReactElement;
   // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
-  // flash. The organization has no department the viewer can read: one message replaces the page's whole content, and
-  // its header offers the first department. A filter, a reload, a failure or departments without people keep the page as it is; a failed
-  // reload shows the tree's retry even when the last known tree was empty.
+  // flash. The organization has no department the viewer can read: one message replaces the page's whole content and
+  // offers the first department. A filter, a reload, a failure or departments without people keep the page as it is; a
+  // failed reload shows the tree's retry even when the last known tree was empty.
   if (!knownTree && !tree.failure) {
     layout = <DirectoryLoading label={t('common.loading')} />;
   } else if (noDepartments) {
@@ -587,13 +544,19 @@ export function MembersView(): ReactElement {
         description={t(
           access.manage ? 'empty.departmentsHint' : 'empty.departmentsReadOnly',
         )}
-        // Embedded without the module's header, the page offers the first department itself.
+        // Nothing for a reader, whose message then ends with the text instead of an empty row.
         action={
-          !framed && canAddDepartment ? (
-            <Button variant={firstVariant} onClick={addDepartment}>
-              <PlusIcon />
-              {addLabel}
-            </Button>
+          access.manage ? (
+            <div className='flex flex-wrap items-center justify-center gap-2'>
+              <Button
+                variant={createButtonVariant(createButton, 'default')}
+                onClick={addDepartment}
+              >
+                <PlusIcon />
+                {t('department.add')}
+              </Button>
+              <MemberActionButtons emptyOnly onOpen={openAction} />
+            </div>
           ) : undefined
         }
       />

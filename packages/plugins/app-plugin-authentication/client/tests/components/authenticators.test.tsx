@@ -21,10 +21,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePasswordLogin } from '../../actions/use-password-login.js';
 import { useAuthentication } from '../../auth-provider.js';
-import type {
-  AuthenticatorPlaceholder,
-  AuthenticatorSettingsFormProps,
-  ClientAuthenticatorType,
+import {
+  AuthenticatorError,
+  type AuthenticatorPlaceholder,
+  type AuthenticatorSettingsFormProps,
+  type ClientAuthenticatorType,
 } from '../../authenticators.js';
 import {
   useAuthenticatorSignInButtons,
@@ -62,6 +63,10 @@ const namespaces = {
   '@nocobase/i18n': {
     status: { loading: 'Loading' },
     actions: { close: 'Close' },
+  },
+  '@example/authenticator': {
+    signIn: 'Sign in with a touch',
+    failed: 'Nothing was touched',
   },
 };
 /** What `GET /get-session` answers, and what else the page's Better Auth client sent. */
@@ -140,9 +145,9 @@ function SignInPage(): ReactElement {
           {content}
         </section>
       ))}
-      {buttons.map(({ id, label, disabled, onClick }) => (
+      {buttons.map(({ id, label, text, disabled, onClick }) => (
         <button key={id} type='button' disabled={disabled} onClick={onClick}>
-          {label}
+          {text ?? label}
         </button>
       ))}
       <button
@@ -222,6 +227,27 @@ describe('the sign-in page', () => {
     expect(screen.getByRole('button', { name: 'Contoso' })).toBeEnabled();
   });
 
+  it('shows the button text a type brings, and why its own sign-in failed', async () => {
+    const text = (key: string, defaultValue: string) => ({
+      ns: '@example/authenticator',
+      key,
+      defaultValue,
+    });
+    const page = await renderSignIn([{ ...oidc, type: 'touch' }], {
+      type: 'touch',
+      signInText: text('signIn', 'Sign in with a touch'),
+      onSignInClick: () => {
+        throw new AuthenticatorError(text('failed', 'Nothing was touched'));
+      },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in with a touch' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts()).toMatchObject([{ title: 'Nothing was touched' }]),
+    );
+  });
+
   it('loads a form when it is shown, and keeps the password form when that fails', async () => {
     const Form = ({
       authenticator,
@@ -255,14 +281,23 @@ describe('the sign-in page', () => {
     ['account_not_linked', /not linked to a user yet/u],
     ['signup_disabled', /No user belongs to this account/u],
     ['something_else', /Could not sign in/u],
-  ])('says why a provider answered %s', async (error, text) => {
-    const page = await renderSignIn([oidc], undefined, `/login?error=${error}`);
-    await waitFor(() =>
-      expect(page.toasts().map(({ title }) => title)).toEqual([
-        expect.stringMatching(text),
-      ]),
-    );
-  });
+    ['TOKEN_EXPIRED', /verification link is invalid or has expired/u],
+    ['USER_NOT_FOUND', /verification link is invalid or has expired/u],
+  ])(
+    'says why a provider or a verification link answered %s',
+    async (error, text) => {
+      const page = await renderSignIn(
+        [oidc],
+        undefined,
+        `/login?error=${error}`,
+      );
+      await waitFor(() =>
+        expect(page.toasts().map(({ title }) => title)).toEqual([
+          expect.stringMatching(text),
+        ]),
+      );
+    },
+  );
 
   describe('once a password was accepted that needs a second factor', () => {
     const start = async () => {
@@ -1689,7 +1724,7 @@ describe('managing authenticators', () => {
           <Link replace to='/settings'>
             Back to settings
           </Link>
-          <Link to='/settings/authentication/passkey'>Passkey guide</Link>
+          <Link to='/settings/authentication/ldap'>LDAP details</Link>
           <button type='button' onClick={() => navigate(-1)}>
             Browser back
           </button>
@@ -1698,9 +1733,7 @@ describe('managing authenticators', () => {
             <Route
               path='/settings/authentication'
               element={<AuthenticationSettingsPage />}
-            >
-              <Route path='passkey' element={<p>About passkeys</p>} />
-            </Route>
+            />
             <Route
               path='*'
               element={
@@ -1739,6 +1772,11 @@ describe('managing authenticators', () => {
         () => follow('Back to settings'),
         '/settings',
       ],
+      [
+        'a link to a page with an address below it',
+        () => follow('LDAP details'),
+        '/settings/authentication/ldap',
+      ],
       ['the browser’s Back', () => press('Browser back'), '/settings/users'],
     ])('asks before %s leaves the page', async (_, leave, destination) => {
       await change();
@@ -1755,7 +1793,7 @@ describe('managing authenticators', () => {
       await waitFor(() => expect(address()).toBe(destination));
     });
 
-    it('keeps it without asking on another part of the item and on a guide over the page, and asks on another item', async () => {
+    it('keeps it without asking on another part of the item, and asks on another item', async () => {
       await change();
       const form = await pane('Email & password');
       const section = (name: string) =>
@@ -1767,13 +1805,6 @@ describe('managing authenticators', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull();
       section('Sign-in & password');
       await waitFor(() => expect(minimum()).toHaveValue('10'));
-
-      follow('Passkey guide');
-      expect(await screen.findByText('About passkeys')).toBeVisible();
-      press('Browser back');
-      await waitFor(() => expect(address()).toBe('/settings/authentication'));
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-      expect(minimum()).toHaveValue('10');
 
       choose(/^corp/u);
       press('Discard changes', await screen.findByRole('alertdialog'));
@@ -2099,7 +2130,7 @@ describe('managing authenticators', () => {
         within(form)
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label')),
-      ).toEqual(['Copy Activate Company directory']);
+      ).toEqual(['Copy Company directory']);
       page.unmount();
 
       types.push({

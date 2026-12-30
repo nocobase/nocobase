@@ -145,6 +145,26 @@ export function LineIcon(props: ProviderIconProps): ReactElement {
   );
 }
 
+/** A person beside a key, as browsers mark passkeys. */
+export function PasskeyIcon(props: ProviderIconProps): ReactElement {
+  return (
+    <Mark {...props}>
+      <g
+        fill='none'
+        stroke='currentColor'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+        strokeWidth='2'
+      >
+        <circle cx='9' cy='7' r='4' />
+        <path d='M2 21v-1a6 6 0 0 1 6-6h3' />
+        <circle cx='18' cy='12' r='3' />
+        <path d='M18 15v7l2-1.5M18 18.5h2' />
+      </g>
+    </Mark>
+  );
+}
+
 export function OidcIcon(props: ProviderIconProps): ReactElement {
   return (
     <Mark {...props}>

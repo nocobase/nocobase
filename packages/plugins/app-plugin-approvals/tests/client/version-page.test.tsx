@@ -27,6 +27,8 @@ import {
   useApprovalSlots,
   type FlowDescriber,
 } from '../../client/extensions/slots.js';
+import { readFlow } from '../../client/designer/flow-model.js';
+import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
 import ApprovalAdminListPage from '../../client/pages/admin/list-content.js';
 import VersionPage from '../../client/pages/admin/version-page.js';
@@ -193,6 +195,54 @@ const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
   2: detail(V2, { nodes: { lead: { users: [BOB] } } }),
 });
 
+/** Version 1 with an event before submission and one after the team lead acts. */
+const withEvents = (): ApprovalVersionDetail => {
+  const base = detail(V1, { nodes: { lead: { users: [ALICE] } } });
+  const none = {
+    reads: [],
+    writes: [],
+    functions: [],
+    setFields: [],
+    setsRefKey: false,
+  };
+  return {
+    ...base,
+    files: {
+      ...base.files,
+      'hooks/beforeStart.ts': '// budget-code',
+      'hooks/node.lead.afterAct.ts': '// record-code',
+    },
+    hookManifest: [
+      {
+        id: 'node.lead.afterAct',
+        moment: 'node.lead.afterAct',
+        scope: 'node',
+        nodeKey: 'lead',
+        blocking: false,
+        file: 'hooks/node.lead.afterAct.ts',
+        title: 'Record the decision',
+        detectedEffects: { ...none, writes: ['decisions'] },
+      },
+      {
+        id: 'beforeStart',
+        moment: 'beforeStart',
+        scope: 'approval',
+        blocking: true,
+        file: 'hooks/beforeStart.ts',
+        title: 'Check the budget',
+        description: 'Refuses trips over budget',
+        kind: 'validate',
+        detectedEffects: {
+          ...none,
+          reads: ['budgets'],
+          functions: ['trip.rate'],
+          setFields: ['amount'],
+        },
+      },
+    ],
+  };
+};
+
 const answer = (server: Server) => (call: ApiCall) => {
   server.calls.push(call);
   const { path } = call;
@@ -255,6 +305,8 @@ const answer = (server: Server) => (call: ApiCall) => {
     };
   if (path === 'approvalFlows/roles')
     return { data: [{ key: 'member', title: 'Members' }] };
+  if (path === 'approvalFlows/functions')
+    return { data: [{ name: 'trip.rate', title: 'Look up a rate' }] };
   if (path === 'approvalFlows/trip/initiators')
     return { data: [], meta: { total: 4, page: 1, pageSize: 1 } };
   const one = /^approvalFlows\/trip\/versions\/(\d+)$/.exec(path);
@@ -342,7 +394,10 @@ describe('community version page', () => {
     }
     await open(
       '/settings/approvals/flows/trip/1/flow',
-      { flows: ['view', 'manage', 'configure', 'delete'], calls: [] },
+      {
+        flows: ['view', 'publish', 'manage', 'configure', 'delete'],
+        calls: [],
+      },
       <WithDeleteDialog />,
     );
     fireEvent.click(
@@ -356,7 +411,7 @@ describe('community version page', () => {
 
   it('draws the flow read-only with its branches, and shows the settings of the node chosen in the designer’s panel', async () => {
     await open('/settings/approvals/flows/trip/1/flow', {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
     });
     // The designer's tabs, without a read-only label: reading only is what this edition does.
@@ -369,6 +424,7 @@ describe('community version page', () => {
       'Form fields',
       'Flow design',
       'Notifications',
+      'Events',
     ]);
     expect(screen.queryByText('Read only')).toBeNull();
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
@@ -726,6 +782,145 @@ describe('community version page', () => {
     expect(within(list).queryByRole('button', { name: /sent/ })).toBeNull();
   });
 
+  it('marks errors on the container heading without marking its children', async () => {
+    const node = {
+      key: 'finance',
+      name: 'Finance',
+      type: 'approve',
+      assignee: { type: 'env' },
+    };
+    const group = {
+      type: 'gate',
+      key: 'review',
+      name: 'Joint review',
+      config: { branches: [{ node }] },
+    };
+    const error = {
+      level: 'error',
+      code: 'SCHEMA',
+      file: 'flow.json',
+      message: 'Invalid configuration',
+    } as const;
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <FlowListView
+        flow={readFlow(
+          JSON.stringify({ start: { allUsers: true }, nodes: [group] }),
+        )}
+        env={undefined}
+        text={(value) => value ?? ''}
+        roleTitle={(key) => key}
+        selected={undefined}
+        onSelect={() => {}}
+        problems={new Map([['review', [error]]])}
+      />,
+    );
+    const heading = await screen.findByRole('button', { name: /Joint review/ });
+    expect(within(heading).getByLabelText('Errors')).toBeVisible();
+    expect(
+      within(screen.getByRole('button', { name: /Finance/ })).queryByLabelText(
+        'Errors',
+      ),
+    ).toBeNull();
+  });
+
+  it("shows a container's children in the diagram, the list and the read-only panel", async () => {
+    const child = (key: string, name: string) => ({
+      key,
+      name,
+      type: 'approve',
+      assignee: { type: 'env' },
+    });
+    const found = detail(V1, { nodes: { finance: { users: [ALICE] } } });
+    const server: Server = {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...found,
+          files: {
+            ...found.files,
+            'flow.json': JSON.stringify({
+              start: { allUsers: true },
+              nodes: [
+                {
+                  key: 'review',
+                  type: 'gate',
+                  name: 'Joint review',
+                  config: {
+                    branches: [
+                      {
+                        when: 'amount > 1000',
+                        node: child('finance', 'Finance'),
+                      },
+                      { node: child('legal', 'Legal') },
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
+        },
+      },
+    };
+    function Page(): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            nodeTypes: [
+              {
+                type: 'gate',
+                icon: BadgeCheck,
+                name: 'Gate',
+                description: '',
+                defaultConfig: () => ({ branches: [] }),
+                summary: () => null,
+                Settings: () => <p>Gate settings</p>,
+                container: {
+                  branchLabel: (_, index) => (index ? null : 'Large amounts'),
+                  join: () => 'Everyone finishes',
+                },
+              },
+            ],
+          }}
+        >
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+          </Routes>
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    await open('/settings/approvals/flows/trip/1/flow', server, <Page />);
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    expect(within(diagram).getByText('Large amounts')).toBeVisible();
+    expect(within(diagram).getByText('Legal')).toBeVisible();
+    fireEvent.click(
+      within(diagram).getByRole('button', { name: 'Everyone finishes' }),
+    );
+    expect(await screen.findByText('Gate settings')).toBeVisible();
+    fireEvent.click(within(diagram).getByText('Finance'));
+    // The panel says when a child takes part.
+    expect(await screen.findByText('amount > 1000')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
+    const list = await screen.findByRole('region', { name: 'Flow' });
+    expect(
+      await within(list).findByRole('button', { name: /finance/ }),
+    ).toHaveTextContent(/Large amounts.*Alice/);
+    fireEvent.click(within(list).getByRole('button', { name: /Joint review/ }));
+    expect(await screen.findByText('Gate settings')).toBeVisible();
+    fireEvent.change(within(list).getByRole('textbox'), {
+      target: { value: 'joint' },
+    });
+    expect(within(list).getByRole('button', { name: /legal/ })).toBeVisible();
+  });
+
   it('lists the form fields as the designer does, and the notifications, read-only', async () => {
     await open('/settings/approvals/flows/trip/1/fields', {
       flows: ['view'],
@@ -823,6 +1018,95 @@ describe('community version page', () => {
         name: /customize|insert variable|restore|copy to/i,
       }),
     ).toBeNull();
+  });
+
+  it('shows the events a version defines in flow order, with nothing to change', async () => {
+    await open('/settings/approvals/flows/trip/1/events', {
+      flows: ['view', 'publish', 'manage', 'configure', 'code'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    const moments = await screen.findByRole('navigation', { name: 'Events' });
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Applicant',
+      'Team lead',
+      'Finance check',
+      'General manager',
+      'End',
+    ]);
+    // The first defined event is chosen; its code stays closed until asked for.
+    expect(
+      within(moments).getByRole('button', { current: true }),
+    ).toHaveTextContent('Before submission');
+    expect(
+      screen.getByRole('heading', { name: 'Check the budget' }),
+    ).toBeVisible();
+    expect(screen.getByText('Refuses trips over budget')).toBeVisible();
+    expect(
+      screen.getByText('This event can reject the current submission.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Read budgets; Call Look up a rate; Set Amount'),
+    ).toBeVisible();
+    expect(screen.queryByText(/budget-code/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Code/ }));
+    expect(await screen.findByText(/budget-code/)).toBeVisible();
+
+    fireEvent.click(
+      within(moments).getAllByRole('button', { name: /After completion/ })[0]!,
+    );
+    expect(await screen.findByText('No event defined yet')).toBeVisible();
+    fireEvent.click(within(moments).getByRole('switch'));
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Applicant', 'Team lead']);
+    expect(
+      screen.queryByRole('button', { name: /add|edit|agent|delete|save/i }),
+    ).toBeNull();
+  });
+
+  it('says so when a version defines no events, and asks for no function titles', async () => {
+    const calls: ApiCall[] = [];
+    await open('/settings/approvals/flows/trip/1/events', {
+      flows: ['view'],
+      calls,
+    });
+    expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+    expect(calls.map(({ path }) => path)).not.toContain(
+      'approvalFlows/functions',
+    );
+  });
+
+  it('counts a step’s events on the flow and shows them in its details', async () => {
+    await open('/settings/approvals/flows/trip/1/flow', {
+      flows: ['view'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    fireEvent.click(within(diagram).getByText('Team lead'));
+    const lead = await screen.findByRole('complementary', {
+      name: 'Team lead',
+    });
+    fireEvent.click(within(lead).getByRole('tab', { name: /Events/ }));
+    expect(
+      await within(lead).findByRole('heading', { name: 'Record the decision' }),
+    ).toBeVisible();
+    expect(within(lead).getByText('Write decisions')).toBeVisible();
+    fireEvent.click(within(lead).getByRole('button', { name: 'View code' }));
+    expect(within(lead).getByText(/record-code/)).toBeVisible();
+
+    fireEvent.click(within(diagram).getByRole('button', { name: /^End/ }));
+    const end = await screen.findByRole('complementary', { name: 'End' });
+    expect(within(end).getByText(/No events on this node/)).toBeVisible();
+    expect(within(end).queryByRole('tab')).toBeNull();
   });
 
   it('previews a template with sample words in its own language, under controls in the interface’s', async () => {
@@ -1002,7 +1286,7 @@ describe('community version page', () => {
 
   it('shows the basic information as the designer does, with nothing to change', async () => {
     const server: Server = {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
     };
     await open('/settings/approvals/flows/trip/2/basic', server);
@@ -1097,7 +1381,7 @@ describe('community version page', () => {
 
   it('shows a used version without a lock notice or a copy', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
-      flows: ['view', 'manage', 'configure'],
+      flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
       details: {
         2: detail(view(2, { frozen: true, firstUsedAt: '2026-12-02' }), {
@@ -1114,7 +1398,7 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
-  it('offers using another version only to someone who may manage flows', async () => {
+  it('offers using another version only to someone who may publish flows', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
       calls: [],
@@ -1126,7 +1410,7 @@ describe('community version page', () => {
       screen.queryByRole('button', { name: 'Use this version' }),
     ).toBeNull();
 
-    const server: Server = { flows: ['view', 'manage'], calls: [] };
+    const server: Server = { flows: ['view', 'publish', 'manage'], calls: [] };
     const page = await open('/settings/approvals/flows/trip/2/basic', server);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Use this version' }),
@@ -1166,7 +1450,7 @@ describe('community version page', () => {
     readOnly.unmount();
 
     const enableServer: Server = {
-      flows: ['view', 'manage'],
+      flows: ['view', 'publish', 'manage'],
       calls: [],
       overview: { enabled: false },
     };
@@ -1189,7 +1473,7 @@ describe('community version page', () => {
     disabled.unmount();
 
     const disableServer: Server = {
-      flows: ['view', 'manage'],
+      flows: ['view', 'publish', 'manage'],
       calls: [],
       overview: { enabled: true },
     };
@@ -1415,7 +1699,7 @@ describe('access requirements', () => {
   it('counts them with view', async () => {
     await open(
       '/',
-      { flows: ['view', 'manage', 'configure'], calls: [] },
+      { flows: ['view', 'publish', 'manage', 'configure'], calls: [] },
       <Probe />,
     );
     expect(await screen.findByLabelText('Access')).toHaveTextContent(

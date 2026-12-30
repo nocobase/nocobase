@@ -30,6 +30,28 @@ export interface EnvField {
   readonly env: EnvDeclaration;
 }
 
+export const NODE_HOOK_PHASES = [
+  'afterEnter',
+  'beforeAct',
+  'afterAct',
+  'afterLeave',
+] as const;
+/** @deprecated Use nodeHookPhases instead. */
+export const CC_HOOK_PHASES = ['afterEnter', 'afterLeave'] as const;
+export type NodeHookPhase = (typeof NODE_HOOK_PHASES)[number];
+/** The phases a plugin step can offer: nobody acts on the step itself, so it has none of an action's. */
+export type PluginHookPhase = Extract<
+  NodeHookPhase,
+  'afterEnter' | 'afterLeave'
+>;
+/** The hooks a plugin step type declares, and the outcomes its `afterLeave` reports. */
+export interface PluginNodeHooks {
+  readonly hooks: readonly PluginHookPhase[];
+  readonly outcomes: readonly string[];
+}
+export type NodeHookOutcome =
+  'approved' | 'rejected' | 'returned' | 'cancelled';
+
 /** What the checks need to know about a node type. */
 export interface DefinitionNodeType {
   readonly type: string;
@@ -38,6 +60,9 @@ export interface DefinitionNodeType {
   readonly hasAssignees: boolean;
   /** Has a read-only column in permissions.json (cc). */
   readonly hasColumn: boolean;
+  readonly hooks: readonly NodeHookPhase[];
+  readonly hookActions: readonly string[];
+  readonly hookOutcomes: readonly NodeHookOutcome[];
 }
 
 const defs = flowSchema['$defs'] as Readonly<Record<string, JsonSchema>>;
@@ -102,24 +127,36 @@ const assigneeUsers = {
 export const NODE_TYPES: readonly DefinitionNodeType[] = [
   {
     type: 'approve',
+    hooks: NODE_HOOK_PHASES,
+    hookActions: ['approve', 'reject', 'return'],
+    hookOutcomes: ['approved', 'rejected', 'returned', 'cancelled'],
     configSchema: withEnv(defs['approve'], assigneeUsers),
     hasAssignees: true,
     hasColumn: true,
   },
   {
     type: 'handle',
+    hooks: NODE_HOOK_PHASES,
+    hookActions: ['done', 'return'],
+    hookOutcomes: ['approved', 'returned', 'cancelled'],
     configSchema: withEnv(defs['handle'], assigneeUsers),
     hasAssignees: true,
     hasColumn: true,
   },
   {
     type: 'branch',
+    hooks: [],
+    hookActions: [],
+    hookOutcomes: [],
     configSchema: defs['branch'],
     hasAssignees: false,
     hasColumn: false,
   },
   {
     type: 'cc',
+    hooks: CC_HOOK_PHASES,
+    hookActions: [],
+    hookOutcomes: ['approved'],
     configSchema: withEnv(defs['cc'], {
       users: {
         description: 'The people when to contains env.',
@@ -133,6 +170,14 @@ export const NODE_TYPES: readonly DefinitionNodeType[] = [
 
 export function nodeType(type: string): DefinitionNodeType | undefined {
   return NODE_TYPES.find((candidate) => candidate.type === type);
+}
+
+/** `plugins` holds the installed plugin step types with hooks; without it only built-in steps have any. */
+export function nodeHookPhases(
+  type: string,
+  plugins?: ReadonlyMap<string, PluginNodeHooks>,
+): readonly NodeHookPhase[] {
+  return nodeType(type)?.hooks ?? plugins?.get(type)?.hooks ?? [];
 }
 
 /** The `x-env` fields of a config schema. */

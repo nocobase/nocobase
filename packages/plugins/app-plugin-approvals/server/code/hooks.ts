@@ -1,3 +1,5 @@
+import { placedNodes } from '../../shared/definition/node-paths.js';
+import { nodeHookPhases } from '../../shared/definition/node-types.js';
 import { hasCompiler } from './typescript.js';
 import { mergeAccess } from './hook-access.js';
 import type { HookSource } from './hook-source.js';
@@ -12,7 +14,6 @@ import {
   START_HOOK_PHASES,
   END_HOOK_PHASES,
   NODE_HOOK_PHASES,
-  CC_HOOK_PHASES,
   type HookManifestItem,
 } from '../../shared/hook-manifest.js';
 import { hookProbes, hookSites, probeActor } from './hook-probe.js';
@@ -67,7 +68,6 @@ export const isHooksLibFile = (path: string): boolean =>
 /** The flat names of section 3. */
 const FLOW_HOOKS = new Set<string>([...START_HOOK_PHASES, ...END_HOOK_PHASES]);
 const NODE_HOOKS = new Set<string>(NODE_HOOK_PHASES);
-const CC_HOOKS = new Set<string>(CC_HOOK_PHASES);
 
 /** What the sandbox reads of the default export: the type of each value, by its place. */
 interface HooksOutline {
@@ -457,13 +457,67 @@ export async function checkApprovalHooks(
   if (problems.length) return problems;
   if (![...pkg.files.keys()].some(isHookFile)) return problems;
   const flow = parse<Flow>(pkg.files.get('flow.json'));
-  const sites = hookSites(flow?.nodes);
-  const nodes = new Map(sites.map(({ node }) => [node.key, node.type]));
+  const nodes = new Map<string, string>();
+  for (const { node } of placedNodes(flow?.nodes ?? []))
+    if (typeof node.key === 'string') nodes.set(node.key, node.type);
+  const actions = extensionHookActions(context.extensions);
+  const source = hooksSource(pkg.files);
+  const position = (moment: string): Partial<CodeDiagnostic> => {
+    const file = source.eventFiles.get(moment);
+    return file ? { file, line: 1 } : {};
+  };
+  for (const name of source.eventFiles.keys()) {
+    if (FLOW_HOOKS.has(name)) continue;
+    const node = parseNodeHookName(name);
+    if (!node || !NODE_HOOKS.has(node.moment)) {
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          `"${name}" is not a hook: use beforeStart, afterStart, afterEnd or node.<key>.<moment>`,
+          position(name),
+        ),
+      );
+      continue;
+    }
+    const { key, moment } = node;
+    const type = nodes.get(key);
+    if (type === undefined) {
+      problems.push(
+        problem(
+          'HOOKS_UNKNOWN_NODE',
+          `${name}: flow.json has no node "${key}"`,
+          position(name),
+          { key },
+        ),
+      );
+      continue;
+    }
+    const phases = nodeHookPhases(type, actions.nodeTypes);
+    if (!phases.some((phase) => phase === moment))
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          phases.length
+            ? `${name}: node "${key}" (${type}) supports only ${phases.join(', ')}.`
+            : `${name}: node "${key}" (${type}) does not support node hooks. Use afterEnter on the next approve or handle node, or afterEnd on the approval.`,
+          position(name),
+        ),
+      );
+  }
+  if (problems.length) return problems;
   const model = parseDocumentModel(pkg.files.get(MODEL_FILE));
   if (model?.type !== 'object' || !model.properties) return problems;
   const env = approvalEnv({
     model,
-    nodeKeys: [...nodes.keys()],
+    // Keep the compiled environment fingerprint stable, including plugin keys but excluding branches.
+    nodeKeys: [...nodes]
+      .filter(([, type]) => type !== 'branch')
+      .map(([key]) => key),
+    pluginTypes: new Map(
+      [...(actions.nodeTypes ?? [])]
+        .filter(([type]) => [...nodes.values()].includes(type))
+        .map(([type, { outcomes }]) => [type, outcomes]),
+    ),
     ...(context.functions ? { functions: context.functions } : {}),
   });
   const extensionTypes =
@@ -482,7 +536,6 @@ export async function checkApprovalHooks(
         { rebuild: 'required' },
       ),
     ];
-  const source = hooksSource(pkg.files);
   let script: string;
   try {
     script = await compileHooks(pkg.files);
@@ -524,42 +577,15 @@ export async function checkApprovalHooks(
     return problems;
   }
 
-  const position = (moment: string): Partial<CodeDiagnostic> => {
-    const file = source.eventFiles.get(moment);
-    return file ? { file, line: 1 } : {};
-  };
-  const shape = (message: string, key?: string) =>
-    problems.push(problem('HOOKS_SHAPE', message, key ? position(key) : {}));
   for (const [name, type] of Object.entries(outline.keys)) {
-    if (!FLOW_HOOKS.has(name)) {
-      const node = parseNodeHookName(name);
-      if (!node || !NODE_HOOKS.has(node.moment)) {
-        shape(
-          `"${name}" is not a hook: use beforeStart, afterStart, afterEnd or node.<key>.<moment>`,
-          name,
-        );
-        continue;
-      }
-      const { key, moment } = node;
-      const nodeType = nodes.get(key);
-      if (nodeType === undefined) {
-        problems.push(
-          problem(
-            'HOOKS_UNKNOWN_NODE',
-            `${name}: flow.json has no approve, handle or cc node "${key}"`,
-            position(name),
-            { key },
-          ),
-        );
-        continue;
-      }
-      if (nodeType === 'cc' && !CC_HOOKS.has(moment)) {
-        shape(`${name}: a cc node only has afterEnter and afterLeave`, name);
-        continue;
-      }
-    }
     if (type !== 'event')
-      shape(name + ' must default-export one defineHook declaration.', name);
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          name + ' must default-export one defineHook declaration.',
+          position(name),
+        ),
+      );
   }
   const locale = context.defaultLocale ?? 'en-US';
   const messages = parse<object>(pkg.files.get(`locales/${locale}.json`)) ?? {};
@@ -575,7 +601,7 @@ export async function checkApprovalHooks(
     messages: flattenMessages(messages),
     nodes,
     eventFiles: source.eventFiles,
-    actions: extensionHookActions(context.extensions),
+    actions,
   });
   problems.push(...projection.problems);
   const permissions = parse<FieldPermissions>(
@@ -608,6 +634,7 @@ export async function checkApprovalHooks(
   );
   if (!interceptors.size) return problems;
   const translations = flattenMessages(messages);
+  const sites = hookSites(flow?.nodes);
   for (const probe of hookProbes(sites, translations, context.extensions)) {
     const name = probe.event;
     const item = interceptors.get(name);

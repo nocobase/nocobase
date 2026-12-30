@@ -283,10 +283,11 @@ describe('API keys', () => {
       });
       const { key } = (await created.json()) as { key: string };
       const headers = { 'x-api-key': key };
-      expect(
-        (await call('/update-user', { headers, body: { name: 'Before' } }))
-          .status,
-      ).toBe(200);
+      const active = await auth.handler(
+        new Request(`${BASE_URL}/get-session`, { headers }),
+      );
+      expect(active.status).toBe(200);
+      expect(await active.json()).toMatchObject({ user: { id: user.id } });
 
       await database
         .connection()
@@ -305,7 +306,7 @@ describe('API keys', () => {
         const response = await call(path, { headers, body });
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({
-          code: 'ACCOUNT_DISABLED',
+          code: 'SCOPED_KEY_FORBIDDEN',
         });
       }
       const session = await auth.handler(

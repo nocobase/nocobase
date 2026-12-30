@@ -5,6 +5,7 @@ import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   ...pagesRuRU,
+  fileUsage: 'Вложения писем',
   content: {
     memberSyncPending:
       'Текст письма ещё не загружен. Он появится после следующей синхронизации участника.',

@@ -19,6 +19,7 @@ import {
 import type { ApprovalProblem } from '../../shared/definition/problems.js';
 import {
   checkApprovalPackage,
+  reservedCollections,
   type ApprovalCheckContext,
   type ApprovalPackage,
 } from '../definitions/check.js';
@@ -100,7 +101,7 @@ export async function checkApprovalPackageFully(
   problems.push(...errors);
   // The users service validates all parameters before resolving, then filters active accounts in batches.
   const entries = [...pending.values()];
-  for (let start = 0; service && start < entries.length;) {
+  for (let start = 0; service?.resolve && start < entries.length;) {
     try {
       await service.resolve(
         entries.slice(start).map(({ condition }) => condition),
@@ -135,7 +136,11 @@ export async function checkApprovalPackageFully(
   const model = parseDocumentModel(pkg.files.get(MODEL_FILE));
   const targetProblems =
     model && context.relationDatabase
-      ? await checkRelationTargets(model, context.relationDatabase)
+      ? await checkRelationTargets(
+          model,
+          context.relationDatabase,
+          reservedCollections(context),
+        )
       : [];
   return [
     ...problems,

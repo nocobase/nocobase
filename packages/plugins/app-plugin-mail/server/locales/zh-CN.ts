@@ -45,6 +45,8 @@ const zhCN: MailServerResource = {
     providerUnavailable: '无法连接邮件服务，请稍后重试。',
     reauthorizationRequired: '需要重新连接此邮箱账号后才能继续使用。',
     syncRunNotFound: '未找到邮件同步任务。',
+    forwardAttachmentUnavailable: '无法下载原附件，请检查原邮件后重试。',
+    attachmentsTooLarge: '附件总大小不能超过 25 MB。',
     messageNotFound: '未找到邮件。',
     authorizationStateRequired: '必须提供邮件授权状态。',
     settingsChanged: '配置刚被其他人修改过，请刷新后重试。',

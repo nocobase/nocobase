@@ -853,6 +853,74 @@ describe('engine', () => {
       code: 'INVALID_ARGUMENT',
     });
   });
+  it('lets a trusted plugin step archive a reviewer attachment hidden from the applicant', async () => {
+    extensions.nodeTypes.set('archive', {
+      type: 'archive',
+      schema: { type: 'object' },
+      outcomes: ['ok'],
+      compile: () => null,
+      async enter({ values }) {
+        return {
+          kind: 'complete',
+          outcome: 'ok',
+          save: { archived: values['evidence'] },
+        };
+      },
+    });
+    const pkg = flowPackage({
+      nodes: [
+        approve('fin'),
+        { type: 'archive', key: 'store', name: 'Archive', config: {} },
+      ],
+    });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    for (const name of ['evidence', 'archived'])
+      model.fields.push({ name, type: 'belongsTo', target: 'files' });
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.evidence = { fin: 'edit' };
+    permissions.fields.archived = { fin: 'read' };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const id = await h.draft();
+    await h.submit(id);
+    const fileId = randomUUID();
+    const evidence = {
+      fileId,
+      filename: 'review.txt',
+      mimeType: 'text/plain',
+      size: 1,
+    };
+    const now = new Date();
+    await h.testDatabase.connection
+      .repository(COLLECTIONS.attachments)
+      .createOne({
+        values: {
+          id: fileId,
+          filename: evidence.filename,
+          mimeType: evidence.mimeType,
+          size: 1,
+          documentId: null,
+          uploadedById: USERS.mgr,
+          key: 'review',
+          disk: 'local',
+          ext: 'txt',
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    await h.act(id, USERS.mgr, 'approve', { values: { evidence } });
+    expect(await h.status(id)).toBe('approved');
+    expect(JSON.parse((await h.document(id)).data)).toMatchObject({
+      evidence,
+      archived: evidence,
+    });
+    const applicant = await h.views.document(id, { id: USERS.lin });
+    expect(applicant.values).not.toHaveProperty('evidence');
+    expect(applicant.values).not.toHaveProperty('archived');
+  });
+
   it('checks, previews and resumes a plugin step once, including cancellation and scoped starts', async () => {
     const leaves: string[] = [];
     let immediate = false;

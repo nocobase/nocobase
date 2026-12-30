@@ -41,6 +41,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Мои диалоги',
   fileUsage: 'Вложения чата',
+  skillFileUsage: 'Файлы навыков',
   modelSuggestions: {
     design:
       'Самая сильная модель для рассуждений: проектирование решений, архитектура, разбор сложных проблем и ревью важных изменений. Справится и с обычной разработкой, изменениями в нескольких пакетах и подготовкой предложений.',
@@ -127,6 +128,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Этот Chat Agent недоступен.',
       EFFORT_UNSUPPORTED:
         'Агент не поддерживает выбранный уровень рассуждений. Выберите другой.',
+      MODEL_KEY_REQUIRED:
+        'После смены провайдера, протокола, хоста или порта введите ключ API заново.',
       MODEL_UNAVAILABLE: 'Эта модель недоступна.',
       NO_CHAT_AGENT: 'Нет доступных вам Chat Agent.',
       SERVICE_UNAVAILABLE: 'Сервис моделей не найден или отключён.',

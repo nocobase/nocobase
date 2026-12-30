@@ -33,12 +33,12 @@ function: Community approval management
   {
     "key": "approvals.preflight",
     "title": "A developer checks a package before deployment",
-    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."
+    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. A business relation or nested snapshot that points to an internal or extension-reserved collection is flagged as MODEL_INVALID. Only check is available under approvals in the deployment CLI."
   },
   {
     "key": "approvals.remote-enable",
     "title": "A publisher selects the version for new requests in Approval management",
-    "expected": "After confirmation, approvals get shows the reviewed version as current. Viewers, agents, scoped API keys and service account keys cannot change the version.",
+    "expected": "After confirmation, approvals get shows the reviewed version as current. Sessions, Agents and scoped keys can publish with View and Publish approval flows. Design permission alone cannot change the version.",
     "permission": true
   },
   {
@@ -64,7 +64,7 @@ function: Community approval management
   {
     "key": "approvals.community-version-flow",
     "title": "An administrator reviews the read-only flow of a repository-managed approval",
-    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
+    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications, Events and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
   },
   {
     "key": "approvals.community-step-settings",
@@ -105,7 +105,7 @@ function: Community approval management
   {
     "key": "approvals.community-activate",
     "title": "An administrator uses another version",
-    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Manage approval flows sees no Use this version button.",
+    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Publish approval flows sees no Use this version button.",
     "permission": true
   },
   {
@@ -144,7 +144,7 @@ function: Community approval management
   {
     "key": "approvals.community-role-review",
     "title": "An administrator reviews the approval permissions about to be added to a role",
-    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. After turning on Manage approval flows for an empty role and confirming the high-risk notice, Enter page stays off, the row offers Open the page, and Review changes lists exactly two additions (View approval flows and Manage approval flows), one of them high risk. After choosing Open the page it lists exactly three (Allow access as well), still with one high-risk permission.",
+    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. Granting Manage approval flows also selects View. Manage is sensitive. Code, Publish, and page access stay off.",
     "permission": true
   },
   {

@@ -5,7 +5,6 @@ import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
-import { driveManagerToken } from '@nocobase/app-server/drive';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -18,10 +17,6 @@ import {
   describeRoute,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import type {
-  ServiceContainer,
-  ServiceToken,
-} from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -35,31 +30,19 @@ import {
   type AppearanceAssetExtension,
 } from '../../shared/assets.js';
 
+import {
+  APPEARANCE_ASSET_FILE_PATTERN,
+  defaultAppearanceDisk,
+  readAppearanceAsset,
+  storeAppearanceAsset,
+} from '../appearance-assets.js';
+
 import { ConfigAppearanceAssetSchema } from './schemas.js';
 
-/** Where the brand images live on the default disk; nothing else is ever read from or written to it here. */
-const PREFIX = 'appearance';
 /** Room for the multipart boundary and part headers on top of the file itself. */
 const ENVELOPE = 16 * 1024;
-const FILE_PATTERN = /^[0-9a-f-]{36}\.(png|jpe?g|webp|svg|ico)$/u;
 const tags = ['Config'];
 const domain = 'config';
-
-type DriveDisk = ReturnType<
-  (typeof driveManagerToken extends ServiceToken<infer T> ? T : never)['use']
->;
-
-/** The default disk, or undefined when the application has none it can use. */
-export function appearanceDisk(
-  container: ServiceContainer,
-): DriveDisk | undefined {
-  if (!container.has(driveManagerToken)) return undefined;
-  try {
-    return container.resolve(driveManagerToken).use();
-  } catch {
-    return undefined;
-  }
-}
 
 function assetError(
   status: 'INVALID_ARGUMENT' | 'FAILED_PRECONDITION' | 'NOT_FOUND',
@@ -134,8 +117,8 @@ export function matchesSignature(
 }
 
 /**
- * `POST /api/config/appearance/assets` stores a brand image on the application's default disk, and
- * `GET /api/config/appearance/assets/:file` serves it to anyone, signed in or not: the sign-in page, the browser tab and
+ * `POST /api/config/appearance/assets` stores a brand image on the application's default disk and
+ * records that disk, and `GET /api/config/appearance/assets/:file` serves it to anyone, signed in or not: the sign-in page, the browser tab and
  * other sites showing a shared link all load it. The images are never deleted here, so a value saved earlier, a draft
  * thrown away or a cached page keeps its picture.
  */
@@ -208,8 +191,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
               'CONFIG_STORE_DISABLED',
               'The application has no configuration store, so a brand image cannot be saved here.',
             );
-          const disk = appearanceDisk(container);
-          if (!disk)
+          const target = defaultAppearanceDisk(app);
+          if (!target)
             throw assetError(
               'FAILED_PRECONDITION',
               'DRIVE_UNAVAILABLE',
@@ -260,9 +243,13 @@ const route: AppApiRouteContribution<AppPluginApplication> =
               'Use a PNG, JPEG, WebP, SVG or ICO image.',
             );
           const name = `${randomUUID()}.${extension}`;
-          await disk.put(`${PREFIX}/${name}`, bytes, {
-            contentType: APPEARANCE_ASSET_TYPES[extension].type,
-          });
+          await storeAppearanceAsset(
+            app,
+            target,
+            name,
+            bytes,
+            APPEARANCE_ASSET_TYPES[extension].type,
+          );
           return context.json(
             { data: { url: `/api${APPEARANCE_ASSET_PATH}/${name}` } },
             201,
@@ -322,14 +309,13 @@ const route: AppApiRouteContribution<AppPluginApplication> =
               'No brand image has this name.',
             );
           // The name is matched whole, so no other key of the disk, nor a path outside the prefix, can be asked for.
-          const extension = FILE_PATTERN.test(file)
+          const extension = APPEARANCE_ASSET_FILE_PATTERN.test(file)
             ? appearanceAssetExtension(file)
             : undefined;
-          const disk = extension ? appearanceDisk(container) : undefined;
-          if (!extension || !disk) throw notFound();
-          const key = `${PREFIX}/${file}`;
-          if (!(await disk.exists(key))) throw notFound();
-          const bytes = await disk.getBytes(key);
+          const bytes = extension
+            ? await readAppearanceAsset(app, file)
+            : undefined;
+          if (!extension || !bytes) throw notFound();
           const type = APPEARANCE_ASSET_TYPES[extension].type;
           context.header('Content-Type', type);
           context.header('Content-Length', String(bytes.byteLength));

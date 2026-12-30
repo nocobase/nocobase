@@ -4,6 +4,7 @@ import {
   type UserRemovalHook,
 } from '@nocobase/app-plugin-authentication/server';
 import { departmentOperations } from '../directory-operations/index.js';
+import { applyRemovals } from '../removal.js';
 import { mutate } from '../directory.js';
 import {
   ServiceProvider,
@@ -45,6 +46,7 @@ function createExtensions(container: ServiceContainer): DepartmentExtensions {
       },
       list: () => Array.from(listeners),
     },
+    removeDepartments: applyRemovals,
     removeDepartment: departmentOperations.removeDepartment,
     mutate: (actor, fn, options) =>
       mutate(container, actor, fn, { operation: options?.operation }),

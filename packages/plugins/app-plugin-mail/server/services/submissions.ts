@@ -228,6 +228,11 @@ export class MailSubmissionsService {
       }
       return submissions;
     }
+    // Prepare the first IMAP forward before any child is queued. Resume partial batches from the same snapshot.
+    const bulkForward =
+      account.provider.type === 'imap-smtp' && input.forwardOfMessageId
+        ? { prepared: persisted?.input }
+        : undefined;
     const bulkSchedule = input.scheduledAt
       ? parseFutureDate(input.scheduledAt)
       : new Date(Date.now() + 1000).toISOString();
@@ -246,7 +251,7 @@ export class MailSubmissionsService {
               bcc: [],
               idempotencyKey,
             },
-            { bulkSchedule },
+            { bulkSchedule, bulkForward },
           ),
         ),
       );

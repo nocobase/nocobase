@@ -10,6 +10,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { spoolPaths } from '../../src/core/events.ts';
+import { existsSync } from 'node:fs';
+import { PreviewTransport } from '../../src/agent/preview-transport.ts';
 import { RunWorker } from '../../src/agent/worker.ts';
 import { ClaudeAdapter } from '../../src/agent/adapters/claude.ts';
 import { CodexAdapter } from '../../src/agent/adapters/codex.ts';
@@ -54,12 +57,16 @@ vi.mock('../../src/agent/prepare/index.ts', async (original) => ({
 }));
 
 it.each([
+  ['claude', true, 'pending'],
+  ['claude', true, 'cancel'],
+  ['claude', true, 'completed'],
+  ['claude', true, 'failed'],
   ['claude', true],
   ['codex', true],
   ['claude', false],
 ] as const)(
   'worker-cancel-regression: native %s outputBlocks=%s survives the worker loop, spool, reporting and stored-history reread',
-  async (tool, streaming) => {
+  async (tool, streaming, blocked) => {
     const root = await mkdtemp(path.join(tmpdir(), 'native-worker-cancel-'));
     try {
       const executable = path.join(root, tool);
@@ -77,6 +84,7 @@ it.each([
           session_id: SESSION_ID,
           uuid: crypto.randomUUID(),
         }) as SDKMessage;
+      let followup = false;
       setScript(async function* (context) {
         await context.nextInput();
         yield init();
@@ -98,7 +106,13 @@ it.each([
           },
         });
         ready();
-        if (!streaming) {
+        if (blocked === 'pending') {
+          yield assistant([{ type: 'text', text: 'Partial' }]);
+          yield result({ result: (followup ? 'B' : 'A').repeat(64000) });
+          return;
+        }
+        if (blocked === 'failed') throw new Error('fixture failure');
+        if (!streaming || blocked === 'completed') {
           yield assistant([{ type: 'text', text: 'Ordinary task response.' }]);
           yield result({ result: 'Ordinary task summary.' });
           return;
@@ -110,7 +124,8 @@ it.each([
         path.join(root, 'runner'),
         path.join(root, 'workspaces'),
       );
-      const run = new FakeServer().enqueue({ outputBlocks: streaming });
+      const server = new FakeServer();
+      const run = server.enqueue({ outputBlocks: streaming });
       const stored: {
         path: string;
         body: {
@@ -126,6 +141,42 @@ it.each([
         server: 'http://fixture.test/',
         headers: {},
         fetch: async (url, request) => {
+          if (
+            blocked === 'pending' &&
+            !followup &&
+            String(url).endsWith('/complete')
+          ) {
+            followup = true;
+            return Response.json(
+              {
+                error: {
+                  code: 400,
+                  status: 'FAILED_PRECONDITION',
+                  reason: 'RUN_INPUT_PENDING',
+                  domain: 'agents',
+                  message: 'pending',
+                },
+              },
+              { status: 400 },
+            );
+          }
+          if (followup && String(url).endsWith('/status'))
+            return Response.json({
+              data: {
+                status: 'running',
+                cancelRequested: false,
+                inputs: [server.addInput(run.payload.run.id, 'another')],
+                leaseExpiresAt: null,
+              },
+            });
+          if (blocked && String(url).endsWith('/events')) {
+            const signal = request!.signal!;
+            if (!signal.aborted)
+              await new Promise((resolve) =>
+                signal.addEventListener('abort', resolve, { once: true }),
+              );
+            throw new Error('upload aborted');
+          }
           stored.push({
             path: String(url),
             body: JSON.parse(String(request?.body ?? '{}')),
@@ -182,7 +233,7 @@ it.each([
           statusIntervalMs: 60_000,
           killGraceMs: 1000,
           eventFlushMs: 10,
-          reportTimeoutMs: 1000,
+          reportTimeoutMs: blocked ? 100 : 1000,
         },
         {
           paths,
@@ -223,6 +274,29 @@ it.each([
       );
       const running = worker.run();
       await started;
+      if (blocked) {
+        if (blocked === 'pending') {
+          const start = vi.spyOn(worker['spool'], 'start');
+          expect(await running).toBe('completed');
+          expect(start).toHaveBeenCalled();
+          expect(stored.at(-1)?.body).toMatchObject({
+            summary: 'A'.repeat(35998) + '\n\n' + 'B'.repeat(64000),
+          });
+          return;
+        }
+        if (blocked === 'cancel') worker.end({ kind: 'cancel' });
+        expect(await running).toBe(
+          blocked === 'cancel' ? 'cancelled' : blocked,
+        );
+        const files = spoolPaths(paths.runsDir, run.payload.run.id);
+        expect(existsSync(files.spool) || existsSync(files.ack)).toBe(false);
+        if (blocked === 'completed')
+          expect(stored.at(-1)?.body).toMatchObject({
+            summary: 'Ordinary task summary.',
+            undeliveredEvents: expect.any(Number),
+          });
+        return;
+      }
       if (streaming) worker.end({ kind: 'cancel' });
       expect(await running).toBe(streaming ? 'cancelled' : 'completed');
       const reloaded = JSON.parse(
@@ -253,6 +327,76 @@ it.each([
       }
     } finally {
       await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it.each([0, 70_000, 180_000, 'studio'] as const)(
+  'protects completion through an outage of %s',
+  async (outage) => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      const calls: string[] = [];
+      const client = new ApiClient({
+        server: 'http://fixture.test/',
+        headers: {},
+        fetch: async (url, request) => {
+          const status = String(url).endsWith('/status');
+          const summary = (
+            JSON.parse(String(request?.body ?? '{}')) as { summary?: string }
+          ).summary;
+          calls.push(status ? 'probe' : summary!);
+          if (outage === 'studio' && !status && Date.now() - start < 90_000)
+            return Response.json(
+              {
+                error: {
+                  code: 503,
+                  status: 'UNAVAILABLE',
+                  reason: 'UNAVAILABLE',
+                  domain: 'agents',
+                  message: 'Database unavailable',
+                },
+              },
+              { status: 503 },
+            );
+          if (
+            (outage !== 'studio' && Date.now() - start < outage) ||
+            (!outage && summary === 'reply')
+          )
+            return new Response(null, { status: 502 });
+          return Response.json({
+            data: {
+              status: 'running',
+              cancelRequested: false,
+              inputs: [],
+              leaseExpiresAt: null,
+            },
+          });
+        },
+      });
+      const worker: RunWorker = Object.create(RunWorker.prototype);
+      Object.assign(worker, {
+        client,
+        preview: new PreviewTransport(client, 'test'),
+        timings: {},
+        deps: { log: vi.fn() },
+        runId: 'test',
+      });
+      const report = worker['report']('/complete', { summary: 'reply' });
+      await vi.advanceTimersByTimeAsync(
+        (outage === 'studio' ? 90_000 : outage) + 119_000,
+      );
+      expect(await report).toBe(true);
+      if (outage === 'studio') expect(calls).not.toContain('probe');
+      else expect(calls).toContain('probe');
+      if (outage) {
+        expect(calls).not.toContain('Run completed.');
+        expect(calls.at(-1)).toBe('reply');
+      } else
+        expect(calls.slice(-3)).toEqual(['probe', 'reply', 'Run completed.']);
+    } finally {
+      vi.useRealTimers();
     }
   },
 );

@@ -48,6 +48,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   resolveAppUrl,
+  useOverlayBackDismiss,
   usePageBreadcrumb,
   useRealtimeRefresh,
   useRouteSidebarActive,
@@ -731,7 +732,7 @@ export function MailWorkspaceView({
   };
   const editScheduledDraft = (
     message: MailMessage,
-    open: (draft: MailMessage) => void,
+    open: (draft: MailMessage, source?: MailMessage) => void,
   ): void => {
     if (cancellingScheduledRef.current) return;
     cancellingScheduledRef.current = true;
@@ -741,10 +742,17 @@ export function MailWorkspaceView({
         if (!latest?.draft) throw new Error(t('errors.messageNotFound'));
         return cancelScheduledDraft(latest);
       })
-      .then((latest) => {
+      .then(async (latest) => {
         updateVisibleMessage(latest);
-        open(latest);
-      }, requestError)
+        const forwardId = latest.draftSource?.forwardOfMessageId;
+        const source = forwardId
+          ? await mail
+              .getMessage(latest.accountId, forwardId)
+              .catch(requestError)
+          : undefined;
+        open(latest, source || undefined);
+      })
+      .catch(requestError)
       .finally(() => {
         cancellingScheduledRef.current = false;
       });
@@ -933,6 +941,19 @@ export function MailWorkspaceView({
       defaultValue: 'Permanently delete',
     }),
   };
+  const returnToList = (): void => {
+    clearSelection();
+    window.requestAnimationFrame(() => {
+      if (selectedRowRef.current?.isConnected)
+        selectedRowRef.current.focus({ preventScroll: true });
+    });
+  };
+  // On a phone the conversation covers the list, so the browser's Back and the phone's back gesture return to the list
+  // first and leave Mail only from there.
+  useOverlayBackDismiss({
+    open: selected !== undefined,
+    onDismiss: returnToList,
+  });
   const closeMailboxNavigation = (): void => {
     setNavigationOpen(false);
     if (navigationOpen) clearSelection();
@@ -1662,13 +1683,7 @@ export function MailWorkspaceView({
                 ref={conversationBackRef}
                 variant='ghost'
                 className='m-2 shrink-0 self-start @min-[56rem]/mail:hidden'
-                onClick={() => {
-                  clearSelection();
-                  window.requestAnimationFrame(() => {
-                    if (selectedRowRef.current?.isConnected)
-                      selectedRowRef.current.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={returnToList}
               >
                 <ChevronLeft aria-hidden='true' />
                 {t('workspace.backToMessages', {
@@ -1802,6 +1817,7 @@ export function MailWorkspaceView({
                                   relatedMessageId: source.id,
                                   subject: forwardSubject(source.subject),
                                   forwardQuote: createForwardQuote(source),
+                                  forwardedAttachments: source.attachments,
                                   forwardBodyIncluded: true,
                                 },
                                 [],
@@ -1818,7 +1834,8 @@ export function MailWorkspaceView({
                           : undefined,
                         editDraft: selectedMessageCanDraft
                           ? (message) =>
-                              editScheduledDraft(message, (message) =>
+                              editScheduledDraft(message, (message, source) => {
+                                const body = readDraftComposerBody(message);
                                 openComposer(
                                   {
                                     ...EMPTY_COMPOSER,
@@ -1831,13 +1848,22 @@ export function MailWorkspaceView({
                                     cc: formatAddressList(message.cc),
                                     bcc: formatAddressList(message.bcc),
                                     subject: message.subject,
-                                    ...readDraftComposerBody(message),
+                                    ...body,
+                                    forwardedAttachments: source?.attachments,
+                                    forwardQuote:
+                                      source && body.forwardQuote
+                                        ? {
+                                            ...body.forwardQuote,
+                                            id: source.id,
+                                            attachments: source.attachments,
+                                          }
+                                        : body.forwardQuote,
                                     draftConflict: message.draftConflict,
                                   },
                                   message.attachments,
                                   message.accountId,
-                                ),
-                              )
+                                );
+                              })
                           : undefined,
                         toggleRead: (message) =>
                           mutateMessage(setMessageRead(message, !message.read)),

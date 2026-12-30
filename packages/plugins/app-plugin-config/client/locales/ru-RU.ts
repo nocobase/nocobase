@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const ruRU: ConfigClientResource = {
+  fileUsage: 'Изображения бренда',
   access: {
     settings: { appearance: 'Внешний вид' },
     actions: { read: 'Просмотр', manage: 'Изменение' },

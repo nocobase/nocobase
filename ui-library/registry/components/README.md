@@ -324,4 +324,4 @@ Add these keys to the application namespace. Device approval exports them with i
 
 ## Drawer
 
-Install `@nocobase/drawer` for a swipeable Base UI surface. Match `swipeDirection` to the closing direction (`left`, `right`, or `down` for the bottom handle). The host supplies `actions.close` (Close / 关闭). Set `backDismiss={false}` when navigation already owns the layer.
+Install `@nocobase/drawer` for a swipeable Base UI surface. Match `swipeDirection` to the closing direction (`left`, `right`, or `down` for the bottom handle); `left` and `right` name the start and end edges and mirror in a right-to-left language. The host supplies `actions.close` (Close / 关闭). Set `backDismiss={false}` when navigation already owns the layer.

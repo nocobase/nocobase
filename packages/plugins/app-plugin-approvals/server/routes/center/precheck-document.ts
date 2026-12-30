@@ -30,7 +30,11 @@ import {
 const approvalFlowsPrecheckDocument: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const documents = () => container.resolve(approvalDocumentsToken);
     const precheck = precheckSchemas(
       container.resolve(approvalExtensionsToken),

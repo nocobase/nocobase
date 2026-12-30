@@ -10,6 +10,11 @@ function: CLI packaging and distribution
     "expected": "The original token retrieves the correct archive after a failed lookup or a mistyped platform that resolved to a universal archive."
   },
   {
+    "key": "cli-distribution.installer-origin",
+    "title": "An operator downloads a CLI installer through an HTTPS proxy",
+    "expected": "The script uses the configured public origin or the proxy address and its response prohibits storage in shared caches."
+  },
+  {
     "key": "cli-distribution.preview-install",
     "title": "An operator previews installation from a configured distribution path",
     "expected": "The installer dry run prints the archive download URL under the application's configured distribution path."

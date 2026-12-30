@@ -405,8 +405,15 @@ describe('independent host without Agents, a database or background jobs', () =>
             fallback: session,
           }),
         );
-      const script = await (await app.request(`${mount}/installScript`)).text();
-      expect(script).toContain('server="http://localhost/nested/main"');
+      const installer = await app.request(`${mount}/installScript`, {
+        headers: {
+          'x-forwarded-host': 'public.example',
+          'x-forwarded-proto': 'https, http',
+        },
+      });
+      expect(installer.headers.get('cache-control')).toContain('no-store');
+      const script = await installer.text();
+      expect(script).toContain('server="https://public.example/nested/main"');
       expect(script).toContain(`${distBase}/products/`);
 
       const response = await app.request(

@@ -37,6 +37,7 @@ export class PathPreview {
     >();
     const previewPlugin = async (
       node: Extract<CompiledNode, { type: 'plugin' }>,
+      matchedKeys: readonly string[] | undefined,
     ) => {
       const plugin = this.ctx.options.extensions?.nodeTypes.get(
         node.pluginType,
@@ -57,6 +58,7 @@ export class PathPreview {
       const preview = await plugin.preview?.(node.compiled, {
         initiatorId,
         record,
+        ...(matchedKeys ? { matchedKeys } : {}),
       });
       outputs.set(node.key, {
         values: preview?.values,
@@ -74,17 +76,15 @@ export class PathPreview {
           outcome: row.outcome,
           values: row.ext?.values,
         });
-      else if (
-        row.status === 'active' &&
-        model.places.get(row.nodeKey)?.node.type === 'plugin'
-      ) {
-        const node = model.places.get(row.nodeKey)?.node;
-        if (
-          row.ext?.missingAtEntry ||
-          node?.type !== 'plugin' ||
-          !(await previewPlugin(node))
-        )
-          return [];
+      else if (row.status === 'active' && visit?.type === 'plugin') {
+        if (row.ext?.missingAtEntry) return [];
+        // A running container has already selected its children. The document may have changed since entry.
+        const keys = visit.container
+          ? history
+              .filter((child) => child.ext?.containerRunId === String(row.id))
+              .map((child) => child.nodeKey)
+          : undefined;
+        if (!(await previewPlugin(visit, keys))) return [];
       } else if (
         row.status === 'active' &&
         (row.nodeType === 'approve' || row.nodeType === 'handle')
@@ -98,23 +98,30 @@ export class PathPreview {
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
       if (node.type === 'plugin') {
-        const preview = await previewPlugin(node);
+        const keys = node.container
+          ? matchChildren(node.container.branches, {
+              values: numericDocumentValues(model, record),
+              relationKey: (field) =>
+                model.documentModel.properties[field]?.source?.targetKey,
+              steps: outputs,
+              ...(applicant ? { applicant } : {}),
+            }).keys
+          : undefined;
+        const preview = await previewPlugin(node, keys);
+        // A path that stops here shows none of the children, so the container counts as one step.
+        const skippedChildren = preview
+          ? (node.container?.branches.length ?? 0) - (keys?.length ?? 0)
+          : 0;
         steps.push({
           nodeKey: node.key,
           name: text(model, node.name),
           type: node.pluginType,
           assignees: [],
           ...(preview?.description ? { description: preview.description } : {}),
+          ...(skippedChildren ? { skippedChildren } : {}),
         });
         if (!preview) break;
-        if (node.container) {
-          const { keys } = matchChildren(node.container.branches, {
-            values: numericDocumentValues(model, record),
-            relationKey: (field) =>
-              model.documentModel.properties[field]?.source?.targetKey,
-            steps: outputs,
-            ...(applicant ? { applicant } : {}),
-          });
+        if (node.container && keys) {
           for (const branch of node.container.branches)
             outputs.set(branch.key, { outcome: null });
           for (const key of keys) {

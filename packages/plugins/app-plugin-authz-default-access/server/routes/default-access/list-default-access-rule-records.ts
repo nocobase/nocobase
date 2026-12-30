@@ -61,10 +61,15 @@ const authorizationListDefaultAccessRuleRecords: AppApiRouteContribution<AppPlug
         async (context) => {
           const { collection } = context.req.valid('param');
           const { page, pageSize } = context.req.valid('query');
-          const result = await ruleRecords(host, collection, {
-            page,
-            pageSize,
-          });
+          const result = await ruleRecords(
+            host,
+            context.var.authz,
+            collection,
+            {
+              page,
+              pageSize,
+            },
+          );
           return context.json({
             data: result.items,
             meta: { page, pageSize, total: result.total },

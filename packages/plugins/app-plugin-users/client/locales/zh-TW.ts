@@ -362,6 +362,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
     signOutAndSignIn: '登出目前帳號並前往登入',
+    verifyEmail:
+      '帳號已建立，驗證郵件已寄到 {{email}}。點擊郵件中的連結完成驗證後即可登入。',
+    resendVerification: '重新寄送驗證郵件',
+    verificationResent:
+      '驗證郵件已重新寄到 {{email}}。點擊郵件中的連結完成驗證後即可登入。',
     accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',

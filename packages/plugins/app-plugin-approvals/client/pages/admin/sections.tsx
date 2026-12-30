@@ -127,7 +127,10 @@ function AdminSectionsBar({
   const shownCount =
     count !== undefined ? count : (flows.data?.flows.length ?? null);
   // Each queue's waiting tasks, in one badge on the documents tab.
-  const waiting = (access.manage ? adminQueues : [])
+  const waiting = adminQueues
+    .filter(
+      (queue) => access.manage || (access.documents && queue.visibleToViewers),
+    )
     .map((queue) => ({ queue, count: counts?.[queue.box] ?? 0 }))
     .filter((entry) => entry.count > 0);
   const queueCount = waiting.reduce((sum, entry) => sum + entry.count, 0);

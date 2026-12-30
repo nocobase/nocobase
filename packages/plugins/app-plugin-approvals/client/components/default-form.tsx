@@ -413,6 +413,7 @@ function BusinessRelationControl({
   const [open, setOpen] = useState(false);
   const [replacement, setReplacement] = useState<Record<string, unknown>>();
   const documentId = 'documentId' in target ? target.documentId : undefined;
+  const taskId = 'documentId' in target ? target.taskId : undefined;
   const bindings = Object.fromEntries(
     (field.filterPaths ?? []).flatMap((path) => {
       const value = valueAtPath(values, path);
@@ -438,6 +439,8 @@ function BusinessRelationControl({
       find,
       bindings,
       all,
+      undefined,
+      taskId,
     );
   const { data, isFetching, isError } = useQuery({
     queryKey: [
@@ -445,6 +448,7 @@ function BusinessRelationControl({
       'relation',
       target.approvalKey,
       documentId,
+      taskId,
       path,
       key,
       bindings,
@@ -706,6 +710,7 @@ function RelationControl({
       />
     );
   const documentId = 'documentId' in target ? target.documentId : undefined;
+  const taskId = 'documentId' in target ? target.taskId : undefined;
   const bindings = Object.fromEntries(
     (field.filterPaths ?? []).map((key) => [key, valueAtPath(current, key)]),
   );
@@ -721,7 +726,7 @@ function RelationControl({
       multiple={field.multiple}
       approvalKey={target.approvalKey}
       source={{
-        key: JSON.stringify(['relation', path, documentId, bindings]),
+        key: JSON.stringify(['relation', path, documentId, taskId, bindings]),
         find: async (q) =>
           (
             await api.relationOptions(
@@ -732,6 +737,7 @@ function RelationControl({
               bindings,
               false,
               q || undefined,
+              taskId,
             )
           ).map((row) => ({
             id: String(row.id),

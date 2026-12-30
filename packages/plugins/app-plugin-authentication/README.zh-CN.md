@@ -13,8 +13,6 @@
 | 单元                            | 内容                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `authenticationSettings`        | 页面：系统设置 › 身份认证（`/settings/authentication`）                  |
-| `authenticationSsoGuide`        | 旧的单点登录指南地址，跳转到「认证器」标签页                             |
-| `authenticationPasskeyGuide`    | 页面：通行密钥指南（`/settings/authentication/passkey`）                 |
 | `accountSecurity`               | 页面：个人设置 › 账号与安全（`/me/security`）                            |
 | `authenticationGetCapabilities` | 接口：`GET /api/authentication/capabilities`，登录前读取，保持匿名可访问 |
 | `authenticationGetSettings`     | 接口：`GET /api/authentication/settings`                                 |
@@ -55,8 +53,6 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 | `@nocobase/app-plugin-authentication/client/actions`                                 | 无页面依赖的认证动作 hooks 和 `useAuthenticationErrorResolver()`                                                                        |
 | `@nocobase/app-plugin-authentication/client/settings-components`                     | 设置页面通用组件：`PageContainer`、`PageHeader`、`Panel`、`SettingsPage`、`SettingsLoadError`、`RetryButton`                            |
 | `@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page` | 接管身份认证页面使用：`useAuthenticationSettingsPage`、`AuthenticatorsTab`、`SessionTab`                                                |
-| `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 原单点登录指南的内容 `SsoGuideContent`，供仍使用它的应用保留；默认页面不再渲染它，而是跳转到「认证器」标签页                            |
-| `@nocobase/app-plugin-authentication/client/page-parts/method-guide-page`            | 接管两步验证或通行密钥指南使用：`MethodGuideContent`                                                                                    |
 | `@nocobase/app-plugin-authentication/client/page-parts/account-security-page`        | 接管账号与安全页面使用：`useAccountSecurity`、`ProfilePanel`、`PasswordPanel`、`DevicesPanel`、`LinkedAccountsPanel`                    |
 | `@nocobase/app-plugin-authentication/package.json`                                   | 包的清单                                                                                                                                |
 
@@ -66,9 +62,9 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 
 - 会话：`useAuthentication()` 返回 `{ client, session, isPending, refresh, signedOut, adoptSession, pendingSessionToken }`，`useAuthenticationClient()` 只返回 Better Auth 客户端。`refresh()` 读取会话失败（5xx、429 或网络错误）时会拒绝（reject）并保留当前会话，只有服务端明确答复无人登录时才清空会话。服务端确认退出登录后调用 `signedOut()`，即使随后读取会话失败也会立即清空本地身份；改密并退出其他设备后，`adoptSession(token)` 记下新会话并持续重读，直到读取成功，期间 `pendingSessionToken` 标识当前设备。
 - 守卫：`AuthenticationGuard`、`RequiredAuthentication`、`GuestAuthentication`。访客路由在登录成功后跳转到 `?redirect=` 指定的应用内路径，没有时跳转到 `/`。
-- 路由 ID：`AUTHENTICATION_SETTINGS_ROUTE_ID`、`AUTHENTICATION_SSO_GUIDE_ROUTE_ID`、`AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`、`AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`、`ACCOUNT_SECURITY_ROUTE_ID`。
+- 路由 ID：`AUTHENTICATION_SETTINGS_ROUTE_ID`、`ACCOUNT_SECURITY_ROUTE_ID`。
 - 认证动作：`usePasswordLogin`、`usePasswordRegistration`、`usePasswordResetRequest`、`usePasswordReset`，均返回 `{ submit, isPending, error }`，后三个还返回 `isSuccess`。`error` 为 `{ message, code }`：`code` 是服务端错误码，`message` 是插件按错误码给出的本地化文案，不会是服务端返回的英文消息。
-- 其他：`usePasswordSignInAvailable()`、`useSignUpAvailable()`、`usePasswordResetCapability()`、`useAuthenticationSettings()`、`useAuthenticationProviders()`、`createAuthClient`、`AuthConfig`（Better Auth 客户端选项类型）、`authenticationClientToken`、`authenticationPermissionCheckToken`、`authenticatorPlaceholdersToken`。
+- 其他：`usePasswordSignInAvailable()`、`useSignUpAvailable()`、`usePasswordResetCapability()`、`useAuthenticationSettings()`、`useAuthenticationProviders()`、`createAuthClient`、`AuthConfig`（Better Auth 客户端选项类型）、`authenticationClientToken`、`authenticationPermissionCheckToken`、`authenticatorPlaceholdersToken`、`passkeyPlaceholder`（通行密钥插件未注册时的占位项）、`PasskeyIcon`、`AuthenticatorError`（登录类型用它抛出带本地化文案的错误）。
 
 ## API 文档
 

@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const koKR: ConfigClientResource = {
+  fileUsage: '브랜드 이미지',
   access: {
     settings: { appearance: '화면 스타일' },
     actions: { read: '보기', manage: '변경' },

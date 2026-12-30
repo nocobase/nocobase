@@ -41,6 +41,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',
+  skillFileUsage: '스킬 파일',
   modelSuggestions: {
     design:
       '추론 능력이 가장 뛰어납니다. 기술 설계, 아키텍처, 복잡한 문제의 원인 분석, 중요한 변경의 리뷰에 적합합니다. 일반적인 구현, 여러 패키지에 걸친 변경, 제안서 작성도 할 수 있습니다.',
@@ -126,6 +127,8 @@ const koKR: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: '이 Chat Agent를 사용할 수 없습니다.',
       EFFORT_UNSUPPORTED:
         '이 에이전트는 선택한 추론 수준을 지원하지 않습니다. 다른 수준을 선택해 주세요.',
+      MODEL_KEY_REQUIRED:
+        '제공업체, 프로토콜, 호스트 또는 포트를 변경한 후 API 키를 다시 입력하세요.',
       MODEL_UNAVAILABLE: '이 모델을 사용할 수 없습니다.',
       NO_CHAT_AGENT: '사용할 수 있는 Chat Agent가 없습니다.',
       SERVICE_UNAVAILABLE: '이 모델 서비스가 없거나 비활성 상태입니다.',

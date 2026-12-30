@@ -971,7 +971,7 @@ export default function ApprovalAdminListPage(): ReactElement {
       <ul className='space-y-3'>
         {shown.map((flow) => (
           <FlowCard
-            canPublish={access.manageFlows}
+            canPublish={access.publish}
             key={flow.key}
             flow={flow}
             roleTitle={roleTitle}
@@ -1083,7 +1083,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                   />
                 </TableCell>
                 <TableCell>
-                  <State flow={flow} canPublish={access.manageFlows} />
+                  <State flow={flow} canPublish={access.publish} />
                 </TableCell>
                 <TableCell className='pr-2'>{menu(flow)}</TableCell>
               </TableRow>

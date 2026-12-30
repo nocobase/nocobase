@@ -23,23 +23,21 @@ export interface FlowAccess {
   readonly loading: boolean;
   /** `approvalFlows.flows/view`: open approval management, read approvals and their versions. */
   readonly view: boolean;
-  /**
-   * `approvalFlows.flows/manage`: the one permission that changes approvals — creating and designing them and writing
-   * their code (with an extension that offers a designer), testing, enabling a version, the enable switch and imports.
-   */
+  readonly code: boolean;
+  readonly publish: boolean;
   readonly manageFlows: boolean;
   readonly configure: boolean;
   readonly documents: boolean;
   /** `approvalFlows.documents/manage`: terminate, and every administrator action an extension adds. */
   readonly manage: boolean;
-  /** Deleting approvals, an extension's action (`accessKeys.remove`). */
+  /** `approvalFlows.flows/delete`: delete approvals and versions. */
   readonly remove: boolean;
   /** Handing tasks over, an extension's action (`accessKeys.handover`). */
   readonly handover: boolean;
 }
 
 /** The `FlowAccess` flags an extension answers with one of its own actions. */
-export type ExtensionAccessFlag = 'remove' | 'handover';
+export type ExtensionAccessFlag = 'handover';
 export type ExtensionAccessKeys = Readonly<
   Partial<Record<ExtensionAccessFlag, BusinessKey>>
 >;
@@ -109,6 +107,8 @@ export function useFlowAccess(): FlowAccess {
   return {
     loading,
     view: can('approvalFlows.flows/view'),
+    publish: can('approvalFlows.flows/publish'),
+    code: can('approvalFlows.flows/code'),
     manageFlows: can('approvalFlows.flows/manage'),
     configure: can('approvalFlows.flows/configure'),
     documents: can('approvalFlows.documents/view'),

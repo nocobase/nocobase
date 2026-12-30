@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -39,7 +39,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 const mail = vi.hoisted(() => ({
   cancelSubmission: vi.fn(),
@@ -1322,6 +1330,76 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(list.scrollTop).toBe(137);
   });
 
+  it('returns from the conversation to the list with one Back on a phone, and leaves Mail with the next', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    Object.defineProperty(navigator, 'userActivation', {
+      configurable: true,
+      value: { isActive: true },
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, 'userActivation');
+    });
+    let back!: () => void;
+    function Pages() {
+      const navigate = useNavigate();
+      useEffect(() => {
+        back = () => void navigate(-1);
+      });
+      return (
+        <Routes>
+          <Route path='/mail' element={<MailWorkspacePage />} />
+          <Route
+            path='/'
+            element={
+              <button onClick={() => void navigate('/mail')}>Open Mail</button>
+            }
+          />
+        </Routes>
+      );
+    }
+    const first = { ...createUnreadMessage('Phone first'), read: true };
+    const second = {
+      ...createUnreadMessage('Phone second'),
+      id: 'phone-second',
+      read: true,
+    };
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [first, second] }),
+    );
+    mail.getMessage.mockImplementation(async (_account, id) =>
+      id === second.id ? second : first,
+    );
+    const { container } = await renderPage(<Pages />, '/');
+    await user.click(screen.getByRole('button', { name: 'Open Mail' }));
+    const row = (message: MailMessageSummary) =>
+      screen.findByRole('button', { name: new RegExp(message.subject) });
+    const reading = () =>
+      !container
+        .querySelector('[data-slot=mail-conversation-pane]')!
+        .classList.contains('hidden');
+
+    await user.click(await row(first));
+    await waitFor(() => expect(reading()).toBe(true));
+    await act(async () => back());
+    await waitFor(() => expect(reading()).toBe(false));
+    await waitFor(async () => expect(await row(first)).toHaveFocus());
+
+    // Returning with the page's own button leaves no entry behind, so Back from the list still leaves at once.
+    await user.click(await row(second));
+    await user.click(
+      screen.getByRole('button', { name: 'Back to message list' }),
+    );
+    await waitFor(() => expect(reading()).toBe(false));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await act(async () => back());
+    expect(
+      await screen.findByRole('button', { name: 'Open Mail' }),
+    ).toBeVisible();
+  });
+
   it('closes an open drawer when CSS hides its trigger and focuses the live search control', async () => {
     await renderPage(<MailWorkspacePage />);
     await waitFor(() =>
@@ -1981,10 +2059,44 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
   it.each([
     { text: 'Original message body', html: undefined },
-    { text: undefined, html: '<p>Original <strong>message body</strong></p>' },
+    {
+      text: undefined,
+      html: '<p>Original <strong>message body</strong></p><img src="cid:logo">',
+    },
   ])('prefills the forwarded message body: %j', async (body) => {
     const message = {
       ...createUnreadMessage('forward-source'),
+      attachments: [
+        {
+          id: 'note',
+          messageId: 'forward-source',
+          providerAttachmentId: 'note',
+          fileName: '交付说明.txt',
+          contentType: 'text/plain',
+          size: 12,
+          inline: false,
+        },
+        {
+          id: 'original',
+          messageId: 'forward-source',
+          providerAttachmentId: 'part',
+          fileName: 'brief.pdf',
+          contentType: 'application/pdf',
+          contentId: 'brief',
+          size: 12,
+          inline: true,
+        },
+        {
+          id: 'logo',
+          messageId: 'forward-source',
+          providerAttachmentId: 'logo',
+          contentId: 'logo',
+          fileName: 'logo.png',
+          contentType: 'image/png',
+          size: 14,
+          inline: true,
+        },
+      ],
       ...body,
       read: true,
     };
@@ -1999,6 +2111,15 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     const editor = await screen.findByLabelText('Message body');
     expect(editor).toBeEmptyDOMElement();
+    expect(
+      within(screen.getByRole('dialog')).getByText('交付说明.txt'),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).getByText('brief.pdf'),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).queryByText('logo.png'),
+    ).toBeNull();
     const quote = screen.getByTitle('Forwarded message');
     const quotedDocument = new DOMParser().parseFromString(
       quote.getAttribute('srcdoc') ?? '',

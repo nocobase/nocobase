@@ -158,6 +158,12 @@ export interface MutateOptions {
   operation?: string;
 }
 export interface DepartmentExtensions {
+  /** Apply in iteration order. A default covers members transferred in by an earlier removal. */
+  removeDepartments(
+    draft: DirectoryDraft,
+    removals: ReadonlyMap<string, DepartmentRemoval>,
+    defaultDisposition?: 'leave',
+  ): void;
   removeDepartment(
     draft: DirectoryDraft,
     id: string,

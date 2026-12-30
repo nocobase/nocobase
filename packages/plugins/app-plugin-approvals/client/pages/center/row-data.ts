@@ -15,6 +15,8 @@ export interface CenterRowData {
   /** The task's id, or the document's in "Started by me": one document can stand in a list twice. */
   readonly key: string;
   readonly taskId?: string;
+  /** The task's step, when it is one of several a container opens at once: a person can have a task at each. */
+  readonly step?: string;
   readonly document: ApprovalDocumentSummary;
   readonly time: string | null;
   readonly unread: boolean;
@@ -50,6 +52,7 @@ export function taskRow(
     mine: false,
     badges: extras.flatMap((extra) => extra.badges).filter(Boolean),
     ui: item.ui,
+    ...(item.containerKey ? { step: task.nodeName } : {}),
     ...(item.batch ? { batch: item.batch } : {}),
     ...(actingFor ? { actingFor } : {}),
     ...(status ? { status } : {}),

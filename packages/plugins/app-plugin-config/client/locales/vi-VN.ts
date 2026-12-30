@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const viVN: ConfigClientResource = {
+  fileUsage: 'Hình ảnh thương hiệu',
   access: {
     settings: { appearance: 'Giao diện' },
     actions: { read: 'Xem', manage: 'Thay đổi' },

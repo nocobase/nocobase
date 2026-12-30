@@ -40,10 +40,23 @@ const REASON_PRIORITY: readonly ToolStatusReason[] = [
   'signInUnconfirmed',
   'notConfigured',
   'versionTooOld',
+  'rootUser',
   'otherProgram',
   'timeout',
   'startFailed',
 ];
+
+/**
+ * A report's place in `REASON_PRIORITY`: an older runner's missing sign-in counts as `notLoggedIn`; no reason, or one
+ * the list does not name, comes last.
+ */
+function priorityOf(info: ToolInfo): number {
+  const reason =
+    info.statusReason ??
+    (info.status === 'needsLogin' ? 'notLoggedIn' : undefined);
+  const index = reason ? REASON_PRIORITY.indexOf(reason) : -1;
+  return index === -1 ? REASON_PRIORITY.length : index;
+}
 
 /**
  * `needsSetup` covers both "not signed in" and "signed in but missing a model or provider": the drawer's fix is the
@@ -115,15 +128,7 @@ function toolAvailability(
   if (infos.length === 0) return { status: 'failed', runnerCount: 0 };
   const classified = infos
     .map((info) => ({ info, ...bucketOfInfo(info) }))
-    .sort((a, b) => {
-      const ai = a.reason
-        ? REASON_PRIORITY.indexOf(a.reason)
-        : REASON_PRIORITY.length;
-      const bi = b.reason
-        ? REASON_PRIORITY.indexOf(b.reason)
-        : REASON_PRIORITY.length;
-      return ai - bi;
-    });
+    .sort((a, b) => priorityOf(a.info) - priorityOf(b.info));
   const picked = classified[0];
   return {
     status: picked.status,

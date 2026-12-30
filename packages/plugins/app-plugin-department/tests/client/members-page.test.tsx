@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectoryDouble } from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
+import type { MemberListAction } from '../../client/index.js';
+
 import {
   answerDirectory,
   expectBackAsks,
@@ -402,13 +404,21 @@ describe('Departments & members', () => {
     expect(calls.some((call) => call.query?.userId !== undefined)).toBe(false);
   });
 
-  it('reads the search results again with the list on Refresh', async () => {
-    const { directory } = await renderDepartmentPage(
+  it('reads the search results again with the list once a department is renamed', async () => {
+    const { history } = await renderDepartmentPage(
       `${MEMBERS}?q=legal&department=d-ops-legal`,
     );
     const chosen = await result(/^Legal Affairs/);
-    directory.updateDepartment('d-ops-legal', { name: 'Legal Counsel' });
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await history.open(
+      `${MEMBERS}/departments/d-ops-legal?q=legal&department=d-ops-legal`,
+    );
+    const name = await screen.findByDisplayValue('Legal Affairs');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Legal Counsel');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // The words and the choice stay, and the results are replaced where they are.
     await waitFor(() => expect(chosen.textContent).toContain('Legal Counsel'));
     expect(chosen.getAttribute('aria-current')).toBe('true');
@@ -572,8 +582,9 @@ describe('Departments & members', () => {
 
   it('keeps Delete department open while it runs', async () => {
     let finish!: () => void;
-    await renderDepartmentPage(
-      `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+    const path = `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`;
+    const { history } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-ops-hr`,
       {
         answer: (call) =>
           call.path.endsWith('/remove')
@@ -583,6 +594,7 @@ describe('Departments & members', () => {
             : undefined,
       },
     );
+    await history.open(path);
     const drawer = await drawerWith('Devon McDonald');
     await leaveAll(drawer);
     const remove = within(drawer).getByRole('button', { name: 'Delete' });
@@ -596,6 +608,9 @@ describe('Departments & members', () => {
     await userEvent.click(
       within(drawer).getByRole('button', { name: 'Close' }),
     );
+    await history.back();
+    await history.restored();
+    expect(history.path()).toBe(path);
     finish();
     await waitFor(() => expect(remove).toBeEnabled());
     expect(drawer).toBeInTheDocument();
@@ -1473,6 +1488,40 @@ describe('Departments & members', () => {
       }
     });
 
+    it('keeps the panel open while a form inside is saving', async () => {
+      await renderDepartmentPage(`${MEMBERS}/actions/import`, {
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            render: () => null,
+            Title: () => 'Import people',
+            Panel: () => <form aria-label='Import form' />,
+          },
+        ],
+      });
+      const drawer = await screen.findByRole('dialog', {
+        name: 'Import people',
+      });
+      const close = () => within(drawer).getByRole('button', { name: 'Close' });
+      // What a `FeedbackForm` announces around its save.
+      const announce = (phase: 'start' | 'end') =>
+        fireEvent(
+          within(drawer).getByRole('form', { name: 'Import form' }),
+          new CustomEvent('nocobase:form-submit', {
+            bubbles: true,
+            detail: { phase },
+          }),
+        );
+      announce('start');
+      await userEvent.click(close());
+      await userEvent.keyboard('{Escape}');
+      expect(drawer).toBeInTheDocument();
+      announce('end');
+      await userEvent.click(close());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
     it('returns focus to the entry after a mouse closes the panel, without hovering what the panel uncovered', async () => {
       await renderDepartmentPage(MEMBERS, {
         memberListActions: [
@@ -1794,6 +1843,11 @@ describe('Departments & members', () => {
         assignments: [],
       });
     const emptyHeading = () => screen.findByText('No departments yet');
+    /** The names of the buttons in the middle of the page, in order. */
+    const offered = async () =>
+      within((await emptyHeading()).closest('[data-slot=list-placeholder]')!)
+        .queryAllByRole('button')
+        .map((button) => button.textContent);
     /** The department form once it shows its fields. */
     const formDrawer = () =>
       waitFor(() => {
@@ -1989,20 +2043,100 @@ describe('Departments & members', () => {
       expect(await emptyHeading()).toBeTruthy();
     });
 
+    it.each([{ frameless: false }, { frameless: true }])(
+      'offers only the actions that work without a department, and shows what they create (frameless: $frameless)',
+      async ({ frameless }) => {
+        const directory = noDepartments();
+        const button =
+          (name: string): MemberListAction['render'] =>
+          ({ open }) => (
+            <button type='button' onClick={open}>
+              {name}
+            </button>
+          );
+        const { history } = await renderDepartmentPage(MEMBERS, {
+          directory,
+          frameless,
+          memberListActions: [
+            {
+              key: 'import',
+              order: 1,
+              availableWhenEmpty: true,
+              render: button('Import'),
+              Title: () => 'Import people',
+              Panel: ({ close, refresh }) => (
+                <button
+                  type='button'
+                  onClick={() => {
+                    directory.createDepartment({
+                      name: 'Head Office',
+                      parentId: null,
+                    });
+                    refresh();
+                    close();
+                  }}
+                >
+                  Confirm
+                </button>
+              ),
+            },
+            {
+              key: 'review',
+              order: 2,
+              render: button('Review members'),
+              Panel: () => null,
+            },
+          ],
+        });
+        await waitFor(async () =>
+          expect(await offered()).toEqual(['Add department', 'Import']),
+        );
+        // Nowhere else, the page header included.
+        expect(screen.getAllByRole('button')).toHaveLength(2);
+        await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+        const drawer = await screen.findByRole('dialog', {
+          name: 'Import people',
+        });
+        expect(history.path()).toBe(`${MEMBERS}/actions/import`);
+        await userEvent.click(
+          within(drawer).getByRole('button', { name: 'Confirm' }),
+        );
+        expect(
+          await screen.findByRole('treeitem', { name: 'Head Office' }),
+        ).toBeTruthy();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        // The usual toolbar offers both, once each.
+        for (const name of ['Import', 'Review members'])
+          expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+      },
+    );
+
     it('shows the box without the action to a reader, and keeps a phone layout without overflow', async () => {
       const reader = await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
         actions: ['read'],
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            availableWhenEmpty: true,
+            // Decides by itself that this viewer may not see it.
+            render: () => null,
+            Panel: () => null,
+          },
+        ],
       });
-      await emptyHeading();
+      // The message ends with its text, without the room a button would take.
+      expect(
+        (await emptyHeading()).closest('[data-slot=list-placeholder]')!
+          .children,
+      ).toHaveLength(1);
       expect(
         screen.getByText(
           'No departments have been added yet. Ask someone who manages departments to add them.',
         ),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'Add department' }),
-      ).toBeNull();
+      expect(screen.queryAllByRole('button')).toHaveLength(0);
       reader.rendered.unmount();
 
       vi.stubGlobal('matchMedia', (query: string) => ({

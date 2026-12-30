@@ -12,7 +12,6 @@ export interface ApprovalAccessActionSpec {
   readonly title: { readonly key: string; readonly ns: string };
   readonly description?: { readonly key: string; readonly ns: string };
   readonly requires?: readonly string[];
-  readonly humanOnly?: { readonly key: string; readonly ns: string };
   readonly risk?: 'sensitive' | 'high';
   readonly agentDefault?: boolean;
 }
@@ -321,16 +320,21 @@ export class ApprovalExtensionRegistry {
   /** What the extension adds to approval definitions: online editing, file records, trial runs and cleanup. */
   public definitionHooks:
     import('./definitions/hooks.js').ApprovalDefinitionHooks | undefined;
-  /**
-   * Delete extension-owned data inside the flow deletion transaction.
-   *
-   * @deprecated Use `definitionHooks.removing`, which is called at the same point.
-   */
-  public removeFlow:
-    ((tx: DatabaseConnection, key: string) => Promise<void>) | undefined;
   public readonly onDocumentEnd: Set<
     (event: ApprovalDocumentEvent) => Promise<void>
   > = new Set();
+  public beforeImportDirectory?: (
+    directory: string,
+    actorId: string | null,
+  ) => Promise<void>;
+  public inspectImportWarnings?: (
+    directory: string,
+    key: string,
+  ) => Promise<readonly string[]>;
+  public referencesOf?: (
+    db: DatabaseConnection,
+    key: string,
+  ) => Promise<readonly string[]>;
   public readonly beforeDeleteFlow: Set<
     (db: DatabaseConnection, key: string) => Promise<void>
   > = new Set();
@@ -339,13 +343,14 @@ export class ApprovalExtensionRegistry {
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
-      'management',
+      'beforeImportDirectory',
+      'inspectImportWarnings',
+      'referencesOf',
       'definitionHooks',
-      'removeFlow',
       'viewSchemas',
       'defaultEmpty',
       'simulation',
-      'canCode',
+
       'actionViews',
       'taskGuard',
       'seatResolver',
@@ -357,8 +362,6 @@ export class ApprovalExtensionRegistry {
       'versionMeta',
       'seats',
       'routeMetadata',
-      'requestGate',
-      'requestScope',
     ] as const satisfies readonly (keyof ApprovalExtensionRegistry)[];
     for (const key of slots) {
       let value: unknown = this[key];
@@ -376,12 +379,6 @@ export class ApprovalExtensionRegistry {
     }
   }
 
-  /**
-   * A subclass that replaces the management service.
-   *
-   * @deprecated Set `definitionHooks`, and call the service through `approvalManagementToken`.
-   */
-  public management?: typeof import('./definitions/management.js').ApprovalManagement;
   public readonly configExtensions: ApprovalsConfigExtension[] = [];
   public viewSchemas: ApprovalViewSchemas = {};
   public readonly fields: DefinitionFields[] = [];
@@ -425,13 +422,6 @@ export class ApprovalExtensionRegistry {
     readonly detailed: string[];
     readonly disabled: string[];
   } = { detailed: [], disabled: [] };
-  /**
-   * Whether the management actor may write interface code. Without an extension nobody may: the community plugin
-   * has no editor for it.
-   */
-  public canCode:
-    | ((holds: (...keys: string[]) => Promise<boolean>) => Promise<boolean>)
-    | undefined;
   public readonly commands: Map<
     string,
     (kernel: ApprovalKernel, input: unknown) => Promise<unknown>
@@ -490,12 +480,6 @@ export class ApprovalExtensionRegistry {
     security: Record<string, string[]>[];
     'x-cli': import('@nocobase/app-server/router').CliRouteOptions | false;
   };
-  public requestGate?: import('hono').MiddlewareHandler<
-    import('./routes/http.js').ApprovalFlowsEnv
-  >;
-  /** Additional scope for requests authenticated by an extension. */
-  public requestScope:
-    ((auth: unknown) => Promise<ReadonlySet<string> | undefined>) | undefined;
   /** Optional periodic sweep tasks executed by the lifecycle job sweeper. */
   public readonly sweepTasks: Array<() => Promise<void>> = [];
 }
@@ -571,7 +555,7 @@ export {
 } from './definitions/version-files.js';
 export {
   assertVersionPath,
-  ApprovalManagement,
+  type ApprovalManagement,
 } from './definitions/management.js';
 
 export {
@@ -646,157 +630,3 @@ export {
 export type { ApprovalDocuments } from './documents/service.js';
 
 export { readZip, writeZip, type ZipEntry } from './definitions/zip.js';
-
-// Deprecated: kept until extensions have moved to the exports named below, then removed together.
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  APPROVAL_KEY_PATTERN,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  APPROVAL_PAGE_ATTRIBUTE,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  PACKAGE_NAME,
-} from '../shared/names.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type TestRunStatus,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type TestRunView,
-} from '../shared/test-report.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  canonical,
-} from '../shared/definition/canonical.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalTestSummary,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type CollectionSource,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type CreateFlowInput,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ImportedFields,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalDesignerOptions,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalDiff,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalVersionEditor,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalFlowOverview,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalSimulation,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalVersionView,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type EnvPatch,
-} from '../shared/management-views.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type ApprovalUserRef,
-} from '../shared/views.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  appliesToNode,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  START_HOOK_PHASES,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  NODE_HOOK_PHASES,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  CC_HOOK_PHASES,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type HookManifestItem,
-} from '../shared/hook-manifest.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  isCodeFile,
-} from '../shared/definition/code-files.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  readNoticeConfig,
-} from '../shared/notifications/config-files.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  availableEvents,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  NOTIFICATIONS_FILE,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type EventOverrides,
-} from '../shared/notifications/templates.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  nodeKeyChanges,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  renamePermissionColumns,
-} from '../shared/definition/node-key-changes.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  scopeValues,
-} from '../shared/user-scope.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  MODEL_FILE,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  parseDocumentModel,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  modelFields,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  newFieldPermissions,
-} from '../shared/definition/model.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type FieldPermissions,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type Flow,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/definition`. */
-  type FlowNode,
-} from '../shared/definition/types.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  DiffQuery,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  PageQuery,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  PatchEnvBody,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  SimulateBody,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  VersionParams,
-} from './routes/management-schemas.js';
-export {
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  KeyParams,
-  /** @deprecated Import it from `@nocobase/app-plugin-approvals/server/route-kit`. */
-  PeopleQuery,
-} from './routes/schemas.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  modelDisplay,
-} from './documents/display.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  approvalCollections,
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  hookDataOptions,
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  type HookDataOptions,
-} from './code/hook-data.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  packageHash,
-} from './definitions/manifest.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  applicationTemplates,
-} from './notifications/application-templates.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  listImportCollections,
-} from './definitions/import-fields.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  envHash,
-} from './definitions/env.js';
-export {
-  /** @deprecated Nothing outside this package uses it; it will be removed. */
-  ZipError,
-} from './definitions/zip.js';

@@ -5,6 +5,7 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   ...pagesKoKR,
+  fileUsage: '메일 첨부 파일',
   content: {
     memberSyncPending:
       '본문 다운로드가 아직 끝나지 않았습니다. 구성원의 다음 동기화가 끝나면 볼 수 있습니다.',

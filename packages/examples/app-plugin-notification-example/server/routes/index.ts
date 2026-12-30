@@ -412,6 +412,7 @@ async function findUser(
     .query.selectFrom(USER_PATH)
     .select(['id', 'name', 'email'])
     .where('id', '=', id)
+    .where('kind', '=', 'person')
     .where('disabledAt', 'is', null)
     .where('deletedAt', 'is', null)
     .executeTakeFirst();
@@ -423,6 +424,7 @@ async function listUsers(database: DatabaseManager): Promise<UserRow[]> {
     .connection()
     .query.selectFrom(USER_PATH)
     .select(['id', 'name', 'email'])
+    .where('kind', '=', 'person')
     .where('disabledAt', 'is', null)
     .where('deletedAt', 'is', null)
     .orderBy('name', 'asc')

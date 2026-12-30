@@ -32,7 +32,11 @@ import {
   useSignInEntries,
   useUpdateAuthenticationSettings,
 } from '../settings/data.js';
-import { authenticationClientSettingsToken } from '../tokens.js';
+import type { SignInMethodText } from '../../shared/settings.js';
+import {
+  authenticationClientSettingsToken,
+  clientAuthenticatorTypesToken,
+} from '../tokens.js';
 import {
   PasswordSettings,
   ReadOnlyNotice,
@@ -46,7 +50,6 @@ import {
   itemKeyOf,
   itemOf,
   providerOf,
-  TWO_FACTOR,
   type AuthenticatorItem,
 } from './authenticator-items.js';
 import {
@@ -111,6 +114,7 @@ export function AuthenticatorsTab({
   const list = useAuthenticatorList();
   const signIn = useSignInEntries();
   const declared = useService(authenticationClientSettingsToken);
+  const types = useService(clientAuthenticatorTypesToken);
   const api = useAuthenticatorApi();
   const update = useUpdateAuthenticationSettings();
   const toaster = useToaster();
@@ -428,9 +432,10 @@ export function AuthenticatorsTab({
         : item.kind === 'method'
           ? translated(t, item.method.description)
           : item.kind === 'authenticator'
-            ? item.authenticator.type === TWO_FACTOR
-              ? twoFactorDescription(t)
-              : item.authenticator.typeLabel
+            ? (typeDescription(
+                t,
+                types.get(item.authenticator.type)?.description,
+              ) ?? item.authenticator.typeLabel)
             : t('authenticatorUi.columns.config', { path: item.path });
 
   /** What to know about an item before its settings: why it is not used, and where the sign-in page leaves it out. */
@@ -682,13 +687,18 @@ function Fact({
 
 const LINK = '__LINK__';
 
-/** What two-factor authentication does, with the way to the page where each person sets it up. */
-function twoFactorDescription(
+/** What a type does; `{{link}}` in it leads to the page where each person manages their part. */
+function typeDescription(
   t: ReturnType<typeof useAuthenticationTranslation>['t'],
-): ReactElement {
-  const [before, after = ''] = t('authenticatorUi.twoFactor.description', {
+  text: SignInMethodText | undefined,
+): ReactNode {
+  if (!text) return undefined;
+  const [before, after] = t(text.key, {
+    ns: text.ns,
+    defaultValue: text.defaultValue,
     link: LINK,
   }).split(LINK);
+  if (after === undefined) return before;
   return (
     <>
       {before}

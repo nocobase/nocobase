@@ -1,3 +1,4 @@
+import type { MailOutboundAttachmentStorage } from '../../shared/mail.js';
 import { mailLogError } from '../../server/logging.js';
 import { mailPushTiming } from '../../server/runtime/push-timing.js';
 import { EventEmitter } from 'node:events';
@@ -1329,6 +1330,260 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       await store.getMessage('user-1', ACCOUNT_ID, first.id),
     ).toBeUndefined();
   });
+
+  it.each([
+    'direct',
+    'draft',
+    'scheduled',
+    'retry',
+    'missing',
+    'oversize',
+    'bulk',
+  ])(
+    'snapshots IMAP forward attachments before submission (%s)',
+    async (mode) => {
+      await store.saveAccount({
+        ...account(),
+        provider: { type: 'imap-smtp', name: 'imap' },
+      });
+      await store.saveFolder(ACCOUNT_ID, {
+        providerFolderId: 'sent',
+        name: 'Sent',
+        kind: 'folder',
+        type: 'sent',
+      });
+      const actor = { actorId: 'user-1' };
+      const file = {
+        fileName: '交付说明.txt',
+        contentType: 'text/plain',
+        size: 12,
+        inline: false,
+      };
+      const source = await store.saveMessage(ACCOUNT_ID, {
+        ...message('parent', 'Original'),
+        attachments: [
+          { ...file, providerAttachmentId: 'one' },
+          { ...file, providerAttachmentId: 'two' },
+          {
+            ...file,
+            providerAttachmentId: 'image',
+            inline: true,
+            contentId: 'logo',
+            contentType: 'image/png',
+            fileName: 'logo.png',
+          },
+        ],
+      });
+      const bytes = new Map<string, string>();
+      const outboundAttachments: MailOutboundAttachmentStorage = {
+        create: async (userId, input) => {
+          const id = randomUUID();
+          bytes.set(id, await new Response(input.stream).text());
+          const record = {
+            id,
+            userId,
+            disk: 'local',
+            key: id,
+            fileName: input.fileName,
+            contentType: input.contentType,
+            size: input.size,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          };
+          await store.createOutboundAttachment(record);
+          return record;
+        },
+        open: async (userId, id) => ({
+          attachment: (await store.getOutboundAttachment(userId, id))!,
+          stream: streamOf(bytes.get(id)!),
+        }),
+      };
+      const manual = await outboundAttachments.create(actor.actorId, {
+        ...file,
+        size: mode === 'oversize' ? 25 * 1024 * 1024 : 3,
+        stream: streamOf('new'),
+      });
+      const getAttachment = vi.fn<
+        NonNullable<MailProviderAdapter['getAttachment']>
+      >(async (_, id) => {
+        if (mode === 'missing') throw new Error('Unavailable');
+        return { ok: true, value: { ...file, stream: streamOf(id) } };
+      });
+      const sendMessage = vi.fn<MailProviderAdapter['sendMessage']>(
+        async () => ({ status: 'accepted', providerMessageId: 'forwarded' }),
+      );
+      if (mode === 'retry')
+        sendMessage.mockResolvedValueOnce({
+          status: 'failed',
+          error: {
+            code: 'TEMP',
+            category: 'network',
+            retryable: true,
+            message: 'Temporary',
+          },
+        });
+      const deps = {
+        store,
+        adapters: resolver({ ...baseAdapter(), getAttachment, sendMessage }),
+        outboundAttachments,
+      };
+      const service = new DefaultMailService(deps);
+      const input = {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Forward',
+        text: 'Comment',
+        html: '<img src="cid:logo">',
+        forwardOfMessageId: source.id,
+        idempotencyKey: 'forward-test',
+      };
+      const extend = vi.spyOn(store, 'extendOutboundAttachments');
+      if (mode === 'bulk') {
+        const batch = {
+          ...input,
+          recipients: ['a', 'b', 'c'].map((name) => ({
+            address: name + '@example.com',
+          })),
+        };
+        const queue = vi.spyOn(store, 'createScheduledSubmission');
+        const failure = new Error('Transfer interrupted');
+        getAttachment
+          .mockResolvedValueOnce({
+            ok: true,
+            value: { ...file, stream: streamOf('one') },
+          })
+          .mockRejectedValueOnce(failure);
+        await expect(service.sendBulk(actor, batch)).rejects.toMatchObject({
+          cause: failure,
+        });
+        expect(queue).not.toHaveBeenCalled();
+        getAttachment.mockClear();
+        const submissions = await service.sendBulk(actor, batch);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        expect(submissions).toHaveLength(3);
+        const scheduled = await Promise.all(
+          submissions.map((item) => store.getScheduledSubmission(item.id)),
+        );
+        expect(scheduled.map((item) => item!.input.to)).toEqual(
+          batch.recipients.map((recipient) => [recipient]),
+        );
+        const ids = scheduled[0]!.input.attachmentIds;
+        expect(ids).toHaveLength(3);
+        for (const item of scheduled)
+          expect(item!.input.attachmentIds).toEqual(ids);
+        expect(await service.sendBulk(actor, batch)).toEqual(submissions);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        return;
+      }
+      const draft =
+        mode === 'draft' || mode === 'missing' || mode === 'oversize'
+          ? await service.saveDraft(actor, input)
+          : undefined;
+      const sending = service.sendMessage(actor, {
+        ...input,
+        attachmentIds: [manual.id],
+        draftMessageId: draft?.id,
+        forwardOfMessageId: draft ? undefined : source.id,
+        scheduledAt: mode === 'scheduled' ? '2099-01-01T00:00:00Z' : undefined,
+      });
+      if (mode === 'missing' || mode === 'oversize') {
+        await expect(sending).rejects.toThrow(
+          mode === 'missing' ? /original attachment/ : /25 MB/,
+        );
+        expect(extend).not.toHaveBeenCalled();
+        expect(sendMessage).not.toHaveBeenCalled();
+        expect(
+          await store.getMessage(actor.actorId, ACCOUNT_ID, draft!.id),
+        ).toMatchObject({ text: 'Comment' });
+        return;
+      }
+      const submission = await sending;
+      if (mode === 'retry') await service.retrySubmission(actor, submission.id);
+      if (mode === 'scheduled' || mode === 'retry') {
+        getAttachment.mockRejectedValue(new Error('Source deleted'));
+        const scheduled = await store.getScheduledSubmission(submission.id);
+        await new SendMailOperation(deps).execute(actor, scheduled!.input, {
+          scheduledDelivery: true,
+        });
+      }
+      expect(sendMessage).toHaveBeenCalledTimes(mode === 'retry' ? 2 : 1);
+      const sent = sendMessage.mock.calls.at(-1)![0].message.attachments;
+      expect(sent).toHaveLength(4);
+      expect(sent.find((item) => item.inline)).toMatchObject({
+        contentId: 'logo',
+        size: 5,
+      });
+      expect(
+        (
+          await Promise.all(
+            sent.map(async (item) => new Response(await item.open()).text()),
+          )
+        ).sort(),
+      ).toEqual(['image', 'new', 'one', 'two']);
+      const copy = (await store.listMessages(actor.actorId, {})).items.find(
+        (item) => item.providerMessageId === 'forwarded',
+      );
+      expect(
+        (await store.getMessage(actor.actorId, ACCOUNT_ID, copy!.id))
+          ?.attachments,
+      ).toHaveLength(4);
+    },
+  );
+
+  it.each(['gmail', 'microsoft'])(
+    'retains the %s forward source through scheduled delivery and retry',
+    async (type) => {
+      await store.saveAccount({ ...account(), provider: { type, name: type } });
+      const parent = await store.saveMessage(
+        ACCOUNT_ID,
+        message('forward-parent', 'Original'),
+      );
+      const sendMessage = vi
+        .fn<MailProviderAdapter['sendMessage']>()
+        .mockResolvedValueOnce({
+          status: 'failed',
+          error: {
+            code: 'TEMP',
+            category: 'network',
+            retryable: true,
+            message: 'Temporary',
+          },
+        })
+        .mockResolvedValue({
+          status: 'accepted',
+          providerMessageId: 'sent-forward',
+        });
+      const adapters = resolver({ ...baseAdapter(), sendMessage });
+      const service = new DefaultMailService({ store, adapters });
+      const actor = { actorId: 'user-1' };
+      const queued = await service.sendMessage(actor, {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Fwd: Original',
+        text: 'Comment',
+        forwardOfMessageId: parent.id,
+        idempotencyKey: 'scheduled-forward',
+        scheduledAt: '2099-01-01T00:00:00Z',
+      });
+      const deliver = async () =>
+        new SendMailOperation({ store, adapters }).execute(
+          actor,
+          (await store.getScheduledSubmission(queued.id))!.input,
+          { scheduledDelivery: true },
+        );
+      await deliver();
+      expect
+        .soft(sendMessage.mock.calls[0]?.[0].message.forwardOfProviderMessageId)
+        .toBe('forward-parent');
+      await service.retrySubmission(actor, queued.id);
+      await deliver();
+      expect(
+        sendMessage.mock.calls[1]?.[0].message.forwardOfProviderMessageId,
+      ).toBe('forward-parent');
+    },
+  );
 
   it('preserves a reopened forward source without requesting duplicate quoted content', async () => {
     const parent = await store.saveMessage(

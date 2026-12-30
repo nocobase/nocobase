@@ -23,8 +23,8 @@ export interface ApiKeysConfig {
   /** Mount the system key management HTTP API. Defaults to true. */
   readonly systemApiKeyRoutes?: boolean;
   /**
-   * Whether a person may create a key that is them in full ("same as me": `permissions: null`). Off unless set: such a
-   * key can do everything its owner can, account endpoints included. Keys that exist keep working either way.
+   * Allow personal keys to inherit the owner’s permissions ("same as me": `permissions: null`). Off by default.
+   * Account management still requires a signed-in session. Existing keys keep working either way.
    */
   readonly allowSameAsMe?: boolean | null;
   /** The longest a personal key with permissions may live, in days, from 1 to 365; `0` or `null` sets no limit. */

@@ -43,7 +43,10 @@ import { compileVersion } from '../compiler/compile.js';
 import { FlowCompiler } from '../compiler/index.js';
 import type { FlowModel } from '../compiler/model.js';
 import { checkApprovalPackageFully } from '../code/check.js';
-import type { ApprovalPackage } from '../definitions/check.js';
+import type {
+  ApprovalCheckContext,
+  ApprovalPackage,
+} from '../definitions/check.js';
 import { missingEnv, storeEnv, versionFiles } from '../definitions/env.js';
 import {
   ApprovalDefinitionsService,
@@ -162,6 +165,7 @@ function fixtureDirectory(people: TestPeople) {
 
 export async function openScratch(options: {
   readonly pkg: ApprovalPackage;
+  readonly userScopes?: ApprovalCheckContext['userScopes'];
   readonly people: TestPeople;
   readonly records: RecordsFixture;
   readonly stubs: FunctionStubs;
@@ -287,6 +291,7 @@ export async function openScratch(options: {
 
           hookDatabase: database,
           functions: functions.list(),
+          ...(options.userScopes ? { userScopes: options.userScopes } : {}),
           ...(options.defaultLocale
             ? { defaultLocale: options.defaultLocale }
             : {}),
@@ -408,6 +413,7 @@ function testFiles(
  */
 export async function openModelScratch(options: {
   readonly pkg: ApprovalPackage;
+  readonly userScopes?: ApprovalCheckContext['userScopes'];
   readonly people: TestPeople;
   readonly clock: () => Date;
   /** The application's default language, which the locale keys are checked in; `en-US` when absent. */
@@ -421,6 +427,7 @@ export async function openModelScratch(options: {
     { key: options.pkg.key, files },
     {
       roles: new Set(roles.keys()),
+      ...(options.userScopes ? { userScopes: options.userScopes } : {}),
       ...(options.defaultLocale
         ? { defaultLocale: options.defaultLocale }
         : {}),

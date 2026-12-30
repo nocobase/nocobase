@@ -28,12 +28,10 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 const approvalFlowsEnableVersion: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app, {
-      personOnly: true,
-    });
+    const { auth, authz, operation } = approvalRouteMiddleware(app);
     const management = () => container.resolve(approvalManagementToken);
-    const MANAGE = requires(
-      'approvalFlows.flows/manage',
+    const PUBLISH = requires(
+      'approvalFlows.flows/publish',
       'approvalFlows.flows/view',
     );
     const router = approvalRouter();
@@ -42,13 +40,13 @@ const approvalFlowsEnableVersion: AppApiRouteContribution<AppPluginApplication> 
       audited('activate', versionTarget),
       auth,
       authz,
-      MANAGE,
+      PUBLISH,
       describeRoute({
         tags,
         ...operation('approvalFlowsEnableVersion'),
         summary: 'Enable an approval version',
         description:
-          'Validate the reviewed version, make it current and optionally enable submissions in one transaction. Requires flows/manage and flows/view. Only a personal session or an unrestricted personal API key is accepted.',
+          'Validate the reviewed version, make it current and optionally enable submissions in one transaction. Requires flows/publish and flows/view.',
         responses: {
           200: dataResponse(VersionSchema),
           ...apiErrorResponses,

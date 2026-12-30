@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   return {
     request: vi.fn(),
     signIn: vi.fn(),
+    resendVerification: vi.fn(),
     // The session the server holds after signing in; `refresh` publishes it, as the real provider does.
     serverSession: undefined as
       undefined | null | { user: { name: string; email: string } },
@@ -136,6 +137,14 @@ vi.mock('@nocobase/app-plugin-authentication/client', async () => {
 vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   useAuthenticationErrorResolver: () => (error: unknown) => ({
     message: error instanceof Error ? error.message : 'Sign-in failed',
+    ...(error instanceof Error && 'verificationEmailSent' in error
+      ? { verificationEmailSent: true }
+      : {}),
+  }),
+  useVerificationEmail: () => ({
+    isPending: false,
+    isSuccess: mocks.resendVerification.mock.calls.length > 0,
+    submit: mocks.resendVerification,
   }),
 }));
 
@@ -987,6 +996,40 @@ it('starts over with its own lookup when the link changes', async () => {
   // The other link loads its own invitation instead of showing the first one's form.
   expect(await screen.findByText('accept.loading')).toBeInTheDocument();
   expect(screen.queryByDisplayValue('Typed for A')).toBeNull();
+});
+
+it('says where the verification email went, and sends it again, when the new account has to verify its address', async () => {
+  mocks.signIn.mockRejectedValue(
+    Object.assign(new Error('Verify'), { verificationEmailSent: true }),
+  );
+  lookupAndAccept(null);
+  render(
+    <MemoryRouter initialEntries={['/invite/token-verify']}>
+      <Routes>
+        <Route path='/invite/:token' element={<AcceptInvitationPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText(NAME_LABEL), {
+    target: { value: 'Kei' },
+  });
+  fireEvent.change(screen.getByLabelText(PASSWORD_LABEL), {
+    target: { value: 'kei-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  expect(await screen.findByText('accept.verifyEmail')).toBeInTheDocument();
+  expect(screen.queryByText(/accept.signInFailed/u)).toBeNull();
+  expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'accept.resendVerification' }),
+  );
+  const [invited] = mocks.signIn.mock.calls[0] as [{ email: string }];
+  expect(mocks.resendVerification).toHaveBeenCalledExactlyOnceWith({
+    email: invited.email,
+  });
 });
 
 it('stays on the form when signing in leaves no session, and goes in only with the invited account', async () => {

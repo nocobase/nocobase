@@ -469,6 +469,17 @@ describe('agent protocol', () => {
   });
 
   it('requires handled input ids on complete', () => {
+    const legacy = { summary: 'done', handledInputIds: [] };
+    expect(CompleteRequestSchema.parse(legacy)).toEqual(legacy);
+    expect(
+      CompleteRequestSchema.parse({ ...legacy, undeliveredEvents: 2 })
+        .undeliveredEvents,
+    ).toBe(2);
+    for (const count of [-1, 0.5])
+      expect(
+        CompleteRequestSchema.safeParse({ ...legacy, undeliveredEvents: count })
+          .success,
+      ).toBe(false);
     expect(CompleteRequestSchema.safeParse({ summary: 'done' }).success).toBe(
       false,
     );

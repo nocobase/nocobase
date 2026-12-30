@@ -101,6 +101,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     next: '다음',
     page: '{{page}}/{{pages}}페이지',
     read: '읽음',
+    step: '단계',
     applicant: '기안자',
     number: '번호',
     submitted: '제출일',
@@ -297,6 +298,8 @@ const centerKoKR: LocaleResource<typeof center> = {
     forbidden: '이 결재 문서를 볼 권한이 없습니다',
     notFound: '결재 문서가 없거나 삭제되었습니다',
     refresh: '새로 고침',
+    updated:
+      '결재 문서가 업데이트되었습니다. 새로 고치면 최신 내용이 표시되며 입력한 내용이 지워질 수 있습니다.',
     handle: '내가 처리할 단계',
     handleHint:
       '“{{node}}” 단계의 담당자입니다. 이 단계에서 작성하거나 수정할 필드만 편집할 수 있습니다.',
@@ -491,7 +494,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     ENV_MISSING:
       '담당자가 지정되지 않은 단계가 있습니다. 담당자를 지정한 후 이 버전을 사용해 주세요.',
     CODE_NOT_ALLOWED:
-      '화면 코드를 편집하려면 “결재 프로세스 관리” 권한이 필요합니다.',
+      '화면 코드를 편집하려면 “승인 코드 편집” 권한이 필요합니다.',
     VERSION_NOT_PENDING:
       '이미 처리된 버전입니다. 새로 고쳐 최신 상태를 확인해 주세요.',
     APPROVAL_DISABLED: '비활성화된 결재 프로세스입니다.',

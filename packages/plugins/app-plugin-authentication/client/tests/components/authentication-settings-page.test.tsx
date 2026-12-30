@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
@@ -162,27 +162,10 @@ describe('the frame of the Authentication page', () => {
     );
     expect(container).toContainElement(screen.getByRole('status'));
   });
-
-  it('renders the guide its address names', () => {
-    i18n.resource = enUS;
-    render(
-      <MemoryRouter initialEntries={['/settings/authentication/passkey']}>
-        <Routes>
-          <Route
-            path='/settings/authentication'
-            element={<AuthenticationSettingsPage />}
-          >
-            <Route path='passkey' element={<p>Passkey guide</p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('Passkey guide')).toBeInTheDocument();
-  });
 });
 
 describe('reading the settings', () => {
-  it('sends one read for the page and a guide opened over it, even once the page has read, and a new one on refetch', async () => {
+  it('sends one read for everything on the page that needs it, even once it has been read, and a new one on refetch', async () => {
     const request = vi.fn(() => Promise.resolve({ data: settings }));
     api.request = request;
     function Reader({ name }: { readonly name: string }): ReactElement {
@@ -193,16 +176,15 @@ describe('reading the settings', () => {
         </button>
       );
     }
-    // The guide's page loads after the Authentication page has read the settings.
     const { rerender } = render(<Reader name='Page' />);
     expect(await screen.findByText('Page read')).toBeInTheDocument();
     rerender(
       <>
         <Reader name='Page' />
-        <Reader name='Guide' />
+        <Reader name='Panel' />
       </>,
     );
-    expect(await screen.findByText('Guide read')).toBeInTheDocument();
+    expect(await screen.findByText('Panel read')).toBeInTheDocument();
     expect(request).toHaveBeenCalledOnce();
     await act(async () => screen.getByText('Page read').click());
     expect(request).toHaveBeenCalledTimes(2);

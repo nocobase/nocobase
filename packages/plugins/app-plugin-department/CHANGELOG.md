@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-department
 
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- da7db27: Offer a member list action that sets `availableWhenEmpty`, such as an import, beside Add department while the organization has no department.
+
+### Patch Changes
+
+- 019d249: Let plugins declare user scope types with `declareUserScope()` while registering their providers, so commands can check conditions without starting the application. Department declares its leader and member conditions this way.
+- 253b6c6: Keep changes another server process saved to the department directory when the directory lock expires in a slow or paused process. The late save now rolls back completely and returns `LOCK_TIMEOUT` instead of overwriting them or leaving active assignments in deleted departments. The new `departmentDirectoryState` table is created on upgrade.
+- 9b8f3a4: Reduce processing time when removing several departments in a single directory write.
+- Updated dependencies [454b686]
+- Updated dependencies [019d249]
+- Updated dependencies [0e2d7ef]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/app-plugin-users@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+
 ## 3.0.0-beta.5
 
 ### Minor Changes

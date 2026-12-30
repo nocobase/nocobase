@@ -6,6 +6,7 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
+  fileUsage: 'Lampiran email',
   content: {
     memberSyncPending:
       'Isi pesan belum selesai diunduh. Isi dapat dibaca setelah sinkronisasi anggota berikutnya.',

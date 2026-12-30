@@ -103,6 +103,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     next: 'Próxima',
     page: 'Página {{page}} de {{pages}}',
     read: 'Lida',
+    step: 'Etapa',
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada em',
@@ -306,6 +307,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     forbidden: 'Você não tem permissão para ver esta solicitação',
     notFound: 'A solicitação não existe ou foi excluída',
     refresh: 'Atualizar',
+    updated:
+      'A solicitação foi atualizada. Atualizar mostra a versão mais recente e pode apagar o que você preencheu.',
     handle: 'Sua ação',
     handleHint:
       'Você é a pessoa designada em “{{node}}”. Os campos editáveis são os que esta etapa preenche ou altera.',
@@ -502,7 +505,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Faltam pessoas designadas. Defina-as antes de usar esta versão.',
     CODE_NOT_ALLOWED:
-      'Editar o código da interface exige a permissão “Gerenciar fluxos de aprovação”.',
+      'Editar o código da interface exige a permissão “Editar código de aprovação”.',
     VERSION_NOT_PENDING:
       'Esta versão já foi processada. Atualize a página para ver o status mais recente.',
     APPROVAL_DISABLED: 'Este fluxo de aprovação está desativado.',

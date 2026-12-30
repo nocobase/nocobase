@@ -1,3 +1,4 @@
+import { hookRestriction } from '../code/hook-data.js';
 import {
   filterCondition,
   filterConditions,
@@ -146,6 +147,7 @@ function businessRead(
   field: DocumentField,
   path: string,
   binding: (path: string) => unknown,
+  reserved?: ReadonlySet<string>,
 ) {
   const key = field.targetKey;
   const fields = new Map(
@@ -190,6 +192,8 @@ function businessRead(
         'target' in actual &&
         typeof actual.target === 'string' &&
         relationTarget(actual.target);
+      if (target && hookRestriction(target, reserved))
+        invalid(path + '.' + column.name, unavailableMessage, 'UNAVAILABLE');
       if (!target || actual?.type !== column.type)
         return invalid(
           path + '.' + column.name,
@@ -569,13 +573,20 @@ async function resolveBusinessBatches(
   authz: AuthorizationContext | undefined,
   collection: string,
   batches: readonly Batch[],
+  reserved: ReadonlySet<string> | undefined,
   binding: (path: string) => unknown,
 ): Promise<void> {
-  if (!authz)
+  if (!authz || hookRestriction(collection, reserved))
     invalid(batches[0].lookups[0].path, unavailableMessage, 'UNAVAILABLE');
   const definition = await db.collections.get(collection);
   const reads = batches.map(({ field, lookups }) => {
-    const read = businessRead(definition, field, lookups[0].path, binding);
+    const read = businessRead(
+      definition,
+      field,
+      lookups[0].path,
+      binding,
+      reserved,
+    );
     const keys = new Map(
       lookups.map(({ key }) => [String(key), read.keyValue(key)]),
     );
@@ -650,6 +661,7 @@ async function resolveBusinessBatches(
 export async function relationOptions(
   db: DatabaseConnection,
   model: FlowModel,
+  reserved: ReadonlySet<string> | undefined,
   authorization: AuthorizationContext | undefined,
   fieldPath: string,
   key?: string,
@@ -674,7 +686,7 @@ export async function relationOptions(
     return invalid('values.' + fieldPath, 'Expected a business relation.');
   const path = 'values.' + fieldPath;
   const collection = relationTarget(field.target);
-  if (!collection || !authorization)
+  if (!collection || !authorization || hookRestriction(collection, reserved))
     return invalid(path, unavailableMessage, 'UNAVAILABLE');
   const read = businessRead(
     await db.collections.get(collection),
@@ -682,6 +694,7 @@ export async function relationOptions(
     path,
     (name) =>
       Object.hasOwn(bindings, name) ? (bindings[name] ?? undefined) : undefined,
+    reserved,
   );
   if (read.unresolved) return [];
   if (all && (!toMany(field.type) || !field.filter))
@@ -884,6 +897,7 @@ export function compatibleDraft(
 export async function prepareRelationValues(
   db: DatabaseConnection,
   model: FlowModel,
+  reserved: ReadonlySet<string> | undefined,
   column: string,
   actor: {
     readonly id: string;
@@ -970,6 +984,7 @@ export async function prepareRelationValues(
         actor.authorization,
         collection,
         group,
+        reserved,
         binding,
       );
   }

@@ -4,7 +4,7 @@ import { ArrowRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
-import { useConfirm } from '../../components/confirm.js';
+import { useConfirm, useDiscardGuard } from '../../components/confirm.js';
 import { LoadingRows } from '../../components/department-frame.js';
 import { DepartmentField, TargetField } from '../../components/fields.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
@@ -167,6 +167,8 @@ function RemovePanel({
   const recordsField = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<DepartmentError>();
   const [pending, setPending] = useState(false);
+  // Nothing here asks before leaving; browser back only stays while the department is being deleted, as `beforeClose` does.
+  useDiscardGuard(false, pending);
   const total = detail.memberCount;
   const blocked = { [detail.id]: t('remove.thisDepartment') };
   const remaining = fallback ? 0 : Math.max(0, total - exceptions.size);
