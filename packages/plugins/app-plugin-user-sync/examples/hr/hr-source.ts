@@ -7,8 +7,11 @@ import {
 
 import enUS from './locales/en-US.js';
 
+/** Where the texts in `locales/` are registered. A plugin of its own uses its package name. */
+export const HR_NAMESPACE = '@nocobase/app-plugin-user-sync/examples/hr';
+
 const text = (key: keyof typeof enUS): UserSyncText => ({
-  ns: '@nocobase/app-plugin-user-sync-example',
+  ns: HR_NAMESPACE,
   key,
   defaultValue: enUS[key],
 });

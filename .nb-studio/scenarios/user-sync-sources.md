@@ -23,6 +23,11 @@ function: User sync sources
     "permission": true
   },
   {
+    "key": "user-sync-sources.hr-example",
+    "title": "A developer adds the HR example to an application for a demonstration",
+    "expected": "Only an application that adds the example offers the source type HR system. Its demo data can be synced, with users, departments and who belongs to them. Once the application no longer adds the example, the source is still listed with a warning that its plugin is not enabled and cannot be synced; accounts, departments and history stay. Adding the example again makes the source usable without entering its settings again."
+  },
+  {
     "key": "user-sync-sources.secret-kept",
     "title": "An administrator edits a source without entering its password again",
     "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds."

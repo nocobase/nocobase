@@ -49,7 +49,7 @@ For a compiler-only incremental run, use `pnpm exec tsc -b tsconfig.workspace.js
 
 ### Package Publishing
 
-Every package under `packages/` is published to npm, so none of them set `private: true`, with one exception: `@nocobase/app-plugin-user-sync-example` is private and never published. `scripts/pack-check.mjs` names that package by directory and name, checks it against every other rule, and leaves it out of what is packed and published. Root `pnpm pack:check` automatically discovers every package in that directory and rejects any other private package, incomplete publish metadata, missing or stale changelogs, invalid tarballs, unresolved workspace protocols, and broken export or declaration metadata.
+Every package under `packages/` is published to npm, so none of them set `private: true`. Root `pnpm pack:check` automatically discovers every package in that directory and rejects private packages, incomplete publish metadata, missing or stale changelogs, invalid tarballs, unresolved workspace protocols, and broken export or declaration metadata.
 
 A new package therefore starts at version `3.0.0-beta.0`, with a matching `## 3.0.0-beta.0` heading in its `CHANGELOG.md`, sets `publishConfig.access` to `"public"` — scoped packages default to restricted and would otherwise fail to publish — and declares `files`. Without `files` the package ships its sources, tests, and configs; libraries ship `dist` alone, while template packages that users are meant to read and edit ship their sources instead.
 

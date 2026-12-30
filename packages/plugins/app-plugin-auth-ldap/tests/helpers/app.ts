@@ -12,8 +12,9 @@ import authentication, {
 import authorization from '@nocobase/app-plugin-authorization/server';
 import concurrency from '@nocobase/app-plugin-concurrency/server';
 import department from '@nocobase/app-plugin-department/server';
-import hrSync from '@nocobase/app-plugin-user-sync-example/server';
-import userSync from '@nocobase/app-plugin-user-sync/server';
+import userSync, {
+  userSyncSourceTypesToken,
+} from '@nocobase/app-plugin-user-sync/server';
 import users from '@nocobase/app-plugin-users/server';
 import type { Application } from '@nocobase/app-server/application';
 import { CachingProvider } from '@nocobase/app-server/caching';
@@ -52,6 +53,7 @@ import {
   type AppRuntimeDefinition,
   type AppScope,
 } from '@nocobase/app-server/runtime';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   joinBasePath,
   normalizeBasePath,
@@ -95,7 +97,7 @@ export interface LdapTestAppOptions {
   readonly ldapFirst?: boolean;
   /** Tells the ids of applications on one database apart, also when one starts right after another. */
   readonly workerId?: number;
-  /** Adds the user sync plugin with departments; `withHr` also the example source for an HR system. */
+  /** Adds the user sync plugin with departments; `withHr` also a source of another plugin, of the type `hr`. */
   readonly userSync?: boolean | 'withHr';
   /** Leaves the authorization plugin, and the users plugin that needs it, out. */
   readonly withoutAuthorization?: boolean;
@@ -240,7 +242,6 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
             ? [authLdap, authentication, authorization, users]
             : [authentication, authorization, users, authLdap]),
       ...(options.userSync ? [concurrency, department, userSync] : []),
-      ...(options.userSync === 'withHr' ? [hrSync] : []),
     ]),
     serviceProviders: [],
     routes: [],
@@ -248,6 +249,28 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
       'en-US': async () => ({ default: {} }),
     },
   });
+
+/** A source type that is there in some of the applications only, next to the one for LDAP. */
+class HrSource extends ServiceProvider<Application> {
+  public readonly name: string = 'hr-source';
+
+  public override boot(): Promise<void> {
+    this.app.container.resolve(userSyncSourceTypesToken).register({
+      type: 'hr',
+      label: { ns: 'hr-source', key: 'title', defaultValue: 'HR system' },
+      connectionFields: ['baseUrl', 'apiKey'].map((path) => ({
+        path,
+        type: 'string',
+        label: { ns: 'hr-source', key: path, defaultValue: path },
+        required: true,
+        secret: path === 'apiKey',
+      })),
+      optionFields: [],
+      read: () => Promise.resolve({ issues: [] }),
+    });
+    return Promise.resolve();
+  }
+}
 
 function createApp(
   runtime: Awaited<ReturnType<typeof resolveAppRuntime>>,
@@ -276,6 +299,7 @@ function createApp(
   });
   app.addHttpMiddleware(i18nHttpMiddleware);
   app.addRuntimeContributions(runtime);
+  if (options.userSync === 'withHr') app.addServiceProvider(HrSource);
   return app;
 }
 
