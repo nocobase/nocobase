@@ -849,6 +849,8 @@ export function FileStorageDiskDetail({
   readonly name: string;
   readonly view: FileStorageView;
   readonly check: RunCheck;
+  /** The page's own `useFileStorageChecks`; shows a check it runs on this disk. */
+  readonly checks?: FileStorageChecks;
   readonly t: Translate;
   readonly locale: string;
 } & FileStorageReloadProps): ReactElement {
@@ -874,6 +876,7 @@ function DiskDetail({
   disk,
   view,
   check,
+  checks,
   t,
   locale,
   onReload,
@@ -883,6 +886,7 @@ function DiskDetail({
   readonly disk: StorageDisk;
   readonly view: FileStorageView;
   readonly check: RunCheck;
+  readonly checks?: FileStorageChecks;
   readonly t: Translate;
   readonly locale: string;
 } & FileStorageReloadProps): ReactElement {
@@ -904,7 +908,7 @@ function DiskDetail({
         .menu(disk)
         .filter((action) => action.key !== 'edit' || action.disabled)
     : [];
-  const diskCheck = useDiskCheck(disk, check, t);
+  const diskCheck = useDiskCheck(disk, check, t, checks);
   return (
     <div className='space-y-6'>
       <div className='space-y-2'>
@@ -1204,6 +1208,7 @@ function useDiskCheck(
   disk: StorageDisk,
   check: RunCheck,
   t: Translate,
+  pageChecks?: FileStorageChecks,
 ): DiskCheck {
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -1217,6 +1222,7 @@ function useDiskCheck(
     };
   }, []);
   const run = () => {
+    pageChecks?.forget(disk.name);
     setRunning(true);
     setFailed(false);
     setAnnouncement('');
@@ -1245,7 +1251,13 @@ function useDiskCheck(
       },
     );
   };
-  return { running, failed, announcement, timed, run };
+  return {
+    running: running || (pageChecks?.running.has(disk.name) ?? false),
+    failed: failed || (pageChecks?.failed.has(disk.name) ?? false),
+    announcement,
+    timed,
+    run,
+  };
 }
 
 /** What the latest check found, step by step; a short notice while the disk has not been checked. */

@@ -816,7 +816,7 @@ describe('changing a disk', () => {
   it('ignores the public address of the deployment while the disk is private', async () => {
     const location = await temporaryFolder();
     const url = 'https://files.example.com';
-    const { change, disk } = await fixture({
+    const { change, disk, drive } = await fixture({
       deployed: {
         drive: {
           disks: {
@@ -832,8 +832,11 @@ describe('changing a disk', () => {
     });
     const patch = async (values: object) =>
       (await change('PATCH', 'disks/site', { values })).status;
+    const address = () => drive().use('site').getUrl('a.txt');
+    await expect(address()).resolves.toBe(`${url}/a.txt`);
     expect(await patch({ visibility: 'private' })).toBe(200);
     expect(await patch({ maxFileSizeMb: 7 })).toBe(200);
+    await expect(address()).rejects.toThrow();
     expect(await disk('site')).toMatchObject({
       visibility: 'private',
       urls: 'application',

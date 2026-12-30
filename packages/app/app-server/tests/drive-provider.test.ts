@@ -265,6 +265,24 @@ it('changes only the size limit of a protected disk, whichever driver it has', a
       await expect(set(field, value)).rejects.toMatchObject({
         code: 'CONFIG_PATH_NOT_WRITABLE',
       });
+    // `config set` chooses between config.yml and the store by this answer.
+    expect(
+      [
+        'local',
+        'local.location',
+        'local.visibility',
+        'shelf.shelf',
+        'local.maxFileSizeMb',
+        'shelf.maxFileSizeMb',
+        'archive',
+        'archive.visibility',
+      ].filter((disk) => config.canWriteToStore(`drive.disks.${disk}`)),
+    ).toEqual([
+      'local.maxFileSizeMb',
+      'shelf.maxFileSizeMb',
+      'archive',
+      'archive.visibility',
+    ]);
     const manager = app.container.resolve(driveManagerToken);
     await manager.use('local').put('kept.txt', 'kept');
     for (const name of ['local', 'shelf']) {

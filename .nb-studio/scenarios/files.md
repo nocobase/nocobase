@@ -55,6 +55,12 @@ function: File upload and storage
     "permission": true
   },
   {
+    "key": "files.check-on-open",
+    "title": "An administrator sees the health of new storage on opening File storage",
+    "expected": "Every completely configured storage without an earlier result turns from Checking to its result without a press; an incomplete one is not checked, and Refresh repeats none of them, not even one whose check could not run. Without File storage · Check, storage stays Not checked.",
+    "permission": true
+  },
+  {
     "key": "files.check-all-disks",
     "title": "An administrator checks every storage disk at once",
     "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results. Without File storage · Check, neither Check all disks in the page header nor Check storage in the row menus is offered.",

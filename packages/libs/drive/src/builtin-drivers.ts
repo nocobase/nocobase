@@ -318,11 +318,13 @@ function createFsDriver(disk: FsDriveDiskConfig): DriverContract {
     compactObject({
       location: disk.location,
       visibility: disk.visibility,
-      urlBuilder: disk.url
-        ? {
-            generateURL: async (key: string) => joinDriveUrl(disk.url!, key),
-          }
-        : undefined,
+      // A private disk may still carry the address its deployment gave it while it was public.
+      urlBuilder:
+        disk.visibility === 'public' && disk.url
+          ? {
+              generateURL: async (key: string) => joinDriveUrl(disk.url!, key),
+            }
+          : undefined,
     }),
     disk.location,
   );

@@ -209,7 +209,8 @@ function disk(name: string, overrides: Partial<StorageDisk> = {}): StorageDisk {
       maxFileSizeMb: 'default',
       urls: 'code',
     },
-    lastCheck: null,
+    // Checked before, so opening the page starts no check of its own.
+    lastCheck: checkResult(name),
     ...overrides,
   };
 }
@@ -543,10 +544,17 @@ describe('file storage page', () => {
   it('keeps a check answered while an older refresh is still in flight', async () => {
     let refresh: ((value: Response) => void) | undefined;
     let reads = 0;
+    const earlier = {
+      ...checkResult('local', false),
+      checkedAt: '2020-01-01T00:00:00.000Z',
+    };
+    const view = storageView({
+      disks: [disk('local', { lastCheck: earlier })],
+    });
     const api = server({
       storage: () => {
         reads += 1;
-        if (reads === 1) return json({ data: storageView() });
+        if (reads === 1) return json({ data: view });
         // The refresh answers last, with what the server knew before the check.
         return new Promise<Response>((resolve) => (refresh = resolve));
       },
@@ -566,7 +574,7 @@ describe('file storage page', () => {
     expect(reads).toBe(2);
     await rowAction('local', 'Check storage');
     expect(await within(row).findByText('Read and write OK')).toBeTruthy();
-    await act(async () => refresh!(json({ data: storageView() })));
+    await act(async () => refresh!(json({ data: view })));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Refresh' })).toHaveAttribute(
         'aria-busy',
@@ -574,12 +582,85 @@ describe('file storage page', () => {
       ),
     );
     expect(within(row).getByText('Read and write OK')).toBeTruthy();
-    expect(within(row).queryByText('Not checked')).toBeNull();
+    expect(within(row).queryByText('Check failed')).toBeNull();
+  });
+
+  it('checks each complete disk without a result once, when the page first loads', async () => {
+    const held = heldChecks();
+    const names = ['fine', 'broken', 'checked', 'incomplete'];
+    const api = server({
+      storage: () =>
+        json({
+          data: storageView({
+            disks: names.map((name) =>
+              disk(name, {
+                complete: name !== 'incomplete',
+                lastCheck: name === 'checked' ? checkResult(name) : null,
+              }),
+            ),
+          }),
+        }),
+      check: async (name) => {
+        const answer = await held.answer(name);
+        return name === 'broken'
+          ? json({ error: { message: 'Busy' } }, 500)
+          : answer;
+      },
+    });
+    await renderPage('/', api.fetch);
+    const row = (name: string) =>
+      within(screen.getByRole('link', { name }).closest('tr')!);
+    // Both start before either answers.
+    await waitFor(() => expect(held.waiting).toHaveLength(2));
+    expect(row('fine').getByText('Checking…')).toBeTruthy();
+    expect(row('broken').getByText('Checking…')).toBeTruthy();
+    await held.release();
+    expect(await row('fine').findByText('Read and write OK')).toBeTruthy();
+    expect(await row('broken').findByRole('alert')).toHaveTextContent(
+      'The check could not be run.',
+    );
+    await announced('All disks checked. OK: 1. Failed or not run: 1.');
+
+    // Neither a refresh, which still finds no result, nor a visit to the details starts another.
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(api.reads).toHaveBeenCalledTimes(2));
+    expect(await row('fine').findByText('Not checked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'broken' }));
+    await screen.findByRole('heading', { level: 1, name: /broken/ });
+    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    await screen.findByRole('link', { name: 'broken' });
+    expect(api.checks.mock.calls).toEqual([['fine'], ['broken']]);
+  });
+
+  it('shows the check started on entry in the details of a disk opened directly', async () => {
+    const held = heldChecks();
+    const api = server({
+      storage: () =>
+        json({
+          data: storageView({ disks: [disk('local', { lastCheck: null })] }),
+        }),
+      check: held.answer,
+    });
+    await renderPage('/?disk=local', api.fetch);
+    await waitFor(() => expect(held.waiting).toHaveLength(1));
+    expect(screen.getByRole('button', { name: 'Check disk' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await held.release();
+    expect(await screen.findByText('Read and write OK')).toBeTruthy();
+    expect(api.checks).toHaveBeenCalledTimes(1);
   });
 
   it('offers no check actions without the check grant', async () => {
     const api = server({
-      storage: () => json({ data: storageView({ canCheck: false }) }),
+      storage: () =>
+        json({
+          data: storageView({
+            canCheck: false,
+            disks: [disk('local', { lastCheck: null })],
+          }),
+        }),
     });
     await renderPage('/', api.fetch);
     await screen.findByRole('link', { name: 'local' });
@@ -594,6 +675,7 @@ describe('file storage page', () => {
     fireEvent.click(screen.getByRole('menuitem'));
     await screen.findByRole('heading', { level: 1, name: /local/ });
     expect(screen.queryByRole('button', { name: 'Check disk' })).toBeNull();
+    expect(api.checks).not.toHaveBeenCalled();
   });
 
   it('offers "Check all disks" in the page header only on the disks tab', async () => {
