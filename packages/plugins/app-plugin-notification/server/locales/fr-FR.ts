@@ -49,6 +49,7 @@ const frFR: NotificationServerResource = {
     settingsRejected: 'Les paramètres n’ont pas pu être enregistrés.',
   },
   audit: {
+    previewTemplate: 'Prévisualiser un modèle de notification',
     updateKindTemplate: 'Modifier le texte d’un modèle de notification',
     resetTemplate: 'Rétablir le texte intégré d’un modèle de notification',
   },

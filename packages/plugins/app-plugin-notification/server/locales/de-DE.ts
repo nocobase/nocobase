@@ -50,6 +50,7 @@ const deDE: NotificationServerResource = {
     settingsRejected: 'Die Einstellungen konnten nicht gespeichert werden.',
   },
   audit: {
+    previewTemplate: 'Vorschau einer Benachrichtigungsvorlage anzeigen',
     updateKindTemplate: 'Text einer Benachrichtigungsvorlage ändern',
     resetTemplate:
       'Integrierten Text einer Benachrichtigungsvorlage wiederherstellen',

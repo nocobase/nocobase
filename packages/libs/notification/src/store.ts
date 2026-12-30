@@ -191,12 +191,14 @@ export interface NotificationDeliveryStore {
     limit?: number,
     before?: NotificationLogCursor,
     template?: string,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<readonly NotificationLogRecord[]>;
   /** The sends matching `filter`, newest first, skipping `offset` rows, and how many match in all. */
   listDispatchLog?(
     filter: NotificationDispatchFilter,
     limit: number,
     offset?: number,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<{
     readonly items: readonly NotificationLogRecord[];
     readonly total: number;
@@ -500,6 +502,7 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
     limit: number = 100,
     before?: NotificationLogCursor,
     template?: string,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<readonly NotificationLogRecord[]> {
     let query = this.database
       .query()
@@ -519,12 +522,16 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
           ]),
         ]),
       );
-    return this.withDeliveries(await query.execute<NotificationRow>());
+    return this.logRecords(await query.execute<NotificationRow>(), options);
   }
 
-  private async withDeliveries(
+  private async logRecords(
     rows: readonly NotificationRow[],
+    options?: { deferDeliverySummary: boolean },
   ): Promise<readonly NotificationLogRecord[]> {
+    // Detail pages compute status and updatedAt from the deliveries they fetch for display.
+    if (options?.deferDeliverySummary)
+      return rows.map((row) => fromLogRow(row, []));
     const deliveries = groupByKey(
       await this.listDeliveriesOf(rows.map((row) => row.id)),
       (delivery) => delivery.notificationId,
@@ -536,6 +543,7 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
     filter: NotificationDispatchFilter,
     limit: number,
     offset: number = 0,
+    options?: { deferDeliverySummary: boolean },
   ): Promise<{
     readonly items: readonly NotificationLogRecord[];
     readonly total: number;
@@ -574,7 +582,7 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
         .executeTakeFirst<{ count: number | string }>(),
     ]);
     return {
-      items: await this.withDeliveries(rows),
+      items: await this.logRecords(rows, options),
       total: Number(counted?.count ?? 0),
     };
   }

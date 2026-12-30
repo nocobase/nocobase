@@ -208,7 +208,9 @@ export class NotificationLogs {
     items: readonly NotificationLogDetails[];
     nextCursor?: NotificationLogCursor;
   }> {
-    const rows = await this.store.listLogs(limit + 1, cursor, template);
+    const rows = await this.store.listLogs(limit + 1, cursor, template, {
+      deferDeliverySummary: true,
+    });
     const last = rows[limit - 1];
     return {
       items: await this.details(rows.slice(0, limit)),
@@ -258,6 +260,7 @@ export class NotificationLogs {
       filter,
       limit,
       offset,
+      { deferDeliverySummary: true },
     );
     const details = await this.details(logs);
     return {
@@ -279,13 +282,17 @@ export class NotificationLogs {
 
   /**
    * Logs newest first with their deliveries, attempts and retry audits, without a query per log or delivery: one for the
-   * logs, two for their deliveries, and one each for attempts and retry audits per 500 deliveries.
+   * logs, one for their deliveries, and one each for attempts and retry audits per 500 deliveries.
    */
   async listDetails(
     limit?: number,
     before?: NotificationLogCursor,
   ): Promise<readonly NotificationLogDetails[]> {
-    return this.details(await this.store.listLogs(limit, before));
+    return this.details(
+      await this.store.listLogs(limit, before, undefined, {
+        deferDeliverySummary: true,
+      }),
+    );
   }
 
   /** One page of the delivery log, newest first, starting after `before` or after the first `offset` deliveries. */

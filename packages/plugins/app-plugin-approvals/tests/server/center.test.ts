@@ -2135,7 +2135,9 @@ describe('notice.channels', () => {
       );
       await submit();
       await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(2));
-      expect(mail.mock.calls[1]![0].message.content.text).toBe('Review Trip');
+      expect(mail.mock.calls[1]![0].message.content.text).toBe(
+        'Review Trip\n\nhttps://app.example.test/team/approvals/' + doc.id,
+      );
     } finally {
       devices.mockRestore();
       mail.mockRestore();

@@ -38,6 +38,7 @@ const zhTW: NotificationServerResource = {
     settingsRejected: '設定未能儲存。',
   },
   audit: {
+    previewTemplate: '預覽通知範本',
     updateKindTemplate: '修改通知範本文案',
     resetTemplate: '還原通知範本的內建文案',
   },

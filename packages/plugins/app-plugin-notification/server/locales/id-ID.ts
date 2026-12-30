@@ -47,6 +47,7 @@ const idID: NotificationServerResource = {
     settingsRejected: 'Pengaturan tidak dapat disimpan.',
   },
   audit: {
+    previewTemplate: 'Pratinjau templat notifikasi',
     updateKindTemplate: 'Perbarui teks templat notifikasi',
     resetTemplate: 'Pulihkan teks bawaan templat notifikasi',
   },

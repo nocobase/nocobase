@@ -39,6 +39,7 @@ const zhCN: NotificationServerResource = {
     settingsRejected: '配置未能保存。',
   },
   audit: {
+    previewTemplate: '预览通知模板',
     updateKindTemplate: '修改通知模板文案',
     resetTemplate: '恢复通知模板的内置文案',
   },

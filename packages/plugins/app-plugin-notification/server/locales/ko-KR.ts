@@ -46,6 +46,7 @@ const koKR: NotificationServerResource = {
     settingsRejected: '설정을 저장하지 못했습니다.',
   },
   audit: {
+    previewTemplate: '알림 템플릿 미리 보기',
     updateKindTemplate: '알림 템플릿 문구 변경',
     resetTemplate: '알림 템플릿을 기본 문구로 복원',
   },

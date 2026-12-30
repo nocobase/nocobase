@@ -48,6 +48,7 @@ const ptBR: NotificationServerResource = {
     settingsRejected: 'Não foi possível salvar as configurações.',
   },
   audit: {
+    previewTemplate: 'Visualizar um modelo de notificação',
     updateKindTemplate: 'Atualizar o texto de um modelo de notificação',
     resetTemplate: 'Restaurar o texto padrão de um modelo de notificação',
   },

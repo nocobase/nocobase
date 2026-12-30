@@ -49,6 +49,7 @@ const esES: NotificationServerResource = {
     settingsRejected: 'No se pudo guardar la configuración.',
   },
   audit: {
+    previewTemplate: 'Previsualizar una plantilla de notificación',
     updateKindTemplate: 'Actualizar el texto de una plantilla de notificación',
     resetTemplate:
       'Restaurar el texto integrado de una plantilla de notificación',

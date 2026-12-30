@@ -44,6 +44,7 @@ const viVN: NotificationServerResource = {
     settingsRejected: 'Không thể lưu cấu hình.',
   },
   audit: {
+    previewTemplate: 'Xem trước mẫu thông báo',
     updateKindTemplate: 'Cập nhật nội dung mẫu thông báo',
     resetTemplate: 'Khôi phục nội dung tích hợp của mẫu thông báo',
   },

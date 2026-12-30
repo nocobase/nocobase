@@ -48,6 +48,7 @@ const enUS = {
     settingsRejected: 'The settings could not be saved.',
   },
   audit: {
+    previewTemplate: 'Preview a notification template',
     updateKindTemplate: 'Update the text of a notification template',
     resetTemplate: 'Restore the built-in text of a notification template',
   },

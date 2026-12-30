@@ -48,6 +48,7 @@ const ruRU: NotificationServerResource = {
     settingsRejected: 'Не удалось сохранить настройки.',
   },
   audit: {
+    previewTemplate: 'Предпросмотр шаблона уведомления',
     updateKindTemplate: 'Изменить текст шаблона уведомления',
     resetTemplate: 'Вернуть встроенный текст шаблона уведомления',
   },

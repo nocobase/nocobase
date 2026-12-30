@@ -585,10 +585,16 @@ describe('DatabaseNotificationDeliveryStore', () => {
       ['us***@example.com', 'us***@example.com'],
     ]);
     for (const spy of perItem) expect(spy).not.toHaveBeenCalled();
-    // The page's logs read their deliveries once, and the details read deliveries, attempts and audits once each.
-    expect(deliveriesOf).toHaveBeenCalledTimes(2);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
     expect(attemptsOf).toHaveBeenCalledTimes(1);
     expect(auditsOf).toHaveBeenCalledTimes(1);
+    const logs = new NotificationLogs(store);
+    deliveriesOf.mockClear();
+    expect((await logs.listDispatchLog({}, 10)).items).toMatchObject(details);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
+    deliveriesOf.mockClear();
+    expect((await logs.listDispatches({ limit: 10 })).items).toEqual(details);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
   });
 
   it('persists a delivery lifecycle and rejects stale state transitions', async () => {

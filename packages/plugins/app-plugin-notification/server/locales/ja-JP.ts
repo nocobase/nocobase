@@ -49,6 +49,7 @@ const jaJP: NotificationServerResource = {
     settingsRejected: '設定を保存できませんでした。',
   },
   audit: {
+    previewTemplate: '通知テンプレートをプレビュー',
     updateKindTemplate: '通知テンプレートの文面を更新',
     resetTemplate: '通知テンプレートを組み込みの文面に戻す',
   },

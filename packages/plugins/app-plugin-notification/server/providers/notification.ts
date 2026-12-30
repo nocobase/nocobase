@@ -210,7 +210,7 @@ export class NotificationProvider<
       name: 'PruneNotificationLogs',
       options: { every: 3600000 },
       payload: {},
-      execute: async () => {
+      execute: async ({ signal }) => {
         const { retentionDays = 90, pruneBatchSize = 100 } =
           this.app.config.get<NotificationConfig>('notification')?.logs ?? {};
         if (!Number.isInteger(retentionDays) || retentionDays <= 0) return;
@@ -218,11 +218,12 @@ export class NotificationProvider<
           Date.now() - retentionDays * 86400000,
         ).toISOString();
         const { logs } = this.app.container.resolve(coreService);
-        while (
-          (await logs.prune({ before, batchSize: pruneBatchSize }))
-            .deletedDispatches === pruneBatchSize
-        ) {
-          /* Each batch commits independently. */
+        while (!signal.aborted) {
+          const { deletedDispatches } = await logs.prune({
+            before,
+            batchSize: pruneBatchSize,
+          });
+          if (deletedDispatches < pruneBatchSize) break;
         }
       },
     });

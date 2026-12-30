@@ -428,7 +428,8 @@ it('resolves an injected core service lazily from the old token', async () => {
 });
 
 it('uses one stable jobs schedule across nodes and reads retention on each firing', async () => {
-  const jobs = new Map<string, () => Promise<void>>();
+  type Fire = (context: { signal: AbortSignal }) => Promise<void>;
+  const jobs = new Map<string, Fire>();
   const logs = { retentionDays: 90, pruneBatchSize: 5 };
   const providers = [1, 2].map(() => {
     const container = createContainer(true);
@@ -441,7 +442,7 @@ it('uses one stable jobs schedule across nodes and reads retention on each firin
             execute,
           }: {
             name: string;
-            execute: () => Promise<void>;
+            execute: Fire;
           }) => {
             jobs.set(scope + '/' + name, execute);
           },
@@ -463,9 +464,17 @@ it('uses one stable jobs schedule across nodes and reads retention on each firin
     for (const { provider } of providers) await provider.start();
     expect(jobs.size).toBe(1);
     const [fire] = jobs.values();
-    await fire();
+    const controller = new AbortController();
+    for (const { prune } of providers) {
+      prune.mockImplementationOnce(async () => {
+        controller.abort();
+        return { deletedDispatches: 5, deletedDeliveries: 5 };
+      });
+    }
+    await fire({ signal: controller.signal });
+    expect(controller.signal.aborted).toBe(true);
     logs.retentionDays = 0;
-    await fire();
+    await fire({ signal: new AbortController().signal });
     const calls = providers.flatMap(({ prune }) => prune.mock.calls);
     expect(calls).toEqual([[{ before: expect.any(String), batchSize: 5 }]]);
   } finally {
