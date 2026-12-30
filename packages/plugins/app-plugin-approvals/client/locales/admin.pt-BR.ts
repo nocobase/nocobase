@@ -733,8 +733,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
     ruleDeliveryOffDesc: 'Desativar lembretes para este escopo',
     ruleDeliveryPaused: 'Pausado',
     customCopyToggle: 'Personalizar texto da mensagem',
-    customCopyFollowGlobal:
-      'Deixe desmarcado para seguir o modelo global',
+    customCopyFollowGlobal: 'Deixe desmarcado para seguir o modelo global',
     customCopyFollowApproval:
       'Deixe desmarcado para seguir o texto da aprovação',
     sharedCopyTab: 'Compartilhado (todos os canais)',

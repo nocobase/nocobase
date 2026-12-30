@@ -54,7 +54,10 @@ export async function applicationTemplates(
 export async function templateSummary(
   db: DatabaseConnection,
   event: string,
-): Promise<{ readonly customized: boolean; readonly channels: readonly string[] }> {
+): Promise<{
+  readonly customized: boolean;
+  readonly channels: readonly string[];
+}> {
   const rows = await db
     .repository<TemplateRow>(COLLECTIONS.noticeTemplates)
     .findMany({ filter: { event } });

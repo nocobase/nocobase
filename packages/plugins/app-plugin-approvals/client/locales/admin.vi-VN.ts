@@ -748,10 +748,8 @@ const adminViVN: LocaleResource<typeof admin> = {
       unassigned:
         'Quản trị viên phê duyệt sẽ không được báo khi một bước không có người xử lý.',
       cc: 'Người nhận bản sao sẽ không được báo và phải tự kiểm tra trung tâm phê duyệt.',
-      approved:
-        'Người gửi đơn sẽ không được báo khi phê duyệt hoàn tất.',
-      rejected:
-        'Người gửi đơn sẽ không được báo khi phê duyệt bị từ chối.',
+      approved: 'Người gửi đơn sẽ không được báo khi phê duyệt hoàn tất.',
+      rejected: 'Người gửi đơn sẽ không được báo khi phê duyệt bị từ chối.',
       returned:
         'Người gửi đơn sẽ không được báo khi phê duyệt bị trả lại để chỉnh sửa.',
       terminated:

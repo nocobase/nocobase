@@ -620,7 +620,10 @@ describe('notification template directory', () => {
                     }
                   : {
                       revision: 1,
-                      defaults: { title: 'Default title', body: 'Default body' },
+                      defaults: {
+                        title: 'Default title',
+                        body: 'Default body',
+                      },
                       overrides: { title: 'Shared title' },
                       customizedChannels: ['email'],
                     },
@@ -650,7 +653,10 @@ describe('notification template directory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approval: New task' }));
     const drawer = within(await screen.findByRole('dialog'));
     expect(
-      await drawer.findByRole('tab', { name: 'Shared (default)', selected: true }),
+      await drawer.findByRole('tab', {
+        name: 'Shared (default)',
+        selected: true,
+      }),
     ).toBeVisible();
     expect(
       await drawer.findByRole('tab', { name: 'Email', selected: false }),

@@ -1000,106 +1000,108 @@ function KindDetail({
   const renderPolicyDetails = () =>
     detail ? (
       <div className='space-y-4'>
-      <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
-        {(
-          [
-            ['trigger', detail.trigger],
-            ['recipients', detail.recipients],
-            ['businessRule', detail.businessRule],
-          ] as const
-        ).map(([key, value]) => (
-          <div key={key} className='contents'>
-            <dt className='text-muted-foreground'>{t(`templates.${key}`)}</dt>
-            <dd className='break-words'>{text(value)}</dd>
-          </div>
-        ))}
-        <dt className='text-muted-foreground'>
-          {t('templates.languagePolicy')}
-        </dt>
-        <dd className='space-y-1 break-words'>
-          <p>{text(detail.languagePolicy)}</p>
-          {detail.localeMode === 'combined' ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('templates.combined', {
-                languages: names ? listLanguages(names, language) : '',
-              })}
-            </p>
-          ) : detail.locales.length === 1 ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('templates.singleLocale', { language: names?.[0] })}
-            </p>
-          ) : null}
-        </dd>
-      </dl>
-      <section className='space-y-2'>
-        <h3 className='text-sm font-semibold'>{t('templates.status')}</h3>
-        <ul className='divide-y rounded-lg border'>
-          {(policies?.length
-            ? policies.map((policy) => ({
-                family: policy.type,
-                policy,
-              }))
-            : senderFamilies.map((value) => ({
-                family: value,
-                policy: undefined,
-              }))
-          ).map(({ family, policy }) => (
-            <li
-              key={family}
-              className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
-            >
-              <span className='flex items-center gap-2'>
-                <FamilyIcon family={family} className='size-4' />
-                {display.familyName(family)}
-              </span>
-              <span className='flex flex-wrap items-center gap-2'>
-                {policy ? (
-                  <>
-                    <PolicyLabel policy={policy.policy} />
-                    <span className='text-xs text-muted-foreground'>
-                      {t(
-                        policy.adjustable
-                          ? 'kinds.adjustableShort'
-                          : 'kinds.notAdjustableShort',
-                      )}
-                    </span>
-                  </>
-                ) : (
-                  <span className='text-xs text-muted-foreground'>
-                    {t('kinds.policies.sender')}
-                  </span>
-                )}
-                {configured ? (
-                  <ToneBadge
-                    tone={configured.has(family) ? 'success' : 'warning'}
-                  >
-                    {t(
-                      configured.has(family)
-                        ? 'templates.configured'
-                        : 'templates.unconfigured',
-                    )}
-                  </ToneBadge>
-                ) : null}
-              </span>
-            </li>
+        <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
+          {(
+            [
+              ['trigger', detail.trigger],
+              ['recipients', detail.recipients],
+              ['businessRule', detail.businessRule],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key} className='contents'>
+              <dt className='text-muted-foreground'>{t(`templates.${key}`)}</dt>
+              <dd className='break-words'>{text(value)}</dd>
+            </div>
           ))}
-        </ul>
-      </section>
-      <section className='space-y-2'>
-        <h3 className='text-sm font-semibold'>{t('templates.technical')}</h3>
-        <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
-          <dt className='text-muted-foreground'>{t('templates.templateId')}</dt>
-          <dd>
-            <code className='text-xs break-all'>{detail.id}</code>
-          </dd>
-          <dt className='text-muted-foreground'>{t('templates.package')}</dt>
-          <dd>
-            <code className='text-xs break-all'>{detail.contributor}</code>
+          <dt className='text-muted-foreground'>
+            {t('templates.languagePolicy')}
+          </dt>
+          <dd className='space-y-1 break-words'>
+            <p>{text(detail.languagePolicy)}</p>
+            {detail.localeMode === 'combined' ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('templates.combined', {
+                  languages: names ? listLanguages(names, language) : '',
+                })}
+              </p>
+            ) : detail.locales.length === 1 ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('templates.singleLocale', { language: names?.[0] })}
+              </p>
+            ) : null}
           </dd>
         </dl>
-      </section>
-    </div>
-  ) : null;
+        <section className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('templates.status')}</h3>
+          <ul className='divide-y rounded-lg border'>
+            {(policies?.length
+              ? policies.map((policy) => ({
+                  family: policy.type,
+                  policy,
+                }))
+              : senderFamilies.map((value) => ({
+                  family: value,
+                  policy: undefined,
+                }))
+            ).map(({ family, policy }) => (
+              <li
+                key={family}
+                className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+              >
+                <span className='flex items-center gap-2'>
+                  <FamilyIcon family={family} className='size-4' />
+                  {display.familyName(family)}
+                </span>
+                <span className='flex flex-wrap items-center gap-2'>
+                  {policy ? (
+                    <>
+                      <PolicyLabel policy={policy.policy} />
+                      <span className='text-xs text-muted-foreground'>
+                        {t(
+                          policy.adjustable
+                            ? 'kinds.adjustableShort'
+                            : 'kinds.notAdjustableShort',
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <span className='text-xs text-muted-foreground'>
+                      {t('kinds.policies.sender')}
+                    </span>
+                  )}
+                  {configured ? (
+                    <ToneBadge
+                      tone={configured.has(family) ? 'success' : 'warning'}
+                    >
+                      {t(
+                        configured.has(family)
+                          ? 'templates.configured'
+                          : 'templates.unconfigured',
+                      )}
+                    </ToneBadge>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('templates.technical')}</h3>
+          <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
+            <dt className='text-muted-foreground'>
+              {t('templates.templateId')}
+            </dt>
+            <dd>
+              <code className='text-xs break-all'>{detail.id}</code>
+            </dd>
+            <dt className='text-muted-foreground'>{t('templates.package')}</dt>
+            <dd>
+              <code className='text-xs break-all'>{detail.contributor}</code>
+            </dd>
+          </dl>
+        </section>
+      </div>
+    ) : null;
   return (
     <>
       <SheetHeader className='border-b pr-12'>

@@ -164,8 +164,7 @@ async function sampleWordsIn(
   language: string,
 ): Promise<Partial<Record<SampleWord, string>>> {
   const loaded = (await locales[language]?.()) as
-    | { default: ApprovalFlowsResource }
-    | undefined;
+    { default: ApprovalFlowsResource } | undefined;
   return loaded?.default.admin.notice ?? {};
 }
 
@@ -229,7 +228,9 @@ function NoticePreviewCard({
             ({t('admin.notice.sampleData')})
           </span>
         </div>
-        {availableChannels && availableChannels.length > 1 && onSelectChannel ? (
+        {availableChannels &&
+        availableChannels.length > 1 &&
+        onSelectChannel ? (
           <div
             role='group'
             aria-label={t('admin.notice.channels')}
@@ -549,13 +550,7 @@ export function NoticeTable({
         scope: sc,
         ...(nodeKey ? { nodeKey } : {}),
         deliveryMode: 'inherit',
-        channels: inheritedEventChannels(
-          config,
-          ev,
-          sc,
-          basis,
-          resolveRule,
-        ),
+        channels: inheritedEventChannels(config, ev, sc, basis, resolveRule),
         customCopy: false,
         defaultCopy: {},
         channelCopy: {},
@@ -844,10 +839,7 @@ export function NoticeTable({
   }
 
   const selectedTokenSigRef = useRef<string>('');
-  const focusDiagnosedField = (
-    part: TemplatePart,
-    el: FieldElement | null,
-  ) => {
+  const focusDiagnosedField = (part: TemplatePart, el: FieldElement | null) => {
     fieldRefs.current[part] = el;
     if (!el || !drawer || drawer.kind !== 'rule') return;
     if (urlPart !== part) return;
@@ -902,10 +894,7 @@ export function NoticeTable({
     (sampleLanguage !== language0 && sampleWords?.[key]) ||
     t(`admin.notice.${key}`);
 
-  const model = useMemo(
-    () => parseDocumentModel(files[MODEL_FILE]),
-    [files],
-  );
+  const model = useMemo(() => parseDocumentModel(files[MODEL_FILE]), [files]);
 
   const renderTemplatePreview = (opts: {
     event: string;
@@ -966,10 +955,7 @@ export function NoticeTable({
       .filter((f) => visible(f.name, 'title') || visible(f.name, 'body'))
       .map((f) => ({
         name: f.name,
-        title:
-          editor?.fieldTitle?.(f.name) ??
-          text(f.title) ??
-          f.name,
+        title: editor?.fieldTitle?.(f.name) ?? text(f.title) ?? f.name,
       }));
 
     const sampleValues = Object.fromEntries(
@@ -1305,9 +1291,7 @@ export function NoticeTable({
           role='alert'
           className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive'
         >
-          <span>
-            {t('admin.notice.invalid', { file: NOTIFICATIONS_FILE })}
-          </span>
+          <span>{t('admin.notice.invalid', { file: NOTIFICATIONS_FILE })}</span>
           {fileLink ? (
             <Link
               to={fileLink(NOTIFICATIONS_FILE)}
@@ -1380,7 +1364,9 @@ export function NoticeTable({
                     data-checked={String(checked)}
                     className={cn(
                       'flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
-                      canDesign ? 'cursor-pointer hover:bg-muted/50' : 'cursor-default opacity-80',
+                      canDesign
+                        ? 'cursor-pointer hover:bg-muted/50'
+                        : 'cursor-default opacity-80',
                       checked &&
                         !option.danger &&
                         'border-primary bg-primary/5',
@@ -1426,7 +1412,8 @@ export function NoticeTable({
                       isCustomChannels &&
                       checked &&
                       currentCustomChannels.length === 1;
-                    const disabled = !canDesign || !isCustomChannels || lockLast;
+                    const disabled =
+                      !canDesign || !isCustomChannels || lockLast;
                     return (
                       <div
                         key={ch}
@@ -1740,8 +1727,7 @@ export function NoticeTable({
                                         variant='secondary'
                                         className='font-normal text-muted-foreground'
                                       >
-                                        +
-                                        {formatChannels(row.overrideChannels)}
+                                        +{formatChannels(row.overrideChannels)}
                                       </Badge>
                                     ) : null}
                                   </div>
@@ -1948,8 +1934,13 @@ export function NoticeTable({
               })()
             : drawer?.kind === 'rule'
               ? (() => {
-                  const { mode: dMode, original, draft, language, copyTab } =
-                    drawer;
+                  const {
+                    mode: dMode,
+                    original,
+                    draft,
+                    language,
+                    copyTab,
+                  } = drawer;
                   const basis = eventContext(draft.event, extensions);
                   const nodeScoped = isNodeEvent(basis);
                   const isNodeScope = draft.scope !== 'flow';
@@ -2056,7 +2047,8 @@ export function NoticeTable({
                     return Boolean(parts?.title?.trim() || parts?.body?.trim());
                   });
                   const effectiveSharedParts: TemplateParts | undefined =
-                    sharedSlotParts.title?.trim() || sharedSlotParts.body?.trim()
+                    sharedSlotParts.title?.trim() ||
+                    sharedSlotParts.body?.trim()
                       ? sharedSlotParts
                       : sharedOtherLocale
                         ? draft.defaultCopy[sharedOtherLocale]
@@ -2286,9 +2278,7 @@ export function NoticeTable({
                       ...draft,
                       ...(draft.deliveryMode === 'off' ? { channels: [] } : {}),
                       customCopy: keepCopy,
-                      ...(keepCopy
-                        ? {}
-                        : { defaultCopy: {}, channelCopy: {} }),
+                      ...(keepCopy ? {} : { defaultCopy: {}, channelCopy: {} }),
                     };
                     const newKey = ruleKey(cleaned.event, cleaned.scope);
                     setRedundantKeys((prev) =>
@@ -2638,343 +2628,323 @@ export function NoticeTable({
                                   {t('admin.notice.customCopyToggle')}
                                 </span>
                               </label>
-                                <span className='text-xs font-normal text-muted-foreground'>
-                                  (
-                                  {isNodeScope
-                                    ? t('admin.notice.customCopyFollowApproval')
-                                    : t('admin.notice.customCopyFollowGlobal')}
-                                  )
-                                </span>
-                              </div>
-                              <Select
-                                value={language}
-                                onValueChange={(next) => {
-                                  if (next)
-                                    setDrawer({ ...drawer, language: next });
-                                }}
-                              >
-                                <SelectTrigger
-                                  size='sm'
-                                  aria-label={t('admin.notice.language')}
-                                  className='w-auto'
-                                >
-                                  <SelectValue>
-                                    {getLocaleDisplayName(language, language0)}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {languages.map((lang) => (
-                                    <SelectItem key={lang} value={lang}>
-                                      {getLocaleDisplayName(lang, language0)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                              <span className='text-xs font-normal text-muted-foreground'>
+                                (
+                                {isNodeScope
+                                  ? t('admin.notice.customCopyFollowApproval')
+                                  : t('admin.notice.customCopyFollowGlobal')}
+                                )
+                              </span>
                             </div>
-
-                            {invalidLocale ? (
-                              <div
-                                role='alert'
-                                className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive'
+                            <Select
+                              value={language}
+                              onValueChange={(next) => {
+                                if (next)
+                                  setDrawer({ ...drawer, language: next });
+                              }}
+                            >
+                              <SelectTrigger
+                                size='sm'
+                                aria-label={t('admin.notice.language')}
+                                className='w-auto'
                               >
-                                <span>
-                                  {t('admin.notice.invalid', {
-                                    file: localeFile(language),
-                                  })}
-                                </span>
-                                {fileLink ? (
-                                  <Link
-                                    to={fileLink(localeFile(language))}
-                                    className='font-medium underline'
+                                <SelectValue>
+                                  {getLocaleDisplayName(language, language0)}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {languages.map((lang) => (
+                                  <SelectItem key={lang} value={lang}>
+                                    {getLocaleDisplayName(lang, language0)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {invalidLocale ? (
+                            <div
+                              role='alert'
+                              className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive'
+                            >
+                              <span>
+                                {t('admin.notice.invalid', {
+                                  file: localeFile(language),
+                                })}
+                              </span>
+                              {fileLink ? (
+                                <Link
+                                  to={fileLink(localeFile(language))}
+                                  className='font-medium underline'
+                                >
+                                  {localeFile(language)}
+                                </Link>
+                              ) : null}
+                            </div>
+                          ) : null}
+
+                          {!draft.customCopy ? (
+                            <NoticePreviewCard
+                              eventName={evName}
+                              recipientRole={recipient}
+                              channel={previewCh}
+                              channelLabel={channelLabel}
+                              availableChannels={availPrevChannels}
+                              onSelectChannel={(next) =>
+                                setDrawer({ ...drawer, previewChannel: next })
+                              }
+                              language={language}
+                              preview={rendered.preview}
+                              samplePerson={sampleText('samplePerson')}
+                              sampleNodeName={rendered.sampleNodeName}
+                              loading={sampleLoading}
+                            />
+                          ) : (
+                            <div className='space-y-3'>
+                              {/* Dynamic Channel Tabs */}
+                              <div className='flex flex-wrap items-center gap-3 border-b'>
+                                <div
+                                  role='tablist'
+                                  aria-label={t('admin.notice.copyColumn')}
+                                  className='flex flex-wrap items-center gap-4'
+                                >
+                                  <button
+                                    type='button'
+                                    role='tab'
+                                    aria-selected={
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                    }
+                                    onClick={() =>
+                                      setDrawer({
+                                        ...drawer,
+                                        copyTab: DEFAULT_TEMPLATE_CHANNEL,
+                                      })
+                                    }
+                                    className={cn(
+                                      '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                        ? 'border-foreground font-semibold text-foreground'
+                                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                                    )}
                                   >
-                                    {localeFile(language)}
-                                  </Link>
+                                    {t('admin.notice.sharedCopyTab')}
+                                  </button>
+                                  {channelTabs.map((ch) => (
+                                    <button
+                                      key={ch}
+                                      type='button'
+                                      role='tab'
+                                      aria-selected={activeCopyTab === ch}
+                                      onClick={() =>
+                                        setDrawer({
+                                          ...drawer,
+                                          copyTab: ch,
+                                        })
+                                      }
+                                      className={cn(
+                                        '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
+                                        activeCopyTab === ch
+                                          ? 'border-foreground font-semibold text-foreground'
+                                          : 'border-transparent text-muted-foreground hover:text-foreground',
+                                      )}
+                                    >
+                                      {channelLabel(ch)}
+                                    </button>
+                                  ))}
+                                </div>
+                                {canDesign &&
+                                remainingCopyChannels.length > 0 ? (
+                                  <div className='ml-auto pb-1.5'>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger
+                                        render={
+                                          <Button
+                                            type='button'
+                                            variant='outline'
+                                            size='xs'
+                                            className='border-dashed text-muted-foreground'
+                                          />
+                                        }
+                                      >
+                                        <Plus aria-hidden className='size-3' />
+                                        {t('admin.notice.addChannelCopy')}
+                                        <ChevronDown
+                                          aria-hidden
+                                          className='size-3'
+                                        />
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align='end'>
+                                        {remainingCopyChannels.map((ch) => (
+                                          <DropdownMenuItem
+                                            key={ch}
+                                            onClick={() => {
+                                              updateDraft(
+                                                {
+                                                  channelCopy: {
+                                                    ...draft.channelCopy,
+                                                    [ch]: {},
+                                                  },
+                                                },
+                                                { copyTab: ch },
+                                              );
+                                            }}
+                                          >
+                                            {channelLabel(ch)}
+                                          </DropdownMenuItem>
+                                        ))}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 ) : null}
                               </div>
-                            ) : null}
 
-                            {!draft.customCopy ? (
+                              {activeCopyTab !== DEFAULT_TEMPLATE_CHANNEL ? (
+                                <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                                  <span>
+                                    {t('admin.notice.channelCopyHint', {
+                                      channel: channelLabel(activeCopyTab),
+                                    })}
+                                  </span>
+                                  {canDesign ? (
+                                    <button
+                                      type='button'
+                                      onClick={() => {
+                                        const nextCopy = {
+                                          ...draft.channelCopy,
+                                        };
+                                        delete nextCopy[activeCopyTab];
+                                        updateDraft(
+                                          { channelCopy: nextCopy },
+                                          {
+                                            copyTab: DEFAULT_TEMPLATE_CHANNEL,
+                                          },
+                                        );
+                                      }}
+                                      className='font-medium text-destructive hover:underline'
+                                    >
+                                      {t('admin.notice.removeChannelCopy')}
+                                    </button>
+                                  ) : null}
+                                </div>
+                              ) : null}
+
+                              <div className='grid gap-1.5'>
+                                <div className='flex flex-wrap items-center justify-between gap-2'>
+                                  <Label htmlFor='rule-copy-title'>
+                                    {t('admin.notice.title')}
+                                  </Label>
+                                  {renderVariableMenu(
+                                    'title',
+                                    currentSlotParts.title ?? '',
+                                  )}
+                                </div>
+                                <Input
+                                  id='rule-copy-title'
+                                  ref={(el) => focusDiagnosedField('title', el)}
+                                  value={currentSlotParts.title ?? ''}
+                                  disabled={!canDesign || invalidLocale}
+                                  placeholder={rendered.inherited.title}
+                                  onSelect={(e) =>
+                                    recordSelection('title', e.currentTarget)
+                                  }
+                                  onKeyUp={(e) =>
+                                    recordSelection('title', e.currentTarget)
+                                  }
+                                  onChange={(e) =>
+                                    handleCopyInput('title', e.target.value)
+                                  }
+                                />
+                              </div>
+
+                              <div className='grid gap-1.5'>
+                                <div className='flex flex-wrap items-center justify-between gap-2'>
+                                  <Label htmlFor='rule-copy-body'>
+                                    {t('admin.notice.body')}
+                                  </Label>
+                                  {renderVariableMenu(
+                                    'body',
+                                    currentSlotParts.body ?? '',
+                                  )}
+                                </div>
+                                <Textarea
+                                  id='rule-copy-body'
+                                  ref={(el) => focusDiagnosedField('body', el)}
+                                  rows={4}
+                                  value={currentSlotParts.body ?? ''}
+                                  disabled={!canDesign || invalidLocale}
+                                  placeholder={rendered.inherited.body}
+                                  onSelect={(e) =>
+                                    recordSelection('body', e.currentTarget)
+                                  }
+                                  onKeyUp={(e) =>
+                                    recordSelection('body', e.currentTarget)
+                                  }
+                                  onChange={(e) =>
+                                    handleCopyInput('body', e.target.value)
+                                  }
+                                />
+                              </div>
+
+                              {missingCurrentLocale && otherLocaleWithText ? (
+                                <div className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200'>
+                                  {t('admin.notice.missingTranslation', {
+                                    language: getLocaleDisplayName(
+                                      language,
+                                      language0,
+                                    ),
+                                    source: getLocaleDisplayName(
+                                      otherLocaleWithText,
+                                      language0,
+                                    ),
+                                  })}
+                                </div>
+                              ) : null}
+
                               <NoticePreviewCard
                                 eventName={evName}
                                 recipientRole={recipient}
                                 channel={previewCh}
                                 channelLabel={channelLabel}
-                                availableChannels={availPrevChannels}
-                                onSelectChannel={(next) =>
-                                  setDrawer({ ...drawer, previewChannel: next })
+                                availableChannels={
+                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                    ? availPrevChannels
+                                    : undefined
+                                }
+                                onSelectChannel={
+                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                    ? (next) =>
+                                        setDrawer({
+                                          ...drawer,
+                                          previewChannel: next,
+                                        })
+                                    : undefined
                                 }
                                 language={language}
                                 preview={rendered.preview}
                                 samplePerson={sampleText('samplePerson')}
                                 sampleNodeName={rendered.sampleNodeName}
                                 loading={sampleLoading}
+                                noteText={
+                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL &&
+                                  channelTabs.includes(previewCh)
+                                    ? t('admin.notice.channelCopyPreviewNote', {
+                                        channel: channelLabel(previewCh),
+                                      })
+                                    : undefined
+                                }
+                                showEmailAutoLink={
+                                  activeCopyTab === DEFAULT_TEMPLATE_CHANNEL &&
+                                  previewCh === 'email' &&
+                                  !channelTabs.includes('email') &&
+                                  Boolean(effectiveSharedParts?.body?.trim()) &&
+                                  !effectiveSharedParts!.body!.includes(
+                                    '{{document.url}}',
+                                  )
+                                }
                               />
-                            ) : (
-                              <div className='space-y-3'>
-                                {/* Dynamic Channel Tabs */}
-                                <div className='flex flex-wrap items-center gap-3 border-b'>
-                                  <div
-                                    role='tablist'
-                                    aria-label={t('admin.notice.copyColumn')}
-                                    className='flex flex-wrap items-center gap-4'
-                                  >
-                                    <button
-                                      type='button'
-                                      role='tab'
-                                      aria-selected={
-                                        activeCopyTab ===
-                                        DEFAULT_TEMPLATE_CHANNEL
-                                      }
-                                      onClick={() =>
-                                        setDrawer({
-                                          ...drawer,
-                                          copyTab: DEFAULT_TEMPLATE_CHANNEL,
-                                        })
-                                      }
-                                      className={cn(
-                                        '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                                        activeCopyTab ===
-                                          DEFAULT_TEMPLATE_CHANNEL
-                                          ? 'border-foreground font-semibold text-foreground'
-                                          : 'border-transparent text-muted-foreground hover:text-foreground',
-                                      )}
-                                    >
-                                      {t('admin.notice.sharedCopyTab')}
-                                    </button>
-                                    {channelTabs.map((ch) => (
-                                      <button
-                                        key={ch}
-                                        type='button'
-                                        role='tab'
-                                        aria-selected={activeCopyTab === ch}
-                                        onClick={() =>
-                                          setDrawer({
-                                            ...drawer,
-                                            copyTab: ch,
-                                          })
-                                        }
-                                        className={cn(
-                                          '-mb-px border-b-2 pb-2 text-sm font-medium transition-colors',
-                                          activeCopyTab === ch
-                                            ? 'border-foreground font-semibold text-foreground'
-                                            : 'border-transparent text-muted-foreground hover:text-foreground',
-                                        )}
-                                      >
-                                        {channelLabel(ch)}
-                                      </button>
-                                    ))}
-                                  </div>
-                                  {canDesign &&
-                                  remainingCopyChannels.length > 0 ? (
-                                    <div className='ml-auto pb-1.5'>
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger
-                                          render={
-                                            <Button
-                                              type='button'
-                                              variant='outline'
-                                              size='xs'
-                                              className='border-dashed text-muted-foreground'
-                                            />
-                                          }
-                                        >
-                                          <Plus
-                                            aria-hidden
-                                            className='size-3'
-                                          />
-                                          {t('admin.notice.addChannelCopy')}
-                                          <ChevronDown
-                                            aria-hidden
-                                            className='size-3'
-                                          />
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align='end'>
-                                          {remainingCopyChannels.map((ch) => (
-                                            <DropdownMenuItem
-                                              key={ch}
-                                              onClick={() => {
-                                                updateDraft(
-                                                  {
-                                                    channelCopy: {
-                                                      ...draft.channelCopy,
-                                                      [ch]: {},
-                                                    },
-                                                  },
-                                                  { copyTab: ch },
-                                                );
-                                              }}
-                                            >
-                                              {channelLabel(ch)}
-                                            </DropdownMenuItem>
-                                          ))}
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    </div>
-                                  ) : null}
-                                </div>
-
-                                {activeCopyTab !== DEFAULT_TEMPLATE_CHANNEL ? (
-                                  <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
-                                    <span>
-                                      {t('admin.notice.channelCopyHint', {
-                                        channel: channelLabel(activeCopyTab),
-                                      })}
-                                    </span>
-                                    {canDesign ? (
-                                      <button
-                                        type='button'
-                                        onClick={() => {
-                                          const nextCopy = {
-                                            ...draft.channelCopy,
-                                          };
-                                          delete nextCopy[activeCopyTab];
-                                          updateDraft(
-                                            { channelCopy: nextCopy },
-                                            {
-                                              copyTab: DEFAULT_TEMPLATE_CHANNEL,
-                                            },
-                                          );
-                                        }}
-                                        className='font-medium text-destructive hover:underline'
-                                      >
-                                        {t('admin.notice.removeChannelCopy')}
-                                      </button>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-
-                                <div className='grid gap-1.5'>
-                                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                                    <Label htmlFor='rule-copy-title'>
-                                      {t('admin.notice.title')}
-                                    </Label>
-                                    {renderVariableMenu(
-                                      'title',
-                                      currentSlotParts.title ?? '',
-                                    )}
-                                  </div>
-                                  <Input
-                                    id='rule-copy-title'
-                                    ref={(el) =>
-                                      focusDiagnosedField('title', el)
-                                    }
-                                    value={currentSlotParts.title ?? ''}
-                                    disabled={!canDesign || invalidLocale}
-                                    placeholder={rendered.inherited.title}
-                                    onSelect={(e) =>
-                                      recordSelection(
-                                        'title',
-                                        e.currentTarget,
-                                      )
-                                    }
-                                    onKeyUp={(e) =>
-                                      recordSelection(
-                                        'title',
-                                        e.currentTarget,
-                                      )
-                                    }
-                                    onChange={(e) =>
-                                      handleCopyInput('title', e.target.value)
-                                    }
-                                  />
-                                </div>
-
-                                <div className='grid gap-1.5'>
-                                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                                    <Label htmlFor='rule-copy-body'>
-                                      {t('admin.notice.body')}
-                                    </Label>
-                                    {renderVariableMenu(
-                                      'body',
-                                      currentSlotParts.body ?? '',
-                                    )}
-                                  </div>
-                                  <Textarea
-                                    id='rule-copy-body'
-                                    ref={(el) =>
-                                      focusDiagnosedField('body', el)
-                                    }
-                                    rows={4}
-                                    value={currentSlotParts.body ?? ''}
-                                    disabled={!canDesign || invalidLocale}
-                                    placeholder={rendered.inherited.body}
-                                    onSelect={(e) =>
-                                      recordSelection('body', e.currentTarget)
-                                    }
-                                    onKeyUp={(e) =>
-                                      recordSelection('body', e.currentTarget)
-                                    }
-                                    onChange={(e) =>
-                                      handleCopyInput('body', e.target.value)
-                                    }
-                                  />
-                                </div>
-
-                                {missingCurrentLocale && otherLocaleWithText ? (
-                                  <div className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200'>
-                                    {t('admin.notice.missingTranslation', {
-                                      language: getLocaleDisplayName(
-                                        language,
-                                        language0,
-                                      ),
-                                      source: getLocaleDisplayName(
-                                        otherLocaleWithText,
-                                        language0,
-                                      ),
-                                    })}
-                                  </div>
-                                ) : null}
-
-                                <NoticePreviewCard
-                                  eventName={evName}
-                                  recipientRole={recipient}
-                                  channel={previewCh}
-                                  channelLabel={channelLabel}
-                                  availableChannels={
-                                    activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                      ? availPrevChannels
-                                      : undefined
-                                  }
-                                  onSelectChannel={
-                                    activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
-                                      ? (next) =>
-                                          setDrawer({
-                                            ...drawer,
-                                            previewChannel: next,
-                                          })
-                                      : undefined
-                                  }
-                                  language={language}
-                                  preview={rendered.preview}
-                                  samplePerson={sampleText('samplePerson')}
-                                  sampleNodeName={rendered.sampleNodeName}
-                                  loading={sampleLoading}
-                                  noteText={
-                                    activeCopyTab ===
-                                      DEFAULT_TEMPLATE_CHANNEL &&
-                                    channelTabs.includes(previewCh)
-                                      ? t(
-                                          'admin.notice.channelCopyPreviewNote',
-                                          { channel: channelLabel(previewCh) },
-                                        )
-                                      : undefined
-                                  }
-                                  showEmailAutoLink={
-                                    activeCopyTab ===
-                                      DEFAULT_TEMPLATE_CHANNEL &&
-                                    previewCh === 'email' &&
-                                    !channelTabs.includes('email') &&
-                                    Boolean(
-                                      effectiveSharedParts?.body?.trim(),
-                                    ) &&
-                                    !effectiveSharedParts!.body!.includes(
-                                      '{{document.url}}',
-                                    )
-                                  }
-                                />
-                              </div>
-                            )}
-                          </div>
+                            </div>
+                          )}
+                        </div>
 
                         {/* No-op Warning Banner (shown only when all dimensions are still at default) */}
                         {isAllDefault && !duplicateRow && !invalidLocale ? (

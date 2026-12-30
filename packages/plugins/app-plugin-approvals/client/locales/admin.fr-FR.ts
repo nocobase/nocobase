@@ -721,10 +721,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     removeRule: 'Supprimer la règle',
     ruleRemoved:
       'Règle personnalisée supprimée et valeurs par défaut restaurées.',
-    ruleEnabledToast:
-      'Notifications activées pour {{name}} ({{scope}}).',
-    ruleDisabledToast:
-      'Notifications désactivées pour {{name}} ({{scope}}).',
+    ruleEnabledToast: 'Notifications activées pour {{name}} ({{scope}}).',
+    ruleDisabledToast: 'Notifications désactivées pour {{name}} ({{scope}}).',
     ruleEnabledRedundantToast:
       '{{name}} activé. Correspond désormais aux valeurs par défaut ; cliquez sur la ligne pour personnaliser ou supprimer cette règle.',
     previewBanner:
@@ -747,8 +745,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     ruleDeliveryOffDesc: 'Désactiver les rappels pour cette portée',
     ruleDeliveryPaused: 'En pause',
     customCopyToggle: 'Personnaliser le texte du message',
-    customCopyFollowGlobal:
-      'Laisser décoché pour suivre le modèle global',
+    customCopyFollowGlobal: 'Laisser décoché pour suivre le modèle global',
     customCopyFollowApproval:
       'Laisser décoché pour suivre le texte de l’approbation',
     sharedCopyTab: 'Partagé (tous les canaux)',
@@ -767,8 +764,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     deleteAndRestore: 'Supprimer et restaurer par défaut',
     deleteRule: 'Supprimer la règle',
     saveRule: 'Enregistrer la règle',
-    ruleAddedToast:
-      'Règle personnalisée ajoutée pour {{event}} ({{scope}}).',
+    ruleAddedToast: 'Règle personnalisée ajoutée pour {{event}} ({{scope}}).',
     ruleSavedToast: 'Modifications de la règle enregistrées.',
     closeDrawer: 'Fermer',
     cancel: 'Annuler',
@@ -800,7 +796,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
         'Les demandeurs ne seront pas avertis lorsque l’approbation est renvoyée pour modification.',
       terminated:
         'Les demandeurs ne seront pas avertis lorsqu’un administrateur met fin à l’approbation.',
-      default: 'Les destinataires ne recevront pas de rappels pour cet événement.',
+      default:
+        'Les destinataires ne recevront pas de rappels pour cet événement.',
     },
     triggers: {
       todo: 'Quand une tâche peut être traitée, prévenir la personne chargée.',

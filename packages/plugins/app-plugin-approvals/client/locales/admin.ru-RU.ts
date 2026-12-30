@@ -750,8 +750,7 @@ const adminRuRU: LocaleResource<typeof admin> = {
     ruleDeliveryOffDesc: 'Отключить напоминания для этой области',
     ruleDeliveryPaused: 'Приостановлено',
     customCopyToggle: 'Настроить текст сообщения',
-    customCopyFollowGlobal:
-      'Оставьте снятым, чтобы использовать общий шаблон',
+    customCopyFollowGlobal: 'Оставьте снятым, чтобы использовать общий шаблон',
     customCopyFollowApproval:
       'Оставьте снятым, чтобы использовать текст согласования',
     sharedCopyTab: 'Общий (все каналы)',
@@ -776,7 +775,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
     cancel: 'Отмена',
     enableRuleAria: 'Включить уведомления «{{name}}»',
     nodeSummaryTitle: 'Настройки уведомлений',
-    nodeSummaryDefaultChannels: 'Каналы согласования по умолчанию: {{channels}}',
+    nodeSummaryDefaultChannels:
+      'Каналы согласования по умолчанию: {{channels}}',
     nodeSummaryMuted: 'Все уведомления для этого согласования отключены',
     nodeSummaryFollowAll:
       'Все события этого узла следуют настройкам согласования.',
@@ -792,10 +792,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
       unassigned:
         'Администраторы согласований не получат уведомление, если у шага нет исполнителя.',
       cc: 'Получатели копии не будут уведомлены и должны проверять центр согласований.',
-      approved:
-        'Заявители не получат уведомление о завершении согласования.',
-      rejected:
-        'Заявители не получат уведомление при отклонении согласования.',
+      approved: 'Заявители не получат уведомление о завершении согласования.',
+      rejected: 'Заявители не получат уведомление при отклонении согласования.',
       returned:
         'Заявители не получат уведомление при возврате согласования на доработку.',
       terminated:

@@ -228,20 +228,18 @@ function DraftPreview({
     if (savedPreview || unknown.length) return;
     let current = true;
     const timer = setTimeout(() => {
-      api
-        .previewKind(id, locale, draft, channelType, previewChannelType)
-        .then(
-          (preview) => {
-            if (current) setResult({ key, preview });
-          },
-          (cause: unknown) => {
-            if (current)
-              setResult({
-                key,
-                error: failureMessage(cause, t('templates.invalidTemplate')),
-              });
-          },
-        );
+      api.previewKind(id, locale, draft, channelType, previewChannelType).then(
+        (preview) => {
+          if (current) setResult({ key, preview });
+        },
+        (cause: unknown) => {
+          if (current)
+            setResult({
+              key,
+              error: failureMessage(cause, t('templates.invalidTemplate')),
+            });
+        },
+      );
     }, 300);
     return () => {
       current = false;

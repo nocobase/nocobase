@@ -715,10 +715,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     removeRule: 'Eliminar regla',
     ruleRemoved:
       'Regla personalizada eliminada y valores predeterminados restaurados.',
-    ruleEnabledToast:
-      'Notificaciones activadas para {{name}} ({{scope}}).',
-    ruleDisabledToast:
-      'Notificaciones desactivadas para {{name}} ({{scope}}).',
+    ruleEnabledToast: 'Notificaciones activadas para {{name}} ({{scope}}).',
+    ruleDisabledToast: 'Notificaciones desactivadas para {{name}} ({{scope}}).',
     ruleEnabledRedundantToast:
       'Se activó {{name}}. Ahora coincide con los valores predeterminados; haga clic en la fila para personalizar o eliminar esta regla.',
     previewBanner:
@@ -741,8 +739,7 @@ const adminEsES: LocaleResource<typeof admin> = {
     ruleDeliveryOffDesc: 'Desactivar los recordatorios para este ámbito',
     ruleDeliveryPaused: 'En pausa',
     customCopyToggle: 'Personalizar texto del mensaje',
-    customCopyFollowGlobal:
-      'Déjelo sin marcar para seguir la plantilla global',
+    customCopyFollowGlobal: 'Déjelo sin marcar para seguir la plantilla global',
     customCopyFollowApproval:
       'Déjelo sin marcar para seguir el texto de la aprobación',
     sharedCopyTab: 'Compartido (todos los canales)',
@@ -761,8 +758,7 @@ const adminEsES: LocaleResource<typeof admin> = {
     deleteAndRestore: 'Eliminar y restaurar predeterminado',
     deleteRule: 'Eliminar regla',
     saveRule: 'Guardar regla',
-    ruleAddedToast:
-      'Regla personalizada añadida para {{event}} ({{scope}}).',
+    ruleAddedToast: 'Regla personalizada añadida para {{event}} ({{scope}}).',
     ruleSavedToast: 'Cambios de la regla guardados.',
     closeDrawer: 'Cerrar',
     cancel: 'Cancelar',

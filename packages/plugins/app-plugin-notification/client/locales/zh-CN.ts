@@ -95,7 +95,8 @@ const zhCN: NotificationResource = {
     removeChannelDescription:
       '将移除{{language}}下「{{channel}}」的专属模板，恢复跟随通用模板。',
     channelOverrideRemoved: '已移除渠道专属模板，恢复跟随通用模板。',
-    channelOverrideHint: '仅覆盖「{{channel}}」渠道文案，移除后恢复跟随通用模板。',
+    channelOverrideHint:
+      '仅覆盖「{{channel}}」渠道文案，移除后恢复跟随通用模板。',
     policySummary: '默认策略说明（修改此处会自动同步给所有继承全局模板的审批）',
     showDetails: '展开',
     hideDetails: '收起',

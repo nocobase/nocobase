@@ -67,7 +67,8 @@ export function notificationSchemaFor(extra: readonly string[]): JsonSchema {
         uniqueItems: true,
         items: {
           type: 'string',
-          pattern: '^(?!default$|channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
+          pattern:
+            '^(?!default$|channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
         },
       },
       events: { $ref: '#/$defs/events' },

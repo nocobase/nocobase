@@ -753,10 +753,8 @@ const adminIdID: LocaleResource<typeof admin> = {
       unassigned:
         'Administrator persetujuan tidak akan diberi tahu saat sebuah langkah tidak memiliki penanggung jawab.',
       cc: 'Penerima tembusan tidak akan diberi tahu dan harus memeriksa pusat persetujuan.',
-      approved:
-        'Pemohon tidak akan diberi tahu saat persetujuan selesai.',
-      rejected:
-        'Pemohon tidak akan diberi tahu saat persetujuan ditolak.',
+      approved: 'Pemohon tidak akan diberi tahu saat persetujuan selesai.',
+      rejected: 'Pemohon tidak akan diberi tahu saat persetujuan ditolak.',
       returned:
         'Pemohon tidak akan diberi tahu saat persetujuan dikembalikan untuk diubah.',
       terminated:

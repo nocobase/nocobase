@@ -226,10 +226,9 @@ export function noticeScopes(
         nodeEvents(n.type).some((e) => e === context) &&
         delivers(n.notifications) &&
         channelOptions(n.notifications?.[event], channel)[part] === undefined &&
-        channelOptions(
-          n.notifications?.[event],
-          DEFAULT_TEMPLATE_CHANNEL,
-        )[part] === undefined,
+        channelOptions(n.notifications?.[event], DEFAULT_TEMPLATE_CHANNEL)[
+          part
+        ] === undefined,
     )
     .map((n) => n.key);
 }

@@ -1188,7 +1188,13 @@ describe('community version page', () => {
     const card = () =>
       drawer.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
     for (const [language, labelPattern, wording, sample, person] of [
-      ['ja-JP', /Japanese|日本語/, 'が承認されました', '申請のサンプル', '佐藤'],
+      [
+        'ja-JP',
+        /Japanese|日本語/,
+        'が承認されました',
+        '申請のサンプル',
+        '佐藤',
+      ],
       ['ko-KR', /Korean|한국어/, '승인되었습니다', '예시 문서', '김민수'],
       ['ru-RU', /Russian|русский/i, 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
