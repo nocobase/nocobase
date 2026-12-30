@@ -262,7 +262,7 @@ it('changes only the size limit of a protected disk, whichever driver it has', a
       ['local.url', 'https://files.example.com'],
       ['shelf.shelf', 'bottom'],
     ] as const)
-      await expect(set(field, value), field).rejects.toMatchObject({
+      await expect(set(field, value)).rejects.toMatchObject({
         code: 'CONFIG_PATH_NOT_WRITABLE',
       });
     const manager = app.container.resolve(driveManagerToken);
