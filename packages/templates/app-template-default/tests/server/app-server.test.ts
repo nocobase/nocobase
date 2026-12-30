@@ -43,7 +43,7 @@ import {
   sessionHttpMiddleware,
 } from '@nocobase/app-server/session';
 import {
-  runAppMigrations,
+  runAppDatabaseTasks,
   type AppDatabaseConfig,
 } from '@nocobase/app-server/database';
 import { createAppPaths } from '@nocobase/app-server/config';
@@ -2132,7 +2132,9 @@ async function writeRuntimeTestConfig(
       },
       database: {
         connections: {
-          main: { seeds: { autoRun: env.DB_SEEDS_AUTO_RUN === 'true' } },
+          main: {
+            seeds: { autoRun: reuseSchema || env.DB_SEEDS_AUTO_RUN === 'true' },
+          },
         },
       },
       ...extra,
@@ -2143,8 +2145,8 @@ async function writeRuntimeTestConfig(
   return config.path;
 }
 
-// Routing and WebSocket cases start separate servers with identical migrations.
-// Snapshot only a closed, migrated file, before seeds, jobs or requests run.
+// Routing and WebSocket cases share an installation snapshot. Apply migrations
+// and seeds together so portal lifecycle hooks see the same plan as db apply.
 // Server-backed databases and custom installation cases keep normal startup.
 let defaultSchema: Buffer | undefined;
 async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
@@ -2171,7 +2173,8 @@ async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
         main.filename !== connection.filename
       )
         throw new Error('Expected the isolated test database.');
-      await runAppMigrations(database, {
+      const result = await runAppDatabaseTasks(database, {
+        kind: ['migrations', 'seeds'],
         connection: 'main',
         paths: app.paths,
         contributions: app.databaseTaskContributions,
@@ -2179,6 +2182,7 @@ async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
         container: app.container,
         database: () => app.container.resolve(databaseManagerToken),
       });
+      if (!result.ok) throw new Error('Failed to prepare the test database.');
     } finally {
       await app.shutdown();
     }
