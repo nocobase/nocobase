@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { EllipsisVerticalIcon } from 'lucide-react';
+import { useIsMobile } from '../hooks/use-mobile.js';
 import { Button } from './ui/button.js';
 import {
   DropdownMenu,
@@ -135,6 +136,7 @@ function RowActionItem({
 }: {
   readonly action: RowAction;
 }): ReactElement {
+  const isMobile = useIsMobile();
   const reasonId = useId();
   const [explained, setExplained] = useState<'tap' | 'hover' | false>(false);
   const reason = action.disabled ? action.disabledReason : undefined;
@@ -175,7 +177,8 @@ function RowActionItem({
     >
       <TooltipTrigger closeOnClick={false} delay={0} render={item} />
       <TooltipContent
-        side='left'
+        // A phone has no room beside the menu, so it goes where it covers no other action.
+        side={!isMobile ? 'left' : action.destructive ? 'bottom' : 'top'}
         className='max-w-[min(20rem,var(--available-width))]'
       >
         {reason}

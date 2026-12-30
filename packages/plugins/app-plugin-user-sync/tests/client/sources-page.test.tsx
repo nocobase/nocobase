@@ -892,6 +892,14 @@ describe('Source form', () => {
       }),
     });
     await openForm('Edit sync source');
+    const clear = screen.getByRole('button', {
+      name: 'Clear the parent department',
+    });
+    await userEvent.hover(clear);
+    expect(
+      await screen.findByText('Clear the parent department'),
+    ).toBeInTheDocument();
+    await userEvent.unhover(clear);
     await userEvent.click(
       await screen.findByRole('button', { name: /^Parent department/u }),
     );
