@@ -247,6 +247,13 @@ test('a plugin only takes over a section the other plugin declares', () => {
 test('blocks new legacy server imports but permits plugin installation and existing consumers', () => {
   const source =
     "import { notificationServiceToken as service } from '@nocobase/app-plugin-notification/server'";
+  assert.equal(
+    importsLegacyNotification(
+      "declare module '@nocobase/app-plugin-notification' { interface NotificationChannelSchemas {} }",
+      'app-plugin-new',
+    ),
+    true,
+  );
   assert.equal(importsLegacyNotification(source, 'app-plugin-new'), true);
   assert.equal(importsLegacyNotification(source, 'app-plugin-users'), false);
   assert.equal(

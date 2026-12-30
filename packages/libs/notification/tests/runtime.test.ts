@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import {
   createTestNotificationRuntime,
+  createFakeChannel,
   MemoryNotificationDeliveryStore,
   MemoryNotificationPreferenceStore,
   MemoryNotificationTemplateStore,
@@ -173,4 +174,91 @@ it('only resolves own properties and removes unused links', () => {
     'bad',
     '{{',
   ]);
+});
+
+it('replays a named template before rendering changed copy and rejects changed requests', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  const defaults = vi.fn(definition.defaults);
+  app.templates.register({ ...definition, defaults });
+  const input = {
+    to: { channel: 'email', recipients: ['a@example.test'] },
+    template: definition.id,
+    data: { name: 'Alice' },
+    idempotencyKey: 'named',
+  };
+  try {
+    const first = await app.send(input);
+    defaults.mockReturnValue({ title: 'New', body: 'Changed' });
+    defaults.mockClear();
+    expect(await app.send(input)).toMatchObject({
+      notificationId: first.notificationId,
+      deduplicated: true,
+    });
+    expect(defaults).not.toHaveBeenCalled();
+    expect(app.sent).toHaveLength(1);
+    for (const changed of [
+      { data: { name: 'Bob' } },
+      { to: { ...input.to, recipients: ['b@example.test'] } },
+    ]) {
+      await expect(app.send({ ...input, ...changed })).rejects.toMatchObject({
+        code: 'IDEMPOTENCY_KEY_CONFLICT',
+      });
+    }
+  } finally {
+    await app.close();
+  }
+});
+it('uses explicit channel families and reports available channels and templates', async () => {
+  const fake = createFakeChannel({
+    type: 'custom',
+    users: { u: [{ id: 'u' }] },
+  });
+  class Chat extends fake.ChannelClass {
+    static readonly messageType = 'im';
+  }
+  const app = createTestNotificationRuntime({
+    channels: { chat: { type: 'custom' } },
+    channelTypes: [Chat],
+  });
+  app.templates.register({ ...definition, channels: { im: 'on' } });
+  try {
+    await app.send({ to: { users: ['u'] }, template: definition.id });
+    expect(fake.sent).toHaveLength(1);
+    await expect(
+      app.sendDirect({ to: { channel: 'im' }, message: {} }),
+    ).rejects.toMatchObject({
+      code: 'NOTIFICATION_CHANNEL_NOT_FOUND',
+      message: expect.stringMatching(/to.channel.*chat.*custom.*im/),
+    });
+    await expect(
+      app.sendDirect({ to: { channel: 'chat' }, template: 'missing' }),
+    ).rejects.toMatchObject({
+      code: 'NOTIFICATION_TEMPLATE_NOT_FOUND',
+      message: expect.stringMatching(/ServiceProvider.boot.*order.created/),
+    });
+  } finally {
+    await app.close();
+  }
+});
+it('keeps store bindings replaceable after status reads and subscriptions until activation', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  const unsubscribe = app.onStatusChanged({ notificationId: 'a' }, () => {});
+  await app.getNotification('a');
+  const store = new MemoryNotificationDeliveryStore();
+  app.useDeliveryStore(store);
+  const prefs = new MemoryNotificationPreferenceStore();
+  app.usePreferenceStore(prefs);
+  app.useTemplateStore(new MemoryNotificationTemplateStore());
+  try {
+    await app.start();
+    expect(app.manager.preferences).toBe(prefs);
+    const result = await app.send({
+      to: { channel: 'email' },
+      message: { title: 'ok' },
+    });
+    expect(await store.getLog(result.notificationId!)).toBeDefined();
+  } finally {
+    unsubscribe();
+    await app.close();
+  }
 });

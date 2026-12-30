@@ -57,6 +57,7 @@ interface TemplateRow extends Row {
 }
 
 export class DatabaseNotificationTemplateStore implements NotificationTemplateStore {
+  private tableExists = false;
   constructor(protected readonly database: DatabaseManager) {}
 
   async get(
@@ -64,9 +65,11 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
   ): Promise<NotificationTemplateOverride | undefined> {
     // During installation and rolling upgrades the plugin migration may not have run yet.
     if (
+      !this.tableExists &&
       !(await this.database.collections().getPhysical('notificationTemplates'))
     )
       return undefined;
+    this.tableExists = true;
     const [row] = await this.database
       .query()
       .selectFrom<TemplateRow>('notificationTemplates')

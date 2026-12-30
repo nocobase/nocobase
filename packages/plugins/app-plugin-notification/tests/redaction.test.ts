@@ -1,3 +1,4 @@
+import { safeLogError } from '@nocobase/notification';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -88,5 +89,14 @@ describe('delivery log redaction', () => {
         raw: { body: 'VALUE' },
       } as NotificationErrorRecord),
     ).toEqual({ category: 'unknown', message: 'Delivery failed' });
+  });
+});
+
+it('keeps the error class without provider messages or mutable error names', () => {
+  const error = new TypeError('secret');
+  error.name = 'private@example.com';
+  expect(safeLogError(error)).toEqual({
+    errorClass: 'TypeError',
+    code: 'DELIVERY_FAILED',
   });
 });

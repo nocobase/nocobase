@@ -72,7 +72,10 @@ export function adaptChannelType<
 >(
   Channel: ChannelTypeClass<TConfig, TMessage, TRecipient, TPrepared>,
 ): RegisteredChannelType {
-  const messageType = historicalMessageTypes.get(Channel.type) ?? Channel.type;
+  const messageType =
+    Channel.messageType ??
+    historicalMessageTypes.get(Channel.type) ??
+    Channel.type;
   return {
     type: Channel.type,
     label: Channel.label,

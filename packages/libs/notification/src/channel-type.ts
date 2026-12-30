@@ -255,6 +255,7 @@ export interface ChannelTypeClass<
   TPrepared extends object = object,
 > {
   readonly type: TConfig['type'];
+  readonly messageType?: import('./contracts.js').NotificationChannelFamily;
   readonly label?: string | NotificationI18nText;
   /** The package that registers the type, shown beside each channel of it. */
   readonly contributor?: string;

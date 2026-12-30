@@ -249,9 +249,20 @@ export class NotificationManager<
   },
 > {
   readonly logs: NotificationLogs;
-  readonly store: NotificationDeliveryStore;
+  private readonly defaultStore?: NotificationDeliveryStore;
+  private readonly defaultPreferences?: NotificationPreferenceStore;
+  get store(): NotificationDeliveryStore {
+    return this.options.store ?? this.defaultStore!;
+  }
+  get preferences(): NotificationPreferenceStore {
+    return this.options.preferences ?? this.defaultPreferences!;
+  }
+  private activationStarted = false;
+  get storesLocked(): boolean {
+    return this.activationStarted;
+  }
   readonly registry: NotificationRegistry;
-  readonly preferences: NotificationPreferenceStore;
+
   private readonly channelManager: ChannelManager;
   private readonly container: ServiceContainer;
 
@@ -288,16 +299,21 @@ export class NotificationManager<
       );
     this.container = options.container ?? new ServiceContainer();
     this.registry = options.registry ?? createNotificationRegistry();
-    this.store =
-      options.store ??
-      createDatabaseNotificationDeliveryStore(options.database!);
+    if (!options.store)
+      this.defaultStore = createDatabaseNotificationDeliveryStore(
+        options.database!,
+      );
     this.logs = options.logs ?? new NotificationLogs(this.store);
-    this.preferences =
-      options.preferences ??
-      new DatabaseNotificationPreferenceStore(options.database!);
+    if (!options.preferences)
+      this.defaultPreferences = new DatabaseNotificationPreferenceStore(
+        options.database!,
+      );
+    const resolveStore = () => this.store;
     this.channelManager = new ChannelManager({
       logger: options.logger,
-      store: this.store,
+      get store() {
+        return resolveStore();
+      },
       leaseMs: options.leaseMs,
       providerTimeoutMs: options.providerTimeoutMs,
       retry: () => this.currentConfig().retry,
@@ -324,6 +340,7 @@ export class NotificationManager<
    * of waiting forever.
    */
   async activate(): Promise<void> {
+    this.activationStarted = true;
     this.registry.validate(this.currentConfig());
     if (Object.keys(this.currentConfig().channels).length === 0) return;
     this.activation ??= this.activateInternal().catch((error: unknown) => {
@@ -477,8 +494,23 @@ export class NotificationManager<
     return request;
   }
 
+  /** @internal Replay named template sends before accessing mutable template text. */
+  sendTemplateBatch(
+    key: string,
+    fingerprint: string,
+    prepare: () => Promise<BatchInput<TChannels>>,
+  ): Promise<BatchResult> {
+    return this.trackRequest(async () => {
+      validateNotificationIdempotencyKey(key);
+      await this.activate();
+      const previous = await this.replayExisting(key, fingerprint);
+      if (previous) return previous.send;
+      return this.sendInternal(await prepare(), fingerprint);
+    });
+  }
   private async sendInternal(
     input: BatchInput<TChannels>,
+    templateFingerprint?: string,
   ): Promise<BatchResult> {
     await this.activate();
     validateNotificationIdempotencyKey(input.idempotencyKey);
@@ -532,14 +564,15 @@ export class NotificationManager<
       message[channel] = validated.message;
       expandedRecipients.push(...validated.recipients);
     }
-    const requestFingerprint = notificationRequestFingerprint({
-      ...input,
-      messages: message,
-    });
-    const existing = await this.replayExisting(
-      input.idempotencyKey,
-      requestFingerprint,
-    );
+    const requestFingerprint =
+      templateFingerprint ??
+      notificationRequestFingerprint({
+        ...input,
+        messages: message,
+      });
+    const existing =
+      !templateFingerprint &&
+      (await this.replayExisting(input.idempotencyKey, requestFingerprint));
     if (existing) return existing.send;
     const result = await this.sendExpanded({
       idempotencyKey: input.idempotencyKey,

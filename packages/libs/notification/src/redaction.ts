@@ -102,8 +102,13 @@ export function sanitizeErrorCode(code: unknown): string | undefined {
 }
 
 /** Never forward third-party messages, stack traces or request data to a logger. */
-export function safeLogError(error: unknown): { code: string } {
+export function safeLogError(error: unknown): {
+  code: string;
+  errorClass?: string;
+} {
+  const name = error instanceof Error ? error.constructor?.name : undefined;
   return {
+    ...(name && /^[A-Za-z]{0,60}Error$/u.test(name) && { errorClass: name }),
     code:
       (error instanceof Error
         ? sanitizeErrorCode(Reflect.get(error, 'code'))

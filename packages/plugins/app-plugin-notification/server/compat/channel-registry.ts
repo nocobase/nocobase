@@ -13,7 +13,7 @@ import {
   type NotificationProvider,
   type NotificationChannel,
 } from '@nocobase/notification';
-/** @deprecated Use ChannelTypeClass from @nocobase/notification. */
+/** @deprecated Use ChannelTypeClass from @nocobase/notification. Removed in phase 4. */
 export interface NotificationExtensionRegistry {
   registerChannelType<
     TConfig extends ChannelConfig,
@@ -23,29 +23,29 @@ export interface NotificationExtensionRegistry {
   >(
     Channel: ChannelTypeClass<TConfig, TMessage, TRecipient, TPrepared>,
   ): NotificationExtensionRegistry;
-  /** @deprecated Register a ChannelInstance class with registerChannelType instead. */
+  /** @deprecated Register a ChannelInstance class with registerChannelType instead. Removed in phase 4. */
   registerChannel(
     definition: NotificationChannelDefinition,
   ): NotificationExtensionRegistry;
-  /** @deprecated Register a ChannelInstance class with registerChannelType instead. */
+  /** @deprecated Register a ChannelInstance class with registerChannelType instead. Removed in phase 4. */
   registerProvider(
     definition: NotificationProviderDefinition,
   ): NotificationExtensionRegistry;
 }
 
-/** @deprecated Use ChannelTypeClass from @nocobase/notification. */
+/** @deprecated Use ChannelTypeClass from @nocobase/notification. Removed in phase 4. */
 export interface NotificationProviderContext {
   readonly logger: Logger;
   now(): Promise<string>;
 }
 
-/** @deprecated Use ChannelTypeClass from @nocobase/notification. */
+/** @deprecated Use ChannelTypeClass from @nocobase/notification. Removed in phase 4. */
 export interface NotificationChannelContext {
   readonly logger: Logger;
 }
 
 /** Implement ChannelInstance and register the class with registerChannelType instead. */
-/** @deprecated Use ChannelTypeClass from @nocobase/notification. */
+/** @deprecated Use ChannelTypeClass from @nocobase/notification. Removed in phase 4. */
 export interface NotificationProviderDefinition<
   TConfig extends NotificationProviderConfig = NotificationProviderConfig,
   TPrepared = object,
@@ -62,7 +62,7 @@ export interface NotificationProviderDefinition<
 }
 
 /** Implement ChannelInstance and register the class with registerChannelType instead. */
-/** @deprecated Use ChannelTypeClass from @nocobase/notification. */
+/** @deprecated Use ChannelTypeClass from @nocobase/notification. Removed in phase 4. */
 export interface NotificationChannelDefinition<
   TConfig extends NotificationChannelConfig = NotificationChannelConfig,
   TRecipient = object,
@@ -86,17 +86,17 @@ function legacyChannelConfig(
   return { ...rest, provider: resolveChannelType(config) };
 }
 
-/** @deprecated Use @nocobase/notification. */
+/** @deprecated Use NotificationRegistry from @nocobase/notification. Removed in phase 4. */
 export class NotificationRegistry extends Registry {
   private readonly providerDefinitions = new Map<
     string,
     NotificationProviderDefinition
   >();
-  /** @deprecated Use channelType() to inspect the registered transport. */
+  /** @deprecated Use channelType() to inspect the registered transport. Removed in phase 4. */
   provider(type: string): NotificationProviderDefinition | undefined {
     return this.providerDefinitions.get(type);
   }
-  /** @deprecated Use channelType() to inspect the registered transport. */
+  /** @deprecated Use channelType() to inspect the registered transport. Removed in phase 4. */
   channel(type: string): NotificationChannelDefinition | undefined {
     return this.channelDefinitions.get(type);
   }
@@ -104,7 +104,7 @@ export class NotificationRegistry extends Registry {
     string,
     NotificationChannelDefinition
   >();
-  /** @deprecated Register a ChannelInstance class with registerChannelType instead. */
+  /** @deprecated Register a ChannelInstance class with registerChannelType instead. Removed in phase 4. */
   registerChannel(definition: NotificationChannelDefinition): this {
     if (this.channelDefinitions.has(definition.type))
       throw new Error(
@@ -114,7 +114,7 @@ export class NotificationRegistry extends Registry {
     return this;
   }
 
-  /** @deprecated Register a ChannelInstance class with registerChannelType instead. */
+  /** @deprecated Register a ChannelInstance class with registerChannelType instead. Removed in phase 4. */
   registerProvider(definition: NotificationProviderDefinition): this {
     if (
       !definition.type?.trim() ||
@@ -184,7 +184,7 @@ export class NotificationRegistry extends Registry {
     return this;
   }
 }
-/** @deprecated Use @nocobase/notification. */
+/** @deprecated Use createNotificationRegistry from @nocobase/notification. Removed in phase 4. */
 export function createNotificationRegistry(): NotificationRegistry {
   return new NotificationRegistry();
 }

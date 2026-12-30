@@ -15,7 +15,7 @@ import type {
   BatchInput,
   BatchResult,
 } from '@nocobase/notification';
-/** @deprecated Use NotificationService from @nocobase/notification. */
+/** @deprecated Use NotificationService from @nocobase/notification. Removed in phase 4. */
 export interface DeliveryService {
   /** Sends a sensitive message once, in memory only: no history, queue, retries, or durable deduplication. */
   sendTransient(input: {
@@ -47,7 +47,7 @@ export interface DeliveryService {
   ): () => void;
 }
 
-/** @deprecated Use @nocobase/notification. */
+/** @deprecated Use NotificationService from @nocobase/notification. Removed in phase 4. */
 export class LegacyNotificationServiceFacade implements DeliveryService {
   constructor(
     private readonly resolve: () => NotificationService,

@@ -235,7 +235,19 @@ it('shares legacy registrations, deliveries and locale resolution with the core 
   provider.register();
   const old = container.resolve(notificationServiceToken);
   const service = container.resolve(coreService);
+  const response: {
+    result: import('@nocobase/notification').ProviderSendResult;
+  } = {
+    result: {
+      status: 'failed',
+      disposition: 'never',
+      error: { message: 'rejected', category: 'provider' },
+    },
+  };
   const channel = createFakeChannel({
+    get result() {
+      return response.result;
+    },
     type: 'email',
     users: { alice: [{ address: 'alice@example.test' }] },
   });
@@ -280,12 +292,23 @@ it('shares legacy registrations, deliveries and locale resolution with the core 
       (await service.getNotification(sent.send!.notificationId))?.deliveries,
     ).toHaveLength(1);
     expect(channel.sent[0].content.title).toBe('zh-CN');
+    response.result = { status: 'accepted' };
+    const delivery = sent.send!.deliveries[0];
+    expect(delivery.status).toBe('failed');
+    await service.retryDelivery({
+      deliveryId: delivery.id,
+      reason: 'Provider recovered',
+    });
+    expect(
+      (await service.getNotification(sent.send!.notificationId))?.deliveries[0]
+        .status,
+    ).toBe('accepted');
     container.instance(notificationLocaleResolverToken, {
       resolve: async () => new Map([['alice', 'en-US']]),
     });
     for (let i = 0; i < 2; i++)
       await service.send({ to: { users: ['alice'] }, template: definition.id });
-    expect(channel.sent[1].content.title).toBe('en-US');
+    expect(channel.sent[2].content.title).toBe('en-US');
     expect(warn).toHaveBeenCalledOnce();
     const message = { title: 'native', body: 'Hello' };
     const batch = await old.send({
@@ -313,6 +336,12 @@ it('resolves an injected core service lazily from the old token', async () => {
   });
   provider.register();
   try {
+    container
+      .resolve(notificationExtensionRegistryToken)
+      .registerChannelType(
+        createFakeChannel({ type: 'injected' }).ChannelClass,
+      );
+    expect(service.channels.channelType('injected')).toBeDefined();
     const result = await container
       .resolve(notificationServiceToken)
       .sendTransient({ channel: 'email', message: { title: 'Test' } });

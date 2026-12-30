@@ -27,11 +27,11 @@ const RATE_LIMITED_ACTIONS: readonly string[] = [
 
 /** Collects definitions without creating runtime resources. */
 export class NotificationRegistry {
-  protected readonly channelTypes: Map<string, RegisteredChannelType> = new Map<
-    string,
-    RegisteredChannelType
-  >();
-
+  protected readonly channelTypes: Map<string, RegisteredChannelType>;
+  constructor(shared?: NotificationRegistry) {
+    this.channelTypes =
+      shared?.channelTypes ?? new Map<string, RegisteredChannelType>();
+  }
   registerChannelType<
     C extends ChannelConfig,
     M extends object,

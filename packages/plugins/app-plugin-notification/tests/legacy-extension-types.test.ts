@@ -80,6 +80,11 @@ declare module '@nocobase/app-plugin-notification' {
 }
 it('bridges legacy channel schema declarations into core', () => {
   type Schemas = import('@nocobase/notification').NotificationChannelSchemas;
+  // @ts-expect-error A channel cannot redefine the message schema inherited from the legacy module.
+  interface ConflictingSchemas extends Schemas {
+    feishu: { message: { text: number } };
+  }
+  expectTypeOf<ConflictingSchemas>().not.toMatchTypeOf<Schemas>();
   expectTypeOf<
     Schemas['feishu' | 'wecom' | 'dingtalk']['message']
   >().toEqualTypeOf<{ text: string }>();

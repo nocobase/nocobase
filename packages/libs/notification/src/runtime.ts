@@ -1,4 +1,5 @@
 import { maskRecipientKey } from './redaction.js';
+import { notificationRequestFingerprint } from './idempotency.js';
 import { randomUUID } from 'node:crypto';
 import {
   createServiceToken,
@@ -73,10 +74,10 @@ export class NotificationServiceFacade implements NotificationService {
     return factory();
   }
   private unlocked() {
-    if (this.engine)
+    if (this.engine?.storesLocked)
       throw new NotificationError(
         'NOTIFICATION_STORE_LOCKED',
-        'Configure stores before starting the notification runtime.',
+        'Configure stores in ServiceProvider.register() or boot() before starting the notification runtime.',
       );
   }
   useDeliveryStore(store: StoreOrFactory<NotificationDeliveryStore>): void {
@@ -92,12 +93,18 @@ export class NotificationServiceFacade implements NotificationService {
     this.template = lazy(store);
   }
   get manager(): NotificationManager<NotificationChannelMap> {
+    const delivery = () => this.required(this.delivery);
+    const preference = () => this.required(this.preference);
     return (this.engine ??= new NotificationManager({
       ...this.options,
       registry: this.channels,
       kinds: this.templates,
-      store: this.required(this.delivery),
-      preferences: this.required(this.preference),
+      get store() {
+        return delivery();
+      },
+      get preferences() {
+        return preference();
+      },
       logs: this.logs,
     }));
   }
@@ -200,13 +207,36 @@ export class NotificationServiceFacade implements NotificationService {
       };
     }
     const key = idempotencyKey ?? randomUUID();
-    const { message } = await this.prepare(input, key, kind);
-    const result = await this.sendBatch({
-      messages: { [to.channel]: message },
-      kind,
-      idempotencyKey: key,
-      ...(source && { source }),
-    });
+    const prepare = async () => {
+      const { message } = await this.prepare(input, key, kind);
+      return {
+        messages: { [to.channel]: message },
+        kind,
+        idempotencyKey: key,
+        ...(source && { source }),
+      };
+    };
+    const result =
+      'template' in input
+        ? await this.manager.sendTemplateBatch(
+            key,
+            'template:' +
+              notificationRequestFingerprint({
+                kind,
+                idempotencyKey: key,
+                ...(source && { source }),
+                messages: {
+                  [to.channel]: {
+                    data: input.data ?? {},
+                    target,
+                    recipients: to.recipients ?? [],
+                    locale: to.locale,
+                  },
+                },
+              }),
+            prepare,
+          )
+        : await this.sendBatch(await prepare());
     return {
       ...result,
       ...('template' in input && { template: kind }),
@@ -224,14 +254,32 @@ export class NotificationServiceFacade implements NotificationService {
         'Specify to.channel.',
       );
     const { channel, recipients = [], locale } = input.to;
-    const config = (this.options.currentConfig?.() ?? this.options.config)
-      .channels[channel];
-    const type = config && this.channels.describe(config)?.messageType;
-    if (!type)
-      throw new NotificationError(
-        'NOTIFICATION_CHANNEL_UNKNOWN',
-        'Configure the named notification channel.',
+    const { channels } = this.options.currentConfig?.() ?? this.options.config;
+    const config = Object.hasOwn(channels, channel)
+      ? channels[channel]
+      : undefined;
+    const family = (value: (typeof channels)[string]) => {
+      const id = 'type' in value ? value.type : value.provider;
+      return id ? this.channels.channelType(id)?.messageType : undefined;
+    };
+    const type = config && family(config);
+    if (!type) {
+      const candidates = Object.entries(channels).map(
+        ([name, value]) =>
+          name +
+          ' (type: ' +
+          (('type' in value ? value.type : value.provider) ?? 'unknown') +
+          ', family: ' +
+          (family(value) ?? 'unknown') +
+          ')',
       );
+      throw new NotificationError(
+        'NOTIFICATION_CHANNEL_NOT_FOUND',
+        'Set to.channel to a configured instance name, not a channel family. Available channels: ' +
+          (candidates.join(', ') || 'none'),
+        candidates,
+      );
+    }
     if ('message' in input) return { message: input.message, type };
     const targetUrl = resolveNotificationTargetUrl(input.target, this.options);
     const content =

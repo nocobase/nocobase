@@ -32,6 +32,17 @@ describe('DatabaseNotificationDeliveryStore', () => {
     await testDatabase.destroy();
   });
 
+  it('remembers a physical template table but still propagates query errors', async () => {
+    const collections = database.collections();
+    const inspect = vi
+      .spyOn(collections, 'getPhysical')
+      .mockResolvedValue({} as never);
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const request = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    for (let i = 0; i < 2; i++)
+      await expect(templates.get(request)).rejects.toThrow();
+    expect(inspect).toHaveBeenCalledOnce();
+  });
   it('falls back only when the template table is absent', async () => {
     const templates = new DatabaseNotificationTemplateStore(database);
     const key = { templateId: 'task', channelType: '*', locale: 'en-US' };

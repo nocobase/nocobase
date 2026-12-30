@@ -51,6 +51,7 @@ export function importsLegacyNotification(source, plugin) {
     ts.isStringLiteral(node) &&
     /^@nocobase\/app-plugin-notification(?:\/server)?$/u.test(node.text);
   function visit(node) {
+    if (ts.isModuleDeclaration(node) && legacy(node.name)) return true;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (!legacy(node.moduleSpecifier)) return false;
       const names = ts.isImportDeclaration(node)

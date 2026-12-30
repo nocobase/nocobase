@@ -49,7 +49,7 @@ describe('NotificationReconcileJob', () => {
     expect(logError).toHaveBeenCalledWith(
       {
         event: 'notification.reconcile_failed',
-        err: { code: 'DELIVERY_FAILED' },
+        err: { code: 'DELIVERY_FAILED', errorClass: 'Error' },
       },
       'Notification reconciliation failed.',
     );

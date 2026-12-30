@@ -8,7 +8,7 @@ import {
   type NotificationKindDefinition as Definition,
   type NotificationTemplateRegistryOptions,
 } from '@nocobase/notification';
-/** @deprecated Use @nocobase/notification. */
+/** @deprecated Use NotificationTemplateStore from @nocobase/notification. Removed in phase 4. */
 export interface LegacyEdition {
   readonly applicationTemplate?: {
     /** Keep a separate edition per declared channel type and locale. Defaults to the first declared type. */
@@ -32,13 +32,13 @@ export interface LegacyEdition {
     ): NotificationTemplateContent;
   };
 }
-/** @deprecated Use NotificationTemplateDefinition from @nocobase/notification. */
+/** @deprecated Use NotificationTemplateDefinition from @nocobase/notification. Removed in phase 4. */
 export type NotificationTemplateDefinition =
   import('@nocobase/notification').NotificationTemplateDefinition &
     LegacyEdition;
-/** @deprecated Use NotificationKindDefinition from @nocobase/notification. */
+/** @deprecated Use NotificationKindDefinition from @nocobase/notification. Removed in phase 4. */
 export type NotificationKindDefinition = Definition & LegacyEdition;
-/** @deprecated Use @nocobase/notification. */
+/** @deprecated Use NotificationService.templates from @nocobase/notification. Removed in phase 4. */
 export class LegacyTemplateRegistryAdapter {
   readonly core: Core;
   constructor(options: NotificationTemplateRegistryOptions = {}, core?: Core) {

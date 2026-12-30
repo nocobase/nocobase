@@ -19,7 +19,10 @@ import {
 } from '@nocobase/notification';
 import { LegacyNotificationServiceFacade } from '../compat/legacy-service.js';
 import { notificationUserLocalesToken } from '../tokens.js';
-import { createNotificationRegistry } from '../registry.js';
+import {
+  NotificationRegistry,
+  createNotificationRegistry,
+} from '../registry.js';
 import { notificationRuntimeToken } from '../runtime.js';
 import {
   NotificationTemplateRegistry,
@@ -70,7 +73,12 @@ export class NotificationProvider<
     if (resolveConfigStoreType(this.app.config) === 'none')
       this.jobsConfiguration(configuration());
     const registry = createNotificationRegistry();
-    this.app.container.instance(notificationExtensionRegistryToken, registry);
+    this.app.container.singleton(notificationExtensionRegistryToken, (c) => {
+      const channels = c.resolve(coreService).channels;
+      return channels instanceof NotificationRegistry
+        ? channels
+        : new NotificationRegistry(channels);
+    });
     let facade: NotificationServiceFacade | undefined;
     const service = () => (facade ??= createFacade());
     const createFacade = () => {

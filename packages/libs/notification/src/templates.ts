@@ -293,8 +293,7 @@ export class NotificationTemplateRegistry {
       targetUrl?: string;
     },
   ): Promise<NotificationTemplateContent> {
-    const d = this.definitions.get(input.template);
-    if (!d) throw new NotificationTemplateInvalidError();
+    const d = this.requireTemplate(input.template);
     const edition = d.defaults ? await this.edition(d, input) : undefined;
     return this.compose(
       d,
@@ -302,8 +301,21 @@ export class NotificationTemplateRegistry {
       edition ? { ...edition.defaults, ...edition.overrides } : undefined,
     );
   }
+  private requireTemplate(id: string) {
+    const definition = this.definitions.get(id);
+    if (!definition) {
+      const candidates = [...this.definitions.keys()];
+      throw new NotificationError(
+        'NOTIFICATION_TEMPLATE_NOT_FOUND',
+        'Register the template in ServiceProvider.boot(). Available templates: ' +
+          (candidates.join(', ') || 'none'),
+        candidates,
+      );
+    }
+    return definition;
+  }
   public assertReliable(id: string): void {
-    if (this.definitions.get(id)?.deliveryMode === 'direct-only')
+    if (this.requireTemplate(id).deliveryMode === 'direct-only')
       throw new NotificationError(
         'NOTIFICATION_TEMPLATE_DIRECT_ONLY',
         'Use sendDirect() for this sensitive template.',
@@ -330,6 +342,7 @@ export class NotificationTemplateRegistry {
       input.expectedRevision < 0
     )
       throw new NotificationTemplateInvalidError();
+    if (!d.byChannel) templateChannel(d, input.channelType);
     const key = this.key(d, input);
     const store = d.store ?? this.globalStore?.();
     if (!store) throw new NotificationTemplateInvalidError();
