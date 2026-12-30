@@ -393,6 +393,7 @@ class CodexRun {
   private steersInFlight = 0;
 
   private readonly items = new Map<string, ThreadItem>();
+  private earlyUsageTurnId?: string;
   private usageBaseline?: TokenUsageBreakdown;
   private usageTotal?: TokenUsageBreakdown;
   private context?: { used: number; size: number };
@@ -564,6 +565,7 @@ class CodexRun {
     for (const steer of inputs.slice(1)) this.acknowledge(steer.clientId);
     if (this.turnRunning && !this.activeTurnId) {
       this.activeTurnId = response.turn.id;
+      this.resolveEarlyUsage(response.turn.id);
       this.flushCarry();
     }
   }
@@ -698,6 +700,7 @@ class CodexRun {
         const turn = p.turn as Turn;
         this.turnRunning = true;
         this.activeTurnId = turn.id;
+        this.resolveEarlyUsage(turn.id);
         this.flushCarry();
         return;
       }
@@ -753,7 +756,6 @@ class CodexRun {
         return;
       case 'thread/tokenUsage/updated': {
         const usage = p.tokenUsage as ThreadTokenUsage;
-        this.onUsage(usage.total, usage.last);
         // What the conversation holds now against the model's window, when Codex says how large that is.
         if (
           typeof usage.modelContextWindow === 'number' &&
@@ -763,6 +765,7 @@ class CodexRun {
             used: usage.last.totalTokens,
             size: usage.modelContextWindow,
           };
+        this.onUsage(usage.total, usage.last, p.turnId);
         return;
       }
       case 'error': {
@@ -794,7 +797,18 @@ class CodexRun {
     }
   };
 
+  // A resume can replay usage before turn/start resolves. Once the first turn
+  // is identified, only a different turn's cumulative total is the baseline.
+  private resolveEarlyUsage(turnId: string): void {
+    if (this.earlyUsageTurnId && this.earlyUsageTurnId !== turnId) {
+      this.usageBaseline = this.usageTotal;
+      this.usageTotal = undefined;
+    }
+    this.earlyUsageTurnId = undefined;
+  }
+
   private onTurnCompleted(turn: Turn): void {
+    this.resolveEarlyUsage(turn.id);
     if (this.session.outputBlocks && turn.status === 'interrupted')
       this.streaming.end(true);
     this.lastTurn = turn;
@@ -1010,7 +1024,22 @@ class CodexRun {
    * also carries earlier runs: the total before this run's first model call
    * is the baseline.
    */
-  private onUsage(total: TokenUsageBreakdown, last: TokenUsageBreakdown): void {
+  private onUsage(
+    total: TokenUsageBreakdown,
+    last: TokenUsageBreakdown,
+    turnId: unknown,
+  ): void {
+    if (
+      this.session.resumeSessionId &&
+      !this.lastTurn &&
+      typeof turnId === 'string'
+    ) {
+      if (this.activeTurnId && turnId !== this.activeTurnId) {
+        if (!this.usageTotal) this.usageBaseline = total;
+        return;
+      }
+      if (!this.activeTurnId) this.earlyUsageTurnId = turnId;
+    }
     this.usageBaseline ??= {
       totalTokens: total.totalTokens - last.totalTokens,
       inputTokens: total.inputTokens - last.inputTokens,
@@ -1025,6 +1054,7 @@ class CodexRun {
   }
 
   private usage(): Usage[] {
+    if (this.earlyUsageTurnId && !this.lastTurn) return [];
     const total = this.usageTotal;
     const base = this.usageBaseline;
     if (!total || !base) return [];
