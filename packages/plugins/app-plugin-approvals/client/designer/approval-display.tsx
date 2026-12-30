@@ -246,7 +246,9 @@ export function ApprovalDisplay({
             <CardTitle>
               <h3>{t('admin.display.title')}</h3>
             </CardTitle>
-            <CardDescription>{t('admin.display.titleHint')}</CardDescription>
+            {canDesign ? (
+              <CardDescription>{t('admin.display.titleHint')}</CardDescription>
+            ) : null}
           </CardHeader>
           <CardContent className='grid gap-3'>
             {[
@@ -291,8 +293,9 @@ export function ApprovalDisplay({
               role='group'
               aria-label={t('admin.display.title')}
               className={cn(
-                'flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-input bg-card px-2 py-1 shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-                !canDesign && 'opacity-60',
+                'flex min-h-9 flex-wrap items-center gap-1',
+                canDesign &&
+                  'rounded-md border border-input bg-card px-2 py-1 shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
               )}
             >
               {segments.map((segment, index) =>
@@ -301,7 +304,10 @@ export function ApprovalDisplay({
                     // The segments are the template's parts: they have no identity of their own.
                     // eslint-disable-next-line @eslint-react/no-array-index-key
                     key={index}
-                    className='inline-flex h-6 items-center gap-1 rounded-md bg-accent pr-0.5 pl-2 text-sm text-accent-foreground'
+                    className={cn(
+                      'inline-flex h-6 items-center gap-1 rounded-md bg-accent pl-2 text-sm text-accent-foreground',
+                      canDesign ? 'pr-0.5' : 'pr-2',
+                    )}
                   >
                     {fieldTitle(segment.name)}
                     {canDesign ? (
@@ -318,6 +324,19 @@ export function ApprovalDisplay({
                       </Button>
                     ) : null}
                   </span>
+                ) : !canDesign ? (
+                  segment.text || segments.length === 1 ? (
+                    <span
+                      // eslint-disable-next-line @eslint-react/no-array-index-key
+                      key={index}
+                      className={cn(
+                        'text-sm whitespace-pre-wrap',
+                        !segment.text && 'text-muted-foreground',
+                      )}
+                    >
+                      {segment.text || t('admin.display.titlePlaceholder')}
+                    </span>
+                  ) : null
                 ) : (
                   <input
                     // eslint-disable-next-line @eslint-react/no-array-index-key
@@ -332,7 +351,6 @@ export function ApprovalDisplay({
                           })
                     }
                     value={segment.text}
-                    disabled={!canDesign}
                     size={Math.max(
                       index === segments.length - 1 ? 8 : 1,
                       segment.text.length + 1,
@@ -354,34 +372,37 @@ export function ApprovalDisplay({
                 ),
               )}
             </div>
-            <div className='flex flex-wrap items-center gap-1.5'>
-              <span className='text-xs text-muted-foreground'>
-                {t('admin.display.insertLabel')}
-              </span>
-              {variables.map((name) => (
-                <Button
-                  key={name}
-                  size='xs'
-                  variant='outline'
-                  disabled={!canDesign}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => insert(name)}
-                >
-                  <Plus aria-hidden />
-                  {fieldTitle(name)}
-                </Button>
-              ))}
-            </div>
+            {canDesign ? (
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <span className='text-xs text-muted-foreground'>
+                  {t('admin.display.insertLabel')}
+                </span>
+                {variables.map((name) => (
+                  <Button
+                    key={name}
+                    size='xs'
+                    variant='outline'
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => insert(name)}
+                  >
+                    <Plus aria-hidden />
+                    {fieldTitle(name)}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             <p className='text-sm'>
               <span className='text-muted-foreground'>
                 {t('admin.display.example')}
               </span>{' '}
               {title}
             </p>
-            <p className='flex gap-2 text-xs text-muted-foreground'>
-              <Info aria-hidden className='mt-px size-3.5 shrink-0' />
-              {t('admin.display.insert')}
-            </p>
+            {canDesign ? (
+              <p className='flex gap-2 text-xs text-muted-foreground'>
+                <Info aria-hidden className='mt-px size-3.5 shrink-0' />
+                {t('admin.display.insert')}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
         <Card>
@@ -492,10 +513,12 @@ export function ApprovalDisplay({
                         over === name && dragging !== name && 'bg-accent',
                       )}
                     >
-                      <GripVertical
-                        aria-hidden
-                        className='size-4 text-muted-foreground'
-                      />
+                      {canDesign ? (
+                        <GripVertical
+                          aria-hidden
+                          className='size-4 text-muted-foreground'
+                        />
+                      ) : null}
                       <span className='min-w-0 flex-1 truncate font-medium'>
                         {fieldTitle(name)}
                       </span>
@@ -531,37 +554,41 @@ export function ApprovalDisplay({
                 {t('admin.display.noSummary')}
               </p>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={
-                  !canDesign ||
-                  summary.length >= MAX_SUMMARY ||
-                  !fields.some(
-                    (field) => !field.system && !summary.includes(field.name),
-                  )
-                }
-                render={
-                  <Button variant='outline' className='w-full border-dashed' />
-                }
-              >
-                <Plus aria-hidden />
-                {t('admin.display.addField')}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='start'>
-                {fields
-                  .filter(
-                    (field) => !field.system && !summary.includes(field.name),
-                  )
-                  .map((field) => (
-                    <DropdownMenuItem
-                      key={field.name}
-                      onClick={() => setSummary([...summary, field.name])}
-                    >
-                      {field.title}
-                    </DropdownMenuItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canDesign ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={
+                    summary.length >= MAX_SUMMARY ||
+                    !fields.some(
+                      (field) => !field.system && !summary.includes(field.name),
+                    )
+                  }
+                  render={
+                    <Button
+                      variant='outline'
+                      className='w-full border-dashed'
+                    />
+                  }
+                >
+                  <Plus aria-hidden />
+                  {t('admin.display.addField')}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='start'>
+                  {fields
+                    .filter(
+                      (field) => !field.system && !summary.includes(field.name),
+                    )
+                    .map((field) => (
+                      <DropdownMenuItem
+                        key={field.name}
+                        onClick={() => setSummary([...summary, field.name])}
+                      >
+                        {field.title}
+                      </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
             {hidden.length ? (
               <ul className='grid gap-1'>
                 {hidden.map(({ node, field }) => (
@@ -581,10 +608,12 @@ export function ApprovalDisplay({
                 ))}
               </ul>
             ) : null}
-            <p className='flex gap-2 text-xs text-muted-foreground'>
-              <Info aria-hidden className='mt-px size-3.5 shrink-0' />
-              {t('admin.display.publishHint')}
-            </p>
+            {canDesign ? (
+              <p className='flex gap-2 text-xs text-muted-foreground'>
+                <Info aria-hidden className='mt-px size-3.5 shrink-0' />
+                {t('admin.display.publishHint')}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>

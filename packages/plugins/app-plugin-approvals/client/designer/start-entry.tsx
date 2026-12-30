@@ -3,6 +3,7 @@
  * the start entry with the applicant instructions and how the approval looks under “Start an approval” in the todo
  * center, who can start it, and the approval display. Each page supplies its own controls, or read-only ones.
  */
+import { cn } from 'cn';
 import { ChevronRight } from 'lucide-react';
 import type { ReactElement, ReactNode, Ref } from 'react';
 
@@ -87,30 +88,47 @@ export function ApplicantGuide({
   const { t } = useApprovalFlowsTranslation();
   return (
     <div className='grid items-start gap-5 md:grid-cols-2'>
-      <div className='grid gap-2'>
-        <Label htmlFor='approval-description'>
-          {t('admin.basic.applicantGuide')}
-        </Label>
-        <Textarea
-          id='approval-description'
-          rows={3}
-          disabled={!onChange}
-          maxLength={DESCRIPTION_LIMIT}
-          placeholder={t('admin.basic.descriptionPlaceholder')}
-          aria-describedby='approval-description-hint'
-          value={value}
-          onChange={(event) => onChange?.(event.target.value)}
-          onBlur={onBlur}
-        />
-        <div className='flex justify-between gap-3 text-xs text-muted-foreground'>
-          <p id='approval-description-hint'>
-            {t('admin.basic.applicantGuideNote')}
-          </p>
-          <span className='shrink-0 tabular-nums'>
-            {value.length} / {DESCRIPTION_LIMIT}
-          </span>
+      {onChange ? (
+        <div className='grid gap-2'>
+          <Label htmlFor='approval-description'>
+            {t('admin.basic.applicantGuide')}
+          </Label>
+          <Textarea
+            id='approval-description'
+            rows={3}
+            maxLength={DESCRIPTION_LIMIT}
+            placeholder={t('admin.basic.descriptionPlaceholder')}
+            aria-describedby='approval-description-hint'
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+          />
+          <div className='flex justify-between gap-3 text-xs text-muted-foreground'>
+            <p id='approval-description-hint'>
+              {t('admin.basic.applicantGuideNote')}
+            </p>
+            <span className='shrink-0 tabular-nums'>
+              {value.length} / {DESCRIPTION_LIMIT}
+            </span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className='grid gap-2'>
+          <h3 id='approval-guide-heading' className='text-sm font-medium'>
+            {t('admin.basic.applicantGuide')}
+          </h3>
+          <div
+            role='group'
+            aria-labelledby='approval-guide-heading'
+            className={cn(
+              'text-sm break-words whitespace-pre-wrap',
+              !shown.trim() && 'text-muted-foreground',
+            )}
+          >
+            {shown.trim() || t('admin.basic.noDescription')}
+          </div>
+        </div>
+      )}
       <StartEntryPreview
         name={name}
         icon={icon}

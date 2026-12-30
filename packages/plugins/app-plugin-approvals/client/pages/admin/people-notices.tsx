@@ -9,12 +9,15 @@ import type { ApprovalVersionDetail } from '../../../shared/management-views.js'
 
 export function PeopleNotices({
   version,
+  order,
   stepName,
   onStep,
   onAdjust,
   adjusting,
 }: {
   readonly version: ApprovalVersionDetail;
+  /** Every step in the order of the flow, `start` first. */
+  readonly order: readonly string[];
   readonly stepName: (key: string) => string;
   /** Opens a step's people. */
   readonly onStep: (key: string) => void;
@@ -26,17 +29,19 @@ export function PeopleNotices({
   const unresolved = unresolvedSteps(version);
   const outdated = version.frozen ? [] : version.defaultsUpdated;
   const links = (keys: readonly string[]) =>
-    keys.map((key) => (
-      <Button
-        key={key}
-        variant='link'
-        size='xs'
-        className='h-auto px-0'
-        onClick={() => onStep(key)}
-      >
-        {stepName(key)}
-      </Button>
-    ));
+    [...keys]
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .map((key) => (
+        <Button
+          key={key}
+          variant='link'
+          size='xs'
+          className='h-auto px-0'
+          onClick={() => onStep(key)}
+        >
+          {stepName(key)}
+        </Button>
+      ));
   if (!onAdjust && !unresolved.length && !outdated.length) return null;
   return (
     <div className='grid gap-2'>
@@ -46,6 +51,7 @@ export function PeopleNotices({
             <Button
               size='sm'
               variant='outline'
+              className='text-foreground'
               disabled={adjusting}
               onClick={onAdjust}
             >

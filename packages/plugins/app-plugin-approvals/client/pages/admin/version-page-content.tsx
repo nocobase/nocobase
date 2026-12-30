@@ -374,11 +374,11 @@ function CommunityVersionViewer({
     dirty,
     setDirty,
   };
+  const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
+  const stepOrder = ['start', ...steps.map((entry) => entry.node.key)];
   const stepName = (key: string): string => {
     if (key === 'start') return t('admin.start.who');
-    const node = [...placedNodes(parsedFlow?.nodes ?? [])].find(
-      (entry) => entry.node.key === key,
-    )?.node;
+    const node = steps.find((entry) => entry.node.key === key)?.node;
     return node ? nodeName(t, node, text) : key;
   };
   // What keeps the version from being used is said right below, with links to it.
@@ -518,6 +518,7 @@ function CommunityVersionViewer({
         />
         <PeopleNotices
           version={version}
+          order={stepOrder}
           stepName={stepName}
           adjusting={adjusting}
           onAdjust={

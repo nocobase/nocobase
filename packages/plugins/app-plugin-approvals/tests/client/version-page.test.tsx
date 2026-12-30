@@ -1354,11 +1354,9 @@ describe('community version page', () => {
       calls: [],
     };
     await open('/settings/approvals/flows/trip/2/basic', server);
-    const guide = await screen.findByRole('textbox', {
-      name: 'Applicant instructions',
-    });
-    expect(guide).toHaveValue('Book trips here');
-    expect(guide).toBeDisabled();
+    expect(
+      await screen.findByRole('group', { name: 'Applicant instructions' }),
+    ).toHaveTextContent('Book trips here');
     // The start entry as applicants see it.
     expect(screen.getByText('Shown in the “Travel” group')).toBeVisible();
 
@@ -1375,9 +1373,11 @@ describe('community version page', () => {
     expect(
       within(display).getByRole('list', { name: 'Summary' }),
     ).toHaveTextContent('Amount');
+    // What cannot be changed here reads as text, not as controls that do nothing.
     expect(
-      within(display).getByRole('button', { name: /Add a field/ }),
-    ).toBeDisabled();
+      within(display).queryByRole('button', { name: /Add a field/ }),
+    ).toBeNull();
+    expect(within(display).queryByRole('textbox')).toBeNull();
 
     // Nothing changes the definition here, and the basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
@@ -1443,7 +1443,7 @@ describe('community version page', () => {
       calls: [],
     });
     expect(
-      await screen.findByRole('textbox', { name: 'Applicant instructions' }),
+      await screen.findByRole('group', { name: 'Applicant instructions' }),
     ).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Use this version' }),
