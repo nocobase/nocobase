@@ -30,6 +30,7 @@ export class AppearanceAssetsProvider extends ServiceProvider<AppPluginApplicati
         collection: appearanceAssetsCollection,
         disk: { default: true },
         download: 'public',
+        objectKey: { field: 'file', prefix: 'appearance/' },
       });
     return Promise.resolve();
   }

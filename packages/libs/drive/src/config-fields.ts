@@ -1,6 +1,6 @@
 import type { AppDriveDiskConfig } from './types.js';
 
-type Driver = AppDriveDiskConfig['driver'];
+type Driver = 'fs' | 's3' | 'oss';
 type Field<D extends Driver> = Exclude<
   keyof Extract<AppDriveDiskConfig, { driver: D }>,
   'driver'

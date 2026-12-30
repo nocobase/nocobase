@@ -356,6 +356,28 @@ export class ServerFileRepositoryManager {
     };
   }
 
+  /** The object keys of up to `limit` files a declared feature keeps on a disk. */
+  async sampleKeys(
+    usageId: string,
+    disk: string,
+    limit: number,
+  ): Promise<string[]> {
+    const usage = this.usages.list().find((item) => item.id === usageId);
+    if (!usage) return [];
+    const { field, prefix = '' } = usage.objectKey ?? { field: 'key' };
+    const records = await this.database
+      .repository<Record<string, unknown>>(usage.collection, usage.connection)
+      .findMany({
+        filter: (f) => f.string('disk').eq(disk),
+        select: (s) => s.fields(field),
+        limit,
+      });
+    return records.flatMap((record) => {
+      const key = record[field];
+      return typeof key === 'string' && key ? [prefix + key] : [];
+    });
+  }
+
   /**
    * Reports which file Collections keep objects on a local file-system disk, which other instances of the application
    * cannot read. Migration metadata identifies file Collections by their field layout.

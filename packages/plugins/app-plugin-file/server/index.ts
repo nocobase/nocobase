@@ -42,5 +42,6 @@ export type {
 } from '../shared/storage.js';
 export {
   FILE_STORAGE_CHECK,
+  FILE_STORAGE_CONFIGURE,
   FILE_STORAGE_PAGE,
 } from '../shared/storage-access.js';
