@@ -4043,9 +4043,6 @@ importers:
       '@nocobase/app-plugin-config':
         specifier: workspace:^
         version: link:../app-plugin-config
-      '@nocobase/app-plugin-notification':
-        specifier: workspace:^
-        version: link:../app-plugin-notification
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
@@ -4064,6 +4061,9 @@ importers:
       '@nocobase/jobs':
         specifier: workspace:^
         version: link:../../libs/jobs
+      '@nocobase/notification':
+        specifier: workspace:^
+        version: link:../../libs/notification
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
@@ -4197,6 +4197,9 @@ importers:
       '@nocobase/lifecycle':
         specifier: workspace:^
         version: link:../../libs/lifecycle
+      '@nocobase/notification':
+        specifier: workspace:^
+        version: link:../../libs/notification
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
@@ -7057,9 +7060,6 @@ importers:
       '@nocobase/app-plugin-authentication':
         specifier: workspace:^
         version: link:../app-plugin-authentication
-      '@nocobase/app-plugin-notification':
-        specifier: workspace:^
-        version: link:../app-plugin-notification
       '@nocobase/app-plugin-notification-providers':
         specifier: workspace:^
         version: link:../app-plugin-notification-providers
@@ -7069,6 +7069,9 @@ importers:
       '@nocobase/db':
         specifier: workspace:^
         version: link:../../libs/db
+      '@nocobase/notification':
+        specifier: workspace:^
+        version: link:../../libs/notification
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
@@ -7088,6 +7091,9 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:*
         version: link:../app-plugin-authorization
+      '@nocobase/app-plugin-notification':
+        specifier: workspace:*
+        version: link:../app-plugin-notification
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing

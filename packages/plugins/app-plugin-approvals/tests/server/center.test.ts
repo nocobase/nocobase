@@ -36,17 +36,22 @@ import {
   databaseManagerToken,
   type DatabaseDriverRuntimeContext,
 } from '@nocobase/db';
-import { describe, expect, vi } from 'vitest';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { ApprovalNoticeExtensions } from '../../server/notifications/extensions.js';
+import { approvalNoticeExtensionsToken } from '../../server/tokens.js';
+import { describe, expect, vi, it as unit } from 'vitest';
 import { z } from 'zod';
-import { registerApprovalAction } from '../../server/index.js';
+import {
+  registerApprovalAction,
+  registerApprovalNoticeEvent,
+} from '../../server/index.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
 import type { NodeResult } from '../../server/node-types.js';
 import { createApprovalNotifier } from '../../server/notifications/index.js';
 import {
   notificationServiceToken,
-  notificationUserLocalesToken,
-  resolveNotificationTargetUrl,
-} from '@nocobase/app-plugin-notification/server';
+  type NotificationSendInput,
+} from '@nocobase/notification';
 
 import {
   approvalEngineToken,
@@ -1981,6 +1986,33 @@ async function inbox(app: AppPluginApplication, userId: string, count: number) {
   }
 }
 
+unit(
+  'keeps extension registration available without a notification host',
+  async () => {
+    const container = new ServiceContainer();
+    const extensions = new ApprovalNoticeExtensions();
+    container.instance(approvalNoticeExtensionsToken, extensions);
+    const app = { container } as AppPluginApplication;
+    expect(createApprovalNotifier(app, () => [])).toBeUndefined();
+    const handle = await registerApprovalNoticeEvent(app, {
+      event: 'leave.confirmed',
+      context: 'approved',
+      contributor: 'leave',
+      contributorLabel: 'Leave',
+      name: 'Confirmed',
+      trigger: 'Confirmed',
+      recipients: 'Applicant',
+      locales: ['en-US'],
+      variables: [],
+      defaults: () => ({ title: 'Confirmed', body: 'Leave confirmed' }),
+    });
+    expect(extensions.list()).toHaveLength(1);
+    await handle.notify({ documentId: '1', factId: 'confirmed' });
+    handle.unregister();
+    expect(extensions.list()).toHaveLength(0);
+  },
+);
+
 test('engine.notify: the assignee is told of a new task, the applicant of the result, once each', async ({
   app,
   testApp,
@@ -2037,6 +2069,39 @@ test('engine.notify: the assignee is told of a new task, the applicant of the re
   await new Promise<void>((resolve) => setTimeout(resolve, 1000));
   expect(await inbox(app, staff.id, 0)).toHaveLength(1);
   expect(await inbox(app, lead.id, 0)).toHaveLength(1);
+  const extension = await registerApprovalNoticeEvent(app, {
+    event: 'leave.confirmed',
+    context: 'approved',
+    contributor: 'leave',
+    contributorLabel: 'Leave',
+    name: 'Confirmed',
+    trigger: 'Confirmed',
+    recipients: 'Applicant',
+    locales: ['en-US'],
+    variables: [],
+    defaults: () => ({
+      title: 'Confirmed {{document.title}}',
+      body: 'Leave confirmed',
+    }),
+  });
+  const templates = app.container.resolve(notificationServiceToken).templates;
+  expect(templates.kind(extension.kind)?.policies).toContainEqual({
+    type: 'in-app',
+    policy: 'sender',
+    adjustable: false,
+  });
+  await extension.notify({
+    documentId: String(started.id),
+    factId: 'confirmed',
+  });
+  expect(await inbox(app, staff.id, 2)).toContainEqual(
+    expect.objectContaining({
+      kind: extension.kind,
+      title: 'Confirmed Moving house',
+    }),
+  );
+  extension.unregister();
+  expect(templates.kind(extension.kind)).toBeUndefined();
 });
 
 describe('notice.channels', () => {
@@ -2081,7 +2146,7 @@ describe('notice.channels', () => {
         new Map([[lead.id, [{ id: 'browser', userId: lead.id }]]]),
       );
     const service = app.container.resolve(notificationServiceToken);
-    const send = vi.spyOn(service, 'notify');
+    const send = vi.spyOn(service, 'send');
     try {
       const submit = () =>
         staff.session
@@ -2098,7 +2163,7 @@ describe('notice.channels', () => {
       const doc = await submit();
       expect(send).toHaveBeenCalledTimes(1);
       const sent = await service.getByIdempotencyKey(
-        send.mock.calls[0]![1].idempotencyKey!,
+        send.mock.calls[0]![0].idempotencyKey!,
       );
       expect(sent?.deliveries).toHaveLength(3);
       const [item] = await inbox(app, lead.id, 1);
@@ -2161,7 +2226,7 @@ test('notice.applicationDefaults: live application templates resolve per part', 
     locale = 'en-US',
   ) =>
     session.fetch(
-      '/notifications/kinds/approvalFlows.' + event + '/template',
+      '/notifications/templates/approvalFlows.' + event,
       request(
         { locale, channelType: 'in-app', revision, overrides },
         { method: 'PUT' },
@@ -2170,7 +2235,7 @@ test('notice.applicationDefaults: live application templates resolve per part', 
   const preview = (event: string, locale = 'en-US') =>
     admin
       .fetch(
-        '/notifications/kinds/approvalFlows.' + event + '/preview',
+        '/notifications/templates/approvalFlows.' + event + '/preview',
         request({ locale, channelType: 'in-app' }),
       )
       .then((r) => data(r));
@@ -2246,7 +2311,15 @@ test('notice.applicationDefaults: live application templates resolve per part', 
       body: 'Global body',
     }),
   );
-  await data(await update(admin, 'todo', 1, {}));
+  await data(
+    await admin.fetch(
+      '/notifications/templates/approvalFlows.todo',
+      request(
+        { locale: 'en-US', channelType: 'in-app', revision: 1 },
+        { method: 'DELETE' },
+      ),
+    ),
+  );
   expect((await preview('todo')).definition).toEqual(initial.definition);
   expect((await pushPreview()).edition.overrides.body).toBe(
     'Open {{document.url}}',
@@ -2264,12 +2337,12 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
     .resolve(loggingToken)
     .getLogger('approval-flows');
   const warn = vi.spyOn(logger, 'warn');
-  const notify = service.notify.bind(service);
+  const notify = service.send.bind(service);
   const send = vi
-    .spyOn(service, 'notify')
+    .spyOn(service, 'send')
     .mockRejectedValueOnce(new Error('Sensitive body'))
-    .mockImplementationOnce(async (kind, input) => {
-      await notify(kind, input);
+    .mockImplementationOnce(async (input) => {
+      await notify(input);
       throw new Error('Lost acknowledgement');
     });
   const started = await data(
@@ -2286,19 +2359,30 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   );
   expect(started.status).toBe('running');
   const sends = send.mock.calls
-    .filter(([kind]) => kind === 'approvalFlows.todo')
-    .map(([, input]) => input);
+    .map(([input]) => input)
+    .filter(
+      (
+        input,
+      ): input is NotificationSendInput & {
+        template: string;
+        to: { users: readonly string[]; channelTypes?: readonly string[] };
+        data?: Record<string, unknown>;
+      } =>
+        'template' in input &&
+        input.template === 'approvalFlows.todo' &&
+        'users' in input.to,
+    );
   expect(sends).toHaveLength(2);
-  expect(sends.map((input) => input.to[0]).sort()).toEqual(
+  expect(sends.map((input) => input.to.users[0]).sort()).toEqual(
     [lead.id, other.id].sort(),
   );
   for (const input of sends) {
-    expect([...(input.channelTypes ?? [])].sort()).toEqual([
+    expect([...(input.to.channelTypes ?? [])].sort()).toEqual([
       'in-app',
       'web-push',
     ]);
     expect(input.idempotencyKey).toMatch(
-      new RegExp(':user:' + input.to[0] + '$'),
+      new RegExp(':user:' + input.to.users[0] + '$'),
     );
     expect(Object.keys(input.data ?? {}).sort()).toEqual([
       'in-app',
@@ -2313,17 +2397,20 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   expect(accepted?.notificationId).toBeTruthy();
   for (const input of sends) {
     expect(warn).toHaveBeenCalledWith(
-      { key: input.idempotencyKey!.split(':user:')[0], userId: input.to[0] },
+      {
+        key: input.idempotencyKey!.split(':user:')[0],
+        userId: input.to.users[0],
+      },
       expect.any(String),
     );
   }
-  const repeated = await service.notify('approvalFlows.todo', delivered);
-  expect(repeated.send).toMatchObject({
+  const repeated = await service.send(delivered);
+  expect(repeated).toMatchObject({
     notificationId: accepted!.notificationId,
     deduplicated: true,
   });
   await expect(
-    service.notify('approvalFlows.todo', {
+    service.send({
       ...delivered,
       data: {
         ...delivered.data,
@@ -2331,10 +2418,10 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
       },
     }),
   ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_CONFLICT' });
-  expect(await inbox(app, delivered.to[0]!, 1)).toHaveLength(1);
-  expect(await inbox(app, missing.to[0]!, 0)).toHaveLength(0);
+  expect(await inbox(app, delivered.to.users[0]!, 1)).toHaveLength(1);
+  expect(await inbox(app, missing.to.users[0]!, 0)).toHaveLength(0);
   // The operator still has the exact safe request. Recheck access before replaying it.
-  const recipient = missing.to[0] === lead.id ? lead : other;
+  const recipient = missing.to.users[0] === lead.id ? lead : other;
   expect(
     (await get(outsider.session, '/approvalFlows/documents/' + started.id))
       .status,
@@ -2347,8 +2434,8 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   const offline = vi
     .spyOn(store, 'deliver')
     .mockRejectedValueOnce(new Error('Inbox unavailable'));
-  const recovery = await service.notify('approvalFlows.todo', missing);
-  const deliveryId = recovery.send!.deliveries[0]!.id;
+  const recovery = await service.send(missing);
+  const deliveryId = recovery.deliveries[0]!.id;
   await vi.waitFor(async () =>
     expect(
       (await service.getByIdempotencyKey(missing.idempotencyKey!))?.summary
@@ -2379,7 +2466,7 @@ test('notice.delivery: preparation failures identify affected recipients without
     .spyOn(templates, 'applicationTemplates')
     .mockRejectedValueOnce(new Error('Sensitive values'));
   const service = app.container.resolve(notificationServiceToken);
-  const send = vi.spyOn(service, 'notify');
+  const send = vi.spyOn(service, 'send');
   const created = await data(
     await staff.session.fetch(
       '/approvalFlows/leave/documents',
@@ -2412,11 +2499,7 @@ test('notice.delivery: preparation failures identify affected recipients without
   });
   const notifier = createApprovalNotifier(
     app,
-    {
-      notificationServiceToken,
-      notificationUserLocalesToken,
-      resolveNotificationTargetUrl,
-    },
+
     () => ['in-app'],
   )!;
   const notice: ApprovalNotice = {
@@ -2440,8 +2523,10 @@ test('notice.delivery: preparation failures identify affected recipients without
   ]);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith(
-    'approvalFlows.todo',
-    expect.objectContaining({ to: [lead.id] }),
+    expect.objectContaining({
+      template: 'approvalFlows.todo',
+      to: expect.objectContaining({ users: [lead.id] }),
+    }),
   );
   expect(warn).not.toHaveBeenCalled();
   const [item] = await inbox(app, lead.id, 1);
@@ -2461,8 +2546,8 @@ test('notice.delivery: preparation failures identify affected recipients without
     },
   ]);
   expect(send).toHaveBeenLastCalledWith(
-    'approvalFlows.terminated',
     expect.objectContaining({
+      template: 'approvalFlows.terminated',
       data: {
         'in-app': expect.objectContaining({
           body: expect.stringContaining(`Canceled for ${lead.id} en-US`),
@@ -2772,7 +2857,7 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
   ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   const created = await data(
     await staff.session.fetch(
@@ -2838,7 +2923,10 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
     'HiddenMarker',
   );
   expect(
-    send.mock.calls.some(([key]) => key === 'approvalFlows.returned'),
+    send.mock.calls.some(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.returned',
+    ),
   ).toBe(true);
   expect(JSON.stringify(send.mock.calls)).not.toContain('HiddenMarker');
   const stored = await db
@@ -2852,18 +2940,19 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
   const channels = ['email', 'web-push'];
   const notifier = createApprovalNotifier(
     app,
-    {
-      notificationServiceToken,
-      notificationUserLocalesToken,
-      resolveNotificationTargetUrl,
-    },
+
     () => channels,
   )!;
   const model = await app.container
     .resolve(approvalDefinitionsServiceToken)
     .model(stamp.versionId);
   send.mockClear();
-  send.mockResolvedValueOnce({ kind: 'approvalFlows.returned', skipped: [] });
+  send.mockResolvedValueOnce({
+    template: 'approvalFlows.returned',
+    skipped: [],
+    deduplicated: false,
+    deliveries: [],
+  });
   await notifier.send([
     {
       type: 'returned',
@@ -2879,9 +2968,9 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
     },
   ]);
   expect(send).toHaveBeenCalledWith(
-    'approvalFlows.returned',
     expect.objectContaining({
-      channelTypes: channels,
+      template: 'approvalFlows.returned',
+      to: expect.objectContaining({ channelTypes: channels }),
       data: expect.objectContaining({
         email: expect.objectContaining({
           title: expect.stringContaining('Leave #' + created.id),
