@@ -1,5 +1,4 @@
 // Keep in sync with docs/approval/spec/approval.schema.json.
-import { MAX_NUMBERING_LENGTH } from '../definition/numbering.js';
 import type { JsonSchema } from './types.js';
 
 export const approvalSchema: JsonSchema = {
@@ -45,9 +44,9 @@ export const approvalSchema: JsonSchema = {
     numbering: {
       type: 'string',
       minLength: 1,
-      maxLength: MAX_NUMBERING_LENGTH,
+      // Its syntax and length are checked with the rest of the template (`parseNumbering`), which says where it is wrong.
       description:
-        'Document number template, e.g. CG-{{YYYYMM}}-{{0000}}: fixed text, exactly one {{0000}} sequence whose zeros give its width, and at most one of {{YYYY}}, {{YYYYMM}} and {{YYYYMMDD}}, which also restarts the sequence each year, month or day. Without it documents have no number.',
+        'Document number template, e.g. CG-{{YYYYMM}}-{{0000}}: fixed text, exactly one {{0000}} sequence whose zeros give its width, and at most one of {{YYYY}}, {{YYYYMM}} and {{YYYYMMDD}}, which also restarts the sequence each year, month or day. At most 64 characters. Without it documents have no number.',
     },
     localizedTitles: {
       type: 'object',

@@ -56,13 +56,14 @@ function numbered(
   return pkg;
 }
 
-const start = (key = 'purchase', id = requestId()) =>
+const start = (key = 'purchase', id = requestId(), refKey?: string) =>
   h.engine.start({
     key,
     actor: { id: USERS.lin },
     requestId: id,
     submit: true,
     values: { title: 'Laptops', total: 1, supplier: 'Acme' },
+    ...(refKey ? { refKey } : {}),
   });
 const numberOf = async (id: string) => (await h.document(id)).documentNo;
 const next = async (key?: string) => numberOf((await start(key)).documentId);
@@ -194,12 +195,18 @@ describe('document numbers', () => {
 
   it('finds a document by its number and by its id in tasks and lists', async () => {
     await h.install(numbered('CG-{{0000}}', { title: '{{title}}' }));
-    const { documentId } = await start();
-    await start();
+    const { documentId } = await start('purchase', undefined, 'order:1');
+    await start('purchase', undefined, 'order:1');
     const listed = async (q: string) => {
       const query = { mine: false, q, page: 1, pageSize: 10 };
       const viewer = { id: USERS.admin, canView: true };
       const documents = await h.views.documents(viewer, query);
+      // The documents of one business record are searched on a path of their own.
+      const related = await h.views.documents(viewer, {
+        ...query,
+        refKey: 'order:1',
+      });
+      expect(related.data).toEqual(documents.data);
       const tasks = await h.views.tasks(
         { id: USERS.mgr },
         { box: 'pending', q, pageSize: 10 },

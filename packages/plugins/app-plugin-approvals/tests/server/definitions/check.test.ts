@@ -821,6 +821,18 @@ describe('check.semantic', () => {
         params: { reason: 'placeholder', position: 4, token: '{{YYMM}}' },
       },
     ]);
+    // The length is part of the same check, so the other problems of the file are still reported.
+    expect(
+      problems({
+        numbering: '{{0000}}' + 'x'.repeat(60),
+        title: '{{missing}}',
+      }).map(({ code, params }) => [code, params?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['NUMBERING_INVALID', 'tooLong'],
+        ['FIELD_UNKNOWN', undefined],
+      ]),
+    );
     const title = 'Purchase {{documentNo}}';
     const localizedTitles = { 'zh-CN': '采购 {{documentNo}}' };
     expect(
