@@ -300,6 +300,8 @@ const frFR: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Ajouter une note privée…',
     more: "Plus d'actions",
     saveNote: 'Enregistrer la note',
+    savingNote: 'Enregistrement…',
+    noteSaved: 'Note enregistrée',
     todo: 'À faire',
     hasAttachments: 'Contient des pièces jointes',
     hasNote: 'Contient une note',

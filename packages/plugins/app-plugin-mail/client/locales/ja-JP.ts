@@ -292,6 +292,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     notePlaceholder: '自分だけに見えるメモを追加…',
     more: 'その他の操作',
     saveNote: 'メモを保存',
+    savingNote: '保存中…',
+    noteSaved: 'メモを保存しました',
     todo: '要対応',
     hasAttachments: '添付ファイルあり',
     hasNote: 'メモあり',

@@ -1865,14 +1865,22 @@ export function MailWorkspaceView({
                               todo: !message.todo,
                             }),
                           ),
-                        saveNote: (message, note) =>
-                          mutateMessage(
-                            mail.updateMessage({
+                        // The note's dialog shows a failure itself.
+                        saveNote: async (message, note) => {
+                          updateVisibleMessage(
+                            await mail.updateMessage({
                               accountId: message.accountId,
                               messageId: message.id,
                               note: note.trim() || null,
                             }),
-                          ),
+                          );
+                          toaster.show({
+                            type: 'success',
+                            title: t('workspace.noteSaved', {
+                              defaultValue: 'Note saved',
+                            }),
+                          });
+                        },
                         toggleLabel: selectedMessageCanUseLabels
                           ? (message, labelId, assigned) =>
                               mutateMessage(

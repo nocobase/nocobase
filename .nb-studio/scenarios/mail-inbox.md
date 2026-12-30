@@ -35,6 +35,18 @@ function: Mailbox and message management
     "permission": true
   },
   {
+    "key": "mail-inbox.note",
+    "title": "A user leaves a message's private note without saving it",
+    "expected": "Cancel, the close button, Escape, clicking outside and browser Back ask before unsaved text is discarded, and Keep editing keeps the dialog and its text.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.note-save",
+    "title": "A user saves a message's private note after a failed attempt",
+    "expected": "The failed save keeps the dialog open with the text and the reason above it; saving again closes the dialog, reports Note saved and shows the note on the message after refresh.",
+    "permission": true
+  },
+  {
     "key": "mail-inbox.move",
     "title": "A user moves a message to another folder",
     "expected": "The message appears under the destination folder on the connected account.",

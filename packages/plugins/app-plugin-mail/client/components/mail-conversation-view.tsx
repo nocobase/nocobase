@@ -38,19 +38,13 @@ import {
 import { Button, type ButtonProps } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { MailNoteDialog } from './mail-note-dialog.js';
 import { MailAccountDot } from './mail-account-dot.js';
 import {
   isOwnMailAddress,
   type MailAccountMark,
 } from '../lib/mail-account-mark.js';
 import { parseInertHtml } from '../lib/mail-html-safety.js';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog.js';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -74,7 +68,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from './ui/tooltip.js';
-import { Textarea } from './ui/textarea.js';
 
 export interface MailConversationViewLabels {
   readonly attachmentCount: (count: number) => string;
@@ -137,7 +130,11 @@ export interface MailConversationViewProps {
     readonly toggleRead: (message: MailMessage) => void;
     readonly toggleStarred: (message: MailMessage) => void;
     readonly toggleTodo?: (message: MailMessage) => void;
-    readonly saveNote?: (message: MailMessage, note: string) => void;
+    /** The note's dialog stays open until a returned promise resolves, and shows why it was rejected. */
+    readonly saveNote?: (
+      message: MailMessage,
+      note: string,
+    ) => void | Promise<void>;
     readonly toggleLabel?: (
       message: MailMessage,
       labelId: string,
@@ -163,7 +160,36 @@ export interface MailConversationViewProps {
 const CJK_TEXT =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
-export function MailConversationView({
+export function MailConversationView(
+  props: MailConversationViewProps,
+): ReactElement {
+  const noteTriggerRef = useRef<HTMLButtonElement>(null);
+  // Kept here with its message, so the text being written outlives a conversation that reloads or closes behind it.
+  const [noteMessage, setNoteMessage] = useState<MailMessage>();
+  return (
+    <>
+      <Conversation
+        {...props}
+        noteMessageId={noteMessage?.id}
+        onEditNote={(message, trigger) => {
+          noteTriggerRef.current = trigger;
+          setNoteMessage(message);
+        }}
+      />
+      {noteMessage ? (
+        <MailNoteDialog
+          finalFocus={noteTriggerRef}
+          labels={props.labels}
+          note={noteMessage.note ?? ''}
+          onClose={() => setNoteMessage(undefined)}
+          onSave={(note) => props.actions?.saveNote?.(noteMessage, note)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Conversation({
   labels,
   loading = false,
   messages,
@@ -177,27 +203,20 @@ export function MailConversationView({
   emptyAction,
   accountMarks,
   ownAddresses,
-}: MailConversationViewProps): ReactElement {
+  noteMessageId,
+  onEditNote,
+}: MailConversationViewProps & {
+  readonly noteMessageId: string | undefined;
+  readonly onEditNote: (
+    message: MailMessage,
+    trigger: HTMLButtonElement | null,
+  ) => void;
+}): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
-  const noteTriggerRef = useRef<HTMLButtonElement>(null);
-  const [noteEditor, setNoteEditor] = useState<{
-    readonly messageId: string;
-    readonly value: string;
-  }>();
-  const noteMessage = messages.find(
-    (message) => message.id === noteEditor?.messageId,
-  );
   const editNoteLabel =
     labels.editNote ?? t('workspace.editNote', { defaultValue: 'Edit note' });
   const addLabelText =
     labels.addLabel ?? t('workspace.addLabel', { defaultValue: 'Add label' });
-  const openNoteEditor = (
-    message: MailMessage,
-    trigger: HTMLButtonElement | null,
-  ): void => {
-    noteTriggerRef.current = trigger;
-    setNoteEditor({ messageId: message.id, value: message.note ?? '' });
-  };
   const conversationKey = JSON.stringify([
     subject,
     messages[0]?.accountId,
@@ -563,10 +582,8 @@ export function MailConversationView({
                         key={`${message.id}:${message.note ?? ''}`}
                         labels={labels}
                         message={message}
-                        noteOpen={noteMessage?.id === message.id}
-                        onEditNote={(trigger) =>
-                          openNoteEditor(message, trigger)
-                        }
+                        noteOpen={noteMessageId === message.id}
+                        onEditNote={(trigger) => onEditNote(message, trigger)}
                       />
                     </div>
                   ) : null}
@@ -678,7 +695,7 @@ export function MailConversationView({
                       className='self-center text-muted-foreground'
                       size='icon-sm'
                       onClick={(event) =>
-                        openNoteEditor(message, event.currentTarget)
+                        onEditNote(message, event.currentTarget)
                       }
                       variant='ghost'
                     >
@@ -762,52 +779,6 @@ export function MailConversationView({
           ) : null}
         </footer>
       ) : null}
-      <Dialog
-        open={Boolean(noteMessage)}
-        onOpenChange={(open) => {
-          if (!open) setNoteEditor(undefined);
-        }}
-      >
-        <DialogContent finalFocus={noteTriggerRef} closeLabel={labels.close}>
-          <DialogHeader>
-            <DialogTitle>{labels.note}</DialogTitle>
-          </DialogHeader>
-          <Textarea
-            aria-label={labels.note}
-            autoFocus
-            className='min-h-28'
-            onChange={(event) => {
-              const value = event.target.value;
-              setNoteEditor((current) =>
-                current ? { ...current, value } : current,
-              );
-            }}
-            placeholder={labels.notePlaceholder}
-            value={noteEditor?.value ?? ''}
-          />
-          <DialogFooter>
-            <Button
-              onClick={() => setNoteEditor(undefined)}
-              type='button'
-              variant='outline'
-            >
-              {t('workspace.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              disabled={noteEditor?.value === (noteMessage?.note ?? '')}
-              onClick={() => {
-                if (noteMessage && noteEditor) {
-                  actions?.saveNote?.(noteMessage, noteEditor.value);
-                  setNoteEditor(undefined);
-                }
-              }}
-              type='button'
-            >
-              {labels.saveNote}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

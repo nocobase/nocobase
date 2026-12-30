@@ -279,6 +279,8 @@ const zhCN: MailResource = {
     notePlaceholder: '添加私有备注…',
     more: '更多操作',
     saveNote: '保存备注',
+    savingNote: '正在保存…',
+    noteSaved: '备注已保存',
     todo: '待办',
     hasAttachments: '有附件',
     hasNote: '有备注',

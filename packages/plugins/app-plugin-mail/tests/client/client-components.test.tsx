@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithApp } from '@nocobase/app-testing/client';
 import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
 import { describe, expect, it, vi } from 'vitest';
@@ -1322,7 +1323,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       note: 'Existing note',
       labelIds: ['label-1'],
     };
-    render(
+    await renderWithApp(
       <MailConversationView
         actions={{
           delete: vi.fn(),

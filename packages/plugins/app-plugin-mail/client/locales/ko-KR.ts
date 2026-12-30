@@ -289,6 +289,8 @@ const koKR: LocaleResource<typeof enUS> = {
     notePlaceholder: '나만 볼 수 있는 메모 추가…',
     more: '기타 작업',
     saveNote: '메모 저장',
+    savingNote: '저장 중…',
+    noteSaved: '메모를 저장했습니다',
     todo: '할 일',
     hasAttachments: '첨부 파일 있음',
     hasNote: '메모 있음',
