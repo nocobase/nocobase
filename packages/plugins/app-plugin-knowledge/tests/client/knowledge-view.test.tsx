@@ -1754,6 +1754,7 @@ describe('a file entry', () => {
         mimeType: 'application/pdf',
       },
     };
+    vi.stubGlobal('fetch', async () => new Response('%PDF-1.7\n'));
     serve([pdf]);
     await show('/?doc=f1');
     const article = await header();
