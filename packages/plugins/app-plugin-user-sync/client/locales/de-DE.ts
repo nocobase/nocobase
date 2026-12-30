@@ -243,6 +243,7 @@ const deDE: UserSyncClientLocale = {
       'Geschriebene Einträge: {{value}}. Sie bleiben erhalten und werden nicht doppelt erstellt. Starten Sie bei Bedarf eine neue Synchronisierung über die Quellenliste.',
     toastFinished: 'Synchronisierung von „{{name}}“ abgeschlossen',
     toastErrors: 'Synchronisierung von „{{name}}“ mit Fehlern abgeschlossen',
+    toastPartial: 'Synchronisierung von „{{name}}“ teilweise erfolgreich',
     viewDetails: 'Details anzeigen',
   },
   review: {

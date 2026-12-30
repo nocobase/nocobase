@@ -225,6 +225,7 @@ const viVN: UserSyncClientLocale = {
       'Số mục đã ghi: {{value}}. Dữ liệu này được giữ lại và không bị tạo trùng. Nếu cần, hãy bắt đầu đồng bộ lại từ danh sách nguồn.',
     toastFinished: 'Đã đồng bộ xong "{{name}}"',
     toastErrors: 'Đã đồng bộ xong "{{name}}", có lỗi',
+    toastPartial: 'Đã đồng bộ một phần "{{name}}"',
     viewDetails: 'Xem chi tiết',
   },
   review: {

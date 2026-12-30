@@ -1116,7 +1116,7 @@ describe('writing departments', () => {
       units: { web: { result: 'error', notes: [cycle] } },
       users: {
         grace: { result: 'error', notes: [cycle] },
-        linus: { notes: [{ code: 'MEMBERSHIP_NOT_WRITTEN' }] },
+        linus: { notes: [cycle, { code: 'MEMBERSHIP_NOT_WRITTEN' }] },
       },
     });
     expect(await directoryRows()).toEqual(before);
@@ -1148,6 +1148,28 @@ describe('writing departments', () => {
     expect(await confirm(late.id, shown.planVersion)).toMatchObject({
       result: 'failed',
       users: { grace: { result: 'error', notes: [cycle] } },
+    });
+
+    // With every account written, only their own items can still name them.
+    holds.AD = { ...holds.AD, names: { grace: 'Grace Hopper' } };
+    expect(await sync(source)).toMatchObject({
+      result: 'partial',
+      counts: { updated: 1, errors: 0 },
+      users: {
+        grace: {
+          result: 'update',
+          accountWritten: true,
+          notes: [
+            {
+              code: 'REPORTING_CYCLE',
+              params: {
+                people: expect.stringMatching(/Ada → Grace|Grace.* → Ada/u),
+              },
+            },
+            { code: 'MEMBERSHIP_NOT_WRITTEN' },
+          ],
+        },
+      },
     });
   });
 

@@ -232,6 +232,7 @@ const idID: UserSyncClientLocale = {
       'Item yang ditulis: {{value}}. Data ini dipertahankan dan tidak dibuat dua kali. Jika perlu, mulai sinkronisasi baru dari daftar sumber.',
     toastFinished: 'Sinkronisasi "{{name}}" selesai',
     toastErrors: 'Sinkronisasi "{{name}}" selesai dengan kesalahan',
+    toastPartial: 'Sinkronisasi "{{name}}" berhasil sebagian',
     viewDetails: 'Lihat detail',
   },
   review: {

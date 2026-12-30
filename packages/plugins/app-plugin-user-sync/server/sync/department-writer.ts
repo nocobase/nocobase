@@ -463,7 +463,10 @@ const DEPARTMENT_NOTES: readonly NoteCode[] = [
   'REPORTING_CYCLE',
 ];
 
-/** What an item says when its account was written and its departments were not, or neither was. */
+/**
+ * What an item says when its account was written and its departments were not, or neither was. Who reports to each other
+ * is said with every account, because there may be no other item that names them.
+ */
 export function withoutDepartments<T extends ItemRow>(
   item: T,
   note: ItemNote,
@@ -477,6 +480,7 @@ export function withoutDepartments<T extends ItemRow>(
     ...item,
     notes: [
       ...item.notes.filter(({ code }) => !DEPARTMENT_NOTES.includes(code)),
+      ...(note.code === 'REPORTING_CYCLE' ? [note] : []),
       { code: 'MEMBERSHIP_NOT_WRITTEN' },
     ],
     changes: changes.length ? changes : null,

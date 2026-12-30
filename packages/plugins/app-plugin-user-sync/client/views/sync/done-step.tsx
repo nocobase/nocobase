@@ -17,6 +17,7 @@ import {
   type RunItemsQuery,
 } from '../../lib/api.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
+import { OutcomeBadge } from '../runs/badges.js';
 import { PartialRead } from '../runs/partial-read.js';
 import { ItemName, ItemNotes } from '../runs/run-items.js';
 import { OUTCOMES, useRunText } from '../runs/run-text.js';
@@ -105,7 +106,7 @@ export function DepartmentsNotWritten({
           })}
         </AlertDescription>
       </Alert>
-      <ItemList title={t('done.departmentsNotWritten')} list={list} />
+      <ItemList title={t('done.departmentsNotWritten')} list={list} outcomes />
     </>
   );
 }
@@ -157,14 +158,20 @@ function Section({
   return <ItemList title={title} description={description} list={list} />;
 }
 
+const outcomeOf = ({ result }: RunItem): ReactElement | null =>
+  result ? <OutcomeBadge outcome={result} /> : null;
+
 function ItemList({
   title,
   description,
   list,
+  outcomes = false,
 }: {
   readonly title: string;
   readonly description?: string;
   readonly list: ReturnType<typeof useItems>;
+  /** Whether the items differ in what happened to them. */
+  readonly outcomes?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
@@ -205,6 +212,16 @@ function ItemList({
               </div>
             ),
           },
+          ...(outcomes
+            ? [
+                {
+                  id: 'outcome',
+                  header: t('item.outcome'),
+                  cell: ({ row }: { row: { original: RunItem } }) =>
+                    outcomeOf(row.original),
+                },
+              ]
+            : []),
           {
             id: 'notes',
             header: t('item.notes'),
@@ -217,7 +234,10 @@ function ItemList({
         ]}
         renderCard={({ original: item }) => (
           <article className='space-y-2 rounded-lg border p-4 text-sm'>
-            <ItemName item={item} />
+            <div className='flex items-start justify-between gap-3'>
+              <ItemName item={item} />
+              {outcomes ? outcomeOf(item) : null}
+            </div>
             <ItemNotes item={item} />
           </article>
         )}

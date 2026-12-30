@@ -110,7 +110,8 @@ export function useDoneText({ run, savedAlways }: SyncProcess): {
     title: counts.errors
       ? t('done.withErrors', values(counts.errors))
       : !idle
-        ? t('done.finished')
+        ? // Without errors, only departments of written accounts can be missing.
+          t(run.result === 'partial' ? 'result.partial' : 'done.finished')
         : counts.reminders
           ? t('done.onlyReminders', values(counts.reminders))
           : t('done.upToDate'),

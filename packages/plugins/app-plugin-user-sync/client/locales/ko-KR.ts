@@ -227,6 +227,7 @@ const koKR: UserSyncClientLocale = {
       '쓴 항목: {{value}}. 이 내용은 유지되며 중복으로 만들어지지 않습니다. 필요하면 소스 목록에서 다시 동기화하세요.',
     toastFinished: '"{{name}}" 동기화 완료',
     toastErrors: '"{{name}}" 동기화 완료, 오류 있음',
+    toastPartial: '"{{name}}" 동기화 부분 성공',
     viewDetails: '자세히 보기',
   },
   review: {

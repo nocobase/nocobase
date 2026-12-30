@@ -428,7 +428,9 @@ export function useSync(): SyncProcess {
               ? 'sync.interruptedTitle'
               : view.counts.errors
                 ? 'sync.toastErrors'
-                : 'sync.toastFinished',
+                : view.result === 'partial'
+                  ? 'sync.toastPartial'
+                  : 'sync.toastFinished',
             { name: sourceName },
           ),
           action: {

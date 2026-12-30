@@ -3,9 +3,9 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createRunWatcher } from '../../client/lib/run-watcher.js';
@@ -175,14 +175,17 @@ async function open(
     meta: { total: data.length, page: 1, pageSize: 20, ...meta },
   });
   const rendered = await renderWithApp(
-    <Routes>
-      <Route path={`${BASE}/sources`} element={<SourcesPage />}>
-        <Route path=':sourceId/sync' element={<SyncPage />} />
-      </Route>
-      <Route path={`${BASE}/records`} element={<RecordsPage />}>
-        <Route path=':runId' element={<RecordPage />} />
-      </Route>
-    </Routes>,
+    <>
+      <Routes>
+        <Route path={`${BASE}/sources`} element={<SourcesPage />}>
+          <Route path=':sourceId/sync' element={<SyncPage />} />
+        </Route>
+        <Route path={`${BASE}/records`} element={<RecordsPage />}>
+          <Route path=':runId' element={<RecordPage />} />
+        </Route>
+      </Routes>
+      <Link to='/elsewhere'>Elsewhere</Link>
+    </>,
     {
       plugins: [userSync()],
       namespace: '@nocobase/app-plugin-user-sync',
@@ -718,7 +721,10 @@ describe('Departments of a sync', () => {
             }
           : undefined,
     });
+    await screen.findByRole('heading', { name: 'Partly succeeded' });
+    expect(screen.queryByText(/^Sync finished/u)).toBeNull();
     await screen.findByText(/^Accounts written without their departments: 1/u);
+    expect(await row('Deedee')).toHaveTextContent('Created');
     expect(
       screen.getByText(/^Reporting lines form a cycle.*A → B → A$/u),
     ).toBeInTheDocument();
@@ -796,6 +802,35 @@ describe('Following a sync that was left', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(reported).toEqual(['r1']);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    [{ result: 'success' }, 'Finished syncing "Staff"'],
+    [{ result: 'partial' }, 'Partly synced "Staff"'],
+    [
+      { result: 'partial', counts: counts({ created: 1, errors: 1 }) },
+      'Finished syncing "Staff" with errors',
+    ],
+  ] as const)('says how it ended: %o', async (more, message) => {
+    let view = run({ status: 'writing' });
+    const { toasts } = await open(`${SYNC}?run=r1`, { run: () => view });
+    await screen.findByText('Writing the changes from "Staff"');
+    // React needs the other timers to leave the page.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/^Writing the changes/u)).toBeNull(),
+    );
+    view = finished({ counts: counts({ created: 1 }), ...more });
+    await vi.advanceTimersByTimeAsync(6_000);
+    await vi.waitFor(() =>
+      expect(toasts()).toMatchObject([
+        {
+          type: more.result === 'success' ? 'success' : 'warning',
+          title: message,
+        },
+      ]),
+    );
   });
 });
 

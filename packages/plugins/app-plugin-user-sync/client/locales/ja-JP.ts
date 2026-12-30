@@ -225,6 +225,7 @@ const jaJP: UserSyncClientLocale = {
       '書き込み済みの項目：{{value}}。これらは保持され、重複して作成されません。必要に応じて、同期元の一覧からもう一度同期してください。',
     toastFinished: '「{{name}}」の同期が完了しました',
     toastErrors: '「{{name}}」の同期が完了しました（エラーあり）',
+    toastPartial: '「{{name}}」の同期が一部成功しました',
     viewDetails: '詳細を見る',
   },
   review: {

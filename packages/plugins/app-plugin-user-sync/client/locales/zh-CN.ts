@@ -209,6 +209,7 @@ const zhCN: UserSyncClientLocale = {
       '已写入 {{value}} 项，这些内容会保留，也不会重复创建。需要时请从来源列表再次开始同步。',
     toastFinished: '“{{name}}”同步完成',
     toastErrors: '“{{name}}”同步完成，有异常',
+    toastPartial: '“{{name}}”同步部分成功',
     viewDetails: '查看详情',
   },
   review: {

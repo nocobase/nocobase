@@ -225,6 +225,7 @@ const enUS = {
       'Items written: {{value}}. They are kept and are not created twice. Start a new sync from the source list if needed.',
     toastFinished: 'Finished syncing "{{name}}"',
     toastErrors: 'Finished syncing "{{name}}" with errors',
+    toastPartial: 'Partly synced "{{name}}"',
     viewDetails: 'View details',
   },
   review: {

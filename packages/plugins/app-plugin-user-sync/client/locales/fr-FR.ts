@@ -237,6 +237,7 @@ const frFR: UserSyncClientLocale = {
       'Éléments écrits : {{value}}. Ils sont conservés et ne seront pas créés deux fois. Relancez une synchronisation depuis la liste des sources si nécessaire.',
     toastFinished: 'Synchronisation de « {{name}} » terminée',
     toastErrors: 'Synchronisation de « {{name}} » terminée avec des erreurs',
+    toastPartial: 'Synchronisation de « {{name}} » partiellement réussie',
     viewDetails: 'Voir les détails',
   },
   review: {

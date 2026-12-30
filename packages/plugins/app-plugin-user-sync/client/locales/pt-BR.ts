@@ -234,6 +234,7 @@ const ptBR: UserSyncClientLocale = {
       'Itens gravados: {{value}}. Eles são mantidos e não são criados duas vezes. Se necessário, inicie outra sincronização na lista de origens.',
     toastFinished: 'Sincronização de "{{name}}" concluída',
     toastErrors: 'Sincronização de "{{name}}" concluída com erros',
+    toastPartial: 'Sincronização de "{{name}}" parcialmente concluída',
     viewDetails: 'Ver detalhes',
   },
   review: {

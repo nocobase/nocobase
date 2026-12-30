@@ -92,6 +92,11 @@ function: Syncing users
     "permission": true
   },
   {
+    "key": "user-sync-run.departments-not-written",
+    "title": "The departments cannot be written after the accounts were, for example because two people would report to each other",
+    "expected": "The accounts are kept and no department or membership changes. The page and the message after leaving it say that the sync partly succeeded, not that it finished. Every user whose departments are missing is listed with what happened to the account and the reason, and people who would report to each other are named. The next sync writes the departments."
+  },
+  {
     "key": "user-sync-run.leave-while-writing",
     "title": "An administrator leaves the page while users are written, or the server stops",
     "expected": "Writing goes on after leaving, and a message says when it is finished. After the server stopped, the sync is closed as failed; written users are kept and the next sync does not create them twice."

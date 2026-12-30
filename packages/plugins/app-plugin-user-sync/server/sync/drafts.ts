@@ -295,9 +295,7 @@ export async function withCycleChecked(
       return {
         ...item,
         changes,
-        notes: notes.map((other) =>
-          other.code === 'MEMBERSHIP_NOT_WRITTEN' ? note : other,
-        ),
+        notes: notes.filter(({ code }) => code !== 'MEMBERSHIP_NOT_WRITTEN'),
       };
     }),
   };

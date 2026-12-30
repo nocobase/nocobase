@@ -237,6 +237,7 @@ const esES: UserSyncClientLocale = {
       'Elementos escritos: {{value}}. Se conservan y no se crean dos veces. Si hace falta, inicia otra sincronización desde la lista de orígenes.',
     toastFinished: 'Sincronización de «{{name}}» finalizada',
     toastErrors: 'Sincronización de «{{name}}» finalizada con errores',
+    toastPartial: 'Sincronización de «{{name}}» parcialmente correcta',
     viewDetails: 'Ver detalles',
   },
   review: {
