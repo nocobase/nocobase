@@ -1947,7 +1947,7 @@ describe('the role permission editor', () => {
     },
   );
 
-  it('offers each View a page misses, naming its object', async () => {
+  it('offers each View that would fill an empty page, naming its object, until one is on', async () => {
     const user = userEvent.setup();
     render(
       <Editor
@@ -1963,15 +1963,25 @@ describe('the role permission editor', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Opens empty')).toBeVisible();
+    // In the order the page declares its objects.
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Turn on/ })
+        .map((button) => button.textContent),
+    ).toEqual(['Turn on “Orders: View”', 'Turn on “Users: View users”']);
+    await user.click(screen.getByRole('button', { name: 'Warnings' }));
+    expect(screen.getByText('Service desk')).toBeVisible();
     await user.click(
       screen.getByRole('button', { name: 'Turn on “Orders: View”' }),
     );
-    expect(screen.getByText('Opens empty')).toBeVisible();
-    await user.click(
-      screen.getByRole('button', { name: 'Turn on “View users”' }),
-    );
+    // Orders fill the page: it leaves the Warnings filter, and Users is no longer offered.
+    expect(screen.queryByText('Service desk')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByText('Service desk')).toBeVisible();
     expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Turn on/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('strips record data scopes when showScopes is false and supports hiding the pages chip in KeyHiddenPermissions', async () => {
