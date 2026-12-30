@@ -101,7 +101,8 @@ export function DepartmentTable<T extends TreeItem>({
   return (
     <div className='space-y-3'>
       <div className='overflow-hidden rounded-lg border'>
-        <Table className='max-md:block'>
+        {/* Rows of a plain table have no level and cannot be expanded. */}
+        <Table role='treegrid' className='max-md:block'>
           <TableHeader className='max-md:sr-only'>
             <TableRow>
               {columns.map((column, index) => (
@@ -123,6 +124,8 @@ export function DepartmentTable<T extends TreeItem>({
               return (
                 <TableRow
                   key={item.id}
+                  aria-level={depth + 1}
+                  aria-expanded={children.length ? open : undefined}
                   className='not-hover:has-aria-expanded:bg-transparent max-md:block max-md:py-1'
                 >
                   <TableCell

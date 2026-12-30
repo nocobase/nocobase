@@ -3,7 +3,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -540,6 +540,17 @@ const row = (name: string) =>
     return found;
   });
 
+/** The departments as assistive technology gets them: the name, the level and whether it is expanded. */
+const treeRows = () =>
+  within(screen.getByRole('treegrid'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((found) => [
+      found.querySelector('td')?.textContent,
+      found.getAttribute('aria-level'),
+      found.getAttribute('aria-expanded'),
+    ]);
+
 describe('Departments of a sync', () => {
   const both = (more: Partial<RunView> = {}) =>
     run({
@@ -561,6 +572,20 @@ describe('Departments of a sync', () => {
     });
     await screen.findByRole('heading', { name: 'Review departments' });
     expect(screen.getByText('Synced by "AD"')).toBeInTheDocument();
+    const all = [
+      ['IT', '1', null],
+      ['Sales', '1', 'true'],
+      ['Field', '2', 'true'],
+      ['East', '3', null],
+    ];
+    expect(treeRows()).toEqual(all);
+    await click('Collapse Field');
+    expect(treeRows()).toEqual([all[0], all[1], ['Field', '2', 'false']]);
+    await click('Collapse Sales');
+    expect(treeRows()).toEqual([all[0], ['Sales', '1', 'false']]);
+    await click('Expand Sales');
+    await click('Expand Field');
+    expect(treeRows()).toEqual(all);
     // Whatever is below an ignored department follows it.
     expect(await row('East')).toHaveTextContent('Not synced this time');
     await click('Rename in bulk');
@@ -693,6 +718,13 @@ describe('Departments of a sync', () => {
     expect(findRow('Legal')).toBeUndefined();
     await click('Show unchanged departments (1)');
     expect(await row('Legal')).toBeDefined();
+    expect(treeRows()).toEqual([
+      ['Legal', '1', null],
+      ['R&D', '1', 'true'],
+      ['Web', '2', null],
+      ['Sales', '1', null],
+      ['Sales (old)', '1', null],
+    ]);
   });
 
   it('says whose departments were not written', async () => {
@@ -866,10 +898,25 @@ describe('History', () => {
     ).toMatchObject({ result: 'partial,failed' });
   });
 
-  it('opens one with its users, where they can be searched', async () => {
+  it('opens one with its departments and its users, where they can be searched', async () => {
     const { calls } = await open(`${BASE}/records/r1`, {
-      run: () => finished({ counts: counts({ created: 1 }) }),
+      run: () =>
+        finished({ syncDepartments: true, counts: counts({ created: 1 }) }),
+      tree: [
+        item({
+          kind: 'department',
+          externalId: 'a',
+          name: 'Web',
+          path: ['R&D'],
+          notes: [],
+        }),
+      ],
     });
+    await row('Web');
+    expect(treeRows()).toEqual([
+      ['R&D', '1', 'true'],
+      ['Web', '2', null],
+    ]);
     await screen.findByText('The source has no email. A placeholder is used.');
     await userEvent.type(screen.getByRole('searchbox'), 'dee');
     await waitFor(() =>
