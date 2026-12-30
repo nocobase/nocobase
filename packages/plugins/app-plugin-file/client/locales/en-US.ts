@@ -118,6 +118,7 @@ export default {
     configuration: 'Basic configuration',
     rowActions: 'Actions for {{disk}}',
     viewDetails: 'View configuration and diagnostics',
+    unavailableActions: 'Unavailable actions',
     howToChange: 'How to change',
     howToChangeIntro:
       'Set `drive.disks.{{disk}}` in `config.yml`, then redeploy the application.',
@@ -255,6 +256,7 @@ export default {
       unknown: 'The files on this disk could not be counted.',
       notPrivate: 'Only a private disk can be the default.',
       notConfigured: 'Complete its settings first.',
+      checkFailed: 'The last check failed. Check the disk again first.',
     },
     failures: {
       network:

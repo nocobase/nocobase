@@ -119,7 +119,7 @@ function: File upload and storage
   {
     "key": "files.storage-default",
     "title": "An administrator chooses another default disk",
-    "expected": "The chosen private disk carries the Default badge and new uploads that follow the default are stored on it, while files uploaded before still open. A public disk cannot be chosen, and its menu says why."
+    "expected": "The chosen private disk carries the Default badge and new uploads that follow the default are stored on it, while files uploaded before still open. A public disk, or one whose last check failed, cannot be chosen: the entry in its menu is disabled and says why on hover or keyboard focus, and so do the disk's details."
   },
   {
     "key": "files.storage-restore",
@@ -129,7 +129,7 @@ function: File upload and storage
   {
     "key": "files.storage-delete",
     "title": "An administrator deletes a disk nothing uses",
-    "expected": "The disk disappears from the list. A disk that is built in, comes from the deployment, is the default, is named by a setting or still holds files cannot be deleted, and its menu says why."
+    "expected": "The disk disappears from the list. A disk that is built in or comes from the deployment offers no Delete. For the default disk, one named by a setting or one that still holds files, Delete is disabled and says why on hover or keyboard focus, and so do the disk's details."
   },
   {
     "key": "files.storage-conflict",

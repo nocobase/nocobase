@@ -121,6 +121,7 @@ const koKR: LocaleResource<typeof enUS> = {
     configuration: '기본 설정',
     rowActions: '“{{disk}}” 작업',
     viewDetails: '설정 및 진단 보기',
+    unavailableActions: '현재 사용할 수 없는 작업',
     howToChange: '변경 방법',
     howToChangeIntro:
       '`config.yml`에서 `drive.disks.{{disk}}`을(를) 설정한 후 애플리케이션을 다시 배포하세요.',
@@ -255,6 +256,7 @@ const koKR: LocaleResource<typeof enUS> = {
       unknown: '이 디스크의 파일 수를 확인하지 못했습니다.',
       notPrivate: '비공개 디스크만 기본값으로 설정할 수 있습니다.',
       notConfigured: '먼저 설정을 완료하세요.',
+      checkFailed: '마지막 점검에 실패했습니다. 먼저 디스크를 다시 점검하세요.',
     },
     failures: {
       network: '서버에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.',

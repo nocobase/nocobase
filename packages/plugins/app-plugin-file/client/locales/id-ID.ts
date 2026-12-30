@@ -123,6 +123,7 @@ const idID: LocaleResource<typeof enUS> = {
     configuration: 'Konfigurasi dasar',
     rowActions: 'Tindakan untuk {{disk}}',
     viewDetails: 'Lihat konfigurasi dan diagnostik',
+    unavailableActions: 'Tindakan yang tidak tersedia',
     howToChange: 'Cara mengubah',
     howToChangeIntro:
       'Atur `drive.disks.{{disk}}` di `config.yml`, lalu deploy ulang aplikasi.',
@@ -260,6 +261,8 @@ const idID: LocaleResource<typeof enUS> = {
       unknown: 'File di disk ini tidak dapat dihitung.',
       notPrivate: 'Hanya disk privat yang dapat menjadi default.',
       notConfigured: 'Lengkapi dahulu pengaturannya.',
+      checkFailed:
+        'Pemeriksaan terakhir gagal. Periksa kembali disk terlebih dahulu.',
     },
     failures: {
       network:

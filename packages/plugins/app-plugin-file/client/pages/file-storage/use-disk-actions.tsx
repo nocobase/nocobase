@@ -16,12 +16,17 @@ type OpenDialog =
   | { readonly kind: 'add' }
   | { readonly kind: 'edit' | ConfirmedDiskAction; readonly disk: string };
 
+/** An entry of a disk's menu; `name` is its label as text. */
+export interface DiskAction extends RowAction {
+  readonly name: string;
+}
+
 /** What can be done with the disks, and the dialogs that do it. */
 export interface FileStorageDiskActions {
   readonly add: () => void;
   readonly edit: (disk: StorageDisk) => void;
   /** The entries of a disk's menu; none for someone who may not configure disks. */
-  readonly menu: (disk: StorageDisk) => readonly RowAction[];
+  readonly menu: (disk: StorageDisk) => readonly DiskAction[];
   /** Render once. */
   readonly dialogs: ReactElement | null;
 }
@@ -110,70 +115,77 @@ export function useDiskActions({
   };
 }
 
+/** Disks that can never be changed or deleted here, so the action is left out instead of always being disabled. */
+const NEVER_EDITABLE: ReadonlySet<string | null> = new Set(['builtin', 'code']);
+const NEVER_DELETABLE: ReadonlySet<string | null> = new Set([
+  'builtin',
+  'code',
+  'deployment',
+]);
+
 function diskMenu(
   disk: StorageDisk,
   view: FileStorageView,
   open: (dialog: OpenDialog) => void,
   t: Translate,
   locale: string,
-): RowAction[] {
+): DiskAction[] {
   const { management } = disk;
-  const reason = (code: string | null) =>
-    code === null
-      ? undefined
-      : refusalText(code, management.references, t, locale);
   const action = (
     kind: Exclude<OpenDialog['kind'], 'add'>,
     icon: ReactNode,
-    refusal: string | undefined,
-  ): RowAction => ({
-    key: kind,
-    label: (
-      <>
-        {icon}
-        <span className='grid'>
-          {t(`storage.actions.${kind}`)}
-          {refusal ? (
-            <span className='max-w-56 text-xs whitespace-normal'>
-              {refusal}
-            </span>
-          ) : null}
-        </span>
-      </>
-    ),
-    disabled: refusal !== undefined,
-    destructive: kind === 'delete',
-    onClick: () => open({ kind, disk: disk.name }),
-  });
-  const defaultRefusal = !view.configuration.defaultWritable
-    ? (view.configuration.readonlyReason ?? 'notWritable')
-    : disk.visibility !== 'private'
-      ? 'notPrivate'
-      : disk.complete
-        ? null
-        : 'notConfigured';
-  return [
-    action(
-      'edit',
-      <Pencil aria-hidden='true' />,
-      reason(management.readonlyReason),
-    ),
-    ...(disk.isDefault
-      ? []
-      : [
-          action(
-            'default',
-            <Star aria-hidden='true' />,
-            reason(defaultRefusal),
-          ),
-        ]),
-    ...(management.restorable
-      ? [action('restore', <RotateCcw aria-hidden='true' />, undefined)]
-      : []),
-    action(
-      'delete',
-      <Trash2 aria-hidden='true' />,
-      reason(management.deleteRefusal),
-    ),
-  ];
+    refusal: string | null,
+  ): DiskAction => {
+    const name = t(`storage.actions.${kind}`);
+    return {
+      key: kind,
+      name,
+      label: (
+        <>
+          {icon}
+          {name}
+        </>
+      ),
+      disabled: refusal !== null,
+      disabledReason:
+        refusal === null
+          ? undefined
+          : refusalText(refusal, management.references, t, locale),
+      destructive: kind === 'delete',
+      onClick: () => open({ kind, disk: disk.name }),
+    };
+  };
+  const actions: DiskAction[] = [];
+  if (!NEVER_EDITABLE.has(management.readonlyReason))
+    actions.push(
+      action('edit', <Pencil aria-hidden='true' />, management.readonlyReason),
+    );
+  if (!disk.isDefault)
+    actions.push(
+      action(
+        'default',
+        <Star aria-hidden='true' />,
+        defaultRefusal(disk, view),
+      ),
+    );
+  if (management.restorable)
+    actions.push(action('restore', <RotateCcw aria-hidden='true' />, null));
+  if (!NEVER_DELETABLE.has(management.deleteRefusal))
+    actions.push(
+      action('delete', <Trash2 aria-hidden='true' />, management.deleteRefusal),
+    );
+  return actions;
+}
+
+function defaultRefusal(
+  disk: StorageDisk,
+  view: FileStorageView,
+): string | null {
+  const { defaultWritable, readonlyReason } = view.configuration;
+  if (!defaultWritable) return readonlyReason ?? 'notWritable';
+  if (disk.visibility !== 'private') return 'notPrivate';
+  if (!disk.complete) return 'notConfigured';
+  // Only for someone who can check it again; for anyone else the server checks it when it is chosen.
+  if (view.canCheck && disk.lastCheck?.ok === false) return 'checkFailed';
+  return null;
 }

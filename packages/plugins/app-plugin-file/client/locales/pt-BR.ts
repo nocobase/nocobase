@@ -126,6 +126,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     configuration: 'Configuração básica',
     rowActions: 'Ações de {{disk}}',
     viewDetails: 'Ver configuração e diagnóstico',
+    unavailableActions: 'Ações indisponíveis',
     howToChange: 'Como alterar',
     howToChangeIntro:
       'Defina `drive.disks.{{disk}}` em `config.yml` e implante a aplicação novamente.',
@@ -261,6 +262,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       unknown: 'Não foi possível contar os arquivos deste disco.',
       notPrivate: 'Somente um disco privado pode ser o padrão.',
       notConfigured: 'Complete primeiro as configurações.',
+      checkFailed:
+        'A última verificação falhou. Verifique o disco novamente primeiro.',
     },
     failures: {
       network:

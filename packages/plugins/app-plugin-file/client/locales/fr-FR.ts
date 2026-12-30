@@ -129,6 +129,7 @@ const frFR: LocaleResource<typeof enUS> = {
     configuration: 'Configuration de base',
     rowActions: 'Actions pour {{disk}}',
     viewDetails: 'Voir la configuration et le diagnostic',
+    unavailableActions: 'Actions indisponibles',
     howToChange: 'Comment modifier',
     howToChangeIntro:
       'Définissez `drive.disks.{{disk}}` dans `config.yml`, puis redéployez l’application.',
@@ -274,6 +275,8 @@ const frFR: LocaleResource<typeof enUS> = {
       unknown: 'Les fichiers de ce disque n’ont pas pu être comptés.',
       notPrivate: 'Seul un disque privé peut être le disque par défaut.',
       notConfigured: 'Complétez d’abord ses paramètres.',
+      checkFailed:
+        'La dernière vérification a échoué. Vérifiez d’abord à nouveau le disque.',
     },
     failures: {
       network:

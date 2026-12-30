@@ -73,6 +73,7 @@ import {
   formatBytes,
   formatCount,
   formatDuration,
+  formatList,
   formatMegabytes,
   configSnippet,
   useFileStorage,
@@ -84,6 +85,7 @@ import {
 import { CheckSteps } from './check-steps.js';
 import {
   useDiskActions,
+  type DiskAction,
   type FileStorageDiskActions,
 } from './use-disk-actions.js';
 import { DriverIcon } from './driver-icon.js';
@@ -885,8 +887,11 @@ function DiskDetail({
     t,
     locale,
   });
+  // The same entries as in the list, except that an available Edit is the button beside the menu.
   const menu = onReload
-    ? diskActions.menu(disk).filter((action) => action.key !== 'edit')
+    ? diskActions
+        .menu(disk)
+        .filter((action) => action.key !== 'edit' || action.disabled)
     : [];
   const diskCheck = useDiskCheck(disk, check, t);
   return (
@@ -952,7 +957,13 @@ function DiskDetail({
         />
       </div>
       <RefreshError error={reloadError} t={t} />
-      <DiskConfiguration disk={disk} view={view} t={t} locale={locale} />
+      <DiskConfiguration
+        disk={disk}
+        view={view}
+        unavailable={menu.filter((action) => action.disabledReason)}
+        t={t}
+        locale={locale}
+      />
       <CheckPanel disk={disk} state={diskCheck} t={t} locale={locale} />
       <section className='space-y-3' aria-label={t('storage.usedBy')}>
         <div className='flex flex-wrap items-baseline gap-x-2'>
@@ -989,11 +1000,13 @@ function DiskDetail({
 function DiskConfiguration({
   disk,
   view,
+  unavailable,
   t,
   locale,
 }: {
   readonly disk: StorageDisk;
   readonly view: FileStorageView;
+  readonly unavailable: readonly DiskAction[];
   readonly t: Translate;
   readonly locale: string;
 }): ReactElement {
@@ -1057,6 +1070,7 @@ function DiskConfiguration({
           ))}
         </dl>
       </CardContent>
+      <UnavailableActions actions={unavailable} t={t} locale={locale} />
       <CollapsibleContent>
         <CardContent className='space-y-3 border-t pt-(--card-spacing)'>
           <p className='text-muted-foreground'>
@@ -1080,6 +1094,43 @@ function DiskConfiguration({
         </CardContent>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+/** Why entries of the menu are disabled, readable where nothing can hover over them, such as on a phone. */
+function UnavailableActions({
+  actions,
+  t,
+  locale,
+}: {
+  readonly actions: readonly DiskAction[];
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement | null {
+  if (actions.length === 0) return null;
+  // A read-only configuration disables several actions for one reason, which is said once.
+  const names = new Map<string, string[]>();
+  for (const { name, disabledReason = '' } of actions)
+    names.set(disabledReason, [...(names.get(disabledReason) ?? []), name]);
+  return (
+    <CardContent className='border-t pt-(--card-spacing)'>
+      <section
+        className='space-y-2'
+        aria-label={t('storage.unavailableActions')}
+      >
+        <h3 className='text-xs text-muted-foreground'>
+          {t('storage.unavailableActions')}
+        </h3>
+        <dl className='space-y-2'>
+          {[...names].map(([reason, labels]) => (
+            <div key={reason}>
+              <dt className='font-medium'>{formatList(labels, locale)}</dt>
+              <dd className='wrap-anywhere text-muted-foreground'>{reason}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </CardContent>
   );
 }
 

@@ -118,6 +118,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     configuration: '基本設定',
     rowActions: '{{disk}} 的操作',
     viewDetails: '檢視設定與診斷',
+    unavailableActions: '暫時無法使用的操作',
     howToChange: '如何修改設定',
     howToChangeIntro:
       '在 `config.yml` 中設定 `drive.disks.{{disk}}`，然後重新部署應用程式。',
@@ -242,6 +243,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       unknown: '無法統計此磁碟上的檔案。',
       notPrivate: '只有私有磁碟可以設為預設。',
       notConfigured: '請先補齊設定。',
+      checkFailed: '上次檢查未通過，請先重新檢查該磁碟。',
     },
     failures: {
       network: '無法連線到伺服器。請檢查網路後再試一次。',

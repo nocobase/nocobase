@@ -790,6 +790,47 @@ function configurable(
   };
 }
 
+/** The same view with other properties of the disk itself. */
+function atticAs(
+  overrides: Partial<StorageDisk>,
+  management: Partial<StorageDisk['management']> = {},
+): FileStorageView {
+  const view = configurable(management);
+  return {
+    ...view,
+    disks: view.disks.map((item) =>
+      item.name === 'attic' ? { ...item, ...overrides } : item,
+    ),
+  };
+}
+
+/** The entries of a disk's menu that change it, each with why it is disabled, or null. Closes the menu again. */
+async function menuOf(disk: string): Promise<Record<string, string | null>> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: `Actions for ${disk}` }));
+  const entries: Record<string, string | null> = {};
+  for (const item of await screen.findAllByRole('menuitem')) {
+    const name = item.textContent;
+    if (
+      name === 'Check storage' ||
+      name === 'View configuration and diagnostics'
+    )
+      continue;
+    if (item.getAttribute('aria-disabled') !== 'true') {
+      entries[name] = null;
+      continue;
+    }
+    await user.hover(item);
+    await waitFor(() => expect(item).toHaveAccessibleDescription());
+    entries[name] = document.getElementById(
+      item.getAttribute('aria-describedby')!,
+    )!.textContent;
+  }
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  return entries;
+}
+
 /** Serves the page and the requests that change disks; `answer` replies to those, and each is recorded. */
 function settingsServer(
   view: () => FileStorageView,
@@ -1263,21 +1304,180 @@ describe('disk settings', () => {
     );
   });
 
-  it('disables what a disk does not allow, with the reason', async () => {
+  it('says why an entry is disabled on hover and on keyboard focus, and never runs it', async () => {
+    const user = userEvent.setup();
     const api = settingsServer(() =>
       configurable({ deletable: false, deleteRefusal: 'hasFiles' }),
     );
     await renderPage('/', api.fetch);
     await screen.findByRole('link', { name: 'attic' });
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for attic' }));
-    const remove = await screen.findByRole('menuitem', { name: /^Delete/ });
+    const reason = 'Files are still stored on this disk.';
+    await user.click(screen.getByRole('button', { name: 'Actions for attic' }));
+    const remove = await screen.findByRole('menuitem', { name: 'Delete' });
     expect(remove).toHaveAttribute('aria-disabled', 'true');
-    expect(remove).toHaveTextContent('Files are still stored on this disk.');
-    // Nothing overrides the deployment here, so there is nothing to restore.
-    expect(
-      screen.queryByRole('menuitem', { name: /deployment settings/ }),
-    ).toBeNull();
+    // One line: the reason is in the tooltip, not in the entry.
+    expect(remove).toHaveTextContent(/^Delete$/);
+    expect(screen.queryByText(reason)).toBeNull();
+    await user.hover(remove);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    await user.click(remove);
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
+    await user.hover(screen.getByRole('menuitem', { name: 'Edit' }));
+    await waitFor(() => expect(screen.queryByText(reason)).toBeNull());
+
+    await user.keyboard('{End}');
+    expect(remove).toHaveFocus();
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(remove).toHaveAccessibleDescription(reason);
+    await user.keyboard('{Enter} ');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(api.requests).toEqual([]);
   });
+
+  it.each<{
+    title: string;
+    view: () => FileStorageView;
+    menu: Record<string, string | null>;
+  }>([
+    {
+      title: 'a disk nothing keeps from changing',
+      view: configurable,
+      menu: { Edit: null, 'Set as default': null, Delete: null },
+    },
+    {
+      title: 'a built-in disk',
+      view: () =>
+        configurable({
+          editable: false,
+          readonlyReason: 'builtin',
+          deletable: false,
+          deleteRefusal: 'builtin',
+        }),
+      menu: { 'Set as default': null },
+    },
+    {
+      title: 'a disk of the application code',
+      view: () =>
+        configurable({
+          editable: false,
+          readonlyReason: 'code',
+          deletable: false,
+          deleteRefusal: 'code',
+        }),
+      menu: { 'Set as default': null },
+    },
+    {
+      title: 'a disk of config.yml changed on the page',
+      view: () =>
+        configurable({
+          restorable: true,
+          deletable: false,
+          deleteRefusal: 'deployment',
+        }),
+      menu: {
+        Edit: null,
+        'Set as default': null,
+        'Restore deployment settings': null,
+      },
+    },
+    {
+      title: 'the default disk',
+      view: () =>
+        atticAs(
+          { isDefault: true },
+          { deletable: false, deleteRefusal: 'default' },
+        ),
+      menu: {
+        Edit: null,
+        Delete: 'This is the default disk. Choose another default first.',
+      },
+    },
+    {
+      title: 'a disk a setting names',
+      view: () =>
+        configurable({
+          deletable: false,
+          deleteRefusal: 'referenced',
+          references: ['knowledge.disk'],
+        }),
+      menu: {
+        Edit: null,
+        'Set as default': null,
+        Delete: 'Used by the settings knowledge.disk. Change them first.',
+      },
+    },
+    {
+      title: 'a public disk',
+      view: () => atticAs({ visibility: 'public' }),
+      menu: {
+        Edit: null,
+        'Set as default': 'Only a private disk can be the default.',
+        Delete: null,
+      },
+    },
+    {
+      title: 'a disk whose last check failed',
+      view: () => atticAs({ lastCheck: checkResult('attic', false) }),
+      menu: {
+        Edit: null,
+        'Set as default': 'The last check failed. Check the disk again first.',
+        Delete: null,
+      },
+    },
+    {
+      title: 'a disk whose last check failed, for someone who cannot repeat it',
+      view: () => ({
+        ...atticAs({ lastCheck: checkResult('attic', false) }),
+        canCheck: false,
+      }),
+      menu: { Edit: null, 'Set as default': null, Delete: null },
+    },
+    {
+      title: 'a read-only configuration',
+      view: () =>
+        configurable(
+          {
+            editable: false,
+            readonlyReason: 'storeDisabled',
+            deletable: false,
+            deleteRefusal: 'readonly',
+          },
+          { defaultWritable: false, readonlyReason: 'storeDisabled' },
+        ),
+      menu: {
+        Edit: 'Saving settings at runtime is turned off.',
+        'Set as default': 'Saving settings at runtime is turned off.',
+        Delete: 'This disk cannot be changed here.',
+      },
+    },
+  ])(
+    'offers the same actions in the list and in the details of $title',
+    async ({ view, menu }) => {
+      const api = settingsServer(view);
+      await renderPage('/', api.fetch);
+      const link = await screen.findByRole('link', { name: 'attic' });
+      expect(await menuOf('attic')).toEqual(menu);
+      fireEvent.click(link);
+      await screen.findByRole('heading', { name: 'Basic configuration' });
+      // An available Edit is the button beside the menu.
+      const edit = menu['Edit'] === null;
+      expect(screen.queryAllByRole('button', { name: 'Edit' })).toHaveLength(
+        edit ? 1 : 0,
+      );
+      expect({
+        ...(edit && { Edit: null }),
+        ...(await menuOf('attic')),
+      }).toEqual(menu);
+      // The details spell the reasons out, for a phone, which cannot hover.
+      const reasons = new Set(Object.values(menu).filter(Boolean));
+      const section = screen.queryByRole('region', {
+        name: 'Unavailable actions',
+      });
+      expect(section !== null).toBe(reasons.size > 0);
+      for (const reason of reasons)
+        expect(within(section!).getAllByText(reason!)).toHaveLength(1);
+    },
+  );
 
   it('explains a read-only configuration instead of offering to add a disk', async () => {
     const api = settingsServer(() =>

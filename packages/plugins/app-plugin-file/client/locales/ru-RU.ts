@@ -129,6 +129,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     configuration: 'Основные настройки',
     rowActions: 'Действия с диском «{{disk}}»',
     viewDetails: 'Посмотреть настройки и диагностику',
+    unavailableActions: 'Недоступные действия',
     howToChange: 'Как изменить',
     howToChangeIntro:
       'Задайте `drive.disks.{{disk}}` в `config.yml` и заново разверните приложение.',
@@ -270,6 +271,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       unknown: 'Не удалось подсчитать файлы на этом диске.',
       notPrivate: 'Диском по умолчанию может быть только закрытый диск.',
       notConfigured: 'Сначала заполните его настройки.',
+      checkFailed:
+        'Последняя проверка не пройдена. Сначала проверьте диск ещё раз.',
     },
     failures: {
       network:

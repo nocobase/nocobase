@@ -126,6 +126,7 @@ const deDE: LocaleResource<typeof enUS> = {
     configuration: 'Grundkonfiguration',
     rowActions: 'Aktionen für {{disk}}',
     viewDetails: 'Konfiguration und Diagnose anzeigen',
+    unavailableActions: 'Nicht verfügbare Aktionen',
     howToChange: 'So ändern Sie es',
     howToChangeIntro:
       'Legen Sie `drive.disks.{{disk}}` in `config.yml` fest und deployen Sie die Anwendung erneut.',
@@ -277,6 +278,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Die Dateien auf diesem Datenträger konnten nicht gezählt werden.',
       notPrivate: 'Nur ein privater Datenträger kann der Standard sein.',
       notConfigured: 'Vervollständigen Sie zuerst die Einstellungen.',
+      checkFailed:
+        'Die letzte Prüfung ist fehlgeschlagen. Prüfen Sie den Datenträger zuerst erneut.',
     },
     failures: {
       network:

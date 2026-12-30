@@ -124,6 +124,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     configuration: '基本設定',
     rowActions: '「{{disk}}」の操作',
     viewDetails: '設定と診断を表示',
+    unavailableActions: '現在使用できない操作',
     howToChange: '変更方法',
     howToChangeIntro:
       '`config.yml` の `drive.disks.{{disk}}` を設定し、アプリケーションを再デプロイしてください。',
@@ -262,6 +263,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       unknown: 'このディスクのファイルを集計できませんでした。',
       notPrivate: '既定にできるのは非公開のディスクだけです。',
       notConfigured: '先に設定の不足を補ってください。',
+      checkFailed:
+        '前回の確認に失敗しました。先にディスクをもう一度確認してください。',
     },
     failures: {
       network:

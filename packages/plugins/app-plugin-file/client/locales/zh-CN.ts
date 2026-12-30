@@ -117,6 +117,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     configuration: '基本配置',
     rowActions: '{{disk}} 的操作',
     viewDetails: '查看配置与诊断',
+    unavailableActions: '暂不可用的操作',
     howToChange: '如何修改配置',
     howToChangeIntro:
       '在 `config.yml` 中设置 `drive.disks.{{disk}}`，然后重新部署应用。',
@@ -241,6 +242,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       unknown: '无法统计该磁盘上的文件。',
       notPrivate: '只有私有磁盘可以设为默认。',
       notConfigured: '请先补全设置。',
+      checkFailed: '上次检查未通过，请先重新检查该磁盘。',
     },
     failures: {
       network: '无法连接服务器。请检查网络后重试。',

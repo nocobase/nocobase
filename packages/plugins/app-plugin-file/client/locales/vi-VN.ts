@@ -121,6 +121,7 @@ const viVN: LocaleResource<typeof enUS> = {
     configuration: 'Cấu hình cơ bản',
     rowActions: 'Thao tác với {{disk}}',
     viewDetails: 'Xem cấu hình và chẩn đoán',
+    unavailableActions: 'Thao tác không khả dụng',
     howToChange: 'Cách thay đổi',
     howToChangeIntro:
       'Đặt `drive.disks.{{disk}}` trong `config.yml`, rồi triển khai lại ứng dụng.',
@@ -260,6 +261,8 @@ const viVN: LocaleResource<typeof enUS> = {
       unknown: 'Không thể đếm số tệp trên ổ đĩa này.',
       notPrivate: 'Chỉ ổ đĩa riêng tư mới có thể làm mặc định.',
       notConfigured: 'Trước tiên hãy hoàn tất cài đặt của ổ đĩa.',
+      checkFailed:
+        'Lần kiểm tra gần nhất không đạt. Trước tiên hãy kiểm tra lại ổ đĩa.',
     },
     failures: {
       network:
