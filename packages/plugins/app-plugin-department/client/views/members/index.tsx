@@ -29,7 +29,6 @@ import { LoadingRows, NoAccess } from '../../components/department-frame.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
-import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Sheet,
@@ -62,7 +61,7 @@ import { indexDepartments } from '../../lib/tree.js';
 import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { MemberActionButtons } from './member-action-buttons.js';
-import { MemberName } from './member-cells.js';
+import { ConcurrentBadge, JobTitleName, MemberName } from './member-cells.js';
 import { useMemberColumns } from './use-member-columns.js';
 import type { MembersOutletContext } from './context.js';
 import {
@@ -471,12 +470,14 @@ export function MembersView(): ReactElement {
                   <span>{item.departmentPath}</span>
                   {item.jobTitleName ? (
                     <span className='text-muted-foreground'>
-                      · {item.jobTitleName}
+                      ·{' '}
+                      <JobTitleName
+                        name={item.jobTitleName}
+                        enabled={item.jobTitleEnabled}
+                      />
                     </span>
                   ) : null}
-                  {!item.isPrimary ? (
-                    <StatusBadge>{t('members.concurrentTag')}</StatusBadge>
-                  ) : null}
+                  {item.isPrimary ? null : <ConcurrentBadge />}
                 </p>
               ))
             )}
