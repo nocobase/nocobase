@@ -270,7 +270,6 @@ const viVN: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Người dùng',
-      category: 'Tài khoản',
       name: 'Lời mời người dùng',
       trigger:
         'Quản trị viên mời ai đó, hoặc gửi lại lời mời, với tùy chọn email được chọn.',

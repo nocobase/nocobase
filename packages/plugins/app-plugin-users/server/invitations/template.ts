@@ -53,7 +53,12 @@ export async function registerInvitationTemplate(
     id: 'users.invitation',
     contributor: '@nocobase/app-plugin-users',
     contributorLabel: text('contributor', 'Users'),
-    category: text('category', 'Accounts'),
+    // The settings list groups translated categories by namespace and key.
+    category: {
+      ns: '@nocobase/app-plugin-authentication',
+      key: 'accountMail.category',
+      defaultValue: 'Accounts',
+    },
     name: text('name', 'User invitation'),
     trigger: text(
       'trigger',

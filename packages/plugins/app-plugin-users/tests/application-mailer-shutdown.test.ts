@@ -330,6 +330,9 @@ it.each(['direct', 'explicit', 'independent', 'inline'])(
         const view = service.templates.get(template);
         expect(view?.deliveryMode).toBe('direct-only');
         expect(view?.policies).toBeUndefined();
+        expect(view?.category).toEqual(
+          service.templates.get('users.invitation')?.category,
+        );
         expect(view?.locales).toHaveLength(12);
         expect(() =>
           service.send({

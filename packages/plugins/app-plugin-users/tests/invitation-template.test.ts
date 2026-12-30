@@ -25,9 +25,14 @@ it('registers administrator text as keys that exist in the client locales', asyn
     config: { get: () => undefined },
   } as never);
   const view = registry.get('users.invitation')!;
+  expect(view.category).toEqual({
+    ns: '@nocobase/app-plugin-authentication',
+    key: 'accountMail.category',
+    defaultValue: 'Accounts',
+  });
   const texts = [
     view.contributorLabel,
-    view.category,
+
     view.name,
     view.trigger,
     view.recipients,

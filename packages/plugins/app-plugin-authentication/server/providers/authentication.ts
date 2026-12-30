@@ -458,11 +458,6 @@ export class AuthenticationProvider<
     }
   }
 
-  /**
-   * Lets a signed-in session read the API documentation, and adds the session cookie's security scheme and Better
-   * Auth's endpoints to it. All are resolved lazily, on the first request for the document, so starting the application
-   * does not build Better Auth's schema.
-   */
   private releaseAccountTemplates?: () => void;
   private notificationChannel(): string | undefined {
     const { passwordReset, email, legacyChannels } = this.senderSources();
@@ -476,6 +471,11 @@ export class AuthenticationProvider<
       : 'system-email';
   }
 
+  /**
+   * Lets a signed-in session read the API documentation, and adds the session cookie's security scheme and Better
+   * Auth's endpoints to it. All are resolved lazily, on the first request for the document, so starting the application
+   * does not build Better Auth's schema.
+   */
   public override async boot(): Promise<void> {
     if (this.app.container.has(notificationServiceToken)) {
       this.releaseAccountTemplates ??= await registerAccountTemplates(
