@@ -127,6 +127,8 @@ const esES: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent no está disponible.',
       EFFORT_UNSUPPORTED:
         'Este agente no admite el nivel de razonamiento elegido. Elige otro.',
+      MODEL_KEY_REQUIRED:
+        'Vuelve a introducir la clave de API después de cambiar el proveedor, el protocolo, el host o el puerto.',
       MODEL_UNAVAILABLE: 'Este modelo no está disponible.',
       NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
       SERVICE_UNAVAILABLE:

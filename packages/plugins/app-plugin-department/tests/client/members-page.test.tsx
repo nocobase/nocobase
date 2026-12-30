@@ -404,13 +404,21 @@ describe('Departments & members', () => {
     expect(calls.some((call) => call.query?.userId !== undefined)).toBe(false);
   });
 
-  it('reads the search results again with the list on Refresh', async () => {
-    const { directory } = await renderDepartmentPage(
+  it('reads the search results again with the list once a department is renamed', async () => {
+    const { history } = await renderDepartmentPage(
       `${MEMBERS}?q=legal&department=d-ops-legal`,
     );
     const chosen = await result(/^Legal Affairs/);
-    directory.updateDepartment('d-ops-legal', { name: 'Legal Counsel' });
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await history.open(
+      `${MEMBERS}/departments/d-ops-legal?q=legal&department=d-ops-legal`,
+    );
+    const name = await screen.findByDisplayValue('Legal Affairs');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Legal Counsel');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // The words and the choice stay, and the results are replaced where they are.
     await waitFor(() => expect(chosen.textContent).toContain('Legal Counsel'));
     expect(chosen.getAttribute('aria-current')).toBe('true');
@@ -1835,6 +1843,11 @@ describe('Departments & members', () => {
         assignments: [],
       });
     const emptyHeading = () => screen.findByText('No departments yet');
+    /** The names of the buttons in the middle of the page, in order. */
+    const offered = async () =>
+      within((await emptyHeading()).closest('[data-slot=list-placeholder]')!)
+        .queryAllByRole('button')
+        .map((button) => button.textContent);
     /** The department form once it shows its fields. */
     const formDrawer = () =>
       waitFor(() => {
@@ -2075,13 +2088,11 @@ describe('Departments & members', () => {
             },
           ],
         });
-        await emptyHeading();
-        expect(
-          await screen.findByRole('button', { name: 'Add department' }),
-        ).toBeTruthy();
-        expect(
-          screen.queryByRole('button', { name: 'Review members' }),
-        ).toBeNull();
+        await waitFor(async () =>
+          expect(await offered()).toEqual(['Add department', 'Import']),
+        );
+        // Nowhere else, the page header included.
+        expect(screen.getAllByRole('button')).toHaveLength(2);
         await userEvent.click(screen.getByRole('button', { name: 'Import' }));
         const drawer = await screen.findByRole('dialog', {
           name: 'Import people',
@@ -2104,16 +2115,28 @@ describe('Departments & members', () => {
       const reader = await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
         actions: ['read'],
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            availableWhenEmpty: true,
+            // Decides by itself that this viewer may not see it.
+            render: () => null,
+            Panel: () => null,
+          },
+        ],
       });
-      await emptyHeading();
+      // The message ends with its text, without the room a button would take.
+      expect(
+        (await emptyHeading()).closest('[data-slot=list-placeholder]')!
+          .children,
+      ).toHaveLength(1);
       expect(
         screen.getByText(
           'No departments have been added yet. Ask someone who manages departments to add them.',
         ),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'Add department' }),
-      ).toBeNull();
+      expect(screen.queryAllByRole('button')).toHaveLength(0);
       reader.rendered.unmount();
 
       vi.stubGlobal('matchMedia', (query: string) => ({

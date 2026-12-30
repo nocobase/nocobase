@@ -129,6 +129,8 @@ const deDE: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Dieser Chat Agent ist nicht verfügbar.',
       EFFORT_UNSUPPORTED:
         'Dieser Agent unterstützt den gewählten Denkaufwand nicht. Wählen Sie einen anderen.',
+      MODEL_KEY_REQUIRED:
+        'Geben Sie den API-Schlüssel nach einer Änderung von Anbieter, Protokoll, Host oder Port erneut ein.',
       MODEL_UNAVAILABLE: 'Dieses Modell ist nicht verfügbar.',
       NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
       SERVICE_UNAVAILABLE:

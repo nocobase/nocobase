@@ -78,7 +78,7 @@ const resource: LocaleResource<typeof enUS> = {
     revoke: 'Cabut',
     open: 'Buka',
     reminderSameAsMe:
-      '“{{name}}” memiliki izin yang sama dengan Anda: jika bocor, orang lain dapat bertindak sebagai Anda, termasuk atas akun Anda. Cabut kunci ini kecuali diperlukan oleh skrip lokal tepercaya.',
+      '“{{name}}” — Siapa pun yang memiliki kunci ini dapat memanggil API dengan seluruh izin Anda saat ini dan di masa mendatang, tetapi tidak dapat menggunakannya untuk masuk atau mengelola akun Anda. Cabut kunci jika tidak diperlukan lagi.',
     reminderIdle:
       '“{{name}}” tidak digunakan selama {{days}} hari. Cabut jika tidak diperlukan lagi.',
     revokeTitle: 'Cabut “{{name}}”?',
@@ -236,7 +236,7 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Izin kunci pribadi',
       description:
-        'Jika aktif, anggota dapat membuat kunci pribadi dengan opsi “Sama seperti saya”, dan siapa pun yang memegangnya mungkin dapat masuk sebagai pemiliknya. Jika nonaktif, izin setiap kunci pribadi baru harus dipilih.',
+        'Jika aktif, anggota dapat membuat kunci pribadi dengan opsi “Sama seperti saya”. Siapa pun yang memiliki kunci tersebut dapat memanggil API dengan seluruh izin pemiliknya, tetapi tidak dapat menggunakannya untuk masuk atau mengelola akun. Jika nonaktif, izin setiap kunci pribadi baru harus dipilih.',
       allow: 'Izinkan anggota membuat kunci dengan semua izin mereka',
     },
     maxDays: {
@@ -334,7 +334,7 @@ const resource: LocaleResource<typeof enUS> = {
       'Dinonaktifkan: izin setiap kunci pribadi harus dipilih. Untuk mengaktifkannya, buka Pengaturan sistem → Kunci API → Aturan kunci, lalu aktifkan “Izinkan anggota membuat kunci dengan semua izin mereka”.',
     goToKeyRules: 'Buka Aturan kunci',
     sameAsMeWarning:
-      'Kunci dengan izin yang sama seperti Anda dapat memperoleh akses masuk Anda: jika bocor, akun Anda bisa diambil alih, dan kunci juga mendapat izin apa pun yang Anda terima nanti. Gunakan hanya dalam skrip tepercaya di komputer Anda sendiri.',
+      'Siapa pun yang memiliki kunci ini dapat memanggil API dengan seluruh izin Anda saat ini dan di masa mendatang, tetapi tidak dapat menggunakannya untuk masuk atau mengelola akun Anda. Gunakan hanya dalam skrip tepercaya di perangkat Anda sendiri.',
     expiry: 'Kedaluwarsa dalam',
     days_one: '{{count}} hari',
     days_other: '{{count}} hari',

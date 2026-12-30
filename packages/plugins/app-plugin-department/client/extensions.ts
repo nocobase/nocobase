@@ -19,8 +19,9 @@ export interface MemberListAction {
   key: string;
   order: number;
   /**
-   * Also offer the action while the organization has no department, beside the button that adds the first one. Set it
-   * only for an action that works without a department, such as an import; without it the action waits for one.
+   * Also offer the action while the organization has no department, beside the button that adds the first one and,
+   * like it, only to a viewer who may manage departments. Set it only for an action that works without a department,
+   * such as an import; without it the action waits for one.
    */
   availableWhenEmpty?: boolean;
   render(props: { open: () => void }): ReactNode;
