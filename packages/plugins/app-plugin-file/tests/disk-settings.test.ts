@@ -162,6 +162,12 @@ async function s3Server() {
   };
 }
 
+async function temporaryFolder(): Promise<string> {
+  const folder = await mkdtemp(path.join(tmpdir(), 'disk-settings-site-'));
+  cleanup.push(() => rm(folder, { recursive: true, force: true }));
+  return folder;
+}
+
 async function fixture({
   granted = ['read', 'check', 'configure'],
   store = true,
@@ -808,6 +814,7 @@ describe('changing a disk', () => {
   });
 
   it('ignores the public address of the deployment while the disk is private', async () => {
+    const location = await temporaryFolder();
     const url = 'https://files.example.com';
     const { change, disk } = await fixture({
       deployed: {
@@ -815,7 +822,7 @@ describe('changing a disk', () => {
           disks: {
             site: {
               driver: 'fs',
-              location: 'storage/uploads/site',
+              location,
               visibility: 'public',
               url,
             },
@@ -836,13 +843,14 @@ describe('changing a disk', () => {
   });
 
   it('never lets the default disk become public, not even by restoring it', async () => {
+    const location = await temporaryFolder();
     const { change, disk, drive } = await fixture({
       deployed: {
         drive: {
           disks: {
             site: {
               driver: 'fs',
-              location: 'storage/uploads/site',
+              location,
               visibility: 'public',
             },
           },
