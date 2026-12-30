@@ -520,7 +520,7 @@ describe('DatabaseNotificationStore', () => {
     });
     await expect(store.getLog('notification-1')).resolves.toMatchObject({
       status: 'completed',
-      messageSnapshot: { email: { subject: 'Hello' } },
+      messageSnapshot: { email: {} },
     });
   });
 

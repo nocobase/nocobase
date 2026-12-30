@@ -54,7 +54,7 @@ describe('@nocobase/app-plugin-notification provider', () => {
     }
     registry.registerChannelType(FakeChannel);
     const notification = container.resolve(notificationRuntimeToken);
-    expect(container.resolve(notificationServiceToken)).toBe(notification);
+    expect(container.resolve(notificationServiceToken)).not.toBe(notification);
     const activate = vi.spyOn(notification, 'activate');
     const start = vi.spyOn(notification, 'start');
     const close = vi.spyOn(notification, 'close');

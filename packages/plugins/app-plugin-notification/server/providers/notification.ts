@@ -9,7 +9,17 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { createNotificationManager } from '../manager.js';
+import {
+  NotificationRuntime,
+  notificationRuntimeToken as coreRuntime,
+  notificationServiceToken as coreService,
+  notificationLocaleResolverToken,
+  DatabaseNotificationDeliveryStore,
+  DatabaseNotificationPreferenceStore,
+  DatabaseNotificationTemplateStore,
+} from '@nocobase/notification';
+import { LegacyNotificationServiceFacade } from '../compat/legacy-service.js';
+import { notificationUserLocalesToken } from '../tokens.js';
 import { createNotificationRegistry } from '../registry.js';
 import { notificationRuntimeToken } from '../runtime.js';
 import {
@@ -20,11 +30,7 @@ import {
   notificationExtensionRegistryToken,
   notificationServiceToken,
 } from '../tokens.js';
-import type {
-  NotificationChannelMap,
-  NotificationConfig,
-  NotificationConfigInput,
-} from '../types.js';
+import type { NotificationConfig, NotificationConfigInput } from '../types.js';
 
 export interface NotificationProviderApplicationConfig {
   readonly app: {
@@ -62,52 +68,64 @@ export class NotificationProvider<
     if (resolveConfigStoreType(this.app.config) === 'none')
       this.jobsConfiguration(configuration());
     const registry = createNotificationRegistry();
-    const kinds = new NotificationTemplateRegistry({
-      // A kind lists the configured channels of its channel types, so the settings page shows where it goes.
-      channelsOfTypes: (types) =>
-        Object.entries(
-          (
-            this.app.config.get<NotificationConfig>('notification') ??
-            configuration()
-          ).channels,
-        ).flatMap(([name, channel]) => {
-          // A disabled channel may leave out its type; it reaches nobody, so no kind lists it.
-          if (
-            channel.enabled === false &&
-            Reflect.get(channel, 'type') === undefined &&
-            Reflect.get(channel, 'provider') === undefined
-          )
-            return [];
-          const described = registry.describe(channel);
-          return described && types.includes(described.messageType)
-            ? [
-                {
-                  name,
-                  type: described.type,
-                  ...(described.label === undefined
-                    ? {}
-                    : { typeLabel: described.label }),
-                  configured: true,
-                  enabled: channel.enabled !== false,
-                },
-              ]
-            : [];
-        }),
-    });
-    this.app.container.instance(notificationTemplateRegistryToken, kinds);
     this.app.container.instance(notificationExtensionRegistryToken, registry);
-    this.app.container.singleton(notificationRuntimeToken, (container) =>
-      createNotificationManager<NotificationChannelMap>({
-        database: container.resolve(databaseManagerToken),
+    this.app.container.singleton(coreRuntime, (container) => {
+      const database = container.resolve(databaseManagerToken);
+      const logger = container
+        .resolve(loggingToken)
+        .getLogger('notification')
+        .child({ module: 'notification' });
+      let warned = false;
+      const runtime = new NotificationRuntime({
+        logger,
+        localeResolver: () => {
+          if (container.has(notificationLocaleResolverToken)) {
+            if (!warned && container.has(notificationUserLocalesToken)) {
+              warned = true;
+              logger.warn(
+                { event: 'notification.locale_resolver.duplicate' },
+                'Both locale resolvers are registered. Using notificationLocaleResolverToken.',
+              );
+            }
+            return container.resolve(notificationLocaleResolverToken);
+          }
+          return container.has(notificationUserLocalesToken)
+            ? container.resolve(notificationUserLocalesToken)
+            : undefined;
+        },
+        // A kind lists the configured channels of its channel types, so the settings page shows where it goes.
+        channelsOfTypes: (types) =>
+          Object.entries(
+            (
+              this.app.config.get<NotificationConfig>('notification') ??
+              configuration()
+            ).channels,
+          ).flatMap(([name, channel]) => {
+            // A disabled channel may leave out its type; it reaches nobody, so no kind lists it.
+            if (
+              channel.enabled === false &&
+              Reflect.get(channel, 'type') === undefined &&
+              Reflect.get(channel, 'provider') === undefined
+            )
+              return [];
+            const described = registry.describe(channel);
+            return described && types.includes(described.messageType)
+              ? [
+                  {
+                    name,
+                    type: described.type,
+                    ...(described.label === undefined
+                      ? {}
+                      : { typeLabel: described.label }),
+                    configured: true,
+                    enabled: channel.enabled !== false,
+                  },
+                ]
+              : [];
+          }),
         executor: container
           .resolve(jobExecutorServiceToken)
           .getJobExecutor(this.name, this.jobsConfiguration(configuration())),
-        logger: container
-          .resolve(loggingToken)
-          .getLogger('notification')
-          .child({
-            module: 'notification',
-          }),
         config: configuration(),
         // Channels, retries and rate limits apply live: the manager reads them again on each use.
         currentConfig: () =>
@@ -115,7 +133,7 @@ export class NotificationProvider<
         publicOrigin: this.app.config.get<string>('app.publicOrigin'),
         publicBasePath: this.app.config.get<string>('app.publicBasePath'),
         registry,
-        kinds,
+
         ...(container.has(i18nToken)
           ? {
               defaultLocale: () =>
@@ -123,10 +141,35 @@ export class NotificationProvider<
             }
           : {}),
         container: this.app.container,
-      }),
+      });
+      runtime.useDeliveryStore(
+        () => new DatabaseNotificationDeliveryStore(database),
+      );
+      runtime.usePreferenceStore(
+        () => new DatabaseNotificationPreferenceStore(database),
+      );
+      runtime.useTemplateStore(
+        () => new DatabaseNotificationTemplateStore(database),
+      );
+      return runtime;
+    });
+    this.app.container.singleton(coreService, (c) => c.resolve(coreRuntime));
+    this.app.container.singleton(
+      notificationTemplateRegistryToken,
+      (c) =>
+        new NotificationTemplateRegistry({}, c.resolve(coreRuntime).templates),
     );
-    this.app.container.singleton(notificationServiceToken, (container) =>
-      container.resolve(notificationRuntimeToken),
+    this.app.container.singleton(
+      notificationRuntimeToken,
+      (c) => c.resolve(coreRuntime).manager,
+    );
+    this.app.container.singleton(
+      notificationServiceToken,
+      (c) =>
+        new LegacyNotificationServiceFacade(
+          () => c.resolve(coreService),
+          () => c.resolve(coreRuntime),
+        ),
     );
   }
 
@@ -137,9 +180,7 @@ export class NotificationProvider<
   }
 
   public override async shutdown(): Promise<void> {
-    await this.app.container
-      .resolveIfCreated(notificationRuntimeToken)
-      ?.close();
+    await this.app.container.resolveIfCreated(coreRuntime)?.close();
   }
 
   /**

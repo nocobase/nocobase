@@ -187,6 +187,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@nocobase/notification": "workspace:^",
     "@nocobase/logging": "workspace:^",
     "@sinclair/typebox": "catalog:",
     "hono": "catalog:",

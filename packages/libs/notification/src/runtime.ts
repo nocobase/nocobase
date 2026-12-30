@@ -1,0 +1,263 @@
+import { randomUUID } from 'node:crypto';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import type {
+  NotificationService,
+  NotificationSendInput,
+  NotificationDirectSendInput,
+  NotificationSendResult,
+  NotificationDirectSendResult,
+  StoreOrFactory,
+} from './contracts.js';
+import type {
+  NotificationManagerOptions,
+  NotificationChannelMap,
+  NotificationLocaleResolver,
+  BatchInput,
+  BatchResult,
+} from './types.js';
+import { NotificationManager } from './manager.js';
+import { NotificationRegistry } from './registry.js';
+import {
+  NotificationTemplateRegistry,
+  type NotificationTemplateRegistryOptions,
+} from './templates.js';
+import type { NotificationTemplateStore } from './template-store.js';
+import type { NotificationDeliveryStore } from './store.js';
+import type { NotificationPreferenceStore } from './preferences.js';
+import { NotificationError } from './error.js';
+import { NotificationLogs } from './logs.js';
+import { resolveNotificationTargetUrl } from './target-url.js';
+
+export const notificationServiceToken: ServiceToken<NotificationService> =
+  createServiceToken('@nocobase/notification/service');
+export const notificationRuntimeToken: ServiceToken<NotificationRuntime> =
+  createServiceToken('@nocobase/notification/runtime');
+export const notificationLocaleResolverToken: ServiceToken<NotificationLocaleResolver> =
+  createServiceToken('@nocobase/notification/locale-resolver');
+
+function lazy<T extends object>(store: StoreOrFactory<T>) {
+  let value: T | undefined;
+  return () =>
+    (value ??= typeof store === 'function' ? store() : store);
+}
+type Options = Omit<
+  NotificationManagerOptions<NotificationChannelMap>,
+  'kinds' | 'store' | 'preferences' | 'database'
+> &
+  NotificationTemplateRegistryOptions;
+export class NotificationRuntime implements NotificationService {
+  readonly templates: NotificationTemplateRegistry;
+  readonly channels: NotificationRegistry;
+  readonly logs: NotificationLogs;
+  private delivery?: () => NotificationDeliveryStore;
+  private preference?: () => NotificationPreferenceStore;
+  private template?: () => NotificationTemplateStore;
+  private engine?: NotificationManager<NotificationChannelMap>;
+  constructor(private readonly options: Options) {
+    this.channels = options.registry ?? new NotificationRegistry();
+    this.templates = new NotificationTemplateRegistry(options, () =>
+      this.required(this.template),
+    );
+    this.logs = new NotificationLogs(() => this.required(this.delivery));
+  }
+  private required<T>(factory?: () => T): T {
+    if (!factory)
+      throw new NotificationError(
+        'NOTIFICATION_STORE_REQUIRED',
+        'Configure the notification stores before start().',
+      );
+    return factory();
+  }
+  private unlocked() {
+    if (this.engine)
+      throw new NotificationError(
+        'NOTIFICATION_STORE_LOCKED',
+        'Configure stores before starting the notification runtime.',
+      );
+  }
+  useDeliveryStore(store: StoreOrFactory<NotificationDeliveryStore>): void {
+    this.unlocked();
+    this.delivery = lazy(store);
+  }
+  usePreferenceStore(store: StoreOrFactory<NotificationPreferenceStore>): void {
+    this.unlocked();
+    this.preference = lazy(store);
+  }
+  useTemplateStore(store: StoreOrFactory<NotificationTemplateStore>): void {
+    this.unlocked();
+    this.template = lazy(store);
+  }
+  get manager(): NotificationManager<NotificationChannelMap> {
+    return (this.engine ??= new NotificationManager({
+      ...this.options,
+      registry: this.channels,
+      kinds: this.templates,
+      store: this.required(this.delivery),
+      preferences: this.required(this.preference),
+      logs: this.logs,
+    }));
+  }
+  start(): Promise<void> {
+    return this.manager.activate();
+  }
+  async close(): Promise<void> {
+    try {
+      await this.engine?.close();
+    } finally {
+      await this.logs.close();
+    }
+  }
+  getNotification(
+    id: string,
+  ): ReturnType<NotificationService['getNotification']> {
+    return this.manager.getNotification(id);
+  }
+  getByIdempotencyKey(
+    key: string,
+  ): ReturnType<NotificationService['getByIdempotencyKey']> {
+    return this.manager.getByIdempotencyKey(key);
+  }
+  retryDelivery(
+    ...args: Parameters<NotificationService['retryDelivery']>
+  ): ReturnType<NotificationService['retryDelivery']> {
+    return this.manager.retryDelivery(...args);
+  }
+  onStatusChanged(
+    ...args: Parameters<NotificationService['onStatusChanged']>
+  ): () => void {
+    return this.manager.onStatusChanged(...args);
+  }
+  /** @internal Preserve a single transaction and idempotency key for native batches. */
+  sendBatch(input: BatchInput<NotificationChannelMap>): Promise<BatchResult> {
+    return this.manager.send(input);
+  }
+  send(input: NotificationSendInput): Promise<NotificationSendResult> {
+    if ('template' in input) this.templates.assertReliable(input.template);
+    return this.reliable(input);
+  }
+  private async reliable(
+    input: NotificationSendInput,
+  ): Promise<NotificationSendResult> {
+    const { to, target, source, idempotencyKey } = input;
+    const kind =
+      'template' in input ? input.template : (input.tag ?? 'notification');
+    if ('users' in to) {
+      const request = {
+        to: to.users,
+        ...(to.channelTypes && { channelTypes: to.channelTypes }),
+        ...(target && { target }),
+        ...(source && { source }),
+        ...(idempotencyKey !== undefined && { idempotencyKey }),
+      };
+      const result =
+        'template' in input
+          ? await this.manager.notify(kind, {
+              ...request,
+              ...(input.data && { data: input.data }),
+            })
+          : 'content' in input
+            ? await this.manager.notifyContent(kind, request, input.content)
+            : undefined;
+      if (!result)
+        throw new NotificationError(
+          'NOTIFICATION_CHANNEL_REQUIRED',
+          'Native messages require a named channel.',
+        );
+      return {
+        deduplicated: false,
+        deliveries: [],
+        ...result.send,
+        ...('template' in input && { template: kind }),
+        skipped: result.skipped,
+      };
+    }
+    const key = idempotencyKey ?? randomUUID();
+    const { message } = await this.prepare(input, key, kind);
+    const result = await this.sendBatch({
+      messages: { [to.channel]: message },
+      kind,
+      idempotencyKey: key,
+      ...(source && { source }),
+    });
+    return {
+      ...result,
+      ...('template' in input && { template: kind }),
+      skipped: [],
+    };
+  }
+  private async prepare(
+    input: NotificationSendInput | NotificationDirectSendInput,
+    key: string,
+    kind: string,
+  ) {
+    if (!('channel' in input.to))
+      throw new NotificationError(
+        'NOTIFICATION_CHANNEL_REQUIRED',
+        'Specify to.channel.',
+      );
+    const { channel, recipients = [], locale } = input.to;
+    const config = (this.options.currentConfig?.() ?? this.options.config)
+      .channels[channel];
+    const type = config && this.channels.describe(config)?.messageType;
+    if (!type)
+      throw new NotificationError(
+        'NOTIFICATION_CHANNEL_UNKNOWN',
+        'Configure the named notification channel.',
+      );
+    if ('message' in input) return { message: input.message, type };
+    const targetUrl = resolveNotificationTargetUrl(input.target, this.options);
+    const content =
+      'content' in input
+        ? input.content
+        : await this.templates.render({
+            template: input.template,
+            locale: locale ?? this.options.defaultLocale?.() ?? 'en-US',
+            channelType: type,
+            ...(targetUrl && { targetUrl }),
+            ...(input.data && { data: input.data }),
+          });
+    const message = await this.manager.composeMessage(channel, recipients, {
+      ...content,
+      key,
+      kind,
+      ...(input.target && { target: input.target }),
+      ...(input.source && { source: input.source }),
+    });
+    return { message, type };
+  }
+  async sendDirect(
+    input: NotificationDirectSendInput,
+  ): Promise<NotificationDirectSendResult> {
+    if ('source' in input || 'idempotencyKey' in input)
+      throw new NotificationError(
+        'NOTIFICATION_DIRECT_INVALID',
+        'Remove source and idempotencyKey for sendDirect().',
+      );
+    const { channel } = input.to;
+    const started = Date.now();
+    const { message, type } = await this.prepare(
+      input,
+      randomUUID(),
+      'template' in input ? input.template : 'notification',
+    );
+    const results = await this.manager.sendTransient({ channel, message });
+    this.logs.emit({
+      mode: 'direct',
+      channel,
+      channelType: type,
+      ...('template' in input && { template: input.template }),
+      recipientCount: results.length,
+      status: results.some((r) => r.status === 'submission_unknown')
+        ? 'unknown'
+        : results.every((r) => r.status === 'accepted')
+          ? 'accepted'
+          : 'failed',
+      durationMs: Date.now() - started,
+      occurredAt: new Date().toISOString(),
+    });
+    return { channel, results };
+  }
+}

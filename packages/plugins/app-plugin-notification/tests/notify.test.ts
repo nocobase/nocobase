@@ -24,7 +24,7 @@ import {
   type NotificationChannelPolicy,
   type NotificationKindDefinition,
 } from '../server/templates.js';
-import { notificationUserLocalesToken } from '../server/tokens.js';
+import { notificationLocaleResolverToken as notificationUserLocalesToken } from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ProviderSendResult } from '../server/types.js';
 import { createNotificationTestDatabase } from './helpers/database.js';
@@ -142,7 +142,7 @@ function harness(
     options.policies ??
     (options.emailOnly
       ? { email: 'on' }
-      : { 'in-app': 'on', email: 'on', 'web-push': 'off' });
+      : { 'in-app': 'required', email: 'on', 'web-push': 'off' });
   kinds.register({
     id: 'approval.requested',
     contributor: '@example/approvals',
