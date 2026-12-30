@@ -1952,6 +1952,7 @@ test('every approval center route is declared in the API document', async ({
       "approvals:list": "approvalFlows.flows/view",
       "approvals:people:list": undefined,
       "approvals:settings:update": "approvalFlows.flows/publish",
+      "approvals:versions:copy": "approvalFlows.flows/view",
       "approvals:versions:delete": "approvalFlows.flows/delete",
       "approvals:versions:enable": "approvalFlows.flows/publish",
       "approvals:versions:env:set": "approvalFlows.flows/configure",
