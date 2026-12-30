@@ -829,6 +829,54 @@ describe('a name another department has', () => {
     expect(await departmentsOf('ada')).toEqual(['*Marketing/Brand']);
   });
 
+  it('offers a rename that was not written again, but never for another conflict', async () => {
+    const { id, source } = await marketing();
+    const named: Choose = ([{ position }]) => [
+      { item: position, action: 'rename', newName: 'Marketing 2' },
+    ];
+    atCheckpoint('write:departmentsSaved', () => {
+      throw new Error('boom');
+    });
+    await sync(source, named);
+    expect(await units()).toMatchObject({ Marketing: id });
+    const asked = async () =>
+      (await review((await read(source)).id)).departments;
+    expect(await asked()).toMatchObject([
+      {
+        existing: { id },
+        preset: { action: 'rename', newName: 'Marketing 2' },
+      },
+    ]);
+    await sync(source, named);
+    expect(await units()).toMatchObject({ 'Marketing 2': id });
+
+    // The same department of the source, now in the way of another one.
+    const support = await addUnit('Support');
+    const rename = (name: string) => {
+      holds.AD = {
+        ...holds.AD,
+        units: { ...holds.AD.units, m: [name] },
+      };
+    };
+    rename('Support');
+    expect(await asked()).toMatchObject([
+      { existing: { id: support }, preset: null },
+    ]);
+    await sync(source);
+    expect(await units()).toMatchObject({ Support: support });
+
+    // Of the one that was renamed, under its new name.
+    rename('Marketing 2');
+    expect(await asked()).toMatchObject([{ existing: { id }, preset: null }]);
+
+    rename('Support');
+    await sync(source, renameAll);
+    expect(await units()).toMatchObject({
+      'Marketing 2': id,
+      'Support (old)': support,
+    });
+  });
+
   it('is never asked about again when always ignored, until that is restored', async () => {
     const { source } = await marketing();
     await sync(source, all('ignoreAlways'));
