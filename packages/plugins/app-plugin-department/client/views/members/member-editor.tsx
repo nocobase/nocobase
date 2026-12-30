@@ -7,6 +7,7 @@ import { useParams } from 'react-router';
 
 import { useDiscardGuard } from '../../components/confirm.js';
 import { LoadingRows } from '../../components/department-frame.js';
+import { DepartmentPath } from '../../components/department-path.js';
 import {
   AddDepartmentButton,
   DepartmentField,
@@ -29,8 +30,9 @@ import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
+import { ErrorBar, MarkLabel, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
+import { JobTitleName } from './member-cells.js';
 
 /** One row of the editor: a department of the person, with its job title and marks. */
 interface Row {
@@ -208,15 +210,18 @@ function Editor({
       setPending(false);
     }
   };
-  const name = (departmentId: string) =>
-    index.byId.get(departmentId)?.name ?? departmentId;
+  // Departments of the same name differ by the ones above them, so every control names its row by the path; the tree
+  // holds only what the viewer may see, and a parent outside it is left out.
+  const pathOf = (departmentId: string) =>
+    index.path(departmentId) || departmentId;
   const departmentCell = (row: Row) =>
     readOnly ? (
-      <span>{index.path(row.departmentId) || name(row.departmentId)}</span>
+      <DepartmentPath path={pathOf(row.departmentId)} />
     ) : (
       <DepartmentField
-        label={t('member.departmentOf', { name: name(row.departmentId) })}
+        label={t('member.departmentOf', { name: pathOf(row.departmentId) })}
         value={row.departmentId}
+        valueLabel={index.path(row.departmentId)}
         blocked={taken(row.departmentId)}
         onChange={(departmentId) => {
           if (departmentId) change(row.key, { departmentId });
@@ -229,16 +234,18 @@ function Editor({
         <span className='me-2 text-muted-foreground'>
           {t('members.columns.jobTitle')}
         </span>
-        {row.jobTitle?.name ?? '—'}
-        {row.jobTitle && !row.jobTitle.enabled ? (
-          <span className='ms-1 text-xs text-muted-foreground'>
-            ({t('jobTitle.disabledSuffix')})
-          </span>
-        ) : null}
+        {row.jobTitle ? (
+          <JobTitleName
+            name={row.jobTitle.name}
+            enabled={row.jobTitle.enabled}
+          />
+        ) : (
+          '—'
+        )}
       </span>
     ) : (
       <JobTitleSelect
-        aria-label={t('member.jobTitleOf', { name: name(row.departmentId) })}
+        aria-label={t('member.jobTitleOf', { name: pathOf(row.departmentId) })}
         value={row.jobTitle}
         canCreate
         invalid={!!failedJobTitle && row.jobTitle?.name === failedJobTitle}
@@ -259,7 +266,7 @@ function Editor({
       <Button
         variant='ghost'
         size='icon-sm'
-        aria-label={t('common.removeOf', { name: name(row.departmentId) })}
+        aria-label={t('common.removeOf', { name: pathOf(row.departmentId) })}
         onClick={() => remove(row.key)}
       >
         <XIcon />
@@ -345,7 +352,7 @@ function Editor({
                         <MarkLabel
                           text={t('member.primary')}
                           name={t('member.primaryOf', {
-                            name: name(row.departmentId),
+                            name: pathOf(row.departmentId),
                           })}
                         />
                       </label>
@@ -354,7 +361,7 @@ function Editor({
                         <MarkLabel
                           text={t('member.leader')}
                           name={t('member.leaderOf', {
-                            name: name(row.departmentId),
+                            name: pathOf(row.departmentId),
                           })}
                         />
                       </label>
@@ -391,24 +398,5 @@ function Editor({
       </div>
       {guard.element}
     </RouteDrawer>
-  );
-}
-
-/**
- * The text of a mark's label. Every row reads the same, so assistive technology hears the department too; the name is
- * part of the label because the control takes its accessible name from the label around it, over an `aria-label`.
- */
-function MarkLabel({
-  text,
-  name,
-}: {
-  readonly text: string;
-  readonly name: string;
-}): ReactElement {
-  return (
-    <>
-      <span aria-hidden>{text}</span>
-      <span className='sr-only'>{name}</span>
-    </>
   );
 }

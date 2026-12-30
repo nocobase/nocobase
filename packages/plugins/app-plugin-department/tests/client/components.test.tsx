@@ -743,9 +743,10 @@ it('names and applies a person chosen on a later page when the picker opens agai
     dialog = await screen.findByRole('dialog', { name: 'Choose people' });
     await within(dialog).findByText('Person 0');
     expect(
-      within(dialog).getByRole('button', { name: 'Remove Person 55' }),
+      within(dialog).getByRole('button', {
+        name: 'Remove Person 55 (p55)',
+      }),
     ).toBeVisible();
-    expect(within(dialog).queryByText('p55')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(changes).toHaveBeenLastCalledWith(
       ['p55'],
@@ -906,7 +907,7 @@ it('names an earlier business choice only while the person stays viewable', asyn
   await user.click(screen.getByRole('button', { name: 'Selected: 2' }));
   let dialog = await screen.findByRole('dialog', { name: 'Choose people' });
   expect(
-    await within(dialog).findByRole('button', { name: 'Remove Alice' }),
+    await within(dialog).findByRole('button', { name: 'Remove Alice (alice)' }),
   ).toBeVisible();
   // Someone the caller cannot view is shown by ID only.
   expect(
@@ -923,7 +924,7 @@ it('names an earlier business choice only while the person stays viewable', asyn
     within(dialog).getByRole('button', { name: 'Remove alice' }),
   ).toBeVisible();
   expect(
-    within(dialog).queryByRole('button', { name: 'Remove Alice' }),
+    within(dialog).queryByRole('button', { name: 'Remove Alice (alice)' }),
   ).not.toBeInTheDocument();
   await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
   expect(changes).toHaveBeenLastCalledWith(['alice', 'zed'], []);
@@ -961,7 +962,7 @@ it('keeps only IDs once access is revoked in the open business picker and drops 
     await within(dialog).findByRole('checkbox', { name: /Carol/ }),
   );
   expect(
-    within(dialog).getByRole('button', { name: 'Remove Carol' }),
+    within(dialog).getByRole('button', { name: 'Remove Carol (carol)' }),
   ).toBeVisible();
 
   revoked = true;

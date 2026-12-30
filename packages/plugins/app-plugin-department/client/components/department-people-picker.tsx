@@ -3,7 +3,7 @@
  * column lists the people of the chosen group with a search and "Select all". On phones a switch at the top moves
  * between the people list and the department tree. People the caller rules out, and people already in
  * `departmentId`, stay in the list, dimmed, with the reason. The list loads more people as it scrolls to the end. The
- * chosen people are listed at the bottom, the first ten by name, until Confirm applies them. With `multiple={false}`
+ * chosen people are listed at the bottom, the first ten by name and username, until Confirm applies them. With `multiple={false}`
  * the same dialog picks one person: a click on a row applies it, with no checkboxes, "Select all" or chosen list.
  *
  * By default it serves business forms: it reads the departments every signed-in person sees and the enabled people
@@ -38,9 +38,14 @@ import {
   type PeoplePage,
 } from '../lib/directory.js';
 import { useDepartmentTranslation } from '../lib/i18n.js';
-import { usePersonNameStore } from '../lib/person-names.js';
+import {
+  personText,
+  usePersonNameStore,
+  type PersonText,
+} from '../lib/person-names.js';
 import { buildTree, type TreeItem } from '../lib/picker-tree.js';
 import { DepartmentTreeList } from './department-tree-list.js';
+import { PersonLabel } from './person-label.js';
 import {
   ListEmpty,
   ListFailed,
@@ -318,15 +323,12 @@ function PeopleDialog({
     candidates?.initialDepartmentId && !pickedGroup && !query && groups.loading,
   );
   const [chosen, setChosen] = useState<readonly string[]>(value);
-  // A chosen person's name: from what the picker read, else, on management pages, from the names the page showed.
-  const nameOf = (id: string) =>
-    known.get(id)?.name ??
-    (candidates
-      ? candidates.selectedName(id)
-      : business
-        ? undefined
-        : pageNames.get(id)) ??
-    id;
+  // A chosen person: from what the picker read, else, on management pages, from the names the page showed.
+  const personOf = (id: string): PersonText =>
+    known.get(id) ??
+    (candidates || business ? undefined : pageNames.get(id)) ?? {
+      name: candidates?.selectedName(id) ?? id,
+    };
   const [attempt, setAttempt] = useState(0);
   const groupKey =
     group.kind === 'department' ? group.department.id : group.kind;
@@ -883,14 +885,14 @@ function PeopleDialog({
               chosen.slice(0, CHOSEN_SHOWN).map((id) => (
                 <span
                   key={id}
-                  className='inline-flex max-w-48 min-w-0 items-center gap-0.5 rounded-md bg-muted ps-2'
+                  className='inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-md bg-muted ps-2'
                 >
-                  <span className='truncate'>{nameOf(id)}</span>
+                  <PersonLabel person={personOf(id)} />
                   <Button
                     variant='ghost'
                     size='icon-sm'
                     aria-label={t('peoplePicker.remove', {
-                      name: nameOf(id),
+                      name: personText(personOf(id)),
                     })}
                     onClick={() =>
                       setChosen(chosen.filter((item) => item !== id))

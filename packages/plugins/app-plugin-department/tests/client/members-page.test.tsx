@@ -9,7 +9,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DirectoryDouble } from '../fixtures/api-double/directory.js';
+import {
+  DirectoryDouble,
+  type DirectorySeed,
+} from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
 import type { MemberListAction } from '../../client/index.js';
@@ -64,6 +67,49 @@ const drawerWith = (text: string) =>
     if (!found) throw new Error(`No panel shows ${text}`);
     return found;
   });
+
+/** The demo company with a "Service" department in two divisions and two people named Chen Qing. */
+function namesakes(): DirectorySeed {
+  const seed = demoSeed();
+  const service = (id: string, parentId: string) => ({
+    ...seed.departments.find((item) => item.id === 'd-ops-it')!,
+    id,
+    parentId,
+    name: 'Service',
+  });
+  const intern = seed.jobTitles.find((item) => !item.enabled)!;
+  const work = (userId: string, departmentId: string, isPrimary: boolean) => ({
+    id: `a-${userId}-${departmentId}`,
+    userId,
+    departmentId,
+    jobTitleId: intern.id,
+    isPrimary,
+    isLeader: false,
+  });
+  return {
+    ...seed,
+    departments: [
+      ...seed.departments,
+      service('d-sales-service', 'd-sales'),
+      service('d-ops-service', 'd-ops'),
+    ],
+    people: [
+      ...seed.people,
+      ...['first', 'second'].map((name, position) => ({
+        id: `u-chen-${position + 1}`,
+        name: 'Chen Qing',
+        username: `chen.${name}`,
+        disabled: false,
+      })),
+    ],
+    assignments: [
+      ...seed.assignments,
+      work('u-chen-1', 'd-sales-service', true),
+      work('u-chen-1', 'd-ops-service', false),
+      work('u-chen-2', 'd-ops-service', true),
+    ],
+  };
+}
 
 describe('Departments & members', () => {
   // A mouse close of a panel holds the still pointer until it moves; the next test starts with a pointer that moved.
@@ -246,6 +292,38 @@ describe('Departments & members', () => {
     expect(within(unassigned).getByText('No department')).toBeTruthy();
     expect(within(unassigned).getByText('—')).toBeTruthy();
   });
+
+  it.each(['desktop', 'phone'])(
+    'marks an additional department and a disabled job title on a %s',
+    async (width) => {
+      if (width === 'phone')
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          matches: query.includes('max-width'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      try {
+        // Only one department's own assignments show, so nothing else says which of them is the primary one.
+        await renderDepartmentPage(`${MEMBERS}?department=d-ops-service`, {
+          directory: new DirectoryDouble(namesakes()),
+        });
+        const members = await screen.findByRole('region', { name: 'Members' });
+        const entry = async (username: string) => {
+          const found = await within(members).findByText(username);
+          return found.closest<HTMLElement>('tr, article')!;
+        };
+        const additional = await entry('chen.first');
+        expect(within(additional).getByText('Additional')).toBeVisible();
+        expect(additional.textContent).toContain('Intern(Disabled)');
+        const primary = await entry('chen.second');
+        expect(within(primary).queryByText('Additional')).toBeNull();
+        expect(primary.textContent).toContain('Intern(Disabled)');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('finds people by name, marks the chosen one among the results and returns to the department once cleared', async () => {
     const { calls, history } = await renderDepartmentPage(
@@ -775,7 +853,9 @@ describe('Departments & members', () => {
       within(picker).getByRole('button', { name: 'Confirm' }),
     );
     await userEvent.click(
-      within(drawer).getByRole('checkbox', { name: 'Yael Boyd is a head' }),
+      within(drawer).getByRole('checkbox', {
+        name: 'Yael Boyd (yael.boyd) is a head',
+      }),
     );
     await userEvent.click(within(drawer).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -948,7 +1028,9 @@ describe('Departments & members', () => {
     );
     expect(
       within(drawer)
-        .getByRole('radio', { name: 'Legal Affairs is the primary department' })
+        .getByRole('radio', {
+          name: 'Operations/Legal Affairs is the primary department',
+        })
         .getAttribute('aria-checked'),
     ).toBe('true');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
@@ -967,6 +1049,100 @@ describe('Departments & members', () => {
     });
   });
 
+  it('names both rows of a person working in two departments of the same name by their paths', async () => {
+    const directory = new DirectoryDouble(namesakes());
+    await renderDepartmentPage(`${MEMBERS}/users/u-chen-1`, { directory });
+    const drawer = await drawerWith('chen.first');
+    for (const path of ['Sales & Marketing/Service', 'Operations/Service']) {
+      const field = await within(drawer).findByRole('button', {
+        name: `Department ${path}`,
+      });
+      expect(field.textContent).toBe(path);
+      for (const [role, name] of [
+        ['button', `Job title in ${path}`],
+        ['radio', `${path} is the primary department`],
+        ['checkbox', `Head of ${path}`],
+        ['button', `Remove ${path}`],
+      ] as const)
+        expect(within(drawer).getByRole(role, { name })).toBeVisible();
+    }
+  });
+
+  it('starts the path of a row at the first department the viewer may see', async () => {
+    const directory = new DirectoryDouble(namesakes());
+    const tree = directory.tree();
+    await renderDepartmentPage(`${MEMBERS}/users/u-chen-1`, {
+      directory,
+      answer: (call) =>
+        call.path === 'departments/tree'
+          ? {
+              data: {
+                ...tree,
+                departments: tree.departments.filter(
+                  (item) => item.id !== 'd-sales',
+                ),
+              },
+            }
+          : undefined,
+    });
+    const drawer = await drawerWith('chen.first');
+    const field = await within(drawer).findByRole('button', {
+      name: 'Department Service',
+    });
+    expect(field.textContent).toBe('Service');
+    expect(
+      within(drawer).getByRole('button', {
+        name: 'Department Operations/Service',
+      }),
+    ).toBeVisible();
+    // Neither the text nor an accessible name gives the hidden parent away.
+    expect(drawer.outerHTML).not.toContain('Sales &amp; Marketing');
+  });
+
+  it('tells people of the same name apart by username, in whichever order they were chosen', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}/add?department=d-ops-it`,
+      { directory: new DirectoryDouble(namesakes()) },
+    );
+    const drawer = await drawerWith('Operations/IT');
+    const picker = await openPeople(drawer, /People/);
+    for (const username of ['chen.second', 'chen.first'])
+      await userEvent.click(
+        await within(picker).findByRole('checkbox', {
+          name: new RegExp(`^Chen Qing\\s*${username}`),
+        }),
+      );
+    for (const username of ['chen.second', 'chen.first'])
+      expect(
+        within(picker).getByRole('button', {
+          name: `Remove Chen Qing (${username})`,
+        }),
+      ).toBeVisible();
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    );
+    expect(
+      within(drawer).getByRole('button', { name: /^People/ }).textContent,
+    ).toBe('Chen Qingchen.secondChen Qingchen.first');
+    const rows = within(
+      within(drawer).getByRole('list', { name: 'People to add' }),
+    );
+    expect(rows.getByText('chen.second')).toBeVisible();
+    await userEvent.click(
+      rows.getByRole('checkbox', { name: 'Chen Qing (chen.first) is a head' }),
+    );
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      calls.find((call) => call.path.endsWith('/addMembers'))?.json,
+    ).toEqual({
+      members: [
+        { userId: 'u-chen-2', jobTitleId: null, isLeader: false },
+        { userId: 'u-chen-1', jobTitleId: null, isLeader: true },
+      ],
+    });
+  });
+
   it('warns only when this edit removes every department of a member', async () => {
     await renderDepartmentPage(`${MEMBERS}/users/u-06`);
     const drawer = await drawerWith('riley.parker');
@@ -975,7 +1151,9 @@ describe('Departments & members', () => {
     );
     expect(within(drawer).queryByRole('alert')).toBeNull();
     await userEvent.click(
-      within(drawer).getByRole('button', { name: 'Remove Legal Affairs' }),
+      within(drawer).getByRole('button', {
+        name: 'Remove Operations/Legal Affairs',
+      }),
     );
     expect(within(drawer).getByRole('alert').textContent).toBe(
       'All departments removed. This person will become unassigned after saving.',
@@ -1001,7 +1179,7 @@ describe('Departments & members', () => {
     const drawer = await drawerWith('riley.parker');
     await userEvent.click(
       await within(drawer).findByRole('checkbox', {
-        name: 'Head of Legal Affairs',
+        name: 'Head of Operations/Legal Affairs',
       }),
     );
     await userEvent.click(
@@ -1054,7 +1232,9 @@ describe('Departments & members', () => {
       },
       expectEdit: () =>
         expect(
-          screen.getByRole('checkbox', { name: 'Yael Boyd is a head' }),
+          screen.getByRole('checkbox', {
+            name: 'Yael Boyd (yael.boyd) is a head',
+          }),
         ).toBeTruthy(),
     },
     {
@@ -1392,7 +1572,7 @@ describe('Departments & members', () => {
       // A disabled job title of that name is not chosen.
       await userEvent.click(
         within(drawer).getByRole('button', {
-          name: 'Job title in Legal Affairs',
+          name: 'Job title in Operations/Legal Affairs',
         }),
       );
       await userEvent.type(
