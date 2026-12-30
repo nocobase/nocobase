@@ -95,6 +95,8 @@ it('requires globally unique Provider identifiers', () => {
     },
   };
   registry.registerProvider(definition);
+  expect(registry.provider('smtp')).toBe(definition);
+  expect(registry.channelType('smtp')?.messageType).toBe('email');
   expect(() =>
     registry.registerProvider({ ...definition, messageType: 'im' }),
   ).toThrow('already registered');

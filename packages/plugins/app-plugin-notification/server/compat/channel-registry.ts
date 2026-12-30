@@ -88,6 +88,18 @@ function legacyChannelConfig(
 
 /** @deprecated Use @nocobase/notification. */
 export class NotificationRegistry extends Registry {
+  private readonly providerDefinitions = new Map<
+    string,
+    NotificationProviderDefinition
+  >();
+  /** @deprecated Use channelType() to inspect the registered transport. */
+  provider(type: string): NotificationProviderDefinition | undefined {
+    return this.providerDefinitions.get(type);
+  }
+  /** @deprecated Use channelType() to inspect the registered transport. */
+  channel(type: string): NotificationChannelDefinition | undefined {
+    return this.channelDefinitions.get(type);
+  }
   private readonly channelDefinitions = new Map<
     string,
     NotificationChannelDefinition
@@ -118,6 +130,7 @@ export class NotificationRegistry extends Registry {
       );
     const providerDefinition = definition;
     const { type, messageType, label } = definition;
+    this.providerDefinitions.set(type, definition);
     const lookupChannel = () => {
       const found = this.channelDefinitions.get(messageType);
       if (!found)

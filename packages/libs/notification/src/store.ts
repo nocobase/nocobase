@@ -924,6 +924,10 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
       .updateTable<DeliveryRow>('notificationDeliveries')
       .set({
         status,
+        ...(status === 'accepted' && {
+          recipientSnapshot: '{}',
+          messageSnapshot: '{}',
+        }),
         nextRunAt: null,
         lastError: error ? JSON.stringify(sanitizeError(error)) : null,
         retryResolution: null,
