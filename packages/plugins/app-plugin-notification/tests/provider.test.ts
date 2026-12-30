@@ -1,3 +1,19 @@
+import { AppConfig, defineAppConfig } from '@nocobase/app-server/config';
+import {
+  NotificationKindNotFoundError,
+  NotificationError,
+  notificationServiceToken as coreService,
+  notificationLocaleResolverToken,
+  NotificationTemplateInvalidError,
+} from '@nocobase/notification';
+import {
+  createFakeChannel,
+  createTestNotificationRuntime,
+  MemoryNotificationDeliveryStore,
+  MemoryNotificationTemplateStore,
+  MemoryNotificationPreferenceStore,
+} from '@nocobase/notification/testing';
+import { notificationUserLocalesToken } from '../server/tokens.js';
 import {
   authorizationToken,
   type Authorization,
@@ -14,7 +30,7 @@ import type {
   ChannelInstance,
   ChannelPreparationInput,
   ChannelSendResult,
-} from '../server/channel-type.js';
+} from '@nocobase/notification';
 import { NotificationProvider } from '../server/providers/notification.js';
 import { notificationRuntimeToken } from '../server/runtime.js';
 import {
@@ -25,6 +41,71 @@ import { notificationTemplateRegistryToken } from '../server/templates.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
 describe('@nocobase/app-plugin-notification provider', () => {
+  it('allows extension registration before the configuration store attaches', async () => {
+    const container = createContainer(true);
+    const config = new AppConfig();
+    await config.loadAll();
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    const section = defineAppConfig({
+      defaults: { channels: {}, jobs: 'memory' },
+      writable: true,
+    });
+    config.defineSections(new Map([['notification', section.rules!]]));
+    config.mergeDefaults({
+      config: { store: { type: 'database' } },
+      notification: { channels: {}, jobs: 'memory' },
+      jobs: { backends: { memory: {}, deliveries: {} } },
+    });
+    const provider = new NotificationProvider({ container, config });
+    provider.register();
+    container
+      .resolve(notificationExtensionRegistryToken)
+      .registerChannelType(createFakeChannel({ type: 'push' }).ChannelClass);
+    await config.attachStore({
+      name: 'memory',
+      shared: false,
+      read: async () => ({
+        revision: '1',
+        entries: { 'notification.jobs': 'deliveries' },
+      }),
+      write: vi.fn(),
+    });
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_READ_BEFORE_STORE'),
+    );
+    expect(container.resolveIfCreated(coreService)).toBeUndefined();
+    expect(
+      container.resolve(coreService).channels.channelType('push'),
+    ).toBeDefined();
+    expect(
+      container.resolve(jobExecutorServiceToken).getJobExecutor,
+    ).toHaveBeenCalledWith(provider.name, 'deliveries');
+  });
+
+  it('preserves the missing kind error only for legacy notify', async () => {
+    const container = createContainer(true);
+    new NotificationProvider({
+      container,
+      config: configSections({}),
+    }).register();
+    const request = container
+      .resolve(notificationServiceToken)
+      .notify('missing', { to: ['alice'] });
+    await expect(request).rejects.toBeInstanceOf(NotificationKindNotFoundError);
+    await expect(request).rejects.toMatchObject({
+      code: 'NOTIFICATION_KIND_NOT_FOUND',
+      kind: 'missing',
+    });
+    const send = () =>
+      container
+        .resolve(coreService)
+        .send({ to: { users: ['alice'] }, template: 'missing' });
+    expect(send).toThrow(NotificationError);
+    expect(send).toThrow(
+      expect.objectContaining({ code: 'NOTIFICATION_TEMPLATE_NOT_FOUND' }),
+    );
+  });
   it('registers, activates, and closes the core manager', async () => {
     const container = createContainer(true);
     const provider = new NotificationProvider({
@@ -54,7 +135,7 @@ describe('@nocobase/app-plugin-notification provider', () => {
     }
     registry.registerChannelType(FakeChannel);
     const notification = container.resolve(notificationRuntimeToken);
-    expect(container.resolve(notificationServiceToken)).toBe(notification);
+    expect(container.resolve(notificationServiceToken)).not.toBe(notification);
     const activate = vi.spyOn(notification, 'activate');
     const start = vi.spyOn(notification, 'start');
     const close = vi.spyOn(notification, 'close');
@@ -201,3 +282,143 @@ function createContainer(withDatabase: boolean): ServiceContainer {
   } as unknown as Authorization);
   return container;
 }
+
+it('shares legacy registrations, deliveries and locale resolution with the core service', async () => {
+  const container = createContainer(true);
+  const warn = vi.fn();
+  const logger = createLogger({ level: 'silent' });
+  vi.spyOn(logger, 'child').mockReturnValue(logger);
+  vi.spyOn(logger, 'warn').mockImplementation(warn);
+  vi.spyOn(container.resolve(loggingToken), 'getLogger').mockReturnValue(
+    logger,
+  );
+  const provider = new NotificationProvider({
+    container,
+    config: configSections({
+      notification: {
+        channels: { one: { type: 'email' }, two: { type: 'email' } },
+      },
+    }),
+  });
+  provider.register();
+  const old = container.resolve(notificationServiceToken);
+  const service = container.resolve(coreService);
+  const response: {
+    result: import('@nocobase/notification').ProviderSendResult;
+  } = {
+    result: {
+      status: 'failed',
+      disposition: 'never',
+      error: { message: 'rejected', category: 'provider' },
+    },
+  };
+  const channel = createFakeChannel({
+    get result() {
+      return response.result;
+    },
+    type: 'email',
+    users: { alice: [{ address: 'alice@example.test' }] },
+  });
+  container
+    .resolve(notificationExtensionRegistryToken)
+    .registerChannelType(channel.ChannelClass);
+  const registry = container.resolve(notificationTemplateRegistryToken);
+  const definition = {
+    id: 'task.created',
+    name: 'Task',
+    trigger: 'Created',
+    recipients: 'Owner',
+    businessRule: 'Once',
+    category: 'Task',
+    contributor: 'tasks',
+    languagePolicy: 'User',
+    locales: ['en-US', 'zh-CN'],
+    variables: [],
+    channels: { email: 'on' } as const,
+    defaults: (locale: string) => ({ title: locale, body: 'Hello' }),
+    sample: {},
+  };
+  expect(() =>
+    registry.register({
+      ...definition,
+      applicationTemplate: {} as never,
+      store: new MemoryNotificationTemplateStore(),
+    }),
+  ).toThrow(NotificationTemplateInvalidError);
+  registry.register(definition);
+  expect(service.templates.list()[0].id).toBe(definition.id);
+  service.useDeliveryStore(new MemoryNotificationDeliveryStore());
+  service.usePreferenceStore(new MemoryNotificationPreferenceStore());
+  service.useTemplateStore(new MemoryNotificationTemplateStore());
+  container.instance(notificationUserLocalesToken, {
+    resolve: async () => new Map([['alice', 'zh-CN']]),
+  });
+  try {
+    await provider.start();
+    const sent = await old.notify(definition.id, { to: ['alice'] });
+    expect(
+      (await service.getNotification(sent.send!.notificationId))?.deliveries,
+    ).toHaveLength(1);
+    expect(channel.sent[0].content.title).toBe('zh-CN');
+    response.result = { status: 'accepted' };
+    const delivery = sent.send!.deliveries[0];
+    expect(delivery.status).toBe('failed');
+    await service.retryDelivery({
+      deliveryId: delivery.id,
+      reason: 'Provider recovered',
+    });
+    expect(
+      (await service.getNotification(sent.send!.notificationId))?.deliveries[0]
+        .status,
+    ).toBe('accepted');
+    container.instance(notificationLocaleResolverToken, {
+      resolve: async () => new Map([['alice', 'en-US']]),
+    });
+    for (let i = 0; i < 2; i++)
+      await service.send({ to: { users: ['alice'] }, template: definition.id });
+    expect(channel.sent[2].content.title).toBe('en-US');
+    expect(warn).toHaveBeenCalledOnce();
+    const message = { title: 'native', body: 'Hello' };
+    const batch = await old.send({
+      messages: { one: message, two: message },
+      idempotencyKey: 'legacy-batch',
+    });
+    expect(
+      (await service.logs.getDispatch(batch.notificationId))?.deliveries,
+    ).toHaveLength(2);
+    expect(await old.sendTransient({ channel: 'one', message })).toEqual([
+      { status: 'accepted' },
+    ]);
+    expect((await service.logs.listDeliveries({})).items).toHaveLength(5);
+  } finally {
+    await provider.shutdown();
+  }
+});
+it('resolves an injected core service lazily from the old token', async () => {
+  const container = createContainer(true);
+  const service = createTestNotificationRuntime({ preset: 'default' });
+  container.instance(coreService, service);
+  const provider = new NotificationProvider({
+    container,
+    config: configSections({}),
+  });
+  provider.register();
+  try {
+    container
+      .resolve(notificationExtensionRegistryToken)
+      .registerChannelType(
+        createFakeChannel({ type: 'injected' }).ChannelClass,
+      );
+    expect(service.channels.channelType('injected')).toBeDefined();
+    const result = await container
+      .resolve(notificationServiceToken)
+      .sendTransient({ channel: 'email', message: { title: 'Test' } });
+    expect(result).toEqual([{ status: 'accepted' }]);
+    expect(service.sent).toHaveLength(1);
+    expect(
+      container.resolveIfCreated(notificationRuntimeToken),
+    ).toBeUndefined();
+  } finally {
+    await service.close();
+  }
+});

@@ -153,7 +153,7 @@ export interface NotificationDeliveryCount {
   readonly count: number;
 }
 
-export interface NotificationStore {
+export interface NotificationDeliveryStore {
   now(): Promise<string>;
   create(bundle: NotificationLogBundle): Promise<void>;
   createOrGetByIdempotency(
@@ -171,6 +171,7 @@ export interface NotificationStore {
   listLogs(
     limit?: number,
     before?: NotificationLogCursor,
+    template?: string,
   ): Promise<readonly NotificationLogRecord[]>;
   getDelivery(id: string): Promise<NotificationDeliveryRecord | undefined>;
   /** Deliveries newest first, ties broken by id, starting after `before` when given, skipping `offset` rows. */
@@ -323,7 +324,7 @@ interface RetryAuditRow extends Row {
   createdAt: string;
 }
 
-export class DatabaseNotificationStore implements NotificationStore {
+export class DatabaseNotificationDeliveryStore implements NotificationDeliveryStore {
   constructor(private readonly database: DatabaseManager) {}
   async now(): Promise<string> {
     return new Date().toISOString();
@@ -404,6 +405,7 @@ export class DatabaseNotificationStore implements NotificationStore {
   async listLogs(
     limit: number = 100,
     before?: NotificationLogCursor,
+    template?: string,
   ): Promise<readonly NotificationLogRecord[]> {
     let query = this.database
       .query()
@@ -412,6 +414,7 @@ export class DatabaseNotificationStore implements NotificationStore {
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .limit(limit);
+    if (template) query = query.where('kind', '=', template);
     if (before)
       query = query.where((builder) =>
         builder.or([
@@ -865,6 +868,10 @@ export class DatabaseNotificationStore implements NotificationStore {
             .updateTable<DeliveryRow>('notificationDeliveries')
             .set({
               status,
+              ...(status === 'accepted' && {
+                messageSnapshot: '{}',
+                recipientSnapshot: '{}',
+              }),
               nextRunAt: nextRunAt ?? null,
               lastError: error ? JSON.stringify(sanitizeError(error)) : null,
               retryResolution: null,
@@ -920,6 +927,10 @@ export class DatabaseNotificationStore implements NotificationStore {
       .updateTable<DeliveryRow>('notificationDeliveries')
       .set({
         status,
+        ...(status === 'accepted' && {
+          recipientSnapshot: '{}',
+          messageSnapshot: '{}',
+        }),
         nextRunAt: null,
         lastError: error ? JSON.stringify(sanitizeError(error)) : null,
         retryResolution: null,
@@ -1092,10 +1103,10 @@ function batches(ids: readonly string[]): string[][] {
   return result;
 }
 
-export function createDatabaseNotificationStore(
+export function createDatabaseNotificationDeliveryStore(
   database: DatabaseManager,
-): NotificationStore {
-  return new DatabaseNotificationStore(database);
+): NotificationDeliveryStore {
+  return new DatabaseNotificationDeliveryStore(database);
 }
 
 export function summarizeNotificationDeliveries(

@@ -1,0 +1,264 @@
+import { expect, it, vi } from 'vitest';
+import {
+  createTestNotificationRuntime,
+  createFakeChannel,
+  MemoryNotificationDeliveryStore,
+  MemoryNotificationPreferenceStore,
+  MemoryNotificationTemplateStore,
+} from '../src/testing.js';
+import {
+  NotificationTemplateInvalidError,
+  renderTemplateText,
+  findUnknownPlaceholders,
+} from '../src/index.js';
+
+const definition = {
+  id: 'order.created',
+  contributor: 'orders',
+  category: 'Orders',
+  name: 'Order',
+  trigger: 'Created',
+  recipients: 'Owner',
+  businessRule: 'Once',
+  languagePolicy: 'User',
+  locales: ['en-US', 'zh-CN'],
+  variables: [{ name: 'name', description: 'Name' }],
+  channels: { email: 'on' } as const,
+  defaults: (locale: string) => ({
+    title: locale + ' {{name}}',
+    body: 'Order',
+  }),
+  sample: { name: 'Alice' },
+};
+it('renders once, locks lazy stores and keeps direct messages out of storage', async () => {
+  const runtime = createTestNotificationRuntime({
+    preset: 'default',
+    users: { u1: { email: 'owner@example.test', locale: 'zh-CN' } },
+  });
+  const store = new MemoryNotificationDeliveryStore();
+  const delivery = vi.fn(() => store);
+  const preference = vi.fn(() => new MemoryNotificationPreferenceStore());
+  const template = vi.fn(() => new MemoryNotificationTemplateStore());
+  runtime.useDeliveryStore(delivery);
+  runtime.usePreferenceStore(preference);
+  runtime.useTemplateStore(template);
+  runtime.templates.register(definition);
+  expect(template).not.toHaveBeenCalled();
+  const key = { template: definition.id, locale: 'zh-CN' };
+  const sink = vi.fn();
+  runtime.logs.addSink({ name: 'test', write: sink });
+  runtime.logs.addSink({
+    name: 'broken',
+    write() {
+      throw new Error('offline');
+    },
+  });
+  try {
+    expect(
+      await runtime.templates.save({
+        ...key,
+        title: 'Hi {{name}}',
+        expectedRevision: 0,
+      }),
+    ).toEqual({ status: 'saved', revision: 1 });
+    expect(
+      await runtime.templates.save({
+        ...key,
+        title: 'Stale',
+        expectedRevision: 0,
+      }),
+    ).toEqual({ status: 'conflict' });
+    expect((await runtime.templates.preview(key))?.content.title).toBe(
+      'Hi Alice',
+    );
+    await expect(
+      runtime.templates.preview({ ...key, draft: { title: '{{secret}}' } }),
+    ).rejects.toBeInstanceOf(NotificationTemplateInvalidError);
+    await runtime.start();
+    for (const change of [
+      () => runtime.useDeliveryStore(delivery),
+      () => runtime.usePreferenceStore(preference),
+      () => runtime.useTemplateStore(template),
+    ])
+      expect(change).toThrow(/before starting/);
+    const input = {
+      to: { users: ['u1', 'u1'] },
+      template: definition.id,
+      data: { name: '{{name}}' },
+      idempotencyKey: 'order-1',
+    };
+    const result = await runtime.send(input);
+    expect(result.notificationId).toBeTruthy();
+    expect((await runtime.send(input)).deduplicated).toBe(true);
+    const direct = await runtime.sendDirect({
+      to: { channel: 'email', recipients: ['owner@example.test'] },
+      template: definition.id,
+      data: { name: 'Alice' },
+    });
+    expect(direct.results[0].status).toBe('accepted');
+    expect(runtime.sent.map((row) => [row.mode, row.title])).toEqual([
+      ['reliable', 'Hi {{name}}'],
+      ['direct', 'en-US Alice'],
+    ]);
+    const page = await runtime.logs.listDeliveries({});
+    expect(page.items).toHaveLength(1);
+    expect(await store.getDelivery(page.items[0].delivery.id)).toMatchObject({
+      recipientSnapshot: {},
+      messageSnapshot: {},
+    });
+    expect(sink.mock.calls.map(([e]) => e.mode)).toEqual([
+      'reliable',
+      'direct',
+    ]);
+    expect(JSON.stringify([page, sink.mock.calls])).not.toMatch(
+      /owner@example|Alice|Hi /,
+    );
+    await runtime.send({ ...input, idempotencyKey: 'order-2' });
+    expect(
+      await runtime.logs.listDispatches({ template: 'unrelated', limit: 1 }),
+    ).toEqual({ items: [] });
+    const first = await runtime.logs.listDispatches({
+      template: definition.id,
+      limit: 1,
+    });
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).toBeDefined();
+    for (const factory of [delivery, preference, template])
+      expect(factory).toHaveBeenCalledOnce();
+    expect(
+      await runtime.templates.reset({ ...key, expectedRevision: 1 }),
+    ).toEqual({ status: 'saved', revision: 2 });
+  } finally {
+    await runtime.close();
+  }
+});
+it('rejects ambiguous and sensitive sends before writing', async () => {
+  const runtime = createTestNotificationRuntime({ preset: 'default' });
+  runtime.templates.register({ ...definition, deliveryMode: 'direct-only' });
+  const to = { channel: 'in-app' };
+  try {
+    expect(() => runtime.send({ to, template: definition.id })).toThrow(
+      expect.objectContaining({ code: 'NOTIFICATION_TEMPLATE_DIRECT_ONLY' }),
+    );
+    for (const field of ['source', 'idempotencyKey'])
+      await expect(
+        runtime.sendDirect({ to, message: {}, [field]: 'secret' }),
+      ).rejects.toMatchObject({ code: 'NOTIFICATION_DIRECT_INVALID' });
+    await expect(
+      runtime.send({
+        to: { ...to, recipients: ['external'] },
+        content: { title: 't', body: 'b' },
+      }),
+    ).rejects.toMatchObject({
+      code: 'NOTIFICATION_EXTERNAL_RECIPIENTS_UNSUPPORTED',
+    });
+    await expect(
+      runtime.send({
+        to: { users: ['u'] },
+        content: { title: 't', body: 'b' },
+      } as never),
+    ).rejects.toMatchObject({ code: 'NOTIFICATION_CHANNEL_TYPES_REQUIRED' });
+    expect((await runtime.logs.listDispatches()).items).toEqual([]);
+  } finally {
+    await runtime.close();
+  }
+});
+it('only resolves own properties and removes unused links', () => {
+  expect(
+    renderTemplateText('Hi {{user.name}}\n\n{{targetUrl}}', {
+      user: { name: '{{secret}}' },
+      secret: 'private',
+    }),
+  ).toBe('Hi {{secret}}');
+  expect(findUnknownPlaceholders('{{bad}} {{', ['name'])).toEqual([
+    'bad',
+    '{{',
+  ]);
+});
+
+it('replays a named template before rendering changed copy and rejects changed requests', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  const defaults = vi.fn(definition.defaults);
+  app.templates.register({ ...definition, defaults });
+  const input = {
+    to: { channel: 'email', recipients: ['a@example.test'] },
+    template: definition.id,
+    data: { name: 'Alice' },
+    idempotencyKey: 'named',
+  };
+  try {
+    const first = await app.send(input);
+    defaults.mockReturnValue({ title: 'New', body: 'Changed' });
+    defaults.mockClear();
+    expect(await app.send(input)).toMatchObject({
+      notificationId: first.notificationId,
+      deduplicated: true,
+    });
+    expect(defaults).not.toHaveBeenCalled();
+    expect(app.sent).toHaveLength(1);
+    for (const changed of [
+      { data: { name: 'Bob' } },
+      { to: { ...input.to, recipients: ['b@example.test'] } },
+    ]) {
+      await expect(app.send({ ...input, ...changed })).rejects.toMatchObject({
+        code: 'IDEMPOTENCY_KEY_CONFLICT',
+      });
+    }
+  } finally {
+    await app.close();
+  }
+});
+it('uses explicit channel families and reports available channels and templates', async () => {
+  const fake = createFakeChannel({
+    type: 'custom',
+    users: { u: [{ id: 'u' }] },
+  });
+  class Chat extends fake.ChannelClass {
+    static readonly messageType = 'im';
+  }
+  const app = createTestNotificationRuntime({
+    channels: { chat: { type: 'custom' } },
+    channelTypes: [Chat],
+  });
+  app.templates.register({ ...definition, channels: { im: 'on' } });
+  try {
+    await app.send({ to: { users: ['u'] }, template: definition.id });
+    expect(fake.sent).toHaveLength(1);
+    await expect(
+      app.sendDirect({ to: { channel: 'im' }, message: {} }),
+    ).rejects.toMatchObject({
+      code: 'NOTIFICATION_CHANNEL_NOT_FOUND',
+      message: expect.stringMatching(/to.channel.*chat.*custom.*im/),
+    });
+    await expect(
+      app.sendDirect({ to: { channel: 'chat' }, template: 'missing' }),
+    ).rejects.toMatchObject({
+      code: 'NOTIFICATION_TEMPLATE_NOT_FOUND',
+      message: expect.stringMatching(/ServiceProvider.boot.*order.created/),
+    });
+  } finally {
+    await app.close();
+  }
+});
+it('keeps store bindings replaceable after status reads and subscriptions until activation', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  const unsubscribe = app.onStatusChanged({ notificationId: 'a' }, () => {});
+  await app.getNotification('a');
+  const store = new MemoryNotificationDeliveryStore();
+  app.useDeliveryStore(store);
+  const prefs = new MemoryNotificationPreferenceStore();
+  app.usePreferenceStore(prefs);
+  app.useTemplateStore(new MemoryNotificationTemplateStore());
+  try {
+    await app.start();
+    expect(app.manager.preferences).toBe(prefs);
+    const result = await app.send({
+      to: { channel: 'email' },
+      message: { title: 'ok' },
+    });
+    expect(await store.getLog(result.notificationId!)).toBeDefined();
+  } finally {
+    unsubscribe();
+    await app.close();
+  }
+});

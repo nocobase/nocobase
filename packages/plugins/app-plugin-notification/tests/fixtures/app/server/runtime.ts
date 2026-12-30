@@ -25,10 +25,10 @@ import type {
   ChannelPreparationInput,
   ChannelSendInput,
   NotificationContent,
-} from '../../../../server/channel-type.js';
+} from '@nocobase/notification';
 import { notificationTemplateRegistryToken } from '../../../../server/templates.js';
 import { notificationExtensionRegistryToken } from '../../../../server/tokens.js';
-import type { NotificationConfigInput } from '../../../../server/types.js';
+import type { NotificationConfigInput } from '@nocobase/notification';
 
 /** The audit events the application recorded, for assertions. */
 export const fixtureAudit: AuditEvent[] = [];

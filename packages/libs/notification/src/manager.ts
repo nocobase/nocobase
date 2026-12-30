@@ -1,8 +1,9 @@
-import { resolveChannelType } from '@nocobase/app-server/config';
+import { safeLogError } from './redaction.js';
+import { resolveChannelType } from './channel-config.js';
 import { ServiceContainer } from '@nocobase/service-provider';
+import { NotificationError } from './error.js';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { legacyChannelConfig } from './channel-type-adapter.js';
 
 import {
   ChannelManager,
@@ -15,7 +16,7 @@ import {
   notifyRequestFingerprint,
   validateNotificationIdempotencyKey,
 } from './idempotency.js';
-import { notificationUserLocalesToken } from './tokens.js';
+import { notificationLocaleResolverToken } from './runtime.js';
 import type {
   ChannelConfigSummaryItem,
   ChannelErrorGuidance,
@@ -29,7 +30,7 @@ import type {
 import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
-} from '../shared/preferences.js';
+} from './shared-preferences.js';
 import { NotificationLogs } from './logs.js';
 import { resolveNotificationTargetUrl } from './target-url.js';
 import {
@@ -40,7 +41,7 @@ import type { NotificationKindRuntime } from './templates.js';
 import type {
   NotificationTemplateContent,
   NotificationTemplateText,
-} from '../shared/templates.js';
+} from './shared-templates.js';
 import {
   DatabaseNotificationPreferenceStore,
   type NotificationPreferenceStore,
@@ -52,14 +53,14 @@ import {
 } from './registry.js';
 import { NOTIFICATION_NAMESPACE } from './types.js';
 import {
-  createDatabaseNotificationStore,
+  createDatabaseNotificationDeliveryStore,
   summarizeNotificationDeliveries,
   type NotificationDeliveryRecord,
   type NotificationDeliveryStatus,
   type NotificationErrorRecord,
   type NotificationLogRecord,
   type NotificationRetryResolutionRecord,
-  type NotificationStore,
+  type NotificationDeliveryStore,
 } from './store.js';
 import type {
   NotificationDeliveryStatusSnapshot,
@@ -71,8 +72,8 @@ import type {
   NotificationNotifyResult,
   NotificationProviderIdentity,
   NotificationRetryDeliveryInput,
-  NotificationSendInput,
-  NotificationSendResult,
+  BatchInput,
+  BatchResult,
   NotificationStatusChangedEvent,
   NotificationStatusChangedFilter,
   NotificationStatusChangedListener,
@@ -203,7 +204,7 @@ function isUnattempted(status: NotificationDeliveryStatus): boolean {
 }
 
 interface DispatchResult {
-  readonly send: NotificationSendResult;
+  readonly send: BatchResult;
   readonly skipped: NotificationNotifyResult['skipped'];
 }
 
@@ -248,9 +249,20 @@ export class NotificationManager<
   },
 > {
   readonly logs: NotificationLogs;
-  readonly store: NotificationStore;
+  private readonly defaultStore?: NotificationDeliveryStore;
+  private readonly defaultPreferences?: NotificationPreferenceStore;
+  get store(): NotificationDeliveryStore {
+    return this.options.store ?? this.defaultStore!;
+  }
+  get preferences(): NotificationPreferenceStore {
+    return this.options.preferences ?? this.defaultPreferences!;
+  }
+  private activationStarted = false;
+  get storesLocked(): boolean {
+    return this.activationStarted;
+  }
   readonly registry: NotificationRegistry;
-  readonly preferences: NotificationPreferenceStore;
+
   private readonly channelManager: ChannelManager;
   private readonly container: ServiceContainer;
 
@@ -280,22 +292,34 @@ export class NotificationManager<
       if (value !== undefined && (!Number.isInteger(value) || value < 1))
         throw new Error(`Notification ${key} must be a positive integer.`);
     }
+    if (!options.database && (!options.store || !options.preferences))
+      throw new NotificationError(
+        'NOTIFICATION_STORE_REQUIRED',
+        'Pass a database or both a delivery and a preference store.',
+      );
     this.container = options.container ?? new ServiceContainer();
     this.registry = options.registry ?? createNotificationRegistry();
-    this.store =
-      options.store ?? createDatabaseNotificationStore(options.database);
-    this.logs = new NotificationLogs(this.store);
-    this.preferences =
-      options.preferences ??
-      new DatabaseNotificationPreferenceStore(options.database);
+    if (!options.store)
+      this.defaultStore = createDatabaseNotificationDeliveryStore(
+        options.database!,
+      );
+    this.logs = options.logs ?? new NotificationLogs(this.store);
+    if (!options.preferences)
+      this.defaultPreferences = new DatabaseNotificationPreferenceStore(
+        options.database!,
+      );
+    const resolveStore = () => this.store;
     this.channelManager = new ChannelManager({
       logger: options.logger,
-      store: this.store,
+      get store() {
+        return resolveStore();
+      },
       leaseMs: options.leaseMs,
       providerTimeoutMs: options.providerTimeoutMs,
       retry: () => this.currentConfig().retry,
       resolveRuntime: async (type): Promise<void> => this.ensureRuntime(type),
       onDeliveryChanged: (delivery): void => {
+        this.logs.record(delivery);
         this.scheduleStatusChanged(delivery.notificationId);
         this.scheduleRetry(delivery);
       },
@@ -316,6 +340,7 @@ export class NotificationManager<
    * of waiting forever.
    */
   async activate(): Promise<void> {
+    this.activationStarted = true;
     this.registry.validate(this.currentConfig());
     if (Object.keys(this.currentConfig().channels).length === 0) return;
     this.activation ??= this.activateInternal().catch((error: unknown) => {
@@ -395,13 +420,40 @@ export class NotificationManager<
       // The executor stays set up: a later start() activates again on it.
       this.activation = undefined;
       this.options.logger.error(
-        { event: 'notification.manager.start_failed', err: error },
+        {
+          event: 'notification.manager.start_failed',
+          err: safeLogError(error),
+        },
         'Failed to start Notification Manager.',
       );
       throw error;
     }
   }
 
+  async composeMessage(
+    name: string,
+    addresses: readonly string[],
+    content: NotificationContent,
+  ): Promise<object> {
+    await this.ensureRuntime(name);
+    const audience = this.channelManager.audience(name);
+    if (addresses.length && !audience?.resolveExternalRecipients)
+      throw new NotificationError(
+        'NOTIFICATION_EXTERNAL_RECIPIENTS_UNSUPPORTED',
+        'Implement resolveExternalRecipients() for external addresses.',
+      );
+    if (!audience?.compose)
+      throw new NotificationError(
+        'NOTIFICATION_COMPOSE_REQUIRED',
+        'Implement compose() or send a native message.',
+      );
+    return audience.compose(
+      content,
+      addresses.length
+        ? await audience.resolveExternalRecipients!(addresses)
+        : [],
+    );
+  }
   /** Credentials must never enter notification snapshots or persistent job payloads. */
   sendTransient(input: {
     readonly channel: string;
@@ -419,9 +471,10 @@ export class NotificationManager<
     return this.channelManager.sendTransient(input.channel, input.message);
   }
 
-  send(
-    input: NotificationSendInput<TChannels>,
-  ): Promise<NotificationSendResult> {
+  sendBatch(input: BatchInput<TChannels>): Promise<BatchResult> {
+    return this.send(input);
+  }
+  send(input: BatchInput<TChannels>): Promise<BatchResult> {
     return this.trackRequest(() => this.sendInternal(input));
   }
 
@@ -441,9 +494,24 @@ export class NotificationManager<
     return request;
   }
 
+  /** @internal Replay named template sends before accessing mutable template text. */
+  sendTemplateBatch(
+    key: string,
+    fingerprint: string,
+    prepare: () => Promise<BatchInput<TChannels>>,
+  ): Promise<BatchResult> {
+    return this.trackRequest(async () => {
+      validateNotificationIdempotencyKey(key);
+      await this.activate();
+      const previous = await this.replayExisting(key, fingerprint);
+      if (previous) return previous.send;
+      return this.sendInternal(await prepare(), fingerprint);
+    });
+  }
   private async sendInternal(
-    input: NotificationSendInput<TChannels>,
-  ): Promise<NotificationSendResult> {
+    input: BatchInput<TChannels>,
+    templateFingerprint?: string,
+  ): Promise<BatchResult> {
     await this.activate();
     validateNotificationIdempotencyKey(input.idempotencyKey);
     if (
@@ -496,14 +564,15 @@ export class NotificationManager<
       message[channel] = validated.message;
       expandedRecipients.push(...validated.recipients);
     }
-    const requestFingerprint = notificationRequestFingerprint({
-      ...input,
-      messages: message,
-    });
-    const existing = await this.replayExisting(
-      input.idempotencyKey,
-      requestFingerprint,
-    );
+    const requestFingerprint =
+      templateFingerprint ??
+      notificationRequestFingerprint({
+        ...input,
+        messages: message,
+      });
+    const existing =
+      !templateFingerprint &&
+      (await this.replayExisting(input.idempotencyKey, requestFingerprint));
     if (existing) return existing.send;
     const result = await this.sendExpanded({
       idempotencyKey: input.idempotencyKey,
@@ -690,13 +759,53 @@ export class NotificationManager<
     return this.trackRequest(() => this.notifyInternal(kind, input));
   }
 
+  async notifyContent(
+    kindId: string,
+    input: NotificationNotifyInput,
+    content: NotificationTemplateContent,
+  ): Promise<NotificationNotifyResult> {
+    if (!input.channelTypes?.length)
+      throw new NotificationError(
+        'NOTIFICATION_CHANNEL_TYPES_REQUIRED',
+        'Provide to.channelTypes for user content.',
+      );
+    return this.trackRequest(() =>
+      this.notifyInternal(kindId, { ...input, data: { content } }, content),
+    );
+  }
   private async notifyInternal(
     kindId: string,
     input: NotificationNotifyInput,
+    inline?: NotificationTemplateContent,
   ): Promise<NotificationNotifyResult> {
+    if (!inline) this.options.kinds?.assertReliable?.(kindId);
     await this.activate();
-    const kind: NotificationKindRuntime | undefined =
-      this.options.kinds?.kind(kindId);
+    const kind: NotificationKindRuntime | undefined = inline
+      ? {
+          view: {
+            id: kindId,
+            contributor: NOTIFICATION_NAMESPACE,
+            categoryKey: kindId,
+            category: kindId,
+            locales: ['en-US'],
+            localeMode: 'combined',
+            name: kindId,
+            trigger: '',
+            recipients: '',
+            businessRule: '',
+            languagePolicy: '',
+            variables: [],
+            channels: [],
+          },
+          channelSelection: 'sender',
+          policies: [...new Set(input.channelTypes)].map((type) => ({
+            type,
+            adjustable: false,
+            policy: 'sender',
+          })),
+          render: async () => inline,
+        }
+      : this.options.kinds?.kind(kindId);
     if (!kind) throw new NotificationKindNotFoundError(kindId);
     if (!Array.isArray(input?.to))
       throw new Error('Notification to must list application user ids.');
@@ -886,11 +995,14 @@ export class NotificationManager<
     if (kind.view.localeMode === 'combined' || offered.length <= 1)
       return () => fallback;
     const container = this.options.container;
-    const chosen: ReadonlyMap<string, string> = container?.has(
-      notificationUserLocalesToken,
-    )
-      ? await container.resolve(notificationUserLocalesToken).resolve(userIds)
-      : new Map();
+    const resolver =
+      this.options.localeResolver?.() ??
+      (container?.has(notificationLocaleResolverToken)
+        ? container.resolve(notificationLocaleResolverToken)
+        : undefined);
+    const chosen = resolver
+      ? await resolver.resolve(userIds)
+      : new Map<string, string>();
     return (userId) => {
       const locale = chosen.get(userId);
       return locale !== undefined && offered.includes(locale)
@@ -923,7 +1035,7 @@ export class NotificationManager<
         this.options.logger.warn(
           {
             event: 'notification.notify.channel_unavailable',
-            err: error,
+            err: safeLogError(error),
             channel: name,
           },
           'A notification channel is unavailable; notify() tries the next one of its type.',
@@ -975,7 +1087,7 @@ export class NotificationManager<
           this.options.logger.warn(
             {
               event: 'notification.channel.start_failed',
-              err: error,
+              err: safeLogError(error),
               channel: name,
             },
             'A notification channel could not start; the settings page reports it.',
@@ -1086,7 +1198,7 @@ export class NotificationManager<
       readonly title: string;
       readonly body: string;
     },
-  ): Promise<NotificationSendResult> {
+  ): Promise<BatchResult> {
     const sent = await this.trackRequest(async () => {
       const config = this.currentConfig().channels[name];
       if (!config || config.enabled === false)
@@ -1127,7 +1239,7 @@ export class NotificationManager<
             },
             recipients,
           ),
-        } as NotificationSendInput<TChannels>['messages'],
+        } as BatchInput<TChannels>['messages'],
       });
     });
     return this.firstAttempt(sent);
@@ -1138,9 +1250,7 @@ export class NotificationManager<
    * queue, possibly in another process, so right after a send nothing tells whether the channel works. Not tracked as a
    * request, so it never holds up a shutdown.
    */
-  private async firstAttempt(
-    sent: NotificationSendResult,
-  ): Promise<NotificationSendResult> {
+  private async firstAttempt(sent: BatchResult): Promise<BatchResult> {
     const until =
       Date.now() + (this.options.testResultWaitMs ?? TEST_RESULT_WAIT_MS);
     let current = sent;
@@ -1294,7 +1404,10 @@ export class NotificationManager<
     void this.emitCurrentStatus(id, subscription, sequence).catch(
       (error: unknown) => {
         this.options.logger.warn(
-          { event: 'notification.status_initial_read_failed', err: error },
+          {
+            event: 'notification.status_initial_read_failed',
+            err: safeLogError(error),
+          },
           'Failed to read initial notification status for a listener.',
         );
       },
@@ -1395,6 +1508,7 @@ export class NotificationManager<
     if (activation) await this.options.executor.shutdown();
     await Promise.allSettled([...this.runtimePromises.values()]);
     await this.channelManager.close();
+    await this.logs.close();
     this.runtimePromises.clear();
     this.runtimeConfigs.clear();
     this.started = false;
@@ -1416,7 +1530,7 @@ export class NotificationManager<
       this.options.logger.warn(
         {
           event: 'notification.delivery.enqueue_failed',
-          err: error,
+          err: safeLogError(error),
           deliveryId,
         },
         'Failed to enqueue notification Delivery; reconciler will enqueue it later.',
@@ -1452,7 +1566,7 @@ export class NotificationManager<
               this.options.logger.warn(
                 {
                   event: 'notification.delivery.retry_schedule_failed',
-                  err: error,
+                  err: safeLogError(error),
                   deliveryId: delivery.id,
                 },
                 'Failed to reschedule a notification Delivery retry.',
@@ -1485,8 +1599,10 @@ export class NotificationManager<
     let recoveredCount = 0;
     for (;;) {
       const recovered = await this.store.recoverExpired(now, batchSize);
-      for (const delivery of recovered)
+      for (const delivery of recovered) {
+        this.logs.record(delivery);
         this.scheduleStatusChanged(delivery.notificationId);
+      }
       recoveredCount += recovered.length;
       if (recovered.length < batchSize) break;
     }
@@ -1602,7 +1718,7 @@ export class NotificationManager<
         this.options.logger.warn(
           {
             event: 'notification.status_emit_failed',
-            err: error,
+            err: safeLogError(error),
             notificationId,
           },
           'Failed to emit a notification status change.',
@@ -1647,7 +1763,7 @@ export class NotificationManager<
         this.options.logger.warn(
           {
             event: 'notification.status_listener_failed',
-            err: error,
+            err: safeLogError(error),
             notificationId: event.notificationId,
           },
           'Notification status listener failed.',
@@ -1742,42 +1858,14 @@ export class NotificationManager<
           publicBasePath: this.options.publicBasePath,
         },
         config,
+        { logger: this.options.logger, now: () => this.store.now() },
       );
       register(runtime);
       return;
     }
-    const legacyConfig = legacyChannelConfig(config);
-    const providerDefinition = this.registry.provider(type);
-    const definition =
-      providerDefinition &&
-      this.registry.channel(providerDefinition.messageType);
-    if (!providerDefinition || !definition)
-      throw new NotificationTransportUnavailableError(
-        `Notification Channel type "${type}" is unavailable.`,
-      );
-    const channel = await definition.createChannel(
-      { logger: this.options.logger },
-      legacyConfig,
+    throw new NotificationTransportUnavailableError(
+      'Notification channel type is unavailable.',
     );
-    const provider = await providerDefinition.createProvider(
-      { logger: this.options.logger, now: () => this.store.now() },
-      legacyConfig,
-    );
-    if (provider.type !== type) {
-      await provider.close?.();
-      throw new Error(
-        'Notification Provider runtime type must match its definition.',
-      );
-    }
-    register({
-      channel,
-      provider: {
-        type: provider.type,
-        capabilities: provider.capabilities ?? providerDefinition.capabilities,
-        send: (input) => provider.send(input),
-        close: provider.close ? () => provider.close!() : undefined,
-      },
-    });
   }
 }
 

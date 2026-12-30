@@ -1,8 +1,11 @@
-import { normalizeBasePath } from '@nocobase/app-server/support';
+function normalizeBasePath(value: string) {
+  const base = value.trim().replace(/^\/+|\/+$/gu, '');
+  return base ? '/' + base : '';
+}
 import {
   validateNotificationTarget,
   type NotificationTarget,
-} from '../shared/target.js';
+} from './shared-target.js';
 import type { ChannelContext } from './channel-type.js';
 
 // Only a configured HTTP(S) origin can supply the host of a route in a public message.

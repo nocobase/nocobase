@@ -1,2 +1,3 @@
 dist/
 /.registry-test-app/
+.tsbuild/

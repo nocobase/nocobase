@@ -1,3 +1,4 @@
+import { safeLogError } from './redaction.js';
 import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '@nocobase/logging';
@@ -7,7 +8,7 @@ import { NOTIFICATION_PROVIDER_ERROR_CATEGORIES } from './types.js';
 import type {
   NotificationAttemptRecord,
   NotificationDeliveryRecord,
-  NotificationStore,
+  NotificationDeliveryStore,
 } from './store.js';
 import type {
   NotificationChannel,
@@ -20,6 +21,9 @@ import type {
 
 /** What `notify()` and test sends use of a channel: see `ChannelInstance.resolveUsers()` and `compose()`. */
 export interface ChannelAudience {
+  resolveExternalRecipients?(
+    addresses: readonly string[],
+  ): readonly object[] | Promise<readonly object[]>;
   resolveUsers?(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly object[]>>;
@@ -37,7 +41,7 @@ export interface ChannelRuntime {
 
 export interface ChannelManagerOptions {
   readonly logger: Logger;
-  readonly store: NotificationStore;
+  readonly store: NotificationDeliveryStore;
   readonly resolveRuntime?: (type: string) => Promise<void>;
   readonly onDeliveryChanged?: (delivery: NotificationDeliveryRecord) => void;
   readonly leaseMs?: number;
@@ -82,7 +86,7 @@ export class ChannelManager {
       this.options.logger.warn(
         {
           event: 'notification.provider.close_failed',
-          err: error,
+          err: safeLogError(error),
           providerType: runtime.provider.type,
         },
         'Failed to close notification Provider.',
@@ -294,7 +298,7 @@ export class ChannelManager {
         this.options.logger.warn(
           {
             event: 'notification.provider.close_failed',
-            err: error,
+            err: safeLogError(error),
             providerType: provider.type,
           },
           'Failed to close notification Provider.',
@@ -601,7 +605,7 @@ export class ChannelManager {
             this.options.logger.warn(
               {
                 event: 'notification.delivery.lease_renew_failed',
-                err: error,
+                err: safeLogError(error),
                 deliveryId,
               },
               'Failed to renew notification Delivery lease.',

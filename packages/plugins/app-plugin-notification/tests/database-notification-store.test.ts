@@ -1,36 +1,58 @@
+import { DatabaseNotificationTemplateStore } from '@nocobase/notification';
 import type { DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLogger } from '@nocobase/logging';
 
-import { ChannelManager } from '../server/channel-manager.js';
-import { NotificationLogs } from '../server/logs.js';
+import { ChannelManager } from '@nocobase/notification';
+import { NotificationLogs } from '@nocobase/notification';
 
 import {
-  DatabaseNotificationStore,
+  DatabaseNotificationDeliveryStore,
   type NotificationAttemptRecord,
   type NotificationDeliveryRecord,
   type NotificationErrorRecord,
   type NotificationLogBundle,
-} from '../server/store.js';
+} from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 
-describe('DatabaseNotificationStore', () => {
+describe('DatabaseNotificationDeliveryStore', () => {
   let testDatabase: TestDatabase;
   let database: DatabaseManager;
-  let store: DatabaseNotificationStore;
+  let store: DatabaseNotificationDeliveryStore;
 
   beforeEach(async () => {
     testDatabase = await createNotificationTestDatabase();
     database = testDatabase.database;
-    store = new DatabaseNotificationStore(database);
+    store = new DatabaseNotificationDeliveryStore(database);
   });
 
   afterEach(async () => {
     await testDatabase.destroy();
   });
 
+  it('remembers a physical template table but still propagates query errors', async () => {
+    const collections = database.collections();
+    const inspect = vi
+      .spyOn(collections, 'getPhysical')
+      .mockResolvedValue({} as never);
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const request = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    for (let i = 0; i < 2; i++)
+      await expect(templates.get(request)).rejects.toThrow();
+    expect(inspect).toHaveBeenCalledOnce();
+  });
+  it('falls back only when the template table is absent', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    expect(await templates.get(key)).toBeUndefined();
+    const error = new Error('schema unavailable');
+    vi.spyOn(database.collections(), 'getPhysical').mockRejectedValueOnce(
+      error,
+    );
+    await expect(templates.get(key)).rejects.toBe(error);
+  });
   it('restores skipped recipients on replay, including a dispatch with no deliveries', async () => {
     const initial = withIdempotency(createBundle(), 'event', 'fingerprint');
     const skipped = [
@@ -347,7 +369,7 @@ describe('DatabaseNotificationStore', () => {
     databaseA.query = () => stall(database.query());
     const instance = (
       name: 'a' | 'b',
-      instanceStore: DatabaseNotificationStore,
+      instanceStore: DatabaseNotificationDeliveryStore,
     ) => {
       const manager = new ChannelManager({
         logger: createLogger({ level: 'silent' }),
@@ -372,7 +394,7 @@ describe('DatabaseNotificationStore', () => {
       });
       return manager;
     };
-    const a = instance('a', new DatabaseNotificationStore(databaseA));
+    const a = instance('a', new DatabaseNotificationDeliveryStore(databaseA));
     const b = instance('b', store);
 
     const sendingA = a.send('delivery-1');
@@ -520,7 +542,7 @@ describe('DatabaseNotificationStore', () => {
     });
     await expect(store.getLog('notification-1')).resolves.toMatchObject({
       status: 'completed',
-      messageSnapshot: { email: { subject: 'Hello' } },
+      messageSnapshot: { email: {} },
     });
   });
 

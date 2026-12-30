@@ -1,3 +1,4 @@
+import { notificationRuntimeToken } from '../server/runtime.js';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
@@ -244,7 +245,7 @@ test('applies saved retries and rate limits to the next delivery and request wit
   });
   // Deliveries retry by the saved settings from now on.
   expect(
-    app.container.resolve(notificationServiceToken).deliverySettings().retry,
+    app.container.resolve(notificationRuntimeToken).deliverySettings().retry,
   ).toMatchObject({ maxAttempts: 4, intervalMs: 2_000 });
   // The next test send counts against the saved limit.
   const send = () =>

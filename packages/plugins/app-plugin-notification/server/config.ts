@@ -1,1 +1,4 @@
-export type { NotificationConfig, NotificationConfigInput } from './types.js';
+export type {
+  NotificationConfig,
+  NotificationConfigInput,
+} from '@nocobase/notification';

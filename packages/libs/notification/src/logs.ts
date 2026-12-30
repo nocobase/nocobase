@@ -7,7 +7,7 @@ import type {
   NotificationLogCursor,
   NotificationLogRecord,
   NotificationRetryAuditRecord,
-  NotificationStore,
+  NotificationDeliveryStore,
 } from './store.js';
 import { summarizeNotificationDeliveries } from './store.js';
 import { groupByKey } from './group-by.js';
@@ -44,8 +44,180 @@ export interface NotificationDeliveryLogDetails extends NotificationDeliveryLogE
   readonly retryAudits: readonly NotificationRetryAuditRecord[];
 }
 
+export type NotificationLogEvent =
+  | {
+      readonly mode: 'reliable';
+      readonly notificationId: string;
+      readonly deliveryId: string;
+      readonly channel: string;
+      readonly channelType: string;
+      readonly template?: string;
+      readonly recipientKey?: string;
+      readonly status: 'accepted' | 'failed' | 'unknown';
+      readonly attemptCount: number;
+      readonly durationMs: number;
+      readonly error?: import('./store.js').NotificationErrorRecord;
+
+      readonly occurredAt: string;
+    }
+  | {
+      readonly mode: 'direct';
+      readonly channel: string;
+      readonly channelType: string;
+      readonly template?: string;
+      readonly recipientCount: number;
+      readonly status: 'accepted' | 'failed' | 'unknown';
+      readonly durationMs: number;
+      readonly error?: import('./store.js').NotificationErrorRecord;
+      readonly occurredAt: string;
+    };
+
+export interface NotificationLogSink {
+  readonly name: string;
+  write(event: NotificationLogEvent): void | Promise<void>;
+  close?(): void | Promise<void>;
+}
+type Query = NotificationDeliveryFilter & {
+  channel?: string;
+  template?: string;
+  limit?: number;
+  cursor?: NotificationLogCursor;
+  offset?: number;
+};
+export type NotificationLogsFacade = Pick<
+  NotificationLogs,
+  | 'listDeliveries'
+  | 'countDeliveries'
+  | 'getDelivery'
+  | 'listDispatches'
+  | 'getDispatch'
+  | 'addSink'
+>;
 export class NotificationLogs {
-  constructor(private readonly store: NotificationStore) {}
+  constructor(
+    private readonly resolve:
+      NotificationDeliveryStore | (() => NotificationDeliveryStore),
+  ) {}
+  private get store() {
+    return typeof this.resolve === 'function' ? this.resolve() : this.resolve;
+  }
+  private readonly sinks = new Set<NotificationLogSink>();
+  addSink(sink: NotificationLogSink): () => void {
+    this.sinks.add(sink);
+    return () => {
+      this.sinks.delete(sink);
+    };
+  }
+  emit(event: NotificationLogEvent): void {
+    for (const sink of this.sinks)
+      void Promise.resolve()
+        .then(() => sink.write(event))
+        .catch(() => undefined);
+  }
+  async close(): Promise<void> {
+    await Promise.allSettled(
+      [...this.sinks].map(async (sink) => sink.close?.()),
+    );
+    this.sinks.clear();
+  }
+  record(d: NotificationDeliveryRecord): void {
+    if (
+      !this.sinks.size ||
+      !(
+        d.status === 'accepted' ||
+        d.status === 'failed' ||
+        d.status === 'unknown'
+      )
+    )
+      return;
+    this.emit({
+      mode: 'reliable',
+      notificationId: d.notificationId,
+      deliveryId: d.id,
+      channel: d.channelName,
+      channelType: d.channelType,
+      status: d.status,
+      attemptCount: d.attemptCount,
+      durationMs: Date.parse(d.updatedAt) - Date.parse(d.createdAt),
+      occurredAt: d.updatedAt,
+      ...(d.recipientKey && { recipientKey: maskRecipientKey(d.recipientKey) }),
+      ...(d.lastError && { error: sanitizeError(d.lastError) }),
+    });
+  }
+  async listDeliveries({
+    channel,
+    template,
+    limit = 50,
+    cursor,
+    offset,
+    ...filter
+  }: Query = {}): Promise<{
+    items: readonly NotificationDeliveryLogEntry[];
+    nextCursor?: NotificationLogCursor;
+  }> {
+    const rows = await this.listDeliveryLog(
+      {
+        ...filter,
+        ...(channel && { channelName: channel }),
+        ...(template && { kind: template }),
+      },
+      limit + 1,
+      cursor,
+      offset,
+    );
+    const last = rows[limit - 1]?.delivery;
+    return {
+      items: rows.slice(0, limit),
+      ...(rows.length > limit &&
+        last && { nextCursor: { id: last.id, createdAt: last.createdAt } }),
+    };
+  }
+  countDeliveries({ channel, template, ...filter }: Query = {}): ReturnType<
+    NotificationLogs['countDeliveryStatuses']
+  > {
+    return this.countDeliveryStatuses({
+      ...filter,
+      ...(channel && { channelName: channel }),
+      ...(template && { kind: template }),
+    });
+  }
+  async listDispatches({
+    limit = 50,
+    cursor,
+    template,
+  }: Pick<Query, 'limit' | 'cursor' | 'template'> = {}): Promise<{
+    items: readonly NotificationLogDetails[];
+    nextCursor?: NotificationLogCursor;
+  }> {
+    const rows = await this.store.listLogs(limit + 1, cursor, template);
+    const last = rows[limit - 1];
+    return {
+      items: await this.details(rows.slice(0, limit)),
+      ...(rows.length > limit &&
+        last && { nextCursor: { id: last.id, createdAt: last.createdAt } }),
+    };
+  }
+  async getDispatch(id: string): Promise<
+    | (NotificationLogDetails & {
+        skipped: NonNullable<NotificationLogRecord['skipped']>;
+        skippedSummary: Record<string, number>;
+      })
+    | undefined
+  > {
+    const log = await this.store.getLog(id);
+    if (!log) return;
+    const skipped = (log.skipped ?? []).map(
+      ({ userId, channelType, reason }) => ({
+        userId: maskRecipientKey(userId),
+        channelType,
+        reason,
+      }),
+    );
+    const skippedSummary: Record<string, number> = {};
+    for (const { reason } of skipped)
+      skippedSummary[reason] = (skippedSummary[reason] ?? 0) + 1;
+    return { ...(await this.details([log]))[0], skipped, skippedSummary };
+  }
 
   async list(
     limit?: number,
