@@ -426,6 +426,35 @@ describe('adding and changing a source', () => {
     });
   });
 
+  it('checks nothing about users that are not synced', async () => {
+    const off = {
+      enabled: false,
+      linkByUsername: false,
+      linkByEmail: false,
+      createAccounts: false,
+    };
+    const departments = { ...noDepartments, enabled: true };
+    for (const input of [hrSource, ownDirectory]) {
+      const source = await add(input({ users: off, departments }));
+      expect(source.users).toEqual(off);
+      expect(
+        await change(source, { users: { ...off, enabled: true } }),
+      ).toMatchObject({
+        status: 400,
+        body: { error: { metadata: { path: 'users.createAccounts' } } },
+      });
+      expect(
+        await change(source, { departments: noDepartments }),
+      ).toMatchObject({
+        status: 400,
+        body: { error: { metadata: { path: 'users.enabled' } } },
+      });
+      expect(
+        await change(source, { users: people, departments: noDepartments }),
+      ).toMatchObject({ status: 200 });
+    }
+  });
+
   it('checks an option for users only while they are synced, and keeps what was entered', async () => {
     const options = { baseDn: 'dc=example', userFilter: 'broken' };
     const departments = { ...noDepartments, enabled: true };

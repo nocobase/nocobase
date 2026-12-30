@@ -337,7 +337,11 @@ function SourceEditor({
             <PendingButton
               busy={pending === 'start'}
               pendingLabel={t('form.saving')}
-              disabled={!!pending || !values.users.enabled || !!writing}
+              disabled={
+                !!pending ||
+                !!writing ||
+                !(values.users.enabled || values.departments.enabled)
+              }
               onClick={() => void save('start')}
             >
               {t('form.saveAndStart')}
