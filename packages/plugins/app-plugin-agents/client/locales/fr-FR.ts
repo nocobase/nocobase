@@ -1986,6 +1986,8 @@ const frFR: LocaleResource<typeof enUS> = {
     restoreSize: 'Revenir au panneau latéral',
     openPage: 'Ouvrir en plein écran',
     openInPanel: 'Ouvrir dans le panneau latéral',
+    openInPanelSending:
+      'S’ouvre dans le panneau latéral une fois le message envoyé',
     openPageSending: 'S’ouvre en plein écran une fois le message envoyé',
     focusPageComposer: 'Aller à la zone de message',
     pageReadOnly: 'Cette conversation partagée est en lecture seule',

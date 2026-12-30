@@ -1892,6 +1892,7 @@ const koKR: LocaleResource<typeof enUS> = {
     restoreSize: '사이드 패널로 돌아가기',
     openPage: '전체 화면으로 열기',
     openInPanel: '사이드 패널에서 열기',
+    openInPanelSending: '메시지를 보낸 후 사이드 패널에서 열립니다',
     openPageSending: '메시지를 보낸 후 전체 화면으로 열립니다',
     focusPageComposer: '메시지 입력창으로 이동',
     pageReadOnly: '공유된 대화는 보기만 할 수 있습니다',
