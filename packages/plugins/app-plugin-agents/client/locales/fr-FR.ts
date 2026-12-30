@@ -41,6 +41,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Mes conversations',
   fileUsage: 'Pièces jointes du chat',
+  skillFileUsage: 'Fichiers des compétences',
   modelSuggestions: {
     design:
       'Raisonnement le plus avancé : propositions, architecture, enquêtes difficiles et revue des modifications importantes ; aussi implémentation courante et modifications entre paquets.',
@@ -126,6 +127,8 @@ const frFR: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Ce Chat Agent n’est pas disponible.',
       EFFORT_UNSUPPORTED:
         'Cet agent ne prend pas en charge le niveau de raisonnement choisi. Choisissez-en un autre.',
+      MODEL_KEY_REQUIRED:
+        'Saisissez à nouveau la clé API après avoir changé de fournisseur, de protocole, d’hôte ou de port.',
       MODEL_UNAVAILABLE: 'Ce modèle n’est pas disponible.',
       NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
       SERVICE_UNAVAILABLE:

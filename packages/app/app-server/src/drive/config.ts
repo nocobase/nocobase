@@ -63,7 +63,8 @@ export function defineDriveConfig(
       ...Array.from(fields, (field) => 'disks.*.' + field),
     ],
     readonly: protectedDisks.map((name) => 'disks.' + name + '.**'),
-    apply: 'restart',
+    apply: 'live',
+    liveMode: 'subscribe',
     secret: [
       'disks.*.credentials.accessKeyId',
       'disks.*.credentials.secretAccessKey',

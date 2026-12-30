@@ -396,6 +396,11 @@ const viVN: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
     goToLogin: 'Đến trang đăng nhập',
     signOutAndSignIn: 'Đăng xuất và đến trang đăng nhập',
+    verifyEmail:
+      'Tài khoản của bạn đã được tạo. Email xác minh đã được gửi đến {{email}}. Hãy mở liên kết trong email rồi đăng nhập.',
+    resendVerification: 'Gửi lại email xác minh',
+    verificationResent:
+      'Email xác minh đã được gửi lại đến {{email}}. Hãy mở liên kết trong email rồi đăng nhập.',
     accountCreated: 'Tài khoản của bạn đã được tạo. Hãy đăng nhập để tiếp tục.',
     errors: {
       notFound: 'Liên kết lời mời này không hợp lệ.',

@@ -337,6 +337,11 @@ export function nameFrom(title: string, provider: string): string {
   return slug || provider;
 }
 
+function modelOrigin(provider: string, baseUrl: string | null): string | null {
+  const url = baseUrl ?? modelProviderOf(provider)?.defaultBaseUrl;
+  return url ? new URL(url).origin : null;
+}
+
 function normalizeBaseUrl(value: string | null | undefined): string | null {
   const url = text(value);
   if (!url) return null;
@@ -524,12 +529,23 @@ export function createModelServices(deps: {
       : null;
     const provider = request.provider ?? saved?.provider;
     if (!provider) throw invalid('Choose a provider.');
+    const baseUrl =
+      request.baseUrl === undefined
+        ? (saved?.baseUrl ?? null)
+        : normalizeBaseUrl(request.baseUrl);
+    if (
+      saved?.apiKey &&
+      !text(request.apiKey) &&
+      (provider !== saved.provider ||
+        modelOrigin(provider, baseUrl) !== modelOrigin(provider, saved.baseUrl))
+    )
+      throw invalid(
+        'Enter the API key again after changing the provider, protocol, host, or port.',
+        { reason: 'MODEL_KEY_REQUIRED' },
+      );
     return {
       provider,
-      baseUrl:
-        request.baseUrl === undefined
-          ? (saved?.baseUrl ?? null)
-          : normalizeBaseUrl(request.baseUrl),
+      baseUrl,
       apiKey:
         request.apiKey === undefined
           ? (saved?.apiKey ?? null)
@@ -624,6 +640,17 @@ export function createModelServices(deps: {
         input.baseUrl === undefined
           ? undefined
           : normalizeBaseUrl(input.baseUrl);
+      if (
+        current.apiKeyEncrypted &&
+        !text(input.apiKey) &&
+        baseUrl !== undefined &&
+        modelOrigin(current.provider, baseUrl) !==
+          modelOrigin(current.provider, current.baseUrl)
+      )
+        throw invalid(
+          'Enter the API key again after changing the provider, protocol, host, or port.',
+          { reason: 'MODEL_KEY_REQUIRED' },
+        );
       if (
         baseUrl === null &&
         !modelProviderOf(current.provider)?.defaultBaseUrl

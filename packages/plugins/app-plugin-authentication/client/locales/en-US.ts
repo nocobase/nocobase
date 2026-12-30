@@ -219,6 +219,8 @@ const messages = {
       config: 'Configured in {{path}}',
     },
     signIn: {
+      verificationLink:
+        'This verification link is invalid or has expired. Sign in with your password to get a new one.',
       failed: 'Could not sign in. Please try again.',
       notLinked:
         'This account is not linked to a user yet. Sign in another way, then link it in Account & security.',

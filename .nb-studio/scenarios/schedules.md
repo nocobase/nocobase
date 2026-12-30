@@ -120,6 +120,11 @@ function: Schedules
     "key": "schedules.load-failed",
     "title": "An administrator opens Schedules while tasks or runs cannot be loaded",
     "expected": "The page says the list could not be loaded and offers Retry instead of an empty table or a zero count. After Retry succeeds the list appears."
+  },
+  {
+    "key": "schedules.retention-refresh",
+    "title": "A manager keeps the Configuration tab open while another manager changes how long run history is kept",
+    "expected": "After Refresh, or after a save that is refused because the settings changed, the fields show the values the other manager saved and Save is unavailable until a field is edited again. An edit to a setting the other manager did not change stays in its field."
   }
 ]
 ```

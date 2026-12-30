@@ -9,6 +9,7 @@ import { useApiKeysAdminApi, type MemberKey } from '../lib/admin-api.js';
 export type { MemberKey } from '../lib/admin-api.js';
 
 const IDLE_DAYS = 90;
+const MEMBER_KEYS_PAGE = 20;
 
 type Filter = 'all' | 'sameAsMember' | 'idle';
 interface MemberKeysState {
@@ -78,6 +79,14 @@ export function useMemberKeys(
         .then(
           (answer) => {
             if (!active) return;
+            const lastPage = Math.max(
+              1,
+              Math.ceil(answer.total / MEMBER_KEYS_PAGE),
+            );
+            if (page > lastPage) {
+              setPage(lastPage);
+              return;
+            }
             setError(undefined);
             setFound(answer);
             setReadQuery(query);
@@ -95,8 +104,9 @@ export function useMemberKeys(
       clearTimeout(timer);
     };
   }, [admin, search, filter, page, revision, query]);
-  const pageSize = 20;
-  const pages = found ? Math.max(1, Math.ceil(found.total / pageSize)) : 1;
+  const pages = found
+    ? Math.max(1, Math.ceil(found.total / MEMBER_KEYS_PAGE))
+    : 1;
   const clearFilters = () => {
     setSearch('');
     setFilter('all');

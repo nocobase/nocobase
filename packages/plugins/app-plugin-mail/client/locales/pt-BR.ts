@@ -6,6 +6,7 @@ import pagesPtBR from '../../shared/locales/pages.pt-BR.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   ...pagesPtBR,
+  fileUsage: 'Anexos de e-mail',
   content: {
     memberSyncPending:
       'O corpo ainda não terminou de ser baixado. Ele poderá ser lido após a próxima sincronização do membro.',

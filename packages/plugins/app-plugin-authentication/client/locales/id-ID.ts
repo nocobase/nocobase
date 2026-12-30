@@ -27,6 +27,10 @@ const idID: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'Reset kata sandi layanan mandiri tidak diaktifkan. Hubungi administrator untuk mengatur ulang kata sandi Anda.',
     PASSWORD_TOO_LONG: 'Kata sandi ini terlalu panjang.',
+    verificationEmailSent:
+      'Verifikasi alamat email Anda sebelum masuk. Email verifikasi telah dikirim; periksa kotak masuk Anda.',
+    verificationEmailResent:
+      'Email verifikasi telah dikirim ulang. Periksa kotak masuk Anda.',
     EMAIL_NOT_VERIFIED: 'Verifikasi alamat email Anda sebelum masuk.',
     INVALID_TOKEN: 'Tautan ini tidak valid atau telah kedaluwarsa.',
     TOKEN_EXPIRED: 'Tautan ini telah kedaluwarsa.',
@@ -280,6 +284,8 @@ const idID: LocaleResource<typeof enUS> = {
       config: 'Dikonfigurasi di {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Tautan verifikasi ini tidak valid atau sudah kedaluwarsa. Masuk dengan kata sandi Anda untuk mendapatkan yang baru.',
       failed: 'Tidak dapat masuk. Coba lagi.',
       notLinked:
         'Akun ini belum ditautkan ke pengguna. Masuk dengan cara lain, lalu tautkan di Akun & keamanan.',

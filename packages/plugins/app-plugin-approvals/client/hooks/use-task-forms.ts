@@ -35,6 +35,7 @@ export function useTaskForms(
   readonly values: FormValues;
   readonly opinion: string;
   readonly errors: Record<string, string>;
+  /** A changed field or an opinion that has not been sent. */
   readonly dirty: boolean;
   readonly change: (name: string, value: unknown) => void;
   readonly setOpinion: (value: string) => void;
@@ -93,19 +94,28 @@ export function useTaskForms(
   const draft = drafts[formKey];
   const values = useMemo(() => ({ ...initial, ...draft }), [initial, draft]);
   // Input of a task that is over, or that somebody else took, holds nobody back.
-  const open = new Set([formKey, ...document.myTasks.map((task) => task.id)]);
+  const open = new Set([
+    formKey,
+    ...document.myTasks
+      .filter((task) => task.status === 'pending')
+      .map((task) => task.id),
+  ]);
   return {
     initial,
     values,
     opinion: opinions[formKey] ?? '',
     errors,
-    dirty: Object.entries(drafts).some(
-      ([key, fields]) =>
-        open.has(key) &&
-        Object.entries(fields).some(
-          ([name, value]) => !same(value, shown.initials[key]?.[name]),
-        ),
-    ),
+    dirty:
+      Object.entries(drafts).some(
+        ([key, fields]) =>
+          open.has(key) &&
+          Object.entries(fields).some(
+            ([name, value]) => !same(value, shown.initials[key]?.[name]),
+          ),
+      ) ||
+      Object.entries(opinions).some(
+        ([key, opinion]) => open.has(key) && opinion.trim() !== '',
+      ),
     change: (name, value) => {
       setDrafts((current) => ({
         ...current,

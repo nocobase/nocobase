@@ -6,6 +6,7 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
+  fileUsage: 'E-Mail-Anhänge',
   content: {
     memberSyncPending:
       'Der Inhalt ist noch nicht vollständig heruntergeladen. Er ist nach der nächsten Synchronisierung des Mitglieds lesbar.',

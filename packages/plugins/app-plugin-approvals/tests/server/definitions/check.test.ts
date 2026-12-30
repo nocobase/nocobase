@@ -26,6 +26,35 @@ const codes = (problems: ReturnType<typeof check>) =>
   problems.map((problem) => problem.code);
 
 describe('check.example', () => {
+  it('rejects internal business relations even without a database', () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.reservedHookCollections.add('extensionLedger');
+    for (const target of [
+      'approvalFlowAttachments',
+      'main.approvalFlowAttachments',
+      'approvalFlowTasks',
+      'main.extensionLedger',
+    ]) {
+      const problems = check(
+        {
+          'model.json': {
+            fields: [
+              { name: 'record', type: 'belongsTo', target, targetKey: 'id' },
+            ],
+          },
+        },
+        { ...checkContext, extensions },
+      );
+      expect(problems).toContainEqual(
+        expect.objectContaining({
+          code: 'MODEL_INVALID',
+          path: '/fields/0/target',
+          message: 'This collection is reserved for internal use.',
+        }),
+      );
+    }
+  });
+
   it('checks selections and reports problems supplied by installed extensions', () => {
     const extensions = exampleChecks();
     const path = '/settings/example';

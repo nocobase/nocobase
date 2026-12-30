@@ -1,4 +1,6 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
+import { getRequestLocale } from '@nocobase/i18n/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -66,12 +68,25 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('json', CreateUserInput),
       async (context) => {
         const input = context.req.valid('json');
+        // Stays false when a retry only answers the first result.
+        let created = false;
         const user = await submitUserChange(
           container,
           context,
           input,
-          (users) => users.create(input),
+          async (users) => {
+            const result = await users.create(input);
+            created = true;
+            return result;
+          },
         );
+        // After the commit and without waiting: whether the email could be sent does not affect the account.
+        if (created)
+          void container
+            .resolve(authenticationToken)
+            .sendVerificationEmail(user.id, {
+              locale: getRequestLocale(context),
+            });
         logUserSecurityEvent(container, context, 'user.create', user.id, {
           roleScopes: Object.keys(input.roleScopes ?? {}).sort(),
         });

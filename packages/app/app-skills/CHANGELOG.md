@@ -1,5 +1,12 @@
 # @nocobase/app-skills
 
+## 3.0.0-beta.9
+
+### Patch Changes
+
+- 0e2d7ef: The Default template preinstalls the passkey plugin without registering it: System settings › Authentication offers Passkey with the command that registers the plugin. A button of the sign-in page can bring its own text in place of "Continue with …". The upgrade guide says what an existing application changes, and what replaces the former guide pages.
+- 42e0f18: Mirror the application shell in right-to-left languages such as Persian and Arabic. The sidebar, its collapse button and the phone's navigation drawer sit on the right, the Agent panel docks or floats on the left, and borders, arrows, swipes and the panel's resize handle follow. Left-to-right languages look and behave as before.
+
 ## 3.0.0-beta.8
 
 ### Patch Changes

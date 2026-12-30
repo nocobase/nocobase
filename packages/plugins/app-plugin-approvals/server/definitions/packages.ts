@@ -42,6 +42,8 @@ export interface ApprovalExport {
 }
 
 export interface ApprovalPackagesOptions {
+  readonly extensions?:
+    import('../spi.js').ApprovalExtensionRegistry | undefined;
   readonly definitions: ApprovalDefinitionsService;
   readonly management: () => ApprovalManagement;
   /** The approvals directory (`approvalsDir`). */
@@ -208,6 +210,10 @@ export class ApprovalPackages {
         )?.compiledHooks;
         if (artifact)
           (await import('../code/hooks.js')).restoreHooks(pkg.files, artifact);
+        await this.options.extensions?.beforeImportDirectory?.(
+          directory,
+          rest.authorId ?? null,
+        );
         results.push(
           await this.options.definitions.importPackage(pkg, {
             ...rest,

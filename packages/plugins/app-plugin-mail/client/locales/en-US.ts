@@ -3,6 +3,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
+  fileUsage: 'Mail attachments',
   content: {
     memberSyncPending:
       'The body has not finished downloading. It can be read after the member’s next synchronization.',

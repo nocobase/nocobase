@@ -512,6 +512,56 @@ function PermissionsForm({
   );
 }
 
+let openings = 0;
+
+/**
+ * Loads what the form starts from, once per opening. The form keeps its own draft, which later reads leave alone, so
+ * permissions cached by an earlier opening would be shown, and saved again, in place of the current ones. The number
+ * is state, not the lack of a cache: it survives the page being hidden while its access is checked again, and the
+ * draft with it.
+ */
+function EditablePermissions({
+  doc,
+  space,
+  spaceLabel,
+  onDone,
+}: {
+  readonly doc: KnowledgeDocSummary;
+  readonly space: SpaceRef;
+  readonly spaceLabel: string;
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation(ACCESS_NAMESPACE);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [opening] = useState(() => ++openings);
+  const permissions = useKnowledgePermissions(doc.id, opening);
+  if (permissions.data)
+    return (
+      <PermissionsForm
+        doc={doc}
+        space={space}
+        spaceLabel={spaceLabel}
+        permissions={permissions.data}
+        onDone={onDone}
+      />
+    );
+  return (
+    <div className='-mx-4 min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-4'>
+      <EntryAccess doc={doc} spaceLabel={spaceLabel} />
+      {permissions.isError ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('knowledge.permissions.loadFailed')}
+        </p>
+      ) : (
+        <div className='space-y-2'>
+          <Skeleton className='h-9 w-full' />
+          <Skeleton className='h-24 w-full' />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PermissionsDialog({
   open,
   onOpenChange,
@@ -530,7 +580,6 @@ export function PermissionsDialog({
   readonly editable?: boolean;
 }): ReactElement {
   const { t } = useTranslation(ACCESS_NAMESPACE);
-  const permissions = useKnowledgePermissions(open && editable ? doc.id : null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -556,29 +605,14 @@ export function PermissionsDialog({
               </Button>
             </DialogFooter>
           </>
-        ) : permissions.data ? (
-          <PermissionsForm
+        ) : (
+          <EditablePermissions
             key={doc.id}
             doc={doc}
             space={space}
             spaceLabel={spaceLabel}
-            permissions={permissions.data}
             onDone={() => onOpenChange(false)}
           />
-        ) : (
-          <div className='-mx-4 min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-4'>
-            <EntryAccess doc={doc} spaceLabel={spaceLabel} />
-            {permissions.isError ? (
-              <p className='text-sm text-muted-foreground'>
-                {t('knowledge.permissions.loadFailed')}
-              </p>
-            ) : (
-              <div className='space-y-2'>
-                <Skeleton className='h-9 w-full' />
-                <Skeleton className='h-24 w-full' />
-              </div>
-            )}
-          </div>
         )}
       </DialogContent>
     </Dialog>

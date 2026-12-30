@@ -5,6 +5,18 @@ function: Approval requests and tasks
 ```json
 [
   {
+    "key": "approvals.reserved-relation-options",
+    "title": "An applicant looks up a related record in an older form that references an internal collection",
+    "expected": "The related record is unavailable and the picker reveals no internal data, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
+    "key": "approvals.reserved-relation-submit",
+    "title": "An applicant submits a request whose related record would snapshot internal data",
+    "expected": "The form reports the related record as unavailable and the request remains unsubmitted, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
     "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list.",
@@ -58,6 +70,21 @@ function: Approval requests and tasks
     "key": "approvals.center-without-sidebar",
     "title": "A person switches lists where the application turns off the center's sidebar",
     "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts, a menu that filters by approval and a Start an approval button."
+  },
+  {
+    "key": "approvals.follow-changes",
+    "title": "An applicant watches a request while others act on it",
+    "expected": "With the request open in Started by me, a return shows its reason and Resubmit, and an approval shows Approved in both the list and the request without Withdraw, each without reloading the page and even when no number in the sidebar changes. Without a notification, choosing the open row again shows the latest state."
+  },
+  {
+    "key": "approvals.changed-while-typing",
+    "title": "A person keeps what they typed when the approval changes meanwhile",
+    "expected": "A typed comment or an unsaved form stays as it is, and a notice says the approval has been updated. Refresh in the notice shows the latest version."
+  },
+  {
+    "key": "approvals.unsent-comment",
+    "title": "An approver is asked before leaving a comment they have not submitted",
+    "expected": "Choosing another approval, or going back to the list on a phone, asks whether to leave the page. Stay keeps the comment. After the decision is submitted with the comment, the next approval or the list opens without a question."
   },
   {
     "key": "approvals.next-task",
@@ -180,7 +207,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.draft-edit",
     "title": "An applicant revises a draft",
-    "expected": "The saved draft reopens with the edited values and no pending reviewer task."
+    "expected": "Whether the draft was opened from All or from Drafts, saving keeps the edited text and line quantities on the form, also when it is saved twice in a row, and creates no reviewer task. Submitting it right away gives the approver the edited values. Edits made after a save still ask before the applicant leaves."
   },
   {
     "key": "approvals.draft-delete",

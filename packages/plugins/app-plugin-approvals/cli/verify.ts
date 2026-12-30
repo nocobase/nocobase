@@ -3,13 +3,17 @@ import { Args, type Interfaces } from '@oclif/core';
 import type { ApprovalBuildResult } from './build.ts';
 
 export default class ApprovalFlowsVerify extends AppCommand {
+  static override description =
+    'Check delivered files, compiled hooks and manifest hashes against the application sources. The extracted directory defaults to dist/approvals.';
+  static override examples: string[] = [
+    'pnpm nocobase approvals verify ./dist/approvals',
+  ];
   static override summary =
     'Compare approvals from an extracted deployment archive with this checkout and the build manifest.';
   static override args: {
-    directory: Interfaces.Arg<string, Interfaces.CustomOptions>;
+    dir: Interfaces.Arg<string | undefined, Interfaces.CustomOptions>;
   } = {
-    directory: Args.string({
-      required: true,
+    dir: Args.string({
       description:
         'The dist/approvals directory extracted from the final archive.',
     }),
@@ -27,7 +31,10 @@ export default class ApprovalFlowsVerify extends AppCommand {
     const { approvalExtensions, readRegistrations, usesPluginScopes } =
       await import('./extensions.ts');
     const { appDefaultLocale, gitCommit } = await import('./local.ts');
-    const out = path.resolve(args.directory);
+    const out =
+      args.dir === undefined
+        ? path.join(this.rootDir, 'dist', 'approvals')
+        : path.resolve(args.dir);
     const source = path.join(this.rootDir, 'approvals');
     const expected = await findApprovalDirectories(source);
     if (!expected.length)

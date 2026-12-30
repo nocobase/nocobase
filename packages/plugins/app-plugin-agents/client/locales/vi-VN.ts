@@ -41,6 +41,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',
+  skillFileUsage: 'Tệp kỹ năng',
   modelSuggestions: {
     design:
       'Suy luận mạnh nhất: đề xuất, kiến trúc, điều tra vấn đề khó và đánh giá thay đổi quan trọng; cũng triển khai thông thường và thay đổi nhiều gói.',
@@ -125,6 +126,8 @@ const viVN: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Chat Agent này không khả dụng.',
       EFFORT_UNSUPPORTED:
         'Tác nhân này không hỗ trợ mức suy luận đã chọn. Hãy chọn mức khác.',
+      MODEL_KEY_REQUIRED:
+        'Nhập lại khóa API sau khi đổi nhà cung cấp, giao thức, máy chủ hoặc cổng.',
       MODEL_UNAVAILABLE: 'Mô hình này không khả dụng.',
       NO_CHAT_AGENT: 'Không có Chat Agent nào bạn có thể dùng.',
       SERVICE_UNAVAILABLE: 'Dịch vụ mô hình này không tồn tại hoặc đang tắt.',

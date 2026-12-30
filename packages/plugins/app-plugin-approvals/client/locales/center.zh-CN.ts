@@ -286,6 +286,7 @@ const centerZhCN: typeof center = {
     forbidden: '你无权查看此审批。',
     notFound: '审批不存在或已删除。',
     refresh: '刷新',
+    updated: '单据已更新。刷新后显示最新内容，已填写的内容可能会清空。',
     handle: '待你处理',
     handleHint:
       '你是「{{node}}」的处理人，可编辑字段为本节点需填写或修改的内容。',

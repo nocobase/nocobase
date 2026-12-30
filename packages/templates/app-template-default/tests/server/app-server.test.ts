@@ -244,6 +244,29 @@ afterEach(async () => {
   );
 });
 
+async function signIn(
+  app: Parameters<typeof requestApp>[0] & {
+    application: { publicBasePath: string };
+  },
+  username: string,
+  password: string,
+): Promise<string> {
+  const response = await requestApp(
+    app,
+    `http://localhost${app.application.publicBasePath}/api/auth/sign-in/username`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    },
+  );
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(';')[0])
+    .join('; ');
+}
+
 describe('app server', () => {
   it('encrypts stored OAuth tokens', () => {
     expect(authConfig({} as never).account?.encryptOAuthTokens).toBe(true);
@@ -810,23 +833,7 @@ describe('app server', () => {
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);
     expect(anonymous.status).toBe(401);
 
-    const signIn = async (username: string, password: string) => {
-      const response = await requestApp(
-        app,
-        baseUrl + '/api/auth/sign-in/username',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        },
-      );
-      expect(response.status).toBe(200);
-      return response.headers
-        .getSetCookie()
-        .map((header) => header.split(';')[0])
-        .join('; ');
-    };
-    const cookie = await signIn('nocobase', 'admin123');
+    const cookie = await signIn(app, 'nocobase', 'admin123');
     const users = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { cookie },
     });
@@ -932,7 +939,7 @@ describe('app server', () => {
       permissionSet: 'rule-editor',
     });
     await checkEjectedRuleAccess(container, {
-      cookie: await signIn('directorypeer', 'Directory-test-123!'),
+      cookie: await signIn(app, 'directorypeer', 'Directory-test-123!'),
     });
 
     const requestKey = async (path: string, grants: unknown[]) => {
@@ -1102,6 +1109,188 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(rejected.status).toBe(401);
+  });
+
+  it('limits the roles a scoped key or a role manager hands out in the application', async () => {
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({ viteDevUrl: false }),
+    );
+    const baseUrl = `http://localhost${app.application.publicBasePath}`;
+    const cookie = await signIn(app, 'nocobase', 'admin123');
+    const { container } = app.application;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({ key: 'rule-editor', grants: [] });
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'delegation',
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    // A scoped key hands out only roles it could grant itself, whichever users endpoint assigns them.
+    const directory = {
+      resource: { type: 'resource', id: 'users' },
+      actions: ['view', 'create', 'edit', 'assignRole', 'invite'].map(
+        (action) => ({ action }),
+      ),
+    };
+    const roleEditor = {
+      resource: { type: 'resource', id: 'authorization.roles' },
+      actions: [{ action: 'view' }, { action: 'edit' }],
+    };
+    await sets.create({ key: 'role-editor', grants: [roleEditor] });
+    const roleScopes = { app: ['role-editor'] };
+    const change = async (
+      headers: Record<string, string>,
+      method: string,
+      suffix: string,
+      body: unknown,
+    ) => {
+      const response = await requestApp(app, baseUrl + '/api/users' + suffix, {
+        method,
+        headers: {
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+          'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+    const invited = async (email: string) => {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/users/invitations`,
+        {
+          method: 'POST',
+          headers: {
+            cookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ emails: [email], roleScopes }),
+        },
+      );
+      const { data } = (await response.json()) as {
+        data: { invitationId: string }[];
+      };
+      return data[0].invitationId;
+    };
+    expect(
+      await change({ cookie }, 'POST', '', {
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+        roleScopes: { app: ['rule-editor'] },
+      }),
+    ).toBe(201);
+    const { data: found } = (await (
+      await requestApp(app, `${baseUrl}/api/users?q=directorypeer`, {
+        headers: { cookie },
+      })
+    ).json()) as { data: { id: string }[] };
+    const peerId = found[0].id;
+    const pending = await invited('pending@example.test');
+    const assignments = (name: string) =>
+      [
+        [
+          'POST',
+          '',
+          {
+            name,
+            username: name,
+            email: `${name}@example.test`,
+            password: 'Directory-test-123!',
+            roleScopes,
+          },
+          201,
+        ],
+        ['PATCH', `/${peerId}`, { roleScopes }, 200],
+        [
+          'PUT',
+          `/${peerId}/roleScopes/app`,
+          { value: ['rule-editor', 'role-editor'] },
+          200,
+        ],
+        [
+          'POST',
+          '/invitations',
+          { emails: [`${name}.invited@example.test`], roleScopes },
+          201,
+        ],
+        ['POST', `/invitations/${pending}/resend`, undefined, 200],
+      ] as const;
+    const limitedKey = {
+      'x-api-key': await issue('apiKeys', [directory]),
+    };
+    for (const [method, suffix, body] of assignments('limited'))
+      expect
+        .soft(
+          await change(limitedKey, method, suffix, body),
+          `${method} /users${suffix}`,
+        )
+        .toBe(403);
+    // Roles the account already has may stay, and may be removed.
+    for (const value of [['rule-editor'], []])
+      expect(
+        await change(limitedKey, 'PUT', `/${peerId}/roleScopes/app`, { value }),
+      ).toBe(200);
+    const equalKey = {
+      'x-api-key': await issue('apiKeys', [directory, roleEditor]),
+    };
+    for (const [headers, name] of [
+      [equalKey, 'equal'],
+      [{ cookie }, 'session'],
+    ] as const)
+      for (const [method, suffix, body, status] of assignments(name).filter(
+        ([, , value]) => !(value && 'value' in value),
+      ))
+        expect
+          .soft(
+            await change(headers, method, suffix, body),
+            `${name}: ${method} /users${suffix}`,
+          )
+          .toBe(status);
+    // The peer now holds the role editor role, and edits a role inside a receipt transaction.
+    await sets.create({ key: 'edited', grants: [] });
+    const peerCookie = await signIn(
+      app,
+      'directorypeer',
+      'Directory-test-123!',
+    );
+    for (const [grants, status] of [
+      [[directory], 403],
+      [[roleEditor], 200],
+    ] as const) {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/authorization/permissionSets/edited`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: peerCookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+            'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          },
+          body: JSON.stringify({ grants }),
+        },
+      );
+      expect(response.status).toBe(status);
+    }
   });
 
   it('mounts standalone app-local routes behind the public base path', async () => {

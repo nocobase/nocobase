@@ -139,6 +139,12 @@ Build the image from the application root with its own `Dockerfile`: `docker bui
 
 Bind-mount the complete runtime configuration read-only at `/app/config.yml` and the persistent storage at `/app/storage`, writable by the image's `node` user (UID 1000), and run the container with `init: true`. The image has no pnpm: run application commands as `node dist/cli/index.js <command>`, for example `docker run --rm -v ./config.yml:/app/config.yml:ro <image> node dist/cli/index.js config check` before the first start. Validate the Compose file before starting. For a configuration file replacement, recreate the container so the process reads the new file. Keep the image, config, storage, and proxy changes separately identifiable.
 
+### Public origin and reverse proxies
+
+Set `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) to the external origin, including the scheme and any nonstandard port but excluding the application base path. This pins the address for authentication callbacks and CLI installers. Without it, installers use the first `X-Forwarded-Host` value before Host and the first `X-Forwarded-Proto` value if it is HTTP or HTTPS. App Host takes the hostname from Host and uses only the first protocol entry if it is HTTP or HTTPS, falling back to the socket protocol.
+
+Only rely on these headers behind a trusted proxy. Restrict direct access to the backend, validate the public hostname, preserve it in Host and overwrite both forwarded headers at the edge. Never append to client-supplied values. The application does not check the proxy's address. On a directly exposed service, pin the public origin and strip forwarded headers at ingress. Purge previously cached installer scripts and respect their `private, no-store` response policy.
+
 ## Verify the deployed application
 
 Use the intended public origin for browser checks, including its scheme, host and base path. Follow [browser API compatibility](../nocobase-app-development/references/frontend/frontend-dev.md): UUID generation and copying text must work on ordinary HTTP, while other HTTPS-only capabilities must explain their requirements to users when unavailable. Verify those HTTP-compatible actions and unavailable-feature messages on an origin where `window.isSecureContext` is `false`; localhost and HTTPS can mask incompatibilities. Exercise actions through completion and inspect browser errors; a loaded page or healthy server is insufficient.

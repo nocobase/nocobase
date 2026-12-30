@@ -9,6 +9,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import { overlayEntryDepth } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -48,6 +49,7 @@ import { useIsWide } from '#hooks/use-mobile';
 import { useTaskCounts } from '#hooks/use-task-counts';
 import { errorMessage } from '#lib/errors';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { refreshApprovals } from '#lib/query-keys';
 import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
@@ -277,6 +279,7 @@ function BoxWorkspace({
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const wide = useIsWide();
   const counts = useTaskCounts();
   const groups = useTaskGroups();
@@ -340,6 +343,12 @@ function BoxWorkspace({
 
   const select = (row: CenterRowData, open?: CenterRowData['open']): void => {
     setOperation(open);
+    // Choosing the open document again asks for its latest state; another one is read as it opens.
+    if (
+      row.document.id === documentId &&
+      (row.taskId ?? null) === (taskId ?? null)
+    )
+      refreshApprovals(queryClient);
     // Moving along the list is not a step back through it; on a phone the document is a page of its own.
     update(
       { item: row.document.id, task: row.taskId ?? '' },

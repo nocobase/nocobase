@@ -26,8 +26,6 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
-import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
-import { RefreshButton } from '../../components/refresh-button.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
@@ -264,45 +262,6 @@ export function MembersView(): ReactElement {
       }),
     [navigate, listSearch],
   );
-  const addLabel = t('department.add');
-  const firstVariant = createButtonVariant(createButton, 'default');
-  const refreshLabel = t('common.refresh');
-  const refreshing = tree.loading || members.loading;
-  const headerActions = useMemo(
-    () =>
-      access.read ? (
-        <>
-          {noDepartments ? (
-            <MemberActionButtons emptyOnly onOpen={openAction} />
-          ) : null}
-          {/* The first department is added from the header; later ones beside the tree they join. */}
-          {canAddDepartment && noDepartments ? (
-            <Button variant={firstVariant} onClick={addDepartment}>
-              <PlusIcon />
-              {addLabel}
-            </Button>
-          ) : null}
-          <RefreshButton
-            label={refreshLabel}
-            refreshing={refreshing}
-            onRefresh={reload}
-          />
-        </>
-      ) : null,
-    [
-      access.read,
-      addDepartment,
-      addLabel,
-      canAddDepartment,
-      firstVariant,
-      noDepartments,
-      openAction,
-      refreshLabel,
-      refreshing,
-      reload,
-    ],
-  );
-  const framed = useDepartmentFrameActions(headerActions);
   const { discard } = search;
   /** Selects in the tree, which leaves the search. */
   const select = useCallback(
@@ -572,9 +531,9 @@ export function MembersView(): ReactElement {
 
   let layout: ReactElement;
   // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
-  // flash. The organization has no department the viewer can read: one message replaces the page's whole content, and
-  // its header offers the first department. A filter, a reload, a failure or departments without people keep the page as it is; a failed
-  // reload shows the tree's retry even when the last known tree was empty.
+  // flash. The organization has no department the viewer can read: one message replaces the page's whole content and
+  // offers the first department. A filter, a reload, a failure or departments without people keep the page as it is; a
+  // failed reload shows the tree's retry even when the last known tree was empty.
   if (!knownTree && !tree.failure) {
     layout = <DirectoryLoading label={t('common.loading')} />;
   } else if (noDepartments) {
@@ -585,17 +544,18 @@ export function MembersView(): ReactElement {
         description={t(
           access.manage ? 'empty.departmentsHint' : 'empty.departmentsReadOnly',
         )}
-        // Embedded without the module's header, the page offers the first department and the other plugins' actions itself.
+        // Nothing for a reader, whose message then ends with the text instead of an empty row.
         action={
-          !framed ? (
-            <div className='flex flex-wrap items-center justify-center gap-2 empty:hidden'>
+          access.manage ? (
+            <div className='flex flex-wrap items-center justify-center gap-2'>
+              <Button
+                variant={createButtonVariant(createButton, 'default')}
+                onClick={addDepartment}
+              >
+                <PlusIcon />
+                {t('department.add')}
+              </Button>
               <MemberActionButtons emptyOnly onOpen={openAction} />
-              {canAddDepartment ? (
-                <Button variant={firstVariant} onClick={addDepartment}>
-                  <PlusIcon />
-                  {addLabel}
-                </Button>
-              ) : null}
             </div>
           ) : undefined
         }
