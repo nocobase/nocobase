@@ -10,11 +10,12 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { resolveLocalesContribution } from '@nocobase/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactElement } from 'react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import SettingsForm from '../../client/components/settings-form.js';
 import SignInForm from '../../client/components/sign-in-form.js';
+import SyncConnectionForm from '../../client/components/sync-connection-form.js';
 import authLdap from '../../client/index.js';
 import serverTexts from '../../locales/en-US.js';
 
@@ -401,5 +402,123 @@ describe('the settings form', () => {
       name: 'Permission sets for new users: staff',
     });
     expect(sets).toBeDisabled();
+  });
+});
+
+describe('the connection form of a sync source', () => {
+  const field = (path: string, change: object = {}) => ({
+    path,
+    type: 'string' as const,
+    label:
+      serverTexts.fields[
+        path.replace('.', '_') as keyof typeof serverTexts.fields
+      ],
+    required: true,
+    secret: false,
+    ...change,
+  });
+  const FIELDS = [
+    field('directoryType', {
+      options: [
+        { value: 'activeDirectory', label: 'Active Directory' },
+        { value: 'openldap', label: 'OpenLDAP' },
+      ],
+    }),
+    field('attributes.id', {
+      options: ['objectGUID', 'entryUUID'].map((value) => ({
+        value,
+        label: value,
+      })),
+    }),
+    field('url', { type: 'array' }),
+    field('tls.ca', { required: false }),
+    field('bindDn'),
+    field('bindPassword', { secret: true }),
+  ];
+  const open = async (
+    props: Partial<ComponentProps<typeof SyncConnectionForm>> = {},
+  ) => {
+    let latest = props.value ?? {};
+    function Page(): ReactElement {
+      const [value, setValue] = useState(latest);
+      return (
+        <SyncConnectionForm
+          fields={FIELDS}
+          problems={{}}
+          savedSecrets={[]}
+          lockedFields={{}}
+          {...props}
+          value={value}
+          onChange={(next) => {
+            latest = next;
+            setValue(next);
+          }}
+        />
+      );
+    }
+    await renderWithApp(<Page />, { plugins: [authLdap()] });
+    return () => latest;
+  };
+  const externalId = () =>
+    screen.getByRole('combobox', { name: /^External ID attribute/u });
+
+  it('starts with a directory type and its external ID, which follows another type', async () => {
+    const value = await open();
+    expect(value()).toEqual({
+      directoryType: 'activeDirectory',
+      attributes: { id: 'objectGUID' },
+    });
+    await userEvent.click(
+      screen.getByRole('combobox', { name: /^Directory type/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'OpenLDAP' }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Server 1' }),
+      'ldap://ldap.example.com',
+    );
+    expect(value()).toMatchObject({
+      directoryType: 'openldap',
+      attributes: { id: 'entryUUID' },
+      url: ['ldap://ldap.example.com'],
+    });
+  });
+
+  it('says what is wrong next to its field, and keeps a saved password that was not refused', async () => {
+    await open({
+      problems: { bindDn: 'Enter an account.' },
+      savedSecrets: ['bindPassword'],
+    });
+    const account = screen.getByRole('textbox', {
+      name: /^Service account DN/u,
+    });
+    expect(account).toHaveAttribute('aria-invalid', 'true');
+    expect(account).toHaveAccessibleDescription(/Enter an account\./u);
+    expect(
+      screen.getByLabelText(/^Service account password/u),
+    ).not.toBeRequired();
+  });
+
+  it('keeps the external ID of a source whose data was written, whatever the directory type', async () => {
+    const value = await open({
+      value: {
+        directoryType: 'activeDirectory',
+        attributes: { id: 'objectGUID' },
+      },
+      lockedFields: { 'attributes.id': 'Data was written.' },
+    });
+    expect(externalId()).toBeDisabled();
+    expect(externalId()).toHaveAccessibleDescription(/Data was written\./u);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: /^Directory type/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'OpenLDAP' }),
+    );
+    expect(value()).toMatchObject({
+      directoryType: 'openldap',
+      attributes: { id: 'objectGUID' },
+    });
   });
 });

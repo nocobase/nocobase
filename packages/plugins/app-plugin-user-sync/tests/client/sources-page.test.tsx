@@ -1,16 +1,24 @@
+import type { ClientApplication } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
+import { ServiceProvider } from '@nocobase/service-provider';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentType } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import SourcesPage from '../../client/pages/sources/index.js';
 import SourceFormPage from '../../client/pages/sources/source-form.js';
 import userSync from '../../client/plugin.js';
+import {
+  clientUserSyncSourceTypesToken,
+  type UserSyncConnectionFormProps,
+} from '../../client/source-types.js';
 import type {
   SettingFieldView,
   SourceDetail,
@@ -134,9 +142,29 @@ interface Answers {
   readonly source?: SourceDetail;
   readonly types?: readonly SourceTypeView[];
   readonly departmentsAvailable?: boolean;
+  /** The connection form of a source plugin, for the type `directory`. */
+  readonly connectionForm?: ComponentType<UserSyncConnectionFormProps>;
   /** Answers a call before the defaults do. */
   readonly answer?: (call: ApiCall) => unknown;
 }
+
+/** A source plugin with a connection form of its own. */
+const sourcePlugin = (form: ComponentType<UserSyncConnectionFormProps>) =>
+  defineClientPlugin({
+    packageName: '@test/directory',
+    serviceProviders: [
+      class extends ServiceProvider<ClientApplication> {
+        public readonly name: string = '@test/directory';
+        public override boot(): Promise<void> {
+          this.app.container.resolve(clientUserSyncSourceTypesToken).register({
+            type: 'directory',
+            connectionForm: () => Promise.resolve({ default: form }),
+          });
+          return Promise.resolve();
+        }
+      },
+    ],
+  });
 
 async function open(
   route: string,
@@ -146,6 +174,7 @@ async function open(
     source = detail(),
     types = [hr, directory],
     departmentsAvailable = true,
+    connectionForm,
     answer,
   }: Answers = {},
 ) {
@@ -158,7 +187,10 @@ async function open(
       </Route>
     </Routes>,
     {
-      plugins: [userSync()],
+      plugins: [
+        userSync(),
+        ...(connectionForm ? [sourcePlugin(connectionForm)()] : []),
+      ],
       namespace: '@nocobase/app-plugin-user-sync',
       route,
       fetch: answerApi((call) => {
@@ -425,6 +457,92 @@ describe('Source form', () => {
             departmentName: 'Corp',
           },
         },
+      ]),
+    );
+  });
+
+  it('leaves the connection to the form of the source plugin, with what is wrong and what is fixed', async () => {
+    const props: { latest?: UserSyncConnectionFormProps } = {};
+    const { sent } = await open(`${LIST}/s1`, {
+      connectionForm: function Form(given) {
+        props.latest = given;
+        return (
+          <input
+            aria-label='Server'
+            aria-invalid={given.problems.server ? true : undefined}
+            value={String(given.value.server ?? '')}
+            onChange={(event) =>
+              given.onChange({ ...given.value, server: event.target.value })
+            }
+          />
+        );
+      },
+      source: detail({
+        sourceType: 'directory',
+        identityLocked: true,
+        connection: { server: 'a', idAttribute: 'uuid' },
+        options: { baseDn: 'dc=corp' },
+      }),
+      answer: ({ method }) =>
+        method === 'PATCH'
+          ? refuse('USER_SYNC_SOURCE_INVALID', 'Two problems.', {
+              fields: ['connection.server', 'connection.idAttribute'],
+            })
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    const server = await screen.findByLabelText('Server');
+    expect(props.latest).toMatchObject({
+      fields: directory.connectionFields,
+      problems: {},
+      savedSecrets: [],
+      lockedFields: { idAttribute: expect.any(String) },
+    });
+    await userEvent.type(server, 'b');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(Object.keys(props.latest!.problems)).toEqual([
+        'server',
+        'idAttribute',
+      ]),
+    );
+    expect(sent('PATCH', 'sources/s1')).toMatchObject([
+      { connection: { server: 'ab', idAttribute: 'uuid' } },
+    ]);
+    // Only what was changed is answered.
+    await userEvent.type(server, 'c');
+    expect(Object.keys(props.latest!.problems)).toEqual(['idAttribute']);
+  });
+
+  it('shows and requires an option for users only while they are synced', async () => {
+    const { sent } = await open(`${LIST}/new`, {
+      types: [
+        {
+          ...directory,
+          supportsAuthenticator: false,
+          optionFields: [
+            field('baseDn', 'Base DN'),
+            field('userFilter', 'User filter', { onlyFor: 'users' }),
+          ],
+        },
+      ],
+    });
+    await openForm('Add sync source');
+    await userEvent.type(screen.getByLabelText(/^Source name/u), 'Corp');
+    if (!screen.queryByLabelText(/^Server/u))
+      await choose('Source type', 'Directory');
+    await userEvent.type(screen.getByLabelText(/^Server/u), 'a');
+    await userEvent.type(screen.getByLabelText(/^ID/u), 'uuid');
+    await userEvent.type(screen.getByLabelText(/^Base DN/u), 'dc=corp');
+    expect(screen.getByLabelText(/^User filter/u)).toBeRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'Save only' }));
+    expect(sent('POST', 'sources')).toEqual([]);
+    await userEvent.click(screen.getByRole('switch', { name: 'Sync users' }));
+    expect(screen.queryByLabelText(/^User filter/u)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save only' }));
+    await waitFor(() =>
+      expect(sent('POST', 'sources')).toMatchObject([
+        { options: { baseDn: 'dc=corp' }, users: { enabled: false } },
       ]),
     );
   });

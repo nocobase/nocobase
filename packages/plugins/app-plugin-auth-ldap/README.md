@@ -67,6 +67,34 @@ An entry takes the settings [below](#settings), with these differences:
 
 Changing the external ID attribute of an authenticator that people have signed in with, or that a user synchronization source uses, asks for confirmation first.
 
+## Sync users and departments
+
+With `@nocobase/app-plugin-user-sync` in the application, an optional peer, System settings › User sync offers the source type **LDAP / Active Directory**. It reads the users and organizational units of a directory, and the administrator previews every change before it is written. Without that plugin nothing else changes: the application builds, starts and signs in as before.
+
+```bash
+pnpm nocobase plugin register user-sync
+```
+
+A source uses an LDAP authenticator, or a connection of its own for a directory nobody signs in with. With an authenticator:
+
+- People are recognized by the external ID attribute of the authenticator, so whoever is synced first signs in to the same user later, and the other way round. Changing that attribute stops the source until it is changed back.
+- The attributes, `users.syncName`, `users.syncEmail` and `users.defaultPermissionSets` of the authenticator apply. `users.autoCreate` and `users.linkExistingBy` do not: the source has settings of its own for them.
+- The authenticator may be turned off. Without a service account the directory is read anonymously, which most directories refuse.
+
+| Setting     | Meaning                                                                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base DN     | Where users and departments are read, with everything below it. The default is the user search base of the authenticator. The entry itself is not a department                                                                              |
+| User filter | Which entries are users. The default finds everybody who can sign in through the authenticator, or every user of the directory type. A filter with `{{username}}` belongs to the authenticator; here it stands for any user, without a name |
+
+What is read:
+
+- **Departments** are the organizational units (`organizationalUnit`), recognized by `objectGUID` or `entryUUID`. A container such as `CN=Users` is no department: units below it move up to the next unit, and people directly in it belong to none. A person belongs to the unit their entry is in.
+- **Disabled people** (Active Directory only) are not created. One who already has an account is pointed out in the preview, and the account is never disabled.
+- **Referrals** are never followed. Active Directory's own partitions are left out; any other part of the directory that another server holds is listed as unreadable, and that sync reports nobody as missing. Add a source for that server to sync it, such as for a child domain.
+- **All or nothing.** The directory is read in pages of 500 entries. A size limit of the server, a lost connection or ten minutes without an end stop the sync with the reason and change nothing. One sync takes at most 10,000 users and 2,500 departments: split a larger directory into several sources with different base DNs, or narrow the user filter.
+
+The service account must be allowed to read the units, the users and their attributes below the base DN. A directory hides what it does not allow, so an entry the service account cannot see looks as if it did not exist.
+
 ### Move from the `ldap` section to an authenticator
 
 Accounts are linked under the provider id of the section (`providerId`, `ldap` by default). An authenticator **with that same name** and the same directory signs the same people in to the same NocoBase users; one with another name creates new links, and so new users unless `users.linkExistingBy` matches them. The page warns and asks for confirmation when a new authenticator takes that name while the section is in use. Keep the same `attributes.id`. Then set `ldap.enabled` to `false`: until then the sign-in page keeps the application's own LDAP tab, which signs in to the same accounts, in place of an authenticator with the tab's id.
@@ -307,7 +335,7 @@ const stop = ldap.onSignIn(async ({ user, created, linked, directoryUser }) => {
 
 The same service answers what the details page shows: `await ldap.view()` returns the effective settings without the bind password, the configured permission sets with whether each exists, and the problems to fix; `await ldap.testConnection(username)` runs the connection test and, with a user name, lists the user's groups and the permission sets each would give.
 
-Full directory synchronization (creating and disabling users who never sign in) is not part of this plugin.
+Signing in never reads anybody else. To create users who have not signed in yet, see [Sync users and departments](#sync-users-and-departments).
 
 ## Troubleshooting
 
@@ -335,7 +363,7 @@ pnpm --filter @nocobase/app-plugin-auth-ldap test
 pnpm --filter @nocobase/app-plugin-auth-ldap build
 ```
 
-`pnpm test` runs without Docker: the application-side tests use an in-memory directory, and the suites against real servers are skipped. `pnpm --filter @nocobase/app-plugin-auth-ldap test:integration` starts a Samba Active Directory domain controller (LDAPS and StartTLS, with a test CA), OpenLDAP (StartTLS) and an OpenLDAP that demands a client certificate (`TLSVerifyClient demand`, with a client certificate from the test CA and one from another CA) from `docker-compose.yml`, runs `tests/server/active-directory.test.ts`, `tests/server/openldap.test.ts` and `tests/server/client-certificate.test.ts` one after the other with the servers' addresses in `LDAP_TEST_*` variables, and removes the containers and volumes afterwards. Name one suite to run only it (`… test:integration openldap.test.ts`), and set `KEEP_TEST_LDAP=1` to keep the servers for inspection. The containers join Docker's default bridge network, so the run creates no network of its own.
+`pnpm test` runs without Docker: the application-side tests use an in-memory directory, and the suites against real servers are skipped. `pnpm --filter @nocobase/app-plugin-auth-ldap test:integration` starts a Samba Active Directory domain controller (LDAPS and StartTLS, with a test CA), OpenLDAP (StartTLS) and an OpenLDAP that demands a client certificate (`TLSVerifyClient demand`, with a client certificate from the test CA and one from another CA) from `docker-compose.yml`, runs `tests/server/active-directory.test.ts`, `tests/server/openldap.test.ts`, `tests/server/client-certificate.test.ts` and `tests/server/user-sync-directories.test.ts` (user sync with both directories in one application) one after the other with the servers' addresses in `LDAP_TEST_*` variables, and removes the containers and volumes afterwards. Name one suite to run only it (`… test:integration openldap.test.ts`), and set `KEEP_TEST_LDAP=1` to keep the servers for inspection. The containers join Docker's default bridge network, so the run creates no network of its own.
 
 To run the Active Directory suite against an existing domain controller, such as Windows Server, set `LDAP_TEST_AD_LDAPS_URL` (`ldaps://dc1.example.test:636`), `LDAP_TEST_AD_LDAP_URL` (`ldap://dc1.example.test:389`), `LDAP_TEST_CA_FILE` (the PEM of the CA that issued its certificate), `LDAP_TEST_AD_BASE_DN`, `LDAP_TEST_AD_ADMIN_DN` and `LDAP_TEST_AD_ADMIN_PASSWORD` (an account that may create users, groups and organizational units) and `LDAP_TEST_AD_UPN_SUFFIX` (the domain's DNS name); `test:integration` then starts no container and runs only that suite. A domain controller that accepts simple binds over plain LDAP (Windows Server 2019 and 2022 by default) needs `LDAP_TEST_AD_PLAIN_BIND=accepted` (`refused`, the default, for one that requires LDAP signing).
 
