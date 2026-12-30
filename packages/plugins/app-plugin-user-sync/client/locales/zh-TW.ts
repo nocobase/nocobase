@@ -24,7 +24,7 @@ const zhTW: UserSyncClientLocale = {
       mode: '連線方式',
       scope: '同步內容',
       result: '同步結果',
-      lastRun: '上次同步',
+      lastRun: '最近同步',
     },
     never: '尚未同步',
     syncing: '正在同步',

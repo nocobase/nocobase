@@ -59,7 +59,7 @@ export function ActionSelect<T>({
       <SelectContent
         align='end'
         alignItemWithTrigger={false}
-        className='w-80 max-w-[calc(100vw-2rem)]'
+        className='w-80 max-md:w-(--anchor-width)'
       >
         {options.map((option) => (
           <SelectItem

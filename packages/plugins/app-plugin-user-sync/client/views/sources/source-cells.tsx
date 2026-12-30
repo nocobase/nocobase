@@ -46,7 +46,7 @@ function Problems({
         render={
           <Button
             variant='ghost'
-            size='icon-xs'
+            size='icon-sm'
             className='shrink-0 text-destructive hover:text-destructive aria-expanded:text-destructive'
             aria-label={t('problem.of', { name: source.name })}
           />
@@ -79,7 +79,7 @@ function Syncing(): ReactElement {
             role='img'
             tabIndex={0}
             aria-label={t('sources.syncing')}
-            className='inline-flex size-6 shrink-0 items-center justify-center rounded-md text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+            className='inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
           />
         }
       >

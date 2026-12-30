@@ -257,9 +257,10 @@ describe('the settings form', () => {
       url: ['ldaps://dc1.example.com', 'ldap://dc2.example.com'],
       attributes: { id: 'objectGUID' },
     });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Remove server 1' }),
-    );
+    const remove = screen.getByRole('button', { name: 'Remove server 1' });
+    await userEvent.hover(remove);
+    expect(await screen.findByText('Remove server 1')).toBeInTheDocument();
+    await userEvent.click(remove);
     expect(form.value().url).toEqual(['ldap://dc2.example.com']);
     await form.save();
     expect(form.onSubmit).toHaveBeenCalledOnce();

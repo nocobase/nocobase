@@ -356,9 +356,18 @@ describe('Source list', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Actions for Staff' }),
     );
-    const start = await screen.findByRole('menuitem', { name: /^Start sync/u });
+    // The reason is no second line of the item, but is still read out with it.
+    const start = await screen.findByRole('menuitem', { name: 'Start sync' });
     expect(start).toHaveAttribute('aria-disabled', 'true');
-    expect(start).toHaveTextContent(reason);
+    expect(start).toHaveAccessibleDescription(new RegExp(reason, 'u'));
+    expect(within(start).getByText(reason, { exact: false })).not.toBeVisible();
+    const shown = () =>
+      screen
+        .queryAllByText(reason, { exact: false })
+        .filter((element) => !start.contains(element));
+    expect(shown()).toHaveLength(0);
+    await userEvent.hover(start);
+    await waitFor(() => expect(shown()).toHaveLength(1));
   });
 
   it.each([true, false])(
@@ -987,6 +996,14 @@ describe('Source form', () => {
       }),
     });
     await openForm('Edit sync source');
+    const clear = screen.getByRole('button', {
+      name: 'Clear the parent department',
+    });
+    await userEvent.hover(clear);
+    expect(
+      await screen.findByText('Clear the parent department'),
+    ).toBeInTheDocument();
+    await userEvent.unhover(clear);
     await userEvent.click(
       await screen.findByRole('button', { name: /^Parent department/u }),
     );

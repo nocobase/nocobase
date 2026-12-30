@@ -55,7 +55,7 @@ function Hint({
   readonly children?: ReactNode;
 }): ReactElement | null {
   return children ? (
-    <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
+    <p id={`${id}-hint`} className='text-sm text-muted-foreground'>
       {children}
     </p>
   ) : null;

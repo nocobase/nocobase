@@ -7,6 +7,7 @@ import {
   useId,
   useMemo,
   useState,
+  type CSSProperties,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -151,6 +152,8 @@ const DepartmentRow = memo(function DepartmentRow<T extends TreeItem>({
 }: DepartmentRowProps<T>): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const cells = renderCells(item);
+  // Deep trees stay readable on a phone.
+  const indent = `min(${depth * 1.25}rem, 35%)`;
   return (
     <TableRow
       aria-level={depth + 1}
@@ -163,16 +166,13 @@ const DepartmentRow = memo(function DepartmentRow<T extends TreeItem>({
       >
         <div
           className='flex items-start gap-1'
-          // Deep trees stay readable on a phone.
-          style={{
-            paddingInlineStart: `min(${depth * 1.25}rem, 35%)`,
-          }}
+          style={{ paddingInlineStart: indent }}
         >
           {children.length ? (
             <Button
               variant='ghost'
-              size='icon-xs'
-              className='shrink-0 text-muted-foreground max-md:size-7'
+              size='icon-sm'
+              className='shrink-0 text-muted-foreground'
               aria-label={t(open ? 'parent.collapse' : 'parent.expand', {
                 name: item.name,
               })}
@@ -182,10 +182,7 @@ const DepartmentRow = memo(function DepartmentRow<T extends TreeItem>({
               {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
             </Button>
           ) : nested ? (
-            <span
-              className='size-6 shrink-0 max-md:size-7'
-              aria-hidden='true'
-            />
+            <span className='size-7 shrink-0' aria-hidden='true' />
           ) : null}
           <span
             className={cn(
@@ -205,14 +202,19 @@ const DepartmentRow = memo(function DepartmentRow<T extends TreeItem>({
             cell === null && 'max-md:hidden',
           )}
         >
-          {/* Below the name, beside the button that folds it; the theme sets the padding of the cell itself. */}
-          <div className={cn(nested && 'max-md:ps-8')}>
-            {labelsOnPhone ? (
-              <span className='mb-1 block text-xs text-muted-foreground md:hidden'>
-                {labels[index]}
-              </span>
-            ) : null}
-            {cell ?? <span className='text-muted-foreground'>—</span>}
+          {/* Below the name at every level, beside the button that folds it; the theme sets the padding of the cell itself. */}
+          <div
+            className='max-md:ps-(--indent)'
+            style={{ '--indent': indent } as CSSProperties}
+          >
+            <div className={cn(nested && 'max-md:ps-8')}>
+              {labelsOnPhone ? (
+                <span className='mb-1 block text-xs text-muted-foreground md:hidden'>
+                  {labels[index]}
+                </span>
+              ) : null}
+              {cell ?? <span className='text-muted-foreground'>—</span>}
+            </div>
           </div>
         </TableCell>
       ))}
