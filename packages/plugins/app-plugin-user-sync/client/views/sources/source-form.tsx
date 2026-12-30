@@ -38,6 +38,7 @@ import {
   newSource,
   savedSecrets,
   savedSource,
+  shownOptions,
   showsProblem,
   sourceInput,
   withType,
@@ -296,6 +297,7 @@ function SourceEditor({
     }
   };
 
+  const options = shownOptions(type, values);
   const section: SectionProps = {
     values,
     type,
@@ -370,10 +372,10 @@ function SourceEditor({
             <AlertDescription>{defaults.error}</AlertDescription>
           </Alert>
         ) : null}
-        {type?.optionFields.length ? (
+        {options.length ? (
           <OptionsSection
             {...section}
-            fields={type.optionFields}
+            fields={options}
             secretDefaults={defaults.secrets}
           />
         ) : null}

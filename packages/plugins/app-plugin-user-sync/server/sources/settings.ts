@@ -98,6 +98,7 @@ export function describeField(
         }
       : {}),
     ...(field.placeholder ? { placeholder: field.placeholder } : {}),
+    ...(field.onlyFor ? { onlyFor: field.onlyFor } : {}),
   };
 }
 

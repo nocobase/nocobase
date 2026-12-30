@@ -67,6 +67,12 @@ const esES: AuthLdapResource = {
     legacyConfirm: 'Usar estas cuentas',
     legacyRequired: 'Confírmelo o elija otro nombre.',
   },
+  syncSource: {
+    externalIdHint:
+      'Reconoce a cada persona y departamento del directorio. No se puede cambiar una vez escritos los datos.',
+    bindDnHint:
+      'La cuenta que lee los usuarios y las unidades organizativas que se sincronizan.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED:
       'El inicio de sesión con cuenta del directorio no está activado.',

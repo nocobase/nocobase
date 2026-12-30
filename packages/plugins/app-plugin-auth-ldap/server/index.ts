@@ -41,12 +41,18 @@ export {
   DirectoryUnavailableError,
   LdapDirectory,
   describeDirectoryError,
+  DirectoryReadError,
   type DirectoryCode,
+  type DirectoryContents,
   type DirectoryOptions,
+  type DirectoryPerson,
   type DirectoryProbe,
   type DirectoryProbeStage,
+  type DirectoryReadOptions,
+  type DirectoryReadProblem,
   type DirectoryRefusal,
   type DirectoryStage,
+  type DirectoryUnit,
   type DirectoryUser,
 } from './directory/client.js';
 export { dnKey, parseDn, sameDn, type ParsedDn } from './directory/dn.js';

@@ -14,6 +14,8 @@
  * - The RFC 2253 quoted form (`CN="a, b"`) is not accepted.
  */
 
+import { escapeDnValue } from './escape.js';
+
 /** One attribute type and value of an RDN, with the value unescaped. */
 export interface DnAttribute {
   /** Lower-cased; a known OID becomes its short name. */
@@ -173,6 +175,44 @@ export function dnKey(dn: string): string | undefined {
   const parsed = parseDn(dn);
   if (!parsed) return undefined;
   return parsed.map((rdn) => rdn.map(attributeKey).sort().join('+')).join(',');
+}
+
+/** An entry above another one in the directory tree. */
+export interface DnAncestor {
+  /** The entry's `dnKey()`. */
+  readonly key: string;
+  /** Its DN, written again from the parsed parts. */
+  readonly dn: string;
+  /** Whether it is named by the attribute `ou`, as organizational units are. */
+  readonly unit: boolean;
+}
+
+/** How many RDNs a DN has, or `undefined` when it is not one this module accepts. */
+export function dnDepth(dn: string): number | undefined {
+  return parseDn(dn)?.length;
+}
+
+/** The entries above a DN, nearest first, leaving out the topmost `depth` of them; `undefined` when it is not a DN. */
+export function dnAncestors(
+  dn: string,
+  depth = 0,
+): readonly DnAncestor[] | undefined {
+  const parsed = parseDn(dn);
+  if (!parsed) return undefined;
+  const keys = parsed.map((rdn) => rdn.map(attributeKey).sort().join('+'));
+  const names = parsed.map((rdn) =>
+    rdn
+      .map(
+        ({ type, value, ber }) =>
+          `${type}=${ber ? `#${value}` : escapeDnValue(value)}`,
+      )
+      .join('+'),
+  );
+  return parsed.slice(1, Math.max(1, parsed.length - depth)).map((rdn, i) => ({
+    key: keys.slice(i + 1).join(','),
+    dn: names.slice(i + 1).join(','),
+    unit: rdn.some(({ type }) => type === 'ou'),
+  }));
 }
 
 /** Whether two DNs name the same entry. Two texts that are not DNs never match. */

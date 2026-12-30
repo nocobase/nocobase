@@ -65,6 +65,12 @@ const enUS = {
     legacyConfirm: 'Use these accounts',
     legacyRequired: 'Confirm this, or choose another name.',
   },
+  syncSource: {
+    externalIdHint:
+      'Recognizes each person and department in the directory. It cannot be changed once data was written.',
+    bindDnHint:
+      'The account that reads the users and organizational units to sync.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Directory sign-in is not enabled.',
     LDAP_UNAVAILABLE:

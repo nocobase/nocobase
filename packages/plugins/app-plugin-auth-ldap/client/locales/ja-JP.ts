@@ -66,6 +66,11 @@ const jaJP: AuthLdapResource = {
     legacyConfirm: 'これらのアカウントを使用する',
     legacyRequired: '確認するか、別の名前を選んでください。',
   },
+  syncSource: {
+    externalIdHint:
+      'ディレクトリの各ユーザーと部署を識別します。データを書き込んだ後は変更できません。',
+    bindDnHint: '同期するユーザーと組織単位を読み取るアカウントです。',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED:
       'ディレクトリアカウントでのサインインは無効になっています。',

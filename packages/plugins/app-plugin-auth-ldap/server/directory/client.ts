@@ -178,6 +178,69 @@ export interface DirectoryUser {
   readonly groups: readonly string[];
 }
 
+/** What to read of a whole directory. */
+export interface DirectoryReadOptions {
+  /** Everything below this DN is read. */
+  readonly baseDn: string;
+  /** The filter users match; without it no users are read. */
+  readonly userFilter?: string;
+  /** Whether to read the organizational units. */
+  readonly units: boolean;
+  /** The most entries of each kind; one more fails the read. */
+  readonly limits: { readonly users: number; readonly units: number };
+  /** Aborted to stop reading. */
+  readonly signal: AbortSignal;
+}
+
+/** An organizational unit, as the directory returned it. */
+export interface DirectoryUnit {
+  readonly dn: string;
+  /** Absent when the entry has no usable `attributes.id`. */
+  readonly id?: string;
+}
+
+/** A user, as the directory returned it. An empty attribute is left out. */
+export interface DirectoryPerson extends DirectoryUnit {
+  readonly username?: string;
+  readonly email?: string;
+  readonly name?: string;
+  /** Active Directory's `ACCOUNTDISABLE`; no other directory type says. */
+  readonly disabled: boolean;
+}
+
+export interface DirectoryContents {
+  readonly units: readonly DirectoryUnit[];
+  readonly users: readonly DirectoryPerson[];
+  /** The URLs of parts another server holds, which were not read. */
+  readonly references: readonly string[];
+}
+
+export type DirectoryReadProblem =
+  /** The start DN does not exist, or another server holds it. */
+  | 'base-missing'
+  | 'filter-refused'
+  | 'access-denied'
+  | 'too-many-users'
+  | 'too-many-units'
+  /** The server limits how many entries it returns, or how long it searches. */
+  | 'server-limit'
+  /** The connection or the server failed while reading. */
+  | 'interrupted';
+
+/** A directory could be reached but not read completely. Nothing of what was read is kept. */
+export class DirectoryReadError extends Error {
+  public constructor(public readonly problem: DirectoryReadProblem) {
+    super(`The directory could not be read completely: ${problem}.`);
+    this.name = 'DirectoryReadError';
+  }
+}
+
+/** Entries per page; Active Directory returns at most 1,000 by default. */
+const READ_PAGE_SIZE = 500;
+/** How long reading a whole directory may take, in milliseconds. */
+const READ_DEADLINE = 10 * 60_000;
+const UNIT_FILTER = '(objectClass=organizationalUnit)';
+
 /** The longest name and password a sign-in forwards to the directory. */
 export const MAX_USERNAME_LENGTH = 256;
 export const MAX_PASSWORD_LENGTH = 1024;
@@ -569,6 +632,109 @@ export class LdapDirectory {
         return { ok: false, url, stages };
       }
     } finally {
+      await this.close(connection);
+    }
+  }
+
+  /**
+   * Reads every organizational unit and user below `baseDn`, page by page, or throws: `DirectoryUnavailableError` when no
+   * connection could be made, `DirectoryReadError` when the read did not finish. The server is chosen once; a read that
+   * is interrupted never goes on with another one, whose answer may differ.
+   */
+  public async readAll(
+    options: DirectoryReadOptions,
+  ): Promise<DirectoryContents> {
+    const { signal, limits } = options;
+    signal.throwIfAborted();
+    const { attributes, directoryType } = this.settings;
+    const activeDirectory = directoryType === 'activeDirectory';
+    const connection = await this.open(this.now() + READ_DEADLINE);
+    // A request that is still running ends with its connection.
+    const stop = (): void => void this.close(connection);
+    signal.addEventListener('abort', stop, { once: true });
+    const references = new Set<string>();
+    const search = async (
+      filter: string,
+      wanted: readonly string[],
+      limit: number,
+      excess: DirectoryReadProblem,
+    ): Promise<RawEntry[]> => {
+      const entries: RawEntry[] = [];
+      const pages = connection.client.searchPaginated(options.baseDn, {
+        scope: 'sub',
+        filter,
+        attributes: [...wanted],
+        explicitBufferAttributes: this.binaryAttributes(),
+        paged: { pageSize: READ_PAGE_SIZE },
+      });
+      for (;;) {
+        signal.throwIfAborted();
+        const page = await this.within(connection, 'search', () =>
+          pages.next(),
+        );
+        signal.throwIfAborted();
+        if (page.done) return entries;
+        for (const url of page.value.searchReferences) references.add(url);
+        entries.push(...(page.value.searchEntries as unknown as RawEntry[]));
+        if (entries.length > limit) throw new DirectoryReadError(excess);
+      }
+    };
+    const identified = (entry: RawEntry): DirectoryUnit => {
+      const id = stableIdentifier(entry, attributes.id);
+      return { dn: entry.dn, ...(id ? { id } : {}) };
+    };
+    try {
+      signal.throwIfAborted();
+      const units = options.units
+        ? await search(
+            UNIT_FILTER,
+            [attributes.id],
+            limits.units,
+            'too-many-units',
+          )
+        : [];
+      const users = options.userFilter
+        ? await search(
+            options.userFilter,
+            [
+              ...new Set([
+                attributes.id,
+                attributes.username,
+                attributes.email,
+                attributes.name,
+                ...(activeDirectory ? ['userAccountControl'] : []),
+              ]),
+            ],
+            limits.users,
+            'too-many-users',
+          )
+        : [];
+      return {
+        units: units.map(identified),
+        users: users.map((entry) => {
+          const username = firstText(entry, attributes.username);
+          const email = firstText(entry, attributes.email);
+          const name = firstText(entry, attributes.name);
+          return {
+            ...identified(entry),
+            ...(username ? { username } : {}),
+            ...(email ? { email } : {}),
+            ...(name ? { name } : {}),
+            disabled:
+              activeDirectory &&
+              parseUserAccountControl(firstText(entry, 'userAccountControl'))
+                .disabled,
+          };
+        }),
+        references: [...references],
+      };
+    } catch (error) {
+      signal.throwIfAborted();
+      throw error instanceof DirectoryReadError
+        ? error
+        : new DirectoryReadError(readProblem(error, !this.settings.bindDn));
+    } finally {
+      signal.removeEventListener('abort', stop);
       await this.close(connection);
     }
   }
@@ -1123,6 +1289,30 @@ export class LdapDirectory {
       current = nextKeys[0];
     }
     throw incomplete();
+  }
+}
+
+/** Why reading a whole directory stopped. */
+function readProblem(error: unknown, anonymous: boolean): DirectoryReadProblem {
+  if (!(error instanceof ResultCodeError)) return 'interrupted';
+  switch (error.code) {
+    case 1: // operationsError: how Active Directory answers a search without a bind
+      return anonymous ? 'access-denied' : 'interrupted';
+    case 3: // timeLimitExceeded
+    case 4: // sizeLimitExceeded
+    case 11: // adminLimitExceeded
+      return 'server-limit';
+    case 10: // referral: another server holds the start DN
+    case 32: // noSuchObject
+    case 34: // invalidDNSyntax
+      return 'base-missing';
+    case 18: // inappropriateMatching
+    case 87: // filterError
+      return 'filter-refused';
+    case 50: // insufficientAccessRights
+      return 'access-denied';
+    default:
+      return 'interrupted';
   }
 }
 

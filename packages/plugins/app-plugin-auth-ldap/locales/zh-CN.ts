@@ -21,6 +21,11 @@ const zhCN: AuthLdapServerResource = {
     users_syncName: '登录时更新姓名',
     users_syncEmail: '登录时更新邮箱',
     users_defaultPermissionSets: '新用户的权限集',
+    baseDn: '起始 DN',
+    baseDnHint: '只同步该位置下的内容。',
+    userFilter: '用户筛选条件',
+    userFilterHint:
+      '用于筛选需要同步的用户的 LDAP 过滤器。自定义 Active Directory 的筛选条件时，需要自行排除计算机账号。',
   },
   problems: {
     hiddenSet: '有已保存的权限集无法在此显示。请移除它，再重新选择权限集。',
@@ -28,6 +33,27 @@ const zhCN: AuthLdapServerResource = {
     ca: '{{label}}必须是 PEM 证书的内容。',
     filter: '{{label}}必须是一个带括号的过滤器，并包含用户名占位符。',
     attribute: '{{label}}必须是目录中的属性名称。',
+    baseDn: '{{label}}必须是可分辨名称，例如 DC=example,DC=com。',
+    userFilter:
+      '{{label}}必须是一个带括号的有效 LDAP 过滤器，且不包含用户名占位符。',
+  },
+  syncErrors: {
+    authenticatorInvalid: '认证器的设置无法使用，请在「身份认证」中检查。',
+    connectionInvalid: '连接设置无法使用，请在来源设置中检查。',
+    baseDnMissing: '请在来源设置中填写起始 DN。',
+    userFilterMissing: '请在来源设置中填写用户筛选条件。',
+    baseDnNotFound: '起始 DN 不存在、位于其他服务器，或服务账号无权查看。',
+    userFilterRefused: '目录不接受该用户筛选条件。',
+    accessDenied: '目录不允许服务账号读取起始 DN，请检查账号及其权限。',
+    tooManyUsers:
+      '符合条件的用户超过 10,000 个。请拆分为多个来源，分别设置起始 DN 或用户筛选条件。',
+    tooManyUnits:
+      '起始 DN 下的组织单位超过 2,500 个。请拆分为多个来源，分别设置起始 DN。',
+    serverLimit:
+      '服务器限制了返回数量，未能读取全部内容。请为服务账号提高服务器的返回上限。',
+    interrupted: '读取目录时中断，内容不完整。请稍后重试。',
+    unitWithoutId:
+      '有组织单位没有可用的外部 ID，请检查外部 ID 属性和服务账号的权限。',
   },
   testFailures: {
     SERVICE_BIND_REFUSED: '目录拒绝了服务账号，请检查 DN 和密码。',

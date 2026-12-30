@@ -21,6 +21,11 @@ const zhTW: AuthLdapServerResource = {
     users_syncName: '登入時更新姓名',
     users_syncEmail: '登入時更新電子郵件',
     users_defaultPermissionSets: '新使用者的權限集',
+    baseDn: '起始 DN',
+    baseDnHint: '只同步該位置下的內容。',
+    userFilter: '使用者篩選條件',
+    userFilterHint:
+      '用於篩選需要同步的使用者的 LDAP 篩選器。自訂 Active Directory 的篩選條件時，需要自行排除電腦帳號。',
   },
   problems: {
     hiddenSet: '有已儲存的權限集無法在此顯示。請移除它，再重新選擇權限集。',
@@ -28,6 +33,27 @@ const zhTW: AuthLdapServerResource = {
     ca: '{{label}}必須是 PEM 憑證的內容。',
     filter: '{{label}}必須是一個帶括號的篩選器，並包含使用者名稱預留位置。',
     attribute: '{{label}}必須是目錄中的屬性名稱。',
+    baseDn: '{{label}}必須是可分辨名稱，例如 DC=example,DC=com。',
+    userFilter:
+      '{{label}}必須是一個帶括號的有效 LDAP 篩選器，且不包含使用者名稱預留位置。',
+  },
+  syncErrors: {
+    authenticatorInvalid: '驗證器的設定無法使用，請在「身分驗證」中檢查。',
+    connectionInvalid: '連線設定無法使用，請在來源設定中檢查。',
+    baseDnMissing: '請在來源設定中填寫起始 DN。',
+    userFilterMissing: '請在來源設定中填寫使用者篩選條件。',
+    baseDnNotFound: '起始 DN 不存在、位於其他伺服器，或服務帳號無權檢視。',
+    userFilterRefused: '目錄不接受該使用者篩選條件。',
+    accessDenied: '目錄不允許服務帳號讀取起始 DN，請檢查帳號及其權限。',
+    tooManyUsers:
+      '符合條件的使用者超過 10,000 個。請拆分為多個來源，分別設定起始 DN 或使用者篩選條件。',
+    tooManyUnits:
+      '起始 DN 下的組織單位超過 2,500 個。請拆分為多個來源，分別設定起始 DN。',
+    serverLimit:
+      '伺服器限制了傳回數量，未能讀取全部內容。請為服務帳號提高伺服器的傳回上限。',
+    interrupted: '讀取目錄時中斷，內容不完整。請稍後重試。',
+    unitWithoutId:
+      '有組織單位沒有可用的外部 ID，請檢查外部 ID 屬性和服務帳號的權限。',
   },
   testFailures: {
     SERVICE_BIND_REFUSED: '目錄拒絕了服務帳號，請檢查 DN 和密碼。',

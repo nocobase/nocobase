@@ -32,6 +32,8 @@ export interface UserSyncField {
     string | { readonly value: string; readonly label: UserSyncText | string }
   )[];
   readonly placeholder?: string;
+  /** For `optionFields`: only shown while the source syncs users, or departments. */
+  readonly onlyFor?: 'users' | 'departments';
   /** Why a value cannot be used, or `null`. */
   readonly validate?: (value: unknown) => UserSyncText | null;
 }
