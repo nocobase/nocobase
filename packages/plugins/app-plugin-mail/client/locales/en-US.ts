@@ -95,6 +95,9 @@ const ownEnUS = {
 
     deleteImage: 'Delete image',
     scheduledSaved: 'Scheduled. View or cancel it in Drafts.',
+    scheduledBatchCancelled: 'Pending sends cancelled for “{{subject}}”.',
+    scheduledAlreadyAccepted:
+      'Provider already accepted “{{subject}}” for some recipients. Pending sends cancelled.',
     scheduledCancelFailed:
       'Sending has started or the status has changed. Refresh to check the sending status.',
     scheduledPending: 'Scheduled',

@@ -97,6 +97,9 @@ const viVN: LocaleResource<typeof enUS> = {
     sentContent: 'Nội dung tin nhắn',
     deleteImage: 'Xóa hình ảnh',
     scheduledSaved: 'Đã lên lịch. Xem hoặc hủy nó trong Bản nháp.',
+    scheduledBatchCancelled: 'Đã hủy các lượt gửi “{{subject}}” đang chờ.',
+    scheduledAlreadyAccepted:
+      'Nhà cung cấp đã chấp nhận một số lượt gửi “{{subject}}”. Đã hủy các lượt đang chờ.',
     scheduledCancelFailed:
       'Quá trình gửi đã bắt đầu hoặc trạng thái đã thay đổi. Làm mới để kiểm tra trạng thái gửi.',
     scheduledPending: 'Đã lên lịch',

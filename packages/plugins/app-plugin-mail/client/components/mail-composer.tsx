@@ -228,7 +228,9 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
               <div className='shrink-0 px-4 pt-4'>
                 <Alert variant='destructive'>
                   <CircleAlert aria-hidden='true' />
-                  <AlertTitle>{error}</AlertTitle>
+                  <AlertTitle className='max-h-28 overflow-y-auto wrap-anywhere'>
+                    {error}
+                  </AlertTitle>
                 </Alert>
               </div>
             ) : null}

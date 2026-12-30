@@ -101,6 +101,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     sentContent: 'Conteúdo da mensagem',
     deleteImage: 'Excluir imagem',
     scheduledSaved: 'Agendado. Visualize ou cancele em Rascunhos.',
+    scheduledBatchCancelled: 'Envios pendentes de “{{subject}}” cancelados.',
+    scheduledAlreadyAccepted:
+      'O provedor já aceitou alguns envios de “{{subject}}”. Os pendentes foram cancelados.',
     scheduledCancelFailed:
       'O envio foi iniciado ou o status foi alterado. Atualize para verificar o status de envio.',
     scheduledPending: 'Programado',

@@ -98,7 +98,7 @@ export class SendMailOperation {
     };
     try {
       const result = await this.executeSubmission(context, input, options);
-      if (['accepted', 'failed', 'unknown'].includes(result.status)) {
+      if (['accepted', 'unknown'].includes(result.status)) {
         try {
           await this.dependencies.store.closeDraft(
             input.accountId,
@@ -150,7 +150,7 @@ export class SendMailOperation {
           );
         }
       }
-      if (options.scheduledDelivery)
+      if (options.scheduledDelivery || result.status === 'failed')
         notifyMailMessageChange(
           this.dependencies.messageChangeNotifier,
           context.actorId,
@@ -827,9 +827,11 @@ export class SendMailOperation {
       draft: true,
       draftSource:
         draft?.draftSource ??
-        (input.forwardOfMessageId
-          ? { forwardOfMessageId: input.forwardOfMessageId }
-          : undefined),
+        (input.inReplyToMessageId
+          ? { replyToMessageId: input.inReplyToMessageId }
+          : input.forwardOfMessageId
+            ? { forwardOfMessageId: input.forwardOfMessageId }
+            : undefined),
       attachments: await this.draftAttachments(context, input, draft, false),
     };
   }

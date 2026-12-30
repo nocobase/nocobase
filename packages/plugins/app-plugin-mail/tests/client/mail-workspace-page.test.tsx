@@ -2312,7 +2312,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         inReplyToMessageId: undefined,
         forwardOfMessageId: undefined,
         scheduledAt: undefined,
-        draftMessageId: undefined,
+        draftMessageId: 'draft-1',
         attachmentIds: [],
         retainedAttachmentIds: [],
         idempotencyKey: expect.any(String),
@@ -2354,33 +2354,34 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       const body = screen.getByLabelText('Message body');
       seedRichTextHtml(body, '<p>Test content</p>');
       await user.click(screen.getByRole('button', { name: 'Send' }));
-      // It stays until the person closes it.
-      await waitFor(() =>
-        expect(toasts).toHaveBeenCalledWith(
-          status === 'unknown'
-            ? expect.objectContaining({
-                type: 'warning',
-                duration: 0,
-                title:
-                  'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-              })
-            : expect.objectContaining({
-                type: 'error',
-                duration: 0,
-                title: expect.stringContaining(
-                  'One or more messages could not be sent.',
-                ),
-                description: expect.stringMatching(
-                  /Gmail's per-user request limit.*GMAIL_HTTP_403/,
-                ),
-              }),
-        ),
-      );
-      expect(toasts).toHaveBeenCalledTimes(1);
-      expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument();
-      expect(
-        sessionStorage.getItem('nocobase:mail:composer-recovery:v1:account-1'),
-      ).toBeNull();
+      if (status === 'failed') {
+        expect(
+          await screen.findByText(/Gmail's per-user request limit/),
+        ).toBeVisible();
+        expect(screen.getByLabelText('Subject')).toHaveValue('Delivery status');
+        expect(screen.getByLabelText('Message body')).toHaveTextContent(
+          'Test content',
+        );
+        expect(toasts).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() =>
+          expect(toasts).toHaveBeenCalledWith(
+            expect.objectContaining({
+              type: 'warning',
+              duration: 0,
+              title:
+                'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
+            }),
+          ),
+        );
+        expect(toasts).toHaveBeenCalledTimes(1);
+        expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument();
+        expect(
+          sessionStorage.getItem(
+            'nocobase:mail:composer-recovery:v1:account-1',
+          ),
+        ).toBeNull();
+      }
       expect(
         screen.queryByText('Message queued for delivery.'),
       ).not.toBeInTheDocument();
@@ -4216,8 +4217,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     let finishCancel!: () => void;
     mail.cancelSubmission.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          finishCancel = resolve;
+        new Promise<{ status: string }>((resolve) => {
+          finishCancel = () => resolve({ status: 'cancelled' });
         }),
     );
     const { container } = await renderPage(<MailWorkspacePage />);
@@ -4236,7 +4237,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(edit);
     await user.click(edit);
     await waitFor(() => expect(mail.cancelSubmission).toHaveBeenCalledTimes(1));
-    expect(mail.cancelSubmission).toHaveBeenCalledWith('scheduled-1');
+    expect(mail.cancelSubmission).toHaveBeenCalledWith('scheduled-1', 'draft');
     expect(screen.queryByLabelText('Message body')).not.toBeInTheDocument();
     await act(async () => {
       finishCancel();
