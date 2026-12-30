@@ -3,6 +3,7 @@ import { isCodeFile } from '../../../shared/definition/code-files.js';
 import { envFileName } from '../../settings/config.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import {
+  flowCondition,
   isPeopleField,
   peopleField,
   PEOPLE_FIELDS,
@@ -19,6 +20,8 @@ import {
   isTestProblem,
   type ApprovalProblem,
 } from '../../../shared/definition/problems.js';
+import { defaultPeople } from '../../../shared/definition/environment.js';
+import { placedNodes } from '../../../shared/definition/node-paths.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, USER_COLLECTION } from '../../../shared/names.js';
 import { flowNodes, parse } from '../version-labels.js';
@@ -154,30 +157,65 @@ async function checkVersion(
   return problems;
 }
 
-/** Where a version's `origin` records the steps whose people were kept although their defaults have changed. */
+/**
+ * Where a version's `origin` records the steps whose people someone settled, each with the defaults they were settled
+ * against: a later change of those defaults is news again.
+ */
 export const KEPT_PEOPLE = 'keptPeople';
 
-export function keptPeople(origin: VersionRow['origin']): readonly string[] {
+export function keptPeople(
+  origin: VersionRow['origin'],
+): Readonly<Record<string, unknown>> {
   const kept = origin?.[KEPT_PEOPLE];
-  return Array.isArray(kept)
-    ? kept.filter((key): key is string => typeof key === 'string')
-    : [];
+  return kept && typeof kept === 'object' && !Array.isArray(kept)
+    ? (kept as Record<string, unknown>)
+    : {};
 }
 
-/** The positions `patch` sets to the people they already have. */
-function confirmedPeople(env: StoredEnv, patch: EnvPatch): string[] {
-  const text = (value: unknown) => JSON.stringify(canonical(value ?? null));
-  return Object.entries({ start: patch.start, ...patch.nodes }).flatMap(
-    ([key, fields]) => {
-      const stored = key === 'start' ? env.start : env.nodes?.[key];
-      return PEOPLE_FIELDS.some(
-        (field) =>
-          fields?.[field]?.length &&
-          text(fields[field]) === text(stored?.[field]),
-      )
-        ? [key]
-        : [];
-    },
+/** Conditions as text to compare, whichever way a role names the application. */
+const conditionsText = (conditions: readonly UserScopeCondition[]): string =>
+  JSON.stringify(canonical(conditions.map(flowCondition)));
+
+/** The conditions `env` puts in place of the defaults of a step, as text to compare; undefined without any. */
+export function replacedPeople(
+  env: StoredEnv,
+  key: string,
+): string | undefined {
+  const fields = key === 'start' ? env.start : env.nodes?.[key];
+  const people = PEOPLE_FIELDS.map((field) => fields?.[field]).find(
+    (value) => value?.length,
+  );
+  return people && conditionsText(people);
+}
+
+/** The default people of the start or of a step, `allUsers` included, as text to compare. */
+export function defaultsText(flow: Flow | undefined, key: string): string {
+  if (key === 'start' && flow?.start?.allUsers) return 'true';
+  const owner =
+    key === 'start'
+      ? flow?.start
+      : [...placedNodes(flow?.nodes ?? [])].find((p) => p.node.key === key)
+          ?.node;
+  return conditionsText(defaultPeople(owner));
+}
+
+/** The steps of `after` whose people differ from those of `before`, or that `keep` names. */
+function settledPeople(
+  flow: Flow | undefined,
+  before: StoredEnv,
+  after: StoredEnv,
+  keep: readonly string[],
+): Record<string, string> {
+  return Object.fromEntries(
+    ['start', ...Object.keys(after.nodes ?? {})]
+      .filter((key) => {
+        const people = replacedPeople(after, key);
+        return (
+          people &&
+          (keep.includes(key) || people !== replacedPeople(before, key))
+        );
+      })
+      .map((key) => [key, defaultsText(flow, key)]),
   );
 }
 
@@ -203,7 +241,7 @@ export async function patchEnv(
       version.files,
       env,
       false,
-      confirmedPeople(editableEnv(version), input),
+      input.keep,
     ),
   );
 }
@@ -245,7 +283,7 @@ export async function saveVersion(
   files: Record<string, string>,
   env: StoredEnv,
   resolveConflicts = false,
-  confirmed: readonly string[] = [],
+  keep: readonly string[] = [],
 ): Promise<VersionRow> {
   const { key, id } = version;
   if (version.firstUsedAt)
@@ -294,15 +332,17 @@ export async function saveVersion(
     now,
   });
   const resolved = resolveConflicts && Boolean(version.legacyConflicts);
+  const settled = settledPeople(
+    parse<Flow>(files['flow.json']),
+    editableEnv(version),
+    editableEnv({ files, env }),
+    keep,
+  );
   const originChanges = {
     ...(resolved ? { unresolvedConflicts: false } : {}),
     ...(actor.source === 'cli' ? { cli: 'push' } : {}),
-    ...(confirmed.length
-      ? {
-          [KEPT_PEOPLE]: [
-            ...new Set([...keptPeople(version.origin), ...confirmed]),
-          ],
-        }
+    ...(Object.keys(settled).length
+      ? { [KEPT_PEOPLE]: { ...keptPeople(version.origin), ...settled } }
       : {}),
   };
   const origin = Object.keys(originChanges).length
@@ -445,6 +485,12 @@ export async function applyEnvPatch(
         });
       else set((next.nodes[nodeKey] ??= {}), field, value);
   }
+  for (const [index, nodeKey] of (patch.keep ?? []).entries())
+    if (nodeKey !== 'start' && !nodes.has(nodeKey))
+      violations.push({
+        field: `keep.${index}`,
+        description: `The flow has no node "${nodeKey}".`,
+      });
   if (ids.size > 0) {
     const known = new Set(
       (

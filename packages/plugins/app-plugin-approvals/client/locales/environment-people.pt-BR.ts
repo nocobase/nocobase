@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Esta versão está em uso. As alterações valem para novas solicitações assim que você salvar.',
   everyoneLocked:
     'Somente a definição do fluxo pode permitir que todos iniciem esta aprovação.',
-  applicantReplaced:
-    'O fluxo atribui esta etapa ao solicitante. As pessoas escolhidas aqui o substituem.',
   applicantNote: 'A pessoa que enviou a solicitação.',
   needPeople: 'Adicione pelo menos uma condição.',
   incomplete: 'Complete ou remova as condições inacabadas.',

@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Cette version est en cours d’utilisation. Les modifications s’appliquent aux nouvelles demandes dès l’enregistrement.',
   everyoneLocked:
     'Seule la définition du flux peut autoriser tout le monde à lancer cette approbation.',
-  applicantReplaced:
-    'Le flux attribue cette étape au demandeur. Les personnes choisies ici le remplacent.',
   applicantNote: 'La personne qui a envoyé la demande.',
   needPeople: 'Ajoutez au moins une condition.',
   incomplete: 'Complétez ou retirez les conditions inachevées.',

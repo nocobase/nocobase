@@ -16,7 +16,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   discard: '放弃',
   liveHint: '此版本正在使用，保存后立即对新发起的审批生效。',
   everyoneLocked: '只有修改流程定义才能允许所有人发起。',
-  applicantReplaced: '流程默认由申请人处理此步骤，在此选择的人员将替代申请人。',
   applicantNote: '提交该审批的人。',
   needPeople: '请至少添加一个条件。',
   incomplete: '请填写完整或移除未完成的条件。',

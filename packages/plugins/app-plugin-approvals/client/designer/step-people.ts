@@ -89,12 +89,8 @@ export const sameConditions = (
 export const restorePatch = ({ key, field }: StepPeople): EnvPatch =>
   patchOf(key, { [field]: null });
 
-/** Sets the people in effect again, which keeps them although the defaults have changed. */
-export const keepPatch = ({
-  key,
-  field,
-  override = [],
-}: StepPeople): EnvPatch => patchOf(key, { [field]: override });
+/** Keeps the people in effect although the defaults have changed. */
+export const keepPatch = ({ key }: StepPeople): EnvPatch => ({ keep: [key] });
 
 /** Puts `conditions` in place, or everyone for a start that is open by default. */
 export function savePatch(

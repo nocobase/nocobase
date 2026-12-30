@@ -156,8 +156,9 @@ export async function withEnvPeople(
 }
 
 /**
- * The steps whose people in effect name something this environment does not have, such as a department or a role: they
- * keep a version from being used until someone changes them.
+ * The steps whose people in effect name something this environment does not have, which keeps a version from being used
+ * until someone changes them: a department, or a role this environment names. A role of the application that flow.json
+ * names is only the warning `ROLE_UNKNOWN`, so it does not count.
  */
 export async function unavailablePeople(
   flow: Flow,
@@ -167,38 +168,53 @@ export async function unavailablePeople(
 ): Promise<string[]> {
   const { userScopes } = context;
   if (!userScopes) return [];
-  const inEffect = [
-    ...[...selections(flow)].filter(
-      (selection) =>
-        !isReplaced(selection, env) &&
-        !(selection.key === 'start' && flow.start?.allUsers),
-    ),
-    ...envSelections(flow, env),
-  ];
-  const problems = await checkConditions(
-    inEffect,
-    { file: FLOW_FILE, code: 'SCHEMA' },
-    { ...context, userScopes },
-    parseDocumentModel(files[MODEL_FILE]),
-  );
+  const document = parseDocumentModel(files[MODEL_FILE]);
   const conditionOf = (selection: ApprovalSelection) =>
     JSON.stringify(flowCondition(selection.condition));
-  const missing = new Set(
-    problems
-      .filter(isMissingReference)
-      .flatMap((problem) =>
-        inEffect
-          .filter(({ path }) => problem.path?.startsWith(path + '/'))
-          .map(conditionOf),
-      ),
+  const stepsMissing = async (
+    inEffect: readonly ApprovalSelection[],
+    warned: ReadonlySet<string> = new Set(),
+  ) => {
+    const problems = await checkConditions(
+      inEffect,
+      { file: FLOW_FILE, code: 'SCHEMA' },
+      { ...context, userScopes },
+      document,
+    );
+    const missing = new Set(
+      problems
+        .filter(
+          (problem) =>
+            isMissingReference(problem) && !warned.has(problem.path ?? ''),
+        )
+        .flatMap((problem) =>
+          inEffect
+            .filter(({ path }) => problem.path?.startsWith(path + '/'))
+            .map(conditionOf),
+        ),
+    );
+    // A condition several steps share is looked up, and reported, once.
+    return inEffect
+      .filter((selection) => missing.has(conditionOf(selection)))
+      .map(({ key }) => key);
+  };
+  const defaults = [...selections(flow)].filter(
+    (selection) =>
+      !isReplaced(selection, env) &&
+      !(selection.key === 'start' && flow.start?.allUsers),
   );
-  // A condition several steps share is looked up, and reported, once.
+  const warned = defaults.flatMap(({ condition, path }) =>
+    condition.type === 'role'
+      ? unknownRoles(flowCondition(condition).params, context).map(
+          ([index]) => `${path}/params/roles/${index}`,
+        )
+      : [],
+  );
   return [
-    ...new Set(
-      inEffect
-        .filter((selection) => missing.has(conditionOf(selection)))
-        .map(({ key }) => key),
-    ),
+    ...new Set([
+      ...(await stepsMissing(defaults, new Set(warned))),
+      ...(await stepsMissing([...envSelections(flow, env)])),
+    ]),
   ];
 }
 
@@ -216,6 +232,7 @@ import type { ApprovalProblem } from '../../shared/definition/problems.js';
 import {
   checkApprovalPackage,
   reservedCollections,
+  unknownRoles,
   type ApprovalCheckContext,
   type ApprovalPackage,
 } from '../definitions/check.js';

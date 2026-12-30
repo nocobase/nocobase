@@ -222,8 +222,12 @@ export function referencedEnv(
     )
       scopes[key] = scope;
     const kept: Record<string, EnvFields[string]> = {};
+    const field = peopleField(type);
+    const override = envOverride(fields, type);
     for (const { name, env: declaration } of listFields(envLists, type)) {
       const users = envUsers(fields, name);
+      // Conditions that replace the people of a step leave its `users` without effect.
+      if (name === 'users' && override && !options.keepUsers) continue;
       if (
         users.length &&
         ((options.keepUsers && name === 'users') ||
@@ -231,8 +235,6 @@ export function referencedEnv(
       )
         kept[name] = users;
     }
-    const field = peopleField(type);
-    const override = envOverride(fields, type);
     if (field && override) kept[field] = override;
     return Object.keys(kept).length ? kept : undefined;
   };

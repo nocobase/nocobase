@@ -194,8 +194,6 @@ const admin = {
       'This version is in use. Changes apply to new requests as soon as you save.',
     everyoneLocked:
       'Only the flow definition can let everyone start this approval.',
-    applicantReplaced:
-      'The flow assigns this step to the applicant. The people you choose here replace the applicant.',
     applicantNote: 'The person who submitted the request.',
     needPeople: 'Add at least one person, role or other selection.',
     incomplete: 'Complete or remove the unfinished selections.',

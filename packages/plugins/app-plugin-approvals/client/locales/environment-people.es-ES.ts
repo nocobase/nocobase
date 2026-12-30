@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Esta versión está en uso. Los cambios se aplican a las nuevas solicitudes en cuanto guarda.',
   everyoneLocked:
     'Solo la definición del flujo puede permitir que todos inicien esta aprobación.',
-  applicantReplaced:
-    'El flujo asigna este paso al solicitante. Las personas que elija aquí lo sustituyen.',
   applicantNote: 'La persona que envió la solicitud.',
   needPeople: 'Añada al menos una condición.',
   incomplete: 'Complete o quite las condiciones sin terminar.',

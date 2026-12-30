@@ -1083,7 +1083,7 @@ describe('check.semantic', () => {
             { initiators: [role] },
             {
               mgr: { assignee: [role] },
-              office: { assignee: [role] },
+              office: { assignee: [role, { type: 'applicant' }] },
               cc: { to: [role, { type: 'applicant' }] },
             },
           ),

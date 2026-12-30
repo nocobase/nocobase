@@ -882,8 +882,10 @@ function checkSelection(
   const { type, params } = flowCondition(condition);
   const refuse = (message: string, at: string) =>
     problems.add('error', source.code, source.file, message, { path: at });
+  // Older flows listed the applicant among a step's people. An environment always holds a list, so it is no sign there.
   if (
-    (type === 'applicant' &&
+    (source.code === 'SCHEMA' &&
+      type === 'applicant' &&
       position === 'assignee' &&
       /\/assignee\/\d+$/.test(path)) ||
     type === 'subjectId'
@@ -954,6 +956,19 @@ function checkPortable(
   );
 }
 
+/** The roles of the application a role condition names that do not exist, with their positions in its list. */
+export function unknownRoles(
+  params: unknown,
+  context: ApprovalCheckContext,
+): readonly (readonly [index: number, name: string])[] {
+  const { roles } = context;
+  const parsed = offlineRoleParams.safeParse(params);
+  if (!roles || !parsed.success || parsed.data.scope !== 'app') return [];
+  return [...parsed.data.roles.entries()].filter(
+    ([, name]) => !roles.has(name),
+  );
+}
+
 /** The application's roles a selection names must exist. */
 function checkRoles(
   params: unknown,
@@ -962,21 +977,18 @@ function checkRoles(
   problems: ProblemList,
   file: string,
 ): void {
-  const parsed = offlineRoleParams.safeParse(params);
-  if (!context.roles || !parsed.success || parsed.data.scope !== 'app') return;
-  for (const [index, name] of parsed.data.roles.entries())
-    if (!context.roles.has(name))
-      problems.add(
-        'warning',
-        'ROLE_UNKNOWN',
-        file,
-        `The application has no role "${name}"`,
-        {
-          check: 9,
-          path: `${path}/params/roles/${index}`,
-          params: { role: name },
-        },
-      );
+  for (const [index, name] of unknownRoles(params, context))
+    problems.add(
+      'warning',
+      'ROLE_UNKNOWN',
+      file,
+      `The application has no role "${name}"`,
+      {
+        check: 9,
+        path: `${path}/params/roles/${index}`,
+        params: { role: name },
+      },
+    );
 }
 
 /** 10: the first assignee node has nothing before it to return to. */

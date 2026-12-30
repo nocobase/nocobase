@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Phiên bản này đang được sử dụng. Thay đổi áp dụng cho yêu cầu mới ngay khi bạn lưu.',
   everyoneLocked:
     'Chỉ định nghĩa quy trình mới có thể cho phép mọi người khởi tạo phê duyệt này.',
-  applicantReplaced:
-    'Quy trình giao bước này cho người nộp đơn. Những người bạn chọn ở đây sẽ thay thế người nộp đơn.',
   applicantNote: 'Người đã gửi yêu cầu.',
   needPeople: 'Hãy thêm ít nhất một điều kiện.',
   incomplete: 'Hãy hoàn tất hoặc xóa các điều kiện còn dang dở.',

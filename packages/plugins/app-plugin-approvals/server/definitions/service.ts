@@ -296,7 +296,9 @@ function inheritEnv(
       envOverride(mine, type) || envUsers(mine).length ? mine : theirs;
     const field = peopleField(type);
     const merged: Record<string, EnvFields[string]> = { ...theirs, ...mine };
-    merged.users = [chosen, theirs, spare].find(
+    // Behind a replacement, the `users` of this environment stay the ones to go back to.
+    const own = envOverride(mine, type) ? spare : chosen;
+    merged.users = [own, theirs, spare].find(
       (fields) => envUsers(fields).length,
     )?.users;
     if (field) merged[field] = envOverride(chosen, type);

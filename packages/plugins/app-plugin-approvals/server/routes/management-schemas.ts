@@ -292,7 +292,14 @@ export const EnableBody: z.ZodType<{
 
 export const PatchEnvBody: z.ZodType<
   import('../../shared/management-views.js').EnvPatch & { revision: number }
-> = z.strictObject({ revision, ...envPatch });
+> = z.strictObject({
+  revision,
+  ...envPatch,
+  keep: z.array(z.string().min(1).max(64)).max(200).optional().meta({
+    description:
+      '`start` and node keys from `defaultsUpdated` whose current people are right as they are: takes them off that list without changing them.',
+  }),
+});
 
 export const ExportQuery: z.ZodType<{ version: number }> = z.object({
   version: z.coerce
@@ -485,7 +492,7 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
     missing,
     defaultsUpdated: z.array(z.string()).meta({
       description:
-        '`start` and the keys of the nodes whose people this environment replaces and carried over, although flow.json has changed their defaults since. Setting the same people again keeps them and ends it.',
+        '`start` and the keys of the nodes whose people this environment replaces and carried over, although flow.json has changed their defaults since. Changing the people of a node ends it, and so does naming the node in `keep` when changing the environment.',
     }),
     unavailablePeople: z.array(z.string()).meta({
       description:

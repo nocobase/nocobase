@@ -16,7 +16,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   discard: '捨棄',
   liveHint: '此版本正在使用，儲存後立即對新發起的簽核生效。',
   everyoneLocked: '只有修改流程定義才能允許所有人發起。',
-  applicantReplaced: '流程預設由申請人處理此步驟，在此選擇的人員將取代申請人。',
   applicantNote: '提交該簽核的人。',
   needPeople: '請至少新增一個條件。',
   incomplete: '請填寫完整或移除未完成的條件。',

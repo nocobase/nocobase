@@ -18,8 +18,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   liveHint: '사용 중인 버전입니다. 저장하면 새 신청에 바로 적용됩니다.',
   everyoneLocked:
     '모든 사용자가 신청할 수 있게 하려면 흐름 정의를 변경해야 합니다.',
-  applicantReplaced:
-    '이 단계는 기본적으로 신청자가 처리합니다. 여기서 선택한 사람이 신청자를 대신합니다.',
   applicantNote: '이 신청을 제출한 사람입니다.',
   needPeople: '조건을 하나 이상 추가하세요.',
   incomplete: '완료되지 않은 조건을 완성하거나 제거하세요.',

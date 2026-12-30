@@ -924,6 +924,33 @@ describe('definitions', () => {
     expect(model.start.allUsers).toBeUndefined();
   });
 
+  it('finds the package that is running again after a step it leaves to the environment goes to a role here', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage(), startup);
+    await service.activate('purchase', first.versionId!);
+    const base = (await service.version(first.versionId!))!.env;
+    // Its env.json names users for the step; the replacement set here cleared them.
+    expect(base.nodes?.fin?.users).not.toHaveLength(0);
+    const env = {
+      ...base,
+      nodes: { ...base.nodes, fin: { assignee: [appRole('gm')] } },
+    };
+    await storeEnv(first.versionId!, env);
+    expect(await service.importPackage(approvalPackage(), {})).toMatchObject({
+      status: 'skipped',
+      skipReason: 'sameAsCurrent',
+    });
+    const next = await service.importPackage(
+      approvalPackage({ 'note.md': 'Next' }),
+      {},
+    );
+    expect(next).toMatchObject({ status: 'created', versionNo: 2 });
+    expect(next.changes?.reverted ?? []).toEqual([]);
+    expect(
+      (await service.version(next.versionId!))!.env.nodes?.fin?.assignee,
+    ).toEqual([appRole('gm')]);
+  });
+
   it('reads the scopes of older versions without making new ones after the upgrade', async () => {
     const service = definitions();
     const files = {

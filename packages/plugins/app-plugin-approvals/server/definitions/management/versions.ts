@@ -14,10 +14,9 @@ import {
 } from '../../../shared/management-views.js';
 import { ApprovalFlowsError } from '../../errors.js';
 import { editableEnv, versionEnv, missingEnv } from '../env.js';
-import { canonical } from '../../../shared/definition/canonical.js';
 import { defaultPeople } from '../../../shared/definition/environment.js';
 import { placedNodes } from '../../../shared/definition/node-paths.js';
-import { PEOPLE_FIELDS, scopeValues } from '../../../shared/user-scope.js';
+import { scopeValues } from '../../../shared/user-scope.js';
 import type { StoredEnv } from '../../compiler/model.js';
 import { listDeliveries } from '../deliveries.js';
 import { lockFlow, type VersionRow } from '../service.js';
@@ -37,7 +36,13 @@ import {
   versionViews,
 } from './rows.js';
 import { unavailablePeople } from '../../code/check.js';
-import { KEPT_PEOPLE, keptPeople, validateExecutable } from './editor.js';
+import {
+  defaultsText,
+  KEPT_PEOPLE,
+  keptPeople,
+  replacedPeople,
+  validateExecutable,
+} from './editor.js';
 
 export async function remove(
   ctx: ManagementContext,
@@ -265,24 +270,10 @@ const defaultIds = (flow: Flow | undefined): string[] => [
   ),
 ];
 
-/** The default people of the start or of a step, `allUsers` included, as text to compare. */
-function defaultsOf(flow: Flow | undefined, key: string): string {
-  const owner =
-    key === 'start'
-      ? flow?.start
-      : [...placedNodes(flow?.nodes ?? [])].find((p) => p.node.key === key)
-          ?.node;
-  return JSON.stringify(
-    canonical(
-      key === 'start' && flow?.start?.allUsers ? true : defaultPeople(owner),
-    ),
-  );
-}
-
 /**
  * Where this environment replaces the defaults with the same people as in the previous definition, although flow.json
- * has changed the defaults since. Editing or clearing the people ends it, and so does setting the same people again,
- * which the version records (`KEPT_PEOPLE`).
+ * has changed the defaults since. Changing or clearing the people ends it, and so does saying they stay (`keep`); the
+ * version records both (`KEPT_PEOPLE`).
  */
 async function defaultsUpdated(
   ctx: ManagementContext,
@@ -290,16 +281,9 @@ async function defaultsUpdated(
   env: StoredEnv,
 ): Promise<string[]> {
   const flow = parse<Flow>(version.files['flow.json']);
-  const replaced = (values: StoredEnv, key: string) => {
-    const fields = key === 'start' ? values.start : values.nodes?.[key];
-    const people = PEOPLE_FIELDS.map((field) => fields?.[field]).find(
-      (value) => value?.length,
-    );
-    return people && JSON.stringify(canonical(people));
-  };
   const kept = keptPeople(version.origin);
   const keys = ['start', ...Object.keys(env.nodes ?? {})].filter(
-    (key) => replaced(env, key) && !kept.includes(key),
+    (key) => replacedPeople(env, key) && kept[key] !== defaultsText(flow, key),
   );
   if (!flow || !keys.length || version.parentId === null) return [];
   const rows = new Map(
@@ -324,8 +308,8 @@ async function defaultsUpdated(
   const earlierEnv = versionEnv(before, ctx.envLists);
   return keys.filter(
     (key) =>
-      replaced(env, key) === replaced(earlierEnv, key) &&
-      defaultsOf(flow, key) !== defaultsOf(earlier, key),
+      replacedPeople(env, key) === replacedPeople(earlierEnv, key) &&
+      defaultsText(flow, key) !== defaultsText(earlier, key),
   );
 }
 
@@ -348,7 +332,7 @@ export async function copyVersion(
     const kept = keptPeople(source.origin);
     return ctx.options.definitions.insertVersion(tx, {
       key,
-      ...(kept.length ? { origin: { [KEPT_PEOPLE]: kept } } : {}),
+      ...(Object.keys(kept).length ? { origin: { [KEPT_PEOPLE]: kept } } : {}),
       files: source.files,
       compiledHooks: source.compiledHooks ?? null,
       hash: source.hash,

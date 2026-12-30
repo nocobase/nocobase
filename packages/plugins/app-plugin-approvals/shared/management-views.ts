@@ -428,6 +428,8 @@ export interface EnvFieldsPatch {
 export interface EnvPatch {
   readonly start?: EnvFieldsPatch;
   readonly nodes?: Readonly<Record<string, EnvFieldsPatch>>;
+  /** `start` and node keys whose current people stay although flow.json changed their defaults (`defaultsUpdated`). */
+  readonly keep?: readonly string[];
 }
 
 /** A simulated submission of the draft (ui.md 5.14): the path, and whether the applicant could start it. */

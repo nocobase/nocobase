@@ -19,7 +19,7 @@ function: Community approval people by environment
   {
     "key": "approvals.inherit-environment-people",
     "title": "A new version is delivered to an environment that replaced some people",
-    "expected": "The candidate keeps the people set in this environment for every step that still exists and drops those of removed steps. When the package changed a default that this environment still replaces, the version reports that step until its people are edited, kept or restored."
+    "expected": "The candidate keeps the people set in this environment for every step that still exists and drops those of removed steps. When the package changed a default that this environment still replaces, the version reports that step until its people are changed, kept or restored. Saving other steps does not end the report. Importing the package that is already running creates no candidate, even where a step it leaves to the environment goes to a role here."
   },
   {
     "key": "approvals.legacy-environment-scope",
@@ -29,12 +29,12 @@ function: Community approval people by environment
   {
     "key": "approvals.import-missing-reference",
     "title": "A package names a department that does not exist in this environment",
-    "expected": "The package is imported as a candidate that reports the missing department and cannot be used. After the people of that step are replaced, the version can be used."
+    "expected": "The package is imported as a candidate that reports the missing department and cannot be used. After the people of that step are replaced, the version can be used. A role that only the package names and that does not exist here is a warning: Use this version stays available."
   },
   {
     "key": "approvals.people-in-place",
     "title": "A configurer changes the people of a step on the version page and restores the default",
-    "expected": "Change people opens with the people in effect, and roles, departments or other kinds of selection can be added or removed. After Save the step reads Modified in this environment and keeps the new people when the page is reopened. Restore default shows the original people first and brings them back. A step whose people the flow leaves to the environment offers no Restore default.",
+    "expected": "Change people opens with the people in effect, the applicant included, and the applicant, roles, departments or other kinds of selection can be added or removed at approve, handle and CC steps. After Save the step reads Modified in this environment and keeps the new people when the page is reopened. Restore default shows the original people first and brings them back. A step whose people the flow leaves to the environment offers no Restore default.",
     "permission": true
   },
   {

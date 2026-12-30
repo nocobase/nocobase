@@ -607,7 +607,8 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
       start: { initiators: [named(applicant.id)] },
       nodes: {
         fin: { assignee: [named(second.id)] },
-        pay: { assignee: [role('second')] },
+        // Roles belong to the application unless they say otherwise.
+        pay: { assignee: [{ type: 'role', params: { roles: ['second'] } }] },
         copy: { to: [{ type: 'applicant' }] },
       },
     }),
@@ -651,34 +652,51 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
       ...flow,
       nodes: [
         { ...flow.nodes[0], assignee: role('viewer') },
-        ...flow.nodes.slice(1),
+        { ...flow.nodes[1], assignee: role('viewer') },
+        flow.nodes[2]!,
       ],
     }),
   );
   const nextUrl = `${base}/versions/${next.versionNo}`;
   const imported = await detail(nextUrl);
-  expect(imported.defaultsUpdated).toEqual(['fin']);
+  expect(imported.defaultsUpdated).toEqual(['fin', 'pay']);
   expect(imported.env.nodes.fin.assignee).toEqual([named(second.id)]);
   expect(imported).not.toHaveProperty('sameDefinitionAs');
   expect((await detail()).defaultsUpdated).toEqual([]);
-  // Setting the same people again keeps them, in copies of the version too.
-  const kept = await data(
-    await admin.fetch(
+  const patchNext = async (body: object) => {
+    const { revision } = await detail(nextUrl);
+    return admin.fetch(
       nextUrl + '/env',
-      request(
-        {
-          revision: imported.revision,
-          nodes: { fin: { assignee: [named(second.id)] } },
-        },
-        { method: 'PATCH' },
-      ),
-    ),
+      request({ revision, ...body }, { method: 'PATCH' }),
+    );
+  };
+  const updated = async (path = nextUrl) =>
+    (await detail(path)).defaultsUpdated;
+  // Sending unchanged people along, in whichever way they are written, settles nothing.
+  await data(
+    await patchNext({
+      start: { initiators: [named(applicant.id), named(second.id)] },
+      nodes: {
+        fin: { assignee: [named(second.id)] },
+        pay: { assignee: [role('second')] },
+      },
+    }),
   );
-  expect((await detail(nextUrl)).defaultsUpdated).toEqual([]);
+  expect(await updated()).toEqual(['fin', 'pay']);
+  // Changing them does, even when the change is taken back.
+  for (const id of [first.id, second.id]) {
+    await data(await patchNext({ nodes: { fin: { assignee: [named(id)] } } }));
+    expect(await updated()).toEqual(['pay']);
+  }
+  // So does saying that they stay, in copies of the version too.
+  await failure(await patchNext({ keep: ['gone'] }), 400, 'INVALID_ARGUMENT');
+  const kept = await data(await patchNext({ keep: ['pay'] }));
+  expect(await updated()).toEqual([]);
+  expect((await detail(nextUrl)).env.nodes.pay.assignee).toEqual([
+    role('second'),
+  ]);
   const { no: keptNo } = await data(await copy(admin, next.versionNo), 201);
-  expect((await detail(`${base}/versions/${keptNo}`)).defaultsUpdated).toEqual(
-    [],
-  );
+  expect(await updated(`${base}/versions/${keptNo}`)).toEqual([]);
   // Clearing goes back to the defaults of the new flow.
   const restored = await data(
     await admin.fetch(
@@ -695,8 +713,57 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
   );
   expect(restored.env.start).toBeUndefined();
   expect(restored.env.nodes).toEqual({
-    pay: { users: [expect.objectContaining({ id: first.id })] },
     copy: { to: [{ type: 'applicant' }] },
   });
   expect((await detail(nextUrl)).defaultsUpdated).toEqual([]);
+
+  // A missing role of flow.json only warns; the same role named here keeps the version from being used.
+  const { versionNo } = await definitions.importPackage(
+    packageWith({
+      ...flow,
+      nodes: [
+        { ...flow.nodes[0], assignee: role('gone') },
+        ...flow.nodes.slice(1),
+      ],
+    }),
+  );
+  const lastUrl = `${base}/versions/${versionNo}`;
+  const patchLast = async (nodes: object) => {
+    const { revision } = await detail(lastUrl);
+    await data(
+      await admin.fetch(
+        lastUrl + '/env',
+        request({ revision, nodes }, { method: 'PATCH' }),
+      ),
+    );
+    return detail(lastUrl);
+  };
+  expect(
+    (
+      await patchLast({
+        fin: { assignee: null },
+        pay: { assignee: [role('gone')] },
+      })
+    ).unavailablePeople,
+  ).toEqual(['pay']);
+  // Without the replacement, a step left to the environment has its users again.
+  expect((await patchLast({ pay: { assignee: null } })).env.nodes.pay).toEqual({
+    users: [expect.objectContaining({ id: first.id })],
+  });
+  // The applicant can handle a step here, as in flow.json.
+  const usable = await patchLast({
+    pay: { assignee: [{ type: 'applicant' }] },
+  });
+  expect(usable.unavailablePeople).toEqual([]);
+  await data(
+    await admin.fetch(
+      lastUrl + '/enable',
+      request({ revision: usable.revision }),
+    ),
+  );
+  await patchLast({ fin: { assignee: [{ type: 'applicant' }] } });
+  const own = await data(await start(applicant.session), 201);
+  expect(
+    (await pending(applicant.session)).map((t) => t.document.id),
+  ).toContain(own.id);
 });

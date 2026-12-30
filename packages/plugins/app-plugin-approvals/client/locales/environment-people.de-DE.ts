@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Diese Version wird verwendet. Änderungen gelten nach dem Speichern sofort für neue Anträge.',
   everyoneLocked:
     'Nur die Ablaufdefinition kann allen Benutzern das Starten erlauben.',
-  applicantReplaced:
-    'Der Ablauf weist diesen Schritt dem Antragsteller zu. Die hier gewählten Personen ersetzen den Antragsteller.',
   applicantNote: 'Die Person, die den Antrag eingereicht hat.',
   needPeople: 'Fügen Sie mindestens eine Bedingung hinzu.',
   incomplete:

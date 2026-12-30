@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'このバージョンは使用中です。保存すると、新しい申請にすぐ反映されます。',
   everyoneLocked:
     '全員が申請できるようにするには、フロー定義の変更が必要です。',
-  applicantReplaced:
-    'このステップは既定で申請者が処理します。ここで選んだ担当者が申請者の代わりになります。',
   applicantNote: 'この申請を提出した人。',
   needPeople: '条件を 1 つ以上追加してください。',
   incomplete: '未入力の条件を完成させるか、削除してください。',

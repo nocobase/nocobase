@@ -288,6 +288,7 @@ function saveEnv(
   const changed = new Set([
     ...Object.keys(patch.nodes ?? {}),
     ...(patch.start ? ['start'] : []),
+    ...(patch.keep ?? []),
   ]);
   return {
     ...version,
@@ -1775,11 +1776,9 @@ describe('people of a version in this environment', () => {
     expect(within(gm).getByRole('button', { name: 'Save' })).toBeDisabled();
 
     await user.click(within(gm).getByRole('button', { name: 'Add people' }));
-    // Someone who handles a step cannot be the applicant.
     expect(
       await screen.findByRole('menuitem', { name: 'Department members' }),
     ).toBeVisible();
-    expect(screen.queryByRole('menuitem', { name: /applicant/i })).toBeNull();
     await user.click(
       screen.getByRole('menuitem', { name: 'Department members' }),
     );
@@ -2082,6 +2081,64 @@ describe('people of a version in this environment', () => {
     expect(within(start).queryByRole('radio')).toBeNull();
   });
 
+  it('opens a step the applicant handles with the applicant, and keeps them beside a department', async () => {
+    const applicant = { type: 'applicant' };
+    const base = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/flow?node=confirm', {
+      flows: configurer,
+      details: {
+        2: {
+          ...base,
+          files: {
+            ...base.files,
+            'flow.json': JSON.stringify({
+              ...flow,
+              nodes: [
+                ...flow.nodes,
+                {
+                  key: 'confirm',
+                  type: 'handle',
+                  name: 'Confirm',
+                  assignee: applicant,
+                },
+              ],
+            }),
+          },
+        },
+      },
+    });
+    const confirm = await panel('Confirm');
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Change people' }),
+    );
+    expect(
+      await within(confirm).findByText('The person who submitted the request.'),
+    ).toBeVisible();
+    const add = async (name: string) => {
+      await user.click(
+        within(confirm).getByRole('button', { name: 'Add people' }),
+      );
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    await add('Department members');
+    await user.click(within(confirm).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            confirm: {
+              assignee: [
+                applicant,
+                { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+      ]),
+    );
+  });
+
   it('keeps the people of this environment when the defaults changed', async () => {
     const { user, saved } = await people('2/flow?node=gm', {
       flows: configurer,
@@ -2103,9 +2160,7 @@ describe('people of a version in this environment', () => {
       within(gm).getByRole('button', { name: 'Keep current people' }),
     );
     await waitFor(() =>
-      expect(saved()).toEqual([
-        { revision: 2, nodes: { gm: { assignee: [named('12')] } } },
-      ]),
+      expect(saved()).toEqual([{ revision: 2, keep: ['gm'] }]),
     );
     await waitFor(() => expect(within(gm).queryByRole('status')).toBeNull());
   });

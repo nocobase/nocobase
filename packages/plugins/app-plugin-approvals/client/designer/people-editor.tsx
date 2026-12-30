@@ -403,13 +403,9 @@ function PeopleFields({
   const types = useUserScopeTypes();
   // The preview resolves through the Users API, which only someone who may view users can call.
   const canPreview = useUserPermission('view');
-  const handling = step.field === 'assignee';
-  // An environment cannot name the applicant as who handles a step, so a default doing so starts empty.
-  const [people, setPeople] = useState(() => {
-    const initial = step.current.filter(
-      (entry) => !handling || entry.type !== 'applicant',
-    );
-    return { initial, value: initial };
+  const [people, setPeople] = useState({
+    initial: step.current,
+    value: step.current,
   });
   const { initial, value } = people;
   const [everyone, setEveryone] = useState(step.everyone);
@@ -452,9 +448,7 @@ function PeopleFields({
     ).map((key) => ({ key, title: t(`admin.environmentPeople.group_${key}`) })),
     types: types
       .filter(({ key, explicitOnly }) =>
-        key === 'applicant'
-          ? step.field === 'to'
-          : !explicitOnly && key !== 'subjectId',
+        key === 'applicant' ? variables : !explicitOnly && key !== 'subjectId',
       )
       .map(({ key }) => key),
     fields: variables
@@ -501,9 +495,6 @@ function PeopleFields({
       )}
       {step.key === 'start' && !step.defaultEveryone ? (
         <Hint>{t('admin.environmentPeople.everyoneLocked')}</Hint>
-      ) : null}
-      {handling && step.current.some((entry) => entry.type === 'applicant') ? (
-        <Hint>{t('admin.environmentPeople.applicantReplaced')}</Hint>
       ) : null}
       {live ? <Hint>{t('admin.environmentPeople.liveHint')}</Hint> : null}
       {dirty && problem ? <Hint tone='warning'>{problem}</Hint> : null}

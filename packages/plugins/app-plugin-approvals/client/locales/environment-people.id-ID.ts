@@ -19,8 +19,6 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Versi ini sedang digunakan. Perubahan berlaku untuk pengajuan baru begitu Anda menyimpan.',
   everyoneLocked:
     'Hanya definisi alur yang dapat mengizinkan semua orang memulai persetujuan ini.',
-  applicantReplaced:
-    'Alur menugaskan langkah ini kepada pemohon. Orang yang Anda pilih di sini menggantikan pemohon.',
   applicantNote: 'Orang yang mengirim pengajuan ini.',
   needPeople: 'Tambahkan setidaknya satu kondisi.',
   incomplete: 'Lengkapi atau hapus kondisi yang belum selesai.',
