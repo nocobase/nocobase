@@ -283,14 +283,21 @@ describe('the sign-in page', () => {
     ['something_else', /Could not sign in/u],
     ['TOKEN_EXPIRED', /verification link is invalid or has expired/u],
     ['USER_NOT_FOUND', /verification link is invalid or has expired/u],
-  ])('says why a provider or a verification link answered %s', async (error, text) => {
-    const page = await renderSignIn([oidc], undefined, `/login?error=${error}`);
-    await waitFor(() =>
-      expect(page.toasts().map(({ title }) => title)).toEqual([
-        expect.stringMatching(text),
-      ]),
-    );
-  });
+  ])(
+    'says why a provider or a verification link answered %s',
+    async (error, text) => {
+      const page = await renderSignIn(
+        [oidc],
+        undefined,
+        `/login?error=${error}`,
+      );
+      await waitFor(() =>
+        expect(page.toasts().map(({ title }) => title)).toEqual([
+          expect.stringMatching(text),
+        ]),
+      );
+    },
+  );
 
   describe('once a password was accepted that needs a second factor', () => {
     const start = async () => {
