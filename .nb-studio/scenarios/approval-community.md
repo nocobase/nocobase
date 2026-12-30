@@ -68,8 +68,8 @@ function: Community approval management
   },
   {
     "key": "approvals.community-step-settings",
-    "title": "An administrator opens a step of the read-only flow to see its settings",
-    "expected": "The applicant is chosen first. The empty assignee policy reads Fail when omitted or explicitly set to fail. Choosing an approve, handle or CC step on the diagram, or its row in the node list (including a step inside a branch, listed under its branch), shows the Pro designer's node panel beside it with every control disabled: who may start, drafts and the rules of the whole approval for the applicant; the people, the approval method, what else is allowed and comment requirements for a step, with its field permissions on the Fields tab; and the recipients of a CC step. A condition is viewed on the diagram only: choosing it there shows each branch's condition and number of steps; the node list has no row for a condition, and switching to the list with a condition chosen shows the applicant instead."
+    "title": "An administrator opens a step of a repository-managed flow to see its settings",
+    "expected": "The applicant is chosen first. The empty assignee policy reads Fail when omitted or explicitly set to fail. Choosing an approve, handle or CC step on the diagram, or its row in the node list (including a step inside a branch, listed under its branch), shows the Pro designer's node panel beside it with its rules as plain text and no disabled control: who may start, drafts and the rules of the whole approval for the applicant; the people, the approval method, what else is allowed and comment requirements for a step, with its field permissions on the Fields tab; and the recipients of a CC step. A condition is viewed on the diagram only: choosing it there shows each branch's condition and number of steps; the node list has no row for a condition, and switching to the list with a condition chosen shows the applicant instead."
   },
   {
     "key": "approvals.community-fields-overview",
@@ -89,12 +89,13 @@ function: Community approval management
   {
     "key": "approvals.community-basic-info",
     "title": "An administrator reviews the basic information of a version",
-    "expected": "The Basic information tab shows the same sections as the Pro designer: the applicant instructions beside a preview of how the approval appears under Start an approval, who can start it with how many people can start it now, and the approval display with its title template, summary fields and todo preview. Every control is disabled and there is no Save, whatever the person's approval permissions."
+    "expected": "The Basic information tab shows the same sections as the Pro designer: the applicant instructions beside a preview of how the approval appears under Start an approval, who can start it with how many people can start it now, and the approval display with its title template, summary fields and todo preview. Only who can start it can be changed, by someone who may configure approvals; everything else is read-only."
   },
   {
     "key": "approvals.community-basic-frozen",
     "title": "An administrator opens a version that already has approvals",
-    "expected": "The version is marked Used in the version switcher and history. Its page otherwise reads the same as one without approvals: no lock notice, no Copy as new version and no read-only label."
+    "expected": "The version is marked Used in the version switcher and history. For someone who may configure approvals, the top of the page and the people of each step say it can no longer change and offer Adjust people. Someone who can only view sees neither.",
+    "permission": true
   },
   {
     "key": "approvals.community-pro-grants",
@@ -246,7 +247,7 @@ function: Community approval management
   {
     "key": "approvals.version-people",
     "title": "An administrator assigns people to an eligible version",
-    "expected": "The version shows the saved assignments after reopening and resolves the missing reviewers.",
+    "expected": "The page lists the steps that have no one to handle them, and Use this version is unavailable. Following a step's link and saving people there removes it from the list. After the last one, a publisher can use the version.",
     "permission": true
   },
   {

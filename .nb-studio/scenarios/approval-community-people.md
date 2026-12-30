@@ -19,7 +19,7 @@ function: Community approval people by environment
   {
     "key": "approvals.inherit-environment-people",
     "title": "A new version is delivered to an environment that replaced some people",
-    "expected": "The candidate keeps the people set in this environment for every step that still exists and drops those of removed steps. When the package changed a default that this environment still replaces, the version reports that step until its people are edited or cleared."
+    "expected": "The candidate keeps the people set in this environment for every step that still exists and drops those of removed steps. When the package changed a default that this environment still replaces, the version reports that step until its people are edited, kept or restored."
   },
   {
     "key": "approvals.legacy-environment-scope",
@@ -30,6 +30,38 @@ function: Community approval people by environment
     "key": "approvals.import-missing-reference",
     "title": "A package names a department that does not exist in this environment",
     "expected": "The package is imported as a candidate that reports the missing department and cannot be used. After the people of that step are replaced, the version can be used."
+  },
+  {
+    "key": "approvals.people-in-place",
+    "title": "A configurer changes the people of a step on the version page and restores the default",
+    "expected": "Change people opens with the people in effect, and roles, departments or other kinds of selection can be added or removed. After Save the step reads Modified in this environment and keeps the new people when the page is reopened. Restore default shows the original people first and brings them back. A step whose people the flow leaves to the environment offers no Restore default.",
+    "permission": true
+  },
+  {
+    "key": "approvals.people-start-everyone",
+    "title": "A configurer limits who can start an approval that is open to everyone",
+    "expected": "After choosing Only selected users and a department, only that department can start the approval. Choosing All users again opens it to everyone. An approval the flow limits offers no All users choice and says only the flow definition can allow it."
+  },
+  {
+    "key": "approvals.people-adjust-used",
+    "title": "A configurer adjusts the people of a version that requests already use",
+    "expected": "Adjust people creates a new version and opens the same step ready to change. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
+  },
+  {
+    "key": "approvals.people-publish-separately",
+    "title": "A configurer without permission to publish opens the version in use",
+    "expected": "The page offers Adjust people instead of changing the version directly, and shows no Use this version. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
+    "permission": true
+  },
+  {
+    "key": "approvals.people-replace",
+    "title": "A configurer replaces a person who left at every step that names them",
+    "expected": "Replace people in the node list lists who is named and at which steps. After replacing, every such step, including who can start, names the new person, and roles, departments and other selections stay."
+  },
+  {
+    "key": "approvals.people-phone",
+    "title": "A configurer changes the people of a step on a phone",
+    "expected": "The step's people are chosen and saved without the page scrolling sideways. Leaving with unsaved people asks before they are lost."
   }
 ]
 ```
