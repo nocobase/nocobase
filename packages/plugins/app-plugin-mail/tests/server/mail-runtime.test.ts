@@ -1312,6 +1312,29 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       { ...base, draftMessageId: first.id, text: 'Edited reply' },
     );
     expect(reopened.draftSource?.replyToMessageId).toBe(parent.id);
+    sendMessage.mockResolvedValueOnce({
+      status: 'failed',
+      error: {
+        code: 'REJECTED',
+        category: 'recipient',
+        retryable: false,
+        message: 'Rejected',
+      },
+    });
+    const refused = await service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        ...base,
+        draftMessageId: reopened.id,
+        idempotencyKey: 'refused-reply',
+        to: [{ address: 'missing@example.test' }],
+      },
+    );
+    expect(refused.status).toBe('failed');
+    expect(
+      (await store.getMessage('user-1', ACCOUNT_ID, reopened.id))?.draftSource
+        ?.replyToMessageId,
+    ).toBe(parent.id);
     await service.sendMessage(
       { actorId: 'user-1' },
       { ...base, draftMessageId: reopened.id, text: 'Final reply' },
@@ -1334,6 +1357,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
   it.each([
     'direct',
     'draft',
+    'resend',
     'scheduled',
     'retry',
     'missing',
@@ -1412,7 +1436,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       const sendMessage = vi.fn<MailProviderAdapter['sendMessage']>(
         async () => ({ status: 'accepted', providerMessageId: 'forwarded' }),
       );
-      if (mode === 'retry')
+      if (mode === 'retry' || mode === 'resend')
         sendMessage.mockResolvedValueOnce({
           status: 'failed',
           error: {
@@ -1477,7 +1501,10 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         return;
       }
       const draft =
-        mode === 'draft' || mode === 'missing' || mode === 'oversize'
+        mode === 'draft' ||
+        mode === 'resend' ||
+        mode === 'missing' ||
+        mode === 'oversize'
           ? await service.saveDraft(actor, input)
           : undefined;
       const sending = service.sendMessage(actor, {
@@ -1499,6 +1526,20 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         return;
       }
       const submission = await sending;
+      if (mode === 'resend') {
+        expect(submission.status).toBe('failed');
+        expect(
+          (await store.getMessage(actor.actorId, ACCOUNT_ID, draft!.id))
+            ?.draftSource?.forwardOfMessageId,
+        ).toBe(source.id);
+        await service.sendMessage(actor, {
+          ...input,
+          forwardOfMessageId: undefined,
+          draftMessageId: draft!.id,
+          attachmentIds: [manual.id],
+          idempotencyKey: 'corrected-forward',
+        });
+      }
       if (mode === 'retry') await service.retrySubmission(actor, submission.id);
       if (mode === 'scheduled' || mode === 'retry') {
         getAttachment.mockRejectedValue(new Error('Source deleted'));
@@ -1507,7 +1548,9 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
           scheduledDelivery: true,
         });
       }
-      expect(sendMessage).toHaveBeenCalledTimes(mode === 'retry' ? 2 : 1);
+      expect(sendMessage).toHaveBeenCalledTimes(
+        mode === 'retry' || mode === 'resend' ? 2 : 1,
+      );
       const sent = sendMessage.mock.calls.at(-1)![0].message.attachments;
       expect(sent).toHaveLength(4);
       expect(sent.find((item) => item.inline)).toMatchObject({

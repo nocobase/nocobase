@@ -917,9 +917,15 @@ describe('Mail composer completion through the actual hook', () => {
       expect(view.result.current.error).toContain('rejected@example.com'),
     );
     expect(view.result.current.composer?.draftMessageId).toBe('saved-draft');
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledWith(
+      'failed',
+      ['rejected@example.com'],
+      expect.objectContaining({ category: 'recipient' }),
+      expect.objectContaining({ input: mail.sendMessage.mock.calls[0][0] }),
+    );
     act(() => view.result.current.sendComposer());
-    await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
+    expect(view.result.current.composer).toBeUndefined();
     expect(mail.sendMessage.mock.calls[1][0].idempotencyKey).not.toBe(
       mail.sendMessage.mock.calls[0][0].idempotencyKey,
     );

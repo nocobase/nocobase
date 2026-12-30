@@ -870,6 +870,10 @@ export function useMailComposer({
                 ? 'partial'
                 : 'accepted';
           clearPendingDelivery(composerAccountId, input.idempotencyKey);
+          const details = {
+            ...completion,
+            submissions: structuredClone(results),
+          };
           if (
             results.length &&
             results.every((result) => result.status === 'failed')
@@ -885,12 +889,9 @@ export function useMailComposer({
                 ...rejectedRecipients,
               ].join(' '),
             );
+            complete('failed', rejectedRecipients, operationError, details);
             return;
           }
-          const details = {
-            ...completion,
-            submissions: structuredClone(results),
-          };
           try {
             closeComposer(true);
           } finally {
