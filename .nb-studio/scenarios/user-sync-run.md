@@ -56,6 +56,11 @@ function: Syncing users
     "expected": "After the restart the waiting sync is invalid: the page says that the source changed, nobody is created or changed, and nothing that was read is kept. Changing only how the authenticator updates accounts does not end the sync."
   },
   {
+    "key": "user-sync-run.source-change-not-saved",
+    "title": "Changing the connection of a source fails to save while a sync waits for confirmation, and another setting is saved afterwards",
+    "expected": "The waiting sync is still valid: it can be confirmed, and the users shown in its preview are written."
+  },
+  {
     "key": "user-sync-run.changed-after-preview",
     "title": "An account is changed or its username is taken after the preview",
     "expected": "That user is reported as changed after the review and is not written. All others are written, and the next sync handles the user again."

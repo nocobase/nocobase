@@ -1675,11 +1675,14 @@ export class AppConfig {
         throw new ConfigStoreUnavailableError();
       }
     }
-    const { applied, pendingRestart, pendingRestartAll } = await this.reconcile(
-      sources,
-      committed,
-      changed.length > 0,
-    ).finally(() => settle?.('committed'));
+    let reconciled: ConfigDiff;
+    try {
+      reconciled = await this.reconcile(sources, committed, changed.length > 0);
+    } finally {
+      // The store took it, even when the running configuration could not follow.
+      await settle?.('committed');
+    }
+    const { applied, pendingRestart, pendingRestartAll } = reconciled;
     if (changed.length > 0) {
       const ops = new Map(
         requested.map(({ path, op }) => [this.publicPath(path), op]),

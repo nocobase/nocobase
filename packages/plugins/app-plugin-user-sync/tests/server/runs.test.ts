@@ -1744,7 +1744,7 @@ describe('a source that changes during a sync', () => {
   };
   /** Another start of the application, which knows nothing of what this one was told. */
   const restart = async (
-    use?: (application: TestApp['application']) => Promise<void>,
+    during?: (application: TestApp['application']) => Promise<void>,
   ) => {
     const restarted = await userSyncServer(store, {
       sources: [directory, gateway],
@@ -1757,7 +1757,7 @@ describe('a source that changes during a sync', () => {
       },
     });
     try {
-      await use?.(restarted.application);
+      await during?.(restarted.application);
     } finally {
       await restarted.close();
     }
@@ -1823,9 +1823,9 @@ describe('a source that changes during a sync', () => {
     },
   );
 
-  /** Runs `use` with an authenticator `filed` in the configuration file, which `save` changes there. */
+  /** Runs `test` with an authenticator `filed` in the configuration file, which `save` changes there. */
   const withFile = async (
-    use: (save: (values: object) => Promise<void>) => Promise<void>,
+    test: (save: (values: object) => Promise<void>) => Promise<void>,
   ) => {
     const file = testApp.config.path;
     const original = await readFile(file, 'utf8');
@@ -1847,7 +1847,7 @@ describe('a source that changes during a sync', () => {
     try {
       await save({});
       await testApp.application.config.reload();
-      await use(save);
+      await test(save);
     } finally {
       await writeFile(file, original);
     }
@@ -2133,15 +2133,15 @@ describe('a source that changes during a sync', () => {
       await fail.promise;
       throw new Error('stopped');
     };
-    const change = expect(
-      byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }),
-    ).rejects.toThrow();
+    const change = byCommand({ [`${corp}.idAttribute`]: 'entryUUID' }).catch(
+      () => 'refused',
+    );
     await saving.promise;
     held.release();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(await get(id)).toMatchObject({ phase: 'reading' });
     fail.resolve();
-    await change;
+    expect(await change).toBe('refused');
     await read(id);
     await expectWritten(id, await preview(id));
   });
