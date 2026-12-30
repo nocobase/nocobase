@@ -21,6 +21,8 @@ const zhCN: AuthenticationResource = {
     PASSWORD_TOO_SHORT: '密码太短。',
     RESET_PASSWORD_DISABLED: '未开启自助找回，请联系管理员重置密码。',
     PASSWORD_TOO_LONG: '密码太长。',
+    verificationEmailSent: '登录前需要先验证邮箱。验证邮件已发送，请查收。',
+    verificationEmailResent: '验证邮件已重新发送，请查收。',
     EMAIL_NOT_VERIFIED: '请先验证邮箱再登录。',
     INVALID_TOKEN: '链接无效或已过期。',
     TOKEN_EXPIRED: '链接已过期。',
@@ -254,6 +256,8 @@ const zhCN: AuthenticationResource = {
       config: '配置于 {{path}}',
     },
     signIn: {
+      verificationLink:
+        '验证链接无效或已过期。用密码登录即可重新收到验证邮件。',
       failed: '登录失败，请重试。',
       notLinked:
         '这个账号还没有绑定用户。请先用其他方式登录，再到「账号与安全」中绑定。',

@@ -403,6 +403,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Já tem uma conta? Entre',
     goToLogin: 'Ir para a tela de entrada',
     signOutAndSignIn: 'Sair e ir para a tela de entrada',
+    verifyEmail:
+      'Sua conta foi criada. Um e-mail de verificação foi enviado para {{email}}. Abra o link contido nele e depois entre.',
+    resendVerification: 'Reenviar e-mail de verificação',
+    verificationResent:
+      'O e-mail de verificação foi enviado novamente para {{email}}. Abra o link contido nele e depois entre.',
     accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',

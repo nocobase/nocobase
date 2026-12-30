@@ -29,6 +29,10 @@ const deDE: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'Das Zurücksetzen des Self-Service-Passworts ist nicht aktiviert. Wenden Sie sich an einen Administrator, um Ihr Passwort zurückzusetzen.',
     PASSWORD_TOO_LONG: 'Dieses Passwort ist zu lang.',
+    verificationEmailSent:
+      'Bestätigen Sie vor der Anmeldung Ihre E-Mail-Adresse. Eine Bestätigungs-E-Mail wurde gesendet; prüfen Sie Ihren Posteingang.',
+    verificationEmailResent:
+      'Die Bestätigungs-E-Mail wurde erneut gesendet. Prüfen Sie Ihren Posteingang.',
     EMAIL_NOT_VERIFIED:
       'Überprüfen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden.',
     INVALID_TOKEN: 'Dieser Link ist ungültig oder abgelaufen.',
@@ -292,6 +296,8 @@ const deDE: LocaleResource<typeof enUS> = {
       config: 'Konfiguriert in {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Dieser Bestätigungslink ist ungültig oder abgelaufen. Melden Sie sich mit Ihrem Passwort an, um einen neuen zu erhalten.',
       failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
       notLinked:
         'Dieses Konto ist noch mit keinem Benutzer verknüpft. Melden Sie sich anders an und verknüpfen Sie es unter „Konto und Sicherheit“.',

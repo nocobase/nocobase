@@ -1,10 +1,18 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { settleShutdown } from './shutdown.js';
 import {
   resolveMailSenderFactory,
   type MailSender,
 } from '@nocobase/app-server/mailers';
 import { createPasswordResetSender } from './reset-sender.js';
-import { EmailVerificationMail } from './email-verification.js';
+import {
+  EmailVerificationMail,
+  signInPagePath,
+  verificationEmailSentPlugin,
+  type VerificationSender,
+} from './email-verification.js';
+import { isPlaceholderEmail } from './placeholder-email.js';
 import type { AuthEmailConfig } from './email-config.js';
 import {
   PasswordResetPolicy,
@@ -46,7 +54,11 @@ import {
   runAuthTransaction,
   type AuthTransaction,
 } from './auth-transaction.js';
-import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
+import {
+  createAuthEndpoint,
+  createAuthMiddleware,
+  createEmailVerificationToken,
+} from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { findInvalidTrustedProxies } from '@better-auth/core/utils/ip';
 import {
@@ -294,6 +306,10 @@ export class Auth {
   private resetPolicy!: PasswordResetPolicy;
   /** Sends verification emails through the selected mailer; absent while the code sends them or none is needed. */
   private verificationMail?: EmailVerificationMail;
+  /** Whether the HTTP request being served sent a verification email because its sign-in was refused without one. */
+  private readonly signInVerification = new AsyncLocalStorage<{
+    sent: boolean;
+  }>();
   /**
    * What `reconfigure()` replaced and is still finishing the emails it was sending. Each closes once they are sent;
    * `close()` ends those still here.
@@ -522,6 +538,31 @@ export class Auth {
               .where('id', '=', userId)
               .executeTakeFirst()
           )?.kind;
+    const { verificationMail } = this;
+    const customVerification = config.emailVerification?.sendVerificationEmail;
+    // Sign-up, the resend endpoint and `sendVerificationEmail()` pass through unchanged. A refused sign-in names no page
+    // to return to, so its link leads to the sign-in page, which also explains a link that no longer works.
+    const sendVerificationEmail: VerificationSender = async (data, request) => {
+      const signIn =
+        request && new URL(request.url).pathname.includes('/sign-in/');
+      if (
+        signIn &&
+        (isInactiveUser(data.user) || isPlaceholderEmail(data.user.email))
+      )
+        return;
+      let email = data;
+      if (signIn) {
+        const url = new URL(data.url);
+        if (url.searchParams.get('callbackURL') === '/')
+          url.searchParams.set('callbackURL', signInPagePath(config.basePath));
+        email = { ...data, url: url.href };
+      }
+      let sent = true;
+      if (verificationMail) sent = await verificationMail.submit(email);
+      else await customVerification?.(email, request);
+      const store = this.signInVerification.getStore();
+      if (signIn && store) store.sent = sent;
+    };
     return betterAuth({
       ...config,
       appName: config.appName ?? 'NocoBase3',
@@ -540,6 +581,9 @@ export class Auth {
             config.emailAndPassword?.disableSignUp === true,
         }),
         managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
+        verificationEmailSentPlugin(
+          () => this.signInVerification.getStore()?.sent === true,
+        ),
         ...(passwordSignIn
           ? []
           : [
@@ -600,11 +644,15 @@ export class Auth {
         ...config.account,
         encryptOAuthTokens: config.account?.encryptOAuthTokens ?? true,
       },
-      ...(this.verificationMail
+      ...(config.emailAndPassword?.requireEmailVerification === true &&
+      (verificationMail || customVerification)
         ? {
             emailVerification: {
               ...config.emailVerification,
-              sendVerificationEmail: this.verificationMail.send,
+              // An account an invitation or an administrator created, or from before verification was required, has no
+              // other way to get the email.
+              sendOnSignIn: config.emailVerification?.sendOnSignIn ?? true,
+              sendVerificationEmail,
             },
           }
         : {}),
@@ -778,7 +826,9 @@ export class Auth {
       this.httpObservers.set(anchored, options.onIdentity);
     try {
       return await this.resetPolicy.runRequest(options, () =>
-        this.auth.handler(anchored),
+        this.signInVerification.run({ sent: false }, () =>
+          this.auth.handler(anchored),
+        ),
       );
     } finally {
       if (options.onIdentity) this.httpObservers.delete(anchored);
@@ -831,6 +881,50 @@ export class Auth {
       );
     } finally {
       if (options.onIdentity) this.httpObservers.delete(request);
+    }
+  }
+
+  /**
+   * Sends the verification email to an account trusted server code created, once that change has committed. Does nothing
+   * while verification is not required, for a verified address, or when nothing can send the email or no fixed public
+   * origin exists to build its link from; the person's first sign-in then sends it. Never rejects: the account exists
+   * whether or not the email could be sent.
+   */
+  async sendVerificationEmail(
+    userId: string,
+    options: Pick<AuthRequestOptions, 'locale'> = {},
+  ): Promise<void> {
+    try {
+      const context = await this.currentContext();
+      const { emailAndPassword, emailVerification, basePath } = context.options;
+      if (
+        emailAndPassword?.requireEmailVerification !== true ||
+        !emailVerification?.sendVerificationEmail ||
+        !context.baseURL
+      )
+        return;
+      const user = await context.internalAdapter.findUserById(userId);
+      if (!user || user.emailVerified) return;
+      const token = await createEmailVerificationToken(
+        context.secret,
+        user.email,
+        undefined,
+        emailVerification.expiresIn,
+        { userId: user.id },
+      );
+      const query = new URLSearchParams({
+        token,
+        callbackURL: signInPagePath(basePath),
+      });
+      await this.resetPolicy.runRequest(options, () =>
+        emailVerification.sendVerificationEmail?.({
+          user,
+          url: `${context.baseURL}/verify-email?${query.toString()}`,
+          token,
+        }),
+      );
+    } catch {
+      this.options.passwordResetServices?.report?.('sender');
     }
   }
 
