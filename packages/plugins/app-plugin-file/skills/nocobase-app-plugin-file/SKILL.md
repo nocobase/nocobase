@@ -320,7 +320,7 @@ There is no built-in route authentication, row ACL, Range/206, ETag, conditional
 
 Issue, comment and Agent conversation attachments check `drive.disks.<name>.maxFileSizeMb` (positive integer MiB, default 20) using the shared `assertFileUploadSize` helper before writing bytes. Oversized attachments return 413 `FILE_TOO_LARGE` in domain `file`, with `maxFileSizeMb` metadata. File Repository upload routes follow the same disk limit unless an exposure sets `maxSize`; direct Server callers retain their own size policies.
 
-The runtime embeds sanitized `drive.uploadLimits` in the page's public configuration, exposing only disk names and numeric limits. The Client provider reads it synchronously, with no startup request. `useFileUploadLimit(disk?)` reads that snapshot, or returns the default 20 MiB when there is no application context or published snapshot. A changed limit applies to the next upload, and a page shows it after a reload; no restart is needed. Raise reverse proxy request-body limits to allow the multipart envelope.
+The runtime embeds sanitized `drive.uploadLimits` in the page's public configuration, exposing only disk names and numeric limits. The Client provider reads it synchronously, with no startup request. `useFileUploadLimit(disk?)` reads that snapshot, or returns the default 20 MiB when there is no application context or published snapshot. A limit saved on the file storage page or in the configuration store applies to the next upload, and a page shows it after a reload; no restart is needed. Raise reverse proxy request-body limits to allow the multipart envelope.
 
 ## File storage settings and file usages
 
