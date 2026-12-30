@@ -791,6 +791,57 @@ describe('Source form', () => {
     expect(create).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it.each(['HR system', 'Directory'])(
+    'saves and starts a source that only syncs departments, once: %s',
+    async (type) => {
+      let answerSave = (_: unknown): void => {};
+      const { sent } = await open(`${LIST}/new`, {
+        answer: ({ method, path }) =>
+          method === 'POST' && path === 'userSync/sources'
+            ? new Promise((resolve) => {
+                answerSave = resolve;
+              })
+            : undefined,
+      });
+      const form = await openForm('Add sync source');
+      await userEvent.type(screen.getByLabelText(/^Source name/u), 'Staff');
+      await choose('Source type', type);
+      if (type === 'Directory') {
+        await choose('Authenticator', 'Corp');
+        await waitFor(() =>
+          expect(screen.getByLabelText(/^Base DN/u)).toHaveValue('dc=corp'),
+        );
+      } else {
+        await userEvent.type(
+          screen.getByLabelText(/^API URL/u),
+          'https://hr.example.com',
+        );
+        await userEvent.type(screen.getByLabelText(/^API key/u), 'right');
+      }
+      const start = within(form).getByRole('button', {
+        name: 'Save and start sync',
+      });
+      const departments = screen.getByRole('switch', {
+        name: 'Sync departments',
+      });
+      await userEvent.click(screen.getByRole('switch', { name: 'Sync users' }));
+      expect(start).toBeEnabled();
+      await userEvent.click(departments);
+      expect(start).toBeDisabled();
+      await userEvent.click(departments);
+
+      await userEvent.dblClick(start);
+      expect(start).toBeDisabled();
+      expect(sent('POST', 'sources')).toMatchObject([
+        { users: { enabled: false }, departments: { enabled: true } },
+      ]);
+      answerSave({ data: detail() });
+      // The page of the sync takes the place of the form.
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sent('POST', 'sources')).toHaveLength(1);
+    },
+  );
+
   it('keeps a saved secret, and asks for it where the server needs it again', async () => {
     let refused = false;
     const { sent } = await open(`${LIST}/s1`, {

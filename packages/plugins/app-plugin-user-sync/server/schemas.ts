@@ -29,7 +29,9 @@ const users = z.strictObject({
   linkByEmail: z.boolean(),
   createAccounts: z
     .boolean()
-    .describe('Must be true while both ways of linking are off.'),
+    .describe(
+      'Must be true while users are synced and both ways of linking are off.',
+    ),
 });
 const departments = z.strictObject({
   enabled: z.boolean(),

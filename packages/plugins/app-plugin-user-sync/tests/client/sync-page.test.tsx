@@ -1053,6 +1053,8 @@ describe('History', () => {
     expect(filter).toHaveTextContent('All results');
     await userEvent.click(filter);
     const names = ['Succeeded', 'Partly succeeded', 'Failed'];
+    // The list opens in the frame after the click.
+    await screen.findByRole('option', { name: names[0] });
     const colors = names.map((name) => {
       const option = screen.getByRole('option', { name });
       return within(option).getByText(name).className;
