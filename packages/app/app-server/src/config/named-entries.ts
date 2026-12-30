@@ -40,6 +40,8 @@ export interface ConfigNamedEntryGroup {
   readonly keyPattern?: string;
   readonly reserved: readonly string[];
   readonly protected: readonly string[];
+  /** The only fields of a protected entry that can change; unset, all that are writable. */
+  readonly protectedWritable?: readonly string[];
   readonly discriminator: string;
   readonly writable: boolean;
   readonly readonlyReason?: ConfigReadonlyReason;
@@ -130,6 +132,9 @@ export function namedEntryGroups(
       ...(dynamic && { keyPattern: dynamic.keyPattern }),
       reserved: dynamic?.reserved ?? [],
       protected: dynamic?.protected ?? [],
+      ...(dynamic?.protectedWritable && {
+        protectedWritable: dynamic.protectedWritable,
+      }),
       discriminator: variant.by,
       writable: !reason,
       ...(reason && { readonlyReason: reason }),

@@ -5,7 +5,18 @@ export { clientFileRepositoryManagerToken } from './token.js';
 export type * from '../shared/types.js';
 
 export { useFileUploadLimit } from './upload-limits.js';
-export { fileUploadLimitsToken } from './token.js';
+export { clientDriveDriversToken, fileUploadLimitsToken } from './token.js';
+export type {
+  ClientDriveDriver,
+  ClientDriveDriverRegistry,
+  DiskFormValues,
+  DiskSettingsFormProps,
+} from './drivers.js';
+export type {
+  DiskDriverDescription,
+  DiskFieldDescription,
+  DiskFieldValue,
+} from '../shared/storage.js';
 export type {
   DriveUploadLimit,
   FileUploadLimits,
@@ -18,5 +29,6 @@ export {
 
 export {
   FILE_STORAGE_CHECK,
+  FILE_STORAGE_CONFIGURE,
   FILE_STORAGE_PAGE,
 } from '../shared/storage-access.js';

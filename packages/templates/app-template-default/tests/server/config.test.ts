@@ -267,8 +267,12 @@ describe('application config', () => {
         await expect(preview(disk)).resolves.toMatchObject({ dryRun: true });
       }
       expect(config.get('drive.disks.custom.location')).toBe('storage/custom');
+      // The deployment keeps its disk anywhere; only a location saved at runtime is bound to the upload directory.
       await expect(
         preview('public', 'drive.disks.custom.visibility'),
+      ).resolves.toMatchObject({ dryRun: true });
+      await expect(
+        preview('storage/logs', 'drive.disks.custom.location'),
       ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
       await expect(preview(fs('storage/logs'))).rejects.toMatchObject({
         code: 'CONFIG_INVALID',
