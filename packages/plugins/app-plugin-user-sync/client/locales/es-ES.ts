@@ -94,8 +94,12 @@ const esES: UserSyncClientLocale = {
     disabledOption: '{{label}} (desactivado)',
     manageAuthenticator: 'Gestionar la conexión en Autenticación',
     goToAuth: 'Ir a Autenticación',
-    noAuthenticator:
-      'No hay métodos de acceso disponibles. Añade uno en Autenticación y vuelve aquí.',
+    noAuthenticator: 'No hay métodos de acceso disponibles',
+    addAuthenticatorOrStandalone:
+      'Añade uno primero en Autenticación o elige «Independiente».',
+    addAuthenticator: 'Añade uno primero en Autenticación.',
+    usedBy: 'En uso por el origen «{{name}}»',
+    usedByAnother: 'En uso por otro origen',
     identityLocked:
       'Ya se han escrito datos, así que esto no se puede cambiar.',
     secretKept: 'Ya definido. Déjalo vacío para conservarlo.',
@@ -548,7 +552,6 @@ const esES: UserSyncClientLocale = {
     discardHint: 'Los cambios no guardados se perderán.',
     edit: 'Editar',
     loading: 'Cargando',
-    refresh: 'Actualizar',
     view: 'Ver',
   },
   dataTable: {

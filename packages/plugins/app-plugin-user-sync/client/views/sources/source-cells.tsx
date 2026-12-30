@@ -20,19 +20,14 @@ import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { ResultBadge } from '../runs/badges.js';
 
 /** The link to a source's settings, keeping the list's page and sorting. */
-export function SourceLink({
+function SourceLink({
   source,
-  children,
-  ...props
 }: {
   readonly source: SourceSummary;
-  readonly children?: React.ReactNode;
 }): ReactElement {
   const { search } = useLocation();
   return (
-    <RecordLink {...props} to={{ pathname: source.id, search }}>
-      {children ?? source.name}
-    </RecordLink>
+    <RecordLink to={{ pathname: source.id, search }}>{source.name}</RecordLink>
   );
 }
 

@@ -84,7 +84,12 @@ const zhTW: UserSyncClientLocale = {
     disabledOption: '{{label}}（已停用）',
     manageAuthenticator: '在「身分驗證」中管理連線',
     goToAuth: '前往身分驗證',
-    noAuthenticator: '沒有可用的驗證器。請先在「身分驗證」中新增，再返回這裡。',
+    noAuthenticator: '沒有可用的驗證器',
+    addAuthenticatorOrStandalone:
+      '請先在「身分驗證」中新增，或改用「獨立設定」。',
+    addAuthenticator: '請先在「身分驗證」中新增。',
+    usedBy: '已關聯來源「{{name}}」',
+    usedByAnother: '已關聯其他來源',
     identityLocked: '已寫入過資料，不能更換。',
     secretKept: '已設定，留空表示不修改',
     secretDefault: '驗證器中已有此值，但不能顯示，請在這裡填寫。',
@@ -476,7 +481,6 @@ const zhTW: UserSyncClientLocale = {
     discardHint: '未儲存的修改將會遺失。',
     edit: '編輯',
     loading: '載入中',
-    refresh: '重新整理',
     view: '查看',
   },
   dataTable: {
