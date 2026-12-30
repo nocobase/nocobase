@@ -1,5 +1,9 @@
 // LEGACY COMPAT ONLY — DO NOT COPY INTO NEW CODE
-import { NotificationServiceFacade } from '@nocobase/notification';
+import {
+  NotificationError,
+  NotificationKindNotFoundError,
+  NotificationServiceFacade,
+} from '@nocobase/notification';
 import type {
   NotificationService,
   NotificationRuntime,
@@ -85,20 +89,29 @@ export class LegacyNotificationServiceFacade implements DeliveryService {
     input: NotificationNotifyInput,
   ): Promise<NotificationNotifyResult> {
     const { to, channelTypes, ...rest } = input;
-    const {
-      skipped,
-      template: _template,
-      ...send
-    } = await this.resolve().send({
-      ...rest,
-      template: kind,
-      to: { users: to, ...(channelTypes && { channelTypes }) },
-    });
-    return {
-      kind,
-      skipped,
-      ...(send.notificationId && { send: send as BatchResult }),
-    };
+    try {
+      const {
+        skipped,
+        template: _template,
+        ...send
+      } = await this.resolve().send({
+        ...rest,
+        template: kind,
+        to: { users: to, ...(channelTypes && { channelTypes }) },
+      });
+      return {
+        kind,
+        skipped,
+        ...(send.notificationId && { send: send as BatchResult }),
+      };
+    } catch (error) {
+      if (
+        error instanceof NotificationError &&
+        error.code === 'NOTIFICATION_TEMPLATE_NOT_FOUND'
+      )
+        throw new NotificationKindNotFoundError(kind);
+      throw error;
+    }
   }
   getByIdempotencyKey(
     ...args: Parameters<DeliveryService['getByIdempotencyKey']>

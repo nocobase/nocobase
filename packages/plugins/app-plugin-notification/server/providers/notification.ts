@@ -73,7 +73,10 @@ export class NotificationProvider<
     if (resolveConfigStoreType(this.app.config) === 'none')
       this.jobsConfiguration(configuration());
     const registry = createNotificationRegistry();
+    const externalService = this.app.container.has(coreService);
     this.app.container.singleton(notificationExtensionRegistryToken, (c) => {
+      // Extensions register before the configuration store is attached.
+      if (!externalService) return registry;
       const channels = c.resolve(coreService).channels;
       return channels instanceof NotificationRegistry
         ? channels
@@ -166,7 +169,7 @@ export class NotificationProvider<
       );
       return runtime;
     };
-    if (!this.app.container.has(coreService))
+    if (!externalService)
       this.app.container.singleton(coreService, () => service());
     this.app.container.singleton(
       notificationTemplateRegistryToken,

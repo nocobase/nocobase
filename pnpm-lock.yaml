@@ -7241,6 +7241,9 @@ importers:
       '@nocobase/message-broker':
         specifier: workspace:*
         version: link:../../libs/message-broker
+      '@nocobase/notification':
+        specifier: workspace:*
+        version: link:../../libs/notification
       '@nocobase/queue':
         specifier: workspace:*
         version: link:../../libs/queue

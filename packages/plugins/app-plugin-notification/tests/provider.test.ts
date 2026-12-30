@@ -1,4 +1,7 @@
+import { AppConfig, defineAppConfig } from '@nocobase/app-server/config';
 import {
+  NotificationKindNotFoundError,
+  NotificationError,
   notificationServiceToken as coreService,
   notificationLocaleResolverToken,
   NotificationTemplateInvalidError,
@@ -38,6 +41,71 @@ import { notificationTemplateRegistryToken } from '../server/templates.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
 describe('@nocobase/app-plugin-notification provider', () => {
+  it('allows extension registration before the configuration store attaches', async () => {
+    const container = createContainer(true);
+    const config = new AppConfig();
+    await config.loadAll();
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    const section = defineAppConfig({
+      defaults: { channels: {}, jobs: 'memory' },
+      writable: true,
+    });
+    config.defineSections(new Map([['notification', section.rules!]]));
+    config.mergeDefaults({
+      config: { store: { type: 'database' } },
+      notification: { channels: {}, jobs: 'memory' },
+      jobs: { backends: { memory: {}, deliveries: {} } },
+    });
+    const provider = new NotificationProvider({ container, config });
+    provider.register();
+    container
+      .resolve(notificationExtensionRegistryToken)
+      .registerChannelType(createFakeChannel({ type: 'push' }).ChannelClass);
+    await config.attachStore({
+      name: 'memory',
+      shared: false,
+      read: async () => ({
+        revision: '1',
+        entries: { 'notification.jobs': 'deliveries' },
+      }),
+      write: vi.fn(),
+    });
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_READ_BEFORE_STORE'),
+    );
+    expect(container.resolveIfCreated(coreService)).toBeUndefined();
+    expect(
+      container.resolve(coreService).channels.channelType('push'),
+    ).toBeDefined();
+    expect(
+      container.resolve(jobExecutorServiceToken).getJobExecutor,
+    ).toHaveBeenCalledWith(provider.name, 'deliveries');
+  });
+
+  it('preserves the missing kind error only for legacy notify', async () => {
+    const container = createContainer(true);
+    new NotificationProvider({
+      container,
+      config: configSections({}),
+    }).register();
+    const request = container
+      .resolve(notificationServiceToken)
+      .notify('missing', { to: ['alice'] });
+    await expect(request).rejects.toBeInstanceOf(NotificationKindNotFoundError);
+    await expect(request).rejects.toMatchObject({
+      code: 'NOTIFICATION_KIND_NOT_FOUND',
+      kind: 'missing',
+    });
+    const send = () =>
+      container
+        .resolve(coreService)
+        .send({ to: { users: ['alice'] }, template: 'missing' });
+    expect(send).toThrow(NotificationError);
+    expect(send).toThrow(
+      expect.objectContaining({ code: 'NOTIFICATION_TEMPLATE_NOT_FOUND' }),
+    );
+  });
   it('registers, activates, and closes the core manager', async () => {
     const container = createContainer(true);
     const provider = new NotificationProvider({
