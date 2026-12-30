@@ -26,6 +26,8 @@ department({
 
 Dialogs and drawers are child routes (`departments/new`, `departments/:departmentId`, `departments/:departmentId/remove`, `add`, `users/:userId`, `actions/:actionKey`; `new` and `:jobTitleId` for job titles), so they can be linked and closed with Back. Another plugin adds a button and panel to the member list through `memberListActions` (opened at `actions/:actionKey`; with `availableWhenEmpty: true` also offered beside Add department, in the middle of the empty page, while no department exists) and a section to the member editor through `memberEditorSections`.
 
+A section that asks about unsaved changes itself before opening another page calls its `allowLeave` right before navigating, so the editor does not ask a second time.
+
 A host shows the pages over its own source, read-only or with its own saving through `DepartmentWorkspaceProvider`, and keeps their drawers to one region with `OverlayScopeProvider`; another plugin adds a tab through `moduleTabs`. See [Place Department pages](skills/nocobase-app-plugin-department/references/pages-and-menu.md).
 
 Every page is ejectable (`nocobase plugin eject department`); a page file only composes what `@nocobase/app-plugin-department/client/page-kit` exports.
