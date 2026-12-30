@@ -671,6 +671,8 @@ const admin = {
       off: 'Not set. Documents show their ID.',
       sequence: 'Sequence',
       date: { YYYY: 'Year', YYYYMM: 'Year and month', YYYYMMDD: 'Date' },
+      dateHint:
+        'Dates can combine YYYY or YY, MM and DD in any order, such as {{date}}.',
       reset: {
         year: 'The sequence restarts at 1 each year.',
         month: 'The sequence restarts at 1 each month.',
@@ -817,10 +819,14 @@ const admin = {
         sequenceMissing: 'Add a sequence, such as {{sequence}}.',
         sequenceMultiple:
           'Character {{position}}: “{{token}}” is a second sequence. Keep only one.',
-        dateMultiple:
-          'Character {{position}}: “{{token}}” is a second date. Keep at most one.',
+        yearMissing:
+          'Character {{position}}: “{{token}}” needs a year. Add YYYY or YY.',
+        monthMissing:
+          'Character {{position}}: “{{token}}” has a day without a month. Add MM.',
+        yearMonthMissing:
+          'Character {{position}}: “{{token}}” has a day without a year and a month. Add YYYY or YY, and MM.',
         placeholder:
-          'Character {{position}}: “{{token}}” is not supported. Use a sequence such as {{sequence}}, or one of {{dates}}.',
+          'Character {{position}}: “{{token}}” is not supported. Use a sequence such as {{sequence}}, or a date made of YYYY, YY, MM and DD, such as {{date}}.',
         tooLong: 'The format can have at most {{max}} characters.',
       },
       summaryTooMany:

@@ -1,18 +1,27 @@
 /**
- * The document number template of approval.json (`numbering`), such as `CG-{{YYYYMM}}-{{0000}}`: fixed text, exactly
- * one sequence and at most one date. The date also decides when the sequence starts again. The checker, the engine and
- * the designer's example share this file, so they never disagree about a template.
+ * The document number template of approval.json (`numbering`), such as `CG-{{YYYY-MM}}-{{0000}}`: fixed text, exactly
+ * one sequence and any dates made of a year, a month and a day. The smallest of these units also decides when the
+ * sequence starts again. The checker, the engine and the designer's example share this file, so they never disagree
+ * about a template.
  */
 
-/** When the sequence starts again at 1, by the date in the template. */
+/** When the sequence starts again at 1, by the smallest date unit in the template. */
 export type NumberingReset = 'year' | 'month' | 'day' | 'never';
 
-const DATE_RESETS: Readonly<Record<string, NumberingReset>> = {
-  YYYY: 'year',
-  YYYYMM: 'month',
-  YYYYMMDD: 'day',
-};
+/** What each unit of a date shows of the period's key (`YYYYMMDD`). */
+const DATE_UNITS = {
+  YYYY: [0, 4],
+  YY: [2, 4],
+  MM: [4, 6],
+  DD: [6, 8],
+} as const;
 
+type DateUnit = keyof typeof DATE_UNITS;
+
+const isDateUnit = (text: string): text is DateUnit =>
+  Object.hasOwn(DATE_UNITS, text);
+
+/** The dates the designer offers to insert; a template may combine the units in any other way. */
 export const NUMBERING_DATES: readonly ['YYYY', 'YYYYMM', 'YYYYMMDD'] = [
   'YYYY',
   'YYYYMM',
@@ -29,8 +38,11 @@ export type NumberingProblemReason =
   /** No `{{0000}}`. */
   | 'sequenceMissing'
   | 'sequenceMultiple'
-  | 'dateMultiple'
-  /** A placeholder that is neither a sequence nor a supported date, or braces without their other half. */
+  /** A month or a day without the larger units, which would number different periods alike. */
+  | 'yearMissing'
+  | 'monthMissing'
+  | 'yearMonthMissing'
+  /** A placeholder that is neither a sequence nor a date, or braces without their other half. */
   | 'placeholder'
   | 'tooLong';
 
@@ -43,7 +55,8 @@ export interface NumberingProblem {
 }
 
 type NumberingPart =
-  | { readonly type: 'text' | 'date'; readonly value: string }
+  | { readonly type: 'text'; readonly value: string }
+  | { readonly type: 'date'; readonly unit: DateUnit }
   | { readonly type: 'sequence'; readonly width: number };
 
 export interface Numbering {
@@ -57,6 +70,18 @@ export type NumberingResult =
 
 const TOKEN = /\{\{([^{}]*)\}\}|\{\{|\}\}/g;
 
+/** The units and separators of a date such as `YYYY-MM`; undefined when it holds anything else or no unit. */
+function parseDate(name: string): NumberingPart[] | undefined {
+  const parts: NumberingPart[] = [];
+  // A run of one letter is one unit, so `MMMM` is refused instead of writing the month twice.
+  for (const text of name.match(/Y+|M+|D+|[^A-Za-z0-9]+|[A-Za-z0-9]/g) ?? []) {
+    if (isDateUnit(text)) parts.push({ type: 'date', unit: text });
+    else if (/^[A-Za-z0-9]/.test(text)) return undefined;
+    else parts.push({ type: 'text', value: text });
+  }
+  return parts.some(({ type }) => type === 'date') ? parts : undefined;
+}
+
 /** Reads a template, or says what is wrong with it and where. */
 export function parseNumbering(template: string): NumberingResult {
   const problem = (
@@ -65,8 +90,8 @@ export function parseNumbering(template: string): NumberingResult {
     token = '',
   ): NumberingResult => ({ problem: { reason, position: index + 1, token } });
   const parts: NumberingPart[] = [];
-  let reset: NumberingReset = 'never';
-  let dated = false;
+  /** The first placeholder with each part of a date. */
+  const dates: Partial<Record<'year' | 'month' | 'day', RegExpExecArray>> = {};
   let sequenced = false;
   let end = 0;
   for (const match of template.matchAll(TOKEN)) {
@@ -78,15 +103,28 @@ export function parseNumbering(template: string): NumberingResult {
       if (sequenced) return problem('sequenceMultiple', match.index, token);
       sequenced = true;
       parts.push({ type: 'sequence', width: name.length });
-    } else if (name !== undefined && Object.hasOwn(DATE_RESETS, name)) {
-      if (dated) return problem('dateMultiple', match.index, token);
-      dated = true;
-      reset = DATE_RESETS[name];
-      parts.push({ type: 'date', value: name });
-    } else return problem('placeholder', match.index, token);
+      continue;
+    }
+    const date = name === undefined ? undefined : parseDate(name);
+    if (!date) return problem('placeholder', match.index, token);
+    parts.push(...date);
+    if (/Y/.test(name)) dates.year ??= match;
+    if (/M/.test(name)) dates.month ??= match;
+    if (/D/.test(name)) dates.day ??= match;
   }
   if (end < template.length)
     parts.push({ type: 'text', value: template.slice(end) });
+  const smallest = dates.day ?? dates.month;
+  if (smallest && !(dates.year && dates.month))
+    return problem(
+      dates.year
+        ? 'monthMissing'
+        : dates.month
+          ? 'yearMissing'
+          : 'yearMonthMissing',
+      smallest.index,
+      smallest[0],
+    );
   if (!sequenced) return problem('sequenceMissing', template.length);
   if (template.length > MAX_NUMBERING_LENGTH)
     return problem(
@@ -94,6 +132,13 @@ export function parseNumbering(template: string): NumberingResult {
       MAX_NUMBERING_LENGTH,
       template.slice(MAX_NUMBERING_LENGTH),
     );
+  const reset = dates.day
+    ? 'day'
+    : dates.month
+      ? 'month'
+      : dates.year
+        ? 'year'
+        : 'never';
   return { numbering: { parts, reset } };
 }
 
@@ -133,7 +178,9 @@ export function formatDocumentNumber(
     .map((part) => {
       if (part.type === 'sequence')
         return String(sequence).padStart(part.width, '0');
-      return part.type === 'date' ? period : part.value;
+      return part.type === 'date'
+        ? period.slice(...DATE_UNITS[part.unit])
+        : part.value;
     })
     .join('');
 }

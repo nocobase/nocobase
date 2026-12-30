@@ -813,12 +813,12 @@ describe('check.semantic', () => {
       check({ 'approval.json': { name: 'Purchase', ...approval } })
         .filter((p) => p.level === 'error')
         .map(({ code, path, line, params }) => ({ code, path, line, params }));
-    expect(problems({ numbering: 'CG-{{YYMM}}-{{0000}}' })).toEqual([
+    expect(problems({ numbering: 'CG-{{YYYY-DD}}-{{0000}}' })).toEqual([
       {
         code: 'NUMBERING_INVALID',
         path: '/numbering',
         line: 3,
-        params: { reason: 'placeholder', position: 4, token: '{{YYMM}}' },
+        params: { reason: 'monthMissing', position: 4, token: '{{YYYY-DD}}' },
       },
     ]);
     // The length is part of the same check, so the other problems of the file are still reported.
@@ -836,7 +836,11 @@ describe('check.semantic', () => {
     const title = 'Purchase {{documentNo}}';
     const localizedTitles = { 'zh-CN': '采购 {{documentNo}}' };
     expect(
-      problems({ numbering: 'CG-{{0000}}', title, localizedTitles }),
+      problems({
+        numbering: 'CG/{{YY}}/{{MM}}/{{0000}}',
+        title,
+        localizedTitles,
+      }),
     ).toEqual([]);
     expect(problems({ title }).map((p) => p.code)).toEqual(['FIELD_UNKNOWN']);
   });
