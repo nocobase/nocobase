@@ -339,12 +339,13 @@ function renderPage(
   route: string,
   fetch: (request: Request) => Response | Promise<Response>,
 ) {
-  return renderWithApp(<FileStoragePage />, {
-    plugins: [file()],
-    namespace: NAMESPACE,
-    route,
-    fetch,
-  });
+  return renderWithApp(
+    <PageBreadcrumbProvider>
+      <HeaderTrail />
+      <FileStoragePage />
+    </PageBreadcrumbProvider>,
+    { plugins: [file()], namespace: NAMESPACE, route, fetch },
+  );
 }
 
 /** The trail the page declares, as an application's header renders it. */
@@ -650,7 +651,7 @@ describe('file storage page', () => {
     expect(await row('fine').findByText('Not checked')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'broken' }));
     await screen.findByRole('heading', { level: 1, name: /broken/ });
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     await screen.findByRole('link', { name: 'broken' });
     expect(api.checks.mock.calls).toEqual([['fine'], ['broken']]);
   });
@@ -786,18 +787,7 @@ describe('file storage page', () => {
     const api = server({
       storage: () => new Promise<Response>((resolve) => (answer = resolve)),
     });
-    await renderWithApp(
-      <PageBreadcrumbProvider>
-        <HeaderTrail />
-        <FileStoragePage />
-      </PageBreadcrumbProvider>,
-      {
-        plugins: [file()],
-        namespace: NAMESPACE,
-        route: '/?disk=archive',
-        fetch: api.fetch,
-      },
-    );
+    await renderPage('/?disk=archive', api.fetch);
     expect(screen.queryByRole('heading', { name: 'File storage' })).toBeNull();
     await waitFor(() => expect(api.reads).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'File storage' })).toBeNull();
@@ -1808,7 +1798,7 @@ describe('disk settings', () => {
     await renderPage('/?disk=attic', api.fetch);
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'How to change' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
+    fireEvent.click(screen.getByRole('link', { name: 'File storage' }));
     fireEvent.click(await screen.findByRole('link', { name: 'archive' }));
     expect(
       await screen.findByRole('button', { name: 'How to change' }),
