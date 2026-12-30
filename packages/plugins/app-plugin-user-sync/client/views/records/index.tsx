@@ -3,7 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
 import { HistoryIcon, SearchXIcon } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
-import { Outlet, useLocation, useSearchParams } from 'react-router';
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { RUN_RESULTS, type RunResult } from '../../../shared/contracts.js';
 import type { RunSource, RunSummary } from '../../../shared/runs.js';
@@ -198,6 +198,9 @@ function SourceFilter({
   );
 }
 
+/** How many chosen results the filter shows before it counts the rest. */
+const SHOWN_RESULTS = 2;
+
 function ResultFilter({
   value,
   onChange,
@@ -216,24 +219,36 @@ function ResultFilter({
     >
       <SelectTrigger
         className='w-full'
-        aria-label={t('records.columns.result')}
+        // Names every chosen result, also those behind "+1".
+        aria-label={[
+          t('records.columns.result'),
+          ...value.map((result) => t(`result.${result}`)),
+        ].join(t('outcome.separator'))}
       >
         <SelectValue>
-          {(chosen: readonly RunResult[]) => (
-            <span className='truncate'>
-              {chosen.length
-                ? chosen
-                    .map((result) => t(`result.${result}`))
-                    .join(t('outcome.separator'))
-                : t('records.allResults')}
-            </span>
-          )}
+          {(chosen: readonly RunResult[]) =>
+            chosen.length ? (
+              <span className='flex min-w-0 items-center gap-1 overflow-hidden'>
+                {chosen.slice(0, SHOWN_RESULTS).map((result) => (
+                  <ResultBadge key={result} result={result} />
+                ))}
+                {chosen.length > SHOWN_RESULTS ? (
+                  <span className='shrink-0 text-xs text-muted-foreground tabular-nums'>
+                    +{chosen.length - SHOWN_RESULTS}
+                  </span>
+                ) : null}
+              </span>
+            ) : (
+              <span className='truncate'>{t('records.allResults')}</span>
+            )
+          }
         </SelectValue>
       </SelectTrigger>
       <SelectContent align='start' alignItemWithTrigger={false}>
         {RUN_RESULTS.map((result) => (
-          <SelectItem key={result} value={result}>
-            {t(`result.${result}`)}
+          // The variant only keeps a highlighted item from recolouring the badge in it.
+          <SelectItem key={result} value={result} data-variant='destructive'>
+            <ResultBadge result={result} />
           </SelectItem>
         ))}
       </SelectContent>
@@ -246,30 +261,15 @@ function DeletedBadge(): ReactElement {
   return <StatusBadge>{t('records.deleted')}</StatusBadge>;
 }
 
-function RecordLinkTo({
-  run,
-  children,
-  ...props
-}: {
-  readonly run: RunSummary;
-  readonly children: React.ReactNode;
-}): ReactElement {
-  const { search } = useLocation();
-  return (
-    <RecordLink {...props} to={{ pathname: run.id, search }}>
-      {children}
-    </RecordLink>
-  );
-}
-
 function RecordTime({ run }: { readonly run: RunSummary }): ReactElement {
   const text = useRunText();
+  const { search } = useLocation();
   return (
-    <RecordLinkTo run={run}>
+    <RecordLink to={{ pathname: run.id, search }}>
       <time dateTime={run.startedAt} className='whitespace-nowrap'>
         {text.dateTime(run.startedAt)}
       </time>
-    </RecordLinkTo>
+    </RecordLink>
   );
 }
 
@@ -374,6 +374,7 @@ function useRecordColumns(): {
 function RecordActions({ run }: { readonly run: RunSummary }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
+  const { search } = useLocation();
   return (
     <RowActions
       label={t('records.moreOf', { time: text.dateTime(run.startedAt) })}
@@ -381,7 +382,7 @@ function RecordActions({ run }: { readonly run: RunSummary }): ReactElement {
         {
           key: 'view',
           label: t('common.view'),
-          render: <RecordLinkTo run={run}>{t('common.view')}</RecordLinkTo>,
+          render: <Link to={{ pathname: run.id, search }} />,
         },
       ]}
     />
