@@ -1064,7 +1064,8 @@ export function isUserFilter(filter: string): boolean {
   );
 }
 
-function balancedFilter(filter: string): boolean {
+/** Whether a text is one search filter in parentheses, as far as its parentheses tell. */
+export function balancedFilter(filter: string): boolean {
   const trimmed = filter.trim();
   if (!trimmed.startsWith('(') || !trimmed.endsWith(')')) return false;
   let depth = 0;

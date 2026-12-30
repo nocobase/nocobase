@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { Attribute, Change, Client } from 'ldapts';
+import { Attribute, Change, Client, type Entry } from 'ldapts';
 
 export interface ActiveDirectoryEnvironment {
   readonly ldapUrl: string;
@@ -127,18 +127,24 @@ export const testPassword = (): string =>
 /** Whether a run keeps the entries it created, for inspection: `LDAP_TEST_KEEP_ENTRIES=1`. */
 const keepEntries = (): boolean => process.env.LDAP_TEST_KEEP_ENTRIES === '1';
 
-/** Deletes `base` and everything below it, deepest entries first. */
-async function removeSubtree(client: Client, base: string): Promise<void> {
+/** Deletes `base`, unless it is kept, and everything below it, deepest entries first. */
+export async function removeSubtree(
+  client: Client,
+  base: string,
+  keepBase = false,
+): Promise<void> {
   const { searchEntries } = await client.search(base, {
     scope: 'sub',
     filter: '(objectClass=*)',
     attributes: ['1.1'],
+    paged: true,
   });
   const depth = (dn: string): number => dn.split(/(?<!\\),/u).length;
   for (const { dn } of [...searchEntries].sort(
     (left, right) => depth(right.dn) - depth(left.dn),
   ))
-    await client.del(dn);
+    if (!keepBase || dn.toLowerCase() !== base.toLowerCase())
+      await client.del(dn);
 }
 
 /** The OpenLDAP server that demands a client certificate, when `pnpm test:integration` started one. */
@@ -203,7 +209,7 @@ async function withAdmin<T>(
 }
 
 /** Active Directory's encoding of a password for `unicodePwd`: the quoted password in UTF-16LE. */
-const unicodePwd = (password: string): Buffer =>
+export const unicodePwd = (password: string): Buffer =>
   Buffer.from(`"${password}"`, 'utf16le');
 
 export interface AdUser {
@@ -480,5 +486,48 @@ export async function seedOpenLdap(
           }),
         ),
       ),
+  };
+}
+
+/** Adds values to the settings of the database of the test OpenLDAP; `undo` removes them again. */
+export async function configureOpenLdap(
+  env: OpenLdapEnvironment,
+  settings: Readonly<Record<string, readonly string[]>>,
+): Promise<{ undo(): Promise<void> }> {
+  const modify = async (operation: 'add' | 'replace', original?: Entry) => {
+    const client = new Client({ url: env.url });
+    try {
+      await client.startTLS({ ca: readFileSync(env.caFile, 'utf8') });
+      // The image's own administrator of its settings.
+      await client.bind('cn=admin,cn=config', 'config');
+      const { searchEntries } = await client.search('cn=config', {
+        filter: `(olcSuffix=${env.baseDn})`,
+      });
+      const database = searchEntries[0]!;
+      await client.modify(
+        database.dn,
+        Object.entries(settings).map(
+          ([type, values]) =>
+            new Change({
+              operation,
+              modification: new Attribute({
+                type,
+                values: original
+                  ? [original[type] ?? []].flat().map(String)
+                  : [...values],
+              }),
+            }),
+        ),
+      );
+      return database;
+    } finally {
+      await client.unbind();
+    }
+  };
+  const original = await modify('add');
+  return {
+    undo: async () => {
+      await modify('replace', original);
+    },
   };
 }

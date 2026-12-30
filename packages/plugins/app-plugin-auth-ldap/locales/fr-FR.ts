@@ -22,6 +22,11 @@ const frFR: AuthLdapServerResource = {
     users_syncEmail: 'Mettre à jour l’adresse e-mail à la connexion',
     users_defaultPermissionSets:
       'Ensembles d’autorisations des nouveaux utilisateurs',
+    baseDn: 'DN de base',
+    baseDnHint: 'Seul ce qui se trouve en dessous est synchronisé.',
+    userFilter: 'Filtre des utilisateurs',
+    userFilterHint:
+      'Un filtre LDAP pour les personnes à synchroniser. Un filtre personnalisé pour Active Directory doit exclure les comptes d’ordinateur.',
   },
   problems: {
     hiddenSet:
@@ -31,6 +36,34 @@ const frFR: AuthLdapServerResource = {
     filter:
       '{{label}} : saisissez un seul filtre entre parenthèses contenant l’espace réservé du nom d’utilisateur.',
     attribute: '{{label}} : saisissez le nom d’un attribut de l’annuaire.',
+    baseDn:
+      '{{label}} : saisissez un nom distinctif, par exemple DC=example,DC=com.',
+    userFilter:
+      '{{label}} : saisissez un filtre LDAP valide entre parenthèses, sans espace réservé pour le nom d’utilisateur.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'Les paramètres de l’authentificateur ne sont pas utilisables. Vérifiez-les sur la page Authentification.',
+    connectionInvalid:
+      'Les paramètres de connexion ne sont pas utilisables. Vérifiez-les dans les paramètres de la source.',
+    baseDnMissing: 'Saisissez un DN de base dans les paramètres de la source.',
+    userFilterMissing:
+      'Saisissez un filtre des utilisateurs dans les paramètres de la source.',
+    baseDnNotFound:
+      'Le DN de base n’existe pas, se trouve sur un autre serveur ou n’est pas visible par le compte de service.',
+    userFilterRefused: 'L’annuaire n’accepte pas le filtre des utilisateurs.',
+    accessDenied:
+      'L’annuaire ne permet pas au compte de service de lire le DN de base. Vérifiez le compte et ses autorisations.',
+    tooManyUsers:
+      'Plus de 10 000 utilisateurs correspondent. Répartissez-les entre plusieurs sources, chacune avec son DN de base ou son filtre.',
+    tooManyUnits:
+      'Il y a plus de 2 500 unités d’organisation sous le DN de base. Répartissez-les entre plusieurs sources, chacune avec son DN de base.',
+    serverLimit:
+      'Le serveur limite le nombre de résultats, tout n’a donc pas pu être lu. Augmentez ses limites pour le compte de service.',
+    interrupted:
+      'La lecture de l’annuaire a été interrompue avant la fin. Réessayez plus tard.',
+    unitWithoutId:
+      'Une unité d’organisation n’a pas d’ID externe utilisable. Vérifiez l’attribut de l’ID externe et les autorisations du compte de service.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

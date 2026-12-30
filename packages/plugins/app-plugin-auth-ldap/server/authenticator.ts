@@ -53,7 +53,7 @@ type AuthenticatorSettingField = NonNullable<
 const TESTS = 'authenticators';
 
 /** A text of this plugin's server locales, such as `fields.url`, with its English default. */
-function serverText(key: string): SignInMethodText {
+export function serverText(key: string): SignInMethodText {
   const value = key
     .split('.')
     .reduce<unknown>(
@@ -133,7 +133,10 @@ const VARIANT_FIELDS: Readonly<Record<string, ConfigVariantField>> = {
 };
 
 /** The entry as the `ldap` configuration section would hold it, turned on and linked under the entry's name. */
-function configOf(entry: LdapAuthenticatorEntry, name: string): LdapConfig {
+export function configOf(
+  entry: LdapAuthenticatorEntry,
+  name: string,
+): LdapConfig {
   const { type: _type, ...config } = entry;
   const unencrypted =
     Array.isArray(entry.url) &&
@@ -147,7 +150,7 @@ function configOf(entry: LdapAuthenticatorEntry, name: string): LdapConfig {
 }
 
 /** Why the entry cannot be used, by setting; its paths are those of the entry. */
-function problemsOf(
+export function problemsOf(
   entry: LdapAuthenticatorEntry,
   name: string,
   context: LdapConfigContext,
@@ -230,7 +233,8 @@ const attribute = problem(
       /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)+)$/u.test(value.trim())),
 );
 
-const FIELDS: readonly AuthenticatorSettingField[] = [
+/** The fields of an authenticator's settings; a user synchronization source takes those of the connection. */
+export const LDAP_FIELDS: readonly AuthenticatorSettingField[] = [
   field('label', { description: serverText('fields.labelHint') }),
   field('directoryType', {
     options: [
@@ -289,7 +293,7 @@ const FIELDS: readonly AuthenticatorSettingField[] = [
 ];
 
 /** The code of a failed stage as a text without parameters, which a test's answer cannot fill in. */
-const testMessage = (code: string): SignInMethodText =>
+export const testMessage = (code: string): SignInMethodText =>
   serverText(
     Object.hasOwn(enUS.testFailures, code)
       ? `testFailures.${code}`
@@ -317,7 +321,7 @@ export function ldapAuthenticator(
     type: LDAP_AUTHENTICATOR_TYPE,
     multiple: true,
     label: serverText('type'),
-    fields: FIELDS,
+    fields: LDAP_FIELDS,
     identityFields: ['attributes.id'],
     build: (entry, { name }) => {
       const settings = settingsOf(entry, name);

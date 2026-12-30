@@ -67,6 +67,12 @@ const deDE: AuthLdapResource = {
     legacyConfirm: 'Diese Konten verwenden',
     legacyRequired: 'Bestätigen Sie dies oder wählen Sie einen anderen Namen.',
   },
+  syncSource: {
+    externalIdHint:
+      'Erkennt jede Person und Abteilung im Verzeichnis. Nachdem Daten geschrieben wurden, kann es nicht mehr geändert werden.',
+    bindDnHint:
+      'Das Konto, das die zu synchronisierenden Benutzer und Organisationseinheiten liest.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED:
       'Die Anmeldung mit einem Verzeichniskonto ist nicht aktiviert.',

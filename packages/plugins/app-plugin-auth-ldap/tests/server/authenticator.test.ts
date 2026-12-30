@@ -5,11 +5,8 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { signInMethodsToken } from '@nocobase/app-plugin-authentication/server';
-import type { Application } from '@nocobase/app-server/application';
-import { configStoreRegistryToken } from '@nocobase/app-server/config';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { ServiceProvider } from '@nocobase/service-provider';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +20,7 @@ import {
   setLdapConfig,
 } from '../helpers/app.js';
 import { FakeDirectory, type FakeEntry } from '../helpers/fake-directory.js';
+import { memoryStoreProvider } from '../helpers/memory-store.js';
 
 const SETTINGS = '/authentication/settings/authenticators';
 const HEAD_OFFICE = 'ldaps://ad.example.test';
@@ -53,43 +51,6 @@ const person = (
   directories.get(server)!.add(entry);
   return entry;
 };
-
-type Snapshot = {
-  readonly revision: string;
-  readonly entries: Record<string, unknown>;
-};
-
-/** Stands in for the store an application saves its settings in. */
-class MemoryStoreProvider extends ServiceProvider<Application> {
-  public readonly name = 'memory-config-store';
-
-  public override register(): void {
-    let snapshot: Snapshot = { revision: '1', entries: {} };
-    this.app.container.resolve(configStoreRegistryToken).register(
-      'memory',
-      () =>
-        ({
-          name: 'memory',
-          shared: true,
-          supportsSecrets: true,
-          read: () => Promise.resolve(snapshot),
-          write: (
-            changes: readonly { op: string; path: string; value?: unknown }[],
-          ) => {
-            const entries = { ...snapshot.entries };
-            for (const { op, path, value } of changes)
-              if (op === 'set') entries[path] = value;
-              else delete entries[path];
-            snapshot = {
-              revision: String(Number(snapshot.revision) + 1),
-              entries,
-            };
-            return Promise.resolve(snapshot);
-          },
-        }) as never,
-    );
-  }
-}
 
 const LEGACY: LdapConfig = {
   enabled: true,
@@ -223,7 +184,7 @@ describe('LDAP authenticators', () => {
           (settings, ...rest) =>
             directories.get(settings.urls[0]!)!.factory(settings, ...rest),
         );
-        application.addServiceProvider(MemoryStoreProvider);
+        application.addServiceProvider(memoryStoreProvider());
         application.config.mergeDefaults({
           config: { store: { type: 'memory' } },
           auth: {

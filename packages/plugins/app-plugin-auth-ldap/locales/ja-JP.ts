@@ -21,6 +21,11 @@ const jaJP: AuthLdapServerResource = {
     users_syncName: 'サインイン時に氏名を更新',
     users_syncEmail: 'サインイン時にメールアドレスを更新',
     users_defaultPermissionSets: '新しいユーザーの権限セット',
+    baseDn: 'ベース DN',
+    baseDnHint: 'この場所の下にあるものだけを同期します。',
+    userFilter: 'ユーザーフィルター',
+    userFilterHint:
+      '同期するユーザーを絞り込む LDAP フィルターです。Active Directory で独自のフィルターを使う場合は、コンピューターアカウントを除外してください。',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,33 @@ const jaJP: AuthLdapServerResource = {
     filter:
       '{{label}}は、括弧で囲まれ、ユーザー名のプレースホルダーを含む 1 つのフィルターにしてください。',
     attribute: '{{label}}にはディレクトリの属性名を入力してください。',
+    baseDn:
+      '{{label}}には DC=example,DC=com のような識別名を入力してください。',
+    userFilter:
+      '{{label}}には、括弧で囲んだ有効な LDAP フィルターを 1 つ、ユーザー名のプレースホルダーなしで入力してください。',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      '認証器の設定を使用できません。「認証」ページで確認してください。',
+    connectionInvalid:
+      '接続設定を使用できません。ソースの設定で確認してください。',
+    baseDnMissing: 'ソースの設定でベース DN を入力してください。',
+    userFilterMissing: 'ソースの設定でユーザーフィルターを入力してください。',
+    baseDnNotFound:
+      'ベース DN が存在しないか、別のサーバーにあるか、サービスアカウントから参照できません。',
+    userFilterRefused: 'ディレクトリがこのユーザーフィルターを受け付けません。',
+    accessDenied:
+      'サービスアカウントにはベース DN を読み取る権限がありません。アカウントと権限を確認してください。',
+    tooManyUsers:
+      '該当するユーザーが 10,000 人を超えています。ベース DN またはユーザーフィルターを分けて、複数のソースに分割してください。',
+    tooManyUnits:
+      'ベース DN の下に組織単位が 2,500 を超えてあります。ベース DN を分けて、複数のソースに分割してください。',
+    serverLimit:
+      'サーバーが返す件数を制限しているため、すべてを読み取れませんでした。サービスアカウントに対するサーバーの上限を引き上げてください。',
+    interrupted:
+      'ディレクトリの読み取りが途中で中断されました。しばらくしてからもう一度お試しください。',
+    unitWithoutId:
+      '使用できる外部 ID がない組織単位があります。外部 ID 属性とサービスアカウントの権限を確認してください。',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

@@ -66,6 +66,11 @@ const viVN: AuthLdapResource = {
     legacyConfirm: 'Dùng các tài khoản này',
     legacyRequired: 'Hãy xác nhận, hoặc chọn tên khác.',
   },
+  syncSource: {
+    externalIdHint:
+      'Nhận diện từng người và phòng ban trong thư mục. Không thể thay đổi sau khi đã ghi dữ liệu.',
+    bindDnHint: 'Tài khoản đọc người dùng và đơn vị tổ chức cần đồng bộ.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',
     LDAP_UNAVAILABLE:

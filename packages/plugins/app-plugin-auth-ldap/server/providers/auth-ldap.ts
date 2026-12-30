@@ -23,6 +23,7 @@ import {
 import type { LdapLogger } from '../logger.js';
 import { AuthLdapService } from '../service.js';
 import { registerLdapSettings } from '../settings.js';
+import { registerLdapSyncSource } from '../user-sync/register.js';
 import { authLdapServiceToken, ldapDirectoryFactoryToken } from '../tokens.js';
 
 /** The `ldap` configuration section. */
@@ -105,7 +106,7 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
     );
   }
 
-  public override boot(): Promise<void> {
+  public override async boot(): Promise<void> {
     const { container, config } = this.app;
     const service = container.resolve(authLdapServiceToken);
     this.releases.push(
@@ -190,7 +191,8 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
       throw new Error(
         errors.map((issue) => `ldap.${issue.path} ${issue.message}`).join(' '),
       );
-    return Promise.resolve();
+    const release = await registerLdapSyncSource(container, service);
+    if (release) this.releases.push(release);
   }
 
   public override shutdown(): Promise<void> {

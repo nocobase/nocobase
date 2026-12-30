@@ -68,6 +68,12 @@ const frFR: AuthLdapResource = {
     legacyConfirm: 'Utiliser ces comptes',
     legacyRequired: 'Confirmez ce choix ou choisissez un autre nom.',
   },
+  syncSource: {
+    externalIdHint:
+      'Reconnaît chaque personne et chaque service de l’annuaire. Il ne peut plus être modifié une fois des données écrites.',
+    bindDnHint:
+      'Le compte qui lit les utilisateurs et les unités d’organisation à synchroniser.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED:
       'La connexion avec un compte de l’annuaire n’est pas activée.',

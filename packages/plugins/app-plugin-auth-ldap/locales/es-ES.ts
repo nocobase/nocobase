@@ -21,6 +21,11 @@ const esES: AuthLdapServerResource = {
     users_syncName: 'Actualizar el nombre al iniciar sesión',
     users_syncEmail: 'Actualizar el correo electrónico al iniciar sesión',
     users_defaultPermissionSets: 'Conjuntos de permisos para usuarios nuevos',
+    baseDn: 'DN base',
+    baseDnHint: 'Solo se sincroniza lo que está por debajo.',
+    userFilter: 'Filtro de usuarios',
+    userFilterHint:
+      'Un filtro LDAP para las personas que se sincronizan. Un filtro propio para Active Directory debe excluir las cuentas de equipo.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,34 @@ const esES: AuthLdapServerResource = {
     filter:
       '{{label}}: introduzca un solo filtro entre paréntesis que contenga el marcador del nombre de usuario.',
     attribute: '{{label}}: introduzca el nombre de un atributo del directorio.',
+    baseDn:
+      '{{label}}: introduzca un nombre distintivo, como DC=example,DC=com.',
+    userFilter:
+      '{{label}}: introduzca un filtro LDAP válido entre paréntesis, sin el marcador del nombre de usuario.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'No se puede usar la configuración del autenticador. Revísela en la página Autenticación.',
+    connectionInvalid:
+      'No se puede usar la configuración de conexión. Revísela en la configuración del origen.',
+    baseDnMissing: 'Introduzca un DN base en la configuración del origen.',
+    userFilterMissing:
+      'Introduzca un filtro de usuarios en la configuración del origen.',
+    baseDnNotFound:
+      'El DN base no existe, está en otro servidor o la cuenta de servicio no puede verlo.',
+    userFilterRefused: 'El directorio no acepta el filtro de usuarios.',
+    accessDenied:
+      'El directorio no permite que la cuenta de servicio lea el DN base. Compruebe la cuenta y sus permisos.',
+    tooManyUsers:
+      'Hay más de 10 000 usuarios que coinciden. Divídalos en varios orígenes, cada uno con su DN base o su filtro de usuarios.',
+    tooManyUnits:
+      'Hay más de 2500 unidades organizativas por debajo del DN base. Divídalas en varios orígenes, cada uno con su DN base.',
+    serverLimit:
+      'El servidor limita la cantidad de resultados, por lo que no se pudo leer todo. Aumente sus límites para la cuenta de servicio.',
+    interrupted:
+      'La lectura del directorio se interrumpió antes de completarse. Inténtelo de nuevo más tarde.',
+    unitWithoutId:
+      'Una unidad organizativa no tiene un ID externo utilizable. Compruebe el atributo del ID externo y los permisos de la cuenta de servicio.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

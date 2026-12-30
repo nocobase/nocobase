@@ -21,6 +21,11 @@ const idID: AuthLdapServerResource = {
     users_syncName: 'Perbarui nama saat masuk',
     users_syncEmail: 'Perbarui email saat masuk',
     users_defaultPermissionSets: 'Set izin untuk pengguna baru',
+    baseDn: 'DN dasar',
+    baseDnHint: 'Hanya yang ada di bawahnya yang disinkronkan.',
+    userFilter: 'Filter pengguna',
+    userFilterHint:
+      'Filter LDAP untuk orang yang disinkronkan. Filter buatan sendiri untuk Active Directory harus mengecualikan akun komputer.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,33 @@ const idID: AuthLdapServerResource = {
     filter:
       '{{label}}: masukkan satu filter dalam tanda kurung yang berisi placeholder nama pengguna.',
     attribute: '{{label}}: masukkan nama atribut direktori.',
+    baseDn:
+      '{{label}}: masukkan distinguished name, misalnya DC=example,DC=com.',
+    userFilter:
+      '{{label}}: masukkan satu filter LDAP yang valid dalam tanda kurung, tanpa placeholder nama pengguna.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'Pengaturan autentikator tidak dapat digunakan. Periksa di halaman Autentikasi.',
+    connectionInvalid:
+      'Pengaturan koneksi tidak dapat digunakan. Periksa di pengaturan sumber.',
+    baseDnMissing: 'Masukkan DN dasar di pengaturan sumber.',
+    userFilterMissing: 'Masukkan filter pengguna di pengaturan sumber.',
+    baseDnNotFound:
+      'DN dasar tidak ada, berada di server lain, atau tidak terlihat oleh akun layanan.',
+    userFilterRefused: 'Direktori tidak menerima filter pengguna.',
+    accessDenied:
+      'Direktori tidak mengizinkan akun layanan membaca DN dasar. Periksa akun dan izinnya.',
+    tooManyUsers:
+      'Lebih dari 10.000 pengguna cocok. Bagi menjadi beberapa sumber dengan DN dasar atau filter pengguna masing-masing.',
+    tooManyUnits:
+      'Ada lebih dari 2.500 unit organisasi di bawah DN dasar. Bagi menjadi beberapa sumber dengan DN dasar masing-masing.',
+    serverLimit:
+      'Server membatasi jumlah yang dikembalikan sehingga tidak semuanya terbaca. Naikkan batasnya untuk akun layanan.',
+    interrupted:
+      'Pembacaan direktori terhenti sebelum selesai. Coba lagi nanti.',
+    unitWithoutId:
+      'Ada unit organisasi tanpa ID eksternal yang dapat digunakan. Periksa atribut ID eksternal dan izin akun layanan.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

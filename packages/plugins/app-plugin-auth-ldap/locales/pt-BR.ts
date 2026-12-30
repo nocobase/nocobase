@@ -21,6 +21,11 @@ const ptBR: AuthLdapServerResource = {
     users_syncName: 'Atualizar o nome no login',
     users_syncEmail: 'Atualizar o e-mail no login',
     users_defaultPermissionSets: 'Conjuntos de permissões para novos usuários',
+    baseDn: 'DN base',
+    baseDnHint: 'Somente o que está abaixo dele é sincronizado.',
+    userFilter: 'Filtro de usuários',
+    userFilterHint:
+      'Um filtro LDAP para as pessoas a sincronizar. Um filtro próprio para o Active Directory precisa excluir as contas de computador.',
   },
   problems: {
     hiddenSet:
@@ -30,6 +35,33 @@ const ptBR: AuthLdapServerResource = {
     filter:
       '{{label}}: informe um único filtro entre parênteses que contenha o marcador do nome de usuário.',
     attribute: '{{label}}: informe o nome de um atributo do diretório.',
+    baseDn: '{{label}}: informe um nome distinto, como DC=example,DC=com.',
+    userFilter:
+      '{{label}}: informe um filtro LDAP válido entre parênteses, sem o marcador do nome de usuário.',
+  },
+  syncErrors: {
+    authenticatorInvalid:
+      'As configurações do autenticador não podem ser usadas. Verifique-as na página Autenticação.',
+    connectionInvalid:
+      'As configurações de conexão não podem ser usadas. Verifique-as nas configurações da origem.',
+    baseDnMissing: 'Informe um DN base nas configurações da origem.',
+    userFilterMissing:
+      'Informe um filtro de usuários nas configurações da origem.',
+    baseDnNotFound:
+      'O DN base não existe, está em outro servidor ou a conta de serviço não consegue vê-lo.',
+    userFilterRefused: 'O diretório não aceita o filtro de usuários.',
+    accessDenied:
+      'O diretório não permite que a conta de serviço leia o DN base. Verifique a conta e suas permissões.',
+    tooManyUsers:
+      'Mais de 10.000 usuários correspondem. Divida-os em várias origens, cada uma com seu DN base ou filtro de usuários.',
+    tooManyUnits:
+      'Há mais de 2.500 unidades organizacionais abaixo do DN base. Divida-as em várias origens, cada uma com seu DN base.',
+    serverLimit:
+      'O servidor limita a quantidade de resultados, então nem tudo pôde ser lido. Aumente os limites dele para a conta de serviço.',
+    interrupted:
+      'A leitura do diretório foi interrompida antes de terminar. Tente novamente mais tarde.',
+    unitWithoutId:
+      'Uma unidade organizacional não tem um ID externo utilizável. Verifique o atributo do ID externo e as permissões da conta de serviço.',
   },
   testFailures: {
     SERVICE_BIND_REFUSED:

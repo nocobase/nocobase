@@ -1,7 +1,9 @@
 import {
   DirectoryRefusedError,
   DirectoryUnavailableError,
+  type DirectoryContents,
   type DirectoryProbe,
+  type DirectoryReadOptions,
   type DirectoryUser,
   type LdapDirectoryAccess,
   type LdapDirectoryFactory,
@@ -28,6 +30,9 @@ export class FakeDirectory {
   public delegate?: LdapDirectoryFactory;
   /** An error every sign-in throws instead of answering, such as a raw transport error. */
   public failWith?: Error;
+  /** What reading the whole directory returns, and what it was asked for. */
+  public contents: DirectoryContents = { units: [], users: [], references: [] };
+  public readonly reads: DirectoryReadOptions[] = [];
   /** The settings each call was made with, newest last. */
   public readonly calls: LdapSettings[] = [];
   private gate?: { size: number; waiting: (() => void)[] };
@@ -94,6 +99,18 @@ export class FakeDirectory {
         ...user,
         login: username.trim(),
         ...(returned ? { username: returned } : {}),
+      };
+    },
+    readAll: async (options) => {
+      this.calls.push(settings);
+      this.reads.push(options);
+      if (this.down)
+        throw new DirectoryUnavailableError('connect', 'CONNECTION_REFUSED');
+      if (this.failWith) throw this.failWith;
+      return {
+        ...this.contents,
+        units: options.units ? this.contents.units : [],
+        users: options.userFilter ? this.contents.users : [],
       };
     },
     probe: async (): Promise<DirectoryProbe> => {

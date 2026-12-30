@@ -26,6 +26,7 @@ const SUITES = [
   'tests/server/active-directory.test.ts',
   'tests/server/openldap.test.ts',
   'tests/server/client-certificate.test.ts',
+  'tests/server/user-sync-directories.test.ts',
 ];
 
 function run(command, args, { capture = false, env = process.env } = {}) {

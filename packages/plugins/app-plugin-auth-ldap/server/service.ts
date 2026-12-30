@@ -28,8 +28,10 @@ import {
 import {
   directoryMessage,
   LdapDirectory,
+  type DirectoryContents,
   type DirectoryProbe,
   type DirectoryProbeStage,
+  type DirectoryReadOptions,
   type DirectoryUser,
 } from './directory/client.js';
 import { dnKey, leadingRdnValue } from './directory/dn.js';
@@ -65,6 +67,8 @@ export type LdapSignInListener = (
 export interface LdapDirectoryAccess {
   authenticate(username: string, password: string): Promise<DirectoryUser>;
   probe(username?: string): Promise<DirectoryProbe>;
+  /** Reads the users and organizational units, for a user synchronization source. */
+  readAll(options: DirectoryReadOptions): Promise<DirectoryContents>;
 }
 
 /**
@@ -378,16 +382,21 @@ export class AuthLdapService {
     );
   }
 
+  /** @internal The directory of settings that hold no configuration problem. */
+  public directory(settings: LdapSettings): LdapDirectoryAccess {
+    return this.directoryFor(
+      settings,
+      () => this.certificateAuthority(settings),
+      () => this.clientCertificate(settings),
+    );
+  }
+
   /** `testConnection()` for settings that hold no configuration problem, such as those of an authenticator. */
   public async testSettings(
     settings: LdapSettings,
     username?: string,
   ): Promise<LdapConnectionTestResult> {
-    const probe = await this.directoryFor(
-      settings,
-      () => this.certificateAuthority(settings),
-      () => this.clientCertificate(settings),
-    ).probe(username);
+    const probe = await this.directory(settings).probe(username);
     const missing = missingPermissionSetIssues(
       settings,
       await this.describePermissionSets(settings),
@@ -448,11 +457,7 @@ export class AuthLdapService {
     username: string,
     password: string,
   ): Promise<DirectoryUser> {
-    return this.directoryFor(
-      settings,
-      () => this.certificateAuthority(settings),
-      () => this.clientCertificate(settings),
-    ).authenticate(username, password);
+    return this.directory(settings).authenticate(username, password);
   }
 
   /**

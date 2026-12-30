@@ -1,16 +1,22 @@
 import { createServer, type Server, type Socket } from 'node:net';
 
 import {
+  AdminLimitExceededError,
   BusyError,
+  InappropriateMatchingError,
   InsufficientAccessError,
   InvalidCredentialsError,
   NoSuchObjectError,
+  OperationsError,
+  SizeLimitExceededError,
   StrongAuthRequiredError,
+  TimeLimitExceededError,
+  UnknownStatusCodeError,
   UnwillingToPerformError,
   type Client,
   type ClientOptions,
 } from 'ldapts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DirectoryRefusedError,
@@ -18,8 +24,10 @@ import {
   LdapDirectory,
   resolveLdapSettings,
   type DirectoryOptions,
+  type DirectoryReadOptions,
   type LdapConfig,
 } from '../../server/index.js';
+import { formatObjectGuid } from '../../server/directory/attributes.js';
 
 const servers: Server[] = [];
 const sockets: Socket[] = [];
@@ -1095,5 +1103,222 @@ describe('signing in', () => {
         code: 'STRONGER_AUTH_REQUIRED',
       });
     }
+  });
+});
+
+describe('reading a whole directory', () => {
+  type Page = {
+    readonly entries?: readonly Record<string, unknown>[];
+    readonly references?: readonly string[];
+  };
+  const LIMITS = { users: 3, units: 2 };
+  /** A directory whose searches answer `pages`, by the start of their filter; an error or a function runs instead. */
+  const holding = (
+    pages: Readonly<Record<string, readonly (Page | Error | (() => void))[]>>,
+    config: Partial<LdapConfig> = {},
+  ) => {
+    const scripted = scriptedClients();
+    const searches: {
+      base: string;
+      filter: string;
+      attributes: string[];
+      paged: unknown;
+      sizeLimit?: number;
+    }[] = [];
+    const access = directory(
+      { url: 'ldaps://dc1.test', ...SERVICE, ...config },
+      {
+        createClient: (options) =>
+          Object.assign(scripted.createClient(options), {
+            async *searchPaginated(
+              base: string,
+              search: (typeof searches)[number],
+            ) {
+              searches.push({ ...search, base });
+              const kind = Object.keys(pages).find((start) =>
+                search.filter.startsWith(start),
+              );
+              for (const page of pages[kind ?? ''] ?? []) {
+                if (page instanceof Error) throw page;
+                if (typeof page === 'function') page();
+                else
+                  yield {
+                    searchEntries: [...(page.entries ?? [])],
+                    searchReferences: [...(page.references ?? [])],
+                  };
+              }
+            },
+          }) as Client,
+      },
+    );
+    return {
+      ...scripted,
+      searches,
+      read: (options: Partial<DirectoryReadOptions> = {}) =>
+        access.readAll({
+          baseDn: 'DC=example,DC=test',
+          userFilter: '(objectClass=user)',
+          units: true,
+          limits: LIMITS,
+          signal: new AbortController().signal,
+          ...options,
+        }),
+    };
+  };
+  const guid = (last: number) =>
+    Buffer.from(
+      `ae4f1df8ec7dd011a76500a0c91e6b${last.toString(16).padStart(2, '0')}`,
+      'hex',
+    );
+  const user = (index: number, change: object = {}) => ({
+    dn: `CN=u${index},DC=example,DC=test`,
+    objectGUID: guid(index),
+    sAMAccountName: `u${index}`,
+    ...change,
+  });
+  const UNITS = '(objectClass=organizationalUnit)';
+  const USERS = '(objectClass=user)';
+
+  it('reads the units and then the users, page by page, over one connection', async () => {
+    const { read, searches, options, calls } = holding({
+      [UNITS]: [
+        {
+          entries: [
+            { dn: 'OU=Staff,DC=example,DC=test', objectGUID: guid(9) },
+            { dn: 'OU=New,DC=example,DC=test' },
+          ],
+          references: ['ldap://a.test/DC=a,DC=example,DC=test'],
+        },
+      ],
+      [USERS]: [
+        { entries: [user(1), user(2, { mail: ' two@example.test ' })] },
+        {
+          entries: [
+            user(3, { displayName: 'Three', userAccountControl: '514' }),
+          ],
+          references: ['ldap://a.test/DC=a,DC=example,DC=test'],
+        },
+      ],
+    });
+    expect(await read()).toEqual({
+      units: [
+        {
+          dn: 'OU=Staff,DC=example,DC=test',
+          id: formatObjectGuid(guid(9)),
+        },
+        { dn: 'OU=New,DC=example,DC=test' },
+      ],
+      users: [
+        {
+          dn: 'CN=u1,DC=example,DC=test',
+          id: formatObjectGuid(guid(1)),
+          username: 'u1',
+          disabled: false,
+        },
+        expect.objectContaining({ email: 'two@example.test', disabled: false }),
+        expect.objectContaining({ name: 'Three', disabled: true }),
+      ],
+      references: ['ldap://a.test/DC=a,DC=example,DC=test'],
+    });
+    expect(options).toHaveLength(1);
+    expect(calls.at(-1)).toBe('unbind');
+    // No size limit of its own: ldapts would take a truncated answer for a complete one.
+    expect(searches).toEqual([
+      expect.objectContaining({
+        filter: UNITS,
+        attributes: ['objectGUID'],
+        paged: { pageSize: 500 },
+      }),
+      expect.objectContaining({
+        base: 'DC=example,DC=test',
+        scope: 'sub',
+        filter: USERS,
+        attributes: [
+          'objectGUID',
+          'sAMAccountName',
+          'mail',
+          'displayName',
+          'userAccountControl',
+        ],
+        explicitBufferAttributes: ['objectGUID'],
+      }),
+    ]);
+    expect(searches.every((search) => !('sizeLimit' in search))).toBe(true);
+  });
+
+  it('reads only what is asked for', async () => {
+    const { read, searches } = holding({ [USERS]: [{ entries: [user(1)] }] });
+    expect(await read({ units: false })).toMatchObject({ units: [] });
+    expect(await read({ userFilter: undefined })).toMatchObject({ users: [] });
+    expect(searches.map(({ filter }) => filter)).toEqual([USERS, UNITS]);
+  });
+
+  it.each([
+    [new SizeLimitExceededError(), 'server-limit'],
+    [new AdminLimitExceededError(), 'server-limit'],
+    [new TimeLimitExceededError(), 'server-limit'],
+    [new NoSuchObjectError(), 'base-missing'],
+    [new UnknownStatusCodeError(10), 'base-missing'],
+    [new InappropriateMatchingError(), 'filter-refused'],
+    [new InsufficientAccessError(), 'access-denied'],
+    [new OperationsError(), 'interrupted'],
+    [new Error('Connection closed before message response'), 'interrupted'],
+  ])(
+    'keeps nothing when the server ends it with %s',
+    async (error, problem) => {
+      const { read, options } = holding(
+        { [USERS]: [{ entries: [user(1)] }, error] },
+        { url: ['ldaps://dc1.test', 'ldaps://dc2.test'] },
+      );
+      expect(await failure(read())).toMatchObject({
+        name: 'DirectoryReadError',
+        problem,
+      });
+      // The second server is not asked for the rest.
+      expect(options).toHaveLength(1);
+    },
+  );
+
+  it('takes the refusal of an anonymous search for a missing service account', async () => {
+    const { read } = holding(
+      { [UNITS]: [new OperationsError()] },
+      { bindDn: undefined, bindPassword: undefined },
+    );
+    expect(await failure(read())).toMatchObject({ problem: 'access-denied' });
+  });
+
+  it('stops as soon as there is more than one sync takes', async () => {
+    const next = vi.fn();
+    const people = holding({
+      [USERS]: [{ entries: [user(1), user(2), user(3), user(4)] }, next],
+    });
+    expect(await failure(people.read())).toMatchObject({
+      problem: 'too-many-users',
+    });
+    const units = holding({
+      [UNITS]: [
+        { entries: [1, 2, 3].map((i) => ({ dn: `OU=${i},DC=example` })) },
+        next,
+      ],
+    });
+    expect(await failure(units.read())).toMatchObject({
+      problem: 'too-many-units',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('stops when it is cancelled, and closes the connection', async () => {
+    const controller = new AbortController();
+    const reason = new Error('cancelled');
+    const { read, calls } = holding({
+      [USERS]: [
+        { entries: [user(1)] },
+        () => controller.abort(reason),
+        { entries: [user(2)] },
+      ],
+    });
+    expect(await failure(read({ signal: controller.signal }))).toBe(reason);
+    expect(calls.at(-1)).toBe('unbind');
+    expect(await failure(read({ signal: controller.signal }))).toBe(reason);
   });
 });

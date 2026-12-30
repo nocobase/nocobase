@@ -64,6 +64,11 @@ const koKR: AuthLdapResource = {
     legacyConfirm: '이 계정 사용',
     legacyRequired: '확인하거나 다른 이름을 선택하세요.',
   },
+  syncSource: {
+    externalIdHint:
+      '디렉터리의 각 사용자와 부서를 식별합니다. 데이터를 쓴 뒤에는 변경할 수 없습니다.',
+    bindDnHint: '동기화할 사용자와 조직 구성 단위를 읽는 계정입니다.',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 계정으로 로그인하는 기능이 꺼져 있습니다.',
     LDAP_UNAVAILABLE:

@@ -10,6 +10,10 @@ import authentication, {
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import authorization from '@nocobase/app-plugin-authorization/server';
+import concurrency from '@nocobase/app-plugin-concurrency/server';
+import department from '@nocobase/app-plugin-department/server';
+import hrSync from '@nocobase/app-plugin-user-sync-example/server';
+import userSync from '@nocobase/app-plugin-user-sync/server';
 import users from '@nocobase/app-plugin-users/server';
 import type { Application } from '@nocobase/app-server/application';
 import { CachingProvider } from '@nocobase/app-server/caching';
@@ -28,6 +32,12 @@ import {
 } from '@nocobase/app-server/database';
 import { I18nProvider, i18nHttpMiddleware } from '@nocobase/app-server/i18n';
 import { IdGeneratorProvider } from '@nocobase/app-server/id-generator';
+import { JobExecutorServiceProvider } from '@nocobase/app-server/jobs';
+import { LoggingProvider } from '@nocobase/app-server/logging';
+import {
+  MessageBrokerServiceProvider,
+  type AppMessageBrokerConfig,
+} from '@nocobase/app-server/message-broker';
 import {
   defineStandaloneServer,
   type StandaloneServer,
@@ -83,6 +93,10 @@ export interface LdapTestAppOptions {
   readonly withoutLdapServerPlugin?: boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
+  /** Tells the ids of applications on one database apart, also when one starts right after another. */
+  readonly workerId?: number;
+  /** Adds the user sync plugin with departments; `withHr` also the example source for an HR system. */
+  readonly userSync?: boolean | 'withHr';
   /** Leaves the authorization plugin, and the users plugin that needs it, out. */
   readonly withoutAuthorization?: boolean;
 }
@@ -104,7 +118,9 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
           providers: { memory: { driver: 'memory' } },
         },
       }),
-      snowflake: defineAppConfig({ defaults: { workerId: 0 } }),
+      snowflake: defineAppConfig({
+        defaults: { workerId: options.workerId ?? 0 },
+      }),
       auth: defineAuthConfig({
         defaults: (runtime) => ({
           secret: 'auth-ldap-test-secret-of-at-least-32-characters',
@@ -169,6 +185,29 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
         },
       }),
       users: defineAppConfig({ defaults: { permissionSets: true } }),
+      ...(options.userSync
+        ? {
+            config: defineAppConfig({
+              defaults: { store: { type: 'memory' } },
+            }),
+            logging: defineAppConfig({
+              defaults: {
+                level: 'error',
+                file: { enabled: false },
+                console: { enabled: false },
+              },
+            }),
+            messageBroker: defineAppConfig<AppMessageBrokerConfig>({
+              defaults: {
+                default: 'memory',
+                backends: { memory: { adapter: 'inMemory' } },
+              },
+            }),
+            notification: defineAppConfig({
+              defaults: { channels: { inbox: { type: 'in-app' } } },
+            }),
+          }
+        : {}),
       app: defineAppConfig({
         defaults: ({ routing }): AppIdentityConfig => {
           const publicBasePath = normalizeBasePath(
@@ -192,15 +231,17 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
         connections: {},
       })),
     }),
-    plugins: defineServerPlugins(
-      options.withoutAuthorization
+    plugins: defineServerPlugins([
+      ...(options.withoutAuthorization
         ? [authentication, authLdap]
         : options.withoutLdapServerPlugin
           ? [authentication, authorization, users]
           : options.ldapFirst
             ? [authLdap, authentication, authorization, users]
-            : [authentication, authorization, users, authLdap],
-    ),
+            : [authentication, authorization, users, authLdap]),
+      ...(options.userSync ? [concurrency, department, userSync] : []),
+      ...(options.userSync === 'withHr' ? [hrSync] : []),
+    ]),
     serviceProviders: [],
     routes: [],
     locales: {
@@ -208,13 +249,23 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
     },
   });
 
-function createApp(runtime: Awaited<ReturnType<typeof resolveAppRuntime>>) {
+function createApp(
+  runtime: Awaited<ReturnType<typeof resolveAppRuntime>>,
+  options: LdapTestAppOptions,
+) {
   const app = createAppFromRuntime(runtime);
   app.addServiceProvider(DatabaseProvider);
   app.addServiceProvider(I18nProvider);
   app.addServiceProvider(CachingProvider);
   app.addServiceProvider(IdGeneratorProvider);
   app.addServiceProvider(AuditProvider);
+  if (options.userSync) {
+    app.addServiceProvider(LoggingProvider);
+    app.addServiceProvider(MessageBrokerServiceProvider);
+    app.addServiceProvider(JobExecutorServiceProvider, {
+      nodeEnv: 'development',
+    });
+  }
   app.container.resolve(auditServiceToken).registerDriver({
     name: 'memory',
     createTransport: () => ({
@@ -239,7 +290,7 @@ export function createLdapTestServer(
     appRuntime,
     async createServer(scope: AppScope): Promise<Application> {
       const runtime = await resolveAppRuntime(appRuntime, scope);
-      const app = createApp(runtime);
+      const app = createApp(runtime, options);
       configure?.(app);
       return startApplicationInScope(scope, app);
     },

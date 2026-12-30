@@ -60,6 +60,10 @@ const zhCN: AuthLdapResource = {
     legacyConfirm: '沿用这些账号',
     legacyRequired: '请确认，或换一个名称。',
   },
+  syncSource: {
+    externalIdHint: '用于识别目录中的每个用户和部门，写入数据后不能修改。',
+    bindDnHint: '用于读取需要同步的用户和组织单位。',
+  },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',
     LDAP_UNAVAILABLE: '无法连接目录服务。请稍后重试或联系管理员。',
