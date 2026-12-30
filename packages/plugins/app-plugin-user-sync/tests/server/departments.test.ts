@@ -979,14 +979,14 @@ describe('a name another department has', () => {
     expect(await asked()).toMatchObject([
       { existing: { id: support }, preset: null },
     ]);
-    await sync(source);
-    expect(await units()).toMatchObject({ Support: support });
 
-    // Of the one that was renamed, under its new name.
+    // In the way of the one that was renamed, under its new name. The rename is still the latest choice.
     rename('Marketing 2');
     expect(await asked()).toMatchObject([{ existing: { id }, preset: null }]);
 
     rename('Support');
+    await sync(source);
+    expect(await units()).toMatchObject({ Support: support });
     await sync(source, renameAll);
     expect(await units()).toMatchObject({
       'Marketing 2': id,
