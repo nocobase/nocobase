@@ -5,6 +5,11 @@ function: Departments and members
 ```json
 [
   {
+    "key": "department-members.literal-search",
+    "title": "A manager finds members by name or username",
+    "expected": "The member list and directory match regardless of letter case and treat underscores and percent signs literally."
+  },
+  {
     "key": "department-members.browse",
     "title": "A department manager browses the members of a department",
     "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line; its Head or Disabled badge is beside it, or below it where the two do not fit."
@@ -17,7 +22,7 @@ function: Departments and members
   {
     "key": "department-members.several-departments",
     "title": "A department manager reads the row of a member with several departments",
-    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. The row menu is in sight at that width without scrolling the table sideways, in the Compact and the Spacious theme. A member without a department reads No department with a dash as the job title."
+    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. The row menu is in sight at that width without scrolling the table sideways, in the Compact and the Spacious theme. Every department besides the primary one carries an Additional badge, and a disabled job title reads (Disabled) after its name, both also when the list shows a single department. A member without a department reads No department with a dash as the job title."
   },
   {
     "key": "department-members.assignment-filter",
@@ -45,9 +50,14 @@ function: Departments and members
     "expected": "Add members opens with the selected department chosen, shown by its path, and a note that it was pre-selected and can be changed. People already in the department cannot be picked; after adding, each new member appears in the list with the chosen job title and head mark."
   },
   {
+    "key": "department-members.add-same-name",
+    "title": "A department manager adds two people with the same name",
+    "expected": "Whichever is chosen first, the username stands beside each name among the chosen people, in the People field and in the row where the job title and head are set, on a wide screen and on a phone. After adding, the person whose username was marked as head is the head."
+  },
+  {
     "key": "department-members.edit-member",
     "title": "A department manager changes a member's departments",
-    "expected": "The editor lists every department of the person with job title, primary and head marks, and saving updates the list. Removing every department warns that the person will become unassigned after saving; a person who was unassigned already sees only a neutral note that they are not in any department yet."
+    "expected": "The editor lists every department of the person by its path, with job title, primary and head marks, and saving updates the list. Two departments of the same name are told apart by their paths, which each control's accessible name also contains; a path starts at the first department the manager may see. Removing every department warns that the person will become unassigned after saving; a person who was unassigned already sees only a neutral note that they are not in any department yet."
   },
   {
     "key": "department-members.add-department",
@@ -67,7 +77,12 @@ function: Departments and members
   {
     "key": "department-members.phone-switch",
     "title": "A department manager switches departments on a phone",
-    "expected": "The bar names the current department without a headcount; choosing another department in the sheet closes it, renames the bar and lists that department's members as cards."
+    "expected": "The bar names the current department without a headcount; choosing another department in the sheet closes it, renames the bar and lists that department's members as cards. A card marks an additional department with Additional and a disabled job title with (Disabled) after its name, apart from the Disabled badge of a disabled account beside the person's name."
+  },
+  {
+    "key": "department-members.tablet-switch",
+    "title": "A department manager switches departments on a tablet or in a split window",
+    "expected": "At any window width from 768 to 1023 pixels, the department tree opens in a sheet from the bar that names the current department. Choosing a department closes the sheet, and the bar, the directory search, Add members and the first rows of that department's member table are in sight without scrolling. From 1024 pixels the tree and the members stand side by side."
   },
   {
     "key": "department-members.phone-search",

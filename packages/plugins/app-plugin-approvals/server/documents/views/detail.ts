@@ -262,6 +262,7 @@ export async function documentDetail(
   return {
     id: documentId,
     refKey: model ? visibleReference(model, document.refKey, record) : null,
+    documentNo: document.documentNo ?? null,
     ...(document.writeBackResults?.length
       ? {
           writeBackResults: document.writeBackResults.filter(({ path }) =>

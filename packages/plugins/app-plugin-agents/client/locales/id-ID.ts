@@ -1905,6 +1905,7 @@ const idID: LocaleResource<typeof enUS> = {
     restoreSize: 'Kembali ke panel samping',
     openPage: 'Buka layar penuh',
     openInPanel: 'Buka di panel samping',
+    openInPanelSending: 'Terbuka di panel samping setelah pesan terkirim',
     openPageSending: 'Terbuka layar penuh setelah pesan terkirim',
     focusPageComposer: 'Ke kotak pesan',
     pageReadOnly: 'Percakapan bersama ini hanya dapat dibaca',

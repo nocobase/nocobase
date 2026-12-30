@@ -6,6 +6,7 @@
  */
 import { flowSchema } from '../schemas/flow.js';
 import type { JsonSchema } from '../schemas/types.js';
+import { LEGACY_ENV_SCOPE } from '../user-scope.js';
 
 /** The kinds of environment value (env.md section 4). The first phase has only users. */
 export type EnvKind = 'users';
@@ -214,7 +215,12 @@ export function envRequired(
   if (declaration.required) return true;
   if (!declaration.requiredWhen) return false;
   return Object.entries(declaration.requiredWhen).every(([path, expected]) =>
-    valuesAt(config, path.split('.')).some((actual) => actual === expected),
+    valuesAt(config, path.split('.')).some(
+      (actual) =>
+        actual === expected ||
+        // The retired placeholder reads as `env`.
+        (expected === 'env' && actual === LEGACY_ENV_SCOPE),
+    ),
   );
 }
 

@@ -48,6 +48,18 @@ function: Mail drafts and sending
     "requires": ["mail"]
   },
   {
+    "key": "mail-compose.remove-signature",
+    "title": "A user sends an edited message without the default signature",
+    "expected": "The recipient sees all the text of a multiline body and the quoted content in both plain text and HTML, without the removed signature, even after reopening a draft.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.switch-signature",
+    "title": "A user changes the signature after writing a multiline message",
+    "expected": "The recipient sees only the final signature, exactly once in both plain text and HTML, even after repeated selections.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-compose.signature-template-images",
     "title": "A user sends a message whose signature and template contain images",
     "expected": "The test recipient's mail app, such as Gmail on the web, shows the signature and template images in the message body.",
@@ -93,6 +105,60 @@ function: Mail drafts and sending
     "key": "mail-compose.bulk-forward-unavailable",
     "title": "A user forwards a message separately to several recipients when an original attachment cannot be downloaded",
     "expected": "The sender sees a download error and no recipient receives the forward.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.refusal",
+    "title": "A sender corrects a rejected address",
+    "expected": "The composer shows the rejection and keeps the original content and attachments. Sending to the corrected address delivers one copy.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.recover-refused",
+    "title": "A sender reopens a refused draft",
+    "expected": "After a refresh, Drafts contains the editable message with its recipients, text, and attachments.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.partial",
+    "title": "A sender identifies rejected recipients after a partial send",
+    "expected": "After a refresh, personal Activity names the rejected addresses and indicates that the provider accepted the others.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.scheduled-failure",
+    "title": "A sender edits a refused scheduled message",
+    "expected": "The failed scheduled message opens as an ordinary editable draft.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.bulk-failure",
+    "title": "A sender recovers a batch refused by every recipient",
+    "expected": "Drafts keeps the complete recipient list for editing only when no delivery was accepted or uncertain.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.retry-once",
+    "title": "A sender retries a failed delivery while resending its draft",
+    "expected": "The recipient receives one copy and the draft disappears after acceptance.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.cancel-separate",
+    "title": "A sender cancels a scheduled separate send from Drafts",
+    "expected": "All pending deliveries are canceled and the sender sees whether the provider already accepted any recipients.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.retry-separate",
+    "title": "A sender retries multiple failed recipients in one batch",
+    "expected": "Each retry appears in Activity without waiting for the previous retry to finish.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.cancel-failed",
+    "title": "A sender cancels a failed submission",
+    "expected": "The original draft remains available for editing.",
     "requires": ["mail"]
   }
 ]

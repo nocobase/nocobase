@@ -101,7 +101,7 @@ import {
   createEventPollInterval,
   returnedChanges,
 } from '#lib/document-history';
-import { formatTime, formatWaited } from '#lib/format';
+import { documentReference, formatTime, formatWaited } from '#lib/format';
 import {
   combineContributions,
   type Operation,
@@ -1433,7 +1433,9 @@ function DocumentView({
           <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-muted-foreground'>
             <ApprovalMark name={document.name} icon={document.icon} size='sm' />
             <span className='truncate'>{document.name}</span>
-            <span className='font-mono text-xs'>#{document.id}</span>
+            <span className='font-mono text-xs'>
+              {documentReference(document)}
+            </span>
           </div>
           <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
             {copy ? (
@@ -2007,7 +2009,7 @@ function InfoList({
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const rows: [string, string][] = [
-    [t('center.info.number'), document.id],
+    [t('center.info.number'), document.documentNo ?? document.id],
     [t('center.info.approval'), document.name],
     ...(document.version
       ? ([

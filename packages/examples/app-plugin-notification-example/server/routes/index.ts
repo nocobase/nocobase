@@ -20,6 +20,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { Hono } from 'hono';
 import { taskInvalidationToken } from '../task-realtime.js';
 
@@ -202,11 +203,37 @@ export const apiRoutes: AppApiRouteContribution<NotificationExampleApplication> 
 
         const task = (await findTask(database, id))!;
         await announce([userId, assigneeId]);
-        await sendTaskNotification(notifications, task, assigneeId, 'assigned');
-        return context.json(
-          { data: (await toTaskViews(database, [task]))[0] },
-          201,
-        );
+        const [view] = await toTaskViews(database, [task]);
+        try {
+          await sendTaskNotification(
+            notifications,
+            task,
+            assigneeId,
+            'assigned',
+          );
+        } catch (error) {
+          // Provider messages and causes may contain credentials.
+          const reason =
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'NOTIFICATION_TRANSPORT_UNAVAILABLE'
+              ? 'transport_unavailable'
+              : 'delivery_failed';
+          if (container.has(loggingToken))
+            container
+              .resolve(loggingToken)
+              .getLogger('notification-example')
+              .warn(
+                { taskId: id, reason },
+                'Task created but assignment notification failed.',
+              );
+          // Creation has committed. Retrying the request would create a duplicate.
+          return context.json(
+            { data: { ...view, notificationFailed: true } },
+            201,
+          );
+        }
+        return context.json({ data: view }, 201);
       },
     );
 

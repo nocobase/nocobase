@@ -1,12 +1,17 @@
 /**
  * The flow tab of the community version page (ui.md 5.4–5.5): the designer's workspace with the diagram and the node
- * list, and the chosen node's settings beside them, all read-only. The node and the view are kept in the link
- * (`?node=`, `?view=list`) the way the designer keeps them.
+ * list, and the chosen node's settings beside them. Only people can be changed here: a step's in its panel, and one
+ * person at every step from the node list. The node and the view are kept in the link (`?node=`, `?view=list`) the way
+ * the designer keeps them.
  */
-import { Info, List, Workflow } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { Info, List, Repeat, Workflow } from 'lucide-react';
+import { useContext, useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { useToaster } from '@nocobase/app-client';
+import { Button } from '#components/ui/button';
+import { useApprovalSlots } from '#extensions/slots';
+import { errorMessage } from '#lib/errors';
 import { FlowDiagram } from '#components/flow-diagram/flow-diagram';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -17,6 +22,12 @@ import {
   FlowListView,
   FlowWorkspace,
   HookCount,
+  ModifiedBadge,
+  namedPeople,
+  PeopleEditingContext,
+  peopleSteps,
+  ReplacePeopleDialog,
+  stepPeople,
   placedNodes,
   useDesignerWorkspace,
 } from '../../designer/index.js';
@@ -94,6 +105,18 @@ export function VersionFlowTab({
   const eventCount = (key: string): ReactElement => (
     <HookCount node={key} items={hooks} />
   );
+  const modified = (key: string): ReactElement | null =>
+    flow && stepPeople(flow, env, key)?.override ? <ModifiedBadge /> : null;
+
+  const toaster = useToaster();
+  const editing = useContext(PeopleEditingContext);
+  const { nodeTypes } = useApprovalSlots();
+  const [replacing, setReplacing] = useState(false);
+  const steps = useMemo(
+    () => (flow ? peopleSteps(t, flow, env, text, nodeTypes) : []),
+    [t, flow, env, text, nodeTypes],
+  );
+  const replaceable = namedPeople(steps).length > 0;
 
   return (
     <FlowWorkspace
@@ -151,6 +174,25 @@ export function VersionFlowTab({
           roleTitle={roleTitle}
           fieldTitle={fieldTitle}
           {...(hooks.length ? { events: eventCount } : {})}
+          peopleMark={modified}
+          actions={
+            editing?.editable && replaceable ? (
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={editing.dirty}
+                title={
+                  editing.dirty
+                    ? t('admin.environmentPeople.finishEditing')
+                    : undefined
+                }
+                onClick={() => setReplacing(true)}
+              >
+                <Repeat aria-hidden />
+                {t('admin.environmentPeople.replace')}
+              </Button>
+            ) : null
+          }
         />
       ) : (
         <div className='relative flex flex-col'>
@@ -163,7 +205,14 @@ export function VersionFlowTab({
             roleTitle={roleTitle}
             fieldTitle={fieldTitle}
             endSelectable
-            decorations={{ badges: eventCount }}
+            decorations={{
+              badges: (key) => (
+                <>
+                  {modified(key)}
+                  {eventCount(key)}
+                </>
+              ),
+            }}
           />
           <p className='flex items-start gap-2 border-t bg-card px-3.5 py-2.5 text-xs text-muted-foreground'>
             <Info aria-hidden className='mt-px size-3.5 shrink-0' />
@@ -171,6 +220,29 @@ export function VersionFlowTab({
           </p>
         </div>
       )}
+      {editing ? (
+        <ReplacePeopleDialog
+          steps={steps}
+          open={replacing}
+          onOpenChange={setReplacing}
+          onReplace={async (patch, from, to) => {
+            try {
+              await editing.save(patch);
+              toaster.show({
+                type: 'success',
+                title: t('admin.environmentPeople.replaced', {
+                  from: from.nickname,
+                  to: to.nickname,
+                }),
+              });
+              return true;
+            } catch (error) {
+              toaster.show({ type: 'error', title: errorMessage(t, error) });
+              return false;
+            }
+          }}
+        />
+      ) : null}
     </FlowWorkspace>
   );
 }

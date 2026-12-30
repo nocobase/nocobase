@@ -1,6 +1,8 @@
 import type { Disk, DriveManager } from 'flydrive';
 import type { DriverContract, SignedURLOptions } from 'flydrive/types';
 
+import type { DriveDriverRegistry } from './drivers.js';
+
 export type DriveVisibility = 'public' | 'private';
 
 export interface DriveUploadOptions {
@@ -61,8 +63,17 @@ export interface OssDriveDiskConfig extends DriveUploadOptions {
       };
 }
 
-export type AppDriveDiskConfig =
-  FsDriveDiskConfig | S3DriveDiskConfig | OssDriveDiskConfig;
+/**
+ * The configuration of each kind of disk, by `driver`. A plugin that adds a driver may augment this interface, so code
+ * writing its disks in TypeScript is checked: `declare module '@nocobase/drive' { interface DriveDiskConfigs { … } }`.
+ */
+export interface DriveDiskConfigs {
+  fs: FsDriveDiskConfig;
+  s3: S3DriveDiskConfig;
+  oss: OssDriveDiskConfig;
+}
+
+export type AppDriveDiskConfig = DriveDiskConfigs[keyof DriveDiskConfigs];
 
 /** Creates a driver synchronously on first use, without a bound receiver. */
 export type DriveDriverFactory = ((this: void) => DriverContract) &
@@ -114,6 +125,8 @@ export interface FlydriveFakesConfig {
 }
 
 export interface CreateDriveManagerOptions {
+  /** The drivers disks may name; the built-in ones unless given. A driver is looked up when a disk is first used. */
+  drivers?: Pick<DriveDriverRegistry, 'get' | 'list'>;
   fakes?: FlydriveFakesConfig;
   /**
    * Create the manager although its default disk is not configured; using the default disk then fails until an update

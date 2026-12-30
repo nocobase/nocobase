@@ -40,6 +40,7 @@ import {
   type ApprovalRoleOption,
   type ImportedFields,
 } from '../../shared/management-views.js';
+import type { UserScopeCondition } from '../../shared/user-scope.js';
 import type { ApprovalProblem } from '../../shared/definition/problems.js';
 import { PathStepSchema, UserRefSchema } from './schemas.js';
 
@@ -208,32 +209,56 @@ export const PutFileBody: z.ZodType<{
     }),
 });
 
-const scopes = z.record(
-  z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
+const condition: z.ZodType<UserScopeCondition> = z
+  .strictObject({
+    type: z.string().min(1).max(64).meta({
+      description:
+        'A condition type flow.json takes at the same position, except `env`, such as `role` or `users`.',
+    }),
+    params: z.unknown().optional(),
+  })
+  .meta({ ref: 'ApprovalFlowsUserScopeCondition' });
+const replacement = (description: string) =>
   z
-    .array(
-      z.strictObject({
-        type: z.string().min(1).max(64),
-        params: z.unknown().optional(),
-      }),
-    )
-    .max(100),
-);
+    .array(condition)
+    .max(100)
+    .nullable()
+    .optional()
+    .meta({
+      description: `${description} \`null\` or \`[]\` goes back to the default.`,
+    });
 const envPatch = {
-  scopes: scopes.optional().meta({
-    description:
-      'Omit a step to keep its scope. Pass [] to remove the scope, including an unused one.',
-  }),
-  start: z.record(z.string().min(1).max(64), userIds).optional().meta({
-    description: 'The start’s environment fields, such as `users`.',
-  }),
+  start: z
+    .object({
+      initiators: replacement(
+        'Who can start the approval in this environment, in place of `start.initiators` and `start.allUsers` of flow.json.',
+      ),
+    })
+    .catchall(userIds)
+    .optional()
+    .meta({
+      description:
+        'The start’s people in this environment. Other fields, such as `users`, are lists of user ids.',
+    }),
   nodes: z
     .record(
       z.string().min(1).max(64),
-      z.record(z.string().min(1).max(64), userIds),
+      z
+        .object({
+          assignee: replacement(
+            'Who handles an approve or handle node in this environment, in place of `assignee` of flow.json.',
+          ),
+          to: replacement(
+            'Who a cc node copies in this environment, in place of `to` of flow.json.',
+          ),
+        })
+        .catchall(userIds),
     )
     .optional()
-    .meta({ description: 'Node key to its environment fields.' }),
+    .meta({
+      description:
+        'Node key to its people in this environment. Other fields, such as `users`, are lists of user ids.',
+    }),
 };
 
 export const EditVersionBody: z.ZodType<{
@@ -281,12 +306,16 @@ export const PatchEnvQuery: z.ZodType<{
     .describe('Omit file contents from the saved version.'),
 });
 
-export const PatchEnvBody: z.ZodType<{
-  scopes?: import('../../shared/user-scope.js').ApprovalScopes | undefined;
-  revision: number;
-  start?: Record<string, string[] | null> | undefined;
-  nodes?: Record<string, Record<string, string[] | null>> | undefined;
-}> = z.strictObject({ revision, ...envPatch });
+export const PatchEnvBody: z.ZodType<
+  import('../../shared/management-views.js').EnvPatch & { revision: number }
+> = z.strictObject({
+  revision,
+  ...envPatch,
+  keep: z.array(z.string().min(1).max(64)).max(200).optional().meta({
+    description:
+      '`start` and node keys from `defaultsUpdated` whose current people are right as they are: takes them off that list without changing them.',
+  }),
+});
 
 export const ExportQuery: z.ZodType<{ version: number }> = z.object({
   version: z.coerce
@@ -330,7 +359,6 @@ export const PatchSettingsBody: z.ZodType<{
 // --- Responses ------------------------------------------------------------------------------------------------------
 
 const people = z.array(UserRefSchema);
-const fields = z.record(z.string(), people);
 
 export const RoleOptionSchema: z.ZodType<ApprovalRoleOption> = z
   .object({
@@ -367,10 +395,22 @@ export const NoticeTemplatesSchema: z.ZodType<ApplicationNoticeTemplates> = z
 
 export const EnvViewSchema: z.ZodType<ApprovalEnvView> = z
   .object({
-    scopes: scopes.optional(),
-    scopePeople: people.optional(),
-    start: fields.optional(),
-    nodes: z.record(z.string(), fields),
+    scopePeople: people.optional().meta({
+      description: 'The people the conditions name by id.',
+    }),
+    start: z
+      .object({ initiators: z.array(condition).optional() })
+      .catchall(people)
+      .optional(),
+    nodes: z.record(
+      z.string(),
+      z
+        .object({
+          assignee: z.array(condition).optional(),
+          to: z.array(condition).optional(),
+        })
+        .catchall(people),
+    ),
   })
   .meta({ ref: 'ApprovalFlowsEnv' });
 
@@ -433,6 +473,10 @@ const versionFields = {
   message: z.string().nullable(),
   origin: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.string(),
+  sameDefinitionAs: z.number().int().optional().meta({
+    description:
+      'The version this copy was made from, while both have the same definition, so only their people can differ.',
+  }),
 };
 
 export const VersionSchema: z.ZodType<ApprovalVersionView> = z
@@ -467,6 +511,14 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
         'The events this version defines: the moment each one runs at, its name and description, whether it can block, and what it reads, writes and calls.',
     }),
     missing,
+    defaultsUpdated: z.array(z.string()).meta({
+      description:
+        '`start` and the keys of the nodes whose people this environment replaces and carried over, although flow.json has changed their defaults since. Changing the people of a node ends it, and so does naming the node in `keep` when changing the environment.',
+    }),
+    unavailablePeople: z.array(z.string()).meta({
+      description:
+        '`start` and the keys of the nodes whose people name something that does not exist here, such as a department. They keep the version from being used; empty for a version whose people can no longer change.',
+    }),
   })
   .meta({ ref: 'ApprovalFlowsVersionDetail' });
 
@@ -483,6 +535,9 @@ const overviewObject = z.object({
   missingPeopleVersion: z.number().optional(),
   uiBroken: z.unknown(),
   inFlight: z.number().int(),
+  timeZone: z.string().optional().meta({
+    description: 'The time zone of the dates in document numbers.',
+  }),
 });
 
 export const OverviewSchema: z.ZodType<ApprovalFlowOverview> =

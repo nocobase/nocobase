@@ -200,7 +200,7 @@ describe('workspace', () => {
 
   it('keeps the names of each source apart', async () => {
     const { wrap } = archive();
-    const Name = () => useDepartmentNames(['d-exec'])['d-exec'];
+    const Name = () => useDepartmentNames(['d-exec'])['d-exec']?.name;
     await renderDepartmentPage(MEMBERS, {
       wrap: (pages) => (
         <>

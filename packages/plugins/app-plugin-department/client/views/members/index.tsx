@@ -29,7 +29,6 @@ import { LoadingRows, NoAccess } from '../../components/department-frame.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
-import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Sheet,
@@ -40,7 +39,7 @@ import {
 import { Switch } from '../../components/ui/switch.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useDirectorySearch } from '../../hooks/use-directory-search.js';
-import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useIsMobile, useIsNarrow } from '../../hooks/use-mobile.js';
 import {
   useLocatedPerson,
   useRowHighlight,
@@ -62,7 +61,7 @@ import { indexDepartments } from '../../lib/tree.js';
 import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { MemberActionButtons } from './member-action-buttons.js';
-import { MemberName } from './member-cells.js';
+import { ConcurrentBadge, JobTitleName, MemberName } from './member-cells.js';
 import { useMemberColumns } from './use-member-columns.js';
 import type { MembersOutletContext } from './context.js';
 import {
@@ -141,7 +140,9 @@ export function MembersView(): ReactElement {
   const location = useLocation();
   // The page's own route path: drawers return here, also under a business menu path such as /hr/departments.
   const listPath = useResolvedPath('.').pathname;
+  // A phone also shows people as cards and full-width buttons; a tablet keeps the table under the same department bar.
   const mobile = useIsMobile();
+  const narrow = useIsNarrow();
   const { createButton, addMembersButton, revision, highlight } =
     useDepartmentWorkspace();
   const list = useListParams();
@@ -309,8 +310,8 @@ export function MembersView(): ReactElement {
     void navigate({ pathname, search: location.search });
   const addMembers = () => open('add');
 
-  // The scope is named once for the desktop toolbar and the phone's department bar; the pager states the count. Under a
-  // person it is what clearing the search returns to: the phone's bar keeps naming it and the toolbar leaves it out.
+  // The scope is named once for the desktop toolbar and the narrow window's department bar; the pager states the count. Under a
+  // person it is what clearing the search returns to: the bar keeps naming it and the toolbar leaves it out.
   const scopeName = department
     ? (selectedDepartment?.name ?? '')
     : list.assignment === 'all'
@@ -471,12 +472,14 @@ export function MembersView(): ReactElement {
                   <span>{item.departmentPath}</span>
                   {item.jobTitleName ? (
                     <span className='text-muted-foreground'>
-                      · {item.jobTitleName}
+                      ·{' '}
+                      <JobTitleName
+                        name={item.jobTitleName}
+                        enabled={item.jobTitleEnabled}
+                      />
                     </span>
                   ) : null}
-                  {!item.isPrimary ? (
-                    <StatusBadge>{t('members.concurrentTag')}</StatusBadge>
-                  ) : null}
+                  {item.isPrimary ? null : <ConcurrentBadge />}
                 </p>
               ))
             )}
@@ -561,7 +564,7 @@ export function MembersView(): ReactElement {
         }
       />
     );
-  } else if (mobile) {
+  } else if (narrow) {
     layout = (
       <div className='space-y-3'>
         <div className='flex gap-2'>
@@ -607,7 +610,16 @@ export function MembersView(): ReactElement {
           aria-label={t('members.listLabel')}
           className='space-y-3'
         >
-          <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
+          {mobile ? (
+            <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
+          ) : (
+            <div className='flex flex-wrap items-center justify-between gap-3 empty:hidden'>
+              {filter}
+              <div className='ml-auto flex flex-wrap items-center gap-2 empty:hidden'>
+                {toolbarActions}
+              </div>
+            </div>
+          )}
           {body}
         </section>
         <Sheet open={sheet} onOpenChange={setSheet}>
@@ -652,10 +664,10 @@ export function MembersView(): ReactElement {
     layout = (
       // The tree takes less of a page that shares the window with a panel of the host's.
       <div className='@container'>
-        <div className='grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] @min-[56rem]:grid-cols-[22.5rem_minmax(0,1fr)]'>
+        <div className='grid items-start gap-4 grid-cols-[17rem_minmax(0,1fr)] @min-[56rem]:grid-cols-[22.5rem_minmax(0,1fr)]'>
           <section
             aria-label={t('tree.title')}
-            className='flex max-h-[calc(100dvh-12rem)] min-h-96 flex-col overflow-hidden rounded-xl border bg-card lg:sticky lg:top-4'
+            className='sticky top-4 flex max-h-[calc(100dvh-12rem)] min-h-96 flex-col overflow-hidden rounded-xl border bg-card'
           >
             <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
               <h2 className='font-semibold'>{t('tree.title')}</h2>
@@ -701,7 +713,7 @@ export function MembersView(): ReactElement {
     );
   }
 
-  // The drawers stay at one place in the tree whichever layout shows, so switching between the phone and the desktop
+  // The drawers stay at one place in the tree whichever layout shows, so switching between the narrow and the wide
   // layout keeps an open drawer's state (an import's chosen file and check result) and its focus.
   return (
     <>

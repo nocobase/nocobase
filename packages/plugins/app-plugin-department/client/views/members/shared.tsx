@@ -83,3 +83,22 @@ export function OverlayFooter({
     </>
   );
 }
+
+/**
+ * The text of a mark's label. Every row reads the same, so assistive technology hears whose or which one it is; the name is
+ * part of the label because the control takes its accessible name from the label around it, over an `aria-label`.
+ */
+export function MarkLabel({
+  text,
+  name,
+}: {
+  readonly text: string;
+  readonly name: string;
+}): ReactElement {
+  return (
+    <>
+      <span aria-hidden>{text}</span>
+      <span className='sr-only'>{name}</span>
+    </>
+  );
+}

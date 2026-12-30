@@ -313,6 +313,11 @@
           "target": "client/extensions/nocobase-agent-chat/use-media-query.ts"
         },
         {
+          "path": "agent-chat/use-open-in-panel.ts",
+          "type": "registry:hook",
+          "target": "client/extensions/nocobase-agent-chat/use-open-in-panel.ts"
+        },
+        {
           "path": "agent-chat/locales/en-US.ts",
           "type": "registry:lib",
           "target": "client/extensions/nocobase-agent-chat/locales/en-US.ts"

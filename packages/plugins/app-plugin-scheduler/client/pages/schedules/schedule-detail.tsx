@@ -52,6 +52,7 @@ export function ScheduleDetail({
   readonly canManage: boolean;
   /** Changes after an action, so the task and its runs load again. */
   readonly revision: number;
+  /** Leaves a task that could not be loaded; the header's breadcrumb is the way back from the others. */
   readonly onBack: () => void;
   readonly onOpenRun: (occurrence: OccurrenceView) => void;
   readonly onChanged: () => void;
@@ -61,24 +62,26 @@ export function ScheduleDetail({
   const detail = useLoad(() => api.getSchedule(id), `${id}#${revision}`);
   return (
     <div className='space-y-4'>
-      <Link
-        to='?'
-        onClick={(event) => {
-          event.preventDefault();
-          onBack();
-        }}
-        className='inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground'
-      >
-        <ArrowLeftIcon className='size-4' />
-        {t('detail.back')}
-      </Link>
       {detail.error && !detail.data ? (
-        <LoadError
-          title={t('detail.notFound')}
-          error={detail.error}
-          onRetry={detail.reload}
-          retrying={detail.loading}
-        />
+        <>
+          <Link
+            to='?'
+            onClick={(event) => {
+              event.preventDefault();
+              onBack();
+            }}
+            className='inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground'
+          >
+            <ArrowLeftIcon className='size-4' />
+            {t('detail.back')}
+          </Link>
+          <LoadError
+            title={t('detail.notFound')}
+            error={detail.error}
+            onRetry={detail.reload}
+            retrying={detail.loading}
+          />
+        </>
       ) : detail.data ? (
         <DetailBody
           schedule={detail.data}

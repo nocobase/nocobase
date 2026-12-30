@@ -1867,8 +1867,19 @@ test('every approval center route is declared in the API document', async ({
     }),
   );
   expect(
-    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy'],
-  ).toBeUndefined();
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy']
+      ?.post,
+  ).toMatchObject({
+    operationId: 'approvalFlowsCopyVersion',
+    'x-cli': {
+      command: 'approvals versions copy',
+      action: 'approvalFlows.flows/view',
+      requiresAny: [
+        'approvalFlows.flows/configure',
+        'approvalFlows.flows/manage',
+      ],
+    },
+  });
   expect(document.paths?.['/api/approvalFlows/{key}']?.delete).toBeDefined();
   expect(
     document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}']?.delete,
@@ -1914,7 +1925,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(18);
+  expect(commands).toHaveLength(19);
   expect(
     commands
       .filter(({ confirm }) => confirm)
@@ -1947,6 +1958,7 @@ test('every approval center route is declared in the API document', async ({
       "approvals:roles:list": "approvalFlows.flows/view",
       "approvals:settings:update": "approvalFlows.flows/publish",
       "approvals:tasks:list": undefined,
+      "approvals:versions:copy": "approvalFlows.flows/view",
       "approvals:versions:delete": "approvalFlows.flows/delete",
       "approvals:versions:enable": "approvalFlows.flows/publish",
       "approvals:versions:env:set": "approvalFlows.flows/configure",

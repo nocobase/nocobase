@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.es-ES.js';
+import environmentPeople from './environment-people.es-ES.js';
 import flowView from './flow-view.es-ES.js';
 import hookEvents from './hook-events.es-ES.js';
 import versionPage from './version-page.es-ES.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.es-ES.js';
 const adminEsES: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {
@@ -332,6 +334,20 @@ const adminEsES: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Aún no hay campos de resumen',
     notifyTitle: 'Nueva aprobación: {{name}}',
+    numbering: {
+      title: 'Número de la solicitud',
+      hint: 'Cada aprobación numera sus solicitudes al enviarse por primera vez. Deje el formato vacío para mostrar el ID de la solicitud.',
+      off: 'Sin definir. Las solicitudes muestran su ID.',
+      sequence: 'Número secuencial',
+      date: { YYYY: 'Año', YYYYMM: 'Año y mes', YYYYMMDD: 'Fecha' },
+      reset: {
+        year: 'El número secuencial vuelve a 1 cada año.',
+        month: 'El número secuencial vuelve a 1 cada mes.',
+        day: 'El número secuencial vuelve a 1 cada día.',
+        never: 'El número secuencial nunca se reinicia.',
+      },
+      timeZone: 'Las fechas usan la zona horaria {{timeZone}}.',
+    },
     originalTitle: 'Título original',
     pending: 'Pendiente',
     preview: 'Vista previa de la lista de tareas',
@@ -477,6 +493,16 @@ const adminEsES: LocaleResource<typeof admin> = {
     switch: 'Cambiar de versión',
     conflictBadge: 'Revisar conflictos migrados',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Añada un número secuencial, como {{sequence}}.',
+        sequenceMultiple:
+          'Carácter {{position}}: «{{token}}» es un segundo número secuencial. Deje solo uno.',
+        dateMultiple:
+          'Carácter {{position}}: «{{token}}» es una segunda fecha. Deje una como máximo.',
+        placeholder:
+          'Carácter {{position}}: «{{token}}» no es compatible. Use un número secuencial como {{sequence}}, o uno de {{dates}}.',
+        tooLong: 'El formato puede tener {{max}} caracteres como máximo.',
+      },
       summaryTooMany:
         'El resumen incluye {{count}} campos; una tarjeta de aprobación solo muestra los primeros {{max}}.',
     },
@@ -582,6 +608,7 @@ const adminEsES: LocaleResource<typeof admin> = {
       document: {
         url: 'Enlace de la aprobación',
         id: 'ID de la aprobación',
+        documentNo: 'Número de la solicitud',
         title: 'Título de la aprobación',
         refKey: 'Clave de referencia',
         status: 'Estado de la aprobación',

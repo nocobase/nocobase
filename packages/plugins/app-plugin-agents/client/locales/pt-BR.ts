@@ -1971,6 +1971,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     restoreSize: 'Voltar ao painel lateral',
     openPage: 'Abrir em tela cheia',
     openInPanel: 'Abrir no painel lateral',
+    openInPanelSending: 'Abre no painel lateral quando a mensagem for enviada',
     openPageSending: 'Abre em tela cheia quando a mensagem for enviada',
     focusPageComposer: 'Ir para a caixa de mensagem',
     pageReadOnly: 'Esta conversa compartilhada é somente leitura',

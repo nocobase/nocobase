@@ -40,6 +40,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       '202612230002_approval_run_revision_cause',
       '202612240001_approval_document_plugin_source',
       '202612290001_approval_flow_permissions',
+      '202612300001_approval_document_numbering',
     ]);
   });
 
@@ -274,7 +275,8 @@ describeMigration('202612170001_approvals_create_collections', {
     for (const { name } of (await connection.collections.list()).items) {
       if (!name.startsWith('_')) expect(name).toMatch(/^approvalFlow/);
     }
-    for (const table of Object.values(COLLECTIONS)) {
+    const { numberCounters: _later, ...created } = COLLECTIONS;
+    for (const table of Object.values(created)) {
       await expectCollection(table).toExist();
     }
     const versions = expectCollection(COLLECTIONS.versions);
@@ -369,6 +371,59 @@ describeMigration('202612240001_approval_document_plugin_source', {
     await documents.toHaveField('ext');
     expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
       3,
+    );
+  },
+});
+
+const documentRow = (title: string) => ({
+  approvalKey: 'purchase',
+  applicantId: 'lin',
+  status: 'draft',
+  lifecycle: 'approval',
+  title,
+  data: '{}',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
+
+describeMigration('202612300001_approval_document_numbering', {
+  sources: migrations,
+  before: async ({ connection }) => {
+    // Rows of one approval without a number, which the unique index has to accept on every dialect.
+    for (const title of ['first', 'second'])
+      await connection.query
+        .insertInto(COLLECTIONS.documents)
+        .values(documentRow(title))
+        .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection(COLLECTIONS.runs).toHaveField('documentNo');
+    const insert = (title: string, documentNoKey: string | null) =>
+      connection.query
+        .insertInto(COLLECTIONS.documents)
+        .values({ ...documentRow(title), documentNoKey })
+        .execute();
+    await insert('third', null);
+    await insert('numbered', 'purchase:CG-0001');
+    await insert('other approval', 'leave:CG-0001');
+    await expect(insert('duplicate', 'purchase:CG-0001')).rejects.toThrow();
+    const count = (values: object) =>
+      connection.query
+        .insertInto(COLLECTIONS.numberCounters)
+        .values({ approvalKey: 'purchase', period: 'all', value: 1, ...values })
+        .execute();
+    await count({});
+    await count({ period: '202612' });
+    await expect(count({})).rejects.toThrow();
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection(COLLECTIONS.numberCounters).not.toExist();
+    await expectCollection(COLLECTIONS.runs).not.toHaveField('documentNo');
+    const documents = expectCollection(COLLECTIONS.documents);
+    await documents.not.toHaveField('documentNo');
+    await documents.not.toHaveField('documentNoKey');
+    expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
+      5,
     );
   },
 });

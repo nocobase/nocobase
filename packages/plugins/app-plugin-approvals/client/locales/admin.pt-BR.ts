@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.pt-BR.js';
+import environmentPeople from './environment-people.pt-BR.js';
 import flowView from './flow-view.pt-BR.js';
 import hookEvents from './hook-events.pt-BR.js';
 import versionPage from './version-page.pt-BR.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.pt-BR.js';
 const adminPtBR: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {
@@ -329,6 +331,20 @@ const adminPtBR: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Ainda não há campos de resumo',
     notifyTitle: 'Nova aprovação: {{name}}',
+    numbering: {
+      title: 'Número da solicitação',
+      hint: 'Cada aprovação numera suas solicitações no primeiro envio. Deixe o formato em branco para mostrar o ID da solicitação.',
+      off: 'Não definido. As solicitações mostram o ID.',
+      sequence: 'Número sequencial',
+      date: { YYYY: 'Ano', YYYYMM: 'Ano e mês', YYYYMMDD: 'Data' },
+      reset: {
+        year: 'O número sequencial volta a 1 a cada ano.',
+        month: 'O número sequencial volta a 1 a cada mês.',
+        day: 'O número sequencial volta a 1 a cada dia.',
+        never: 'O número sequencial nunca reinicia.',
+      },
+      timeZone: 'As datas usam o fuso horário {{timeZone}}.',
+    },
     originalTitle: 'Título original',
     pending: 'Aguardando',
     preview: 'Pré-visualização da lista de tarefas',
@@ -474,6 +490,16 @@ const adminPtBR: LocaleResource<typeof admin> = {
     switch: 'Trocar de versão',
     conflictBadge: 'Revisar conflitos migrados',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Adicione um número sequencial, como {{sequence}}.',
+        sequenceMultiple:
+          'Caractere {{position}}: “{{token}}” é um segundo número sequencial. Mantenha apenas um.',
+        dateMultiple:
+          'Caractere {{position}}: “{{token}}” é uma segunda data. Mantenha no máximo uma.',
+        placeholder:
+          'Caractere {{position}}: “{{token}}” não é compatível. Use um número sequencial como {{sequence}} ou uma das opções {{dates}}.',
+        tooLong: 'O formato pode ter no máximo {{max}} caracteres.',
+      },
       summaryTooMany:
         'O resumo lista {{count}} campos; um cartão de aprovação mostra só os primeiros {{max}}.',
     },
@@ -578,6 +604,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
       document: {
         url: 'Link da aprovação',
         id: 'ID da aprovação',
+        documentNo: 'Número da solicitação',
         title: 'Título da aprovação',
         refKey: 'Chave de referência',
         status: 'Status da aprovação',

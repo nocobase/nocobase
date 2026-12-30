@@ -253,6 +253,7 @@ function subline(
 ): string {
   return [
     approval ? document.name : null,
+    document.documentNo,
     document.refKey ? document.refKey : null,
     document.startedAt
       ? applicant && document.initiator

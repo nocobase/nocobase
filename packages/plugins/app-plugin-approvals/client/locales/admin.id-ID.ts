@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.id-ID.js';
+import environmentPeople from './environment-people.id-ID.js';
 import flowView from './flow-view.id-ID.js';
 import hookEvents from './hook-events.id-ID.js';
 import versionPage from './version-page.id-ID.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.id-ID.js';
 const adminIdID: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {
@@ -317,6 +319,20 @@ const adminIdID: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Belum ada bidang ringkasan',
     notifyTitle: 'Persetujuan baru: {{name}}',
+    numbering: {
+      title: 'Nomor pengajuan',
+      hint: 'Setiap persetujuan memberi nomor pada pengajuannya saat pertama kali dikirim. Kosongkan format untuk menampilkan ID pengajuan.',
+      off: 'Belum diatur. Pengajuan menampilkan ID-nya.',
+      sequence: 'Nomor urut',
+      date: { YYYY: 'Tahun', YYYYMM: 'Tahun dan bulan', YYYYMMDD: 'Tanggal' },
+      reset: {
+        year: 'Nomor urut dimulai lagi dari 1 setiap tahun.',
+        month: 'Nomor urut dimulai lagi dari 1 setiap bulan.',
+        day: 'Nomor urut dimulai lagi dari 1 setiap hari.',
+        never: 'Nomor urut tidak pernah dimulai ulang.',
+      },
+      timeZone: 'Tanggal menggunakan zona waktu {{timeZone}}.',
+    },
     originalTitle: 'Judul asli',
     pending: 'Menunggu',
     preview: 'Pratinjau daftar tugas',
@@ -453,6 +469,16 @@ const adminIdID: LocaleResource<typeof admin> = {
     switch: 'Ganti versi',
     conflictBadge: 'Tinjau konflik migrasi',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Tambahkan nomor urut, misalnya {{sequence}}.',
+        sequenceMultiple:
+          'Karakter {{position}}: “{{token}}” adalah nomor urut kedua. Sisakan satu saja.',
+        dateMultiple:
+          'Karakter {{position}}: “{{token}}” adalah tanggal kedua. Sisakan paling banyak satu.',
+        placeholder:
+          'Karakter {{position}}: “{{token}}” tidak didukung. Gunakan nomor urut seperti {{sequence}}, atau salah satu dari {{dates}}.',
+        tooLong: 'Format dapat berisi paling banyak {{max}} karakter.',
+      },
       summaryTooMany:
         'Ringkasan berisi {{count}} bidang; kartu persetujuan hanya menampilkan {{max}} bidang pertama.',
     },
@@ -556,6 +582,7 @@ const adminIdID: LocaleResource<typeof admin> = {
       document: {
         url: 'Tautan persetujuan',
         id: 'ID persetujuan',
+        documentNo: 'Nomor pengajuan',
         title: 'Judul persetujuan',
         refKey: 'Kunci referensi',
         status: 'Status persetujuan',

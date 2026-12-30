@@ -255,6 +255,7 @@ export function renderRecipientMessages(
         ),
         refKey: visibleReference(model, notice.document.refKey, values),
         id: String(notice.document.id),
+        documentNo: notice.document.documentNo ?? null,
         status: notice.status,
       },
       approval: { key: model.key, name: model.approval.name },

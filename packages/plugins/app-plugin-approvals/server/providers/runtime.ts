@@ -5,6 +5,7 @@ import {
   userScopeServiceToken,
   userRoleScopeRegistryToken,
 } from '@nocobase/app-plugin-users/server/tokens';
+import { hasErrors } from '../../shared/definition/problems.js';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { VERSION_TOPIC, type VersionChange } from '../../shared/names.js';
 import { driveManagerToken } from '@nocobase/app-server/drive';
@@ -175,10 +176,6 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         compiler: new FlowCompiler(),
         lock: this.lock(),
         checkContext: () => loadCheckContext(this.app),
-        resolveScope: (conditions, connection) =>
-          container
-            .resolve(userScopeServiceToken)
-            .resolve(conditions, { connection }),
         envFile: config.env.file,
         extensions,
         ...(extensions?.uiCode?.problems
@@ -202,6 +199,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         actions: container.resolve(approvalActionsToken),
         database,
         ...(defaultLocale ? { defaultLocale } : {}),
+        timeZone: container.resolve(approvalsConfigToken).timeZone,
         ...(logger ? { logger } : {}),
         hookRuntime: new ApprovalHookRuntime({
           reserved: extensions?.reservedHookCollections,
@@ -314,6 +312,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
             ? { connections: Object.keys(database.connections) }
             : {}),
           ...(defaultLocale ? { defaultLocale } : {}),
+          timeZone: config.timeZone,
         },
       });
     });
@@ -507,6 +506,11 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         logger?.error(
           { key, status, problems },
           'An approval in the approvals directory has errors and was not imported.',
+        );
+      else if (status === 'created' && hasErrors(problems))
+        logger?.warn(
+          { key, status, ...details, missing, problems },
+          'An approval was imported. Fix its problems before using this version.',
         );
       else
         logger?.info(

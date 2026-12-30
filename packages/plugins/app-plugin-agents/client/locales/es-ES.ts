@@ -1977,6 +1977,8 @@ const esES: LocaleResource<typeof enUS> = {
     restoreSize: 'Volver al panel lateral',
     openPage: 'Abrir en pantalla completa',
     openInPanel: 'Abrir en el panel lateral',
+    openInPanelSending:
+      'Se abre en el panel lateral cuando se envíe el mensaje',
     openPageSending: 'Se abre a pantalla completa cuando se envíe el mensaje',
     focusPageComposer: 'Ir al cuadro de mensaje',
     pageReadOnly: 'Esta conversación compartida es de solo lectura',

@@ -8,15 +8,31 @@ import {
   type ConfigChange,
   type ConfigStoreSnapshot,
   type ConfigStoreValue,
+  type ConfigValue,
 } from '@nocobase/config';
-import { createDriveManager, type AppDriveConfig } from '@nocobase/drive';
+import {
+  createDriveDriverRegistry,
+  createDriveManager,
+  DriveDiskConfigError,
+  type AppDriveConfig,
+  type AppDriveDiskConfig,
+  type DriveDiskSettings,
+  type DriveDriverDefinition,
+} from '@nocobase/drive';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { AppConfig, createAppPaths } from '../src/config/index.js';
+import {
+  AppConfig,
+  createAppPaths,
+  namedEntryConfig,
+  type NormalizedConfigVariant,
+} from '../src/config/index.js';
 import {
   defineDriveConfig,
+  defineDriveDriverVariant,
+  driveDriversToken,
   DriveProvider,
   driveManagerToken,
   registerDriveConfig,
@@ -212,6 +228,168 @@ it('applies disks added, changed, removed and made default without a restart', a
   }
 });
 
+it('changes only the size limit of a protected disk, whichever driver it has', async () => {
+  const { app, config, provider } = await runtimeManaged(
+    {
+      disks: {
+        local: { driver: 'fs', visibility: 'private', location: root },
+        shelf: {
+          driver: 'shelf',
+          visibility: 'private',
+          shelf: 'top',
+        } as unknown as AppDriveDiskConfig,
+      },
+    },
+    [
+      defineDriveDriverVariant({
+        driver: 'shelf',
+        fields: [{ path: 'shelf', type: 'string', label: 'Shelf' }],
+        parse: (entry) => entry as unknown as DriveDiskSettings,
+      }),
+    ],
+    ['shelf'],
+  );
+  const set = (field: string, value: ConfigValue) =>
+    config.update([{ op: 'set', path: `drive.disks.${field}`, value }], {
+      expectedRevision: config.status().revision,
+    });
+  try {
+    for (const [field, value] of [
+      ['local', { driver: 'fs', visibility: 'private', location: root }],
+      ['local.driver', 's3'],
+      ['local.location', 'storage/uploads/other'],
+      ['local.visibility', 'public'],
+      ['local.url', 'https://files.example.com'],
+      ['shelf.shelf', 'bottom'],
+    ] as const)
+      await expect(set(field, value)).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+      });
+    // `config set` chooses between config.yml and the store by this answer.
+    expect(
+      [
+        'local',
+        'local.location',
+        'local.visibility',
+        'shelf.shelf',
+        'local.maxFileSizeMb',
+        'shelf.maxFileSizeMb',
+        'archive',
+        'archive.visibility',
+      ].filter((disk) => config.canWriteToStore(`drive.disks.${disk}`)),
+    ).toEqual([
+      'local.maxFileSizeMb',
+      'shelf.maxFileSizeMb',
+      'archive',
+      'archive.visibility',
+    ]);
+    const manager = app.container.resolve(driveManagerToken);
+    await manager.use('local').put('kept.txt', 'kept');
+    for (const name of ['local', 'shelf']) {
+      expect(await set(`${name}.maxFileSizeMb`, 7)).toMatchObject({
+        takesEffect: 'now',
+      });
+      expect(manager.getUploadLimit(name)).toEqual({ maxFileSizeMb: 7 });
+      const entry = namedEntryConfig(config, 'drive.disks').inspectOne(name)!;
+      expect(entry).toMatchObject({ editable: true, deletable: false });
+      expect(entry.readonlyFields).toContain('visibility');
+      expect(entry.readonlyFields).not.toContain('maxFileSizeMb');
+    }
+    expect(await manager.use('local').get('kept.txt')).toBe('kept');
+  } finally {
+    await provider.shutdown();
+  }
+});
+
+it('keeps the deployment directory of a disk whose other settings are changed at runtime', async () => {
+  const location = path.join(root, 'elsewhere');
+  const { app, config, provider } = await runtimeManaged({
+    disks: {
+      local: { driver: 'fs', visibility: 'private', location: root },
+      archive: { driver: 'fs', visibility: 'private', location },
+    },
+  });
+  try {
+    const manager = app.container.resolve(driveManagerToken);
+    await config.update(
+      [{ op: 'set', path: 'drive.disks.archive.maxFileSizeMb', value: 7 }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(manager.getUploadLimit('archive')).toEqual({ maxFileSizeMb: 7 });
+    await manager.use('archive').put('kept.txt', 'kept');
+    expect(existsSync(path.join(location, 'kept.txt'))).toBe(true);
+  } finally {
+    await provider.shutdown();
+  }
+});
+
+it('checks, seals and applies the disks of a driver a plugin adds', async () => {
+  const shelf: DriveDriverDefinition = {
+    driver: 'shelf',
+    fields: [
+      { path: 'shelf', type: 'string', label: 'Shelf', required: true },
+      { path: 'access.pin', type: 'string', label: 'PIN', secret: true },
+      {
+        path: 'access.kind',
+        type: 'string',
+        label: 'Access',
+        formOnly: { otherwise: 'open' },
+      },
+    ],
+    parse(entry) {
+      if (String(entry.shelf).includes('/'))
+        throw new DriveDiskConfigError('shelf', 'Name a shelf, not a path.');
+      return entry as unknown as DriveDiskSettings;
+    },
+    createDriver: (disk) =>
+      createDriveDriverRegistry()
+        .get('fs')!
+        .createDriver({
+          ...disk,
+          driver: 'fs',
+          location: path.join(root, 'shelves', Reflect.get(disk, 'shelf')),
+        } as DriveDiskSettings),
+  };
+  const { app, config, provider } = await runtimeManaged({}, [
+    defineDriveDriverVariant(shelf),
+  ]);
+  const add = (value: object) =>
+    config.update(
+      [{ op: 'set', path: 'drive.disks.attic', value: value as ConfigValue }],
+      { expectedRevision: config.status().revision },
+    );
+  const attic = {
+    driver: 'shelf',
+    visibility: 'private',
+    shelf: 'attic',
+    access: { pin: 'fixture-pin' },
+  };
+  try {
+    const remove = app.container.resolve(driveDriversToken).register(shelf);
+    for (const [invalid, message] of [
+      [{ ...attic, shelf: '../attic' }, 'Name a shelf, not a path.'],
+      [{ ...attic, shelf: '' }, 'is required.'],
+      [{ ...attic, visibility: 'open' }, 'must be an allowed value.'],
+      [{ ...attic, driver: 'cupboard' }, 'a supported discriminator'],
+      // A choice of the form alone is no part of the configuration.
+      [{ ...attic, access: { kind: 'open' } }, 'entry or field'],
+    ] as const)
+      await expect(add(structuredClone(invalid))).rejects.toThrow(message);
+
+    expect(await add(attic)).toMatchObject({ takesEffect: 'now' });
+    expect(config.isSensitive('drive.disks.attic.access.pin')).toBe(true);
+    const manager = app.container.resolve(driveManagerToken);
+    await manager.use('attic').put('a.txt', 'a');
+    expect(existsSync(path.join(root, 'shelves/attic/a.txt'))).toBe(true);
+    remove();
+    expect(app.container.resolve(driveDriversToken).get('shelf')).toBe(
+      undefined,
+    );
+  } finally {
+    await provider.shutdown();
+  }
+});
+
 it('recovers from an unusable default disk once a usable one is chosen', async () => {
   const { app, config, provider } = await runtimeManaged({ default: 's3' });
   try {
@@ -250,7 +428,11 @@ const photos = {
 };
 
 /** A booted Drive over a shared store another instance can write behind this one's back. */
-async function runtimeManaged(overrides: Partial<AppDriveConfig> = {}) {
+async function runtimeManaged(
+  overrides: Partial<AppDriveConfig> = {},
+  variants: readonly NormalizedConfigVariant[] = [],
+  protectedDisks: readonly string[] = [],
+) {
   const drive: AppDriveConfig = {
     default: 'local',
     disks: {
@@ -266,8 +448,13 @@ async function runtimeManaged(overrides: Partial<AppDriveConfig> = {}) {
   };
   const app = await application(drive);
   const config = app.config as AppConfig;
-  registerDriveConfig(config, app.paths.storageDir);
-  config.defineSections(new Map([['drive', defineDriveConfig(drive).rules!]]));
+  registerDriveConfig(config, app.paths.storageDir, variants);
+  config.defineSections(
+    new Map([
+      ['drive', defineDriveConfig(drive, { protected: protectedDisks }).rules!],
+    ]),
+  );
+  config.registerConfigVariants(variants);
   let snapshot: ConfigStoreSnapshot = { revision: '1', entries: {} };
   const commit = (entries: ConfigStoreSnapshot['entries']) =>
     (snapshot = { revision: String(Number(snapshot.revision) + 1), entries });

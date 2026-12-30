@@ -101,6 +101,9 @@ const esES: LocaleResource<typeof enUS> = {
     sentContent: 'Contenido del mensaje',
     deleteImage: 'Eliminar imagen',
     scheduledSaved: 'Programado. Verlo o cancelarlo en Borradores.',
+    scheduledBatchCancelled: 'Envíos pendientes de «{{subject}}» cancelados.',
+    scheduledAlreadyAccepted:
+      'El proveedor ya aceptó algunos envíos de «{{subject}}». Se cancelaron los pendientes.',
     scheduledCancelFailed:
       'El envío ha comenzado o el estado ha cambiado. Actualice para verificar el estado del envío.',
     scheduledPending: 'Programado',
@@ -300,6 +303,8 @@ const esES: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Añadir una nota privada...',
     more: 'Más acciones',
     saveNote: 'Guardar nota',
+    savingNote: 'Guardando…',
+    noteSaved: 'Nota guardada',
     todo: 'Para hacer',
     hasAttachments: 'Tiene archivos adjuntos',
     hasNote: 'Tiene nota',

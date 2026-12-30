@@ -1,4 +1,5 @@
 import {
+  createDriveDriverRegistry,
   createDriveManager,
   prepareDriveStorage,
   type AppDriveConfig,
@@ -8,7 +9,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { loggingToken } from '../logging/token.js';
 import type { AppPluginApplication } from '../plugins/index.js';
 import { resolveAppDriveConfig } from './config.js';
-import { driveManagerToken } from './token.js';
+import { driveDriversToken, driveManagerToken } from './token.js';
 
 /** How long reading a file waits for the reload that may bring its disk; the reload itself goes on. */
 const RELOAD_WAIT_MS = 10_000;
@@ -24,11 +25,13 @@ export class DriveProvider extends ServiceProvider<AppPluginApplication> {
   private unsubscribe?: () => void;
 
   public override register(): void {
+    this.app.container.instance(driveDriversToken, createDriveDriverRegistry());
     // Registration precedes store attachment. Capture the effective disks at boot or first use.
-    this.app.container.singleton(driveManagerToken, () =>
+    this.app.container.singleton(driveManagerToken, (container) =>
       createDriveManager((this.drive ??= this.resolveConfig()), {
         // The container keeps a failed service for good, which no later change of the default disk could repair.
         allowUnavailableDefault: true,
+        drivers: container.resolve(driveDriversToken),
         reload: () => this.reload(),
       }),
     );

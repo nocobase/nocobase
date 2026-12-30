@@ -74,6 +74,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     next: '次へ',
     page: 'ページ {{page}}',
     add: '新しい任務',
+    createdWithoutNotification:
+      'タスクを作成しましたが、通知を送信できませんでした。',
     drawerTitle: '新しい任務',
     drawerDescription:
       'タスクを作成すると、その基本情報が担当者に送信されます。',

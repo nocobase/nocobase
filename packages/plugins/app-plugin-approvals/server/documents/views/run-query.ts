@@ -43,6 +43,9 @@ function runFilterNodes(
         ...scope.hiddenTitles.map((id) => f.number('versionId').ne(id)),
       ]),
     ];
+    searchTerms.push(
+      f.string('documentNo').includes(scope.trimmedQ, { mode: 'insensitive' }),
+    );
     if (scope.documentIdSearch)
       searchTerms.push(f.number('documentId').eq(scope.documentIdSearch));
     if (scope.initiatorSearch.mode === 'ids') {
@@ -97,6 +100,12 @@ function baseRunSubquery(
           ),
         ]),
       ];
+      terms.push(
+        eb.fn.escapedLike(
+          eb.fn.lower('r.documentNo'),
+          eb.fn.lower(eb.val(containsPattern(db, scope.trimmedQ))),
+        ),
+      );
       if (scope.documentIdSearch)
         terms.push(
           eb('r.documentId', '=', bigIntParam(scope.documentIdSearch)),

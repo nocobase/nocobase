@@ -7,6 +7,7 @@ import {
   defineApiRoutes,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { z } from 'zod';
 import { Hono } from 'hono';
 import {
   mailServiceToken,
@@ -46,11 +47,23 @@ const mailCancelSubmission: AppApiRouteContribution<AppPluginApplication> =
         },
       ),
       apiValidator('param', SubmissionParams),
+      apiValidator(
+        'query',
+        z.object({
+          scope: z
+            .literal('draft')
+            .optional()
+            .describe(
+              'Cancel all pending deliveries of the source draft and return an accepted, uncertain or in-progress delivery if present.',
+            ),
+        }),
+      ),
       async (context) =>
         context.json({
           data: await mail.cancelSubmission(
             operationContext(context),
             context.req.valid('param').submissionId,
+            context.req.valid('query').scope,
           ),
         }),
     );
