@@ -21,30 +21,22 @@ import {
   CardTitle,
 } from '#components/ui/card';
 import { Input } from '#components/ui/input';
-import { useApprovalFlowsTranslation, type Translate } from '../lib/i18n.js';
-import { browserTimeZone, sampleDocumentNo } from '../lib/numbering.js';
+import { useApprovalFlowsTranslation } from '../lib/i18n.js';
+import {
+  browserTimeZone,
+  numberingPlaceholder as placeholder,
+  numberingProblemText,
+  sampleDocumentNo,
+} from '../lib/numbering.js';
 import {
   DEFAULT_SEQUENCE,
-  MAX_NUMBERING_LENGTH,
   NUMBERING_DATES,
   parseNumbering,
-  type NumberingProblem,
 } from '../../shared/definition.js';
-
-const placeholder = (name: string): string => `{{${name}}}`;
 
 const DATE_PLACEHOLDER = new RegExp(
   NUMBERING_DATES.map((date) => `\\{\\{${date}\\}\\}`).join('|'),
 );
-
-const problemText = (t: Translate, problem: NumberingProblem): string =>
-  t(`admin.review.problemReason.numbering.${problem.reason}`, {
-    position: problem.position,
-    token: problem.token,
-    sequence: placeholder(DEFAULT_SEQUENCE),
-    dates: NUMBERING_DATES.map(placeholder).join(', '),
-    max: MAX_NUMBERING_LENGTH,
-  });
 
 export function DocumentNumbering({
   value,
@@ -161,7 +153,7 @@ export function DocumentNumbering({
         ) : null}
         {problem ? (
           <p id={id} role='alert' className='text-sm text-destructive'>
-            {problemText(t, problem)}
+            {numberingProblemText(t, problem)}
           </p>
         ) : numbering ? (
           <div id={id} className='grid gap-1'>

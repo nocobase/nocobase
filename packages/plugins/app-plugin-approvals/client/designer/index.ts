@@ -111,3 +111,4 @@ export type {
   DocumentBanner,
 } from '../extensions/slots.js';
 export type { PluginNode } from '../../shared/definition/types.js';
+export { numberingProblemText } from '../lib/numbering.js';
