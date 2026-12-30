@@ -1,4 +1,4 @@
-import type { NotificationProviderDefinition } from '@nocobase/app-plugin-notification';
+import type { NotificationProviderDefinition } from '../../compatibility.js';
 import type { NotificationSettingField } from '@nocobase/notification';
 import { webhookChannelFields } from '../../fields.js';
 import type {

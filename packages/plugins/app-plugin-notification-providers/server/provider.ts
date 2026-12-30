@@ -1,9 +1,9 @@
-import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
 import { notificationServiceToken } from '@nocobase/notification';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { registerBuiltInNotificationProviders } from './bootstrap.js';
+import { legacyRegistry } from './compatibility.js';
 import { createSmsProviderRegistry } from './sms/config.js';
 import { smsProviderRegistryToken } from './sms/provider.js';
 
@@ -31,9 +31,7 @@ export default class NotificationProvidersProvider<
     registerBuiltInNotificationProviders(
       this.app.container.resolve(notificationServiceToken).channels,
       this.app.container.resolve(smsProviderRegistryToken),
-      this.app.container.has(notificationExtensionRegistryToken)
-        ? this.app.container.resolve(notificationExtensionRegistryToken)
-        : undefined,
+      legacyRegistry(this.app.container),
     );
   }
 }

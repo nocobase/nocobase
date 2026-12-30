@@ -1,7 +1,7 @@
 import type {
   NotificationChannelDefinition,
   NotificationProviderDefinition,
-} from '@nocobase/app-plugin-notification';
+} from './compatibility.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type {
   ChannelCapabilities,

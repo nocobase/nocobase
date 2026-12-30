@@ -1,6 +1,5 @@
 import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
-import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
 import { notificationServiceToken } from '@nocobase/notification';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -59,10 +58,7 @@ export class InAppNotificationProvider<
   public override async boot(): Promise<void> {
     const { container } = this.app;
     if (!container.has(notificationServiceToken)) return;
-    if (container.has(notificationExtensionRegistryToken))
-      installLegacyMessageHandler(
-        container.resolve(notificationExtensionRegistryToken),
-      );
+    installLegacyMessageHandler(container);
     container
       .resolve(notificationServiceToken)
       .channels.registerChannelType(InAppChannel);

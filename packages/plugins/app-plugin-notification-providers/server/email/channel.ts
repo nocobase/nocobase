@@ -1,4 +1,4 @@
-import type { NotificationChannelDefinition } from '@nocobase/app-plugin-notification';
+import type { NotificationChannelDefinition } from '../compatibility.js';
 import type { ValidatedChannelMessage } from '@nocobase/notification';
 
 import type {

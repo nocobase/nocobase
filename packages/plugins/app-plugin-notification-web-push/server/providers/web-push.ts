@@ -1,4 +1,3 @@
-import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification/server';
 import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { cachingToken } from '@nocobase/app-server/caching';
@@ -175,15 +174,14 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
         connection: () => container.resolve(databaseManagerToken).connection(),
       }),
     );
-    if (container.has(notificationExtensionRegistryToken))
-      installLegacyMessageHandler(
-        container.resolve(notificationExtensionRegistryToken),
-        () => container.resolve(webPushServiceToken),
-      );
   }
 
   public override async boot(): Promise<void> {
-    this.app.container
+    const { container } = this.app;
+    installLegacyMessageHandler(container, () =>
+      container.resolve(webPushServiceToken),
+    );
+    container
       .resolve(notificationServiceToken)
       .channels.registerChannelType(
         WebPushChannel.forApplication(() => this.readiness()),

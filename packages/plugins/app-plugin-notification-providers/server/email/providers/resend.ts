@@ -1,4 +1,4 @@
-import type { NotificationProviderDefinition } from '@nocobase/app-plugin-notification';
+import type { NotificationProviderDefinition } from '../../compatibility.js';
 import type { NotificationSettingField } from '@nocobase/notification';
 import { RESEND_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
