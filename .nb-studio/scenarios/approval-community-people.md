@@ -34,7 +34,7 @@ function: Community approval people by environment
   {
     "key": "approvals.people-in-place",
     "title": "A configurer changes the people of a step on the version page and restores the default",
-    "expected": "Change people opens with the people in effect, the applicant included, and the applicant, roles, departments or other kinds of selection can be added or removed at approve, handle and CC steps. After Save the step reads Modified in this environment and keeps the new people when the page is reopened. Restore default shows the original people first and brings them back. A step whose people the flow leaves to the environment offers no Restore default.",
+    "expected": "The step shows the people in effect as cards, the applicant included, without a button to start editing. The applicant, roles, departments or other kinds of selection can be added or removed at approve, handle and CC steps. A complete change saves automatically: the page says Saved automatically, the step reads Modified in this environment, and the new people are there when the page is reopened. Restore default shows the original people first and brings them back. A step whose people the flow leaves to the environment offers no Restore default.",
     "permission": true
   },
   {
@@ -44,13 +44,13 @@ function: Community approval people by environment
   },
   {
     "key": "approvals.people-adjust-used",
-    "title": "A configurer adjusts the people of a version that requests already use",
-    "expected": "Adjust people creates a new version and opens the same step ready to change. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
+    "title": "A configurer copies a version that requests already use to change its people",
+    "expected": "The used version is read-only: its steps show the people as text, without a button or a hint. Copy as new version in the warning at the top of the page, which says that only people can change in the new version, creates the copy at once and shows the same step, whose people can be changed directly. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
   },
   {
     "key": "approvals.people-publish-separately",
     "title": "A configurer without permission to publish opens the version in use",
-    "expected": "The page offers Adjust people instead of changing the version directly, and shows no Use this version. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
+    "expected": "The page offers Copy as new version at the top, shows the people of the steps as text, and has no Use this version. Someone who may also publish changes the version in use directly until a request has used it. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
     "permission": true
   },
   {
@@ -61,7 +61,17 @@ function: Community approval people by environment
   {
     "key": "approvals.people-phone",
     "title": "A configurer changes the people of a step on a phone",
-    "expected": "The step's people are chosen and saved without the page scrolling sideways. Leaving with unsaved people asks before they are lost."
+    "expected": "The step's people are chosen and saved without the page scrolling sideways. Leaving with an unfinished selection asks before it is lost."
+  },
+  {
+    "key": "approvals.people-finish-first",
+    "title": "A publisher enables an approval while its people are still being changed",
+    "expected": "Enable approval flow in the More menu and Use this version in the version history ask to finish the people changes first, and the approval stays as it was. After the selection is completed or removed, both work. Only looking at people never asks."
+  },
+  {
+    "key": "approvals.people-leave-while-saving",
+    "title": "A configurer leaves a step while a change of its people is still being saved",
+    "expected": "While the page says Saving…, choosing another step or version, opening another page or closing the tab asks first. Staying keeps the change on the step: it is saved, or says it was not saved and offers Retry and Discard. Several quick changes are all there when the version is reopened, also after leaving for another version."
   }
 ]
 ```

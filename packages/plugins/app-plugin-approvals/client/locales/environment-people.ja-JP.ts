@@ -4,24 +4,20 @@ import type admin from './admin.en-US.js';
 
 const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   modified: 'この環境で変更済み',
-  edit: '担当者を変更',
-  save: '保存',
+  saving: '保存中…',
+  autoSaved: '自動保存済み',
+  unsaved: '未保存の変更があります',
+  saveFailed: '変更は保存されていません。',
   restore: '既定に戻す',
   restored: '「{{step}}」を既定の担当者に戻しました',
   restoreTitle: '「{{step}}」の担当者を既定に戻しますか？',
   restoreDescription:
     'この環境で設定した担当者は削除され、次の担当者に戻ります：',
-  saved: '「{{step}}」の担当者を保存しました',
-  discardTitle: '変更を破棄しますか？',
-  keepEditing: '編集を続ける',
   discard: '破棄',
-  liveHint:
-    'このバージョンは使用中です。保存すると、新しい申請にすぐ反映されます。',
   everyoneLocked:
     '全員が申請できるようにするには、フロー定義の変更が必要です。',
   applicantNote: 'この申請を提出した人。',
   needPeople: '条件を 1 つ以上追加してください。',
-  incomplete: '未入力の条件を完成させるか、削除してください。',
   defaultsChanged:
     'フローの既定の担当者が更新されました。この環境では独自の設定を引き続き使用しています。',
   newDefault: '新しい既定',
@@ -30,22 +26,17 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   missingStep: '担当者を選ぶと、このバージョンを使用できます。',
   unavailableStep:
     'ここで選んだロールや部門などが存在しません。担当者を選び直してください。',
-  adjust: '担当者を調整',
-  adjusted:
-    'V{{no}} を作成しました。担当者を変更してから使用を開始してください。',
+  copy: '新しいバージョンとしてコピー',
+  copied: 'V{{no}} としてコピーしました。まだ使用されていません。',
   frozenNotice:
-    'このバージョンは使用済みのため変更できません。同じフローの新しいバージョンで担当者を調整できます。進行中の申請は元のバージョンの担当者のままです。',
-  frozenStep:
-    'このバージョンは使用済みです。新しいバージョンで担当者を調整してください。',
+    'このバージョンは使用済みのため、フローも担当者も変更できません。新しいバージョンで変更できるのは担当者のみで、使用を開始すると新しい申請に反映されます。',
   activeNotice:
-    'このバージョンは使用中で、直接変更するには公開権限が必要です。新しいバージョンで担当者を調整し、公開権限を持つ人に使用開始を依頼してください。',
-  activeStep:
-    'このバージョンは使用中です。新しいバージョンで担当者を調整してください。',
+    'このバージョンは使用中で、直接変更するには公開権限が必要です。新しいバージョンで変更できるのは担当者のみで、公開権限を持つ人が使用を開始すると新しい申請に反映されます。',
   missingNotice:
     'このバージョンを使用する前に、次のステップの担当者を選んでください。',
   defaultsNotice:
     '次のステップの既定の担当者が更新されました。この環境では独自の設定を引き続き使用しています。',
-  finishEditing: '先に担当者の変更を保存するかキャンセルしてください。',
+  finishEditing: '先に担当者の変更を完了してください。',
   group_subject: '申請者との関係',
   group_fixed: '特定の担当者',
   group_variables: 'フォームから',
