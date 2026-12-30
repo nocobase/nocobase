@@ -212,7 +212,9 @@ export async function events(
         accessByVersion.set(versionId, access);
       }
       if (row.action === 'resolve') {
-        const own = viewer.canManage || viewer.id === document.applicantId;
+        const own =
+          viewer.canManage ||
+          (!viewer.scopedKey && viewer.id === document.applicantId);
         const hidden =
           (!own && eventData['subjectId']) ||
           Object.keys(eventData['variables'] ?? {}).some((path) =>

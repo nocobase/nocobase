@@ -228,9 +228,15 @@ function: Approval requests and tasks
     "expected": "The earlier reviewer receives a new task and the previous decision remains in the history."
   },
   {
+    "key": "approvals.scoped-read",
+    "title": "An integration reads approval documents with a scoped API key",
+    "expected": "Only a key with document view access can read documents and timelines. It cannot use the owner’s personal lists, upload files or act on tasks.",
+    "permission": true
+  },
+  {
     "key": "approvals.attachment",
     "title": "A participant opens a file attached to a request",
-    "expected": "A participant with access can read the original file. An unrelated user cannot download it.",
+    "expected": "A participant with access can read the original file. An unrelated user cannot download it. A scoped API key needs document view permission to download the file, even when the owner participates.",
     "permission": true
   }
 ]
