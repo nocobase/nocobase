@@ -27,6 +27,7 @@ import {
   useApprovalSlots,
   type FlowDescriber,
 } from '../../client/extensions/slots.js';
+import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
 import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
@@ -1322,22 +1323,48 @@ describe('community version page', () => {
     expect(
       within(display).getByRole('button', { name: /Add a field/ }),
     ).toBeDisabled();
-    expect(within(display).getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
-    expect(within(display).getByText(/^BT-\d{4}-001$/)).toBeVisible();
+    // Its number format is set in `approval.json`, so the page has no section for it.
     expect(
-      within(display).getByText(
-        'The sequence restarts at 1 each year. Dates use the Asia/Shanghai time zone.',
-      ),
-    ).toBeVisible();
-    expect(
-      within(display).queryByRole('textbox', { name: 'Document number' }),
+      within(display).queryByRole('heading', { name: 'Document number' }),
     ).toBeNull();
+    expect(within(display).queryByText('BT-{{YYYY}}-{{000}}')).toBeNull();
 
     // Nothing changes the definition here, and the basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByText('Read only')).toBeNull();
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('shows the document number format read-only in the designer of a locked version', async () => {
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <ApprovalDisplay
+        info={{ name: 'Trip', numbering: 'BT-{{YYYY}}-{{000}}' }}
+        flow={undefined}
+        permissions={undefined}
+        fields={[]}
+        languages={[]}
+        text={(value) => value ?? ''}
+        timeZone='Asia/Shanghai'
+        canDesign={false}
+        writeInfo={() => {}}
+      />,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Document number' }),
+    ).toBeVisible();
+    expect(screen.getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
+    expect(screen.getByText(/^BT-\d{4}-001$/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'The sequence restarts at 1 each year. Dates use the Asia/Shanghai time zone.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('textbox', { name: 'Document number' }),
+    ).toBeNull();
   });
 
   it('names the kinds of the summary fields as the form fields do, whatever column stores them', async () => {

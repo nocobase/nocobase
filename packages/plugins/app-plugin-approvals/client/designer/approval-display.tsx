@@ -120,6 +120,10 @@ export function ApprovalDisplay({
   readonly timeZone?: string | undefined;
   /** Whether the title and summary can be changed here; without it everything reads only. */
   readonly canDesign: boolean;
+  /**
+   * Writes `approval.json`. The designer passes it for a locked version too, where `canDesign` is false; the community
+   * version page never edits a definition and passes none, so it leaves out the document number format.
+   */
   readonly writeInfo?: (next: ApprovalInfo) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
@@ -399,16 +403,18 @@ export function ApprovalDisplay({
             </p>
           </CardContent>
         </Card>
-        <DocumentNumbering
-          value={info.numbering ?? ''}
-          timeZone={timeZone}
-          canDesign={canDesign}
-          onChange={(numbering) => {
-            const rest = { ...info };
-            delete rest.numbering;
-            writeInfo?.(numbering ? { ...rest, numbering } : rest);
-          }}
-        />
+        {writeInfo ? (
+          <DocumentNumbering
+            value={info.numbering ?? ''}
+            timeZone={timeZone}
+            canDesign={canDesign}
+            onChange={(numbering) => {
+              const rest = { ...info };
+              delete rest.numbering;
+              writeInfo(numbering ? { ...rest, numbering } : rest);
+            }}
+          />
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>

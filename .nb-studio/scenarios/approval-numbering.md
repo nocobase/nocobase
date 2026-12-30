@@ -15,9 +15,9 @@ function: Approval document numbers
     "expected": "The number, or part of it in any case, and the original ID, with or without #, both find the request in the Approval center and in approval administration. Requests submitted before the approval had a number format still show and are found by their ID."
   },
   {
-    "key": "approvals.numbering-read-only",
-    "title": "An administrator reads how an approval numbers its documents",
-    "expected": "Basic information shows the version's number format, an example for today, and when the sequence restarts with the time zone of its dates, with nothing to change. A version without a format says documents show their ID."
+    "key": "approvals.numbering-community-basic",
+    "title": "An administrator opens an approval's basic information without Approvals Pro",
+    "expected": "Basic information has no Document number section, whether or not the approval numbers its documents. The title, summary and other sections are there as before."
   }
 ]
 ```
