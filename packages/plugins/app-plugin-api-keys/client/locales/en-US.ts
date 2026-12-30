@@ -72,7 +72,7 @@ const messages = {
     revoke: 'Revoke',
     open: 'Open',
     reminderSameAsMe:
-      '“{{name}}” has the same permissions as you: if it leaks, someone can act as you, account included. Revoke it unless a trusted local script needs it.',
+      '“{{name}}” — Anyone with this key can call the API with all your permissions, including any you gain later. They cannot use it to sign in or manage your account. Revoke it if you no longer need it.',
     reminderIdle:
       '“{{name}}” has not been used for {{days}} days. Revoke it if nothing needs it.',
     revokeTitle: 'Revoke “{{name}}”?',
@@ -227,7 +227,7 @@ const messages = {
     sameAsMe: {
       title: 'Personal key permissions',
       description:
-        'When on, members can create Same as me personal keys, and anyone holding one may be able to sign in as its owner. When off, each new personal key needs chosen permissions.',
+        'When on, members can create Same as me personal keys. Anyone with one can call the API with all the owner’s permissions. The key cannot be used to sign in or manage the account. When off, each new personal key needs chosen permissions.',
       allow: 'Allow members to create keys with all their permissions',
     },
     maxDays: {
@@ -323,7 +323,7 @@ const messages = {
       'Disabled: personal keys must specify explicit permissions. To enable this, go to System settings → API keys → Key rules and turn on "Allow members to create keys with all their permissions".',
     goToKeyRules: 'Go to Key rules',
     sameAsMeWarning:
-      'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
+      'Anyone with this key can call the API with all your permissions, including any you gain later. They cannot use it to sign in or manage your account. Use it only in trusted scripts on your own device.',
     expiry: 'Expires in',
     days_one: '{{count}} day',
     days_other: '{{count}} days',
