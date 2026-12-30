@@ -2,6 +2,40 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-30.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-30.1)
+
+### 🎉 新特性
+
+- **[认证]** 支持用通行密钥登录：注册预装的通行密钥插件，在「系统设置 › 身份认证」中添加通行密钥后，每个人都可以在「账号与安全」中管理自己的通行密钥。 ([#12627](https://github.com/nocobase/nocobase/pull/12627))
+- **[审批]**
+  - 审批扩展可以将多个审核步骤组成一组，并按所选待办显示对应表单。 ([#12641](https://github.com/nocobase/nocobase/pull/12641))
+  - 由插件添加的审批节点可以提供进入节点和离开节点时执行的事件。 ([#12680](https://github.com/nocobase/nocobase/pull/12680))
+  - 社区版可只读查看审批版本的事件及其代码，并支持构建由部门负责人和上级处理的审批。 ([#12681](https://github.com/nocobase/nocobase/pull/12681))
+
+### 🚀 优化
+
+- **[审批]**
+  - 审批移除了已弃用的扩展接口。请同时升级审批和审批专业版两个包，仍在使用这些接口的自研审批扩展需要相应修改。 ([#12569](https://github.com/nocobase/nocobase/pull/12569))
+  - 审批在流程图、进度、动态和预计路径中将扩展插件同时进行的多个步骤显示为一组，并正确标明该组的结果；同一人在多个步骤有待办时，可在列表中区分并来回切换，已填写的内容不会丢失。 ([#12647](https://github.com/nocobase/nocobase/pull/12647))
+  - 管理员可以分别授予设计审批流程、编辑代码和发布版本的权限。 ([#12671](https://github.com/nocobase/nocobase/pull/12671))
+- **[应用模板]** 简化默认应用首页的采购订单示例提示词，聚焦供应商、采购订单、采购明细与统计概览卡片，去除审批和通知流程。 ([#12657](https://github.com/nocobase/nocobase/pull/12657))
+
+### 🐛 修复
+
+- **[部门]**
+  - 一台服务器卡顿后恢复时，不再覆盖其他服务器已保存的部门修改，迟到的保存会提示稍后重试。 ([#12650](https://github.com/nocobase/nocobase/pull/12650))
+  - 尚未建立部门时，也可在“部门与成员”页使用其他插件提供的操作，例如导入。 ([#12690](https://github.com/nocobase/nocobase/pull/12690))
+- **[应用模板]** 修复从右到左语言下侧边栏遮挡页面的问题，并正确镜像顶栏、手机端导航抽屉和 Agent 面板。 ([#12653](https://github.com/nocobase/nocobase/pull/12653))
+- **[审批]**
+  - 审批节点不支持配置的 hook 时，启用检查会阻止启用并提示可用的替代写法。 ([#12654](https://github.com/nocobase/nocobase/pull/12654))
+  - 审批 hook 现在能正确识别系统操作，并获得插件节点保存的字段变更。 ([#12655](https://github.com/nocobase/nocobase/pull/12655))
+  - 受限 API 密钥须有单据查看权限才能读取审批单据、时间线和附件，且不能以参与者身份操作。 ([#12695](https://github.com/nocobase/nocobase/pull/12695))
+  - 上传、下载和复用审批附件时，系统会按审批节点的字段权限检查访问权限。 ([#12696](https://github.com/nocobase/nocobase/pull/12696))
+- **[Agent 运行器]**
+  - 单条过程记录上传反复超时时，会话仍能继续显示后续进度和回复。 ([#12677](https://github.com/nocobase/nocobase/pull/12677))
+  - Runner 会上报 Claude Code 拒绝以 root 运行，额度用完时不再自动重试，并区分 Codex 的连接失败与登录失效。 ([#12678](https://github.com/nocobase/nocobase/pull/12678))
+  - Agent 执行步骤后输出的标题、表格和列表，在保存的回复中能正常显示格式。 ([#12679](https://github.com/nocobase/nocobase/pull/12679))
+
 ## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
 
 ### 🎉 新特性
