@@ -262,6 +262,7 @@ export class TaskActions {
         const values = await prepareRelationValues(
           outside,
           model,
+          this.ctx.options.extensions?.reservedHookCollections,
           task.nodeKey,
           actor,
           jsonObject(input.values),

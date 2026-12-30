@@ -5,6 +5,18 @@ function: Approval requests and tasks
 ```json
 [
   {
+    "key": "approvals.reserved-relation-options",
+    "title": "An applicant looks up a related record in an older form that references an internal collection",
+    "expected": "The related record is unavailable and the picker reveals no internal data, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
+    "key": "approvals.reserved-relation-submit",
+    "title": "An applicant submits a request whose related record would snapshot internal data",
+    "expected": "The form reports the related record as unavailable and the request remains unsubmitted, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
     "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list.",

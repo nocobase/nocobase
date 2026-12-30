@@ -104,6 +104,7 @@ export class Precheck {
     const values = await prepareRelationValues(
       db,
       model,
+      this.ctx.options.extensions?.reservedHookCollections,
       column,
       actor,
       jsonObject(input.values),

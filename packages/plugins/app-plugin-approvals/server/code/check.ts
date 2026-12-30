@@ -19,6 +19,7 @@ import {
 import type { ApprovalProblem } from '../../shared/definition/problems.js';
 import {
   checkApprovalPackage,
+  reservedCollections,
   type ApprovalCheckContext,
   type ApprovalPackage,
 } from '../definitions/check.js';
@@ -135,7 +136,11 @@ export async function checkApprovalPackageFully(
   const model = parseDocumentModel(pkg.files.get(MODEL_FILE));
   const targetProblems =
     model && context.relationDatabase
-      ? await checkRelationTargets(model, context.relationDatabase)
+      ? await checkRelationTargets(
+          model,
+          context.relationDatabase,
+          reservedCollections(context),
+        )
       : [];
   return [
     ...problems,

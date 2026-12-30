@@ -374,6 +374,16 @@ export function approvalKeyError(key: string): string | undefined {
   return undefined;
 }
 
+export function reservedCollections(
+  context: ApprovalCheckContext,
+): ReadonlySet<string> {
+  return new Set(
+    context.extensions?.flatMap(({ runtime }) => [
+      ...runtime.reservedHookCollections,
+    ]),
+  );
+}
+
 /** Checks one approval package. The problems come in file order, then in the order of the checks. */
 export function checkApprovalPackage(
   pkg: ApprovalPackage,
@@ -449,6 +459,7 @@ export function checkApprovalPackage(
       (path, message) =>
         problems.add('error', 'MODEL_INVALID', MODEL_FILE, message, { path }),
       permissions,
+      reservedCollections(context),
     );
   const model: ApprovalModel | undefined = documentFields
     ? compileFieldModel({ fields: documentFields })

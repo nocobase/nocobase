@@ -33,7 +33,7 @@ function: Community approval management
   {
     "key": "approvals.preflight",
     "title": "A developer checks a package before deployment",
-    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."
+    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. A business relation or nested snapshot that points to an internal or extension-reserved collection is flagged as MODEL_INVALID. Only check is available under approvals in the deployment CLI."
   },
   {
     "key": "approvals.remote-enable",

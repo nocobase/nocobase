@@ -1,3 +1,4 @@
+import { checkApprovalPackageFully } from '../../server/code/check.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import * as templates from '../../server/notifications/application-templates.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -3838,6 +3839,102 @@ test('the former import path returns a JSON error without a designer', async ({
   });
 });
 
+test('an unrestricted administrator cannot read reserved relations from an existing version', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('orderLinks', (table) => {
+    table.string('id').primary().notNull();
+    table.belongsTo('attachment', COLLECTIONS.attachments, {
+      foreignKey: 'attachmentId',
+      foreignKeyType: 'string',
+      targetKey: 'id',
+      constraints: false,
+    });
+  });
+  const { admin, stamp, files } = await setUp(app, testApp, {
+    'flow.json': { ...leaveFlow, start: { allUsers: true } },
+  });
+  const extensions = app.container.resolve(approvalExtensionsToken);
+  extensions.reservedHookCollections.add('leaveRequests');
+  const fields = [
+    { name: 'direct', target: COLLECTIONS.attachments },
+    { name: 'qualified', target: 'main.' + COLLECTIONS.attachments },
+    { name: 'reserved', target: 'main.leaveRequests' },
+    {
+      name: 'nested',
+      target: 'orderLinks',
+      snapshot: [
+        {
+          name: 'attachment',
+          type: 'belongsTo',
+          snapshot: [{ name: 'filename', type: 'string' }],
+        },
+      ],
+    },
+  ].map((field) => ({ ...field, type: 'belongsTo', targetKey: 'id' }));
+  files.set('approval.json', JSON.stringify({ name: 'Order' }));
+  files.set('model.json', JSON.stringify({ fields }));
+  files.set(
+    'permissions.json',
+    JSON.stringify({
+      fields: Object.fromEntries(
+        fields.map(({ name }) => [name, { start: 'edit' }]),
+      ),
+    }),
+  );
+  const problems = await checkApprovalPackageFully(
+    { key: 'leave', files },
+    { relationDatabase: db, extensions: extensions.checks() },
+  );
+  expect(
+    problems
+      .filter(({ code }) => code === 'MODEL_INVALID')
+      .map(({ path }) => path),
+  ).toEqual([
+    '/fields/0/target',
+    '/fields/1/target',
+    '/fields/2/target',
+    '/fields/3/snapshot/0/name',
+  ]);
+  // Simulate a version stored before these checks existed.
+  await db.repository(COLLECTIONS.versions).updateMany({
+    filter: { id: stamp.versionId },
+    values: {
+      files: JSON.stringify(Object.fromEntries(files)),
+      hash: randomUUID(),
+    },
+  });
+  for (const { name } of fields) {
+    for (const response of [
+      await get(admin, '/approvalFlows/leave/relationOptions?field=' + name),
+      await admin.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          values: { [name]: '1' },
+          submit: true,
+          requestId: requestId(),
+        }),
+      ),
+    ]) {
+      expect(await response.json()).toMatchObject({
+        error: {
+          fieldViolations: [
+            {
+              field:
+                'values.' + name + (name === 'nested' ? '.attachment' : ''),
+              reason: 'UNAVAILABLE',
+            },
+          ],
+        },
+      });
+      expect(response.status).toBe(400);
+    }
+  }
+});
+
 test('rebuilds nested to-one snapshots before choosing a branch', async ({
   app,
   testApp,
@@ -3904,6 +4001,11 @@ test('rebuilds nested to-one snapshots before choosing a branch', async ({
       ],
     },
   });
+  expect(
+    await data(
+      await get(admin, '/approvalFlows/leave/relationOptions?field=order'),
+    ),
+  ).toMatchObject([{ id: 'o', supplier: { category: 'restricted' } }]);
   const response = await admin.fetch(
     '/approvalFlows/leave/documents',
     request({
