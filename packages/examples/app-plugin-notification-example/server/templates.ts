@@ -5,6 +5,8 @@ import {
   type NotificationI18nText,
 } from '@nocobase/notification';
 
+const TASK_LOCALE = 'en-US';
+
 /** Administrator-facing text, translated in the browser from this plugin's client locales. */
 function text(key: string, defaultValue: string): NotificationI18nText {
   return {
@@ -52,7 +54,7 @@ export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> 
             'businessRule',
             'Sent whenever the task action happens. There is no separate switch to turn it off.',
           ),
-          locales: ['en-US'],
+          locales: [TASK_LOCALE],
           languagePolicy: text(
             'languagePolicy',
             "Always in English, whatever the recipient's language.",
@@ -74,7 +76,7 @@ export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> 
           // Sent with `send()`: always in the inbox, on a person's devices unless they turn push off, never by email unless they turn it on.
           channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
           defaults: {
-            'en-US': {
+            [TASK_LOCALE]: {
               title:
                 event === 'assigned'
                   ? 'New task: {{title}}'
