@@ -103,7 +103,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.permissions",
     "title": "An administrator changes who can access a knowledge document",
-    "expected": "The specified readers can open the document according to its saved access settings.",
+    "expected": "Only the specified readers can open the document, even after the administrator reopens Permissions and saves the settings shown without changing them.",
     "permission": true
   },
   {
