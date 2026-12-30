@@ -86,7 +86,7 @@ const frFR: LocaleResource<typeof enUS> = {
     revoke: 'Révoquer',
     open: 'Ouvrir',
     reminderSameAsMe:
-      '« {{name}} » a les mêmes autorisations que vous : en cas de fuite, quelqu’un peut agir à votre place et accéder à votre compte. Révoquez-la, sauf si un script local de confiance en a besoin.',
+      '“{{name}}” — Toute personne détenant cette clé peut appeler l’API avec toutes vos autorisations actuelles et futures, mais ne peut pas s’en servir pour se connecter ou gérer votre compte. Révoquez-la si vous n’en avez plus besoin.',
     reminderIdle:
       '« {{name}} » n’a pas été utilisée depuis {{days}} jours. Révoquez-la si elle n’est plus nécessaire.',
     revokeTitle: 'Révoquer « {{name}} » ?',
@@ -245,7 +245,7 @@ const frFR: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Autorisations des clés personnelles',
       description:
-        'Si l’option est activée, les membres peuvent créer des clés personnelles « Comme moi », et quiconque en détient une peut éventuellement se connecter à la place de son titulaire. Si elle est désactivée, il faut choisir les autorisations de chaque nouvelle clé personnelle.',
+        'Si l’option est activée, les membres peuvent créer des clés personnelles « Comme moi ». Toute personne détenant une telle clé peut appeler l’API avec toutes les autorisations du titulaire, mais ne peut pas s’en servir pour se connecter ou gérer le compte. Si elle est désactivée, il faut choisir les autorisations de chaque nouvelle clé personnelle.',
       allow:
         'Autoriser les membres à créer des clés avec toutes leurs autorisations',
     },
@@ -348,7 +348,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Option désactivée : les autorisations des clés personnelles doivent être choisies explicitement. Pour l’activer, allez dans « Paramètres système → Clés API → Règles des clés » et activez « Autoriser les membres à créer des clés avec toutes leurs autorisations ».',
     goToKeyRules: 'Aller aux règles des clés',
     sameAsMeWarning:
-      'Une clé ayant les mêmes autorisations que vous permet d’obtenir votre session : en cas de fuite, votre compte est compromis, et la clé reçoit aussi toutes vos futures autorisations. Ne l’utilisez que dans un script de confiance sur votre propre machine.',
+      'Toute personne détenant cette clé peut appeler l’API avec toutes vos autorisations actuelles et futures, mais ne peut pas s’en servir pour se connecter ou gérer votre compte. Utilisez-la uniquement dans des scripts de confiance sur votre appareil.',
     expiry: 'Durée de validité',
     days_one: '{{count}} jour',
     days_many: '{{count}} jours',

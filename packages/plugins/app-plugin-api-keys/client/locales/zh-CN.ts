@@ -74,7 +74,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     revoke: '撤销',
     open: '查看',
     reminderSameAsMe:
-      '「{{name}}」与你权限完全相同，泄露等同账号被登录。除非可信的本机脚本需要，建议撤销。',
+      '“{{name}}”：持有这把密钥的人可以用你的全部权限调用 API，包括你以后获得的权限，但不能用密钥登录或管理你的账号。如果不再需要，请撤销密钥。',
     reminderIdle: '「{{name}}」已经 {{days}} 天没用过，不需要的话建议撤销。',
     revokeTitle: '撤销「{{name}}」？',
     revokeDescription: '使用这把密钥的地方会立即失效，且无法恢复。',
@@ -222,7 +222,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: '个人密钥的权限范围',
       description:
-        '开启后，成员可新建「与我相同」的个人密钥，持有密钥的人可能以成员身份登录。关闭后，新建个人密钥必须指定权限范围。',
+        '开启后，成员可新建「与我相同」的个人密钥。持有者可以用该成员的全部权限调用 API，但不能用密钥登录或管理账号。关闭后，新建个人密钥必须指定权限范围。',
       allow: '允许成员创建拥有本人全部权限的密钥',
     },
     maxDays: {
@@ -313,7 +313,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       '已关闭，个人密钥必须选择具体权限。如需开启，请前往「系统设置 → API 密钥 → 密钥规则」，打开「允许成员创建拥有本人全部权限的密钥」。',
     goToKeyRules: '前往密钥规则',
     sameAsMeWarning:
-      '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',
+      '持有这把密钥的人可以用你的全部权限调用 API，包括你以后获得的权限，但不能用密钥登录或管理你的账号。请只在自己设备上可信的脚本中使用。',
     expiry: '有效期',
     days_one: '{{count}} 天',
     days_other: '{{count}} 天',

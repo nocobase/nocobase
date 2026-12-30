@@ -131,6 +131,8 @@ const zhCN: AgentsResource = {
       AGENT_MANAGED: '这个 Agent 不支持此操作。',
       CHAT_AGENT_UNAVAILABLE: '这个 Chat Agent 不可用。',
       EFFORT_UNSUPPORTED: '这个 Agent 不支持所选的推理强度，请选择其他选项。',
+      MODEL_KEY_REQUIRED:
+        '更换服务商、协议、主机或端口后，请重新填写 API 密钥。',
       MODEL_UNAVAILABLE: '这个模型不可用。',
       NO_CHAT_AGENT: '没有你可以使用的 Chat Agent。',
       SERVICE_UNAVAILABLE: '这个模型服务不存在或已停用。',
