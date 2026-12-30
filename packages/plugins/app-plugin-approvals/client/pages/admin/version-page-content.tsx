@@ -34,10 +34,10 @@ import { ApprovalMark } from '#components/approval-mark';
 import {
   DeleteApprovalDialog,
   DesignerHeaderLayout,
-  DesignerTitle,
-  FieldsTable,
   VersionSwitcher,
 } from '../../designer/index.js';
+import { FieldsTable } from '../../designer/fields-table.js';
+import { DesignerTitle } from '../../designer/header.js';
 import { NotificationsOverview } from './version-overviews.js';
 import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
 import type { ApprovalVersionView } from '../../../shared/management-views.js';
@@ -263,7 +263,7 @@ function CommunityVersionViewer({
     overview.otherVersions.some((item) => item.referenced);
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
-    access.manageFlows && (!version.current || !overview.enabled);
+    access.publish && (!version.current || !overview.enabled);
 
   return (
     <div className='flex min-h-full flex-col gap-3 p-4 md:p-6'>
@@ -344,7 +344,7 @@ function CommunityVersionViewer({
                   <DropdownMenuCheckboxItem
                     switchIndicator
                     checked={overview.enabled}
-                    disabled={!access.manageFlows || flowSwitch.busy}
+                    disabled={!access.publish || flowSwitch.busy}
                     onCheckedChange={(checked) =>
                       void flowSwitch.change(checked)
                     }

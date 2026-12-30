@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback } from 'react';
 
+import { AuthenticatorError } from '../authenticators.js';
 import errorMessages from './error-messages.js';
 import type { AuthenticationActionError } from './types.js';
 
@@ -83,10 +84,20 @@ export function useAuthenticationErrorResolver(): (
 ) => AuthenticationActionError | undefined {
   const { t } = useTranslation(AUTHENTICATION_NAMESPACE);
   return useCallback(
-    (error: unknown) =>
-      resolveAuthenticationActionError(error, (key, defaultValue, values) =>
-        t(`errors.${key}`, { defaultValue, ...values }),
-      ),
+    (error: unknown) => {
+      if (error instanceof AuthenticatorError) {
+        const { ns, key, defaultValue } = error.text;
+        return {
+          ...(error.code ? { code: error.code } : {}),
+          message: t(key, { ns, defaultValue }),
+        };
+      }
+      return resolveAuthenticationActionError(
+        error,
+        (key, defaultValue, values) =>
+          t(`errors.${key}`, { defaultValue, ...values }),
+      );
+    },
     [t],
   );
 }

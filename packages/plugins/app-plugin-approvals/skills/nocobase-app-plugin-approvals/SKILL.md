@@ -26,14 +26,14 @@ When updating an existing flow, leave its extensions unchanged.
 
 ## Community vs Pro boundaries
 
-Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. Reserve this high-risk permission for system administrators because imported code can access business data with system privileges. In either edition, imports only create candidates that an administrator puts into use with **Use this version**, and developers can assign people on a version that has no submissions yet.
+Community definitions come from imports. Online design requires Pro. Remote CLI discovery and execution use the caller’s permissions intersected with the credential’s grants. Check `/api/cli/manifest`. Give users and Agents only the actions they need under System settings. All flow actions require `flows/view`. Grant sensitive `flows/manage` for design, simulation, testing and importing candidates without code. Add high-risk `flows/code` for writing or importing hooks and custom pages. Hooks have system-level database access. Grant `flows/configure` for personnel, `flows/delete` for deletion and high-risk `flows/publish` for publication. On upgrade only existing roles with manage gain code and publish. Existing Agent and restricted API key grants stay unchanged.
 
 When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
 
 - Community supports sequential review (`mode: "all"` with `sequential: true`, or legacy `mode: "seq"`), all return targets (`applicant`, `previous`, `visited`), and `onEmpty: "fail"`.
 - Approvals Pro provides voting thresholds, deduplication, `onEmpty` values `admin` and `autoApprove`, environment scope selection, task transfers, delegation, added signers and notification overrides. It also handles custom step pages, external connections and named environment files. See [file formats](references/files.md) for the exact keys.
 - Use installed selection types. Run `approvals check` and resolve any unsupported type at the reported path.
-- Pro-only config keys: `approvals.agent: true`, `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
+- Pro-only config keys: `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
 
 If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and online CLI sync (`pull` / `push` / `status` / `diff` / `simulate`).
 
@@ -47,7 +47,7 @@ Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It valid
 
 In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows.
+Review changes and assignees before publishing. With `approvalFlows.flows/view` and `approvalFlows.flows/publish`, use **Use this version** or the confirmed remote commands `approvals versions enable` and `approvals settings update`. Direct edits to an enabled flow’s current version require publish in addition to the edit permission. Once used for submissions, a version stays frozen.
 
 1. Default preinstalls `@nocobase/app-plugin-approvals` without enabling it. Install it if missing. Run `pnpm nocobase plugin register approvals`. Confirm server, client and CLI registration in their respective `plugins.ts` files.
 2. The same command declares the Community section in `server/config/approvals.ts` and `server/config/index.ts`; run it again when an application registered the plugin without the section. For Pro follow `nocobase-app-plugin-approvals-pro` instead. Run `pnpm nocobase config check`.

@@ -75,6 +75,7 @@ export {
   nodeHookPhases,
   type NodeHookPhase,
   type NodeHookOutcome,
+  type PluginHookPhase,
 } from './definition/node-types.js';
 export {
   appliesToNode,
@@ -161,6 +162,7 @@ export {
 export type { NoticeExtension } from './notifications/templates.js';
 
 export {
+  containerBranches,
   placedNodes,
   type NodePath,
   type PlacedNode,

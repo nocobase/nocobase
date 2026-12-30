@@ -343,6 +343,8 @@ export interface ApprovalEnvInput {
   readonly model: ApprovalModel | undefined;
   /** The keys of flow.json's approve, handle and cc nodes. */
   readonly nodeKeys: readonly string[];
+  /** The types of flow.json's plugin nodes with hooks, each with the outcomes `afterLeave` reports. */
+  readonly pluginTypes?: ReadonlyMap<string, readonly string[]>;
 }
 
 /** `approval-env.d.ts` derives `Values` from model.json and `NodeKey` from flow.json. */
@@ -374,9 +376,23 @@ ${functions}  }
 }
 `
     : '';
+  const plugins = [...(input.pluginTypes ?? [])]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(
+      ([type, outcomes]) =>
+        `    readonly ${JSON.stringify(type)}: ${outcomes.map((outcome) => JSON.stringify(outcome)).join(' | ')};\n`,
+    )
+    .join('');
+  const pluginTypes = plugins
+    ? `declare module "@nocobase/app-plugin-approvals/hooks" {
+  interface HookNodeTypes {
+${plugins}  }
+}
+`
+    : '';
   return `// Generated from model.json and flow.json; do not edit.
 ${values}export type NodeKey = ${nodeKey};
-${signatures}`;
+${signatures}${pluginTypes}`;
 }
 
 // The default library files parse once per process.

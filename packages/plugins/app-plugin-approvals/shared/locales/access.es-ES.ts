@@ -18,7 +18,17 @@ const accessEsES: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Gestionar flujos de aprobación',
             description:
-              'Crear y diseñar flujos de aprobación, escribir su código, ejecutar pruebas, importar versiones y elegir qué versión se usa. El titular, o un agente que actúe en su nombre, puede escribir hooks que se ejecutan dentro de la transacción de aprobación con privilegios de base de datos de nivel de sistema y pueden leer y escribir cualquier tabla excepto las propias tablas de aprobaciones. Equivale a un administrador del sistema: concédelo solo a administradores del sistema.',
+              'Crear y diseñar flujos, ejecutar pruebas e importar versiones candidatas sin código.',
+          },
+          code: {
+            title: 'Editar código de aprobación',
+            description:
+              'Escribir o importar páginas personalizadas y hooks con acceso a la base de datos a nivel de sistema.',
+          },
+          publish: {
+            title: 'Publicar flujos de aprobación',
+            description:
+              'Cambiar de versión, activar o desactivar flujos y permitir la edición directa de la versión activa.',
           },
           configure: {
             title: 'Configurar participantes',

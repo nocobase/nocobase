@@ -984,6 +984,93 @@ it('merges a turn’s small consecutive text chunks into about one event instead
   );
 });
 
+const say = (text: string, sessionUpdate = 'agent_message_chunk') => ({
+  sessionUpdate,
+  content: { type: 'text', text },
+});
+const step = (toolCallId: string, status = 'completed') => ({
+  sessionUpdate: 'tool_call',
+  toolCallId,
+  title: 'Read',
+  status,
+});
+const think = say('Checking.', 'agent_thought_chunk');
+
+it.each([
+  [
+    'a heading',
+    [say('Looking.'), step('1'), say('## Sa'), say('les\n\nDone.')],
+    'Looking.\n\n## Sales\n\nDone.',
+  ],
+  [
+    'a table',
+    [say('Looking.'), think, say('| A |\n| - |\n'), say('| 1 |')],
+    'Looking.\n\n| A |\n| - |\n| 1 |',
+  ],
+  [
+    'a list',
+    [
+      say('Looking.'),
+      { sessionUpdate: 'plan', entries: [] },
+      step('1'),
+      say('- one\n'),
+      say('- two'),
+    ],
+    'Looking.\n\n- one\n- two',
+  ],
+  [
+    'text that already has line breaks',
+    [say('One.\n'), step('1'), say('\nTwo.\n\n'), step('2'), say('Three.')],
+    'One.\n\nTwo.\n\nThree.',
+  ],
+  [
+    'a sentence interrupted by reports that are not steps',
+    [
+      think,
+      step('1', 'in_progress'),
+      say('The to'),
+      { sessionUpdate: 'usage_update', used: 1, size: 10 },
+      say('tal is '),
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: '1',
+        status: 'completed',
+      },
+      say('12.'),
+      step('2'),
+    ],
+    'The total is 12.',
+  ],
+])(
+  'separates passages in the summary only where a step came between them: %s',
+  async (_name, updates, summary) => {
+    const f = await fixture(
+      '',
+      {},
+      { ACP_FIXTURE_UPDATES: JSON.stringify(updates) },
+    );
+    const handle = f.adapter.start({ ...f.session, outputBlocks: true });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) events.push(event);
+    expect(await handle.result).toMatchObject({ exit: 'completed', summary });
+    // The streamed text itself is untouched.
+    expect(
+      events
+        .filter((e) => e.type === 'text' && e.meta?.output?.phase === 'end')
+        .map((e) => e.content)
+        .join(''),
+    ).toBe(
+      updates
+        .flatMap((u) =>
+          'content' in u && u.sessionUpdate === 'agent_message_chunk'
+            ? [u.content.text]
+            : [],
+        )
+        .join(''),
+    );
+  },
+);
+
 it.each([false, true])(
   'cancels a running turn before reaping its process (outputBlocks=%s)',
   async (outputBlocks) => {

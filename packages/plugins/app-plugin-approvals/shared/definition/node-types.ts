@@ -39,6 +39,16 @@ export const NODE_HOOK_PHASES = [
 /** @deprecated Use nodeHookPhases instead. */
 export const CC_HOOK_PHASES = ['afterEnter', 'afterLeave'] as const;
 export type NodeHookPhase = (typeof NODE_HOOK_PHASES)[number];
+/** The phases a plugin step can offer: nobody acts on the step itself, so it has none of an action's. */
+export type PluginHookPhase = Extract<
+  NodeHookPhase,
+  'afterEnter' | 'afterLeave'
+>;
+/** The hooks a plugin step type declares, and the outcomes its `afterLeave` reports. */
+export interface PluginNodeHooks {
+  readonly hooks: readonly PluginHookPhase[];
+  readonly outcomes: readonly string[];
+}
 export type NodeHookOutcome =
   'approved' | 'rejected' | 'returned' | 'cancelled';
 
@@ -162,8 +172,12 @@ export function nodeType(type: string): DefinitionNodeType | undefined {
   return NODE_TYPES.find((candidate) => candidate.type === type);
 }
 
-export function nodeHookPhases(type: string): readonly NodeHookPhase[] {
-  return nodeType(type)?.hooks ?? [];
+/** `plugins` holds the installed plugin step types with hooks; without it only built-in steps have any. */
+export function nodeHookPhases(
+  type: string,
+  plugins?: ReadonlyMap<string, PluginNodeHooks>,
+): readonly NodeHookPhase[] {
+  return nodeType(type)?.hooks ?? plugins?.get(type)?.hooks ?? [];
 }
 
 /** The `x-env` fields of a config schema. */

@@ -26,7 +26,10 @@ export interface AuthenticatorSignInMethod {
 /** A button of the sign-in page, as the template's `AuthMethods` takes its `providers`. */
 export interface AuthenticatorSignInButton {
   readonly id: string;
+  /** The provider's name, which the page puts in a text of its own. */
   readonly label: string;
+  /** The whole text of the button, in place of the page's own. */
+  readonly text?: string;
   readonly icon?: ReactNode;
   readonly disabled?: boolean;
   readonly onClick?: () => void;
@@ -208,6 +211,14 @@ export function useAuthenticatorSignInButtons(
         {
           id: authenticator.name,
           label: authenticator.label,
+          ...(type?.signInText
+            ? {
+                text: t(type.signInText.key, {
+                  ns: type.signInText.ns,
+                  defaultValue: type.signInText.defaultValue,
+                }),
+              }
+            : {}),
           ...(Icon ? { icon: <Icon className='size-4' /> } : {}),
           disabled: busy !== undefined,
           onClick: () =>

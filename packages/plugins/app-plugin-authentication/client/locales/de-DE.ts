@@ -115,7 +115,6 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '{{provider}}: {{settings}} fehlt',
-      migration: 'Datenbankmigration',
       password: {
         title: 'Passwort',
         descriptionEmail: 'E-Mail und Passwort',
@@ -280,148 +279,6 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: 'An einen Agenten übergeben',
-    promptHint:
-      'Aus der Konfiguration dieser Anwendung befüllt; bearbeiten Sie ihn bei Bedarf vor dem Kopieren.',
-    publicOriginMissing:
-      'app.publicOrigin ist nicht gesetzt, daher verwendet der Prompt die Adresse, die Sie gerade aufrufen ({{origin}}). Prüfen Sie, ob es die öffentliche Adresse ist.',
-    notes: 'Hinweise',
-    after: 'Nach der Bereitstellung',
-    passkey: {
-      title: 'Passkeys aktivieren',
-      description:
-        'Sind sie aktiv, fügen Personen unter „Konto und Sicherheit“ einen Passkey hinzu (Fingerabdruck, Gesicht oder Sicherheitsschlüssel), und die Anmeldeseite bietet „Mit einem Passkey anmelden“ an. Dafür sind eine Codeänderung, eine Datenbankmigration und eine erneute Bereitstellung nötig: Geben Sie den folgenden Prompt Ihrem Entwicklungsagenten (Claude Code, Codex und Ähnliche, im Repository der Anwendung). Diese Seite speichert nichts.',
-      note1:
-        'Passkeys funktionieren nur über HTTPS (außer localhost); sonst lehnt der Browser sie ab.',
-      note2:
-        'Wird die Domain nach der Bereitstellung geändert, werden alle bereits hinzugefügten Passkeys ungültig.',
-      after:
-        'Die Anmeldeseite bietet „Mit einem Passkey anmelden“ an, und „Konto und Sicherheit“ zeigt einen Abschnitt „Passkeys“.',
-    },
-  },
-  prompt: {
-    title: 'Prompt',
-    copy: 'Prompt kopieren',
-    label: 'Prompt für Ihren Entwicklungsagenten',
-    followSignIn:
-      'Folge der Referenz „Adding sign-in methods“ des Skills nocobase-app-plugin-authentication:',
-    followPlugin:
-      'Folge der Referenz „Enabling an official Better Auth plugin“ des Skills nocobase-app-plugin-authentication:',
-    discoveryUnknown:
-      '(die OIDC-Discovery-URL, die {{name}} veröffentlicht und die auf /.well-known/openid-configuration endet)',
-    sso: {
-      intro:
-        'Aktiviere Single Sign-on mit {{name}} in dieser NocoBase-Anwendung (auth.authenticators, type: oidc).',
-      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: oidc und discoveryUrl {{discovery}} hinzu und behalte die vorhandenen Einträge bei.',
-    },
-    application:
-      'Die Anwendung heißt {{appName}} und ist unter {{origin}} erreichbar.',
-    oauth: {
-      intro:
-        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung. type: social unterstützt {{name}} nicht; binde es daher unter auth.authenticators mit type: oidc an, das auch die Endpunkte eines OAuth-2.0-Anbieters annimmt.',
-      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: oidc hinzu und behalte die vorhandenen Einträge bei. Veröffentlicht {{name}} OIDC-Discovery, setze deren discoveryUrl. Andernfalls setze authorizationUrl, tokenUrl und userInfoUrl gemäß der Dokumentation von {{name}}; die Benutzerinfo muss dann die Konto-ID als sub oder id sowie eine E-Mail-Adresse liefern. Arbeitet {{name}} anders, registriere dafür einen eigenen Authentifikatortyp, wie es „Provide a type from the application“ in der authenticators-Referenz des Skills beschreibt.',
-    },
-    social: {
-      intro:
-        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung (auth.authenticators, type: social).',
-      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: social und provider: {{id}} hinzu und behalte die vorhandenen Einträge bei.',
-    },
-    custom: {
-      intro:
-        'Aktiviere Single Sign-on mit {{name}} in dieser NocoBase-Anwendung. Die Anmeldung von {{name}} folgt nicht dem OIDC-Standard, daher lässt sie sich nicht mit type: oidc anbinden: Registriere dafür einen eigenen Authentifikatortyp und konfiguriere ihn unter auth.authenticators.',
-      add: 'Registriere, wie es „Provide a type from the application“ in der authenticators-Referenz des Skills beschreibt, den Typ {{type}} über authenticatorTypesToken in server/providers/{{id}}-sign-in.ts und füge diesen Provider in server/providers/index.ts hinzu. Füge dann in server/config/auth.ts unter authenticators {{id}} mit diesem Typ hinzu und behalte die vorhandenen Einträge bei.',
-      feishu:
-        'Die Client-ID ist die App ID der Feishu-App, das Client-Secret das App Secret; Konten werden über union_id erkannt. Um E-Mail-Adressen zu erhalten, aktiviere in der Feishu-App die Berechtigung contact:user.email:readonly und fordere sie in scopes an.',
-      dingtalk:
-        'Client-ID und Client-Secret sind die der DingTalk-App, die die Berechtigung Contact.User.Read braucht; Konten werden über unionId erkannt. Um nur die eigene Organisation zuzulassen, fordere die Scopes openid und corpid an und lehne Tokens mit einer anderen corpId ab.',
-      wecom:
-        'Die Client-ID ist die CorpID des Unternehmens, das Client-Secret das Secret der App und agentId ihre AgentId; Konten werden über userid erkannt. Trage in der WeCom-Verwaltungskonsole die Domain von {{origin}} als Callback-Domain der App für die Web-Anmeldung ein und füge die ausgehende IP-Adresse des Servers den vertrauenswürdigen IPs hinzu.',
-    },
-    credentials:
-      'Ordne clientId und clientSecret in env den Umgebungsvariablen {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET zu; schreibe sie niemals in den Code.',
-    firstSignIn: {
-      create:
-        'Erste Anmeldung: ein Konto automatisch erstellen, mit denselben Rollen wie bei der Selbstregistrierung (signUp: create).',
-      existing:
-        'Erste Anmeldung: nur bestehende Konten (signUp: existing). Personen werden zuerst unter „Benutzer“ eingeladen und verknüpfen {{name}} unter „Konto und Sicherheit“, bevor sie sich damit anmelden.',
-    },
-    matching:
-      'authenticators ordnen Konten über die Identität des Anbieters zu und führen sie niemals per E-Mail mit einem bestehenden Benutzer zusammen; lass account.accountLinking daher unverändert.',
-    callback:
-      'Die Callback-URL ist {{callback}}. Stelle sicher, dass app.publicOrigin {{origin}} ist.',
-    checkProvider:
-      'Prüfe, dass die Anmeldeseite „Mit {{name}} anmelden“ zeigt und dass „Konto und Sicherheit“ {{name}} verknüpfen und trennen kann. Beide Seiten listen authenticators selbst auf, client/plugins.ts bleibt also unverändert; nur eine Anmeldeseite, die useAuthenticatorSignInButtons() noch nicht aufruft, muss es ergänzen.',
-    testsProvider:
-      'Füge einen Test für den Anmeldeablauf hinzu und führe lint, typecheck, test und build aus. Eine Datenbankmigration ist nicht nötig.',
-    configIntro: 'Konfiguration als Ausgangspunkt:',
-    config: {
-      merge:
-        'in das vorhandene defineAuthConfig() einfügen und vorhandene Einträge beibehalten',
-      discovery: 'A. Der Anbieter veröffentlicht OIDC-Discovery.',
-      endpoints:
-        'B. Reines OAuth 2.0: Verwende stattdessen diesen Eintrag. Die Benutzerinfo muss sub oder id sowie email liefern.',
-      placeholderEmail:
-        'Better Auth verlangt eine E-Mail-Adresse; an Adressen mit der Endung .invalid wird nie etwas gesendet.',
-      authCode:
-        'DingTalk gibt den Code als authCode zurück; Better Auth liest code.',
-      corpToken:
-        'Gib niemals das Zugriffstoken des Unternehmens zurück: Better Auth würde es als das dieser Person speichern.',
-    },
-    doneProvider:
-      'Sag mir danach, welche Dateien du geändert hast und welche Umgebungsvariablen die Bereitstellung setzen muss.',
-    passkey: {
-      intro:
-        'Aktiviere Passkeys in dieser NocoBase-Anwendung (das offizielle Better-Auth-Plugin passkey, aus dem Paket @better-auth/passkey).',
-      add: "Installiere @better-auth/passkey in derselben Version wie better-auth. Füge in server/config/auth.ts passkey aus @better-auth/passkey mit rpName {{appName}} zu den plugins hinzu und lies rpID (den Hostnamen) und origin aus app.publicOrigin, statt sie fest einzutragen; die öffentliche Adresse ist {{origin}}, setze also app.publicOrigin darauf. Übergib schema: { passkey: { fields: { credentialID: 'credentialId' } } }, weil Spaltennamen in snake_case credentialID nicht zurückbilden können. Füge in client/config/auth.ts passkeyClient aus @better-auth/passkey/client hinzu und behalte die bereits vorhandenen Plugins bei.",
-      migration:
-        'Füge in database/main/migrations/ eine Migration hinzu, die dem passkey-Schema der installierten Version folgt (der Skill enthält das für 1.7.21) und credentialID als credentialId speichert: lege die Tabelle passkey an, mit einem down. Führe weder das eigene migrate von better-auth noch die Schemagenerierung aus.',
-      account:
-        'Füge „Konto und Sicherheit“ einen Abschnitt „Passkeys“ hinzu (erweitere die Seite oder ersetze sie mit authentication({ accountSecurityComponentLoader })), in dem Personen ihre Passkeys hinzufügen, umbenennen und löschen.',
-      signIn:
-        'Füge der Anmeldeseite „Mit einem Passkey anmelden“ hinzu (signIn.passkey).',
-      tests:
-        'Bestätige, dass „Konto und Sicherheit“ den Abschnitt „Passkeys“ zeigt und die Anmeldeseite die Passkey-Schaltfläche. Füge einen Migrationstest hinzu und führe lint, typecheck, test und build aus.',
-    },
-    doneMethod:
-      'Sag mir danach, welche Dateien du geändert hast und worauf bei der Bereitstellung zu achten ist.',
-  },
-  sso: {
-    breadcrumb: 'Single Sign-on oder Social-Anmeldung aktivieren',
-    title: 'Single Sign-on (OIDC) aktivieren',
-    socialTitle: 'Social-Anmeldung aktivieren',
-    description:
-      'Erstellen Sie beim Identitätsanbieter eine Anwendung und geben Sie dann den folgenden Prompt Ihrem Entwicklungsagenten (Claude Code, Codex und Ähnliche, im Repository der Anwendung). Das Client-Secret bleibt in den Umgebungsvariablen der Bereitstellung und wird hier nie eingegeben. Diese Seite speichert nichts.',
-    provider: 'Identitätsanbieter',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'Andere',
-    id: 'Kennung',
-    idLocked:
-      'Die ID von {{name}}, die Teil der Callback-URL ist. Wählen Sie für einen anderen Anbieter „Andere“.',
-    idHint:
-      'Teil der Callback-URL. Ändern Sie sie nach der Bereitstellung nicht, sonst funktionieren verknüpfte Konten nicht mehr.',
-    createApp: '1. Anwendung bei {{name}} erstellen',
-    copy: 'Kopieren',
-    copied: 'Kopiert',
-    callbackHint:
-      'Tragen Sie diese Callback-URL als Weiterleitungs-URL in der Entwicklerkonsole von {{name}} ein und notieren Sie Client-ID und Client-Secret.',
-    publicOriginMissing:
-      'app.publicOrigin ist nicht gesetzt, daher verwendet die Callback-URL die Adresse, die Sie gerade aufrufen. Prüfen Sie, ob es die öffentliche Adresse ist.',
-    firstSignIn: '2. Erste Anmeldung',
-    create: 'Konto automatisch erstellen',
-    createHint:
-      'Die erste Anmeldung mit {{name}} erstellt einen neuen Benutzer mit denselben Rollen wie bei der Selbstregistrierung.',
-    existing: 'Nur bestehende Konten',
-    existingHint:
-      'Laden Sie Personen zuerst unter „Benutzer“ ein; sie verknüpfen {{name}} unter „Konto und Sicherheit“, bevor sie sich damit anmelden.',
-    handOver: '3. An einen Agenten übergeben',
-    promptHint:
-      'Wird mit den obigen Auswahlen aktualisiert; bearbeiten Sie ihn bei Bedarf vor dem Kopieren.',
-    deploy: '4. Bereitstellen',
-    deployDescription:
-      'Setzen Sie {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET in der Bereitstellung und stellen Sie erneut bereit. Unter „Anmeldemethoden“ zeigt die Zeile „An“, und die Anmeldeseite zeigt „Mit {{name}} anmelden“.',
-    back: 'Zurück',
-  },
   authenticatorUi: {
     listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
     loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
@@ -516,10 +373,6 @@ const deDE: LocaleResource<typeof enUS> = {
       description:
         'Fragt nach dem Passwort nach einem Einmalcode. Niemand muss sie nutzen: Jede Person richtet sie selbst unter „{{link}}“ ein.',
     },
-    activation: {
-      title: '{{name}} aktivieren',
-      hint: 'Geben Sie diese Zeile Ihrem Entwicklungs-Agenten. Nach dem erneuten Bereitstellen lässt sich dieser Typ hier hinzufügen.',
-    },
     remove: {
       title: '{{name}} löschen?',
       description:
@@ -529,6 +382,13 @@ const deDE: LocaleResource<typeof enUS> = {
       action: 'Löschen',
       done: '{{name}} wurde gelöscht',
       failed: '{{name}} konnte nicht gelöscht werden. Versuchen Sie es erneut.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'Passkey',
+      prompt:
+        'Führen Sie pnpm nocobase plugin register auth-passkey aus, um das Passkey-Plugin zu aktivieren.',
     },
   },
   twoFactorSignIn: {

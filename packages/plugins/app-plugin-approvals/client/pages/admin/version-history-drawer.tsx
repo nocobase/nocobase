@@ -103,7 +103,7 @@ export function VersionHistoryDrawer({
                 .filter(Boolean)
                 .join(t('center.flow.separator'));
               const canActivate =
-                access.manageFlows &&
+                access.publish &&
                 (!version.current || version.state === 'pendingActivation');
               const deleteReason = version.referenced
                 ? t('center.errors.HAS_DOCUMENTS')

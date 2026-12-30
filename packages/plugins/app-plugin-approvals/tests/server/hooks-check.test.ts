@@ -174,6 +174,110 @@ describe('hook event files', () => {
       });
   });
 
+  it('accepts the hooks of the steps a container holds, but not those of the container', async () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('group', {
+      type: 'group',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+      container: {
+        async onChildSettle() {
+          return { kind: 'wait' };
+        },
+      },
+    });
+    const flow = changedFlow((f) => {
+      f.nodes[0] = {
+        key: 'group',
+        type: 'group',
+        name: 'Group',
+        config: { branches: [{ node: f.nodes[0] }] },
+      };
+    });
+    const child = flow.nodes[0].config.branches[0].node.key;
+    const hooks = (key: string) =>
+      Object.fromEntries(
+        NODE_HOOK_PHASES.map((phase) => [
+          `hooks/node.${key}.${phase}.ts`,
+          hook(`node.${key}.${phase}`, 'run() {}'),
+        ]),
+      );
+    const run = (key: string) =>
+      check(
+        { 'flow.json': flow, ...hooks(key) },
+        { ...checkContext, extensions },
+      );
+    expect(await run(child)).toEqual([]);
+    expect((await run('group')).map((p) => [p.file, p.code]).sort()).toEqual(
+      Object.keys(hooks('group'))
+        .sort()
+        .map((file) => [file, 'HOOKS_SHAPE']),
+    );
+  });
+
+  it('accepts the phases a plugin step type declares, with its own outcomes', async () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('verification', {
+      type: 'verification',
+      schema: { type: 'object' },
+      outcomes: ['done', 'unconfirmed'],
+      hooks: ['afterEnter', 'afterLeave'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const flow = changedFlow((f) => {
+      f.nodes.unshift({
+        key: 'seal',
+        type: 'verification',
+        name: 'Seal',
+        config: {},
+      });
+    });
+    const run = (phase: string, source: string) =>
+      check(
+        {
+          'flow.json': flow,
+          [`hooks/node.seal.${phase}.ts`]: hook(`node.seal.${phase}`, source),
+        },
+        { ...checkContext, extensions },
+      );
+    expect(
+      await run(
+        'afterEnter',
+        "run(ctx) { void (ctx.node.type === 'verification'); }",
+      ),
+    ).toEqual([]);
+    expect(
+      await run(
+        'afterLeave',
+        "when: { outcome: ['unconfirmed', 'cancelled'] }, run(ctx) { void (ctx.outcome === 'unconfirmed'); }",
+      ),
+    ).toEqual([]);
+    expect(
+      await run('afterLeave', "run(ctx) { void (ctx.outcome === 'unknown'); }"),
+    ).toEqual([expect.objectContaining({ code: 'HOOKS_TYPE' })]);
+    expect(
+      await run('afterLeave', "when: { outcome: ['unknown'] }, run() {}"),
+    ).toEqual([expect.objectContaining({ code: 'HOOKS_WHEN_INVALID' })]);
+    for (const phase of ['beforeAct', 'afterAct'])
+      expect(await run(phase, 'run() {}')).toEqual([
+        expect.objectContaining({
+          code: 'HOOKS_SHAPE',
+          level: 'error',
+          file: `hooks/node.seal.${phase}.ts`,
+          message: expect.stringMatching(
+            /seal.*verification.*supports only afterEnter, afterLeave/,
+          ),
+        }),
+      ]);
+  });
+
   it('reports an unknown node at its hook file', async () => {
     const file = 'hooks/node.finance.afterEnter.ts';
     expect(

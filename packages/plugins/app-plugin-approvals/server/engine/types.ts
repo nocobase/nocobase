@@ -24,7 +24,9 @@ import type {
 import type { AttachmentRow } from '../documents/attachments.js';
 import type {
   CompiledApproveNode,
+  CompiledCcNode,
   CompiledHandleNode,
+  CompiledPluginNode,
   FlowModel,
 } from '../compiler/index.js';
 
@@ -39,6 +41,8 @@ import type {
 
 export type Id = string | number;
 export type WorkNode = CompiledApproveNode | CompiledHandleNode;
+/** A step whose hooks run: a plugin step's only for the phases its type declares. */
+export type HookedNode = WorkNode | CompiledCcNode | CompiledPluginNode;
 export type HookAction = ActContext<object>['action'] | (string & {});
 export type AutoDecision = {
   reason: AutoReason;
@@ -230,7 +234,13 @@ export interface Operation {
   conclusion?: Conclusion;
   conclusionComment?: string | null;
   describeConclusion?: ApprovalNotice['describe'] | undefined;
-  leaving?: { node: WorkNode; run: NodeRunRow };
+  /** The step whose result concluded the run: its `afterLeave` hook runs once the document has its new state. */
+  leaving?: {
+    node: HookedNode;
+    run: NodeRunRow;
+    outcome: string;
+    target?: string;
+  };
   /** Where the run stops when the operation ends without a conclusion. */
   position?: string;
   /** Sent after the commit; dropped with a rollback. */
@@ -247,6 +257,7 @@ export interface Operation {
 /** One step of the path a document is expected to take (api.md section 3, `ApprovalPathStep`). */
 export interface PathStep {
   readonly containerKey?: string;
+  readonly skippedChildren?: number;
   readonly deferred?: boolean;
   readonly verdict?: Verdict;
   readonly policy?: {

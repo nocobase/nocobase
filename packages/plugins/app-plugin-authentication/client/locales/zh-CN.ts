@@ -90,7 +90,6 @@ const zhCN: AuthenticationResource = {
     },
     methods: {
       missingSettings: '{{provider}} 缺少 {{settings}}',
-      migration: '数据库迁移',
       password: {
         title: '账号密码',
         descriptionEmail: '邮箱 + 密码',
@@ -242,136 +241,6 @@ const zhCN: AuthenticationResource = {
       },
     },
   },
-  guide: {
-    handOver: '交给 Agent',
-    promptHint: '提示词已按本应用当前的配置填好；需要时可以先改再复制。',
-    publicOriginMissing:
-      '没有设置 app.publicOrigin，提示词按当前访问地址（{{origin}}）填写，请确认是正式访问域名。',
-    notes: '注意',
-    after: '部署后',
-    passkey: {
-      title: '开启通行密钥',
-      description:
-        '开启后，用户在「账号与安全」里添加通行密钥（指纹、面容或安全密钥）；登录页出现「使用通行密钥登录」。开启要改代码、加数据库迁移并重新部署：把下面的提示词交给你的开发 Agent（Claude Code、Codex 等，在应用代码仓库里运行）即可。本页不保存任何内容。',
-      note1:
-        '必须通过 HTTPS 访问（本机 localhost 除外），否则浏览器不允许使用通行密钥。',
-      note2: '部署后修改域名，已添加的通行密钥都会失效。',
-      after:
-        '登录页出现「使用通行密钥登录」，「账号与安全」出现「通行密钥」区块。',
-    },
-  },
-  prompt: {
-    title: '提示词',
-    copy: '复制提示词',
-    label: '交给开发 Agent 的提示词',
-    followSignIn:
-      '按 nocobase-app-plugin-authentication Skill 的「Adding sign-in methods」做：',
-    followPlugin:
-      '按 nocobase-app-plugin-authentication Skill 的「Enabling an official Better Auth plugin」做：',
-    discoveryUnknown:
-      '（{{name}} 提供的 OIDC discovery 地址，以 /.well-known/openid-configuration 结尾）',
-    sso: {
-      intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 单点登录（auth.authenticators，type: oidc）。',
-      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 oidc，discoveryUrl 为 {{discovery}}，保留已有的条目。',
-    },
-    application: '应用名为 {{appName}}，访问地址为 {{origin}}。',
-    oauth: {
-      intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 登录。type: social 不支持 {{name}}，请在 auth.authenticators 里用 type: oidc 接入，它也支持填写 OAuth 2.0 提供方的各个端点。',
-      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 oidc，保留已有的条目。如果 {{name}} 提供 OIDC 发现地址，就填 discoveryUrl；否则按 {{name}} 的文档填写 authorizationUrl、tokenUrl、userInfoUrl，这时用户信息必须用 sub 或 id 返回账号标识，并返回邮箱。如果 {{name}} 的接口不是这样，就按 Skill 的 authenticators 参考文档中「Provide a type from the application」一节为它注册认证器类型。',
-    },
-    social: {
-      intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 登录（auth.authenticators，type: social）。',
-      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 social，provider 为 {{id}}，保留已有的条目。',
-    },
-    custom: {
-      intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 单点登录。{{name}} 的登录接口不符合 OIDC 标准，不能用 type: oidc 接入：请为它注册一个认证器类型，再在 auth.authenticators 里配置。',
-      add: '按 Skill 的 authenticators 参考文档中「Provide a type from the application」一节，在 server/providers/{{id}}-sign-in.ts 里通过 authenticatorTypesToken 注册类型 {{type}}，并把这个 provider 加到 server/providers/index.ts。然后在 server/config/auth.ts 的 authenticators 里加 {{id}}，使用这个类型，保留已有的条目。',
-      feishu:
-        'Client ID 是飞书应用的 App ID，Client Secret 是 App Secret；账号按 union_id 识别。需要邮箱时，在飞书应用里开通权限 contact:user.email:readonly，并在 scopes 里申请它。',
-      dingtalk:
-        'Client ID 和 Client Secret 用钉钉应用的，应用要开通权限 Contact.User.Read；账号按 unionId 识别。如果只允许本组织的人登录，在 scopes 里申请 openid 和 corpid，并拒绝 corpId 不是本组织的 token。',
-      wecom:
-        'Client ID 是企业 ID（CorpID），Client Secret 是应用的 Secret，agentId 是应用的 AgentId；账号按 userid 识别。在企业微信管理后台，把 {{origin}} 的域名设为应用网页授权登录的回调域，并把服务器的出口 IP 加入企业可信 IP。',
-    },
-    credentials:
-      'clientId、clientSecret 在 env 里从环境变量 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 映射，不要写进代码。',
-    firstSignIn: {
-      create: '首次登录：自动创建账号，角色同自助注册（signUp: create）。',
-      existing:
-        '首次登录：只允许已有账号（signUp: existing）。先在「用户」里邀请，用户在「账号与安全」里绑定 {{name}} 后才能用它登录。',
-    },
-    matching:
-      '认证器按提供方的身份对应账号，不会按邮箱合并到已有用户，所以不用改 account.accountLinking。',
-    callback:
-      '回调地址是 {{callback}}，确认 app.publicOrigin 设为 {{origin}}。',
-    checkProvider:
-      '确认登录页出现「使用 {{name}} 登录」，「账号与安全」能绑定、解绑 {{name}}。两处都会自动列出认证器，不用改 client/plugins.ts；只有登录页还没有调用 useAuthenticatorSignInButtons() 时才需要加上。',
-    testsProvider:
-      '补上登录流程测试，跑通 lint、typecheck、test、build。不需要数据库迁移。',
-    configIntro: '可以从这段配置开始：',
-    config: {
-      merge: '合并到已有的 defineAuthConfig()，保留已有的条目',
-      discovery: 'A. 提供方发布了 OIDC discovery。',
-      endpoints:
-        'B. 普通 OAuth 2.0：改用这个条目。用户信息必须返回 sub 或 id，以及 email。',
-      placeholderEmail:
-        'Better Auth 要求有邮箱；以 .invalid 结尾的地址不会收到邮件。',
-      authCode: '钉钉用 authCode 返回授权码，Better Auth 读取的是 code。',
-      corpToken:
-        '不要返回企业的 access token：Better Auth 会把它当成这个人自己的 token 保存。',
-    },
-    doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
-    passkey: {
-      intro:
-        '请在这个 NocoBase 应用里开启通行密钥（Better Auth 官方插件 passkey，在 @better-auth/passkey 包里）。',
-      add: "按 better-auth 的同一版本安装 @better-auth/passkey。在 server/config/auth.ts 的 plugins 里加 @better-auth/passkey 的 passkey，rpName 为 {{appName}}，rpID（主机名）和 origin 从 app.publicOrigin 读取、不要写死；正式地址是 {{origin}}，同时把它设为 app.publicOrigin。传入 schema: { passkey: { fields: { credentialID: 'credentialId' } } }，因为蛇形列名无法还原 credentialID。在 client/config/auth.ts 里加 @better-auth/passkey/client 的 passkeyClient，保留已有插件。",
-      migration:
-        '按已安装版本的 passkey schema（Skill 里有 1.7.21 对应的迁移），在 database/main/migrations/ 加一个迁移，credentialID 存为 credentialId：新建 passkey 表，写好 down。不要用 better-auth 自带的 migrate 或 schema 生成。',
-      account:
-        '在「账号与安全」加「通行密钥」区块（扩展页面，或用 authentication({ accountSecurityComponentLoader }) 整页替换），能添加、重命名、删除通行密钥。',
-      signIn: '登录页加「使用通行密钥登录」（signIn.passkey）。',
-      tests:
-        '确认「账号与安全」出现「通行密钥」区块、登录页出现通行密钥按钮。补上迁移测试，跑通 lint、typecheck、test、build。',
-    },
-    doneMethod: '完成后告诉我改了哪些文件，以及部署时要注意什么。',
-  },
-  sso: {
-    breadcrumb: '开启单点登录或社交账号登录',
-    title: '开启单点登录（OIDC）',
-    socialTitle: '开启社交账号登录',
-    description:
-      '先在身份提供方创建应用，再把下面的提示词交给你的开发 Agent（Claude Code、Codex 等，在应用代码仓库里运行）。Client Secret 只放在部署环境变量里，不在本页输入。本页不保存任何内容。',
-    provider: '身份提供方',
-    presets: { feishu: '飞书', dingtalk: '钉钉', wecom: '企业微信' },
-    other: '其他',
-    id: '标识',
-    idLocked:
-      '这是 {{name}} 的标识，出现在回调地址里。要接入其他提供方，请选「其他」。',
-    idHint: '出现在回调地址里，部署后不要再改，否则已绑定的账号会失效。',
-    createApp: '1. 在 {{name}} 创建应用',
-    copy: '复制',
-    copied: '已复制',
-    callbackHint:
-      '把回调地址填到 {{name}} 开发者后台的重定向 URL，记下 Client ID 和 Client Secret。',
-    publicOriginMissing:
-      '没有设置 app.publicOrigin，回调地址按当前访问地址生成，请确认是正式访问域名。',
-    firstSignIn: '2. 首次登录',
-    create: '自动创建账号',
-    createHint: '第一次用 {{name}} 登录时创建新用户，角色同自助注册。',
-    existing: '只允许已有账号',
-    existingHint:
-      '先在「用户」里邀请，用户在「账号与安全」里绑定 {{name}} 后才能用它登录。',
-    handOver: '3. 交给 Agent',
-    promptHint: '随上面的选择自动更新；需要时可以先改再复制。',
-    deploy: '4. 部署',
-    deployDescription:
-      '在部署环境设置 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 后重新部署。回到「认证器」看到它已开启，登录页出现「使用 {{name}} 登录」。',
-    back: '返回',
-  },
 
   authenticatorUi: {
     listFailed: '无法加载认证器。',
@@ -456,10 +325,6 @@ const zhCN: AuthenticationResource = {
       description:
         '输完密码后再输入一次性验证码。不强制所有人使用，用户在「{{link}}」里自行绑定。',
     },
-    activation: {
-      title: '激活「{{name}}」',
-      hint: '把这行内容交给你的开发智能体。应用重新部署后，即可在此添加这个类型。',
-    },
     remove: {
       title: '删除「{{name}}」？',
       description: '删除后立即无法再用它登录，它的设置也会被删除。',
@@ -468,6 +333,13 @@ const zhCN: AuthenticationResource = {
       action: '删除',
       done: '已删除「{{name}}」',
       failed: '无法删除「{{name}}」，请重试。',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: '通行密钥（Passkey）',
+      prompt:
+        '运行 pnpm nocobase plugin register auth-passkey 启用通行密钥插件。',
     },
   },
   twoFactorSignIn: {
