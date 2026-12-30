@@ -25,6 +25,8 @@ const esES: LocaleResource<typeof enUS> = {
     description:
       'Gestiona dónde se guardan los archivos y consulta las funciones que usan cada disco.',
     checkAction: 'Comprobar almacenamiento',
+    configureAction: 'Configurar almacenamiento',
+    separator: ', ',
     refresh: 'Actualizar',
     refreshErrors: {
       failed: 'No se pudo actualizar. Se muestran los últimos datos cargados.',
@@ -45,7 +47,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nombre',
-      type: 'Tipo · ubicación',
+      type: 'Tipo y ubicación',
       visibility: 'Visibilidad',
       maxFileSize: 'Tamaño máximo de archivo',
       usages: 'Funciones',
@@ -204,9 +206,9 @@ const esES: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Predeterminado ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplicación',
-    filesValue_one: '{{files}} archivo · {{size}}',
-    filesValue_many: '{{files}} archivos · {{size}}',
-    filesValue_other: '{{files}} archivos · {{size}}',
+    filesValue_one: '{{files}} archivo ({{size}})',
+    filesValue_many: '{{files}} archivos ({{size}})',
+    filesValue_other: '{{files}} archivos ({{size}})',
     filesUnavailable: 'No se pudo contar',
     empty: {
       title: 'Ninguna función guarda archivos todavía',

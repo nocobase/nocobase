@@ -23,6 +23,8 @@ const viVN: LocaleResource<typeof enUS> = {
     navDescription: 'Nơi lưu các tệp đã tải lên và những tính năng lưu tệp',
     description: 'Quản lý nơi lưu tệp và xem các tính năng sử dụng từng ổ đĩa.',
     checkAction: 'Kiểm tra lưu trữ',
+    configureAction: 'Cấu hình lưu trữ',
+    separator: ', ',
     refresh: 'Làm mới',
     refreshErrors: {
       failed: 'Làm mới không thành công. Đang hiển thị dữ liệu tải lần trước.',
@@ -42,7 +44,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Tên',
-      type: 'Loại · vị trí',
+      type: 'Loại và vị trí',
       visibility: 'Phạm vi truy cập',
       maxFileSize: 'Kích thước tệp tối đa',
       usages: 'Tính năng',
@@ -197,8 +199,8 @@ const viVN: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Mặc định ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Ứng dụng',
-    filesValue_one: '{{files}} tệp · {{size}}',
-    filesValue_other: '{{files}} tệp · {{size}}',
+    filesValue_one: '{{files}} tệp ({{size}})',
+    filesValue_other: '{{files}} tệp ({{size}})',
     filesUnavailable: 'Không thể đếm',
     empty: {
       title: 'Chưa có tính năng nào lưu tệp',

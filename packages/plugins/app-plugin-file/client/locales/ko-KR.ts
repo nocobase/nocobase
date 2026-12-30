@@ -24,6 +24,8 @@ const koKR: LocaleResource<typeof enUS> = {
       '업로드한 파일의 저장 위치와 파일을 저장하는 기능을 확인합니다.',
     description: '파일의 저장 위치를 관리하고 디스크별 사용 기능을 확인합니다.',
     checkAction: '스토리지 점검',
+    configureAction: '스토리지 설정',
+    separator: ', ',
     refresh: '새로 고침',
     refreshErrors: {
       failed: '새로 고치지 못했습니다. 마지막으로 불러온 데이터를 표시합니다.',
@@ -43,7 +45,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '이름',
-      type: '유형 · 위치',
+      type: '유형 및 위치',
       visibility: '공개 범위',
       maxFileSize: '최대 파일 크기',
       usages: '사용 기능',
@@ -193,8 +195,8 @@ const koKR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 기본값({{disk}})',
     plugin: '“{{plugin}}” 플러그인',
     application: '애플리케이션',
-    filesValue_one: '파일 {{files}}개 · {{size}}',
-    filesValue_other: '파일 {{files}}개 · {{size}}',
+    filesValue_one: '파일 {{files}}개({{size}})',
+    filesValue_other: '파일 {{files}}개({{size}})',
     filesUnavailable: '집계하지 못했습니다',
     empty: {
       title: '파일을 저장하는 기능이 없습니다',

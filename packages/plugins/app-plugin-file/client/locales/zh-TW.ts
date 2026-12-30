@@ -23,6 +23,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     navDescription: '上傳的檔案存在哪裡，以及哪些功能在存檔案',
     description: '管理檔案的儲存位置，並查看使用各個磁碟的功能。',
     checkAction: '檢查儲存',
+    configureAction: '設定儲存',
+    separator: '，',
     refresh: '重新整理',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
@@ -41,7 +43,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '名稱',
-      type: '類型 · 位置',
+      type: '類型和位置',
       visibility: '可見性',
       maxFileSize: '單檔上限',
       usages: '使用方',
@@ -186,8 +188,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 預設（{{disk}}）',
     plugin: '{{plugin}} 外掛',
     application: '應用程式',
-    filesValue_one: '{{files}} 個檔案 · {{size}}',
-    filesValue_other: '{{files}} 個檔案 · {{size}}',
+    filesValue_one: '{{files}} 個檔案（{{size}}）',
+    filesValue_other: '{{files}} 個檔案（{{size}}）',
     filesUnavailable: '無法統計',
     empty: {
       title: '還沒有功能在存檔案',

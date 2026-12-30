@@ -1188,7 +1188,7 @@ describe('disk settings', () => {
     const row = (await screen.findByRole('link', { name: 'archive' })).closest(
       'tr',
     )!;
-    expect(within(row).getByText('3 files · 2 kB')).toBeTruthy();
+    expect(within(row).getByText('3 files (2 kB)')).toBeTruthy();
     expect(within(row).getByText('0 features')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /Features/ }));
     expect(await screen.findByText(/^On archive: 3 files/)).toBeTruthy();

@@ -23,6 +23,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     navDescription: '上传的文件存在哪里，以及哪些功能在存文件',
     description: '管理文件的存储位置，并查看使用各个磁盘的功能。',
     checkAction: '检查存储',
+    configureAction: '配置存储',
+    separator: '，',
     refresh: '刷新',
     refreshErrors: {
       failed: '刷新失败，当前显示上次加载的数据。',
@@ -40,7 +42,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '名称',
-      type: '类型 · 位置',
+      type: '类型和位置',
       visibility: '可见性',
       maxFileSize: '单文件上限',
       usages: '使用方',
@@ -185,8 +187,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 默认（{{disk}}）',
     plugin: '{{plugin}} 插件',
     application: '应用',
-    filesValue_one: '{{files}} 个文件 · {{size}}',
-    filesValue_other: '{{files}} 个文件 · {{size}}',
+    filesValue_one: '{{files}} 个文件（{{size}}）',
+    filesValue_other: '{{files}} 个文件（{{size}}）',
     filesUnavailable: '无法统计',
     empty: {
       title: '还没有功能在存文件',

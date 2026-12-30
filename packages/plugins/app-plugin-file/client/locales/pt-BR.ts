@@ -26,6 +26,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     description:
       'Gerencie onde os arquivos são armazenados e veja os recursos que usam cada disco.',
     checkAction: 'Verificar armazenamento',
+    configureAction: 'Configurar armazenamento',
+    separator: ', ',
     refresh: 'Atualizar',
     refreshErrors: {
       failed: 'Falha ao atualizar. Exibindo os últimos dados carregados.',
@@ -46,7 +48,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nome',
-      type: 'Tipo · local',
+      type: 'Tipo e local',
       visibility: 'Visibilidade',
       maxFileSize: 'Tamanho máximo do arquivo',
       usages: 'Recursos',
@@ -200,9 +202,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Padrão ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplicação',
-    filesValue_one: '{{files}} arquivo · {{size}}',
-    filesValue_many: '{{files}} arquivos · {{size}}',
-    filesValue_other: '{{files}} arquivos · {{size}}',
+    filesValue_one: '{{files}} arquivo ({{size}})',
+    filesValue_many: '{{files}} arquivos ({{size}})',
+    filesValue_other: '{{files}} arquivos ({{size}})',
     filesUnavailable: 'Não foi possível contar',
     empty: {
       title: 'Nenhum recurso armazena arquivos ainda',

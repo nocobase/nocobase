@@ -25,6 +25,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     description:
       'ファイルの保存先を管理し、各ディスクを使っている機能を確認できます。',
     checkAction: 'ストレージを確認',
+    configureAction: 'ストレージを設定',
+    separator: '、',
     refresh: '再読み込み',
     refreshErrors: {
       failed:
@@ -45,7 +47,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '名前',
-      type: '種類 · 場所',
+      type: '種類と場所',
       visibility: '公開範囲',
       maxFileSize: 'ファイルサイズ上限',
       usages: '利用機能',
@@ -198,8 +200,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 既定（{{disk}}）',
     plugin: '「{{plugin}}」プラグイン',
     application: 'アプリケーション',
-    filesValue_one: '{{files}}件のファイル · {{size}}',
-    filesValue_other: '{{files}}件のファイル · {{size}}',
+    filesValue_one: '{{files}}件のファイル（{{size}}）',
+    filesValue_other: '{{files}}件のファイル（{{size}}）',
     filesUnavailable: '集計できませんでした',
     empty: {
       title: 'ファイルを保存している機能はまだありません',

@@ -26,6 +26,8 @@ const idID: LocaleResource<typeof enUS> = {
     description:
       'Kelola tempat penyimpanan file dan lihat fitur yang menggunakan setiap disk.',
     checkAction: 'Periksa penyimpanan',
+    configureAction: 'Konfigurasikan penyimpanan',
+    separator: ', ',
     refresh: 'Muat ulang',
     refreshErrors: {
       failed: 'Gagal memuat ulang. Menampilkan data yang terakhir dimuat.',
@@ -45,7 +47,7 @@ const idID: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nama',
-      type: 'Tipe · lokasi',
+      type: 'Tipe dan lokasi',
       visibility: 'Visibilitas',
       maxFileSize: 'Ukuran file maks.',
       usages: 'Fitur',
@@ -197,8 +199,8 @@ const idID: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Bawaan ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplikasi',
-    filesValue_one: '{{files}} file · {{size}}',
-    filesValue_other: '{{files}} file · {{size}}',
+    filesValue_one: '{{files}} file ({{size}})',
+    filesValue_other: '{{files}} file ({{size}})',
     filesUnavailable: 'Tidak dapat dihitung',
     empty: {
       title: 'Belum ada fitur yang menyimpan file',

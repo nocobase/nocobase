@@ -1,14 +1,17 @@
 // @vitest-environment node
 import { createDriveDriverRegistry, type DriveText } from '@nocobase/drive';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { createI18nMiddleware, I18nRuntime } from '@nocobase/i18n/server';
 import { Hono } from 'hono';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import client from '../client/index.js';
+import english from '../client/locales/en-US.js';
 import server, {
   createFileServerPlugin,
   FILE_COLUMNS,
 } from '../server/index.js';
 import { describeDriver, diskFields, valueAt } from '../server/disk-fields.js';
+import { FileStorageAuthorizationProvider } from '../server/providers/authorization.js';
 import serverLocales from '../server/locales/index.js';
 import { requestText } from '../server/request-text.js';
 import storageRoutes from '../server/routes/index.js';
@@ -34,6 +37,26 @@ it('provides services, public disk limits and the file storage settings page wit
     'ru-RU',
     'ko-KR',
   ]);
+});
+
+it('names every storage permission action in the English locale', async () => {
+  const define = vi.fn();
+  const container = {
+    has: () => true,
+    resolve: () => ({ resources: { define } }),
+  };
+  await new FileStorageAuthorizationProvider({
+    container,
+  } as unknown as AppPluginApplication).boot();
+  const { actions } = define.mock.calls[0][0] as {
+    actions: Record<string, { title: { key: string; ns: string } }>;
+  };
+  const own = Object.values(actions)
+    .map(({ title }) => title)
+    .filter(({ ns }) => ns === '@nocobase/app-plugin-file');
+  expect(own).toHaveLength(2);
+  for (const { key } of own)
+    expect(valueAt(english, key)).toEqual(expect.any(String));
 });
 
 it('publishes the file column contract from the Server entry', () => {

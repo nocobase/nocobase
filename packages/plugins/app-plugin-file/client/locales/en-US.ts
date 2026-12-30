@@ -21,6 +21,8 @@ export default {
     description:
       'Manage where files are stored, and see the features that use each disk.',
     checkAction: 'Check storage',
+    configureAction: 'Configure storage',
+    separator: ', ',
     refresh: 'Refresh',
     refreshErrors: {
       failed: 'Refresh failed. Showing the last loaded data.',
@@ -40,7 +42,7 @@ export default {
     },
     columns: {
       name: 'Name',
-      type: 'Type · location',
+      type: 'Type and location',
       visibility: 'Visibility',
       maxFileSize: 'Max file size',
       usages: 'Features',
@@ -195,8 +197,8 @@ export default {
     diskConfigDefault: '{{path}} → Default ({{disk}})',
     plugin: '{{plugin}} plugin',
     application: 'Application',
-    filesValue_one: '{{files}} file · {{size}}',
-    filesValue_other: '{{files}} files · {{size}}',
+    filesValue_one: '{{files}} file ({{size}})',
+    filesValue_other: '{{files}} files ({{size}})',
     filesUnavailable: 'Could not be counted',
     empty: {
       title: 'No feature stores files yet',

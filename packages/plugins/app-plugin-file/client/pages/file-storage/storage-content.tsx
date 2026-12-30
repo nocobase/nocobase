@@ -561,7 +561,8 @@ function DiskList({
                     className='max-w-80 truncate text-xs text-muted-foreground'
                     title={location}
                   >
-                    <span className='font-mono'>{disk.driver}</span> ·{' '}
+                    <span className='font-mono'>{disk.driver}</span>
+                    {t('storage.separator')}
                     {location}
                   </div>
                 </TableCell>
@@ -906,11 +907,16 @@ function DiskDetail({
               </span>
             </span>
           }
-          description={`${driverLabel(disk.driver, view, t)} · ${
-            disk.isDefault
-              ? t('storage.defaultSubtitle')
-              : t('storage.notDefaultSubtitle')
-          }`}
+          description={
+            <>
+              <span className='block'>{driverLabel(disk.driver, view, t)}</span>
+              <span className='block'>
+                {disk.isDefault
+                  ? t('storage.defaultSubtitle')
+                  : t('storage.notDefaultSubtitle')}
+              </span>
+            </>
+          }
           actions={
             view.canCheck || onReload ? (
               <>
@@ -929,6 +935,10 @@ function DiskDetail({
                       {t('storage.actions.edit')}
                     </Button>
                   )}
+                <RowActions
+                  label={t('storage.rowActions', { disk: disk.name })}
+                  actions={menu}
+                />
                 {onReload && (
                   <FileStorageRefreshButton
                     onReload={onReload}
@@ -936,10 +946,6 @@ function DiskDetail({
                     t={t}
                   />
                 )}
-                <RowActions
-                  label={t('storage.rowActions', { disk: disk.name })}
-                  actions={menu}
-                />
               </>
             ) : undefined
           }
@@ -1214,7 +1220,7 @@ function CheckPanel({
             <CardAction className='row-span-1 self-center text-xs text-muted-foreground'>
               {checkedAgo(result, t, locale)}
               {timed?.checkedAt === result.checkedAt &&
-                ` · ${formatDuration(timed.ms, locale)}`}
+                `${t('storage.separator')}${formatDuration(timed.ms, locale)}`}
             </CardAction>
           </CardHeader>
           <CardContent className='@container space-y-4'>
@@ -1304,7 +1310,9 @@ function locationText(
         { host: mark(location.endpointHost) },
       ),
   ].filter(Boolean);
-  return parts.length ? parts.join(' · ') : t('storage.location.notDescribed');
+  return parts.length
+    ? parts.join(t('storage.separator'))
+    : t('storage.location.notDescribed');
 }
 
 function usageTitle(usage: StorageUsage, t: Translate): string {

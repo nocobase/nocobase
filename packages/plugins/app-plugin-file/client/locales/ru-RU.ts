@@ -25,6 +25,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     description:
       'Управление местом хранения файлов и список функций, использующих каждый из дисков.',
     checkAction: 'Проверить хранилище',
+    configureAction: 'Настроить хранилище',
+    separator: ', ',
     refresh: 'Обновить',
     refreshErrors: {
       failed:
@@ -47,7 +49,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Название',
-      type: 'Тип · расположение',
+      type: 'Тип и расположение',
       visibility: 'Доступ',
       maxFileSize: 'Макс. размер файла',
       usages: 'Функции',
@@ -207,10 +209,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → по умолчанию ({{disk}})',
     plugin: 'Плагин «{{plugin}}»',
     application: 'Приложение',
-    filesValue_one: '{{files}} файл · {{size}}',
-    filesValue_few: '{{files}} файла · {{size}}',
-    filesValue_many: '{{files}} файлов · {{size}}',
-    filesValue_other: '{{files}} файла · {{size}}',
+    filesValue_one: '{{files}} файл ({{size}})',
+    filesValue_few: '{{files}} файла ({{size}})',
+    filesValue_many: '{{files}} файлов ({{size}})',
+    filesValue_other: '{{files}} файла ({{size}})',
     filesUnavailable: 'Не удалось подсчитать',
     empty: {
       title: 'Пока ни одна функция не хранит файлы',

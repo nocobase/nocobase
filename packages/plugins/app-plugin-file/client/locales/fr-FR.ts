@@ -27,6 +27,8 @@ const frFR: LocaleResource<typeof enUS> = {
     description:
       'Gérez l’emplacement de stockage des fichiers et consultez les fonctionnalités qui utilisent chaque disque.',
     checkAction: 'Vérifier le stockage',
+    configureAction: 'Configurer le stockage',
+    separator: ', ',
     refresh: 'Actualiser',
     refreshErrors: {
       failed:
@@ -48,7 +50,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nom',
-      type: 'Type · emplacement',
+      type: 'Type et emplacement',
       visibility: 'Visibilité',
       maxFileSize: 'Taille max. de fichier',
       usages: 'Fonctionnalités',
@@ -208,9 +210,9 @@ const frFR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Par défaut ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Application',
-    filesValue_one: '{{files}} fichier · {{size}}',
-    filesValue_many: '{{files}} fichiers · {{size}}',
-    filesValue_other: '{{files}} fichiers · {{size}}',
+    filesValue_one: '{{files}} fichier ({{size}})',
+    filesValue_many: '{{files}} fichiers ({{size}})',
+    filesValue_other: '{{files}} fichiers ({{size}})',
     filesUnavailable: 'Impossible de compter',
     empty: {
       title: 'Aucune fonctionnalité ne stocke encore de fichiers',

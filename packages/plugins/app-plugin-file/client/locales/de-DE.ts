@@ -26,6 +26,8 @@ const deDE: LocaleResource<typeof enUS> = {
     description:
       'Verwalten Sie, wo Dateien gespeichert werden, und sehen Sie, welche Funktionen den jeweiligen Speicher nutzen.',
     checkAction: 'Speicher prüfen',
+    configureAction: 'Speicher konfigurieren',
+    separator: ', ',
     refresh: 'Aktualisieren',
     refreshErrors: {
       failed:
@@ -46,7 +48,7 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Name',
-      type: 'Typ · Ort',
+      type: 'Typ und Ort',
       visibility: 'Sichtbarkeit',
       maxFileSize: 'Max. Dateigröße',
       usages: 'Funktionen',
@@ -208,8 +210,8 @@ const deDE: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Standard ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Anwendung',
-    filesValue_one: '{{files}} Datei · {{size}}',
-    filesValue_other: '{{files}} Dateien · {{size}}',
+    filesValue_one: '{{files}} Datei ({{size}})',
+    filesValue_other: '{{files}} Dateien ({{size}})',
     filesUnavailable: 'Konnte nicht gezählt werden',
     empty: {
       title: 'Noch keine Funktion speichert Dateien',
