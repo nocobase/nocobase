@@ -334,7 +334,6 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-file": "workspace:^",
-    "@nocobase/app-plugin-notification": "workspace:^",
     "@nocobase/app-plugin-users": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/audit": "workspace:^",
@@ -342,6 +341,7 @@
     "@nocobase/db-sqlite": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/lifecycle": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "@oclif/core": "^4.14.0",
     "@tanstack/react-query": "catalog:",
@@ -394,9 +394,6 @@
       "optional": true
     },
     "@nocobase/app-plugin-concurrency": {
-      "optional": true
-    },
-    "@nocobase/app-plugin-notification": {
       "optional": true
     },
     "@nocobase/db-sqlite": {
