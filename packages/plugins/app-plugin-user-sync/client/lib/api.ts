@@ -254,6 +254,18 @@ export interface Loaded<T> {
   readonly reload: () => void;
 }
 
+/**
+ * Whether a list has to say that it loads: it has nothing to show for its query, or tries again after a failure. What
+ * it shows is otherwise read again silently.
+ */
+export function showsLoading({
+  data,
+  error,
+  loading,
+}: Loaded<unknown>): boolean {
+  return loading && (data === undefined || error !== undefined);
+}
+
 /** Loads `load()` whenever `key` changes or `reload()` runs, dropping answers that arrive too late. */
 export function useLoad<T>(
   load: () => Promise<T>,

@@ -91,8 +91,12 @@ const viVN: UserSyncClientLocale = {
     disabledOption: '{{label}} (đã tắt)',
     manageAuthenticator: 'Quản lý kết nối trong Xác thực',
     goToAuth: 'Đến phần Xác thực',
-    noAuthenticator:
-      'Không có phương thức đăng nhập khả dụng. Hãy thêm trong phần Xác thực rồi quay lại đây.',
+    noAuthenticator: 'Không có phương thức đăng nhập khả dụng',
+    addAuthenticatorOrStandalone:
+      'Hãy thêm trong phần Xác thực trước, hoặc chọn "Cấu hình riêng".',
+    addAuthenticator: 'Hãy thêm trong phần Xác thực trước.',
+    usedBy: 'Đang được nguồn "{{name}}" sử dụng',
+    usedByAnother: 'Đang được nguồn khác sử dụng',
     identityLocked: 'Đã ghi dữ liệu nên không thể thay đổi mục này.',
     secretKept: 'Đã đặt. Để trống để giữ nguyên.',
     secretDefault:
@@ -523,7 +527,6 @@ const viVN: UserSyncClientLocale = {
     discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
     edit: 'Sửa',
     loading: 'Đang tải',
-    refresh: 'Làm mới',
     view: 'Xem',
   },
   dataTable: {

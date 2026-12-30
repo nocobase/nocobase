@@ -1071,6 +1071,97 @@ describe('History', () => {
     ).toMatchObject({ result: 'partial,failed' });
   });
 
+  it('is read again on return to its tab, and says so when a filter loads', async () => {
+    let answers: Promise<unknown> | undefined;
+    const hold = () => {
+      const held = Promise.withResolvers<unknown>();
+      answers = held.promise;
+      return (actorName: string) =>
+        held.resolve({
+          data: [record({ id: 'r1', actorName })],
+          meta: { total: 1, page: 1, pageSize: 20 },
+        });
+    };
+    await open(`${BASE}/records`, {
+      runs: [record({ id: 'r1' })],
+      answer: ({ path }) => (path === 'userSync/runs' ? answers : undefined),
+    });
+    await screen.findByText('Root');
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+    await waitFor(() => expect(screen.queryByText('Root')).toBeNull());
+    let release = hold();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    release('Ada');
+    await screen.findByText('Ada');
+
+    release = hold();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Result' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Failed' }),
+    );
+    await screen.findByRole('status', { name: 'Loading' });
+    release('Eve');
+    await screen.findByText('Eve');
+  });
+
+  it('filters by results shown as in the list, and names every chosen one', async () => {
+    await open(`${BASE}/records`, { runs: [record({ id: 'r1' })] });
+    const filter = await screen.findByRole('combobox', { name: 'Result' });
+    expect(filter).toHaveTextContent('All results');
+    await userEvent.click(filter);
+    const names = ['Succeeded', 'Partly succeeded', 'Failed'];
+    const colors = names.map((name) => {
+      const option = screen.getByRole('option', { name });
+      return within(option).getByText(name).className;
+    });
+    // The list shows a sync that succeeded.
+    expect(
+      within(screen.getByRole('table', { hidden: true })).getByText('Succeeded')
+        .className,
+    ).toBe(colors[0]);
+    expect(new Set(colors).size).toBe(3);
+    for (const [index, name] of names.entries()) {
+      await userEvent.click(screen.getByRole('option', { name }));
+      await waitFor(() =>
+        expect(filter).toHaveAccessibleName(
+          ['Result', ...names.slice(0, index + 1)].join(', '),
+        ),
+      );
+      for (const [at, shown] of names.slice(0, index + 1).entries())
+        if (at < 2)
+          expect(within(filter).getByText(shown).className).toBe(colors[at]);
+    }
+    expect(within(filter).queryByText('Failed')).toBeNull();
+    expect(filter).toHaveTextContent('+1');
+  });
+
+  it('opens a sync from the menu with a plain item, keeping the list as it is', async () => {
+    await open(`${BASE}/records?page=2&pageSize=10&result=success`, {
+      answer: ({ path }) =>
+        path === 'userSync/runs'
+          ? {
+              data: [record({ id: 'r1' })],
+              meta: { total: 11, page: 2, pageSize: 10 },
+            }
+          : undefined,
+      run: () => finished({}),
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Actions for the sync/u }),
+    );
+    const item = await screen.findByRole('menuitem', { name: 'View' });
+    // The style of a record's name underlines on hover and focus.
+    expect(item).not.toHaveAttribute('data-slot', 'record-link');
+    expect(item.className).not.toContain('underline');
+    expect(item).toHaveAttribute(
+      'href',
+      expect.stringContaining('/records/r1?page=2&pageSize=10&result=success'),
+    );
+    await userEvent.click(item);
+    await screen.findByRole('dialog');
+  });
+
   it('opens one with its departments and its users, where they can be searched', async () => {
     const { calls } = await open(`${BASE}/records/r1`, {
       run: () =>

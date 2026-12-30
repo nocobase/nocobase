@@ -7,7 +7,7 @@ function: User sync history
   {
     "key": "user-sync-history.list",
     "title": "An administrator looks at earlier syncs",
-    "expected": "History lists every confirmed sync, newest first, with source, result, outcome and operator. It can be filtered by source and by several results, and the filters stay in the address.",
+    "expected": "History lists every confirmed sync, newest first, with source, result, outcome and operator. It can be filtered by source and by several results, which the filter shows in the same colors as the list, and the filters stay in the address.",
     "permission": true
   },
   {

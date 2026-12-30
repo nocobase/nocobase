@@ -7,12 +7,7 @@ import type { SourceSummary, WritingRun } from '../../../shared/contracts.js';
 import { DataTableColumnHeader } from '../../components/data-table/index.js';
 import { RowActions } from '../../components/row-actions.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
-import {
-  LastResult,
-  LastSync,
-  SourceLink,
-  SourceName,
-} from './source-cells.js';
+import { LastResult, LastSync, SourceName } from './source-cells.js';
 import { connectionModeText, scopeText, startBlocked } from './shared.js';
 
 /** The labels of the sortable columns, for their headers and the phone's Sort menu. */
@@ -128,11 +123,7 @@ export function useSourceColumns({
                 {
                   key: 'open',
                   label: t(storeWritable ? 'common.edit' : 'common.view'),
-                  render: (
-                    <SourceLink source={source}>
-                      {t(storeWritable ? 'common.edit' : 'common.view')}
-                    </SourceLink>
-                  ),
+                  render: <Link to={{ pathname: source.id, search }} />,
                 },
                 {
                   key: 'delete',

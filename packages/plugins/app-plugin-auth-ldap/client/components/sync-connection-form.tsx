@@ -11,7 +11,6 @@ import {
 } from '../lib/directory-values.js';
 import { AUTH_LDAP_NAMESPACE } from '../namespace.js';
 import { directoryFields } from './directory-fields.js';
-import { Pair } from './field-layout.js';
 
 /** The connection of an LDAP sync source that uses no authenticator. */
 export default function LdapSyncConnectionForm({
@@ -57,42 +56,38 @@ export default function LdapSyncConnectionForm({
   });
   return (
     <div className='grid gap-5'>
-      <Pair>
-        {choice(
-          'directoryType',
-          textOf(value.directoryType),
-          (next) => onChange(withDirectoryType(value, next, isLocked)),
-          { mandatory: true, problem: problems.directoryType },
-        )}
-        {choice(
-          'attributes.id',
-          textOf(valueAt(value, 'attributes.id')),
-          (next) => set('attributes.id', next),
-          {
-            mandatory: true,
-            hint: t('syncSource.externalIdHint'),
-            problem: problems['attributes.id'],
-          },
-        )}
-      </Pair>
+      {choice(
+        'directoryType',
+        textOf(value.directoryType),
+        (next) => onChange(withDirectoryType(value, next, isLocked)),
+        { mandatory: true, problem: problems.directoryType },
+      )}
+      {choice(
+        'attributes.id',
+        textOf(valueAt(value, 'attributes.id')),
+        (next) => set('attributes.id', next),
+        {
+          mandatory: true,
+          hint: t('syncSource.externalIdHint'),
+          problem: problems['attributes.id'],
+        },
+      )}
       {servers(problems.url)}
       {certificate(problems['tls.ca'])}
-      <Pair>
-        {text('bindDn', {
-          mandatory: true,
-          hint: t('syncSource.bindDnHint'),
-          problem: problems.bindDn,
-          placeholder: 'CN=nocobase,OU=Services,DC=example,DC=com',
-        })}
-        {password(
-          // A refused password cannot be kept, such as after the server changed.
-          savedSecrets.includes('bindPassword') && !problems.bindPassword,
-          {
-            mandatory: !savedSecrets.includes('bindPassword'),
-            problem: problems.bindPassword,
-          },
-        )}
-      </Pair>
+      {text('bindDn', {
+        mandatory: true,
+        hint: t('syncSource.bindDnHint'),
+        problem: problems.bindDn,
+        placeholder: 'CN=nocobase,OU=Services,DC=example,DC=com',
+      })}
+      {password(
+        // A refused password cannot be kept, such as after the server changed.
+        savedSecrets.includes('bindPassword') && !problems.bindPassword,
+        {
+          mandatory: !savedSecrets.includes('bindPassword'),
+          problem: problems.bindPassword,
+        },
+      )}
     </div>
   );
 }
