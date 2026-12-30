@@ -2024,6 +2024,9 @@ function NoticeTableView({
                   );
 
                   const hasCopy = hasCustomCopyContent(draft);
+                  // An event that is not sent has no use for its text, unless a reported problem in it is being fixed.
+                  const showsCopy =
+                    draft.deliveryMode !== 'off' || Boolean(urlPart);
                   const sortedDraftChannels = sortNoticeChannels(
                     draft.channels,
                   );
@@ -2313,8 +2316,8 @@ function NoticeTableView({
                   const handleSaveCurrentRule = () => {
                     if (!canDesign || duplicateRow || isNoOp) return;
                     const off = draft.deliveryMode === 'off';
-                    // An event that is not sent hides its text, so only the text saved before is kept, not unseen edits.
-                    const copy = off ? drawer.initial : draft;
+                    // While the text is hidden, keep what was saved before rather than edits nobody sees.
+                    const copy = showsCopy ? draft : drawer.initial;
                     const keepCopy = hasCustomCopyContent(copy);
                     const cleaned: CustomRuleDraft = {
                       ...draft,
@@ -2681,8 +2684,8 @@ function NoticeTableView({
                           </div>
                         ) : null}
 
-                        {/* 3. Decoupled Message Text, only for an event that is sent */}
-                        {draft.deliveryMode !== 'off' ? (
+                        {/* 3. Decoupled Message Text */}
+                        {showsCopy ? (
                           <div className='space-y-3 border-t pt-4'>
                             <div className='flex flex-wrap items-center justify-between gap-2'>
                               <div className='flex flex-wrap items-center gap-1.5'>

@@ -1150,6 +1150,27 @@ describe('community version page', () => {
       );
     });
 
+    it('shows the text of a rule that is not sent when a problem in it is opened', async () => {
+      saveRule.mockClear();
+      await open(
+        '/?event=todo&part=title&token=Saved',
+        { flows: ['view'], calls: [] },
+        <Rules />,
+      );
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Fixed title' },
+      });
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          defaultCopy: { 'en-US': { title: 'Fixed title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
     it('asks before losing changes, whichever way the drawer closes', async () => {
       const drawer = await show('Entire approval');
       fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
