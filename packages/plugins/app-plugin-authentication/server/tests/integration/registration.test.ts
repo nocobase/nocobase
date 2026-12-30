@@ -366,7 +366,9 @@ describe('password registration outcomes', () => {
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3));
       expect(send.mock.calls[2][0].to).toBe('robert@example.com');
       const stale = await request(linkOf(0));
-      expect(stale.headers.get('location')).toContain('/main/login?error=');
+      expect(stale.headers.get('location')).toBe(
+        '/main/login?error=USER_NOT_FOUND',
+      );
       const verified = await request(linkOf(2));
       expect(verified.headers.get('location')).toBe('/main/login');
       expect((await signIn({ username: 'bob' })).status).toBe(200);
@@ -396,6 +398,82 @@ describe('password registration outcomes', () => {
       await fixture.dispose();
     }
   });
+
+  it.each([false, true])(
+    'sends nothing to an account that cannot use the link, and answers the same as for any address (code callback %s)',
+    async (codeCallback) => {
+      const to = vi.fn((_email: string) => undefined);
+      const fixture = await createAuthFixture({
+        baseURL: 'https://public.example.test/api/auth',
+        emailAndPassword: { enabled: true, requireEmailVerification: true },
+        ...(codeCallback
+          ? {
+              emailVerification: {
+                sendVerificationEmail: ({ user }) => {
+                  to(user.email);
+                  return Promise.resolve();
+                },
+              },
+            }
+          : {}),
+        passwordResetServices: {
+          sender: {
+            send: (message: { to: string }) => {
+              to(message.to);
+              return Promise.resolve({ status: 'accepted', id: 'sent' });
+            },
+          } as never,
+        },
+      });
+      const { auth, connection } = fixture;
+      try {
+        const users = createUserAdministrationService({ auth, connection });
+        const create = (name: string, email: string) =>
+          users.create({ name, username: name, email, password: 'password-1' });
+        const disabled = await create('carol', 'carol@example.com');
+        await users.disable(disabled.id);
+        const deleted = await create('dan', 'dan@example.com');
+        await users.remove(deleted.id, disabled.id);
+        const placeholder = await create('feishu', 'ou_1@feishu.invalid');
+        const service = await users.createServiceAccount({ name: 'Robot' });
+        const active = await create('bob', 'bob@example.com');
+
+        const resend = async (email: string) => {
+          const response = await fixture.router.request(
+            '/api/auth/send-verification-email',
+            {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ email, callbackURL: '/login' }),
+            },
+          );
+          return { status: response.status, body: await response.json() };
+        };
+        for (const email of [
+          'carol@example.com',
+          'dan@example.com',
+          'ou_1@feishu.invalid',
+          service.email,
+          'nobody@example.com',
+          'bob@example.com',
+        ])
+          expect(await resend(email)).toEqual({
+            status: 200,
+            body: { status: true },
+          });
+        for (const { id } of [disabled, deleted, placeholder, service, active])
+          await auth.sendVerificationEmail(id);
+        // Bob is asked for last each time, so an email to anyone else would have come first.
+        await vi.waitFor(() => expect(to).toHaveBeenCalledTimes(2));
+        expect(to.mock.calls).toEqual([
+          ['bob@example.com'],
+          ['bob@example.com'],
+        ]);
+      } finally {
+        await fixture.dispose();
+      }
+    },
+  );
 
   it('sends no verification email without a sender, and keeps unverified people out', async () => {
     const fixture = await createAuthFixture({

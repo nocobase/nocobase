@@ -48,6 +48,8 @@ const CALLBACK_ERRORS: Readonly<Record<string, string>> = {
   // The email verification link comes back to the same page.
   TOKEN_EXPIRED: 'verificationLink',
   INVALID_TOKEN: 'verificationLink',
+  // The address was changed after the link was sent.
+  USER_NOT_FOUND: 'verificationLink',
 };
 
 /** Reads the session once an authenticator has signed the person in; the guest route then leaves the page. */

@@ -256,6 +256,15 @@ export interface RequiredAuthMiddlewareOptions extends AuthMiddlewareOptions {
   scopedKeys?: boolean;
 }
 
+/** Not a disabled, deleted or service account, nor an address that stands in for a missing one. */
+function receivesVerificationEmail(user: { readonly email: string }): boolean {
+  return (
+    !isInactiveUser(user) &&
+    !isServiceAccount(user) &&
+    !isPlaceholderEmail(user.email)
+  );
+}
+
 /** The kind of a user: `person` signs in, `service` (a service account, such as an organization's API key identity) only uses API keys. */
 export type UserKind = 'person' | 'service';
 
@@ -540,16 +549,13 @@ export class Auth {
           )?.kind;
     const { verificationMail } = this;
     const customVerification = config.emailVerification?.sendVerificationEmail;
-    // Sign-up, the resend endpoint and `sendVerificationEmail()` pass through unchanged. A refused sign-in names no page
-    // to return to, so its link leads to the sign-in page, which also explains a link that no longer works.
+    // Every verification email passes here, whoever asks for it. Skipping one is not reported to the caller: the resend
+    // endpoint must answer the same for every address. A refused sign-in names no page to return to, so its link leads
+    // to the sign-in page, which also explains a link that no longer works.
     const sendVerificationEmail: VerificationSender = async (data, request) => {
+      if (!receivesVerificationEmail(data.user)) return;
       const signIn =
         request && new URL(request.url).pathname.includes('/sign-in/');
-      if (
-        signIn &&
-        (isInactiveUser(data.user) || isPlaceholderEmail(data.user.email))
-      )
-        return;
       let email = data;
       if (signIn) {
         const url = new URL(data.url);
@@ -886,7 +892,7 @@ export class Auth {
 
   /**
    * Sends the verification email to an account trusted server code created, once that change has committed. Does nothing
-   * while verification is not required, for a verified address, or when nothing can send the email or no fixed public
+   * while verification is not required, for a verified address or an account that gets none, or when nothing can send the email or no fixed public
    * origin exists to build its link from; the person's first sign-in then sends it. Never rejects: the account exists
    * whether or not the email could be sent.
    */
@@ -904,7 +910,8 @@ export class Auth {
       )
         return;
       const user = await context.internalAdapter.findUserById(userId);
-      if (!user || user.emailVerified) return;
+      if (!user || user.emailVerified || !receivesVerificationEmail(user))
+        return;
       const token = await createEmailVerificationToken(
         context.secret,
         user.email,

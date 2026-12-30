@@ -281,7 +281,9 @@ describe('the sign-in page', () => {
     ['account_not_linked', /not linked to a user yet/u],
     ['signup_disabled', /No user belongs to this account/u],
     ['something_else', /Could not sign in/u],
-  ])('says why a provider answered %s', async (error, text) => {
+    ['TOKEN_EXPIRED', /verification link is invalid or has expired/u],
+    ['USER_NOT_FOUND', /verification link is invalid or has expired/u],
+  ])('says why a provider or a verification link answered %s', async (error, text) => {
     const page = await renderSignIn([oidc], undefined, `/login?error=${error}`);
     await waitFor(() =>
       expect(page.toasts().map(({ title }) => title)).toEqual([

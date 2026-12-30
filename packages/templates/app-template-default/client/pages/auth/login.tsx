@@ -43,7 +43,7 @@ export default function LoginPage(): ReactElement {
                   >
                     <p>{login.error?.message}</p>
                     <Button
-                      className='h-auto p-0'
+                      className='h-auto min-h-7 p-0'
                       disabled={verification.isPending || login.isPending}
                       onClick={() => void verification.resend()}
                       type='button'
