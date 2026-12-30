@@ -49,8 +49,6 @@ const deDE: UserSyncServerResource = {
     runNotFound: 'Diese Synchronisierung ist nicht mehr vorhanden.',
     sourceUnavailable:
       'Diese Quelle hat ein Problem und kann nicht synchronisiert werden. Überprüfen Sie ihre Einstellungen.',
-    usersOff:
-      'Aus dieser Quelle werden keine Benutzer synchronisiert. Aktivieren Sie „Benutzer synchronisieren“ in den Einstellungen.',
     configBusy:
       'Andere Einstellungen werden gerade gespeichert. Versuchen Sie es erneut.',
     choiceInvalid:
@@ -59,6 +57,8 @@ const deDE: UserSyncServerResource = {
   connection: {
     tooManyUsers:
       'Die Quelle hat mehr als 20.000 Benutzer. Teilen Sie sie in mehrere Quellen auf.',
+    tooManyDepartments:
+      'Die Quelle hat mehr als 5.000 Abteilungen. Teilen Sie sie in mehrere Quellen auf.',
     CONFIG_INVALID:
       'Die Quelleinstellungen sind unvollständig oder unbrauchbar. Überprüfen Sie sie.',
     UNREACHABLE:
@@ -71,6 +71,10 @@ const deDE: UserSyncServerResource = {
       'Die Quelle hat ungültige Daten geliefert. Wenden Sie sich an den Anbieter des Quell-Plugins.',
     UNKNOWN:
       'Die Verbindung ist fehlgeschlagen. Sehen Sie im Dienstprotokoll nach.',
+  },
+  review: {
+    renamed: ' (alt)',
+    renamedAgain: ' (alt {{number}})',
   },
 };
 

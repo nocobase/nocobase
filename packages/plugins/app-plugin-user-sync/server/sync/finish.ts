@@ -1,6 +1,4 @@
 /** Ends a sync: remembers who was seen, counts what happened and removes what only the draft needed. */
-import { randomUUID } from 'node:crypto';
-
 import type { DatabaseConnection } from '@nocobase/db';
 
 import {
@@ -11,13 +9,18 @@ import {
 import { resultOf } from '../plan/summary.js';
 import { requireWriting } from './account-writer.js';
 import {
+  insertSeen,
+  withoutDepartments,
+  type SeenUser,
+} from './department-writer.js';
+import {
   batches,
   countColumns,
-  insertAll,
   readItems,
+  replaceAll,
   updateOne,
   USER_LINK_COLUMNS,
-  type ItemRow,
+  type UserItem,
   type RunRow,
   type UserLinkRow,
 } from './rows.js';
@@ -30,13 +33,22 @@ const FINISHED = {
   deadlineAt: null,
 };
 
-/** Runs in one transaction. Refuses, and so rolls back, when the sync was ended as interrupted meanwhile. */
+/**
+ * Runs in one transaction. Refuses, and so rolls back, when the sync was ended as interrupted meanwhile. `markers` says
+ * whether the primary departments the source names still have to be kept: a write of departments did it, or failed.
+ */
 export async function finishRun(
   db: DatabaseConnection,
   run: Pick<RunRow, 'id' | 'sourceId' | 'settings' | 'complete'>,
+  { markers }: { readonly markers: boolean } = { markers: true },
 ): Promise<RunCounts> {
   await requireWriting(db, run.id);
-  await recordSeen(db, run, await readItems(db, run.id));
+  const users = await readItems(db, run.id, 'user');
+  if (run.settings.syncUsers) await recordSeen(db, run, users, markers);
+  if (run.settings.syncDepartments) await recordSeenDepartments(db, run);
+  const notWritten = users.filter(({ notes }) =>
+    notes.some(({ code }) => code === 'MEMBERSHIP_NOT_WRITTEN'),
+  ).length;
   // People without a change are not listed.
   await db.query
     .deleteFrom('userSyncRunItems')
@@ -50,7 +62,7 @@ export async function finishRun(
     .set({
       ...FINISHED,
       ...countColumns(counts),
-      result: resultOf(runCounts(counts)),
+      result: resultOf(runCounts(counts), notWritten),
       finishedAt: at,
       updatedAt: at,
     })
@@ -78,6 +90,22 @@ export async function settleInterrupted(
         .where('deadlineAt', '<', now),
     );
     if (!settled) return false;
+    // Their accounts were written, and the step for departments never came.
+    await replaceAll(
+      transaction,
+      'userSyncRunItems',
+      (await readItems(transaction, runId, 'user'))
+        .filter(
+          ({ accountWritten, departmentWritten, data, notes }) =>
+            accountWritten &&
+            !departmentWritten &&
+            data?.plan.membership?.changes &&
+            !notes.some(({ code }) => code === 'MEMBERSHIP_NOT_WRITTEN'),
+        )
+        .map((item) =>
+          withoutDepartments(item, { code: 'MEMBERSHIP_NOT_WRITTEN' }),
+        ),
+    );
     await transaction.query
       .deleteFrom('userSyncRunItems')
       .where('runId', '=', runId)
@@ -86,6 +114,7 @@ export async function settleInterrupted(
           eb('result', 'is', null),
           eb.and([
             eb('accountWritten', '=', false),
+            eb('departmentWritten', '=', false),
             eb('result', '!=', 'error'),
           ]),
         ]),
@@ -154,18 +183,19 @@ async function recordSeen(
   db: DatabaseConnection,
   {
     sourceId,
-    settings: { identityKey },
+    settings,
     complete,
   }: Pick<RunRow, 'sourceId' | 'settings' | 'complete'>,
-  items: readonly ItemRow[],
+  items: readonly UserItem[],
+  markers: boolean,
 ): Promise<void> {
+  const { identityKey } = settings;
   const links = await db.query
     .selectFrom('userSyncUsers')
     .select([...USER_LINK_COLUMNS])
     .where('sourceId', '=', sourceId)
     .execute<UserLinkRow>();
   const known = new Map(links.map((link) => [link.externalId, link]));
-  const taken = new Set(links.map(({ userId }) => userId));
   const at = new Date();
 
   const seen: Record<'active' | 'disabled', string[]> = {
@@ -173,30 +203,34 @@ async function recordSeen(
     disabled: [],
   };
   const read = new Set<string>();
-  const added: {
-    externalId: string;
-    userId: string;
-    state: string;
-    owns: boolean;
-  }[] = [];
+  const added: SeenUser[] = [];
+  const byDepartment = new Map<string | null, string[]>();
   for (const { externalId, data, result } of items) {
     if (!data?.user) continue;
     read.add(externalId);
     const state = data.user.disabled ? 'disabled' : 'active';
     const link = known.get(externalId);
-    if (link) seen[state].push(link.id);
-    else if (
+    const marker =
+      markers && result !== 'error' ? data.plan.membership?.marker : undefined;
+    if (link) {
+      seen[state].push(link.id);
+      if (marker && marker.departmentId !== link.primaryDepartmentId)
+        byDepartment.set(marker.departmentId, [
+          ...(byDepartment.get(marker.departmentId) ?? []),
+          link.id,
+        ]);
+    } else if (
       data.plan.action === 'none' &&
       data.plan.accountId &&
-      result !== 'error' &&
-      !taken.has(data.plan.accountId)
+      result !== 'error'
     ) {
-      taken.add(data.plan.accountId);
       added.push({
         externalId,
         userId: data.plan.accountId,
-        state,
+        disabled: data.user.disabled,
         owns: data.plan.owns,
+        assignmentIds: [],
+        primaryDepartmentId: marker?.departmentId ?? null,
       });
     }
   }
@@ -218,34 +252,35 @@ async function recordSeen(
         .where('id', 'in', ids)
         .execute();
 
-  const owned = new Set<string>();
-  for (const batch of batches(added))
-    for (const { ownedUserId } of await db.query
-      .selectFrom('userSyncUsers')
-      .select('ownedUserId')
+  for (const [primaryDepartmentId, linkIds] of byDepartment)
+    for (const ids of batches(linkIds))
+      await db.query
+        .updateTable('userSyncUsers')
+        .set({ primaryDepartmentId })
+        .where('id', 'in', ids)
+        .execute();
+  await insertSeen(db, { sourceId, settings }, added);
+}
+
+async function recordSeenDepartments(
+  db: DatabaseConnection,
+  { id, sourceId }: Pick<RunRow, 'id' | 'sourceId'>,
+): Promise<void> {
+  const lastSeenAt = new Date();
+  for (const batch of batches(
+    (await readItems(db, id, 'department')).filter(
+      ({ data }) => data?.department,
+    ),
+  ))
+    await db.query
+      .updateTable('userSyncDepartments')
+      .set({ lastSeenAt })
+      .where('sourceId', '=', sourceId)
+      .where('kind', '=', 'source')
       .where(
-        'ownedUserId',
+        'externalId',
         'in',
-        batch.map(({ userId }) => userId),
+        batch.map(({ externalId }) => externalId),
       )
-      .execute<{ ownedUserId: string }>())
-      owned.add(ownedUserId);
-  await insertAll(
-    db,
-    'userSyncUsers',
-    added.map(({ externalId, userId, state, owns }) => ({
-      id: randomUUID(),
-      sourceId,
-      externalId,
-      userId,
-      ownedUserId: owns && !owned.has(userId) ? userId : null,
-      createdBySync: false,
-      linkedAt: at,
-      assignmentIds: [],
-      primaryDepartmentId: null,
-      identityKey,
-      sourceState: state,
-      lastSeenAt: at,
-    })),
-  );
+      .execute();
 }

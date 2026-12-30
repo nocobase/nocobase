@@ -1,4 +1,9 @@
 import type { ItemChange, ItemNote, ItemResult } from '../../shared/runs.js';
+import {
+  planMembership,
+  skippedDepartments,
+  type PlannedMembership,
+} from './memberships.js';
 import { placeholderEmail, usernameOf } from './placeholder-email.js';
 import type {
   AccountBase,
@@ -52,10 +57,45 @@ export function buildPlan(input: PlanInput): PlannedItem[] {
       creating.add(index);
   });
   const claims = claimedValues(input, matches, creating);
-  return input.users.map((entry, index) =>
-    planOne(input, entry, matches[index], creating.has(index), claims),
+  return withVacantLeaders(
+    input,
+    input.users.map((entry, index) =>
+      planOne(input, entry, matches[index], creating.has(index), claims),
+    ),
   );
 }
+
+/** Tells with everyone who leaves a department that it has no leader left once all of them have moved. */
+function withVacantLeaders(
+  { departments }: PlanInput,
+  items: PlannedItem[],
+): PlannedItem[] {
+  if (!departments) return items;
+  const left = new Map<string, Set<string>>();
+  for (const { plan } of items)
+    for (const id of plan.membership?.leaves ?? [])
+      left.set(id, (left.get(id) ?? new Set()).add(plan.accountId!));
+  const vacant = (id: string, accountId: string): boolean => {
+    const leaders = departments.leaders[id] ?? [];
+    return (
+      leaders.includes(accountId) &&
+      leaders.every((leader) => left.get(id)?.has(leader))
+    );
+  };
+  return items.map((item) => {
+    const names = (item.plan.membership?.leaves ?? [])
+      .filter((id) => vacant(id, item.plan.accountId!))
+      .flatMap((id) => departments.after.get(id)?.name ?? []);
+    return names.length
+      ? { ...item, notes: [...item.notes, leaderVacant(names)] }
+      : item;
+  });
+}
+
+export const leaderVacant = (names: readonly string[]): ItemNote => ({
+  code: 'LEADER_VACANT',
+  params: { departments: names.join(', ') },
+});
 
 /** Whether the account may be linked to a user of the source, and why not. */
 export function linkBlocked(
@@ -355,6 +395,7 @@ function create(
       params: { names: namesOfOthers(input, sharing, externalId) },
     });
   if (notes.some(({ code }) => code.startsWith('EMAIL_'))) email = null;
+  const membership = planMembership(input, user, null, 'own');
   return item(
     'create',
     {
@@ -367,8 +408,10 @@ function create(
       },
       owns: true,
       auto: false,
+      ...(membership ? { membership: membership.plan } : {}),
     },
-    notes,
+    [...notes, ...skippedNotes(input, user)],
+    membership?.changes,
   );
 }
 
@@ -392,7 +435,9 @@ function link(
     [
       ...(reason ? [reason] : []),
       ...profile.notes,
-      ...(account.disabled ? [{ code: 'LINKED_DISABLED' } as const] : []),
+      ...(account.disabled
+        ? [{ code: 'LINKED_DISABLED' } as const]
+        : skippedNotes(input, entry.user!)),
     ],
     [
       {
@@ -428,18 +473,43 @@ function update(
       ? [{ code: 'SOURCE_DISABLED' } as const]
       : []),
   ];
-  if (!plan.profile && !taken)
+  const writesAccount = plan.profile !== undefined || taken;
+  if (!writesAccount && !plan.membership?.changes)
     return item(
       reminders.length ? 'reminder' : null,
-      { ...seen, owns: plan.owns },
+      { ...seen, ...plan },
       reminders,
     );
   return item(
     'update',
-    { action: 'update', accountId: account.id, auto: false, ...plan },
-    [...notes.filter(({ code }) => code === 'PROFILE_TAKEN'), ...reminders],
+    {
+      // Departments are written in a step of their own.
+      action: writesAccount ? 'update' : 'none',
+      accountId: account.id,
+      auto: false,
+      ...plan,
+    },
+    [
+      ...notes.filter(
+        ({ code }) => code === 'PROFILE_TAKEN' || code === 'MEMBERSHIP_KEPT',
+      ),
+      ...(entry.user ? skippedNotes(input, entry.user) : []),
+      ...reminders,
+    ],
     changes,
   );
+}
+
+function skippedNotes(input: PlanInput, user: PlanUser): ItemNote[] {
+  const names = skippedDepartments(input, user);
+  return names.length
+    ? [
+        {
+          code: 'DEPARTMENT_SKIPPED',
+          params: { departments: names.join(', ') },
+        },
+      ]
+    : [];
 }
 
 function profileOf(
@@ -448,22 +518,51 @@ function profileOf(
   account: AccountBase,
   claims: Claims,
 ): {
-  readonly plan: Pick<UserPlan, 'profile' | 'owns'>;
+  readonly plan: Pick<UserPlan, 'profile' | 'owns' | 'membership'>;
   readonly notes: readonly ItemNote[];
   readonly changes: readonly ItemChange[];
 } {
   const ownership = ownershipOf(input, account);
   const owns = ownership === 'self' || ownership === 'taken';
+  const membership: PlannedMembership | null =
+    user && !account.disabled && !account.deleted && !account.service
+      ? planMembership(
+          input,
+          user,
+          account,
+          owns ? 'own' : ownership === 'nobody' ? 'keep' : 'other',
+        )
+      : null;
+  const named = !!membership && !!user?.primaryDepartmentId;
   const notes: ItemNote[] = [];
   if (typeof ownership === 'object')
-    notes.push({ code: 'PROFILE_KEPT', params: { sourceName: ownership.by } });
+    notes.push({
+      code: 'PROFILE_KEPT',
+      params: {
+        sourceName: ownership.by,
+        ...(named && !membership.isPrimarySource
+          ? { withDepartment: 'true' }
+          : {}),
+      },
+    });
   if (ownership === 'taken')
     notes.push({
       code: 'PROFILE_TAKEN',
-      params: { sourceName: input.sourceName },
+      params: {
+        sourceName: input.sourceName,
+        ...(named && membership.isPrimarySource
+          ? { withDepartment: 'true' }
+          : {}),
+      },
     });
+  notes.push(...(membership?.notes ?? []));
+  const planned = {
+    owns,
+    ...(membership ? { membership: membership.plan } : {}),
+  };
+  const moves = membership?.changes ?? [];
   if (!owns || !user || account.disabled || account.deleted)
-    return { plan: { owns }, notes, changes: [] };
+    return { plan: planned, notes, changes: moves };
 
   const { policy } = input.settings;
   const changes: ItemChange[] = [];
@@ -487,9 +586,9 @@ function profileOf(
     } else if (policy.updateEmail) notes.push({ code: 'EMAIL_KEPT' });
   }
   return {
-    plan: { owns, ...(changes.length ? { profile } : {}) },
+    plan: { ...planned, ...(changes.length ? { profile } : {}) },
     notes,
-    changes,
+    changes: [...changes, ...moves],
   };
 }
 

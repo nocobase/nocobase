@@ -3,10 +3,13 @@ import { z } from 'zod';
 
 import { RUN_RESULTS, type RunResult } from '../shared/contracts.js';
 import {
+  CHANGE_FIELDS,
+  DEPARTMENT_ACTIONS,
   ITEM_KINDS,
   ITEM_RESULTS,
   NOTE_CODES,
   REVIEW_ACTIONS,
+  type DepartmentChoiceInput,
   type IgnoredItem,
   type ItemKind,
   type ItemResult,
@@ -68,7 +71,9 @@ export const RunItemQuerySchema: z.ZodType<
   planVersion: planVersion
     .optional()
     .describe('The preview to list. Required until the sync is confirmed.'),
-  kind: kind.default('user'),
+  kind: kind
+    .default('user')
+    .describe('All departments are listed at once, whatever `pageSize` says.'),
   result: listOf<ItemResult>(ITEM_RESULTS)
     .optional()
     .describe('Results separated by commas.'),
@@ -95,28 +100,56 @@ export const RunListQuerySchema: z.ZodType<
   orderBy: z.enum(['startedAt', 'startedAt desc']).default('startedAt desc'),
 });
 
+export interface CheckReviewInput {
+  readonly departments: readonly DepartmentChoiceInput[];
+}
+const departmentChoices = z
+  .array(
+    z.strictObject({
+      item: count.min(0).describe('The `position` of the department.'),
+      action: z.enum(DEPARTMENT_ACTIONS),
+      newName: z
+        .string()
+        .max(200)
+        .optional()
+        .describe('The new name of the existing department, for `rename`.'),
+    }),
+  )
+  .max(5_000)
+  .describe(
+    'Every choice made so far. Departments that are left out are ignored this time.',
+  );
+export const CheckReviewInputSchema: z.ZodType<
+  CheckReviewInput,
+  CheckReviewInput
+> = z.strictObject({ departments: departmentChoices });
 export interface PreviewInput {
+  readonly departments: readonly DepartmentChoiceInput[];
   readonly users: readonly UserChoice[];
 }
-export const PreviewInputSchema: z.ZodType<PreviewInput, PreviewInput> =
-  z.strictObject({
-    users: z
-      .array(
-        z.strictObject({
-          item: count.min(0).describe('The `position` of the user.'),
-          action: z.enum(REVIEW_ACTIONS),
-          targetId: z
-            .string()
-            .max(64)
-            .optional()
-            .describe('Only needed when more than one account can be linked.'),
-        }),
-      )
-      .max(20_000)
-      .describe(
-        'Every choice made so far. Users that are left out are ignored this time.',
-      ),
-  });
+export const PreviewInputSchema: z.ZodType<
+  PreviewInput,
+  Partial<PreviewInput>
+> = z.strictObject({
+  departments: departmentChoices.default([]),
+  users: z
+    .array(
+      z.strictObject({
+        item: count.min(0).describe('The `position` of the user.'),
+        action: z.enum(REVIEW_ACTIONS),
+        targetId: z
+          .string()
+          .max(64)
+          .optional()
+          .describe('Only needed when more than one account can be linked.'),
+      }),
+    )
+    .max(20_000)
+    .default([])
+    .describe(
+      'Every choice made so far. Users that are left out are ignored this time.',
+    ),
+});
 export interface ConfirmInput {
   readonly planVersion: string;
 }
@@ -166,6 +199,7 @@ export const RunSchema: z.ZodType<RunView> = z.object({
   planVersion: z.string().nullable(),
   hasWrites: z.boolean(),
   reviewCount: count,
+  departmentReviewCount: count,
   usersRead: count.nullable(),
   departmentsRead: count.nullable(),
   complete: z.boolean(),
@@ -188,6 +222,49 @@ const account = {
   disabled: z.boolean(),
 };
 export const RunReviewSchema: z.ZodType<RunReview> = z.object({
+  departments: z.array(
+    z.object({
+      position: count,
+      externalId: z.string(),
+      parentId: z.string().nullable(),
+      name: z.string(),
+      parentPath: z
+        .array(z.string())
+        .describe('The departments above it after the sync, from the top.'),
+      existing: z.object({
+        id: z.string(),
+        name: z.string(),
+        memberCount: count,
+        sourceName: z
+          .string()
+          .nullable()
+          .describe('The other source that syncs it.'),
+      }),
+      canRename: z.boolean(),
+      stays: z
+        .boolean()
+        .describe('Synced before, so ignoring it keeps its name and place.'),
+      suggestedName: z.string(),
+      level: count.describe('Where in `levels` the names of its place are.'),
+      children: z.array(
+        z.object({
+          externalId: z.string(),
+          name: z.string(),
+          parentId: z.string(),
+        }),
+      ),
+      preset: z
+        .object({
+          action: z.enum(DEPARTMENT_ACTIONS),
+          newName: z.string().nullable(),
+        })
+        .nullable()
+        .describe('Chosen in an earlier sync that could not write it.'),
+    }),
+  ),
+  levels: z
+    .array(z.array(z.string()))
+    .describe('The names taken in each place, in lower case.'),
   users: z.array(
     z.object({
       position: count,
@@ -234,7 +311,13 @@ export const RunItemSchema: z.ZodType<RunItem> = z.object({
   name: z.string().nullable(),
   username: z.string().nullable(),
   email: z.string().nullable(),
-  result: z.enum(ITEM_RESULTS),
+  path: z.array(z.string()).describe('The departments above a department.'),
+  result: z
+    .enum(ITEM_RESULTS)
+    .nullable()
+    .describe('`null` for a department nothing happens to.'),
+  accountWritten: z.boolean(),
+  departmentWritten: z.boolean(),
   notes: z.array(
     z.object({
       code: z.enum(NOTE_CODES),
@@ -243,7 +326,7 @@ export const RunItemSchema: z.ZodType<RunItem> = z.object({
   ),
   changes: z.array(
     z.object({
-      field: z.enum(['account', 'name', 'email']),
+      field: z.enum(CHANGE_FIELDS),
       from: z.string().nullable(),
       to: z.string().nullable(),
     }),
@@ -260,6 +343,10 @@ export const RunItemListMetaSchema: z.ZodType<RunItemListMeta> = z.object({
   pageSize: count,
   results: z.partialRecord(z.enum(ITEM_RESULTS), count),
   planVersion: z.string().nullable(),
+  root: z
+    .object({ path: z.array(z.string()), created: z.boolean() })
+    .nullable()
+    .describe('The department all others go below, in a preview.'),
 });
 export const RunSummarySchema: z.ZodType<RunSummary> = z.object({
   id: z.string(),

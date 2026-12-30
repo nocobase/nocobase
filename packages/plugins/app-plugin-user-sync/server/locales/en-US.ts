@@ -40,14 +40,14 @@ const enUS = {
     runNotFound: 'This sync no longer exists.',
     sourceUnavailable:
       'This source has a problem and cannot be synced. Check its settings.',
-    usersOff:
-      'Users are not synced from this source. Turn on "Sync users" in its settings.',
     configBusy: 'Other settings are being saved. Try again.',
     choiceInvalid: 'Some choices are no longer possible. Choose again.',
   },
   connection: {
     tooManyUsers:
       'The source has more than 20,000 users. Split it into several sources.',
+    tooManyDepartments:
+      'The source has more than 5,000 departments. Split it into several sources.',
     CONFIG_INVALID:
       'The source settings are incomplete or unusable. Check them.',
     UNREACHABLE: 'Cannot reach the source. Check the address and network.',
@@ -57,6 +57,10 @@ const enUS = {
     INVALID_DATA:
       'The source returned invalid data. Contact the provider of the source plugin.',
     UNKNOWN: 'The connection failed. See the service log.',
+  },
+  review: {
+    renamed: ' (old)',
+    renamedAgain: ' (old {{number}})',
   },
 };
 

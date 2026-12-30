@@ -3,7 +3,6 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { RunResult } from '../../shared/contracts.js';
 import {
-  ITEM_RESULTS,
   type ItemKind,
   type ItemResult,
   type ListMeta,
@@ -40,9 +39,12 @@ const ITEM_COLUMNS = [
   'name',
   'username',
   'email',
+  'path',
   'result',
   'notes',
   'changes',
+  'accountWritten',
+  'departmentWritten',
 ] as const;
 
 export async function listRunItems(
@@ -51,16 +53,19 @@ export async function listRunItems(
   { kind, result, note, q, page, pageSize }: RunItemQuery,
 ): Promise<{
   data: readonly RunItem[];
-  meta: Omit<RunItemListMeta, 'planVersion'>;
+  meta: Omit<RunItemListMeta, 'planVersion' | 'root'>;
 }> {
   const search = q?.trim().toLowerCase();
   const found = () => {
-    const query = db.query
+    const all = db.query
       .selectFrom('userSyncRunItems')
       .where('runId', '=', runId)
-      .where('kind', '=', kind)
-      // Without a result nothing happens to it, and it is not listed.
-      .where('result', 'is not', null);
+      .where('kind', '=', kind);
+    // Without a result nothing happens to it. Users are not listed then; departments show where the others are.
+    const query =
+      kind === 'department' && !result?.length
+        ? all
+        : all.where('result', 'is not', null);
     return search
       ? query.where((eb) =>
           eb.or(
@@ -74,18 +79,31 @@ export async function listRunItems(
         )
       : query;
   };
-  const wanted = result?.length ? result : ITEM_RESULTS;
+  let total = 0;
   const results: Partial<Record<ItemResult, number>> = {};
   for (const row of await found()
     .select((eb) => ['result', eb.fn.count('id').as('count')])
     .groupBy('result')
-    .execute<{ result: ItemResult; count: number | string }>())
-    results[row.result] = Number(row.count);
-  const list = () =>
-    found()
+    .execute<{ result: ItemResult | null; count: number | string }>()) {
+    if (row.result) results[row.result] = Number(row.count);
+    total += Number(row.count);
+  }
+  const list = () => {
+    const rows = found()
       .select([...ITEM_COLUMNS])
-      .where('result', 'in', wanted)
       .orderBy('position');
+    return result?.length ? rows.where('result', 'in', result) : rows;
+  };
+  if (kind === 'department') {
+    // The tree of a page needs all of them, and one sync has a limited number.
+    const rows = (await list().execute<ItemRow>()).filter(
+      ({ notes }) => !note || notes.some(({ code }) => code === note),
+    );
+    return {
+      data: rows.map(itemView),
+      meta: { total: rows.length, page: 1, pageSize: rows.length, results },
+    };
+  }
   if (note) {
     // Notes are JSON, which databases search in different ways. They are few and small.
     const matching = (await list().execute<ItemRow>()).filter(({ notes }) =>
@@ -105,7 +123,9 @@ export async function listRunItems(
   return {
     data: rows.map(itemView),
     meta: {
-      total: wanted.reduce((sum, key) => sum + (results[key] ?? 0), 0),
+      total: result?.length
+        ? result.reduce((sum, key) => sum + (results[key] ?? 0), 0)
+        : total,
       page,
       pageSize,
       results,
@@ -120,7 +140,10 @@ function itemView(row: ItemRow): RunItem {
     name: row.name,
     username: row.username,
     email: row.email,
-    result: row.result!,
+    path: row.path ?? [],
+    result: row.result,
+    accountWritten: Boolean(row.accountWritten),
+    departmentWritten: Boolean(row.departmentWritten),
     notes: row.notes,
     changes: row.changes ?? [],
   };

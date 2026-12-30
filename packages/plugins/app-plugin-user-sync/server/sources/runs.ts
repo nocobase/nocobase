@@ -147,7 +147,7 @@ export const invalidateDraft = (
 ): Promise<boolean> =>
   closeDraft(db, runId, { invalidReason: 'sourceChanged' });
 
-/** The departments a source created or took over. */
+/** The departments of a source. The one created to hold them is like any other department of this system. */
 export async function departmentsOf(
   db: DatabaseConnection,
   sourceId: string,
@@ -156,6 +156,7 @@ export async function departmentsOf(
     .selectFrom('userSyncDepartments')
     .select('departmentId')
     .where('sourceId', '=', sourceId)
+    .where('kind', '=', 'source')
     .execute<{ departmentId: string }>();
   return new Set(rows.map(({ departmentId }) => departmentId));
 }

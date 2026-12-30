@@ -47,8 +47,6 @@ const frFR: UserSyncServerResource = {
     runNotFound: 'Cette synchronisation n’existe plus.',
     sourceUnavailable:
       'Cette source présente un problème et ne peut pas être synchronisée. Vérifiez ses paramètres.',
-    usersOff:
-      'Les utilisateurs de cette source ne sont pas synchronisés. Activez « Synchroniser les utilisateurs » dans ses paramètres.',
     configBusy:
       'D’autres paramètres sont en cours d’enregistrement. Réessayez.',
     choiceInvalid:
@@ -57,6 +55,8 @@ const frFR: UserSyncServerResource = {
   connection: {
     tooManyUsers:
       'La source contient plus de 20 000 utilisateurs. Répartissez-la en plusieurs sources.',
+    tooManyDepartments:
+      'La source contient plus de 5 000 services. Répartissez-la en plusieurs sources.',
     CONFIG_INVALID:
       'Les paramètres de la source sont incomplets ou inutilisables. Vérifiez-les.',
     UNREACHABLE:
@@ -68,6 +68,10 @@ const frFR: UserSyncServerResource = {
     INVALID_DATA:
       'La source a renvoyé des données non valides. Contactez le fournisseur du plugin de la source.',
     UNKNOWN: 'La connexion a échoué. Consultez le journal du service.',
+  },
+  review: {
+    renamed: ' (ancien)',
+    renamedAgain: ' (ancien {{number}})',
   },
 };
 

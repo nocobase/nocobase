@@ -11,6 +11,8 @@ export type Checkpoint =
   | 'read:saved'
   | 'write:beforeUser'
   | 'write:beforeCommit'
+  | 'write:beforeDepartments'
+  | 'write:departmentsSaved'
   | 'write:beforeFinish'
   | 'items:beforeVersion';
 

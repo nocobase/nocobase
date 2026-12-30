@@ -18,6 +18,7 @@ import {
 
 import type { RunResult, SourceProblem } from '../../shared/contracts.js';
 import type {
+  DepartmentChoiceInput,
   IgnoredItem,
   ItemKind,
   ListMeta,
@@ -31,12 +32,15 @@ import type {
   UserChoice,
 } from '../../shared/runs.js';
 import { SOURCES_PATH, type SourceEntry } from '../config.js';
-import { buildPlan } from '../plan/build.js';
+import { DepartmentPlacementError } from '../plan/departments.js';
 import { checkSnapshot } from '../plan/snapshot.js';
 import { countResults } from '../plan/summary.js';
 import type {
+  AccountAssignment,
   Choice,
-  PlanEntry,
+  DepartmentChoice,
+  DepartmentEntry,
+  DirectoryBase,
   PlannedItem,
   PlanSource,
 } from '../plan/types.js';
@@ -49,8 +53,9 @@ import {
   invalidateDraft,
   writingRun,
 } from '../sources/runs.js';
-import { userSettings } from '../sources/settings.js';
-import { userSyncError, type RequestText } from '../text.js';
+import type { DepartmentDirectory } from '../sources/departments.js';
+import { departmentSettings, userSettings } from '../sources/settings.js';
+import { serverText, userSyncError, type RequestText } from '../text.js';
 import {
   requireWriting,
   SyncStoppedError,
@@ -67,6 +72,17 @@ import {
   saveDecisions,
   type DecisionRow,
 } from './decisions.js';
+import { writeDepartments } from './department-writer.js';
+import { readBase } from './directory.js';
+import {
+  departmentItem,
+  planAgain,
+  plannedDepartments,
+  plannedUsers,
+  rootOf,
+  shownPlan,
+  withCycleChecked,
+} from './drafts.js';
 import { finishRun, settleInterrupted } from './finish.js';
 import {
   lookUpAccounts,
@@ -80,22 +96,29 @@ import {
   type RunItemQuery,
   type RunListQuery,
 } from './queries.js';
-import { checkChoices, reviewOf } from './review.js';
 import {
-  batches,
+  checkChoices,
+  checkDepartmentChoices,
+  choiceInvalid,
+  departmentReviewOf,
+  reviewOf,
+} from './review.js';
+import {
   countColumns,
   countsOf,
   insertAll,
   readItems,
   readRun,
+  replaceAll,
   updateOne,
   USER_LINK_COLUMNS,
   WRITE_BATCH,
-  type ItemData,
+  type DepartmentItem,
   type ItemRow,
   type ReviewBase,
   type RunRow,
   type RunSettings,
+  type UserItem,
   type UserLinkRow,
 } from './rows.js';
 
@@ -106,6 +129,8 @@ export const READ_TIMEOUT_MS: number = 10 * MINUTE;
 const DRAFT_DEADLINE_MS = 12 * MINUTE;
 /** One user. Longer than a database waits for a lock. */
 const USER_DEADLINE_MS = 2 * MINUTE;
+/** All departments and memberships, which one transaction writes. */
+const DEPARTMENTS_DEADLINE_MS = 10 * MINUTE;
 const FINISH_DEADLINE_MS = 10 * MINUTE;
 const START_ATTEMPTS = 3;
 const CONFIRM_ATTEMPTS = 3;
@@ -120,6 +145,8 @@ export interface RunServiceOptions {
   readonly config: AppConfigAccessor;
   readonly catalog: SourceCatalog;
   readonly connection: () => DatabaseConnection;
+  /** `undefined` while the department plugin is missing or not enabled. */
+  readonly departments: () => DepartmentDirectory | undefined;
   readonly auth: () => Pick<Auth, 'withTransaction'>;
   readonly permissionSets: () => PermissionSetsApi;
   /** Why a source cannot be synced now. */
@@ -143,10 +170,20 @@ export interface RunService {
   ): Promise<{ runId: string }>;
   get(text: RequestText, runId: string): Promise<RunView>;
   review(text: RequestText, runId: string): Promise<RunReview>;
+  /** Checks the choices about departments without keeping them. */
+  checkReview(
+    text: RequestText,
+    runId: string,
+    choices: readonly DepartmentChoiceInput[],
+    actor: Actor,
+  ): Promise<void>;
   preview(
     text: RequestText,
     runId: string,
-    choices: readonly UserChoice[],
+    choices: {
+      readonly departments: readonly DepartmentChoiceInput[];
+      readonly users: readonly UserChoice[];
+    },
     actor: Actor,
   ): Promise<PreviewSummary>;
   items(
@@ -365,25 +402,6 @@ export function createRunService(options: RunServiceOptions): RunService {
     unrestricted,
   });
 
-  const planned = (
-    run: Pick<
-      RunRow,
-      'sourceId' | 'sourceName' | 'settings' | 'complete' | 'startedAt'
-    >,
-    sources: ReviewBase['sources'],
-    users: readonly PlanEntry[],
-  ): PlannedItem[] =>
-    buildPlan({
-      sourceId: run.sourceId,
-      sourceName: run.sourceName,
-      providerId: run.settings.providerId,
-      settings: run.settings.plan,
-      complete: run.complete,
-      sources,
-      now: new Date(run.startedAt).toISOString(),
-      users,
-    });
-
   /** Reads the source in the background and turns what it answers into a draft to review. */
   const read = async (
     run: RunRow,
@@ -392,6 +410,10 @@ export function createRunService(options: RunServiceOptions): RunService {
   ): Promise<void> => {
     const db = connection();
     const startedAt = Date.now();
+    const scope = {
+      users: run.settings.syncUsers,
+      departments: run.settings.syncDepartments,
+    };
     const timer = setTimeout(
       () => controller.abort(new UserSyncSourceError('INCOMPLETE')),
       READ_TIMEOUT_MS,
@@ -407,20 +429,22 @@ export function createRunService(options: RunServiceOptions): RunService {
           (async () =>
             source.type.read(source.connection, {
               options: source.options,
-              includeUsers: true,
-              includeDepartments: false,
+              includeUsers: scope.users,
+              includeDepartments: scope.departments,
               signal: controller.signal,
             }))(),
           aborted,
         ]),
+        scope,
       );
       const readRow: RunRow = {
         ...run,
         usersRead: snapshot.users.length,
+        departmentsRead: snapshot.departments.length,
         complete: snapshot.complete,
         issues: snapshot.issues,
       };
-      const draft = await prepare(db, readRow, snapshot.users);
+      const draft = await prepare(db, readRow, snapshot);
       await checkpoint('read:beforeSave');
       // The source may have changed while it was read: nothing of the other directory is stored then.
       if (await invalidatedByChange(run)) return;
@@ -432,6 +456,7 @@ export function createRunService(options: RunServiceOptions): RunService {
               phase: 'ready',
               reviewBase: draft.base,
               usersRead: readRow.usersRead,
+              departmentsRead: readRow.departmentsRead,
               complete: readRow.complete,
               issues: readRow.issues,
               ...countColumns(draft.counts),
@@ -453,13 +478,15 @@ export function createRunService(options: RunServiceOptions): RunService {
           runId: run.id,
           sourceId: run.sourceId,
           users: readRow.usersRead,
+          departments: readRow.departmentsRead,
           issues: snapshot.issues.length,
           ms: Date.now() - startedAt,
         },
         'A user sync read its source.',
       );
       await checkpoint('read:saved');
-      if (!draft.base.hasWrites && draft.base.reviewCount === 0)
+      const { hasWrites, reviewCount, departmentReviewCount } = draft.base;
+      if (!hasWrites && reviewCount + departmentReviewCount === 0)
         await finishUnchanged(run);
       // It may have changed just before that was stored.
       else await invalidatedByChange(run);
@@ -497,22 +524,170 @@ export function createRunService(options: RunServiceOptions): RunService {
       );
   };
 
-  /** Compares what was read with the accounts, and numbers the items in the order the pages list them. */
+  /** Compares what was read with the accounts and departments, and numbers the items in the order the pages list them. */
   const prepare = async (
     db: DatabaseConnection,
     run: RunRow,
-    users: ReturnType<typeof checkSnapshot>['users'],
+    snapshot: ReturnType<typeof checkSnapshot>,
   ): Promise<{
-    items: ItemRow[];
+    items: readonly ItemRow[];
     base: ReviewBase;
     counts: ReturnType<typeof countResults>;
   }> => {
-    const lookup = await lookupOptions(db, run);
     const decisions = await latestDecisions(
       db,
       run.sourceId,
       run.settings.identityKey,
     );
+    const sources: Record<string, PlanSource> = {};
+    for (const [id, entry] of catalog.configured())
+      sources[id] = {
+        name: entry.name,
+        syncUsers: userSettings(entry).enabled,
+        syncDepartments: departmentSettings(entry).enabled,
+      };
+    const { directory, entries, assignments } = await prepareDepartments(
+      db,
+      run,
+      sources,
+      decisions,
+      snapshot.departments,
+    );
+    let plan: ReturnType<typeof plannedDepartments>;
+    try {
+      plan = plannedDepartments(run, directory, entries);
+    } catch (error) {
+      if (error instanceof DepartmentPlacementError)
+        throw new UserSyncSourceError(
+          'CONFIG_INVALID',
+          serverText('errors.parentMissing'),
+        );
+      throw error;
+    }
+    const draft = await withCycleChecked(
+      db,
+      options.departments(),
+      run,
+      directory,
+      {
+        departments: entries.map((entry, position) =>
+          departmentItem(
+            run.id,
+            position,
+            entry.department,
+            entry,
+            plan!.items[position],
+            entry.preset,
+          ),
+        ),
+        users: run.settings.syncUsers
+          ? await prepareUsers(db, run, {
+              users: snapshot.users,
+              decisions,
+              sources,
+              assignments,
+              plan,
+            })
+          : [],
+        root: rootOf(plan),
+        invalidNames: [],
+      },
+    );
+    const items = [...draft.departments, ...draft.users];
+    return {
+      items,
+      counts: countResults(items.map(({ result }) => result)),
+      base: {
+        sources,
+        reviewCount: draft.users.filter(({ data }) => data?.review).length,
+        departmentReviewCount: draft.departments.filter(
+          ({ data }) => data?.review,
+        ).length,
+        hasWrites: items.some(({ result }) => isWrite(result)),
+        directory,
+        root: draft.root,
+        cycle: draft.cycle,
+      },
+    };
+  };
+
+  const prepareDepartments = async (
+    db: DatabaseConnection,
+    run: RunRow,
+    sources: ReviewBase['sources'],
+    decisions: ReadonlyMap<string, DecisionRow>,
+    departments: ReturnType<typeof checkSnapshot>['departments'],
+  ): Promise<{
+    directory: DirectoryBase | null;
+    entries: readonly (DepartmentEntry & {
+      readonly preset: DepartmentChoice | null;
+    })[];
+    assignments: ReadonlyMap<string, readonly AccountAssignment[]>;
+  }> => {
+    const placement = run.settings.plan.departments;
+    if (!placement)
+      return { directory: null, entries: [], assignments: new Map() };
+    const connected = options.departments();
+    if (!connected)
+      throw new UserSyncSourceError(
+        'CONFIG_INVALID',
+        serverText('errors.departmentsUnavailable'),
+      );
+    const { base, assignments } = await readBase(
+      db,
+      connected,
+      run.sourceId,
+      placement,
+      new Map(
+        Object.entries(sources).flatMap(([id, { name, syncDepartments }]) =>
+          id !== run.sourceId && syncDepartments ? [[id, name]] : [],
+        ),
+      ),
+    );
+    const read = new Set(departments.map(({ externalId }) => externalId));
+    const gone = Object.keys(base.mapped).filter((id) => !read.has(id));
+    return {
+      directory: base,
+      assignments,
+      entries: [
+        ...departments.map((department) => ({
+          department,
+          externalId: department.externalId,
+        })),
+        ...gone.map((externalId) => ({ department: null, externalId })),
+      ].map((entry) => {
+        const decision = decisions.get(keyOf('department', entry.externalId));
+        return {
+          ...entry,
+          alwaysIgnored: isAlwaysIgnored(decision),
+          choice: null,
+          preset:
+            decision?.action === 'rename'
+              ? { action: 'rename', newName: decision.newName }
+              : null,
+        };
+      }),
+    };
+  };
+
+  const prepareUsers = async (
+    db: DatabaseConnection,
+    run: RunRow,
+    {
+      users,
+      decisions,
+      sources,
+      assignments,
+      plan,
+    }: {
+      readonly users: ReturnType<typeof checkSnapshot>['users'];
+      readonly decisions: ReadonlyMap<string, DecisionRow>;
+      readonly sources: ReviewBase['sources'];
+      readonly assignments: ReadonlyMap<string, readonly AccountAssignment[]>;
+      readonly plan: ReturnType<typeof plannedDepartments>;
+    },
+  ): Promise<UserItem[]> => {
+    const lookup = await lookupOptions(db, run);
     const read = new Set(users.map(({ externalId }) => externalId));
     const gone = (
       await db.query
@@ -539,25 +714,26 @@ export function createRunService(options: RunServiceOptions): RunService {
     );
     const entries = people.map(({ user, externalId }, index) => {
       const decision = decisions.get(keyOf('user', externalId));
+      const base = bases[index];
       return {
         user,
         externalId,
-        base: bases[index],
+        base: {
+          ...base,
+          accounts: base.accounts.map((account) => ({
+            ...account,
+            assignments: assignments.get(account.id) ?? [],
+          })),
+        },
         alwaysIgnored: isAlwaysIgnored(decision),
         choice: null,
         preset: presetOf(decision),
       };
     });
-    const sources: Record<string, PlanSource> = {};
-    for (const [id, entry] of catalog.configured())
-      sources[id] = {
-        name: entry.name,
-        syncUsers: userSettings(entry).enabled,
-      };
-    const items = planned(run, sources, entries)
+    return plannedUsers(run, sources, plan, entries)
       .map((item, index) => ({ item, entry: entries[index] }))
       .sort((left, right) => orderOf(left.item) - orderOf(right.item))
-      .map(({ item, entry }, position): ItemRow => {
+      .map(({ item, entry }, position): UserItem => {
         const missing = entry.user
           ? undefined
           : entry.base.accounts.find(({ id }) => id === entry.base.mappedTo);
@@ -570,6 +746,7 @@ export function createRunService(options: RunServiceOptions): RunService {
           name: entry.user?.name ?? missing?.name ?? null,
           username: entry.user?.username ?? missing?.username ?? null,
           email: entry.user?.email ?? shownEmail(missing?.email),
+          path: null,
           ...shownPlan(item),
           accountWritten: false,
           departmentWritten: false,
@@ -584,15 +761,6 @@ export function createRunService(options: RunServiceOptions): RunService {
           },
         };
       });
-    return {
-      items,
-      counts: countResults(items.map(({ result }) => result)),
-      base: {
-        sources,
-        reviewCount: items.filter(({ data }) => data?.review).length,
-        hasWrites: items.some(({ result }) => isWrite(result)),
-      },
-    };
   };
 
   /**
@@ -728,9 +896,12 @@ export function createRunService(options: RunServiceOptions): RunService {
         .where('position', '>', position)
         .orderBy('position')
         .limit(WRITE_BATCH)
-        .execute<ItemRow>();
+        .execute<UserItem>();
       if (items.length === 0) break;
       for (const item of items) {
+        position = item.position;
+        // Only its departments change, which are written together.
+        if (item.data?.plan.action === 'none') continue;
         // A synchronous database driver would otherwise keep every other request waiting until the end.
         await setImmediate();
         if (stopping) return;
@@ -749,13 +920,16 @@ export function createRunService(options: RunServiceOptions): RunService {
               'A user sync could not write a user.',
             );
         }
-        position = item.position;
       }
     }
+    const departmentsWritten = await writeDirectory(run);
+    if (departmentsWritten === undefined) return;
     if (stopping || !(await renew(run.id, FINISH_DEADLINE_MS))) return;
     await checkpoint('write:beforeFinish');
     const counts = await db.transaction((transaction) =>
-      finishRun(transaction, run),
+      finishRun(transaction, run, {
+        markers: departmentsWritten === 'nothing',
+      }),
     );
     log.info(
       {
@@ -766,6 +940,43 @@ export function createRunService(options: RunServiceOptions): RunService {
       },
       'A user sync finished writing.',
     );
+  };
+
+  /** `undefined` when the sync must not go on. */
+  const writeDirectory = async (
+    run: RunRow,
+  ): Promise<'nothing' | 'written' | 'failed' | undefined> => {
+    const { reviewBase } = run;
+    if (!run.settings.syncDepartments || !reviewBase) return 'nothing';
+    if (stopping || !(await renew(run.id, DEPARTMENTS_DEADLINE_MS)))
+      return undefined;
+    await checkpoint('write:beforeDepartments');
+    const directory = options.departments();
+    if (!directory) throw new Error('The department plugin is not available.');
+    const startedAt = Date.now();
+    const outcome = await writeDepartments(connection(), directory, {
+      ...run,
+      reviewBase,
+    });
+    const details = {
+      runId: run.id,
+      sourceId: run.sourceId,
+      ms: Date.now() - startedAt,
+    };
+    if (outcome.ok) {
+      if (!outcome.written) return 'nothing';
+      log.info(details, 'A user sync wrote departments.');
+      return 'written';
+    }
+    log.warn(
+      {
+        ...details,
+        reason: outcome.note.code,
+        ...(outcome.error === undefined ? {} : errorDetails(outcome.error)),
+      },
+      'A user sync could not write departments.',
+    );
+    return 'failed';
   };
 
   const recordFailure = (
@@ -806,6 +1017,7 @@ export function createRunService(options: RunServiceOptions): RunService {
     planVersion: run.planVersion,
     hasWrites: run.reviewBase?.hasWrites ?? false,
     reviewCount: run.reviewBase?.reviewCount ?? 0,
+    departmentReviewCount: run.reviewBase?.departmentReviewCount ?? 0,
     usersRead: run.settings.syncUsers ? run.usersRead : null,
     departmentsRead: run.settings.syncDepartments ? run.departmentsRead : null,
     complete: run.complete,
@@ -820,6 +1032,34 @@ export function createRunService(options: RunServiceOptions): RunService {
     finishedAt: run.finishedAt ? new Date(run.finishedAt).toISOString() : null,
   });
 
+  const readDraft = async (
+    runId: string,
+  ): Promise<{ departments: DepartmentItem[]; users: UserItem[] }> => ({
+    departments: await readItems(connection(), runId, 'department'),
+    users: await readItems(connection(), runId, 'user'),
+  });
+
+  /** Plans the draft with what was chosen. Refuses choices that cannot be made. */
+  const planWith = (
+    text: RequestText,
+    run: RunRow,
+    base: ReviewBase,
+    items: Awaited<ReturnType<typeof readDraft>>,
+    choices: Parameters<RunService['preview']>[2],
+  ): ReturnType<typeof planAgain> => {
+    const planned = planAgain(run, base, items, {
+      departments: checkDepartmentChoices(
+        text,
+        items.departments,
+        choices.departments,
+      ),
+      users: checkChoices(text, run, items.users, choices.users),
+    });
+    if (planned.invalidNames.length)
+      throw choiceInvalid(text, 'department', planned.invalidNames);
+    return planned;
+  };
+
   return {
     async start(text, sourceId, actor) {
       await config.reload();
@@ -833,13 +1073,7 @@ export function createRunService(options: RunServiceOptions): RunService {
           metadata: { problems },
         });
       const users = userSettings(entry);
-      // Departments are not synced yet, so there would be nothing to do.
-      if (!users.enabled)
-        throw userSyncError(text, {
-          status: 'FAILED_PRECONDITION',
-          reason: 'USER_SYNC_USERS_OFF',
-          text: 'errors.usersOff',
-        });
+      const departments = departmentSettings(entry);
       let source: OpenSource;
       try {
         source = catalog.open(sourceId, entry);
@@ -869,13 +1103,21 @@ export function createRunService(options: RunServiceOptions): RunService {
         identity: source.identity.values,
         identityKey: source.identity.key,
         providerId: source.providerId,
-        syncUsers: true,
-        syncDepartments: false,
+        syncUsers: users.enabled,
+        syncDepartments: departments.enabled,
         plan: {
           linkByUsername: users.linkByUsername,
           linkByEmail: users.linkByEmail,
           createAccounts: users.createAccounts,
           policy: source.policy,
+          departments: departments.enabled
+            ? {
+                parentId: departments.parentId,
+                containerName: departments.createDepartment
+                  ? departments.departmentName
+                  : null,
+              }
+            : null,
         },
       };
       const run: RunRow = {
@@ -954,14 +1196,39 @@ export function createRunService(options: RunServiceOptions): RunService {
       const run = await requireRun(text, runId);
       if (run.status !== 'draft') throw await superseded(text);
       if (run.invalidReason) throw sourceChanged(text, run.sourceId);
-      if (run.phase !== 'ready' || !run.reviewBase) return { users: [] };
+      if (run.phase !== 'ready' || !run.reviewBase)
+        return { departments: [], levels: [], users: [] };
+      const items = await readDraft(runId);
+      const { plan, departments } = planAgain(
+        run,
+        run.reviewBase,
+        { departments: items.departments, users: [] },
+        NO_CHOICES,
+      );
       return {
-        users: reviewOf(
-          run,
-          run.reviewBase,
-          await readItems(connection(), runId),
-        ),
+        ...(plan
+          ? departmentReviewOf(text, run.reviewBase, departments, plan)
+          : { departments: [], levels: [] }),
+        users: reviewOf(run, run.reviewBase, items.users),
       };
+    },
+
+    async checkReview(text, runId, choices, actor) {
+      const run = await requireDraft(text, runId, actor);
+      if (await invalidatedByChange(run))
+        throw sourceChanged(text, run.sourceId);
+      if (!run.reviewBase) throw await superseded(text);
+      const departments = await readItems(connection(), runId, 'department');
+      planWith(
+        text,
+        run,
+        run.reviewBase,
+        { departments, users: [] },
+        {
+          departments: choices,
+          users: [],
+        },
+      );
     },
 
     async preview(text, runId, choices, actor) {
@@ -972,29 +1239,21 @@ export function createRunService(options: RunServiceOptions): RunService {
           throw sourceChanged(text, run.sourceId);
         const base = run.reviewBase;
         if (!base) throw await superseded(text);
-        const items = await readItems(db, runId);
-        const chosen = checkChoices(text, run, items, choices);
-        const plans = planned(
+        const items = await readDraft(runId);
+        const draft = await withCycleChecked(
+          db,
+          options.departments(),
           run,
-          base.sources,
-          items.map(({ externalId, position, data }) => ({
-            ...requireData(data),
-            externalId,
-            choice: chosen.get(position) ?? null,
-          })),
+          base.directory,
+          planWith(text, run, base, items, choices),
         );
-        const next = items.map((item, index): ItemRow => ({
-          ...item,
-          ...shownPlan(plans[index]),
-          data: {
-            ...requireData(item.data),
-            choice: chosen.get(item.position) ?? null,
-            plan: plans[index].plan,
-            review: plans[index].review,
-          },
-        }));
+        const before: readonly ItemRow[] = [
+          ...items.departments,
+          ...items.users,
+        ];
+        const next: readonly ItemRow[] = [...draft.departments, ...draft.users];
         const changed = next.filter(
-          (item, index) => !sameItem(item, items[index]),
+          (item, index) => !sameItem(item, before[index]),
         );
         const counts = countResults(next.map(({ result }) => result));
         const hasWrites = next.some(({ result }) => isWrite(result));
@@ -1005,7 +1264,12 @@ export function createRunService(options: RunServiceOptions): RunService {
             .set({
               planVersion,
               ...countColumns(counts),
-              reviewBase: { ...base, hasWrites },
+              reviewBase: {
+                ...base,
+                hasWrites,
+                root: draft.root,
+                cycle: draft.cycle,
+              },
               updatedAt: new Date(),
             })
             .where('id', '=', runId)
@@ -1018,16 +1282,7 @@ export function createRunService(options: RunServiceOptions): RunService {
               ? update.where('planVersion', 'is', null)
               : update.where('planVersion', '=', run.planVersion);
           if (!(await updateOne(update))) return false;
-          for (const batch of batches(changed, WRITE_BATCH))
-            await transaction.query
-              .deleteFrom('userSyncRunItems')
-              .where(
-                'id',
-                'in',
-                batch.map(({ id }) => id),
-              )
-              .execute();
-          await insertAll(transaction, 'userSyncRunItems', changed);
+          await replaceAll(transaction, 'userSyncRunItems', changed);
           return true;
         });
         if (published)
@@ -1049,7 +1304,11 @@ export function createRunService(options: RunServiceOptions): RunService {
       )
         throw outdated(text);
       const page = await listRunItems(connection(), runId, query);
-      if (!draft) return { ...page, meta: { ...page.meta, planVersion: null } };
+      if (!draft)
+        return {
+          ...page,
+          meta: { ...page.meta, planVersion: null, root: null },
+        };
       await checkpoint('items:beforeVersion');
       // Read last: that it is still the same proves that all of the above belongs to it.
       const now = await requireRun(text, runId);
@@ -1057,7 +1316,12 @@ export function createRunService(options: RunServiceOptions): RunService {
         throw outdated(text);
       return {
         ...page,
-        meta: { ...page.meta, planVersion: query.planVersion ?? null },
+        meta: {
+          ...page.meta,
+          planVersion: query.planVersion ?? null,
+          root:
+            query.kind === 'department' ? (run.reviewBase?.root ?? null) : null,
+        },
       };
     },
 
@@ -1092,7 +1356,11 @@ export function createRunService(options: RunServiceOptions): RunService {
           await saveDecisions(
             transaction,
             run,
-            await readItems(transaction, runId),
+            run.reviewBase?.directory ?? null,
+            [
+              ...(await readItems(transaction, runId, 'department')),
+              ...(await readItems(transaction, runId, 'user')),
+            ],
           );
           if (!hasWrites) await finishRun(transaction, run);
           return true;
@@ -1197,18 +1465,20 @@ export function createRunService(options: RunServiceOptions): RunService {
   };
 }
 
-/** What the pages show of a plan. */
-function shownPlan({
-  result,
-  notes,
-  changes,
-}: PlannedItem): Pick<ItemRow, 'result' | 'notes' | 'changes'> {
-  return { result, notes, changes: changes.length ? changes : null };
-}
+const NO_CHOICES = { departments: new Map(), users: new Map() };
 
 /** Whether two versions of an item say the same. A database may return the keys of JSON in another order. */
 function sameItem(left: ItemRow, right: ItemRow): boolean {
-  const parts = ({ result, notes, changes, data }: ItemRow): unknown[] => [
+  const parts = ({
+    name,
+    path,
+    result,
+    notes,
+    changes,
+    data,
+  }: ItemRow): unknown[] => [
+    name,
+    path,
     result,
     notes,
     changes,
@@ -1235,11 +1505,6 @@ function presetOf(decision: DecisionRow | undefined): Choice | null {
   return decision?.action === 'link' || decision?.action === 'create'
     ? { action: decision.action, targetId: decision.targetId }
     : null;
-}
-
-function requireData(data: ItemData | null): ItemData {
-  if (!data) throw new Error('A draft item has no data.');
-  return data;
 }
 
 function columnsOf(

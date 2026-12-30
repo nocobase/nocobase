@@ -40,13 +40,13 @@ const viVN: UserSyncServerResource = {
     runNotFound: 'Lần đồng bộ này không còn tồn tại.',
     sourceUnavailable:
       'Nguồn này có sự cố nên không thể đồng bộ. Hãy kiểm tra cài đặt.',
-    usersOff:
-      'Người dùng của nguồn này không được đồng bộ. Hãy bật "Đồng bộ người dùng" trong cài đặt.',
     configBusy: 'Đang lưu các cài đặt khác. Hãy thử lại.',
     choiceInvalid: 'Một số lựa chọn không còn khả dụng. Hãy chọn lại.',
   },
   connection: {
     tooManyUsers: 'Nguồn có hơn 20.000 người dùng. Hãy chia thành nhiều nguồn.',
+    tooManyDepartments:
+      'Nguồn có hơn 5.000 phòng ban. Hãy chia thành nhiều nguồn.',
     CONFIG_INVALID:
       'Cài đặt nguồn chưa đầy đủ hoặc không dùng được. Hãy kiểm tra lại.',
     UNREACHABLE: 'Không thể kết nối tới nguồn. Hãy kiểm tra địa chỉ và mạng.',
@@ -56,6 +56,10 @@ const viVN: UserSyncServerResource = {
     INVALID_DATA:
       'Nguồn trả về dữ liệu không hợp lệ. Hãy liên hệ nhà cung cấp plugin nguồn.',
     UNKNOWN: 'Kết nối thất bại. Hãy xem nhật ký dịch vụ.',
+  },
+  review: {
+    renamed: ' (cũ)',
+    renamedAgain: ' (cũ {{number}})',
   },
 };
 

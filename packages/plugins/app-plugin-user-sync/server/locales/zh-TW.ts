@@ -33,18 +33,22 @@ const zhTW: UserSyncServerResource = {
     planOutdated: '預覽已在另一個分頁中更新，請重新檢視。',
     runNotFound: '本次同步已不存在。',
     sourceUnavailable: '此來源存在問題，無法同步，請檢查設定。',
-    usersOff: '此來源未開啟「同步使用者」，請在設定中開啟。',
     configBusy: '其他設定正在儲存，請重試。',
     choiceInvalid: '部分處理方式已無法使用，請重新選擇。',
   },
   connection: {
     tooManyUsers: '來源的使用者超過 20,000 個，請拆分為多個來源。',
+    tooManyDepartments: '來源的部門超過 5,000 個，請拆分為多個來源。',
     CONFIG_INVALID: '來源設定不完整或無法使用，請檢查設定。',
     UNREACHABLE: '無法連線至來源，請檢查位址和網路。',
     ACCESS_DENIED: '帳號或金鑰錯誤，或沒有讀取權限。',
     INCOMPLETE: '沒有讀取完整，請稍後重試或縮小同步範圍。',
     INVALID_DATA: '來源傳回的資料不符合要求，請聯絡來源外掛的提供者。',
     UNKNOWN: '連線失敗，請查看服務記錄。',
+  },
+  review: {
+    renamed: '（原）',
+    renamedAgain: '（原{{number}}）',
   },
 };
 

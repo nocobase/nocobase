@@ -15,6 +15,7 @@ import userSyncRestoreIgnored from './restore-ignored.js';
 import userSyncStartSync from './start-sync.js';
 import userSyncGetRun from './get-run.js';
 import userSyncGetReview from './get-review.js';
+import userSyncCheckReview from './check-review.js';
 import userSyncPreviewRun from './preview-run.js';
 import userSyncListRunItems from './list-run-items.js';
 import userSyncConfirmRun from './confirm-run.js';
@@ -38,6 +39,7 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   userSyncStartSync,
   userSyncGetRun,
   userSyncGetReview,
+  userSyncCheckReview,
   userSyncPreviewRun,
   userSyncListRunItems,
   userSyncConfirmRun,

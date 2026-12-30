@@ -52,7 +52,7 @@ const userSyncPreviewRun: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'A choice cannot be made (`USER_SYNC_CHOICE_INVALID`, with `metadata.items`).',
+              'A choice cannot be made (`USER_SYNC_CHOICE_INVALID`, with `metadata.kind` and `metadata.items`).',
             ),
             409: apiErrorResponse(
               409,
@@ -72,7 +72,7 @@ const userSyncPreviewRun: AppApiRouteContribution<AppPluginApplication> =
           const data = await runs.preview(
             requestText(context),
             context.req.valid('param').runId,
-            context.req.valid('json').users,
+            context.req.valid('json'),
             actorOf(context),
           );
           return context.json({ data });

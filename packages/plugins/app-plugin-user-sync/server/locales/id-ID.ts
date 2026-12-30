@@ -42,14 +42,14 @@ const idID: UserSyncServerResource = {
     runNotFound: 'Sinkronisasi ini sudah tidak ada.',
     sourceUnavailable:
       'Sumber ini bermasalah dan tidak dapat disinkronkan. Periksa pengaturannya.',
-    usersOff:
-      'Pengguna dari sumber ini tidak disinkronkan. Aktifkan "Sinkronkan pengguna" di pengaturannya.',
     configBusy: 'Pengaturan lain sedang disimpan. Coba lagi.',
     choiceInvalid: 'Beberapa pilihan tidak lagi tersedia. Pilih kembali.',
   },
   connection: {
     tooManyUsers:
       'Sumber memiliki lebih dari 20.000 pengguna. Bagi menjadi beberapa sumber.',
+    tooManyDepartments:
+      'Sumber memiliki lebih dari 5.000 departemen. Bagi menjadi beberapa sumber.',
     CONFIG_INVALID:
       'Pengaturan sumber tidak lengkap atau tidak dapat dipakai. Periksa kembali.',
     UNREACHABLE: 'Sumber tidak dapat dijangkau. Periksa alamat dan jaringan.',
@@ -59,6 +59,10 @@ const idID: UserSyncServerResource = {
     INVALID_DATA:
       'Sumber mengembalikan data yang tidak valid. Hubungi penyedia plugin sumber.',
     UNKNOWN: 'Koneksi gagal. Lihat log layanan.',
+  },
+  review: {
+    renamed: ' (lama)',
+    renamedAgain: ' (lama {{number}})',
   },
 };
 
