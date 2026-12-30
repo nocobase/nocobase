@@ -7,6 +7,10 @@ import {
   createNotificationRegistry,
   notificationExtensionRegistryToken,
 } from '@nocobase/app-plugin-notification/server';
+import {
+  notificationServiceToken,
+  type NotificationService,
+} from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { expect, it } from 'vitest';
@@ -14,20 +18,26 @@ import WebPushProvider from '../../server/providers/web-push.js';
 
 it.each(['provider', 'type'] as const)(
   'accepts legacy third-party Providers alongside the built-in class with %s config',
-  (discriminator) => {
+  async (discriminator) => {
     const registry = createNotificationRegistry();
     const container = new ServiceContainer();
     container.instance(notificationExtensionRegistryToken, registry);
+    container.instance(notificationServiceToken, {
+      channels: registry,
+    } as NotificationService);
     container.instance(secretsServiceToken, createSecretsService({ keys: [] }));
+    const config = new AppConfig();
+    await config.loadAll();
     const provider = new WebPushProvider({
       appName: 'main',
       publicBasePath: '/',
       paths: createAppPaths({ rootDir: process.cwd() }),
       container,
-      config: new AppConfig(),
+      config,
       router: new Hono(),
     });
     provider.register();
+    await provider.boot();
     registry.registerProvider({
       type: 'custom-web-push',
       messageType: 'web-push',

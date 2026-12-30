@@ -4,6 +4,10 @@ This example demonstrates a small business workflow around task assignment and i
 
 Create a task, select an application user as the assignee, and send a notification containing the task summary. The recipient can open the notification, view the task details, and update the task. Successful updates notify related people other than the current editor; when the assignee changes, both the previous and new assignees receive the follow-up notification.
 
+The example resolves `notificationServiceToken` from `@nocobase/notification`. In `server/templates.ts`, `notifications.templates.register()` supplies editable English `defaults` for both task events. In Notifications settings, change the assignment title to `Assigned: {{title}}` and preview it with the sample task. The next assignment uses the saved title. Reset the template to restore the original wording.
+
+The routes call `notifications.send({ to: { users }, template, data, target, source, idempotencyKey })` once per recipient. The policy requires the inbox, enables Web Push by default and makes email opt-in.
+
 The built-in inbox works without external credentials. To try email, configure an email channel and set `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) to the public HTTP(S) origin. Turn on email for task notifications in your personal preferences. The assignment and update templates include an “Open task” link only when `channelType === 'email'` and `targetUrl` is available. The inbox and Web Push open the original task route when selected and show the summary without a URL.
 
 ## API

@@ -1,6 +1,6 @@
 import { defineMailChannelsConfig } from '@nocobase/app-plugin-notification-providers/config';
 import { type AppConfigFactory } from '@nocobase/app-server/config';
-import type { NotificationConfig } from '@nocobase/app-plugin-notification/server';
+import type { NotificationConfig } from '@nocobase/notification';
 
 const notification: AppConfigFactory<NotificationConfig> =
   defineMailChannelsConfig({

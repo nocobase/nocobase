@@ -1,5 +1,5 @@
-import type { ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
-import { type NotificationChannelDefinition } from '@nocobase/app-plugin-notification';
+import type { NotificationChannelDefinition } from '@nocobase/app-plugin-notification';
+import type { ValidatedChannelMessage } from '@nocobase/notification';
 
 import type {
   EmailChannelConfig,
@@ -135,7 +135,7 @@ export interface EmailNotificationSchema {
   readonly message: EmailMessage;
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     email: EmailNotificationSchema;
     smtp: EmailNotificationSchema;

@@ -2,7 +2,7 @@ import type {
   ChannelErrorGuidance,
   ChannelErrorInput,
   NotificationProviderErrorCategory,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { notificationProviderText } from './i18n.js';
 import enUS from './locales/en-US.js';

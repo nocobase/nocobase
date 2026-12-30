@@ -1,20 +1,18 @@
-import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import type { NotificationProviderDefinition } from '@nocobase/app-plugin-notification';
+import type { NotificationSettingField } from '@nocobase/notification';
 import { SMTP_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type {
   ChannelConfigSummaryItem,
   ChannelContext,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import {
   PROVIDERS_CONTRIBUTOR,
   secretItem,
   settingItem,
 } from '../../summary.js';
-import {
-  type NotificationProviderDefinition,
-  type ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+import { type ProviderSendResult } from '@nocobase/notification';
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import { validateSmtpProviderConfig } from '@nocobase/mailer';
 import { notificationProviderText } from '../../i18n.js';

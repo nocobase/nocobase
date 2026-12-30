@@ -1,3 +1,4 @@
+import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification/server';
 import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { cachingToken } from '@nocobase/app-server/caching';
@@ -9,10 +10,7 @@ import {
   createSecretsTableStore,
   secretsServiceToken,
 } from '@nocobase/app-server/secrets';
-import {
-  notificationExtensionRegistryToken,
-  notificationServiceToken,
-} from '@nocobase/app-plugin-notification/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   createSubscriptions,
   DEFAULT_MAX_PUSH_DEVICES,
@@ -177,16 +175,19 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
         connection: () => container.resolve(databaseManagerToken).connection(),
       }),
     );
-    const registry = container.resolve(notificationExtensionRegistryToken);
-    installLegacyMessageHandler(registry, () =>
-      container.resolve(webPushServiceToken),
-    );
-    registry.registerChannelType(
-      WebPushChannel.forApplication(() => this.readiness()),
-    );
+    if (container.has(notificationExtensionRegistryToken))
+      installLegacyMessageHandler(
+        container.resolve(notificationExtensionRegistryToken),
+        () => container.resolve(webPushServiceToken),
+      );
   }
 
   public override async boot(): Promise<void> {
+    this.app.container
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(
+        WebPushChannel.forApplication(() => this.readiness()),
+      );
     const config = this.app.config.get<PushConfig>('push');
     // Push services contact this address about abuse or outages; the template default reaches nobody.
     if (config?.privateKey && isPlaceholderContact(config.contact))

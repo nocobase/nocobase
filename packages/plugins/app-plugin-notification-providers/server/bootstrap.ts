@@ -1,4 +1,8 @@
-import type { NotificationExtensionRegistry } from '@nocobase/app-plugin-notification';
+import {
+  NotificationRegistry as LegacyRegistry,
+  type NotificationExtensionRegistry,
+} from '@nocobase/app-plugin-notification';
+import type { NotificationChannelRegistry } from '@nocobase/notification';
 import { SmtpChannel, ResendChannel, EmailChannel } from './email/index.js';
 import {
   FeishuWebhookChannel,
@@ -10,10 +14,13 @@ import { installLegacyMessageHandlers } from './compatibility.js';
 
 /** `smsServices` is the application's SMS service registry, so channel summaries know services other packages add. */
 export function registerBuiltInNotificationProviders(
-  registry: NotificationExtensionRegistry,
+  registry: NotificationChannelRegistry,
   smsServices?: SmsProviderRegistry,
+  legacy?: NotificationExtensionRegistry,
 ): void {
-  installLegacyMessageHandlers(registry);
+  const handlers =
+    legacy ?? (registry instanceof LegacyRegistry ? registry : undefined);
+  if (handlers) installLegacyMessageHandlers(handlers);
   registry
     .registerChannelType(EmailChannel)
     .registerChannelType(SmtpChannel)

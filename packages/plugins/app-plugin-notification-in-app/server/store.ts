@@ -1,7 +1,7 @@
 import {
   validateNotificationTarget,
   type NotificationTarget,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseManager, Row } from '@nocobase/db';
 import type { InAppCategoryCount, InAppItem, InAppMessage } from './types.js';

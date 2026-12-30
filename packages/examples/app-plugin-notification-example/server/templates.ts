@@ -1,9 +1,9 @@
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
-  notificationTemplateRegistryToken,
+  notificationServiceToken,
   type NotificationI18nText,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 
 /** Administrator-facing text, translated in the browser from this plugin's client locales. */
 function text(key: string, defaultValue: string): NotificationI18nText {
@@ -14,41 +14,15 @@ function text(key: string, defaultValue: string): NotificationI18nText {
   };
 }
 
-/** The real sender and synthetic preview both use this English-only renderer. */
-export function renderTaskNotification(
-  task: {
-    readonly title: string;
-    readonly description: string;
-    readonly status: string;
-  },
-  event: 'assigned' | 'updated',
-  taskUrl?: string,
-): { title: string; body: string } {
-  return {
-    title:
-      event === 'assigned'
-        ? `New task: ${task.title}`
-        : `Task updated: ${task.title}`,
-    body: [
-      `Task: ${task.title}`,
-      `Description: ${task.description}`,
-      `Status: ${task.status}`,
-      ...(taskUrl ? [`Open task: ${taskUrl}`] : []),
-    ].join('\n'),
-  };
-}
-
 export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name = 'notification-example.templates';
   private readonly releases: (() => void)[] = [];
   public override boot(): Promise<void> {
     if (this.releases.length) return Promise.resolve();
-    const registry = this.app.container.resolve(
-      notificationTemplateRegistryToken,
-    );
+    const notifications = this.app.container.resolve(notificationServiceToken);
     for (const event of ['assigned', 'updated'] as const) {
       this.releases.push(
-        registry.register({
+        notifications.templates.register({
           id: `notification-example.task-${event}`,
           contributor: '@nocobase/app-plugin-notification-example',
           contributorLabel: text('contributor', 'Notification examples'),
@@ -97,18 +71,26 @@ export class TaskTemplateProvider extends ServiceProvider<AppPluginApplication> 
               description: text('variables.status', 'Task status'),
             },
           ],
-          // Sent with `notify()`: always in the inbox, on a person's devices unless they turn push off, never by email unless they turn it on.
+          // Sent with `send()`: always in the inbox, on a person's devices unless they turn push off, never by email unless they turn it on.
           channels: { 'in-app': 'required', 'web-push': 'on', email: 'off' },
-          content: ({ data, channelType, targetUrl }) =>
-            renderTaskNotification(
-              {
-                title: String(data.title),
-                description: String(data.description),
-                status: String(data.status),
-              },
-              event,
-              channelType === 'email' ? targetUrl : undefined,
-            ),
+          defaults: {
+            'en-US': {
+              title:
+                event === 'assigned'
+                  ? 'New task: {{title}}'
+                  : 'Task updated: {{title}}',
+              body: 'Task: {{title}}\nDescription: {{description}}\nStatus: {{status}}',
+            },
+          },
+          content: ({ template, channelType, targetUrl }) => {
+            if (!template) throw new Error('Task template is missing.');
+            return channelType === 'email' && targetUrl
+              ? {
+                  ...template,
+                  body: `${template.body}\nOpen task: ${targetUrl}`,
+                }
+              : template;
+          },
           sample: {
             title: 'Review the sample proposal',
             description: 'Synthetic task for preview only.',
