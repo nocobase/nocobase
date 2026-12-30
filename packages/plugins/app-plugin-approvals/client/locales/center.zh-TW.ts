@@ -290,6 +290,8 @@ const centerZhTW: LocaleResource<typeof center> = {
     forbidden: '您沒有檢視此簽核的權限',
     notFound: '此簽核不存在或已刪除',
     refresh: '重新整理',
+    updated:
+      '此簽核已更新。重新整理後會顯示最新內容，您填寫的內容可能會被清除。',
     handle: '待您處理',
     handleHint:
       '您負責處理「{{node}}」。可編輯的欄位即為此關卡要填寫或修改的內容。',

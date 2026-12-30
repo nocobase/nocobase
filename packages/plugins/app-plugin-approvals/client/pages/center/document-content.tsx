@@ -40,6 +40,7 @@ import { ActionDialog, ExtensionDialog } from '#components/action-dialog';
 import { ButtonLink } from '#components/button-link';
 import { ApprovalForm } from '#components/approval-form';
 import { DefaultForm } from '#components/default-form';
+import { DocumentUpdated } from '#components/document-updated';
 import { ApprovalMark } from '#components/approval-mark';
 
 import { Avatar } from '#components/flow-diagram/node-visuals';
@@ -132,6 +133,8 @@ import {
   MINE_QUERY_KEY,
   TASKS_QUERY_KEY,
   useCopyFocus,
+  useHoldDocument,
+  useStaysOnDocument,
   type DocumentLinkState,
 } from './shared.js';
 import { StartForm } from './start-form-content.js';
@@ -251,6 +254,23 @@ function stepTask(
   return (pending.find((task) => task.id === wanted) ?? pending[0])?.id;
 }
 
+/** Whether what the viewer typed on one version of a document still belongs on the other. */
+const sameState = (a: LoadedDocument, b: LoadedDocument): boolean =>
+  JSON.stringify(stateOf(a)) === JSON.stringify(stateOf(b));
+const stateOf = (document: LoadedDocument) => [
+  document.status,
+  document.run?.id,
+  document.run?.revision,
+  document.values,
+  pendingTasks(document).map((task) => task.id),
+];
+
+/** The version of the document on the page; `edition` counts how often another state of it took its place. */
+interface Shown {
+  readonly document: LoadedDocument;
+  readonly edition: number;
+}
+
 /** A document with what the viewer may do on it, on its own page or beside the list it was chosen in. */
 export function DocumentDetail({
   id,
@@ -264,7 +284,16 @@ export function DocumentDetail({
   const api = useApprovalApi();
   const history = useHistory();
   const queryClient = useQueryClient();
+  const toaster = useToaster();
   const queryKey = [...DOCUMENT_QUERY_KEY, id, i18n.language];
+  const [shown, setShown] = useState<Shown>();
+  const [holding, setHolding] = useState(false);
+  /** Puts a version on the page even while the viewer's input holds the earlier one. */
+  const replace = (next: LoadedDocument, keepInput = false) =>
+    setShown((current) => ({
+      document: next,
+      edition: (current?.edition ?? 0) + (keepInput ? 0 : 1),
+    }));
   // The task the viewer is on, for a reload to show again.
   const wanted = useRef(source?.taskId);
   /** The document as `taskId` sees it; asked for again when that is not the view it should have. */
@@ -277,11 +306,14 @@ export function DocumentDetail({
     if (chosen !== sent) loaded = await api.document(id, i18n.language, chosen);
     return chosen ? { ...loaded, stepTaskId: chosen } : loaded;
   };
-  const show = async (loaded: LoadedDocument) => {
+  const show = async (loaded: LoadedDocument, keepInput = false) => {
     // A reload that started before this one would bring the earlier view back.
     await queryClient.cancelQueries({ queryKey, exact: true });
     wanted.current = loaded.stepTaskId ?? wanted.current;
-    queryClient.setQueryData<LoadedDocument>(queryKey, loaded);
+    replace(
+      queryClient.setQueryData<LoadedDocument>(queryKey, loaded) ?? loaded,
+      keepInput,
+    );
   };
   /** Shows what an action answered with, seen by the task the viewer goes on with. */
   const settle = async (next: ApprovalDocument) => {
@@ -316,6 +348,24 @@ export function DocumentDetail({
     retry: (count, error) => isNetworkError(error) && count < 2,
   });
   useCopyFocus(Boolean(document.data?.myCopies?.length), id);
+  // Others act on the document while it is open. The page follows, unless that would take away what the viewer typed.
+  const latest = document.data;
+  const moved = Boolean(
+    latest &&
+    shown &&
+    latest !== shown.document &&
+    !sameState(latest, shown.document),
+  );
+  const updated = moved && holding;
+  const current: Shown | undefined =
+    !latest || updated || latest === shown?.document
+      ? shown
+      : {
+          document: latest,
+          edition: (shown?.edition ?? 0) + (moved || !shown ? 1 : 0),
+        };
+  if (current !== shown) setShown(current);
+  const data = current?.document;
   const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.
@@ -324,17 +374,17 @@ export function DocumentDetail({
       id,
       'events',
       i18n.language,
-      document.data?.run?.id,
-      document.data?.status,
+      data?.run?.id,
+      data?.status,
       // Each step's view has fields of its own, and the events are the same for all of them.
-      document.data?.stepTaskId
-        ? document.data.run?.revision
-        : document.data?.fields.map((field) => field.name),
+      data?.stepTaskId
+        ? data.run?.revision
+        : data?.fields.map((field) => field.name),
     ],
     gcTime: 0,
     refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
     refetchOnReconnect: 'always',
-    enabled: document.isSuccess && document.data.status !== 'draft',
+    enabled: data !== undefined && data.status !== 'draft',
     refetchInterval: (query) => eventPollInterval(query, history?.pending),
     queryFn: async () => {
       const all: ApprovalEventView[] = [];
@@ -348,8 +398,17 @@ export function DocumentDetail({
       return all;
     },
   });
-  if (document.isPending) return <DetailSkeleton />;
-  if (document.isError) {
+  const gone = (error: unknown) => [403, 404].includes(errorStatus(error) ?? 0);
+  const reload = async () => {
+    void events.refetch();
+    const result = await document.refetch();
+    if (!result.isError) {
+      if (result.data) replace(result.data);
+    } else if (gone(result.error)) setHolding(false);
+    else toaster.show({ type: 'error', title: errorMessage(t, result.error) });
+  };
+  // A failed reading in the background leaves the page as it is; the next one catches up.
+  if (document.isError && (!data || (gone(document.error) && !holding))) {
     const status = errorStatus(document.error);
     const title =
       status === 403
@@ -375,8 +434,14 @@ export function DocumentDetail({
       </div>
     );
   }
-  const data = document.data;
-  if (source?.op && events.isPending && data.status !== 'draft')
+  if (!data) return <DetailSkeleton />;
+  // The dialog it opens with reads the events; later versions leave the page standing.
+  if (
+    source?.op &&
+    events.isPending &&
+    data.status !== 'draft' &&
+    current?.edition === 1
+  )
     return <DetailSkeleton />;
   if (
     data.status === 'draft' &&
@@ -385,11 +450,14 @@ export function DocumentDetail({
   )
     return (
       <StartForm
-        key={data.id}
+        key={`${data.id}|${current?.edition}`}
         approvalKey={data.approvalKey}
         draft={data}
         {...(onBack ? { onBack } : {})}
         {...(onRemoved ? { onRemoved } : {})}
+        onSaved={show}
+        onHold={setHolding}
+        onRefresh={updated ? () => void reload() : undefined}
       />
     );
   return (
@@ -403,10 +471,9 @@ export function DocumentDetail({
       source={source}
       onSettled={settle}
       onSwitch={async (taskId) => show(await load(taskId, taskId))}
-      onReload={() => {
-        void document.refetch();
-        void events.refetch();
-      }}
+      updated={updated}
+      onHold={setHolding}
+      onReload={() => void reload()}
     />
   );
 }
@@ -557,6 +624,8 @@ function DocumentView({
   source,
   onSettled,
   onSwitch,
+  updated,
+  onHold,
   onReload,
 }: {
   document: LoadedDocument;
@@ -569,6 +638,10 @@ function DocumentView({
   onSettled: (next: ApprovalDocument) => Promise<void>;
   /** Loads and shows the document as another step's task sees it. */
   onSwitch: (taskId: string) => Promise<void>;
+  /** The document changed while the page held what the viewer typed. */
+  updated: boolean;
+  /** The page holds input or an open action that a newer version must not replace. */
+  onHold: (holds: boolean) => void;
   onReload: () => void;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
@@ -638,12 +711,17 @@ function DocumentView({
   >(() =>
     source?.op ? (extension(source.op)?.dialog?.(source.taskId) ?? null) : null,
   );
-  const [changed, setChanged] = useState(false);
+  // The version an action was refused on; a newer one on the page needs no reload.
+  const [refused, setRefused] = useState<LoadedDocument>();
+  const changed = refused === document;
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const editable = editing && document.fields.some(isEditable);
-  const guard = useLeaveGuard(dirty);
+  const guard = useLeaveGuard(
+    dirty,
+    useStaysOnDocument(document.id, source?.taskId),
+  );
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   const queryKey = [...DOCUMENT_QUERY_KEY, document.id];
@@ -664,7 +742,7 @@ function DocumentView({
 
   const showErrors = (error: unknown) => {
     const reason = errorReason(error);
-    if (reason === 'DOCUMENT_CHANGED') setChanged(true);
+    if (reason === 'DOCUMENT_CHANGED') setRefused(document);
     const violations = fieldViolations(error);
     if (violations.length) {
       const next: Record<string, string> = {};
@@ -988,6 +1066,15 @@ function DocumentView({
     }
   };
   const [selectedAction, setSelectedAction] = useState<string>();
+  useHoldDocument(
+    dirty ||
+      note.trim() !== '' ||
+      operation !== null ||
+      selectedAction !== undefined ||
+      busy !== null ||
+      resubmission.pending,
+    onHold,
+  );
   const extensions = (document.actions.extensions ?? []).flatMap((action) => {
     if (action.taskId && task?.id !== action.taskId) return [];
     const button = actionRegistry.get(action.key);
@@ -1505,7 +1592,7 @@ function DocumentView({
                 size='sm'
                 variant='outline'
                 onClick={() => {
-                  setChanged(false);
+                  setRefused(undefined);
                   onReload();
                 }}
               >
@@ -1513,6 +1600,9 @@ function DocumentView({
               </Button>
             </AlertAction>
           </Alert>
+        ) : null}
+        {updated && !changed && busy === null ? (
+          <DocumentUpdated onRefresh={onReload} />
         ) : null}
         {resubmission.pending && busy !== 'resubmit' && resubmitting ? (
           <Alert>
