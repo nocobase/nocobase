@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  NavigationType,
   parsePath,
   type Path,
   type To,
@@ -290,7 +291,13 @@ export function NavigationGuardProvider({
         restoringRef.current = false;
         decidingPop.current = false;
         movingOverlay.current = false;
-        if (overlay) {
+        // A push and an immediate Back can render together. The router is back at
+        // the accepted key, but the stack already registered the new layer.
+        if (
+          overlay ||
+          (incoming.navigationType === NavigationType.Pop &&
+            incoming.location.key === accepted.context.location.key)
+        ) {
           overlays.accept(incoming.location);
         } else {
           if (accepted.context.location.key !== incoming.location.key)

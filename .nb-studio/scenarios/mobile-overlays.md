@@ -15,6 +15,11 @@ function: Mobile dialogs and drawers
     "expected": "Back dismisses the confirmation, then the editor, then the record drawer. The draft in each underlying layer stays intact until that layer closes."
   },
   {
+    "key": "mobile-overlays.immediate-back",
+    "title": "A user goes back as soon as a nested preview opens",
+    "expected": "The first Back closes the preview and shows the original dialog. The next Back closes the dialog and leaves the page visible."
+  },
+  {
     "key": "mobile-overlays.replace",
     "title": "A user opens a dialog from an action sheet",
     "expected": "The dialog stays open after the sheet closes, and one Back action closes it and leaves the page in place."
