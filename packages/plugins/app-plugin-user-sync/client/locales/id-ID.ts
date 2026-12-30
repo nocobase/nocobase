@@ -93,8 +93,12 @@ const idID: UserSyncClientLocale = {
     disabledOption: '{{label}} (nonaktif)',
     manageAuthenticator: 'Kelola koneksi di Autentikasi',
     goToAuth: 'Buka Autentikasi',
-    noAuthenticator:
-      'Tidak ada metode masuk yang tersedia. Tambahkan di Autentikasi, lalu kembali ke sini.',
+    noAuthenticator: 'Tidak ada metode masuk yang tersedia',
+    addAuthenticatorOrStandalone:
+      'Tambahkan dahulu di Autentikasi, atau pilih "Terpisah".',
+    addAuthenticator: 'Tambahkan dahulu di Autentikasi.',
+    usedBy: 'Digunakan oleh sumber "{{name}}"',
+    usedByAnother: 'Digunakan oleh sumber lain',
     identityLocked: 'Data sudah ditulis, sehingga ini tidak dapat diubah.',
     secretKept: 'Sudah diatur. Kosongkan untuk mempertahankannya.',
     secretDefault:
@@ -542,7 +546,6 @@ const idID: UserSyncClientLocale = {
     discardHint: 'Perubahan yang belum disimpan akan hilang.',
     edit: 'Edit',
     loading: 'Memuat',
-    refresh: 'Muat ulang',
     view: 'Lihat',
   },
   dataTable: {

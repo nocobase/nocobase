@@ -92,8 +92,12 @@ const enUS = {
     disabledOption: '{{label}} (disabled)',
     manageAuthenticator: 'Manage connection in Authentication',
     goToAuth: 'Go to Authentication',
-    noAuthenticator:
-      'No authenticator is available. Add one in Authentication, then return here.',
+    noAuthenticator: 'No authenticator available',
+    addAuthenticatorOrStandalone:
+      'Add one in Authentication first, or choose Standalone.',
+    addAuthenticator: 'Add one in Authentication first.',
+    usedBy: 'Used by source "{{name}}"',
+    usedByAnother: 'Used by another source',
     identityLocked: 'Data has been written, so this cannot be changed.',
     secretKept: 'Already set. Leave empty to keep it.',
     secretDefault:
@@ -521,7 +525,6 @@ const enUS = {
     discardHint: 'Your unsaved changes will be lost.',
     edit: 'Edit',
     loading: 'Loading',
-    refresh: 'Refresh',
     view: 'View',
   },
   dataTable: {

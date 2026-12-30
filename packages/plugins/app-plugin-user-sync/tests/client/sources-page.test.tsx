@@ -361,6 +361,124 @@ describe('Source list', () => {
     expect(start).toHaveTextContent(reason);
   });
 
+  it.each([true, false])(
+    'opens the settings from the menu with a plain item, keeping the list as it is (can save: %s)',
+    async (storeWritable) => {
+      const { calls } = await open(`${LIST}?page=2&pageSize=10`, {
+        sources: [summary()],
+        meta: { storeWritable, total: 11, page: 2, pageSize: 10 },
+      });
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Actions for Staff' }),
+      );
+      const item = await screen.findByRole('menuitem', {
+        name: storeWritable ? 'Edit' : 'View',
+      });
+      // The style of a record's name underlines on hover and focus.
+      expect(item).not.toHaveAttribute('data-slot', 'record-link');
+      expect(item.className).not.toContain('underline');
+      expect(item).toHaveAttribute(
+        'href',
+        expect.stringContaining('/sources/s1?page=2&pageSize=10'),
+      );
+      await userEvent.click(item);
+      await openForm('Edit sync source');
+      expect(calls.some(({ path }) => path === 'userSync/sources/s1')).toBe(
+        true,
+      );
+    },
+  );
+
+  it('reads the list again silently, and says so when another part of it loads', async () => {
+    const page = (names: readonly string[], writing = false) => ({
+      data: names.map((name) => summary({ id: name, name })),
+      meta: {
+        total: names.length,
+        page: 1,
+        pageSize: 20,
+        writing: writing
+          ? {
+              runId: 'r1',
+              sourceId: 'Staff',
+              sourceName: 'Staff',
+              overdue: false,
+            }
+          : null,
+        storeWritable: true,
+        hasSourceTypes: true,
+      },
+    });
+    let answers = Promise.resolve(page(['Staff', 'Partners'], true));
+    const hold = () => {
+      const held = Promise.withResolvers<ReturnType<typeof page>>();
+      answers = held.promise;
+      return held.resolve;
+    };
+    const { calls } = await open(LIST, {
+      answer: ({ method, path }) =>
+        method === 'GET' && path === 'userSync/sources' ? answers : undefined,
+    });
+    const reads = () =>
+      calls.filter(
+        ({ method, path }) => method === 'GET' && path === 'userSync/sources',
+      ).length;
+    /** Longer than it takes until loading is shown. */
+    const slowly = () => new Promise((done) => setTimeout(done, 600));
+    await screen.findByText('Partners');
+
+    // By itself while a source is written.
+    let release = hold();
+    await waitFor(() => expect(reads()).toBe(2), { timeout: 5000 });
+    await slowly();
+    expect(screen.queryByRole('status')).toBeNull();
+    release(page(['Staff', 'Partners', 'Interns']));
+    await screen.findByText('Interns');
+
+    // After a source was deleted.
+    release = hold();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Actions for Partners' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(reads()).toBe(3));
+    await slowly();
+    expect(screen.queryByRole('status', { name: 'Refreshing' })).toBeNull();
+    expect(screen.getByText('Interns')).toBeInTheDocument();
+    release(page(['Staff', 'Interns']));
+    await waitFor(() => expect(screen.queryByText('Partners')).toBeNull());
+
+    // Another order is another question.
+    release = hold();
+    await userEvent.click(screen.getByRole('button', { name: /^Source/u }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Asc' }));
+    await screen.findByRole('status', { name: 'Loading' });
+    release(page(['Interns', 'Staff']));
+    await screen.findByText('Interns');
+  }, 15_000);
+
+  it.each([
+    ['above the table', [summary()], 'Staff'],
+    ['in the same place of an empty list', [], 'No sync sources yet'],
+  ])('offers to add a source %s', async (_, sources, text) => {
+    await open(LIST, { sources });
+    await screen.findByText(text);
+    const add = screen.getAllByRole('button', { name: 'Add source' });
+    expect(add).toHaveLength(1);
+    expect(screen.getByRole('tabpanel')).toContainElement(add[0]!);
+    expect(
+      add[0]!.compareDocumentPosition(screen.getByText(text)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
   it('offers no change while the application cannot save settings', async () => {
     await open(LIST, {
       sources: [summary()],
@@ -400,6 +518,9 @@ describe('Source form', () => {
     const test = screen.getByRole('button', { name: 'Test connection' });
     await userEvent.click(test);
     await screen.findByText('The key was refused.');
+    // Beside the button, where it is also announced.
+    expect(test.nextElementSibling).toHaveAttribute('role', 'status');
+    expect(test.nextElementSibling).toHaveTextContent('The key was refused.');
     await userEvent.clear(key);
     expect(screen.queryByText('The key was refused.')).toBeNull();
     await userEvent.type(key, 'right');
@@ -431,7 +552,11 @@ describe('Source form', () => {
     await userEvent.click(screen.getByLabelText(/^Authenticator/u));
     expect(
       (await screen.findAllByRole('option')).map((item) => item.textContent),
-    ).toEqual(['Corp', 'Old (disabled)']);
+    ).toEqual(['Corp', 'Old (disabled)', 'TakenUsed by another source']);
+    expect(screen.getByRole('option', { name: /^Taken/u })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await userEvent.click(screen.getByRole('option', { name: 'Corp' }));
     await waitFor(() =>
       expect(screen.getByLabelText(/^Base DN/u)).toHaveValue('dc=corp'),
@@ -471,6 +596,81 @@ describe('Source form', () => {
         },
       ]),
     );
+  });
+
+  const free = {
+    name: 'corp',
+    label: 'Corp',
+    enabled: true,
+    usedBySourceId: null,
+  };
+  const used = { ...free, name: 'hq', label: 'HQ', usedBySourceId: 's9' };
+  it.each([
+    { state: 'none', authenticators: [], options: null },
+    { state: 'a free one', authenticators: [free], options: ['Corp'] },
+    {
+      state: 'a free and a used one',
+      authenticators: [free, used],
+      options: ['Corp', 'HQUsed by source "Head office"'],
+    },
+    {
+      state: 'only used ones',
+      authenticators: [used],
+      options: ['HQUsed by source "Head office"'],
+    },
+  ])(
+    'always shows the authenticators and what to do without one: $state',
+    async ({ authenticators, options }) => {
+      await open(`${LIST}/new`, {
+        sources: [summary({ id: 's9', name: 'Head office' })],
+        types: [{ ...directory, authenticators }],
+      });
+      await openForm('Add sync source');
+      const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+      const hint = 'Add one in Authentication first, or choose Standalone.';
+      if (authenticators.includes(free)) {
+        expect(select).toHaveTextContent('Choose an authenticator');
+        expect(screen.queryByText(hint)).toBeNull();
+      } else {
+        expect(select).toHaveTextContent('No authenticator available');
+        expect(select).toHaveAccessibleDescription(hint);
+        expect(
+          screen.getByRole('button', { name: 'Go to Authentication' }),
+        ).toHaveAttribute('target', '_blank');
+      }
+      if (!options) return expect(select).toBeDisabled();
+      await userEvent.click(select);
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('option').map((item) => item.textContent),
+        ).toEqual(options),
+      );
+      for (const item of screen.getAllByRole('option'))
+        expect(item.getAttribute('aria-disabled') === 'true').toBe(
+          !!item.textContent?.includes('Used by'),
+        );
+    },
+  );
+
+  it('offers an authenticator added in another tab on return', async () => {
+    let authenticators: SourceTypeView['authenticators'] = [];
+    await open(`${LIST}/new`, {
+      answer: ({ path }) =>
+        path === 'userSync/sourceTypes'
+          ? {
+              data: [{ ...directory, authenticators }],
+              meta: { total: 1, departmentsAvailable: true },
+            }
+          : undefined,
+    });
+    await openForm('Add sync source');
+    const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+    expect(select).toBeDisabled();
+    authenticators = [free];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(select).toBeEnabled());
+    await choose('Authenticator', 'Corp');
+    expect(select).toHaveTextContent('Corp');
   });
 
   it('leaves the connection to the form of the source plugin, with what is wrong and what is fixed', async () => {
@@ -709,6 +909,47 @@ describe('Source form', () => {
     expect(screen.getByLabelText(/^Server/u)).toBeEnabled();
     expect(screen.getByLabelText(/^Base DN/u)).toBeEnabled();
   });
+
+  it.each([
+    { problems: [], shown: 'Corp', name: 'corp' },
+    {
+      problems: ['authenticatorMissing' as const],
+      shown: 'Gone',
+      name: 'gone',
+    },
+  ])(
+    'keeps showing the authenticator $name once data was written',
+    async ({ problems, shown, name }) => {
+      await open(`${LIST}/s1`, {
+        source: detail({
+          sourceType: 'directory',
+          connectionMode: 'authenticator',
+          authenticator: name,
+          authenticatorLabel: shown,
+          connection: {},
+          options: { baseDn: 'dc=corp' },
+          identityLocked: true,
+          problems,
+        }),
+        types: [
+          {
+            ...directory,
+            authenticators: [{ ...free, usedBySourceId: 's1' }, used],
+          },
+        ],
+      });
+      await openForm('Edit sync source');
+      const select = screen.getByRole('combobox', { name: /^Authenticator/u });
+      expect(select).toBeDisabled();
+      expect(select).toHaveTextContent(shown);
+      expect(select).toHaveAccessibleDescription(
+        'Data has been written, so this cannot be changed.',
+      );
+      expect(
+        screen.queryByText('The authenticator has been removed') !== null,
+      ).toBe(problems.length > 0);
+    },
+  );
 
   it('lets departments be given up, but not turned on, without the department plugin', async () => {
     const departments = { ...detail().departments, enabled: true };

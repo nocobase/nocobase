@@ -90,8 +90,12 @@ const jaJP: UserSyncClientLocale = {
     disabledOption: '{{label}}（無効）',
     manageAuthenticator: '「認証」で接続を管理',
     goToAuth: '「認証」へ移動',
-    noAuthenticator:
-      '使用できる認証方法がありません。「認証」で追加してから戻ってください。',
+    noAuthenticator: '使用できる認証方法がありません',
+    addAuthenticatorOrStandalone:
+      '先に「認証」で追加するか、「個別に設定」を選択してください。',
+    addAuthenticator: '先に「認証」で追加してください。',
+    usedBy: '同期元「{{name}}」で使用中',
+    usedByAnother: '別の同期元で使用中',
     identityLocked: 'データが書き込まれているため、変更できません。',
     secretKept: '設定済みです。空欄のままなら変更しません。',
     secretDefault:
@@ -527,7 +531,6 @@ const jaJP: UserSyncClientLocale = {
     discardHint: '保存していない変更は失われます。',
     edit: '編集',
     loading: '読み込み中',
-    refresh: '再読み込み',
     view: '表示',
   },
   dataTable: {
