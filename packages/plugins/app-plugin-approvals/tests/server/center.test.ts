@@ -3010,6 +3010,19 @@ test('deleting an unused flow removes draft files and extension data atomically'
   expect(await disk.exists(file!.key)).toBe(false);
 });
 
+const upload = (session: Session, query = '?approvalKey=leave') => {
+  const body = new FormData();
+  body.set(
+    'file',
+    new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
+  );
+  return session.fetch('/approvalFlows/attachments' + query, {
+    method: 'POST',
+    headers: { Origin: 'http://localhost' },
+    body,
+  });
+};
+
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
   app,
   testApp,
@@ -3041,18 +3054,6 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
     },
   );
   const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
-  const upload = (session: Session, query = '?approvalKey=leave') => {
-    const body = new FormData();
-    body.set(
-      'file',
-      new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
-    );
-    return session.fetch('/approvalFlows/attachments' + query, {
-      method: 'POST',
-      headers: { Origin: 'http://localhost' },
-      body,
-    });
-  };
   expect((await upload(staff.session, '')).status).toBe(400);
   expect((await upload(outsider.session)).status).toBe(403);
   const attachment = await data(await upload(staff.session), 201);
@@ -3848,7 +3849,7 @@ test('an unrestricted administrator cannot read reserved relations from an exist
     table.string('id').primary().notNull();
     table.belongsTo('attachment', COLLECTIONS.attachments, {
       foreignKey: 'attachmentId',
-      foreignKeyType: 'string',
+      foreignKeyType: 'uuid',
       targetKey: 'id',
       constraints: false,
     });
@@ -3856,6 +3857,21 @@ test('an unrestricted administrator cannot read reserved relations from an exist
   const { admin, stamp, files } = await setUp(app, testApp, {
     'flow.json': { ...leaveFlow, start: { allUsers: true } },
   });
+  // A missing record would also return UNAVAILABLE, even without the submission guard.
+  const { fileId } = await data<{ fileId: string }>(await upload(admin), 201);
+  const { record: leave } = await db.repository('leaveRequests').createOne({
+    values: { reason: 'Trip' },
+  });
+  const orderId = 'order-1';
+  await db.repository('orderLinks').createOne({
+    values: { id: orderId, attachmentId: fileId },
+  });
+  const recordIds: Record<string, string> = {
+    direct: fileId,
+    qualified: fileId,
+    reserved: String(leave.id),
+    nested: orderId,
+  };
   const extensions = app.container.resolve(approvalExtensionsToken);
   extensions.reservedHookCollections.add('leaveRequests');
   // Let unrestricted reads reach the approval guard without a catalog denial masking a regression.
@@ -3918,12 +3934,13 @@ test('an unrestricted administrator cannot read reserved relations from an exist
         '/approvalFlows/leave/documents',
         request({
           ...stamp,
-          values: { [name]: '1' },
+          values: { [name]: recordIds[name] },
           submit: true,
           requestId: requestId(),
         }),
       ),
     ]) {
+      expect(response.status, name).toBe(400);
       expect(await response.json()).toMatchObject({
         error: {
           fieldViolations: [
@@ -3935,7 +3952,6 @@ test('an unrestricted administrator cannot read reserved relations from an exist
           ],
         },
       });
-      expect(response.status).toBe(400);
     }
   }
 });
