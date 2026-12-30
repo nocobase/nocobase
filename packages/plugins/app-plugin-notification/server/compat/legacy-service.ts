@@ -102,7 +102,8 @@ export class LegacyNotificationServiceFacade implements DeliveryService {
       return {
         kind,
         skipped,
-        ...(send.notificationId && { send: send as BatchResult }),
+        ...(send.notificationId &&
+          send.deliveries.length > 0 && { send: send as BatchResult }),
       };
     } catch (error) {
       if (

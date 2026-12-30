@@ -761,7 +761,17 @@ export class NotificationManager<
     };
   }
 
-  notify(
+  async notify(
+    kind: string,
+    input: NotificationNotifyInput,
+  ): Promise<NotificationNotifyResult> {
+    // Existing callers treat an absent send as no delivery work.
+    const result = await this.sendToUsers(kind, input);
+    return result.send?.deliveries.length
+      ? result
+      : { kind, skipped: result.skipped };
+  }
+  sendToUsers(
     kind: string,
     input: NotificationNotifyInput,
   ): Promise<NotificationNotifyResult> {
@@ -867,7 +877,7 @@ export class NotificationManager<
       skipped,
     }: DispatchResult): NotificationNotifyResult => ({
       kind: kindId,
-      ...(send.deliveries.length ? { send } : {}),
+      send,
       skipped,
     });
     if (input.idempotencyKey !== undefined) {
@@ -879,7 +889,6 @@ export class NotificationManager<
     }
     const skipped: NotificationNotifyResult['skipped'][number][] = [];
     if (!userIds.length || !policies.length) {
-      if (input.idempotencyKey === undefined) return { kind: kindId, skipped };
       return outcome(
         await this.sendExpanded({
           idempotencyKey,

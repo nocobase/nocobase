@@ -66,7 +66,8 @@ it('persists a dispatch when every user lacks an address and no key was supplied
     expect(result.deliveries).toHaveLength(0);
     const page = await app.logs.listDispatches();
     expect(page.items).toHaveLength(1);
-    const details = await app.logs.getDispatch(page.items[0].log.id);
+    expect(result.notificationId).toBe(page.items[0].log.id);
+    const details = await app.logs.getDispatch(result.notificationId!);
     expect(details?.skippedSummary).toEqual({ no_recipient: 1 });
     expect(details?.skipped[0].userId).toBe('ab***@example.test');
   } finally {

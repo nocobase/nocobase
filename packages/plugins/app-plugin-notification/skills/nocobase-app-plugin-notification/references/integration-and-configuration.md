@@ -43,7 +43,9 @@ YAML values are literal; `${NAME}` is not interpolated. The application maps env
 
 Keep Channel names and Provider identifiers stable while deliveries remain pending or retryable. Removing, disabling, or changing a Channel's Provider prevents the old Delivery from being retried elsewhere.
 
-## Registration without plugin discovery
+## Stores and configuration
+
+The plugin installs database stores for deliveries, preferences and template text. To replace a store, call `notifications.useDeliveryStore(store)`, `notifications.usePreferenceStore(store)` or `notifications.useTemplateStore(store)` during provider boot before activation or the first send. Each accepts an instance or a lazy factory. In tests use `createTestNotificationRuntime` and the corresponding memory stores from `@nocobase/notification/testing`. A custom delivery store implements `pruneExpired({ before, batchSize })` to participate in retention cleanup.
 
 On clusters use a shared jobs backend for the hourly cleanup schedule. Set `notification.logs.retentionDays` (default 90, 0 disables cleanup) and `notification.logs.pruneBatchSize` (default 100, range 1–500). Declare `logs.retentionDays` and `logs.pruneBatchSize` in the notification section’s writable paths for online changes. Cleanup skips any dispatch with a pending, preparing, submitting, retrying or unknown delivery.
 

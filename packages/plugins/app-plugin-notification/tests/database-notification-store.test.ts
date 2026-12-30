@@ -615,6 +615,14 @@ describe('DatabaseNotificationDeliveryStore', () => {
       status: 'completed',
       messageSnapshot: { email: {} },
     });
+    await expect(store.getDelivery('delivery-1')).resolves.toMatchObject({
+      recipientSnapshot: {},
+      messageSnapshot: {},
+    });
+    expect(
+      await store.pruneExpired({ before: '2027-01-01T00:00:00Z' }),
+    ).toEqual({ deletedDispatches: 1, deletedDeliveries: 1 });
+    expect(await store.listAttempts('delivery-1')).toEqual([]);
   });
 
   it('returns an expired preparation lease to pending', async () => {
