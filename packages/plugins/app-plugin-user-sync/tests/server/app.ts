@@ -161,11 +161,9 @@ export const directory: UserSyncSourceType = {
   ],
   authenticator: {
     type: 'corp',
-    // Only what the connection needs. `startTls` is on no form of a source.
-    toConnection: ({ urls, bind, startTls, idAttribute, baseDn }) => ({
+    toConnection: ({ urls, bind, idAttribute, baseDn }) => ({
       urls,
       bind,
-      startTls,
       idAttribute,
       baseDn,
     }),
@@ -181,15 +179,6 @@ export const directory: UserSyncSourceType = {
     received.push(connection);
     return Promise.resolve();
   },
-  read: (connection, context) => directoryAnswer.read(connection, context),
-};
-
-/** Only linked to an authenticator, and without anything that says which of its settings are secret. */
-export const gateway: UserSyncSourceType = {
-  type: 'gateway',
-  label: text('gateway', 'Gateway'),
-  optionFields: [],
-  authenticator: { type: 'corp', toConnection: ({ bind }) => ({ bind }) },
   read: (connection, context) => directoryAnswer.read(connection, context),
 };
 
@@ -227,8 +216,6 @@ export function userSyncServer(
   store: ConfigStore,
   options: {
     readonly departments?: boolean;
-    /** Only registers the providers and attaches the store, as the `config` commands do. Nothing boots or starts. */
-    readonly command?: boolean;
     /** Registered while booting, as the plugin of a source does. */
     readonly sources?: readonly UserSyncSourceType[];
   } = {},
@@ -350,7 +337,6 @@ export function userSyncServer(
               baseDn: { type: 'string', writable: true },
               idAttribute: { type: 'string', writable: true },
               'bind.password': { type: 'string', secret: true, writable: true },
-              startTls: { type: 'boolean', writable: true },
               updateEmail: { type: 'boolean', writable: true },
               permissionSets: { type: 'array', writable: true },
             },
@@ -377,12 +363,6 @@ export function userSyncServer(
         nodeEnv: 'development',
       });
       app.addRuntimeContributions(runtime);
-      if (options.command) {
-        scope.registerDisposer('application', () => app.shutdown());
-        app.registerProviders();
-        await app.attachConfigStore({ allowInvalid: true });
-        return app;
-      }
       return startApplicationInScope(scope, app);
     },
   }).create;

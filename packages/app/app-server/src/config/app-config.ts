@@ -33,10 +33,6 @@ import type {
   ConfigSensitivityContext,
   AppConfigAuditEvent,
   AppConfigBaseSource,
-  AppConfigBeforeChangeListener,
-  AppConfigChangeOutcome,
-  AppConfigChangeSettled,
-  AppConfigUpcomingChange,
   AppConfigItem,
   AppConfigRevisions,
   AppConfigTakesEffect,
@@ -178,8 +174,6 @@ export class AppConfig {
     string,
     Set<AppConfigChangeListener<unknown>>
   >();
-  private readonly beforeChangeListeners =
-    new Set<AppConfigBeforeChangeListener>();
   private current: Config | undefined;
   private defaults = new Config();
   private readonly runtimeOverrides = new Map<string, ConfigMap[string]>();
@@ -1006,13 +1000,6 @@ export class AppConfig {
     };
   }
 
-  public beforeChange(listener: AppConfigBeforeChangeListener): () => void {
-    this.beforeChangeListeners.add(listener);
-    return (): void => {
-      this.beforeChangeListeners.delete(listener);
-    };
-  }
-
   public reload(): Promise<AppConfigReloadResult> {
     // Checked before the shared pending reload is reused, which may already be queued behind the notifying operation.
     // The refusal is never cached, so later reloads from outside a subscriber still run.
@@ -1646,19 +1633,14 @@ export class AppConfig {
       };
     }
     let committed = snapshot;
-    let settle: AppConfigChangeSettled | undefined;
     if (changed.length > 0) {
       const paths = new Set(changed);
-      settle = await this.announce('update', snapshot.revision, preview);
       try {
         committed = await store.write(
           requested.filter(({ path }) => paths.has(path)),
           options,
         );
       } catch (error) {
-        await settle?.(
-          await this.outcomeOfFailure(store, error, snapshot.revision),
-        );
         // Another writer won the race: report the revision this store now holds, whichever kind of store it is.
         if (
           error instanceof ConfigRevisionConflictError &&
@@ -1675,14 +1657,10 @@ export class AppConfig {
         throw new ConfigStoreUnavailableError();
       }
     }
-    let reconciled: ConfigDiff;
-    try {
-      reconciled = await this.reconcile(sources, committed, changed.length > 0);
-    } finally {
-      // The store took it, even when the running configuration could not follow.
-      await settle?.('committed');
-    }
-    const { applied, pendingRestart, pendingRestartAll } = reconciled;
+    const { applied, pendingRestart, pendingRestartAll } = await this.reconcile(
+      sources,
+      committed,
+    );
     if (changed.length > 0) {
       const ops = new Map(
         requested.map(({ path, op }) => [this.publicPath(path), op]),
@@ -2085,92 +2063,15 @@ export class AppConfig {
     );
   }
 
-  /**
-   * Lets the listeners of `beforeChange` prepare, and refuses the change when one of them cannot. Returns what tells them
-   * its outcome, or `undefined` when nobody wants to know.
-   */
-  private async announce(
-    kind: AppConfigUpcomingChange['kind'],
-    revision: string,
-    { current, applied }: ConfigDiff,
-  ): Promise<AppConfigChangeSettled | undefined> {
-    if (this.beforeChangeListeners.size === 0 || applied.length === 0)
-      return undefined;
-    const valuesOf = (config: Config): AppConfigUpcomingChange['next'] => ({
-      get: <TValue>(key: string) => config.get(key) as TValue | undefined,
-    });
-    const change: AppConfigUpcomingChange = {
-      kind,
-      revision,
-      namespaces: namespacesOf(applied),
-      previous: valuesOf(this.requireCurrent()),
-      next: valuesOf(current),
-    };
-    const prepared: AppConfigChangeSettled[] = [];
-    const settle: AppConfigChangeSettled = async (outcome) => {
-      for (const settled of prepared) {
-        try {
-          await notifying.run(this, () => settled(outcome));
-        } catch {
-          this.reportSubscriberFailure(change.namespaces.join(', '));
-        }
-      }
-    };
-    for (const listener of [...this.beforeChangeListeners]) {
-      try {
-        const settled = await notifying.run(this, () => listener(change));
-        if (settled) prepared.push(settled);
-      } catch {
-        await settle('rolledBack');
-        throw new ConfigStoreError(
-          'CONFIG_CHANGE_REFUSED',
-          'A part of the application could not prepare for the configuration change, so nothing was changed. Try again.',
-        );
-      }
-    }
-    return prepared.length > 0 ? settle : undefined;
-  }
-
-  /** Whether a write that failed was saved nevertheless. */
-  private async outcomeOfFailure(
-    store: ConfigStore,
-    error: unknown,
-    revision: string,
-  ): Promise<AppConfigChangeOutcome> {
-    if (error instanceof ConfigRevisionConflictError) return 'rolledBack';
-    return this.readStore(store).then(
-      // At another revision, it can be this write or a later one of somebody else.
-      (now) => (now.revision === revision ? 'rolledBack' : 'unknown'),
-      () => 'unknown',
-    );
-  }
-
-  private reportSubscriberFailure(namespace: string): void {
-    const issue = warning(
-      'CONFIG_SUBSCRIBER_FAILED',
-      namespace,
-      'A configuration subscriber failed.',
-    );
-    this.warnings = [...this.warnings, issue];
-    this.reportWarnings([issue]);
-  }
-
-  /** Applies a snapshot. `announced` when the listeners of `beforeChange` know of it already. */
   private async reconcile(
     sources: LoadedConfigSources,
     snapshot: ConfigStoreSnapshot,
-    announced = false,
   ): Promise<ConfigDiff & AppConfigReloadResult> {
     const candidate = this.compose(sources, snapshot);
     const diff = this.diff(candidate);
     const issues = toleratedIssues(
       await this.validateTransition(candidate, diff),
     );
-    // Before anything is replaced: a refused change leaves the status as it was, so that the next poll tries again.
-    const settle =
-      announced || issues.some(isBlockingIssue)
-        ? undefined
-        : await this.announce('reload', snapshot.revision, diff);
     this.issues = issues.filter(isBlockingIssue);
     this.warnings = [...candidate.warnings, ...warningsOf(issues)];
     this.reportWarnings(this.warnings);
@@ -2181,7 +2082,9 @@ export class AppConfig {
     this.snapshot = snapshot;
     this.observedRevision = undefined;
     const before = this.requireCurrent();
-    const changedNamespaces = namespacesOf(diff.applied);
+    const changedNamespaces = [
+      ...new Set(diff.applied.map((key) => key.split('.')[0])),
+    ].sort();
     this.current = diff.current;
     this.candidate = candidate;
     this.pendingRestart = diff.pendingRestart;
@@ -2196,11 +2099,16 @@ export class AppConfig {
             }),
           );
         } catch {
-          this.reportSubscriberFailure(namespace);
+          const issue = warning(
+            'CONFIG_SUBSCRIBER_FAILED',
+            namespace,
+            'A configuration subscriber failed.',
+          );
+          this.warnings = [...this.warnings, issue];
+          this.reportWarnings([issue]);
         }
       }
     }
-    await settle?.('committed');
     return { ...diff, changedNamespaces };
   }
 
@@ -2210,11 +2118,6 @@ export class AppConfig {
     }
     return this.current;
   }
-}
-
-/** The sections of some paths, each once. */
-function namespacesOf(paths: readonly string[]): string[] {
-  return [...new Set(paths.map((path) => path.split('.')[0]))].sort();
 }
 
 /** Calls `visit` with every string in a value, inside lists and mappings too. */

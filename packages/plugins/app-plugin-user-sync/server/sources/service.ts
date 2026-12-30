@@ -58,9 +58,8 @@ import {
   departmentsOf,
   forgetSource,
   hasWritten,
-  holdDraft,
+  invalidateDraft,
   lastRunOf,
-  releaseDraft,
   writingRun,
   writtenIdentity,
 } from './runs.js';
@@ -344,9 +343,6 @@ export function createSourceService(
       ...(existing?.entry.confirmedRunId
         ? { confirmedRunId: existing.entry.confirmedRunId }
         : {}),
-      ...(existing?.entry.connectionVersion
-        ? { connectionVersion: existing.entry.connectionVersion }
-        : {}),
       version: randomUUID(),
     };
   };
@@ -511,16 +507,21 @@ export function createSourceService(
           ),
       ));
 
-  /** Whether a change ends what was read before. */
-  const changesConnection = (saved: SourceEntry, next: SourceEntry): boolean =>
-    changesIdentity(saved, next) ||
-    !isDeepStrictEqual(saved.connection, next.connection);
-
-  const refuseWhileWriting = async (
+  /**
+   * Keeps a sync from writing what was read from the directory the source no longer points at. Only the sync that was
+   * confirmed last can write, and `saved` names it: another one that is confirmed from now on changes the configuration,
+   * so that saving this change fails and everything is checked again.
+   */
+  const stopConfirmedSync = async (
     text: RequestText,
     id: string,
+    saved: SourceEntry,
   ): Promise<void> => {
-    const writing = await writingRun(options.connection());
+    await checkpoint('change:configRead');
+    const db = options.connection();
+    if (saved.confirmedRunId) await invalidateDraft(db, saved.confirmedRunId);
+    await checkpoint('change:draftInvalidated');
+    const writing = await writingRun(db);
     if (writing?.sourceId === id)
       throw userSyncError(text, {
         status: 'ABORTED',
@@ -529,47 +530,6 @@ export function createSourceService(
         params: { name: writing.sourceName },
         metadata: { sourceName: writing.sourceName },
       });
-  };
-
-  /** Data was written for the source: with another directory its external IDs would be the wrong people. */
-  const refuseOnceWritten = async (
-    text: RequestText,
-    id: string,
-  ): Promise<void> => {
-    if (await hasWritten(options.connection(), id))
-      throw userSyncError(text, {
-        status: 'FAILED_PRECONDITION',
-        reason: 'USER_SYNC_SOURCE_IDENTITY_LOCKED',
-        text: 'errors.identityLocked',
-      });
-  };
-
-  /**
-   * Keeps a sync from starting to write while the source is changed. Only the sync that was confirmed last can write, and
-   * `saved` names it: another one that is confirmed from now on changes the configuration, so that saving this change
-   * fails and everything is checked again. `refuse` says why the change cannot be made; it is asked again once nothing
-   * can start any more. `onFailure` gets what to do when the change is not saved after all.
-   */
-  const holdConfirmedSync = async (
-    saved: SourceEntry,
-    refuse: () => Promise<void>,
-    onFailure: (undo: () => Promise<void>) => void,
-  ): Promise<void> => {
-    await checkpoint('change:configRead');
-    await refuse();
-    const db = options.connection();
-    const runId = saved.confirmedRunId;
-    const hold = {
-      id: randomUUID(),
-      revision: config.revisions?.().store ?? null,
-    };
-    // When the change may have been saved in spite of an error, `SourceDrafts` holds the draft as well and keeps it.
-    if (runId && (await holdDraft(db, runId, hold)))
-      onFailure(async () => {
-        await releaseDraft(db, runId, [hold.id]);
-      });
-    await checkpoint('change:draftHeld');
-    await refuse();
     await checkpoint('change:draftRead');
   };
 
@@ -582,15 +542,12 @@ export function createSourceService(
 
   /**
    * Saves what `plan` makes of the newest configuration. The store compares the revision of the whole configuration, so
-   * a save elsewhere makes it start over; `plan` then checks again and refuses when the source itself changed. What
-   * `plan` gives to `onFailure` runs when its change is not saved.
+   * a save elsewhere makes it start over; `plan` then checks again and refuses when the source itself changed.
    */
   const save = async <T>(
     text: RequestText,
     actor: string,
-    plan: (
-      onFailure: (undo: () => Promise<void>) => void,
-    ) => Promise<{ change: NamedEntryChangePlan; result: T }>,
+    plan: () => Promise<{ change: NamedEntryChangePlan; result: T }>,
   ): Promise<T> => {
     for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
       await config.reload();
@@ -601,21 +558,11 @@ export function createSourceService(
           text: 'errors.readOnly',
         });
       const expectedRevision = config.revisions().store;
-      const undo: (() => Promise<void>)[] = [];
+      const { change, result } = await plan();
       try {
-        const { change, result } = await plan((step) => undo.push(step));
         await entries.commit(change, { expectedRevision, actor });
         return result;
       } catch (error) {
-        try {
-          for (const step of undo) await step();
-        } catch (failure) {
-          // The draft stays held, so nothing is written from it, until `SourceDrafts.resolve` decides about it.
-          options.warn(
-            errorDetails(failure),
-            'A user sync could not go on after a change of its source failed.',
-          );
-        }
         if (!isRevisionConflict(error)) throw error;
       }
     }
@@ -696,27 +643,22 @@ export function createSourceService(
     },
 
     async update(text, id, { version, ...change }, actor) {
-      await save(text, actor, async (onFailure) => {
+      await save(text, actor, async () => {
         const saved = requireEntry(text, id);
         if ((saved.version ?? '') !== version) throw changedError(text);
         const type = requireType(text, saved.sourceType);
-        let next = await checked(text, mergeChange(saved, type, change), {
+        const next = await checked(text, mergeChange(saved, type, change), {
           id,
           entry: saved,
         });
-        if (changesConnection(saved, next)) {
-          next = { ...next, connectionVersion: randomUUID() };
-          const identity = changesIdentity(saved, next);
-          await holdConfirmedSync(
-            saved,
-            async () => {
-              // A sync that writes has read everything, so a new address or password does not matter to it.
-              if (!identity) return;
-              await refuseWhileWriting(text, id);
-              await refuseOnceWritten(text, id);
-            },
-            onFailure,
-          );
+        if (changesIdentity(saved, next)) {
+          await stopConfirmedSync(text, id, saved);
+          if (await hasWritten(options.connection(), id))
+            throw userSyncError(text, {
+              status: 'FAILED_PRECONDITION',
+              reason: 'USER_SYNC_SOURCE_IDENTITY_LOCKED',
+              text: 'errors.identityLocked',
+            });
         }
         // Setting the entry as a whole also removes the values that were emptied.
         return { change: entries.planCreate(id, next), result: undefined };
@@ -726,16 +668,12 @@ export function createSourceService(
 
     async remove(text, id, actor) {
       let version: string | undefined;
-      await save(text, actor, async (onFailure) => {
+      await save(text, actor, async () => {
         const saved = requireEntry(text, id);
         if (version !== undefined && version !== (saved.version ?? ''))
           throw changedError(text);
         version = saved.version ?? '';
-        await holdConfirmedSync(
-          saved,
-          () => refuseWhileWriting(text, id),
-          onFailure,
-        );
+        await stopConfirmedSync(text, id, saved);
         const change = entries.planDelete(id);
         if (!change.ok)
           throw userSyncError(text, {

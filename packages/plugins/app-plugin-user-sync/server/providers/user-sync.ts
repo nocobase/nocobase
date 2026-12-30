@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import {
   authenticationToken,
   authenticatorTypesToken,
@@ -16,8 +18,6 @@ import {
   type DepartmentDirectory,
 } from '../sources/departments.js';
 import { SourceCatalog } from '../sources/catalog.js';
-import { errorDetails } from '../sources/connection-test.js';
-import { SourceDrafts } from '../sources/drafts.js';
 import { createSourceService, sourceServiceToken } from '../sources/service.js';
 import { createRunService, runServiceToken } from '../sync/service.js';
 import { NAMESPACE } from '../text.js';
@@ -26,18 +26,7 @@ import { userSyncSourceTypesToken } from '../tokens.js';
 export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = NAMESPACE;
   private departments?: DepartmentDirectory;
-  private drafts!: SourceDrafts;
-
-  private readonly log =
-    (level: 'info' | 'warn') =>
-    (details: object, message: string): void => {
-      const { container } = this.app;
-      if (container.has(loggingToken))
-        container
-          .resolve(loggingToken)
-          .getLogger('user-sync')
-          [level](details, message);
-    };
+  private unsubscribe: (() => void)[] = [];
 
   public override register(): void {
     const { container, config } = this.app;
@@ -52,14 +41,14 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         container.resolve(userSyncSourceTypesToken),
         () => container.resolve(authenticatorTypesToken),
       );
-    const log = (level: 'info' | 'warn') => this.log(level);
-    this.drafts = new SourceDrafts({
-      config,
-      catalog: catalog(),
-      connection,
-      warn: log('warn'),
-    });
-    this.drafts.watch();
+    const log =
+      (level: 'info' | 'warn') => (details: object, message: string) => {
+        if (container.has(loggingToken))
+          container
+            .resolve(loggingToken)
+            .getLogger('user-sync')
+            [level](details, message);
+      };
     container.singleton(sourceServiceToken, () =>
       createSourceService({
         config,
@@ -84,7 +73,6 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         auth: () => container.resolve(authenticationToken),
         permissionSets: () =>
           container.resolve(authorizationToken).permissionSets,
-        drafts: this.drafts,
         problems: sources.problems,
         configuredIds: sources.configuredIds,
         storeWritable: sources.storeWritable,
@@ -112,21 +100,23 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     this.departments = await connectDepartments(container);
   }
 
-  public override async start(): Promise<void> {
-    // The plugins of the sources registered them while booting.
-    try {
-      await this.drafts.recover();
-    } catch (error) {
-      this.log('warn')(
-        errorDetails(error),
-        'A user sync that was not confirmed could not be checked, so the application does not start.',
-      );
-      throw error;
-    }
+  public override start(): Promise<void> {
+    const { config, container } = this.app;
+    const runs = container.resolve(runServiceToken);
+    // A subscriber cannot load the configuration, which ending drafts has to: it works outside of the notification.
+    const outside = AsyncLocalStorage.snapshot();
+    const check = () => outside(() => runs.endChangedDrafts());
+    // The authenticator of a source belongs to its connection.
+    this.unsubscribe = ['auth', 'userSync'].map((section) =>
+      config.subscribe(section, check),
+    );
+    // The settings may have changed while the application was down.
+    check();
+    return Promise.resolve();
   }
 
   public override async shutdown(): Promise<void> {
-    this.drafts.close();
+    for (const unsubscribe of this.unsubscribe) unsubscribe();
     await this.app.container.resolve(runServiceToken).shutdown();
   }
 }

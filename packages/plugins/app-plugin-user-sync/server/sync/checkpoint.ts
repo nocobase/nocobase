@@ -5,7 +5,7 @@ export type Checkpoint =
   | 'confirm:draftRead'
   | 'confirm:registered'
   | 'change:configRead'
-  | 'change:draftHeld'
+  | 'change:draftInvalidated'
   | 'change:draftRead'
   | 'read:beforeSave'
   | 'read:saved'

@@ -1,6 +1,5 @@
 /** What the configuration says about sources, and which directory each of them points at. */
 import { createHash } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 
 import type {
   AuthenticatorEntry,
@@ -23,7 +22,6 @@ import {
   type UserSyncSourceType,
   type UserSyncSourceTypeRegistry,
 } from '../source-types.js';
-import { readsDiffer, readsOf, type SettingReads } from './reads.js';
 
 export const AUTHENTICATORS = 'auth.authenticators';
 
@@ -43,9 +41,6 @@ export interface OpenSource {
   readonly connection: Values;
   readonly options: Values;
   readonly identity: SourceIdentity;
-  /** See `settingsOf`. */
-  readonly settings: string;
-  readonly authenticatorReads: SettingReads | undefined;
   /** Accounts are bound under it when people sign in; otherwise it only keeps placeholder emails apart. */
   readonly providerId: string;
   readonly policy: Required<UserSyncAccountPolicy>;
@@ -53,20 +48,11 @@ export interface OpenSource {
 
 export class SourceCatalog {
   public constructor(
-    private readonly config: Pick<AppConfigAccessor, 'get'>,
+    private readonly config: AppConfigAccessor,
     private readonly types: UserSyncSourceTypeRegistry,
     private readonly authenticatorTypes: () =>
       Pick<AuthenticatorTypeRegistry, 'get'> | undefined,
   ) {}
-
-  /** The same catalog for another configuration, such as the one a change leads to. */
-  public of(config: Pick<AppConfigAccessor, 'get'>): SourceCatalog {
-    return new SourceCatalog(config, this.types, this.authenticatorTypes);
-  }
-
-  public hasType({ sourceType }: Pick<SourceEntry, 'sourceType'>): boolean {
-    return this.types.get(sourceType) !== undefined;
-  }
 
   public configured(): ReadonlyMap<string, SourceEntry> {
     return new Map(
@@ -142,14 +128,13 @@ export class SourceCatalog {
       connection,
       options,
       identity: identityOf(type, entry, connection),
-      settings: this.settingsFrom(id, entry, type, authenticator, connection),
-      authenticatorReads: this.authenticatorReads(
-        id,
-        entry,
-        type,
-        authenticator,
-      ),
-      providerId: this.providerId(id, entry, authenticator),
+      providerId:
+        authenticator && entry.authenticator
+          ? (this.authenticatorTypes()
+              ?.get(authenticator.type)
+              ?.providerId?.(authenticator, entry.authenticator) ??
+            entry.authenticator)
+          : id,
       policy: {
         updateName: policy?.updateName ?? true,
         updateEmail: policy?.updateEmail ?? false,
@@ -168,141 +153,28 @@ export class SourceCatalog {
     }
   }
 
-  /**
-   * What a draft of the source depends on now, or `undefined` while that cannot be told. When any of it changes, the
-   * draft is over. It holds secrets: keep `fingerprintOf` it instead, and never log it.
-   */
-  public settingsOf(entry: SourceEntry, id: string): string | undefined {
+  /** `settingsOf` a source as it is configured now, or `undefined` while that cannot be told. */
+  public settingsOf(id: string): string | undefined {
+    const entry = this.configured().get(id);
     try {
-      const { type, authenticator, connection } = this.connect(entry);
-      return this.settingsFrom(id, entry, type, authenticator, connection);
+      return entry && settingsOf(this.open(id, entry));
     } catch {
       return undefined;
     }
-  }
-
-  /**
-   * Whether the plugins behind a source are there to tell what its settings mean. They register while booting, which
-   * the `config` commands never do, and a plugin can be off.
-   */
-  public understands(entry: SourceEntry): boolean {
-    if (!this.hasType(entry)) return false;
-    const authenticator =
-      entry.connectionMode === 'authenticator'
-        ? this.linkedAuthenticator(entry)
-        : undefined;
-    return (
-      !authenticator ||
-      this.authenticatorTypes()?.get(authenticator.type) !== undefined
-    );
-  }
-
-  /**
-   * Whether the settings of a source moved on, for a process that does not understand it. `reads` is what the source
-   * type looked at when the draft started; without it, every setting of the authenticator counts but its name and
-   * whether people may sign in with it.
-   */
-  public movedOn(
-    entry: SourceEntry,
-    next: { readonly catalog: SourceCatalog; readonly entry: SourceEntry },
-    reads?: SettingReads,
-  ): boolean {
-    const before = this.rawSettingsOf(entry);
-    const after = next.catalog.rawSettingsOf(next.entry);
-    return (
-      !isDeepStrictEqual(before.source, after.source) ||
-      (reads
-        ? readsDiffer(reads, before.authenticator, after.authenticator)
-        : !isDeepStrictEqual(before.authenticator, after.authenticator))
-    );
-  }
-
-  /** Only ever compared in memory, as it holds secrets. */
-  private rawSettingsOf(entry: SourceEntry): {
-    readonly source: Values;
-    readonly authenticator: Values;
-  } {
-    const { sourceType, connectionMode, connection, connectionVersion } = entry;
-    const linked = connectionMode === 'authenticator';
-    const name = linked ? entry.authenticator : undefined;
-    const found = this.authenticators().find(([other]) => other === name)?.[1];
-    const {
-      type,
-      label: _label,
-      enabled: _enabled,
-      ...authenticator
-    }: Partial<AuthenticatorEntry> = found ?? {};
-    return {
-      source: {
-        sourceType,
-        connectionMode,
-        connectionVersion,
-        connection: linked ? undefined : connection,
-        name,
-        type,
-      },
-      authenticator,
-    };
-  }
-
-  private settingsFrom(
-    id: string,
-    entry: SourceEntry,
-    type: UserSyncSourceType,
-    authenticator: AuthenticatorEntry | undefined,
-    connection: Values,
-  ): string {
-    return textOf([
-      identityOf(type, entry, connection).key,
-      entry.connectionVersion ?? null,
-      this.providerId(id, entry, authenticator),
-      // All of it, as a source may use settings that are on no form.
-      connection,
-    ]);
-  }
-
-  /** Which settings of its authenticator a source depends on, found out by watching them being used. */
-  private authenticatorReads(
-    id: string,
-    entry: SourceEntry,
-    type: UserSyncSourceType,
-    authenticator: AuthenticatorEntry | undefined,
-  ): SettingReads | undefined {
-    const support = type.authenticator;
-    if (!authenticator || !support) return undefined;
-    try {
-      return readsOf(authenticator, (settings) =>
-        // Written out as text, so that whatever the connection contains counts as read.
-        this.settingsFrom(
-          id,
-          entry,
-          type,
-          settings as AuthenticatorEntry,
-          support.toConnection(settings),
-        ),
-      );
-    } catch {
-      return undefined;
-    }
-  }
-
-  private providerId(
-    id: string,
-    { authenticator: name }: SourceEntry,
-    authenticator: AuthenticatorEntry | undefined,
-  ): string {
-    if (!authenticator || !name) return id;
-    return (
-      this.authenticatorTypes()
-        ?.get(authenticator.type)
-        ?.providerId?.(authenticator, name) ?? name
-    );
   }
 }
 
-/** The same text for the same values, in whatever order their keys are. */
-const textOf = (value: unknown): string =>
-  JSON.stringify(value, (_, part: unknown) =>
+/**
+ * What a draft of the source depends on: which directory it is and all of how it is reached, as a source may use
+ * settings that are on no form. It holds secrets: keep `fingerprintOf` it instead, and never log it.
+ */
+export const settingsOf = ({
+  identity,
+  providerId,
+  connection,
+}: OpenSource): string =>
+  // The same text for the same values, in whatever order their keys are.
+  JSON.stringify([identity.key, providerId, connection], (_, part: unknown) =>
     isGroup(part)
       ? Object.fromEntries(
           Object.keys(part)
@@ -311,11 +183,6 @@ const textOf = (value: unknown): string =>
         )
       : part,
   );
-
-const digest = (value: unknown): string =>
-  createHash('sha256')
-    .update(JSON.stringify(value) ?? '')
-    .digest('hex');
 
 export function authenticatorLabel(
   name: string,
@@ -331,6 +198,10 @@ function identityOf(
   entry: SourceEntry,
   connection: Values,
 ): SourceIdentity {
+  const digest = (value: unknown): string =>
+    createHash('sha256')
+      .update(JSON.stringify(value) ?? '')
+      .digest('hex');
   const secrets = new Set(
     type.connectionFields?.filter(({ secret }) => secret).map((f) => f.path),
   );
