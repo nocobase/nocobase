@@ -271,12 +271,15 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
     expect(await sync.departmentsOf(id)).toEqual([]);
   });
 
-  it('names a part another server holds, and takes nobody there for missing', async () => {
+  it('names a part another server holds, and neither takes anybody for missing nor hands them over', async () => {
     const text = (type: string, ...values: string[]) =>
       new Attribute({ type, values });
     await plant.person('ada');
+    await office.person('ada', { name: 'Ada of the office' });
     const source = await addSource('plant');
+    const other = await addSource('office');
     await sync.sync(source);
+    await sync.sync(other);
     await plant.remove('ada');
     const referral = `ou=Elsewhere,${plant.base}`;
     await plant.add(referral, [
@@ -295,13 +298,14 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
         ],
         users: {},
       });
+      await sync.sync(other);
+      expect((await userOf('ada')).name).toBe('ada');
     } finally {
       await plant.deleteReferral(referral);
     }
-    expect(await sync.sync(source)).toMatchObject({
-      complete: true,
-      users: { ada: { notes: [{ code: 'SOURCE_MISSING' }] } },
-    });
+    expect(await sync.sync(source)).toMatchObject({ complete: true });
+    await sync.sync(other);
+    expect((await userOf('ada')).name).toBe('Ada of the office');
   });
 
   it('says why a directory cannot be read, and writes nothing', async () => {
@@ -568,6 +572,31 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
       name: 'Roger of the plant',
     });
     expect(await sync.departmentsOf(id)).toEqual(['*Plant', 'Sales']);
+  });
+
+  it('hands a person over when the first directory is deleted, and not back when it is added again', async () => {
+    await office.units('Sales');
+    await plant.units('Plant');
+    await office.person('roger', { name: 'Roger', unit: 'Sales' });
+    await plant.person('roger', { name: 'Roger of the plant', unit: 'Plant' });
+    const { company, factory } = await both();
+    await sync.sync(company);
+    await sync.sync(factory);
+    const { id } = await userOf('roger');
+    await sync.send('DELETE', `/userSync/sources/${company.id}`);
+    expect(
+      codes((await sync.sync(factory)).users['Roger of the plant']),
+    ).toContain('PROFILE_TAKEN');
+    expect(await sync.departmentsOf(id)).toEqual(['*Plant', 'Sales']);
+
+    const again = await addSource('office');
+    await sync.sync(again, { departments: 'rename' });
+    await sync.sync(factory);
+    expect(await userOf('roger')).toMatchObject({
+      id,
+      name: 'Roger of the plant',
+    });
+    expect((await sync.departmentsOf(id))[0]).toBe('*Plant');
   });
 
   it('takes the primary department from the directory that syncs departments', async () => {

@@ -112,7 +112,7 @@ export function RecordsView(): ReactElement {
           showSelectedCount={false}
           paginationSummary={
             list.data
-              ? t('sources.total', { count: list.data.meta.total })
+              ? t('item.total', { count: list.data.meta.total })
               : undefined
           }
           loading={list.loading}

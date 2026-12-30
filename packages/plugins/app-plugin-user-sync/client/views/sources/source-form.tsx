@@ -209,12 +209,20 @@ function SourceEditor({
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
   const guard = useDiscardGuard(dirty, !!pending);
 
+  const solved = (paths: readonly string[]) =>
+    setProblems((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([path]) => !paths.includes(path)),
+      ),
+    );
+
   const defaults = useDefaults({
     values,
     type,
     source,
-    onDefaults: (apply) => {
+    onDefaults: (apply, paths) => {
       setValues(apply);
+      solved(paths);
       // They are no input of the administrator, so leaving a new source does not ask about them. A saved one is only
       // given them for another directory, which is a change.
       if (!source) setSaved(apply);
@@ -251,11 +259,7 @@ function SourceEditor({
     });
     if (next.options)
       defaults.keep(paths.map((path) => path.slice('options.'.length)));
-    setProblems((current) =>
-      Object.fromEntries(
-        Object.entries(current).filter(([path]) => !paths.includes(path)),
-      ),
-    );
+    solved(paths);
   };
 
   const save = async (then: 'save' | 'start') => {
@@ -406,6 +410,8 @@ function useDefaults({
   readonly source: SourceDetail | undefined;
   readonly onDefaults: (
     apply: (values: SourceFormValues) => SourceFormValues,
+    /** The settings that got a value, such as `options.baseDn`. */
+    filled: readonly string[],
   ) => void;
 }): {
   /** Marks options the administrator entered. */
@@ -468,13 +474,19 @@ function useDefaults({
     const fields = (type?.optionFields ?? []).filter(
       ({ path, secret }) => !secret && !paths.has(path),
     );
-    onDefaults((current) => ({
-      ...current,
-      options: fields.reduce(
-        (next, { path }) => withValue(next, path, valueAt(options, path)),
-        current.options,
-      ),
-    }));
+    onDefaults(
+      (current) => ({
+        ...current,
+        options: fields.reduce(
+          (next, { path }) => withValue(next, path, valueAt(options, path)),
+          current.options,
+        ),
+      }),
+      fields
+        .map(({ path }) => path)
+        .filter((path) => valueAt(options, path))
+        .map((path) => `options.${path}`),
+    );
   });
   const refuse = useEffectEvent((error: unknown): string | undefined => {
     // Half of a connection has no defaults yet; an authenticator that lacks a setting has to be completed first.

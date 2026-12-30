@@ -531,9 +531,14 @@ describe('Source form', () => {
     await userEvent.type(screen.getByLabelText(/^Source name/u), 'Corp');
     if (!screen.queryByLabelText(/^Server/u))
       await choose('Source type', 'Directory');
+    const baseDn = screen.getByLabelText(/^Base DN/u);
+    await userEvent.click(screen.getByRole('button', { name: 'Save only' }));
+    expect(baseDn).toBeInvalid();
     await userEvent.type(screen.getByLabelText(/^Server/u), 'a');
     await userEvent.type(screen.getByLabelText(/^ID/u), 'uuid');
-    await userEvent.type(screen.getByLabelText(/^Base DN/u), 'dc=corp');
+    // The connection fills it in, which also answers what was wrong with it.
+    await waitFor(() => expect(baseDn).toHaveValue('dc=corp'));
+    expect(baseDn).toBeValid();
     expect(screen.getByLabelText(/^User filter/u)).toBeRequired();
     await userEvent.click(screen.getByRole('button', { name: 'Save only' }));
     expect(sent('POST', 'sources')).toEqual([]);
