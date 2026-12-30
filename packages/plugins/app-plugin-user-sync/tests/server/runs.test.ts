@@ -1403,6 +1403,106 @@ describe('a source that changes during a sync', () => {
     });
   });
 
+  const ownConnection = (change: object = {}) => ({
+    connectionMode: 'standalone',
+    authenticator: null,
+    connection: {
+      urls: ['ldaps://one.example.com'],
+      bind: { password: 'first-secret' },
+      idAttribute: 'objectGUID',
+      ...change,
+    },
+  });
+  const saved = async (answer: Promise<Answer>) =>
+    expect((await answer).status).toBe(200);
+
+  it.each<[string, object, (id: string) => Promise<unknown>]>([
+    [
+      'the authenticator was changed and changed back',
+      {},
+      async (id) => {
+        await saved(update(id, { authenticator: 'spare' }, eve));
+        await saved(update(id, { authenticator: 'corp' }, eve));
+      },
+    ],
+    [
+      'the external ID attribute of its connection was changed and changed back',
+      ownConnection(),
+      async (id) => {
+        await saved(
+          update(id, ownConnection({ idAttribute: 'entryUUID' }), eve),
+        );
+        await saved(update(id, ownConnection(), eve));
+      },
+    ],
+    [
+      'the external ID attribute was changed in Authentication and changed back',
+      {},
+      async () => {
+        for (const change of [{ idAttribute: 'entryUUID' }, {}]) {
+          await configure(authenticator('corp', change));
+          await testApp.application.config.reload();
+        }
+      },
+    ],
+    [
+      'only the server and the password of its connection changed',
+      ownConnection(),
+      (id) =>
+        saved(
+          update(
+            id,
+            ownConnection({
+              urls: ['ldaps://two.example.com'],
+              bind: { password: 'other' },
+            }),
+            eve,
+          ),
+        ),
+    ],
+    [
+      'only the name of the authenticator and how it treats accounts changed',
+      {},
+      () =>
+        configure(
+          authenticator('corp', { label: 'Renamed', updateEmail: true }),
+        ),
+    ],
+  ])('writes what was previewed when %s', async (_, settings, change) => {
+    const source = await addSource(settings);
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    // What the source answers from now on is of no interest to this sync.
+    has([person('grace')]);
+    await change(source.id);
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({
+      result: 'success',
+      counts: { created: 1 },
+    });
+    expect(await userOf({ username: 'ada' })).toBeDefined();
+    expect(await userOf({ username: 'grace' })).toBeUndefined();
+  });
+
+  it('writes what was confirmed before the authenticator changed, and cannot be synced after', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    const held = holdAt('confirm:registered');
+    const confirming = confirm(id, shown);
+    await held.reached;
+    // Authentication does not know about syncs, so nothing keeps it from saving.
+    await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
+    held.release();
+    expect((await confirming).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+    expect(await send('POST', `/sources/${source.id}/startSync`)).toMatchObject(
+      refusal(400, 'USER_SYNC_SOURCE_UNAVAILABLE', {
+        problems: ['identityChanged'],
+      }),
+    );
+  });
+
   it('lets both a confirmation and another setting saved at the same moment succeed', async () => {
     const source = await addSource();
     has([person('ada')]);
