@@ -93,6 +93,8 @@ export interface LdapTestAppOptions {
   readonly withoutLdapServerPlugin?: boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
+  /** Tells the ids of applications on one database apart, also when one starts right after another. */
+  readonly workerId?: number;
   /** Adds the user sync plugin with departments; `withHr` also the example source for an HR system. */
   readonly userSync?: boolean | 'withHr';
   /** Leaves the authorization plugin, and the users plugin that needs it, out. */
@@ -116,7 +118,9 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
           providers: { memory: { driver: 'memory' } },
         },
       }),
-      snowflake: defineAppConfig({ defaults: { workerId: 0 } }),
+      snowflake: defineAppConfig({
+        defaults: { workerId: options.workerId ?? 0 },
+      }),
       auth: defineAuthConfig({
         defaults: (runtime) => ({
           secret: 'auth-ldap-test-secret-of-at-least-32-characters',
