@@ -1156,13 +1156,14 @@ describe('engine', () => {
     );
     const id = await h.draft();
     await h.submit(id);
-    const settle = async () => {
+    const settle = async (actorId?: string) => {
       const row = (await h.nodeRuns(id)).at(-1)!;
       await h.engine.kernel.resumeNode({
         nodeRunId: String(row.id),
         requestId: requestId(),
         result: {
           kind: 'return',
+          ...(actorId ? { actorId } : {}),
           comment: 'Only for hooks',
           cause: { why: 'No contract' },
         },
@@ -1171,7 +1172,12 @@ describe('engine', () => {
     };
     const first = await settle();
     const notice = notices.at(-1)!;
-    expect(notice.action).toMatchObject({ type: 'return', comment: null });
+    expect(notice.action).toEqual({
+      type: 'return',
+      comment: null,
+      actorId: null,
+    });
+    expect(notice.actor).toBeUndefined();
     await expect(
       notice.describe!({ userId: USERS.lin, locale: 'zh-CN' }),
     ).resolves.toBe('zh-CN: No contract');
@@ -1183,7 +1189,12 @@ describe('engine', () => {
       actor: { id: USERS.lin },
       requestId: requestId(),
     });
-    const second = await settle();
+    // The person the step names, although nobody of the approval acted.
+    const second = await settle(USERS.gm);
+    expect(notices.at(-1)).toMatchObject({
+      action: { type: 'return', comment: null, actorId: USERS.gm },
+      actor: { id: USERS.gm },
+    });
     const recorded = async (viewer: { id: string; canView?: boolean }) =>
       (await h.views.events(id, viewer, { pageSize: 50 })).data.filter(
         (event) => event.action === 'extension',
