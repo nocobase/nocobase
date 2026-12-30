@@ -21,7 +21,7 @@ Configure `default` and `disks` in `server/config/drive.ts`; `config.yml` can ov
 
 Use `defineDriveConfig` from `@nocobase/app-server/drive` in the application's configuration factory to enable runtime edits. The Default template protects `local`. Pass additional disk names as the second argument, for example `{ protected: ['archive'] }`. A protected disk cannot be replaced or removed at runtime, and only its `maxFileSizeMb` can change. With a writable store, preview changes to `drive.disks.<name>` and `drive.default` with `pnpm nocobase config set --target store --dry-run`. Stored filesystem disks must use `storage/uploads` or a subdirectory, relative to the application's storage volume. Use deployment configuration for other locations.
 
-Changes saved in the configuration store apply without a restart: at once on the instance that saved them, and on the others when they are notified or at their next poll. Edits to `server/config/drive.ts` and `config.yml` still need a restart. Administrators change the store on **System settings › Data and files › File storage**, which the File plugin provides. That page tries a disk by writing, reading, linking and deleting a temporary file before it saves the change, so prefer it, or its API, for adding a disk and switching the default one. `config set` checks the settings but does not contact the storage. The File plugin's Skill describes what the page allows for each disk and when a disk cannot be deleted.
+Changes saved in the configuration store apply without a restart: at once on the instance that saved them, and on the others when they are notified or at their next poll. Edits to `server/config/drive.ts` and `config.yml` still need a restart. Administrators change the store on **System settings › Data & files › File storage**, which the File plugin provides. That page tries a disk by writing, reading, linking and deleting a temporary file before it saves the change, so prefer it, or its API, for adding a disk and switching the default one. `config set` checks the settings but does not contact the storage. The File plugin's Skill describes what the page allows for each disk and when a disk cannot be deleted.
 
 Keep the application's existing `DriveProvider` and import `driveManagerToken` from `@nocobase/app-server/drive`. In server code that already has an application instance:
 
@@ -50,7 +50,9 @@ An administrator can add a disk, change one or switch the default at any time. C
 // Read the name of the current default for each file, not once at startup.
 const name = app.config.get<AppDriveConfig>('drive')!.default;
 await drive.use(name).put(key, contents);
-await repository.create({ values: { key, disk: name, size: contents.length } });
+await repository.create({
+  values: { key, disk: name, size: Buffer.byteLength(contents) },
+});
 
 // Later, possibly after the default disk has changed:
 const disk = await drive.useRecorded(record.disk);

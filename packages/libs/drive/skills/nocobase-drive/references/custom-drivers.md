@@ -68,8 +68,15 @@ A plugin adds a storage type in three steps: describe the driver, declare its se
 import {
   defineDriveDriverVariant,
   driveDriversToken,
+  type DriveDiskSettings,
   type DriveDriverDefinition,
 } from '@nocobase/app-server/drive';
+
+export interface WebdavDisk extends DriveDiskSettings {
+  driver: 'webdav';
+  url: string;
+  password?: string;
+}
 
 declare module '@nocobase/drive' {
   interface DriveDiskConfigs {
@@ -87,7 +94,9 @@ export const webdav: DriveDriverDefinition<WebdavDisk> = {
   parse: parseWebdavDisk, // throws DriveDiskConfigError naming the field
   createDriver: (disk) => new WebdavDriver(disk), // a Flydrive driver
   immutableFields: ['url'],
-  describeLocation: (disk) => ({ summary: new URL(disk.url).host }),
+  // Called for incomplete disks too, so a missing or invalid address must not throw.
+  describeLocation: ({ url }) =>
+    url && URL.canParse(url) ? { summary: new URL(url).host } : {},
   fields: [
     { path: 'url', type: 'string', label: 'Address', required: true },
     { path: 'password', type: 'string', label: 'Password', secret: true },
@@ -108,11 +117,11 @@ defineServerPlugin({
 In its service provider, register the driver and remove it again on shutdown:
 
 ```ts
-boot() {
+override async boot(): Promise<void> {
   this.remove = this.app.container.resolve(driveDriversToken).register(webdav);
 }
 
-shutdown() {
+override async shutdown(): Promise<void> {
   this.remove?.();
 }
 ```
