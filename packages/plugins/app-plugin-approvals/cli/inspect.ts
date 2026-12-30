@@ -4,8 +4,13 @@ import { Args, type Interfaces } from '@oclif/core';
 import type { Application } from '@nocobase/app-server';
 import type { z } from 'zod';
 
+export { assumeDevelopment, requireDevelopment } from './local.ts';
 export function invalid(message: string): CommandError {
-  return new CommandError(message, { code: 'INVALID_USAGE', exit: 2 });
+  return new CommandError(message, {
+    code: 'INVALID_USAGE',
+    exit: 2,
+    suggestions: ['pnpm nocobase approvals --help'],
+  });
 }
 
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -39,7 +44,7 @@ export const versionArgs: { key: Arg; versionNo: Arg } = {
 
 /**
  * A command on the application's approvals: it starts the application with local synchronization on, hands
- * `action` its container and default language, prints the result as JSON and reports approval errors as command
+ * `action` its container and default language, and reports approval errors as command
  * errors. An extension builds its own commands on it, resolving its own services from the container.
  */
 export abstract class ApprovalAppCommand extends AppCommand {
@@ -60,7 +65,7 @@ export abstract class ApprovalAppCommand extends AppCommand {
       await import('./local.ts');
     if (write) await assumeDevelopment(this.rootDir);
     try {
-      const result = await this.withApp(async ({ app }) => {
+      return await this.withApp(async ({ app }) => {
         const { container } = app;
         if (!container.has(approvalLocalSyncToken))
           container.instance(approvalLocalSyncToken, true);
@@ -73,13 +78,20 @@ export abstract class ApprovalAppCommand extends AppCommand {
           app.config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale,
         );
       });
-      this.log(JSON.stringify(result, null, 2));
-      return result;
     } catch (error) {
       if (error instanceof ApprovalFlowsError)
         throw new CommandError(error.message, {
           code: error.code,
           details: error.details,
+          suggestions: [
+            'pnpm nocobase approvals list',
+            ...(typeof error.details?.['key'] === 'string'
+              ? [
+                  'pnpm nocobase approvals versions list ' +
+                    error.details['key'],
+                ]
+              : []),
+          ],
         });
       throw error;
     }
