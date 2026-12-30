@@ -63,6 +63,7 @@ export interface ApprovalVersionView {
 }
 
 export interface ApprovalVersionDetail extends ApprovalVersionView {
+  readonly filePaths: readonly string[];
   readonly dataAccess: readonly import('./definition/access.js').HookAccess[];
   /** The events this version defines, as its hook files declare them. */
   readonly hookManifest?: HookManifest;

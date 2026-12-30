@@ -240,13 +240,23 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
   // Clearing a required field is kept in the draft, and publishing it is refused.
   let draft = await data(
     await admin.fetch(
-      '/approvalFlows/env/versions/2/env',
+      '/approvalFlows/env/versions/2/env?namesOnly=true',
       request(
         { revision: updated.revision, nodes: { fin: { users: null } } },
         { method: 'PATCH' },
       ),
     ),
   );
+  expect(draft.files).toEqual({});
+  expect(
+    draft.fileList.map(({ path }: { path: string }) => path).sort(),
+  ).toEqual(updated.filePaths);
+  expect(draft).toMatchObject({
+    hash: expect.any(String),
+    revision: updated.revision + 1,
+    env: expect.any(Object),
+    hookManifest: expect.any(Array),
+  });
   expect(
     draft.problems.filter((p: { code: string }) => p.code === 'ENV_MISSING'),
   ).toHaveLength(1);
@@ -259,6 +269,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
     'ENV_MISSING',
   );
   expect(missing['metadata']).toMatchObject({
+    suggestions: [{ message: expect.stringContaining('fin') }],
     missing: [{ nodeKey: 'fin', field: 'users' }],
   });
 

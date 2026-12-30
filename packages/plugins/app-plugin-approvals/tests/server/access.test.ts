@@ -9,9 +9,39 @@ import {
 import { registerBusinesses } from '../../server/providers/authorization.js';
 import { ApprovalAccessRegistry } from '../../server/spi.js';
 import { communityRouteMetadata } from '../../server/route-kit.js';
-import { holds } from '../../server/routes/http.js';
+import { apiSuggestionsOf } from '../../../../app/app-cli-client/src/lib/envelope.ts';
+import { ApprovalFlowsError } from '../../server/errors.js';
+import { toApiError, holds } from '../../server/routes/http.js';
 import enUS from '../../server/locales/en-US.js';
 import zhCN from '../../server/locales/zh-CN.js';
+
+it('delivers recovery steps through the CLI without losing error details', () => {
+  for (const code of [
+    'DRAFT_CHANGED',
+    'SETTINGS_CHANGED',
+    'VERSION_FROZEN',
+    'VERSION_ACTIVE',
+    'ENV_MISSING',
+    'NO_CURRENT_VERSION',
+    'CODE_NOT_ALLOWED',
+    'DRAFT_HAS_ERRORS',
+    'DEFINITION_INVALID',
+    'HAS_DOCUMENTS',
+    'VERSION_IS_CURRENT',
+  ] as const) {
+    const details = {
+      key: 'expense',
+      no: 2,
+      missing: [{ nodeKey: 'manager' }],
+    };
+    const error = toApiError(new ApprovalFlowsError(code, 'Failed', details));
+    expect(error.metadata).toMatchObject(details);
+    const steps = apiSuggestionsOf(error.metadata);
+    expect(steps).toEqual([{ message: expect.any(String) }]);
+    if (code === 'ENV_MISSING')
+      expect(steps?.[0]?.message).toContain('manager');
+  }
+});
 
 describe('approval business actions', () => {
   it('describes community operations to extensions, one or several actions each', () => {

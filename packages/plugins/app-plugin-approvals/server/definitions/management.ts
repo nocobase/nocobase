@@ -117,11 +117,13 @@ export class ApprovalManagement {
   public designerOptions(
     includeCollections = false,
     authorization?: AuthorizationContext,
+    includeNotices = true,
   ): Promise<ApprovalDesignerOptions> {
     return overviewOps.designerOptions(
       this.context,
       includeCollections,
       authorization,
+      includeNotices,
     );
   }
 
@@ -273,8 +275,9 @@ export class ApprovalManagement {
   public versionDetail(
     key: string,
     no: number,
+    paths?: readonly string[],
   ): Promise<ApprovalVersionDetail> {
-    return versionsOps.versionDetail(this.context, key, no);
+    return versionsOps.versionDetail(this.context, key, no, paths);
   }
 
   /** Activates a version after validating its people and revision. */
