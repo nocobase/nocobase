@@ -393,9 +393,10 @@ function toMailApiError(error: unknown, context: Context): unknown {
   }
   if (error instanceof MailError) {
     if (error.status === 'INVALID_ARGUMENT') {
+      const tooLarge = error.reason === 'MAIL_ATTACHMENTS_TOO_LARGE';
       return new ApiError({
         status: 'INVALID_ARGUMENT',
-        reason: error.reason,
+        reason: tooLarge ? 'INVALID_MAIL_REQUEST' : error.reason,
         domain: MAIL_DOMAIN,
         message: error.message,
         ...(error.field
@@ -407,11 +408,15 @@ function toMailApiError(error: unknown, context: Context): unknown {
           : {}),
         ...localized(
           context,
-          error.reason === 'MAIL_ACCOUNT_CREDENTIALS_INVALID'
-            ? 'errors.accountCredentialsInvalid'
-            : /^(?:to|cc|bcc|recipients)(?:\.|$)/u.test(error.field ?? '')
-              ? 'errors.invalidRecipient'
-              : 'errors.invalidRequest',
+          tooLarge
+            ? 'errors.attachmentsTooLarge'
+            : error.field === 'forwardOfMessageId'
+              ? 'errors.forwardAttachmentUnavailable'
+              : error.reason === 'MAIL_ACCOUNT_CREDENTIALS_INVALID'
+                ? 'errors.accountCredentialsInvalid'
+                : /^(?:to|cc|bcc|recipients)(?:\.|$)/u.test(error.field ?? '')
+                  ? 'errors.invalidRecipient'
+                  : 'errors.invalidRequest',
         ),
         ...connectionLocalized(context, error),
         cause: error,
@@ -429,7 +434,12 @@ function toMailApiError(error: unknown, context: Context): unknown {
         domain: MAIL_DOMAIN,
         message: error.message,
         fieldViolations: [{ field: error.field, description: error.message }],
-        ...localized(context, 'errors.invalidRequest'),
+        ...localized(
+          context,
+          error.field === 'forwardOfMessageId'
+            ? 'errors.originalNotFound'
+            : 'errors.invalidRequest',
+        ),
         cause: error,
       });
     }

@@ -56,6 +56,9 @@ const idID: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Akun email ini harus dihubungkan kembali sebelum dapat digunakan.',
     syncRunNotFound: 'Sinkronisasi email yang dijalankan tidak ditemukan.',
+    forwardAttachmentUnavailable:
+      'Lampiran asli tidak dapat diunduh. Periksa email asli dan coba lagi.',
+    attachmentsTooLarge: 'Ukuran total lampiran tidak boleh melebihi 25 MB.',
     messageNotFound: 'Pesan email tidak ditemukan.',
     authorizationStateRequired: 'Status otorisasi surat diperlukan.',
     settingsChanged:

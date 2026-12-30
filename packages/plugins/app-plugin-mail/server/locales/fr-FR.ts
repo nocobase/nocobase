@@ -59,6 +59,10 @@ const frFR: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Ce compte de messagerie doit être reconnecté avant de pouvoir être utilisé.',
     syncRunNotFound: "La synchronisation du courrier n'a pas été trouvée.",
+    forwardAttachmentUnavailable:
+      'Impossible de télécharger une pièce jointe. Vérifiez le message original et réessayez.',
+    attachmentsTooLarge:
+      'La taille totale des pièces jointes ne doit pas dépasser 25 Mo.',
     messageNotFound: "Le message électronique n'a pas été trouvé.",
     authorizationStateRequired:
       "L'état d'autorisation de messagerie est requis.",
