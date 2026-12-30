@@ -7,10 +7,11 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { describe, it, expect } from 'vitest';
-import { FlowEngine, FlowModel, SingleRecordResource } from '@nocobase/flow-engine';
+import { describe, it, expect, vi } from 'vitest';
+import { FlowEngine, FlowModel, FlowRuntimeContext, SingleRecordResource } from '@nocobase/flow-engine';
 // 直接从 models 聚合导入，避免局部文件相互引用顺序导致的循环依赖
-import { FormBlockModel } from '../../../..';
+import { FormBlockModel, FormItemModel } from '../../../..';
+import { subFormLinkageAssignField } from '../../../../actions/linkageRules';
 import {
   getValidationNamePathsExcludingHiddenModels,
   omitHiddenModelValuesFromSubmit,
@@ -30,7 +31,7 @@ class TestFormModel extends FormBlockModel {
 
 function createEngine() {
   const engine = new FlowEngine();
-  engine.registerModels({ TestFormModel });
+  engine.registerModels({ TestFormModel, FormItemModel });
   return engine;
 }
 
@@ -84,6 +85,77 @@ function createFieldModel(
 }
 
 describe('omitHiddenModelValuesFromSubmit', () => {
+  it.each([
+    { timing: 'before', init: { fieldPath: 'customer.email' } },
+    { timing: 'after', init: { fieldPath: 'customer.email' } },
+    { timing: 'before', init: { associationPathName: 'customer', fieldPath: 'email' } },
+    { timing: 'after', init: { associationPathName: 'customer', fieldPath: 'customer.email' } },
+  ])('omits only the nested field hidden $timing its first render with $init', ({ timing, init }) => {
+    const engine = createEngine();
+    const block = createFormBlock(engine, 'orders');
+    const parent = createFieldModel(engine, 'customer', block, { fieldPathArray: ['customer'] });
+    const field = engine.createModel<FormItemModel>({
+      use: 'FormItemModel',
+      uid: 'email',
+      parentId: parent.uid,
+      stepParams: { fieldSettings: { init } },
+      props: { name: init.fieldPath.split('.') },
+    });
+    if (timing === 'after') {
+      field.renderItem();
+    }
+    field.hidden = true;
+    const values = { email: 'order@example.com', customer: { email: 'test@example.com', name: 'Alice' } };
+    block.context.defineProperty('form', {
+      value: { getFieldsError: () => [{ name: ['customer', 'email'] }, { name: ['customer', 'name'] }] },
+    });
+
+    expect(omitHiddenModelValuesFromSubmit(values, block)).toEqual({
+      email: 'order@example.com',
+      customer: { name: 'Alice' },
+    });
+    expect(field.context.fieldPathArray).toEqual(['customer', 'email']);
+    expect(getValidationNamePathsExcludingHiddenModels(block)).toEqual([['customer', 'name']]);
+    expect(values.customer.email).toBe('test@example.com');
+  });
+
+  it('follows the current row when linkage created the field fork before rendering', async () => {
+    const engine = createEngine();
+    const block = createFormBlock(engine, 'orders');
+    const fieldPath = 'items.items.description';
+    const grid = engine.createModel({
+      use: 'FlowModel',
+      uid: 'grid',
+      parentId: block.uid,
+      subModels: {
+        items: [
+          {
+            use: 'FormItemModel',
+            uid: 'description',
+            stepParams: { fieldSettings: { init: { fieldPath } } },
+          },
+        ],
+      },
+    });
+    grid.context.defineProperty('fieldPathArray', { value: ['items'] });
+    const row = grid.createFork({}, 'row');
+    row.context.defineProperty('fieldKey', { value: ['items:0'] });
+    row.context.defineProperty('fieldIndex', { value: ['items:0'] });
+    await subFormLinkageAssignField.handler(new FlowRuntimeContext(row, 'eventSettings'), {
+      value: [{ key: 'description', targetPath: fieldPath, mode: 'assign', value: 'test' }],
+      setProps: vi.fn(),
+    });
+    const field = engine.getModel('description').getFork('items:0:description');
+    expect(field.context.fieldPathArray).toEqual(['items', 0, 'items', 'description']);
+    field.context.defineProperty('fieldIndex', { value: ['items:1'] });
+    field.hidden = true;
+    const values = { items: [{ items: { description: 'first' } }, { items: { description: 'second', id: 2 } }] };
+
+    expect(omitHiddenModelValuesFromSubmit(values, block)).toEqual({
+      items: [{ items: { description: 'first' } }, { items: { id: 2 } }],
+    });
+  });
+
   it('removes values for hidden fields in the same block', () => {
     const engine = createEngine();
     const blockModel = createFormBlock(engine, 'block-1');

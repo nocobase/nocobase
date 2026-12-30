@@ -40,7 +40,7 @@ import type { AssignMode, FieldAssignRuleItem } from '../components/FieldAssignR
 import { collectFieldAssignCascaderOptions } from '../components/fieldAssignOptions';
 import { useAssociationTitleFieldSync } from '../components/useAssociationTitleFieldSync';
 import _ from 'lodash';
-import { SubFormFieldModel, SubFormListFieldModel } from '../models';
+import { FormItemModel, SubFormFieldModel, SubFormListFieldModel } from '../models';
 import { coerceForToOneField } from '../internal/utils/associationValueCoercion';
 import { enumToOptions, translateOptionLabel } from '../internal/utils/enumOptionsUtils';
 import {
@@ -374,11 +374,6 @@ const getFormFieldsByForkModel = (ctx: any) => {
   }
 };
 
-type ParsedFieldIndexEntry = {
-  fieldName: string;
-  index: number;
-};
-
 function normalizeFieldKeyParts(fieldKey: string): string[] {
   const s = fieldKey;
   // tolerate array stringification like "a:0,b:1"
@@ -389,59 +384,6 @@ function normalizeFieldKeyParts(fieldKey: string): string[] {
       .filter(Boolean);
   }
   return s ? [s] : [];
-}
-
-function parseFieldIndexEntry(entry: string): ParsedFieldIndexEntry | null {
-  const [fieldName, indexStr] = String(entry || '').split(':');
-  if (!fieldName) return null;
-  const index = Number(indexStr);
-  if (!Number.isFinite(index)) return null;
-  return { fieldName, index };
-}
-
-function buildAbsoluteFieldPathArray(
-  fieldPath: string | undefined,
-  fieldKey: any,
-): {
-  fieldPathArray: Array<string | number>;
-  // path to the (innermost) Form.List root, e.g. ['user', 'comments'] (without index)
-  listRootPath?: Array<string | number>;
-  // row index for the innermost Form.List
-  listRowIndex?: number;
-  hasUnmatchedIndices: boolean;
-} | null {
-  if (!fieldPath) return null;
-
-  const pathParts = String(fieldPath)
-    .split('.')
-    .map((v) => v.trim())
-    .filter(Boolean);
-  if (!pathParts.length) return null;
-
-  const indices = normalizeFieldKeyParts(fieldKey).map(parseFieldIndexEntry).filter(Boolean) as ParsedFieldIndexEntry[];
-
-  let idxPtr = 0;
-  const out: Array<string | number> = [];
-  let listRootPath: Array<string | number> | undefined;
-  let listRowIndex: number | undefined;
-
-  for (const part of pathParts) {
-    out.push(part);
-    const cur = indices[idxPtr];
-    if (cur && cur.fieldName === part) {
-      listRootPath = [...out];
-      listRowIndex = cur.index;
-      out.push(cur.index);
-      idxPtr += 1;
-    }
-  }
-
-  return {
-    fieldPathArray: out,
-    listRootPath,
-    listRowIndex,
-    hasUnmatchedIndices: idxPtr < indices.length,
-  };
 }
 
 function normalizeAssignRuleItemsFromLinkageParams(
@@ -1211,33 +1153,31 @@ export const subFormLinkageAssignField = defineAction({
         const formItemModel = ctx.engine.getModel(fieldUid);
         if (!formItemModel) return null;
 
-        const fieldKey = ctx?.model?.context?.fieldKey;
-        const forkKey = fieldKey ? `${fieldKey}:${fieldUid}` : null;
+        const rowContext = ctx.model?.context;
+        const fieldKey = rowContext?.fieldKey;
+        if (!fieldKey) return formItemModel;
 
-        let model = forkKey ? formItemModel.getFork(forkKey) : null;
+        const forkKey = `${fieldKey}:${fieldUid}`;
+        const model = formItemModel.getFork(forkKey) || formItemModel.createFork({}, forkKey);
+        const getFieldIndex = () => rowContext.fieldIndex ?? normalizeFieldKeyParts(String(fieldKey));
 
-        // 对多子表单（Form.List）场景：
-        // - 确保用于写入的 fieldPathArray 为可落地的“绝对路径”
-        if (fieldKey) {
-          const fieldPath =
-            formItemModel?.fieldPath || formItemModel?.getStepParams?.('fieldSettings', 'init')?.fieldPath;
-          const built = buildAbsoluteFieldPathArray(fieldPath, fieldKey);
-
-          // 主动创建对应的 FormItem fork，并注入 fieldPathArray 供赋值使用
-          if (!model && forkKey) {
-            model = formItemModel.createFork({}, forkKey);
+        // An assignment can create a fork before the grid renders it. Give it the row index without
+        // overriding the form item's dynamic path with a snapshot of the original row.
+        if (formItemModel instanceof FormItemModel) {
+          if (!model.context.fieldIndex?.length) {
+            model.context.defineProperty('fieldIndex', { get: getFieldIndex, cache: false });
           }
-          if (model?.isFork && built) {
-            model?.context?.defineProperty?.('fieldPathArray', { value: built.fieldPathArray });
-          }
+          return model;
         }
 
-        // 适配对一子表单的场景（无行级 fieldKey）
-        if (!model) {
-          model = formItemModel as any;
+        const fieldPath = formItemModel.fieldPath || formItemModel.getStepParams?.('fieldSettings', 'init')?.fieldPath;
+        if (fieldPath) {
+          model.context.defineProperty('fieldPathArray', {
+            get: () => resolveDynamicNamePath(fieldPath, getFieldIndex()),
+            cache: false,
+          });
         }
-
-        return model as any;
+        return model;
       };
 
       for (const it of items) {
