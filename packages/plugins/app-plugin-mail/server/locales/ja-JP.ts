@@ -56,6 +56,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'このメールアカウントを使用するには、再接続してください。',
     syncRunNotFound: 'メールの同期ログが見つかりません。',
+    forwardAttachmentUnavailable:
+      '元の添付ファイルをダウンロードできません。元のメールを確認して再試行してください。',
+    attachmentsTooLarge:
+      '添付ファイルの合計サイズは 25 MB 以下にしてください。',
     messageNotFound: 'メールが見つかりません。',
     authorizationStateRequired: 'メールの認証状態の情報が必要です。',
     settingsChanged:

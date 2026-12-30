@@ -116,6 +116,10 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
         normalizeImageId(uploadedImageContentId(attachment.id)),
       ),
   );
+  const forwarded =
+    composer?.forwardedAttachments?.filter(
+      (attachment) => !attachment.inline,
+    ) ?? [];
   const visibleRetained = retainedAttachments.filter(
     (attachment) => !attachment.inline,
   );
@@ -674,8 +678,17 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         defaultValue: 'Add attachment',
                       })}
                 </Button>
-                {visibleRetained.length > 0 || visibleUploads.length > 0 ? (
+                {forwarded.length > 0 ||
+                visibleRetained.length > 0 ||
+                visibleUploads.length > 0 ? (
                   <ul className='flex min-w-0 flex-wrap gap-2'>
+                    {forwarded.map((attachment) => (
+                      <MailAttachmentItem
+                        key={attachment.id}
+                        fileName={attachment.fileName}
+                        size={attachment.size}
+                      />
+                    ))}
                     {visibleRetained.map((attachment) => (
                       <MailAttachmentItem
                         disabled={sending || uploading}

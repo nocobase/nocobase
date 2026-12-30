@@ -34,6 +34,7 @@ import {
 } from '../realtime.js';
 import {
   mailAccountInactive,
+  MailError,
   mailAccountNotFound,
   mailAttachmentStorageUnavailable,
   mailInvalidArgument,
@@ -262,7 +263,11 @@ export class SendMailOperation {
       const invalid = recipientIssues(input)[0];
       if (invalid) throw mailInvalidArgument(invalid.message, invalid.field);
     } else if (!options.scheduledDelivery)
-      input = await this.snapshotDelivery(context, input);
+      input = await this.snapshotDelivery(
+        context,
+        input,
+        account.provider.type,
+      );
     const providerMessage = await this.prepareProviderMessage(
       context,
       input,
@@ -274,6 +279,7 @@ export class SendMailOperation {
       text: providerMessage.text,
       html: providerMessage.html,
       deliveryContext: {
+        forwardOfProviderMessageId: providerMessage.forwardOfProviderMessageId,
         inReplyTo: providerMessage.inReplyTo,
         references: providerMessage.references,
         providerConversationId: providerMessage.providerConversationId,
@@ -598,6 +604,7 @@ export class SendMailOperation {
   private async snapshotDelivery(
     context: MailOperationContext,
     input: MailComposeInput,
+    providerType: string,
   ): Promise<MailComposeInput> {
     const draft = input.draftMessageId
       ? await this.dependencies.store.getMessage(
@@ -636,6 +643,79 @@ export class SendMailOperation {
       attachmentIds.push(uploadId);
       savedAttachments.push({ ...attachment, outboundAttachmentId: uploadId });
     }
+    const forwardId =
+      input.forwardOfMessageId ?? draft?.draftSource?.forwardOfMessageId;
+    const forwardedAttachments: NormalizedMailAttachment[] = [];
+    if (providerType === 'imap-smtp' && forwardId) {
+      const source = await this.dependencies.store.getMessage(
+        context.actorId,
+        input.accountId,
+        forwardId,
+      );
+      if (!source)
+        throw mailNotFound(
+          'MAIL_RELATED_MESSAGE_NOT_FOUND',
+          'The original message could not be found.',
+          'forwardOfMessageId',
+        );
+      if (
+        source.attachments.length + uniqueStrings(attachmentIds).length >
+        MAX_OUTBOUND_ATTACHMENT_COUNT
+      )
+        throw mailInvalidArgument(
+          `Mail messages must contain at most ${MAX_OUTBOUND_ATTACHMENT_COUNT} attachments.`,
+        );
+      let total = 0;
+      for (const attachment of source.attachments) {
+        const storage = this.dependencies.outboundAttachments;
+        if (!storage) throw mailAttachmentStorageUnavailable();
+        // IMAP BODYSTRUCTURE reports encoded octets. Count decoded bytes before storing.
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        try {
+          const content = await attachmentsService.getAttachment(
+            context,
+            input.accountId,
+            source.id,
+            attachment.id,
+          );
+          for await (const chunk of content.stream) {
+            size += chunk.byteLength;
+            total += chunk.byteLength;
+            if (total > MAX_MESSAGE_BYTES) break;
+            chunks.push(chunk);
+          }
+        } catch {
+          throw mailInvalidArgument(
+            'Could not download an original attachment. Check the original message and try again.',
+            'forwardOfMessageId',
+          );
+        }
+        checkAttachmentSize(total);
+        const { fileName, contentType, inline, contentId } = attachment;
+        const upload = await storage.create(context.actorId, {
+          fileName,
+          contentType,
+          size,
+          stream: new ReadableStream({
+            start(controller) {
+              for (const chunk of chunks) controller.enqueue(chunk);
+              controller.close();
+            },
+          }),
+        });
+        attachmentIds.push(upload.id);
+        forwardedAttachments.push({
+          providerAttachmentId: upload.id,
+          outboundAttachmentId: upload.id,
+          fileName,
+          contentType,
+          size,
+          inline,
+          contentId,
+        });
+      }
+    }
     await this.dependencies.store.extendOutboundAttachments(
       context.actorId,
       uniqueStrings(attachmentIds),
@@ -645,6 +725,7 @@ export class SendMailOperation {
       ...input,
       attachmentIds: uniqueStrings(attachmentIds),
       retainedAttachmentIds: [],
+      forwardedAttachments,
       deliverySnapshot: draft
         ? { ...draft, attachments: savedAttachments }
         : undefined,
@@ -655,6 +736,7 @@ export class SendMailOperation {
     context: MailOperationContext,
     input: MailComposeInput,
     draft?: MailMessage,
+    includeForwarded = true,
   ): Promise<NormalizedMailAttachment[]> {
     const attachments: NormalizedMailAttachment[] = (
       (draft ?? input.deliverySnapshot)?.attachments ?? []
@@ -678,6 +760,13 @@ export class SendMailOperation {
         attachments.some((attachment) => attachment.outboundAttachmentId === id)
       )
         continue;
+      const forwarded = input.forwardedAttachments?.find(
+        (item) => item.outboundAttachmentId === id,
+      );
+      if (forwarded) {
+        if (includeForwarded) attachments.push(forwarded);
+        continue;
+      }
       const metadata = await this.dependencies.store.getOutboundAttachment(
         context.actorId,
         id,
@@ -726,7 +815,12 @@ export class SendMailOperation {
       read: true,
       starred: draft?.starred ?? false,
       draft: true,
-      attachments: await this.draftAttachments(context, input, draft),
+      draftSource:
+        draft?.draftSource ??
+        (input.forwardOfMessageId
+          ? { forwardOfMessageId: input.forwardOfMessageId }
+          : undefined),
+      attachments: await this.draftAttachments(context, input, draft, false),
     };
   }
 
@@ -950,9 +1044,13 @@ export class SendMailOperation {
             input.html,
           ),
           ...(() => {
-            const original = input.deliverySnapshot?.attachments.find(
-              (item) => item.outboundAttachmentId === attachmentId,
-            );
+            const original =
+              input.forwardedAttachments?.find(
+                (item) => item.outboundAttachmentId === attachmentId,
+              ) ??
+              input.deliverySnapshot?.attachments.find(
+                (item) => item.outboundAttachmentId === attachmentId,
+              );
             return original
               ? { contentId: original.contentId, inline: original.inline }
               : {};
@@ -966,12 +1064,7 @@ export class SendMailOperation {
       (total, attachment) => total + attachment.size,
       0,
     );
-    if (attachmentSize > 25 * 1024 * 1024) {
-      throw mailInvalidArgument(
-        'Mail attachments must not exceed 25 MB in total.',
-        'attachmentIds',
-      );
-    }
+    checkAttachmentSize(attachmentSize);
     return {
       to: input.to,
       cc: input.cc ?? [],
@@ -1167,4 +1260,15 @@ async function mapConcurrent<T, R>(
     }),
   );
   return results;
+}
+
+const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
+function checkAttachmentSize(size: number): void {
+  if (size > MAX_MESSAGE_BYTES)
+    throw new MailError({
+      status: 'INVALID_ARGUMENT',
+      reason: 'MAIL_ATTACHMENTS_TOO_LARGE',
+      message: 'Mail attachments must not exceed 25 MB in total.',
+      field: 'attachmentIds',
+    });
 }

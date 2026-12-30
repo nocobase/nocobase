@@ -1985,6 +1985,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   ])('prefills the forwarded message body: %j', async (body) => {
     const message = {
       ...createUnreadMessage('forward-source'),
+      attachments: [
+        {
+          id: 'original',
+          messageId: 'forward-source',
+          providerAttachmentId: 'part',
+          fileName: '交付说明.txt',
+          contentType: 'text/plain',
+          size: 12,
+          inline: false,
+        },
+      ],
       ...body,
       read: true,
     };
@@ -1999,6 +2010,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     const editor = await screen.findByLabelText('Message body');
     expect(editor).toBeEmptyDOMElement();
+    expect(
+      within(screen.getByRole('dialog')).getByText('交付说明.txt'),
+    ).toBeVisible();
     const quote = screen.getByTitle('Forwarded message');
     const quotedDocument = new DOMParser().parseFromString(
       quote.getAttribute('srcdoc') ?? '',

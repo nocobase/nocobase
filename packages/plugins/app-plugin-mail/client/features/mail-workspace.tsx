@@ -731,7 +731,7 @@ export function MailWorkspaceView({
   };
   const editScheduledDraft = (
     message: MailMessage,
-    open: (draft: MailMessage) => void,
+    open: (draft: MailMessage, source?: MailMessage) => void,
   ): void => {
     if (cancellingScheduledRef.current) return;
     cancellingScheduledRef.current = true;
@@ -741,10 +741,17 @@ export function MailWorkspaceView({
         if (!latest?.draft) throw new Error(t('errors.messageNotFound'));
         return cancelScheduledDraft(latest);
       })
-      .then((latest) => {
+      .then(async (latest) => {
         updateVisibleMessage(latest);
-        open(latest);
-      }, requestError)
+        const forwardId = latest.draftSource?.forwardOfMessageId;
+        const source = forwardId
+          ? await mail
+              .getMessage(latest.accountId, forwardId)
+              .catch(requestError)
+          : undefined;
+        open(latest, source || undefined);
+      })
+      .catch(requestError)
       .finally(() => {
         cancellingScheduledRef.current = false;
       });
@@ -1802,6 +1809,7 @@ export function MailWorkspaceView({
                                   relatedMessageId: source.id,
                                   subject: forwardSubject(source.subject),
                                   forwardQuote: createForwardQuote(source),
+                                  forwardedAttachments: source.attachments,
                                   forwardBodyIncluded: true,
                                 },
                                 [],
@@ -1818,7 +1826,8 @@ export function MailWorkspaceView({
                           : undefined,
                         editDraft: selectedMessageCanDraft
                           ? (message) =>
-                              editScheduledDraft(message, (message) =>
+                              editScheduledDraft(message, (message, source) => {
+                                const body = readDraftComposerBody(message);
                                 openComposer(
                                   {
                                     ...EMPTY_COMPOSER,
@@ -1831,13 +1840,22 @@ export function MailWorkspaceView({
                                     cc: formatAddressList(message.cc),
                                     bcc: formatAddressList(message.bcc),
                                     subject: message.subject,
-                                    ...readDraftComposerBody(message),
+                                    ...body,
+                                    forwardedAttachments: source?.attachments,
+                                    forwardQuote:
+                                      source && body.forwardQuote
+                                        ? {
+                                            ...body.forwardQuote,
+                                            id: source.id,
+                                            attachments: source.attachments,
+                                          }
+                                        : body.forwardQuote,
                                     draftConflict: message.draftConflict,
                                   },
                                   message.attachments,
                                   message.accountId,
-                                ),
-                              )
+                                );
+                              })
                           : undefined,
                         toggleRead: (message) =>
                           mutateMessage(setMessageRead(message, !message.read)),

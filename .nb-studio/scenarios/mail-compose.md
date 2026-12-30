@@ -52,6 +52,42 @@ function: Mail drafts and sending
     "title": "A user sends a message whose signature and template contain images",
     "expected": "The test recipient's mail app, such as Gmail on the web, shows the signature and template images in the message body.",
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-files",
+    "title": "A user forwards a message with original and newly added files",
+    "expected": "The recipient can download each file once with its original name and contents, even when names match. Inline images appear in the body.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-draft",
+    "title": "A user reopens a saved forward",
+    "expected": "The composer shows the original file names alongside any files added to the draft.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-scheduled",
+    "title": "A user schedules a forward with attachments",
+    "expected": "The recipient receives the original files with the scheduled message.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-retry",
+    "title": "A user retries a failed forward",
+    "expected": "The recipient receives the original attachments exactly once.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-unavailable",
+    "title": "A user forwards a message whose attachment is unavailable",
+    "expected": "The composer keeps the typed text and explains why the message was not sent.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.forward-size",
+    "title": "A user adds files that put a forward over 25 MB",
+    "expected": "The composer keeps the draft and explains the total attachment size limit without sending the message.",
+    "requires": ["mail"]
   }
 ]
 ```
