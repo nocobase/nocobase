@@ -397,9 +397,14 @@ From least to most, each layer keeping what the plugin's upgrades bring:
      label: 'Query orders', // or () => t('Query orders'), or { key: 'Query orders', ns: 'my-plugin' }, following the language
      summary: (input, output) => `${input.customer} · ${input.period}`,
    });
-   // Beside the composer's attach button, among a message's actions, under a new conversation's empty state.
+   // Beside the composer's attach button, among a message's actions, under a reply once its turn ended, under a new conversation's empty state.
    agents.slots.composerActions.add({ key: 'quote', component: InsertQuote });
    agents.slots.messageActions.add({ key: 'pin', component: PinMessage });
+   agents.slots.messageFooter.add({
+     key: 'order-changes',
+     scope: 'orders',
+     component: OrderChanges,
+   });
    agents.slots.emptyState.add({ key: 'tips', component: OrderTips });
    // A business scope's own empty state, in place of the introduction (also when `hideEmptyIntro` hides it).
    agents.slots.emptyState.add({
