@@ -274,11 +274,6 @@ function: Community approval management
     "key": "approvals.flows-load-failed",
     "title": "An approval manager opens Flows while they cannot be loaded",
     "expected": "The page says the flows could not be loaded and offers Retry, without the guide for the first approval flow or a button to create one. After Retry succeeds the flows appear."
-  },
-  {
-    "key": "approvals.numbering-read-only",
-    "title": "An administrator reads how an approval numbers its documents",
-    "expected": "Basic information shows the version's number format, an example for today, and when the sequence restarts with the time zone of its dates, with nothing to change. A version without a format says documents show their ID."
   }
 ]
 ```

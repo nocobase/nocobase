@@ -277,16 +277,6 @@ function: Approval requests and tasks
     "title": "A participant opens a file attached to a request",
     "expected": "Participants can download files from visible fields, including replaced files in the history. Hidden files appear unavailable, even to copy recipients and past reviewers. A scoped API key needs document view permission to download a file, even when the owner participates.",
     "permission": true
-  },
-  {
-    "key": "approvals.document-number",
-    "title": "An applicant submits requests to an approval that numbers its documents",
-    "expected": "A saved draft shows only its ID. The first submission takes the approval's next number, which the lists, the request's header, details and print, its title and its notifications show. Two people submitting at once get different numbers, and another approval counts on its own. A request that is returned and resubmitted, or rejected, keeps its number, and no later request gets it."
-  },
-  {
-    "key": "approvals.document-number-search",
-    "title": "A person finds a numbered request",
-    "expected": "The number, or part of it in any case, and the original ID, with or without #, both find the request in the Approval center and in approval administration. Requests submitted before the approval had a number format still show and are found by their ID."
   }
 ]
 ```
