@@ -37,6 +37,11 @@ export const wasInterrupted = ({
 }): boolean =>
   result === 'failed' && (writtenCount(counts) > 0 || counts.errors === 0);
 
+/** Whether a sync went through without writing anything, because every item had an error. */
+export const wroteNothing = (
+  run: Parameters<typeof wasInterrupted>[0],
+): boolean => run.result === 'failed' && !wasInterrupted(run);
+
 /** Notes with a text for each value of a parameter. */
 const VARIANTS: Readonly<Record<string, string>> = {
   LINKED_AUTO: 'by',

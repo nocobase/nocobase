@@ -20,8 +20,8 @@ import { ResultBadge } from '../runs/badges.js';
 import { DepartmentItems } from '../runs/department-items.js';
 import { PartialRead } from '../runs/partial-read.js';
 import { RunItems } from '../runs/run-items.js';
-import { useRunText, wasInterrupted } from '../runs/run-text.js';
-import { RecordOutcome } from './index.js';
+import { useRunText, wasInterrupted, wroteNothing } from '../runs/run-text.js';
+import { RecordOutcome, RecordSource } from './index.js';
 
 const DRAWER = 'sm:max-w-3xl';
 
@@ -96,6 +96,12 @@ function Details({
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
+  const api = useUserSyncApi();
+  // Only the list of sources tells which ones were deleted.
+  const sources = useLoad(() => api.runSources(), 'runSources');
+  const sourceDeleted =
+    sources.data?.find(({ sourceId }) => sourceId === run.sourceId)?.deleted ??
+    false;
   const read = [
     ...(run.usersRead === null
       ? []
@@ -122,13 +128,20 @@ function Details({
           <AlertTitle>{t('records.incomplete')}</AlertTitle>
           <AlertDescription>{t('records.incompleteHint')}</AlertDescription>
         </Alert>
+      ) : wroteNothing(run) ? (
+        <Alert variant='destructive'>
+          <CircleAlertIcon />
+          <AlertTitle>{t('records.nothingWritten')}</AlertTitle>
+        </Alert>
       ) : null}
       <PartialRead run={run} />
       <dl className='grid gap-4 text-sm sm:grid-cols-2'>
         <Field label={t('records.columns.outcome')} wide>
           <RecordOutcome run={{ result, counts: run.counts }} />
         </Field>
-        <Field label={t('records.columns.source')}>{run.sourceName}</Field>
+        <Field label={t('records.columns.source')}>
+          <RecordSource run={{ sourceName: run.sourceName, sourceDeleted }} />
+        </Field>
         <Field label={t('records.columns.actor')}>{run.actorName}</Field>
         <Field label={t('record.finished')}>
           {run.finishedAt ? text.dateTime(run.finishedAt) : '—'}

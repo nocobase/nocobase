@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/runs.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { useRunText, writtenCount } from '../runs/run-text.js';
+import type { ItemsLoaded } from './use-items.js';
 import type { SyncProcess } from './use-sync.js';
 
 /** How many there are, and what choosing in bulk does. */
@@ -94,18 +95,27 @@ export function usePreviewText({
   return { title: t('step.preview'), description: parts.join(' ') };
 }
 
-/** What the sync came to, in one line. */
-export function useDoneText({ run, savedAlways }: SyncProcess): {
-  readonly title: string;
-  readonly description: string;
-} {
+/** What the sync came to, in one line, or nothing until that is known. */
+export function useDoneText(
+  { run, savedAlways }: SyncProcess,
+  ignoredOnce: ItemsLoaded,
+):
+  | {
+      readonly title: string;
+      readonly description: string;
+    }
+  | undefined {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
-  if (!run) return { title: '', description: '' };
+  if (!run) return undefined;
   const { counts, sourceName: name } = run;
   const values = (count: number) => ({ count, value: text.number(count) });
   const written = writtenCount(counts) > 0;
-  const idle = !written && !counts.errors && !counts.ignored;
+  const maybeIdle = !written && !counts.errors && !savedAlways;
+  if (maybeIdle && counts.ignored && !ignoredOnce.data && !ignoredOnce.error)
+    return undefined;
+  // What is always ignored needs no attention, so only what was ignored this time counts.
+  const idle = maybeIdle && (!counts.ignored || ignoredOnce.data?.total === 0);
   return {
     title: counts.errors
       ? t('done.withErrors', values(counts.errors))

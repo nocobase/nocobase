@@ -45,6 +45,7 @@ import {
   usePreviewText,
   useReviewText,
 } from './step-text.js';
+import { useIgnoredOnce } from './use-items.js';
 import {
   recordPath,
   recordsPath,
@@ -188,7 +189,8 @@ function useStep(sync: SyncProcess): StepContent {
   const { pathname } = useLocation();
   const reviewText = useReviewText(sync.users);
   const previewText = usePreviewText(sync);
-  const doneText = useDoneText(sync);
+  const ignoredOnce = useIgnoredOnce(sync.run);
+  const doneText = useDoneText(sync, ignoredOnce);
   const departmentText = useDepartmentText(sync.departments.departments);
   const { run, startFailure, invalid, preview, stage, pending } = sync;
 
@@ -284,10 +286,16 @@ function useStep(sync: SyncProcess): StepContent {
         ),
         footer: <Back />,
       };
+    if (!doneText)
+      return {
+        step: 'done',
+        title: t('step.done'),
+        content: <Loading className='min-h-60' />,
+      };
     return {
       step: 'done',
       ...doneText,
-      content: <DoneContent run={run} />,
+      content: <DoneContent run={run} ignoredOnce={ignoredOnce} />,
       footer: (
         <span className='ms-auto flex flex-wrap justify-end gap-2'>
           <Button
