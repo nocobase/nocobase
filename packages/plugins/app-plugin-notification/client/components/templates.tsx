@@ -1207,7 +1207,7 @@ function KindDetail({
                 </div>
               </div>
               {usesChannelOverrides ? (
-                <div className='flex flex-wrap items-center gap-3 border-b pb-1'>
+                <div className='flex items-center gap-3'>
                   <Tabs
                     value={channelType ?? SHARED_TAB}
                     onValueChange={(value) =>
@@ -1216,18 +1216,18 @@ function KindDetail({
                           value === SHARED_TAB ? undefined : String(value),
                       })
                     }
+                    className='-mx-1 min-w-0 flex-1 overflow-x-auto px-1'
                   >
                     <TabsList
                       variant='line'
                       aria-label={t('templates.channel')}
-                      className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
                     >
                       {[SHARED_TAB, ...activeOverrideTabs].map((type) => (
                         <TabsTrigger
                           key={type}
                           value={type}
                           disabled={saving}
-                          className='h-7 flex-none'
+                          className='flex-none'
                         >
                           {type === SHARED_TAB
                             ? t('templates.sharedDefaultTab')

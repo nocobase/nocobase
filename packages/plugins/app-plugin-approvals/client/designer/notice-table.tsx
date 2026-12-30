@@ -2773,30 +2773,31 @@ function NoticeTableView({
                                 className='gap-3'
                               >
                                 {/* Dynamic Channel Tabs */}
-                                <div className='flex flex-wrap items-center gap-3 border-b pb-1'>
-                                  <TabsList
-                                    variant='line'
-                                    aria-label={t('admin.notice.copyColumn')}
-                                    className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
-                                  >
-                                    {[
-                                      DEFAULT_TEMPLATE_CHANNEL,
-                                      ...channelTabs,
-                                    ].map((ch) => (
-                                      <TabsTrigger
-                                        key={ch}
-                                        value={ch}
-                                        className='h-7 flex-none'
-                                      >
-                                        {ch === DEFAULT_TEMPLATE_CHANNEL
-                                          ? t('admin.notice.sharedCopyTab')
-                                          : channelLabel(ch)}
-                                      </TabsTrigger>
-                                    ))}
-                                  </TabsList>
+                                <div className='flex items-center gap-3'>
+                                  <div className='-mx-1 min-w-0 flex-1 overflow-x-auto px-1'>
+                                    <TabsList
+                                      variant='line'
+                                      aria-label={t('admin.notice.copyColumn')}
+                                    >
+                                      {[
+                                        DEFAULT_TEMPLATE_CHANNEL,
+                                        ...channelTabs,
+                                      ].map((ch) => (
+                                        <TabsTrigger
+                                          key={ch}
+                                          value={ch}
+                                          className='flex-none'
+                                        >
+                                          {ch === DEFAULT_TEMPLATE_CHANNEL
+                                            ? t('admin.notice.sharedCopyTab')
+                                            : channelLabel(ch)}
+                                        </TabsTrigger>
+                                      ))}
+                                    </TabsList>
+                                  </div>
                                   {canDesign &&
                                   remainingCopyChannels.length > 0 ? (
-                                    <div className='ml-auto'>
+                                    <div className='shrink-0'>
                                       <DropdownMenu>
                                         <DropdownMenuTrigger
                                           render={
