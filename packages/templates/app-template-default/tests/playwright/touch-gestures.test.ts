@@ -223,7 +223,8 @@ const messages = Array.from({ length: 25 }, (_, index) => ({
   kind: null,
   category: null,
   readAt: null as string | null,
-  createdAt: '2026-10-01T08:00:00.000Z',
+  // Newest first, as the server lists them.
+  createdAt: new Date(Date.UTC(2026, 9, 1, 8, -index)).toISOString(),
   updatedAt: '2026-10-01T08:00:00.000Z',
 }));
 
