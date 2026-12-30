@@ -10,7 +10,7 @@ metadata:
 
 **Designer conversation (Pro)** — Start with `/skills/nocobase-app-plugin-approvals-pro/references/quick.md` for ordinary approvals. For events, subflows or custom pages, follow the Pro entry instead. Use the session CLI and stop at a verified candidate. Skip local setup, repository commands and delivery scripts.
 
-**Repository work** — This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions env set`).
+**Repository work** — This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions copy`, `versions env set`).
 
 ## Package layout
 
@@ -20,7 +20,7 @@ Each approval lives in `approvals/<key>/`:
 - `flow.json`: start settings, nodes (`approve`, `handle`, `branch`, `cc`), parallel or sequential review, assignees (`env`, `users`, `role`, `applicant`), and actions (`approve`, `reject`, `complete`, `return`, `withdraw`, `cancel`, `comment`).
 - `model.json`: form field model (including `relation` references).
 - `permissions.json`: per-node field permission matrix.
-- `env.json`: environment-specific user bindings (`start.users`, `nodes.<key>.users`).
+- `env.json`: the people of one environment. `start.users` and `nodes.<key>.users` fill `{"type":"env"}`; `start.initiators`, `nodes.<key>.assignee` and `nodes.<key>.to` replace the defaults of `flow.json`.
 - `locales/*.json`: localized names and labels.
 - `hooks/*.ts`: code that runs at a moment of the flow, on the main database; see [hooks](references/hooks.md).
 - `tests/**/*.test.json`: offline package tests executed via `nocobase approvals test`.
@@ -35,7 +35,7 @@ When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Poin
 
 - Community supports sequential review (`mode: "all"` with `sequential: true`, or legacy `mode: "seq"`), all return targets (`applicant`, `previous`, `visited`), and `onEmpty: "fail"`.
 - Community supports hooks on the main database (`ctx.db.repository`) and synchronous functions (`ctx.fn`), written in the package. Approvals Pro adds other databases, `HookOutbox`, `ctx.enqueue`, and adding or changing events online or with the online Agent.
-- Approvals Pro provides voting thresholds, deduplication, `onEmpty` values `admin` and `autoApprove`, environment scope selection, task transfers, delegation, added signers and notification overrides. It also handles custom step pages, external connections and named environment files. See [file formats](references/files.md) for the exact keys.
+- Approvals Pro provides voting thresholds, deduplication, `onEmpty` values `admin` and `autoApprove`, task transfers, delegation, added signers and notification overrides. It also handles custom step pages, external connections and named environment files. See [file formats](references/files.md) for the exact keys.
 - Use installed selection types. Locally run `approvals check`. Online inspect the saved `result.data.problems`. Resolve any unsupported type at the reported path.
 - Pro-only config keys: `approvals.agentMaxSteps`, `approvals.ui.packages`, `approvals.env.file`.
 
@@ -49,7 +49,7 @@ People start and handle approvals at `/approvals`, which shows a list beside the
 
 Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
 
-In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
+In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people. To change the people of a version that has submissions, run `approvals versions copy <key> <no>` first and edit the copy.
 
 Leave a verified candidate for a human with view and publish access to review assignments, choose **Use this version** and enable submissions in the designer. Online agents cannot confirm publication. Versions used for submissions stay frozen.
 
