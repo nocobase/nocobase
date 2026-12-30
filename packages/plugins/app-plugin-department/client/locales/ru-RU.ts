@@ -64,7 +64,6 @@ const ruRU: DepartmentClientResource = {
   },
   routeOverlay: { close: 'Закрыть' },
   common: {
-    refresh: 'Обновить',
     save: 'Сохранить',
     cancel: 'Отмена',
     confirm: 'Подтвердить',
