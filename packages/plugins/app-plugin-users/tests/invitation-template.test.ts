@@ -142,9 +142,6 @@ it.each([
   async ({ invitations, selected, enabled, direct, explicit }) => {
     const container = new ServiceContainer();
     const registry = new NotificationTemplateRegistry();
-    container.instance(notificationServiceToken, {
-      templates: registry,
-    } as never);
     const mailers = {
       default: 'main',
       main: { provider: 'smtp' as const, host: 'localhost', port: 25 },

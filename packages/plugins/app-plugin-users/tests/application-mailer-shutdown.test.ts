@@ -245,7 +245,7 @@ it('drains real Auth, invitation bookkeeping and Notification Jobs, each closing
   }
 });
 
-it.each(['direct', 'independent', 'inline'])(
+it.each(['direct', 'explicit', 'independent', 'inline'])(
   'applies edited account and invitation templates on the next %s emails without delivery records',
   async (mode) => {
     const messages: {
@@ -263,6 +263,8 @@ it.each(['direct', 'independent', 'inline'])(
       apiKey: 'synthetic-key',
       from: 'sender@example.test',
     };
+    const explicit =
+      mode === 'explicit' || mode === 'independent' ? { mailer: 'main' } : {};
     const app = await createTestApp({
       createServer: createNotificationServer,
       config: {
@@ -276,21 +278,25 @@ it.each(['direct', 'independent', 'inline'])(
           emailAndPassword: { enabled: true, requireEmailVerification: true },
           passwordReset: {
             enabled: true,
-            ...(mode === 'independent' ? { mailer: 'main' } : {}),
+            ...explicit,
           },
           ...(mode === 'inline'
             ? { email: { ...mailer, from: 'inline@example.test' } }
             : {}),
         },
         users: {
-          invitations: mode === 'independent' ? { mailer: 'main' } : {},
+          invitations: explicit,
         },
         notification: {
           channels: {
             disabled: { type: 'email', enabled: false },
             'system-email': {
               type: 'email',
-              ...(mode === 'independent' ? { mailer: 'other' } : {}),
+              ...(mode === 'explicit'
+                ? { mailer: 'main' }
+                : mode === 'independent'
+                  ? { mailer: 'other' }
+                  : {}),
             },
           },
         },
@@ -388,7 +394,11 @@ it.each(['direct', 'independent', 'inline'])(
           mailer.from,
         ]);
       const expected =
-        mode === 'direct' ? ids : mode === 'inline' ? ids.slice(2) : [];
+        mode === 'direct' || mode === 'explicit'
+          ? ids
+          : mode === 'inline'
+            ? ids.slice(2)
+            : [];
       await vi.waitFor(() =>
         expect(events.map((event) => event.template)).toEqual(expected),
       );
@@ -421,6 +431,11 @@ it.each(['direct', 'independent', 'inline'])(
         );
         await invite('third@example.test');
         expect(messages[4].from).toBe('new@example.test');
+        await app.request('/auth/request-password-reset', json({ email }));
+        await vi.waitFor(() =>
+          expect(messages[5]?.from).toBe('new@example.test'),
+        );
+        expect(messages[5].subject).toBe('Edited auth.password-reset');
       }
       const db = container.resolve(databaseManagerToken).connection();
       for (const table of [

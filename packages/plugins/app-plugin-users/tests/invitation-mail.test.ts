@@ -179,6 +179,14 @@ it('preserves explicit invitation channel selection ahead of a new default and r
       },
     } as never);
   try {
+    const custom = vi.fn(async () => {});
+    await adapter({ send: custom, mailer: 'other' }).send(
+      await buildInvitationEmail(input),
+    );
+    expect(custom).toHaveBeenCalledWith(
+      expect.objectContaining({ to: input.to }),
+    );
+    expect(legacy).not.toHaveBeenCalled();
     await adapter({ emailChannel: 'legacy' }).send(email);
     expect(legacy).toHaveBeenCalledOnce();
     expect(create).not.toHaveBeenCalled();

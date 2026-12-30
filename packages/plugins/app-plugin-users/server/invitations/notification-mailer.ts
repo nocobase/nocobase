@@ -38,6 +38,7 @@ function asError(value: unknown): Error {
 /** The invitation sender as one selection made: its key, and the sender or legacy channel it chose, if any. */
 interface InvitationSelection {
   readonly key: string;
+  readonly custom?: NonNullable<UsersConfig['invitations']>['send'];
   readonly sender?: MailSender;
   readonly channel?: string;
 }
@@ -84,6 +85,7 @@ export function createNotificationMailer(
       throw new Error(
         'users.invitations.mailer and emailChannel are mutually exclusive.',
       );
+    if (config?.send) return { key: 'custom', custom: config.send };
     const selected = selectInvitationEmailChannel(
       config,
       factory.defaultMailer,
@@ -144,10 +146,18 @@ export function createNotificationMailer(
   return {
     async send(email) {
       if (isPlaceholderEmail(email.to)) return;
-      const { sender, channel: name } = select(false);
-      if (!sender && !name) return unconfiguredMailer.send(email);
+      const { sender, channel: name, custom } = select(false);
+      if (!custom && !sender && !name) return unconfiguredMailer.send(email);
       const execution = executions.submit(async (signal) => {
         const { templateData, ...message } = email;
+        if (custom) {
+          try {
+            await custom(message);
+            return;
+          } catch {
+            throw new Error('The invitation email could not be submitted.');
+          }
+        }
         const notifications = app.container.has(notificationServiceToken)
           ? app.container.resolve(notificationServiceToken)
           : undefined;

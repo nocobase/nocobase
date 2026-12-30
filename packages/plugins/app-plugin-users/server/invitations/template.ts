@@ -36,7 +36,7 @@ export async function registerInvitationTemplate(
             title: subject,
             body: [intro, '{{items}}', validity, '{{url}}'].join('\n'),
           },
-        ];
+        ] as const;
       }),
     ),
   );

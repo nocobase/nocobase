@@ -143,10 +143,15 @@ export async function renderInvitationEmail(input: {
       items: input.summary.join(texts.separator),
       date: input.expiresAt(locale),
     };
+    const summary = input.summary.length ? fill(texts.summary, values) : '';
     return {
+      templateData: {
+        locale,
+        data: { ...values, items: summary, url: input.url },
+      },
       lines: [
         fill(texts.intro, values),
-        ...(input.summary.length ? [fill(texts.summary, values)] : []),
+        ...(summary ? [summary] : []),
         fill(texts.validity, values),
       ],
       action: texts.action,
@@ -156,20 +161,7 @@ export async function renderInvitationEmail(input: {
   const url = escapeHtml(input.url);
   return {
     to: input.to,
-    templateData: {
-      locale: languages[0].locale,
-      data: {
-        app: input.appTitle,
-        inviter: input.inviterName,
-        items: input.summary.length
-          ? fill(languages[0].texts.summary, {
-              items: input.summary.join(languages[0].texts.separator),
-            })
-          : '',
-        date: input.expiresAt(languages[0].locale),
-        url: input.url,
-      },
-    },
+    templateData: blocks[0].templateData,
     subject: fill(languages[0].texts.subject, {
       inviter: input.inviterName,
       app: input.appTitle,

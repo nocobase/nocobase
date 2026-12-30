@@ -184,10 +184,49 @@ describe('user preferences', () => {
     await expect(
       registerNotificationUserLocales({ container } as never, () => service),
     ).resolves.toBe(true);
-    const found = await container
-      .resolve(notificationLocaleResolverToken)
-      .resolve(['ann', 'bob', 'cid']);
-    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US' });
+    const resolver = container.resolve(notificationLocaleResolverToken);
+    expect(
+      Object.fromEntries(await resolver.resolve(['ann', 'bob', 'cid'])),
+    ).toEqual({ ann: 'en-US' });
+    await service.set('bob', 'i18n.locale', 'zh-CN');
+    const found = await resolver.resolve(['ann', 'bob']);
+    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US', bob: 'zh-CN' });
+    const { createTestNotificationRuntime } =
+      await import('@nocobase/notification/testing');
+    const runtime = createTestNotificationRuntime({
+      preset: 'default',
+      users: { ann: {}, bob: {} },
+      userLocales: Object.fromEntries(found),
+    });
+    try {
+      runtime.templates.register({
+        id: 'users.example',
+        contributor: 'users',
+        category: 'Accounts',
+        name: 'Example',
+        trigger: 'Test',
+        recipients: 'Members',
+        businessRule: 'Once',
+        languagePolicy: 'User',
+        variables: [],
+        channels: { 'in-app': 'on' },
+        defaults: {
+          'en-US': { title: 'Hello', body: 'Example' },
+          'zh-CN': { title: '你好', body: '示例' },
+        },
+        sample: {},
+      });
+      await runtime.send({
+        template: 'users.example',
+        to: { users: ['ann', 'bob'] },
+      });
+      expect(runtime.sent.map(({ title }) => title).sort()).toEqual([
+        'Hello',
+        '你好',
+      ]);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('resolves durable recipient languages through a fresh service, validating types and supported tags', async () => {
