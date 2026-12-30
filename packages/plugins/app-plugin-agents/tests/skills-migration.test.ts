@@ -39,6 +39,7 @@ describe('the skills migration', () => {
         'text',
         'createdAt',
         'lastUsedAt',
+        'disk',
       ]),
     );
 

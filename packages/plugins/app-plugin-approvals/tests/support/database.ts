@@ -38,6 +38,7 @@ export async function createDatabaseHarness(
     readonly hooks?: () => ApprovalLifecycleHooks;
     readonly testDatabase?: TestDatabase;
     readonly migrations?: typeof migrationSources;
+    readonly clock?: (() => Date) | undefined;
   } = {},
 ): Promise<DatabaseHarness> {
   const testDatabase = options.testDatabase ?? (await createTestDatabase());
@@ -46,6 +47,7 @@ export async function createDatabaseHarness(
     ...(options.migrations ?? []),
   ]);
   const runtime = new LifecycleRuntime({
+    ...(options.clock ? { clock: options.clock } : {}),
     store: createRepositoryLifecycleStore(testDatabase.database, {
       collections: {
         transitions: COLLECTIONS.transitions,

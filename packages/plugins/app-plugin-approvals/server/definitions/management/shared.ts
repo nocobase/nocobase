@@ -1,5 +1,5 @@
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization';
-import { type UsesScope } from '../../../shared/user-scope.js';
+import { type EnvLists } from '../../../shared/user-scope.js';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LockRunner } from '../../lock.js';
 import { type ApprovalEngine } from '../../engine/engine.js';
@@ -91,6 +91,7 @@ export interface ManagementOptions extends Pick<
   readonly config: ApprovalEnvironment & {
     readonly connections?: readonly string[];
     readonly defaultLocale?: string;
+    readonly timeZone?: string;
   };
   /** The roles (permission sets) a flow may name; none when the application has no authorization. */
   readonly roleMembers?: () => Promise<ReadonlyMap<string, readonly string[]>>;
@@ -183,7 +184,7 @@ export function assertVersionPath(path: string): void {
 
 export interface ManagementContext {
   readonly options: ManagementOptions;
-  readonly usesScope: UsesScope;
+  readonly envLists: EnvLists;
   readonly clock: () => Date;
   readonly db: () => DatabaseConnection;
   readonly selectedVersion: ApprovalManagement['selectedVersion'];

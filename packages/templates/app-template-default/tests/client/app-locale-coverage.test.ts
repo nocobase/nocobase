@@ -38,7 +38,8 @@ function sourceFiles(directory: string): string[] {
 const english = new Set(translationKeys(enUS as Record<string, unknown>));
 const chinese = new Set(translationKeys(zhCN as Record<string, unknown>));
 /** The literal first argument of `t()`: `t('projects.title')`, but not the prefix of `t('appearance.' + mode)`. */
-const calledKey = /\bt\(\s*'([^'$]+)'(?!\s*\+)/gu;
+const calledKey =
+  /\bt\(\s*'([^'$]+)'(?!\s*\+)(?:\s*,\s*\{\s*ns:\s*'([^']+)')?/gu;
 /** A key completed by concatenation, `t('appearance.' + mode)`: only its prefix is static. */
 const concatenatedKey = /\bt\(\s*'([^']+)'\s*\+/gu;
 /** A key a route or registry names for later translation: `navigation: { title: 'navigation.projects' }`. */
@@ -56,12 +57,13 @@ const applicationKey =
   /\bt\(\s*'([^'$]+)'\s*,\s*\{[^}]*\bns:\s*APP_NS\b[^}]*\}/gu;
 
 /**
- * The English keys of a plugin this application registers, or `undefined` for a namespace it does not register. A key
+ * The keys of a plugin this application registers, or `undefined` for a namespace it does not register. A key
  * the plugin has is translated by the plugin; any other key in a file translating in its namespace is the
  * application's, added to a copy of one of its pages.
  */
 async function pluginKeys(
   namespace: string,
+  locale = 'en-US',
 ): Promise<ReadonlySet<string> | undefined> {
   const plugin = clientPlugins.plugins.find(
     (candidate) => candidate.packageName === namespace,
@@ -72,7 +74,7 @@ async function pluginKeys(
     string,
     () => Promise<Record<string, unknown>>
   >;
-  const loaded = await loaders['en-US']?.();
+  const loaded = await loaders[locale]?.();
   if (!loaded) return undefined;
   const resource = (loaded.default ?? loaded) as Record<string, unknown>;
   return new Set(translationKeys(resource));
@@ -99,7 +101,8 @@ function scan(source: string): {
     .join('\n');
   const keys = new Set<string>();
   const prefixes = new Set<string>();
-  for (const match of code.matchAll(calledKey)) keys.add(match[1]);
+  for (const [, key, namespace] of code.matchAll(calledKey))
+    keys.add(namespace ? namespace + ':' + key : key);
   for (const match of code.matchAll(namedKey)) keys.add(match[1]);
   for (const match of code.matchAll(interpolatedKey)) prefixes.add(match[1]);
   for (const match of code.matchAll(concatenatedKey)) prefixes.add(match[1]);
@@ -151,6 +154,22 @@ async function referencedKeys(): Promise<References[]> {
 
 const references = await referencedKeys();
 
+// A literal namespace on a call selects that plugin's catalog, even outside React.
+const namespaces = new Set(
+  references.flatMap(({ keys }) =>
+    keys.filter((key) => key.includes(':')).map((key) => key.split(':')[0]),
+  ),
+);
+for (const namespace of namespaces) {
+  for (const [locale, written] of [
+    ['en-US', english],
+    ['zh-CN', chinese],
+  ] as const) {
+    for (const key of (await pluginKeys(namespace, locale)) ?? [])
+      written.add(namespace + ':' + key);
+  }
+}
+
 describe('application translations', () => {
   const missing = (written: ReadonlySet<string>): string[] =>
     references.flatMap(({ file, keys }) =>
@@ -176,6 +195,12 @@ describe('application translations', () => {
     expect([
       ...scan("t(\n  'projects.delete.title',\n  { name },\n)").keys,
     ]).toEqual(['projects.delete.title']);
+  });
+
+  it('checks a literal plugin namespace separately from an application key with the same name', () => {
+    expect([
+      ...scan("t('title'); runtime.t('title', { ns: 'orders' });").keys,
+    ]).toEqual(['title', 'orders:title']);
   });
 
   it("reads only the application's own keys in a page translating in a plugin's namespace", async () => {

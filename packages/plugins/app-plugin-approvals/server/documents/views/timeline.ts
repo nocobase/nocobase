@@ -348,6 +348,7 @@ async function referencedDocuments(
         s.fields(
           'id',
           'refKey',
+          'documentNo',
           'versionId',
           'data',
           'approvalKey',

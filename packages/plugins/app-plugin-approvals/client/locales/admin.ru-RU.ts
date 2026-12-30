@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ru-RU.js';
+import environmentPeople from './environment-people.ru-RU.js';
 import flowView from './flow-view.ru-RU.js';
 import hookEvents from './hook-events.ru-RU.js';
 import versionPage from './version-page.ru-RU.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.ru-RU.js';
 const adminRuRU: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {
@@ -339,6 +341,20 @@ const adminRuRU: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Полей для сводки пока нет',
     notifyTitle: 'Новая заявка: {{name}}',
+    numbering: {
+      title: 'Номер заявки',
+      hint: 'Каждое согласование нумерует свои заявки при первой отправке. Если формат не задан, отображается ID заявки.',
+      off: 'Не задано. Для заявок отображается ID.',
+      sequence: 'Порядковый номер',
+      date: { YYYY: 'Год', YYYYMM: 'Год и месяц', YYYYMMDD: 'Дата' },
+      reset: {
+        year: 'Порядковый номер каждый год снова начинается с 1.',
+        month: 'Порядковый номер каждый месяц снова начинается с 1.',
+        day: 'Порядковый номер каждый день снова начинается с 1.',
+        never: 'Порядковый номер не сбрасывается.',
+      },
+      timeZone: 'Для дат используется часовой пояс {{timeZone}}.',
+    },
     originalTitle: 'Исходный заголовок',
     pending: 'Ожидает действий',
     preview: 'Предпросмотр списка задач',
@@ -488,6 +504,16 @@ const adminRuRU: LocaleResource<typeof admin> = {
     switch: 'Сменить версию',
     conflictBadge: 'Проверить конфликты переноса',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Добавьте порядковый номер, например {{sequence}}.',
+        sequenceMultiple:
+          'Символ {{position}}: «{{token}}» — второй порядковый номер. Оставьте только один.',
+        dateMultiple:
+          'Символ {{position}}: «{{token}}» — вторая дата. Допускается не более одной.',
+        placeholder:
+          'Символ {{position}}: «{{token}}» не поддерживается. Используйте порядковый номер, например {{sequence}}, или один из вариантов {{dates}}.',
+        tooLong: 'Максимальная длина формата: {{max}} симв.',
+      },
       summaryTooMany:
         'Полей в сводке: {{count}}. В карточке заявки видны только первые {{max}}.',
     },
@@ -594,6 +620,7 @@ const adminRuRU: LocaleResource<typeof admin> = {
       document: {
         url: 'Ссылка на заявку',
         id: 'ID заявки',
+        documentNo: 'Номер заявки',
         title: 'Заголовок заявки',
         refKey: 'Номер документа',
         status: 'Статус заявки',

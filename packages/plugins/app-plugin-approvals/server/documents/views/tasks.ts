@@ -131,8 +131,8 @@ const RESULT_STATUSES: Readonly<Record<TaskResult, readonly string[]>> = {
 };
 
 /**
- * The tasks whose document has `q` in its title or as its number. A title some readers may not see is not searched;
- * the number of such a document still finds it.
+ * The tasks whose document has `q` in its title or number, or as its id. A title some readers may not see is not searched;
+ * the number or id of such a document still finds it.
  */
 async function searchTasks(
   ctx: ViewContext,
@@ -153,9 +153,17 @@ async function searchTasks(
           eb('r.versionId', 'not in', ids.map(bigIntParam)),
         ),
       ]);
-      return documentId === undefined
-        ? title
-        : eb.or([title, eb('r.documentId', '=', bigIntParam(documentId))]);
+      const documentNo = eb.fn.escapedLike(
+        eb.fn.lower('r.documentNo'),
+        eb.fn.lower(eb.val(pattern)),
+      );
+      return eb.or([
+        title,
+        documentNo,
+        ...(documentId === undefined
+          ? []
+          : [eb('r.documentId', '=', bigIntParam(documentId))]),
+      ]);
     });
 }
 

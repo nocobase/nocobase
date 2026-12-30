@@ -647,6 +647,7 @@ describe('install script, the CLI alone', () => {
       'http://acme.example.com/app/api/agents/dist/installScript',
       { headers: { 'x-forwarded-proto': 'https' } },
     );
+    expect(response.headers.get('cache-control')).toContain('no-store');
     expect(await response.text()).toContain(
       'server="https://acme.example.com/app"',
     );

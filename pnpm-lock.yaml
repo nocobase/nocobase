@@ -4200,6 +4200,9 @@ importers:
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.2.18)(date-fns@4.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@nocobase/app-cli-client':
+        specifier: workspace:*
+        version: link:../../app/app-cli-client
       '@nocobase/app-plugin-authentication':
         specifier: workspace:*
         version: link:../app-plugin-authentication
@@ -4239,6 +4242,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.4(@testing-library/dom@10.4.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -5085,6 +5091,9 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:*
         version: link:../app-plugin-authorization
+      '@nocobase/app-plugin-file':
+        specifier: workspace:*
+        version: link:../app-plugin-file
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
@@ -5094,6 +5103,9 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
+      '@nocobase/drive':
+        specifier: workspace:*
+        version: link:../../libs/drive
       '@nocobase/i18n':
         specifier: workspace:*
         version: link:../../libs/i18n
@@ -5515,6 +5527,9 @@ importers:
       '@nocobase/app-client':
         specifier: workspace:*
         version: link:../../app/app-client
+      '@nocobase/app-plugin-concurrency':
+        specifier: workspace:*
+        version: link:../app-plugin-concurrency
       '@nocobase/app-server':
         specifier: workspace:*
         version: link:../../app/app-server
@@ -5524,6 +5539,9 @@ importers:
       '@nocobase/audit':
         specifier: workspace:*
         version: link:../../libs/audit
+      '@nocobase/config':
+        specifier: workspace:*
+        version: link:../../libs/config
       '@nocobase/db':
         specifier: workspace:*
         version: link:../../libs/db
@@ -5917,6 +5935,9 @@ importers:
       '@nocobase/app-plugin-concurrency':
         specifier: workspace:^
         version: link:../app-plugin-concurrency
+      '@nocobase/app-plugin-file':
+        specifier: workspace:^
+        version: link:../app-plugin-file
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server

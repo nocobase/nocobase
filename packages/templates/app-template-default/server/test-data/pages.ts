@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { dates, type Fixtures } from '../fixtures.js';
+import { dates, type Fixtures } from './fixtures.js';
 
-function keys(data: Fixtures, n: number) {
-  const identityId = 'perf-service-' + n;
-  const keyId = 'perf-personal-' + n;
-  const systemId = 'perf-system-' + n;
+function keys(data: Fixtures, n: number, mode: string) {
+  const identityId = mode + '-service-' + n;
+  const keyId = mode + '-personal-' + n;
+  const systemId = mode + '-system-' + n;
   const name = 'Fixture service ' + n;
   data.add(
     'user',
@@ -54,6 +54,8 @@ function keys(data: Fixtures, n: number) {
         name: id,
         key: 'invalid:' + id,
         enabled: 0,
+        permissions:
+          id === systemId ? JSON.stringify({ $v: '2', grants: [] }) : null,
         reference_id: referenceId,
         ...dates,
       },
@@ -73,8 +75,8 @@ function keys(data: Fixtures, n: number) {
   if (n === 1) Object.assign(data.values, { keyId, identityId });
 }
 
-function skill(data: Fixtures, n: number) {
-  const id = 'perf-skill-' + n;
+function skill(data: Fixtures, n: number, mode: string) {
+  const id = mode + '-skill-' + n;
   const description = 'Local example ' + n;
   const content =
     '---\nname: ' +
@@ -82,6 +84,7 @@ function skill(data: Fixtures, n: number) {
     '\ndescription: ' +
     description +
     '\n---\nSummarize the current page.\n';
+  const manifest = mode === 'quality' ? [data.skillFile()] : [];
   data.add(
     'ag_skills',
     {
@@ -103,9 +106,14 @@ function skill(data: Fixtures, n: number) {
       name: id,
       description,
       content,
-      manifest: '[]',
+      manifest: JSON.stringify(manifest),
       content_hash: createHash('sha256')
-        .update(JSON.stringify([content, []]))
+        .update(
+          JSON.stringify([
+            content,
+            manifest.map((f) => [f.path, f.blobHash, f.executable]),
+          ]),
+        )
         .digest('hex'),
       created_by_id: data.admin,
       created_at: dates.created_at,
@@ -115,31 +123,35 @@ function skill(data: Fixtures, n: number) {
   if (n === 1) data.values.skillId = id;
 }
 
-export function pageData(data: Fixtures) {
+export function pageData(data: Fixtures, mode: 'quality' | 'perf') {
+  const perf = mode === 'perf';
   // Both the role and default access edit routes use :key.
   const key = data.values.key;
-  data.add(
-    'authorization_default_access_rules',
-    {
-      id: key,
-      key,
-      resource_type: 'resource',
-      resource_id: 'users',
-      actions: JSON.stringify(
-        JSON.stringify([
-          {
-            action: 'view',
-            scopeKey: 'user',
-            selection: { type: 'records', ids: [data.values.userId] },
-          },
-        ]),
-      ),
-      ...dates,
-    },
-    { id: key, key, userId: data.values.userId },
-  );
-  const modelService = 'perf-local';
+  if (perf)
+    data.add(
+      'authorization_default_access_rules',
+      {
+        id: key,
+        key,
+        resource_type: 'resource',
+        resource_id: 'users',
+        actions: JSON.stringify(
+          JSON.stringify([
+            {
+              action: 'view',
+              scopeKey: 'user',
+              selection: { type: 'records', ids: [data.values.userId] },
+            },
+          ]),
+        ),
+        ...dates,
+      },
+      { id: key, key, userId: data.values.userId },
+    );
+  const modelService = mode + '-local';
   const model = 'example';
+  data.values.modelService = modelService;
+  data.values.version = 1;
   data.add(
     'ag_model_services',
     {
@@ -152,28 +164,33 @@ export function pageData(data: Fixtures) {
     },
     { id: modelService },
   );
-  for (let n = 1; n <= 20; n++) {
-    keys(data, n);
-    const id = 'perf-agent-' + n;
+  for (let n = 1; n <= (perf ? 20 : 1); n++) keys(data, n, mode);
+  // Settings lists service agents and omits system agents. Keep all original system IDs.
+  const serviceNumber = perf ? 21 : 1;
+  for (let n = 1; n <= serviceNumber; n++) {
+    const service = n === serviceNumber;
+    const id = mode + '-agent-' + n;
     data.add(
       'ag_agents',
       {
         id,
         name: 'Agent ' + n,
         type: 'online',
-        source: 'system',
+        source: service ? 'service' : 'system',
+        model: service ? model : null,
         owner_user_id: data.admin,
         model_entries: JSON.stringify([{ modelService, model }]),
         ...dates,
       },
       { id, modelService, ownerUserId: data.admin },
     );
+    if (service) data.values.chatAgentId = id;
     if (n === 1) data.values.agentId = id;
   }
-  for (let n = 1; n <= 30; n++) skill(data, n);
-  for (let n = 1; n <= 50; n++) {
-    const id = 'perf-chat-' + n,
-      agentId = 'perf-agent-' + (((n - 1) % 20) + 1);
+  for (let n = 1; n <= (perf ? 30 : 1); n++) skill(data, n, mode);
+  for (let n = 1; n <= (perf ? 50 : 1); n++) {
+    const id = mode + '-chat-' + n,
+      agentId = mode + '-agent-' + (((n - 1) % 20) + 1);
     data.add(
       'ag_conversations',
       {
@@ -181,6 +198,16 @@ export function pageData(data: Fixtures) {
         user_id: data.admin,
         agent_id: agentId,
         mode: 'online',
+        model_service: modelService,
+        model,
+        last_seq: 1,
+        metadata: JSON.stringify({
+          onlineAgent: {
+            version: 1,
+            kind: 'realtime',
+            config: { agentId: 'online', modelService, model },
+          },
+        }),
         title: 'Conversation ' + n,
         title_source: 'user',
         category: 'chat',
@@ -189,6 +216,35 @@ export function pageData(data: Fixtures) {
         ...dates,
       },
       { id, agentId, userId: data.admin },
+    );
+    const messageId = id + '-welcome',
+      content = 'Fixture conversation ' + n;
+    data.add(
+      'ag_conversation_messages',
+      {
+        id: messageId,
+        conversation_id: id,
+        seq: 1,
+        role: 'assistant',
+        content: JSON.stringify({
+          type: 'text',
+          content,
+          original: {
+            id: messageId,
+            role: 'assistant',
+            parts: [{ type: 'text', text: content }],
+            metadata: {
+              conversationId: id,
+              createdAt: dates.created_at + 'Z',
+              seq: 1,
+              revision: 1,
+            },
+          },
+        }),
+        search_text: content,
+        ...dates,
+      },
+      { id: messageId, conversationId: id },
     );
     if (n === 1) data.values.conversationId = id;
   }

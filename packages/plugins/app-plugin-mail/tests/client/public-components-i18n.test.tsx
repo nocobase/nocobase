@@ -1,9 +1,11 @@
+import { NavigationGuardProvider } from '@nocobase/app-client';
 import { I18nRuntime } from '@nocobase/i18n';
 import { MAIL_PROVIDER_PRESETS } from '../../shared/provider-presets.js';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../client/runtime.js', () => {
@@ -55,51 +57,55 @@ describe('public Mail components outside the plugin namespace', () => {
       runtime.registerNamespace(MAIL_PLUGIN_NS, locales);
       await runtime.init(locale);
       render(
-        <I18nProvider runtime={runtime}>
-          <NamespaceScope ns='@test/host'>
-            <MailLabelManager />
-            <MailTemplateManager />
-            <MailConversationView
-              actions={{
-                delete: vi.fn(),
-                saveNote: vi.fn(),
-                toggleRead: vi.fn(),
-                toggleStarred: vi.fn(),
-              }}
-              labels={{
-                attachmentCount: String,
-                conversation: String,
-                loadMore: '',
-                noSubject: '',
-                selectMessage: '',
-                unknownSender: '',
-                labels: '',
-                note: 'Host note',
-                notePlaceholder: '',
-                saveNote: '',
-                todo: '',
-                more: 'Host more',
-              }}
-              messages={[message]}
-              onLoadMore={vi.fn()}
-            />
-            <MailMessageList
-              labels={{ empty: '', noSubject: '', unknownSender: '' }}
-              onSelect={vi.fn()}
-              rows={[
-                mailMessageListRow([
-                  {
-                    ...message,
-                    id: 'listed',
-                    hasAttachments: true,
-                    note: 'Call back',
-                    todo: true,
-                  },
-                ]),
-              ]}
-            />
-          </NamespaceScope>
-        </I18nProvider>,
+        <MemoryRouter>
+          <NavigationGuardProvider>
+            <I18nProvider runtime={runtime}>
+              <NamespaceScope ns='@test/host'>
+                <MailLabelManager />
+                <MailTemplateManager />
+                <MailConversationView
+                  actions={{
+                    delete: vi.fn(),
+                    saveNote: vi.fn(),
+                    toggleRead: vi.fn(),
+                    toggleStarred: vi.fn(),
+                  }}
+                  labels={{
+                    attachmentCount: String,
+                    conversation: String,
+                    loadMore: '',
+                    noSubject: '',
+                    selectMessage: '',
+                    unknownSender: '',
+                    labels: '',
+                    note: 'Host note',
+                    notePlaceholder: '',
+                    saveNote: '',
+                    todo: '',
+                    more: 'Host more',
+                  }}
+                  messages={[message]}
+                  onLoadMore={vi.fn()}
+                />
+                <MailMessageList
+                  labels={{ empty: '', noSubject: '', unknownSender: '' }}
+                  onSelect={vi.fn()}
+                  rows={[
+                    mailMessageListRow([
+                      {
+                        ...message,
+                        id: 'listed',
+                        hasAttachments: true,
+                        note: 'Call back',
+                        todo: true,
+                      },
+                    ]),
+                  ]}
+                />
+              </NamespaceScope>
+            </I18nProvider>
+          </NavigationGuardProvider>
+        </MemoryRouter>,
       );
       const messages = (await locales[locale]()).default;
       expect(await screen.findByText(messages.labels.empty)).toBeVisible();

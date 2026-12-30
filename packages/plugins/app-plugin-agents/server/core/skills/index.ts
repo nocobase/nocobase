@@ -21,6 +21,7 @@ export {
 export {
   blobKey,
   createSkillBlobs,
+  recordSkillBlobDisk,
   directoryDisk,
   memoryDisk,
   type SkillBlobs,

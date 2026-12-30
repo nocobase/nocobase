@@ -31,6 +31,11 @@ function: Community approval plugin steps
     "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin. For a field changed twice, it shows the original and final values and omits the field if the plugin restored its original value."
   },
   {
+    "key": "approvals.plugin-notice-actor",
+    "title": "An applicant learns whose decision ended a request at a plugin step",
+    "expected": "A rejection or return notice whose template includes the operator shows the person the plugin named. When the plugin names nobody, the notice shows no person."
+  },
+  {
     "key": "approvals.plugin-hook-terminate",
     "title": "A workflow author checks who stopped an approval",
     "expected": "Records written by the step exit and approval completion hooks identify the system when a plugin stopped the approval and the administrator when a person stopped it."

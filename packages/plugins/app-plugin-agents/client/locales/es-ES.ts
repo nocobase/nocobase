@@ -41,6 +41,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Mis conversaciones',
   fileUsage: 'Adjuntos del chat',
+  skillFileUsage: 'Archivos de habilidades',
   modelSuggestions: {
     design:
       'Razonamiento más potente: propuestas, arquitectura, investigaciones difíciles y revisión de cambios importantes; también implementación habitual y cambios entre paquetes.',
@@ -126,6 +127,8 @@ const esES: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent no está disponible.',
       EFFORT_UNSUPPORTED:
         'Este agente no admite el nivel de razonamiento elegido. Elige otro.',
+      MODEL_KEY_REQUIRED:
+        'Vuelve a introducir la clave de API después de cambiar el proveedor, el protocolo, el host o el puerto.',
       MODEL_UNAVAILABLE: 'Este modelo no está disponible.',
       NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
       SERVICE_UNAVAILABLE:
@@ -1974,6 +1977,8 @@ const esES: LocaleResource<typeof enUS> = {
     restoreSize: 'Volver al panel lateral',
     openPage: 'Abrir en pantalla completa',
     openInPanel: 'Abrir en el panel lateral',
+    openInPanelSending:
+      'Se abre en el panel lateral cuando se envíe el mensaje',
     openPageSending: 'Se abre a pantalla completa cuando se envíe el mensaje',
     focusPageComposer: 'Ir al cuadro de mensaje',
     pageReadOnly: 'Esta conversación compartida es de solo lectura',

@@ -31,6 +31,7 @@ import type {
   AppDatabaseMigrationConfig,
 } from '../database/types.js';
 import { resolveAppDriveConfig } from '../drive/config.js';
+import { driveDriversToken } from '../drive/token.js';
 import type { AppJobsConfig } from '../jobs/config.js';
 import type { AppLoggingConfig } from '../logging/config.js';
 import type { AppQueueConfig } from '../queue/config.js';
@@ -306,7 +307,13 @@ export async function resolveAppBackupTarget(
     }
   }
   const drive = resolveAppDriveConfig(app.config, app.paths);
-  const manager = drive && createDriveManager(drive);
+  const manager =
+    drive &&
+    createDriveManager(drive, {
+      drivers: app.container.has(driveDriversToken)
+        ? app.container.resolve(driveDriversToken)
+        : undefined,
+    });
   const disks: BackupDisk[] = [];
   const driveDisks = drive?.disks ?? {};
   const diskOptions = new Map(Object.entries(backup.disks ?? {}));
@@ -364,12 +371,19 @@ export async function resolveAppBackupTarget(
         root,
         excludePaths: diskOptions.get(name)?.excludePaths,
       });
-    } else {
+    } else if (definition.driver === 's3' || definition.driver === 'oss') {
       disks.push({
         name,
         driver: definition.driver,
         bucket: definition.bucket,
       });
+    } else {
+      // The archive can refer to buckets only.
+      throw new BackupError(
+        'BACKUP_DISK_METADATA_REQUIRED',
+        `Drive disk "${name}" uses a driver of a plugin, whose storage a backup cannot identify yet.`,
+        { disk: name },
+      );
     }
   }
   const roots = disks.flatMap((disk) =>

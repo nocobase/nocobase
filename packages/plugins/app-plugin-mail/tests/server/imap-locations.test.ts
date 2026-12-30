@@ -2794,7 +2794,9 @@ describe('IMAP production writes and draft protection', () => {
     store = createDatabaseMailStore(database);
     expect(
       await query.selectFrom('mailSubmissions').selectAll().execute(),
-    ).toEqual(submissionBefore);
+    ).toEqual(
+      submissionBefore.map((row) => ({ ...row, draftMessageId: null })),
+    );
     expect(await store.getMessageForAccount(accountId, ordinary)).toMatchObject(
       { id: ordinary, text: 'Hello', note: 'Keep note', todo: true },
     );

@@ -19,8 +19,9 @@ export interface MemberListAction {
   key: string;
   order: number;
   /**
-   * Also offer the action while the organization has no department, beside the button that adds the first one. Set it
-   * only for an action that works without a department, such as an import; without it the action waits for one.
+   * Also offer the action while the organization has no department, beside the button that adds the first one and,
+   * like it, only to a viewer who may manage departments. Set it only for an action that works without a department,
+   * such as an import; without it the action waits for one.
    */
   availableWhenEmpty?: boolean;
   render(props: { open: () => void }): ReactNode;
@@ -38,6 +39,12 @@ export interface MemberEditorSection {
     onChange: (extensionValue: unknown) => void;
     /** The viewer may not change the member: show the value without editing controls. */
     readOnly?: boolean;
+    /**
+     * Lets the next navigation leave the editor without "Discard unsaved changes?". Call it right before `navigate()`
+     * when the section has saved `assignments` and its own `value`, or the viewer chose in its own question to leave
+     * them unsaved. The editor still asks when another section has changes.
+     */
+    allowLeave?: () => void;
   }>;
 }
 /** A page of the Departments module another plugin registered as a route, shown as a tab of its tab bar. */

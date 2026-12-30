@@ -424,6 +424,7 @@ function previewMessage(
         url,
         title: sample.title,
         refKey: 'L-123',
+        documentNo: 'LV-0001',
         status: isNodeEvent(event) ? 'running' : event,
       },
       node: { key: 'review', name: sample.node },

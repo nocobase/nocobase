@@ -54,6 +54,7 @@ export default defineHook<Values, 'afterEnd'>({
 
 - `id`, `title`, `description` and `kind` are required. People reviewing the version read the title and description, so say what the event does to the business.
 - `when` only describes the condition. Test `ctx.outcome` or `ctx.action` in the code as well.
+- `ctx.document.documentNo` is the number an approval with `numbering` gave the document. It is null in `beforeStart` of the first submission, which takes the number, and on documents without one.
 - Name collections with string literals, so the check can list what the event reads and writes. The collection must already exist; the application's developer adds it with a migration.
 - `findMany` needs a `limit` from 1 to 200.
 - A returned request can be submitted again, so write by a business key such as the document id, not with a plain insert.

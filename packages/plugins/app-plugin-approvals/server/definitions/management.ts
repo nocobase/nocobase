@@ -1,8 +1,8 @@
 import { type HookDataOptions } from '../code/hook-data.js';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization';
 import { type ApplicationNoticeTemplates } from '../../shared/notifications/templates.js';
-import { scopeLookup } from '../engine/assignees.js';
-import { type UsesScope } from '../../shared/user-scope.js';
+import { environmentLists } from '../engine/assignees.js';
+import { type EnvLists } from '../../shared/user-scope.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { type ApprovalProblem } from '../../shared/definition/problems.js';
 import type { StoredEnv } from '../compiler/model.js';
@@ -73,15 +73,15 @@ export {
  * `ApprovalExtensionRegistry.definitionHooks` and call it through `approvalManagementToken`.
  */
 export class ApprovalManagement {
-  /** Whether a condition type keeps its people in the environment. */
-  public readonly usesScope: UsesScope;
+  /** The lists of people installed extensions add to the environment. */
+  public readonly envLists: EnvLists;
   private readonly context: ManagementContext;
 
   public constructor(private readonly options: ManagementOptions) {
-    this.usesScope = scopeLookup(options.extensions?.checks());
+    this.envLists = environmentLists(options.extensions?.checks());
     this.context = {
       options: this.options,
-      usesScope: this.usesScope,
+      envLists: this.envLists,
       clock: options.clock ?? (() => new Date()),
       db: () => this.db(),
       selectedVersion: (...args) => this.selectedVersion(...args),
@@ -117,11 +117,13 @@ export class ApprovalManagement {
   public designerOptions(
     includeCollections = false,
     authorization?: AuthorizationContext,
+    includeNotices = true,
   ): Promise<ApprovalDesignerOptions> {
     return overviewOps.designerOptions(
       this.context,
       includeCollections,
       authorization,
+      includeNotices,
     );
   }
 
@@ -183,7 +185,8 @@ export class ApprovalManagement {
 
   /**
    * Writes a version's files and people at `revision`, after checking the actor's permissions and, for the version in
-   * use, that it can still be executed. A version used for submissions cannot change.
+   * use, that it can still be executed. A version used for submissions cannot change. `confirmed` names the steps whose
+   * people were set again as they were, which keeps them although their defaults have changed.
    */
   public saveVersion(
     actor: ManagementActor,
@@ -192,6 +195,7 @@ export class ApprovalManagement {
     files: Record<string, string>,
     env: StoredEnv,
     resolveConflicts = false,
+    confirmed: readonly string[] = [],
   ): Promise<VersionRow> {
     return editorOps.saveVersion(
       this.context,
@@ -201,6 +205,7 @@ export class ApprovalManagement {
       files,
       env,
       resolveConflicts,
+      confirmed,
     );
   }
 
@@ -226,8 +231,9 @@ export class ApprovalManagement {
   }
 
   /**
-   * People's ids over `env`: each field must be an environment field its node type declares (`x-env`) for a node of
-   * `files`' flow, and each id a person here (`INVALID_ARGUMENT` with `fieldViolations` otherwise).
+   * Applies a patch to `env`: lists of people's ids for the fields a node type declares, conditions for the fields that
+   * replace the defaults of `files`' flow. Refuses fields, conditions and people that do not exist (`INVALID_ARGUMENT`
+   * with `fieldViolations`).
    */
   public applyEnvPatch(
     db: DatabaseConnection,
@@ -241,6 +247,18 @@ export class ApprovalManagement {
   /** Deletes an approval no document was ever submitted on (`HAS_DOCUMENTS` otherwise). */
   public remove(key: string): Promise<void> {
     return versionsOps.remove(this.context, key);
+  }
+
+  /**
+   * Copies version `no` with its files and people as a candidate, for changing the people of a version that documents
+   * already use.
+   */
+  public copyVersion(
+    actor: ManagementActor,
+    key: string,
+    no: number,
+  ): Promise<ApprovalVersionView> {
+    return versionsOps.copyVersion(this.context, actor, key, no);
   }
 
   public deleteVersion(key: string, no: number): Promise<void> {
@@ -273,8 +291,9 @@ export class ApprovalManagement {
   public versionDetail(
     key: string,
     no: number,
+    paths?: readonly string[],
   ): Promise<ApprovalVersionDetail> {
-    return versionsOps.versionDetail(this.context, key, no);
+    return versionsOps.versionDetail(this.context, key, no, paths);
   }
 
   /** Activates a version after validating its people and revision. */

@@ -167,6 +167,16 @@ function: Agent runtime administration
     "key": "agent-runtimes.load-failed",
     "title": "An administrator opens Runtimes while the list cannot be loaded",
     "expected": "The page says that the runtimes could not be loaded and does not offer Add runtime or the empty-list text. Retry keeps the message on screen until the list loads, and then the runtimes and Add runtime appear."
+  },
+  {
+    "key": "agent-runtimes.connect-unsaved",
+    "title": "An administrator closes Add runtime after changing the concurrency",
+    "expected": "Cancel, the close button, Escape and browser Back each ask whether to discard the changes. Keep editing leaves the dialog open with the changed concurrency, and Discard closes it. An unchanged form, or one whose install command is already shown, closes without asking."
+  },
+  {
+    "key": "agent-runtimes.connect-failed",
+    "title": "An administrator generates an install command while the server refuses it",
+    "expected": "The dialog cannot be closed while the command is being generated. When it fails, the reason stays at the top of the form with every entered value kept, and trying again shows the install command once the server accepts it."
   }
 ]
 ```

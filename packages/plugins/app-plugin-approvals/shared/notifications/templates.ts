@@ -339,6 +339,7 @@ export const noticeVariableGroups: readonly {
     key: 'document',
     items: [
       'document.title',
+      'document.documentNo',
       'document.refKey',
       'document.status',
       'document.id',

@@ -37,15 +37,13 @@ export async function proxyRequest(
       headers: createProxyResponseHeaders(response.headers),
     });
   } catch (error) {
+    console.error('Upstream request failed', {
+      target: targetUrl.origin,
+      error,
+    });
     return Response.json(
-      {
-        error: options.unavailableMessage,
-        target: targetUrl.origin,
-        message: error instanceof Error ? error.message : String(error),
-      },
-      {
-        status: 502,
-      },
+      { error: options.unavailableMessage },
+      { status: 502 },
     );
   }
 }

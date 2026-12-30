@@ -159,6 +159,7 @@ it('notice.permission: falls back to the safe document title without recovering 
         id: '53',
         title: 'Leave #53',
         refKey: null,
+        documentNo: null,
         status: 'returned',
       },
       approval: { key: 'leave', name: 'Leave' },
@@ -176,7 +177,7 @@ it('notice.permission: falls back to the safe document title without recovering 
         'en-US',
         {
           'custom.return':
-            '{{document.title}}|{{document.refKey}}|{{values.private}}',
+            '{{document.title}}|{{document.documentNo}}|{{document.refKey}}|{{values.private}}',
         },
       ],
     ]),
@@ -184,7 +185,7 @@ it('notice.permission: falls back to the safe document title without recovering 
     'en-US',
   )({ body: 'custom.return' }, 'in-app');
   expect(message.title).toContain('Leave #53');
-  expect(message.body).toBe('Leave #53||');
+  expect(message.body).toBe('Leave #53|#53||');
 });
 
 it('uses the same missing-language fallback regardless of file insertion order', () => {

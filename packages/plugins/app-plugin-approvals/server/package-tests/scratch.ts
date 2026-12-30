@@ -6,7 +6,7 @@
  * starts nothing takes `openModelScratch` instead, which needs no database.
  */
 import {
-  scopeLookup,
+  environmentLists,
   offlineUserParams,
   offlineRoleParams,
 } from '../engine/assignees.js';
@@ -276,7 +276,7 @@ export async function openScratch(options: {
     const definitions = new ApprovalDefinitionsService({
       database,
       compiler: new FlowCompiler(),
-      usesScope: scopeLookup(options.extensions),
+      envLists: environmentLists(options.extensions),
       nodeTypes: options.extensions?.[0]?.runtime.nodeTypes,
       lock: (_name, work) => work(),
       checkContext: () =>
@@ -446,11 +446,11 @@ export async function openModelScratch(options: {
         ),
       ),
     );
-    const usesScope = scopeLookup(options.extensions);
+    const envLists = environmentLists(options.extensions);
     missing = missingEnv(
       JSON.parse(files.get('flow.json')!) as Flow,
       env,
-      usesScope,
+      envLists,
     );
     if (missing.length === 0)
       model = compileVersion(
@@ -462,7 +462,6 @@ export async function openModelScratch(options: {
           files: versionFiles(files),
           env,
         },
-        usesScope,
         options.extensions?.[0]?.runtime.nodeTypes,
       );
   }

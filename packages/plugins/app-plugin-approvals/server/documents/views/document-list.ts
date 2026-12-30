@@ -368,6 +368,7 @@ async function documentsByRefKey(
       ? await draftPage(ctx, db, viewer, query, start)
       : { page: [], total: 0 };
   const needle = query.q?.trim().toLocaleLowerCase();
+  const searchedId = needle ? parseDocumentIdSearch(needle) : undefined;
   const counts = { running: 0, returned: 0, finished: 0, all: 0 };
   const includeManagement = !query.mine && viewer.canView === true;
   const offset = Math.max(0, start - drafts.total);
@@ -414,7 +415,8 @@ async function documentsByRefKey(
           .get(String(run.documentId))
           ?.title.toLocaleLowerCase()
           .includes(needle) ||
-        String(run.documentId) === query.q?.trim() ||
+        run.documentNo?.toLocaleLowerCase().includes(needle) ||
+        String(run.documentId) === searchedId ||
         (!query.mine &&
           (refs?.get(run.initiatorId)?.nickname ?? '')
             .toLocaleLowerCase()

@@ -771,7 +771,7 @@ export class DatabaseMailStore implements MailStore {
 
   public async transitionSubmission(
     submissionId: string,
-    action: 'retry' | 'cancel',
+    action: 'retry' | 'cancel' | 'cancelDraft',
   ): Promise<MailStoredSubmission> {
     return this.submissions.transitionSubmission(submissionId, action);
   }

@@ -1063,6 +1063,7 @@ export function NoticeTable({
                 options?.noticeDocumentUrl ??
                 'https://app.example.test/approvals/123',
               refKey: 'A-123',
+              documentNo: 'A-0001',
               title: sampleText('sample'),
               status: isNodeEvent(basis) ? 'running' : basis,
             },

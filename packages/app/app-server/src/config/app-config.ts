@@ -1727,11 +1727,14 @@ export class AppConfig {
     const entry = this.dynamicPath(path);
     if (entry)
       return (
+        !entry.fixed &&
+        !(entry.protected && !entry.field) &&
         entryWritable(
           this.sections.get(path.split('.')[0])!,
           entry.path,
           entry.variant.by,
-        ) && !this.isLocked(path, known)
+        ) &&
+        !this.isLocked(path, known)
       );
     return this.refusalFor(path, known, true) === undefined;
   }

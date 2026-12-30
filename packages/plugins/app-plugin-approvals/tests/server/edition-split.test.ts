@@ -220,6 +220,34 @@ describe('approvals directory check', () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it('checks the time zone of document numbers and defaults to the server one', () => {
+    const resolve = (input: object, env = {}) => {
+      const { config, problems } = resolveApprovalsConfig({
+        input,
+        env,
+        rootDir: root,
+        databaseDir: path.join(root, 'database'),
+      });
+      return [config.timeZone, problems.map((p) => p.field)];
+    };
+    const server = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(resolve({})).toEqual([server, []]);
+    expect(resolve({ timeZone: 'Asia/Shanghai' })).toEqual([
+      'Asia/Shanghai',
+      [],
+    ]);
+    expect(
+      resolve(
+        { timeZone: 'Asia/Shanghai' },
+        { APPROVALS_TIME_ZONE: 'Europe/Berlin' },
+      ),
+    ).toEqual(['Europe/Berlin', []]);
+    expect(resolve({ timeZone: 'Mars/Olympus' })).toEqual([
+      server,
+      ['approvals.timeZone'],
+    ]);
+  });
+
   const configFor = (dir: string, enabled = true) =>
     resolveApprovalsConfig({
       rootDir: root,

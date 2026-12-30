@@ -4,7 +4,6 @@ import {
   noticeOverrideSchema,
 } from '../../shared/schemas/notifications.js';
 import { nodeEvents } from '../../shared/notifications/templates.js';
-import { z } from 'zod';
 import {
   ApprovalExtensionRegistry,
   type ApprovalCheckExtension,
@@ -162,14 +161,6 @@ export function exampleChecks(): ApprovalCheckExtension[] {
     handle: task,
     cc: { notifications: eventOverridesSchema(nodeEvents('cc')) },
     actions: { delegate: { type: 'boolean' } },
-    env: { scopes: { type: 'object' } },
-  });
-  runtime.assignees.set('envScope', {
-    key: 'envScope',
-    positions: ['initiator', 'assignee'],
-    usesScope: true,
-    params: z.undefined(),
-    resolve: unexpected,
   });
   runtime.decisions.set('dedupe', {
     run: unexpected,

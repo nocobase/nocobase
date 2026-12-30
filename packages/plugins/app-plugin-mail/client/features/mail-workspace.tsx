@@ -48,6 +48,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   resolveAppUrl,
+  useOverlayBackDismiss,
   usePageBreadcrumb,
   useRealtimeRefresh,
   useRouteSidebarActive,
@@ -710,41 +711,67 @@ export function MailWorkspaceView({
   const cancellingScheduledRef = useRef(false);
   const cancelScheduledDraft = async (
     message: MailMessage,
-  ): Promise<MailMessage> => {
-    if (!message.scheduledSend) return message;
+  ): Promise<boolean> => {
+    if (!message.scheduledSend) return true;
     if (!canSendMail) throw new Error(t('access.denied'));
-    try {
-      await mail.cancelSubmission(message.scheduledSend.id);
-    } catch {
+    const result = await mail
+      .cancelSubmission(message.scheduledSend.id, 'draft')
+      .catch(() => {
+        setReloadVersion((version) => version + 1);
+        throw new Error(
+          t('workspace.scheduledCancelFailed', {
+            defaultValue:
+              'Sending has started or the status has changed. Refresh to check the sending status.',
+          }),
+        );
+      });
+    if (result.status !== 'cancelled' && result.status !== 'failed') {
       setReloadVersion((version) => version + 1);
-      throw new Error(
-        t('workspace.scheduledCancelFailed', {
-          defaultValue:
-            'Sending has started or the status has changed. Refresh to check the sending status.',
-        }),
-      );
+      toaster.show({
+        type: 'warning',
+        title:
+          result.status === 'accepted'
+            ? t('workspace.scheduledAlreadyAccepted', {
+                subject: message.subject,
+              })
+            : t('workspace.scheduledCancelFailed'),
+      });
+      return false;
     }
+    if (result.bulk)
+      toaster.show({
+        type: 'success',
+        title: t('workspace.scheduledBatchCancelled', {
+          subject: message.subject,
+        }),
+      });
     const restored = { ...message, scheduledSend: undefined };
     updateVisibleMessage(restored);
     setReloadVersion((version) => version + 1);
-    return restored;
+    return true;
   };
   const editScheduledDraft = (
     message: MailMessage,
-    open: (draft: MailMessage) => void,
+    open: (draft: MailMessage, source?: MailMessage) => void,
   ): void => {
     if (cancellingScheduledRef.current) return;
     cancellingScheduledRef.current = true;
-    void mail
-      .getMessage(message.accountId, message.id)
-      .then((latest) => {
+    // Cancel by the displayed submission even if a worker has just removed the draft.
+    void cancelScheduledDraft(message)
+      .then(async (editable) => {
+        if (!editable) return;
+        const latest = await mail.getMessage(message.accountId, message.id);
         if (!latest?.draft) throw new Error(t('errors.messageNotFound'));
-        return cancelScheduledDraft(latest);
-      })
-      .then((latest) => {
         updateVisibleMessage(latest);
-        open(latest);
-      }, requestError)
+        const forwardId = latest.draftSource?.forwardOfMessageId;
+        const source = forwardId
+          ? await mail
+              .getMessage(latest.accountId, forwardId)
+              .catch(requestError)
+          : undefined;
+        open(latest, source || undefined);
+      })
+      .catch(requestError)
       .finally(() => {
         cancellingScheduledRef.current = false;
       });
@@ -933,6 +960,19 @@ export function MailWorkspaceView({
       defaultValue: 'Permanently delete',
     }),
   };
+  const returnToList = (): void => {
+    clearSelection();
+    window.requestAnimationFrame(() => {
+      if (selectedRowRef.current?.isConnected)
+        selectedRowRef.current.focus({ preventScroll: true });
+    });
+  };
+  // On a phone the conversation covers the list, so the browser's Back and the phone's back gesture return to the list
+  // first and leave Mail only from there.
+  useOverlayBackDismiss({
+    open: selected !== undefined,
+    onDismiss: returnToList,
+  });
   const closeMailboxNavigation = (): void => {
     setNavigationOpen(false);
     if (navigationOpen) clearSelection();
@@ -1662,13 +1702,7 @@ export function MailWorkspaceView({
                 ref={conversationBackRef}
                 variant='ghost'
                 className='m-2 shrink-0 self-start @min-[56rem]/mail:hidden'
-                onClick={() => {
-                  clearSelection();
-                  window.requestAnimationFrame(() => {
-                    if (selectedRowRef.current?.isConnected)
-                      selectedRowRef.current.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={returnToList}
               >
                 <ChevronLeft aria-hidden='true' />
                 {t('workspace.backToMessages', {
@@ -1802,6 +1836,7 @@ export function MailWorkspaceView({
                                   relatedMessageId: source.id,
                                   subject: forwardSubject(source.subject),
                                   forwardQuote: createForwardQuote(source),
+                                  forwardedAttachments: source.attachments,
                                   forwardBodyIncluded: true,
                                 },
                                 [],
@@ -1818,7 +1853,8 @@ export function MailWorkspaceView({
                           : undefined,
                         editDraft: selectedMessageCanDraft
                           ? (message) =>
-                              editScheduledDraft(message, (message) =>
+                              editScheduledDraft(message, (message, source) => {
+                                const body = readDraftComposerBody(message);
                                 openComposer(
                                   {
                                     ...EMPTY_COMPOSER,
@@ -1831,13 +1867,22 @@ export function MailWorkspaceView({
                                     cc: formatAddressList(message.cc),
                                     bcc: formatAddressList(message.bcc),
                                     subject: message.subject,
-                                    ...readDraftComposerBody(message),
+                                    ...body,
+                                    forwardedAttachments: source?.attachments,
+                                    forwardQuote:
+                                      source && body.forwardQuote
+                                        ? {
+                                            ...body.forwardQuote,
+                                            id: source.id,
+                                            attachments: source.attachments,
+                                          }
+                                        : body.forwardQuote,
                                     draftConflict: message.draftConflict,
                                   },
                                   message.attachments,
                                   message.accountId,
-                                ),
-                              )
+                                );
+                              })
                           : undefined,
                         toggleRead: (message) =>
                           mutateMessage(setMessageRead(message, !message.read)),
@@ -1857,14 +1902,22 @@ export function MailWorkspaceView({
                               todo: !message.todo,
                             }),
                           ),
-                        saveNote: (message, note) =>
-                          mutateMessage(
-                            mail.updateMessage({
+                        // The note's dialog shows a failure itself.
+                        saveNote: async (message, note) => {
+                          updateVisibleMessage(
+                            await mail.updateMessage({
                               accountId: message.accountId,
                               messageId: message.id,
                               note: note.trim() || null,
                             }),
-                          ),
+                          );
+                          toaster.show({
+                            type: 'success',
+                            title: t('workspace.noteSaved', {
+                              defaultValue: 'Note saved',
+                            }),
+                          });
+                        },
                         toggleLabel: selectedMessageCanUseLabels
                           ? (message, labelId, assigned) =>
                               mutateMessage(

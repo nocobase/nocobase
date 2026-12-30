@@ -681,6 +681,7 @@ export async function checkApprovalHooks(
               id: '0',
               title: '',
               refKey: null,
+              documentNo: null,
               status: probe.action
                 ? 'running'
                 : probe.column === 'resubmit'
