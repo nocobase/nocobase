@@ -1,3 +1,4 @@
+import { mailErrorDescription } from '../lib/mail-error-description.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import {
@@ -827,8 +828,26 @@ export function useMailComposer({
     };
 
     const operation = (async () => {
-      // The stable key lets the server consume a draft even while its first
-      // autosave is in flight. Sending never waits for autosave completion.
+      // Queue behind autosave so a rejection leaves the exact editable snapshot.
+      if (
+        (!input.scheduledAt || mode === 'bulk') &&
+        (!draftMessageIdRef.current ||
+          composerHasUnsavedChanges ||
+          pendingSaveRef.current)
+      ) {
+        const draft = await persistDraft(
+          composer,
+          composeAttachments,
+          retainedAttachments,
+        );
+        setComposer((current) =>
+          current
+            ? { ...current, draftMessageId: draft.id, draftConflict: undefined }
+            : current,
+        );
+        setSavedFingerprint(currentComposerFingerprint);
+        setDraftSaveStatus('saved');
+      }
       input = {
         ...input,
         draftMessageId: draftMessageIdRef.current ?? input.draftMessageId,
@@ -851,6 +870,23 @@ export function useMailComposer({
                 ? 'partial'
                 : 'accepted';
           clearPendingDelivery(composerAccountId, input.idempotencyKey);
+          if (
+            results.length &&
+            results.every((result) => result.status === 'failed')
+          ) {
+            endingRef.current = false;
+            const reason =
+              operationError && mailErrorDescription(operationError);
+            setError(
+              [
+                reason
+                  ? t(reason.key, { defaultValue: reason.defaultValue })
+                  : t('workspace.submissionFailed'),
+                ...rejectedRecipients,
+              ].join(' '),
+            );
+            return;
+          }
           const details = {
             ...completion,
             submissions: structuredClone(results),

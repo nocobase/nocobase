@@ -256,11 +256,6 @@ export class MailSubmissionsService {
         ),
       );
     }
-    await this.dependencies.store.closeDraft(
-      input.accountId,
-      input.sourceDraftMessageId,
-      input.draftKey,
-    );
     notifyMailMessageChange(
       this.dependencies.messageChangeNotifier,
       context.actorId,

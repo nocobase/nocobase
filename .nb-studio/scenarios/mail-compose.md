@@ -94,6 +94,62 @@ function: Mail drafts and sending
     "title": "A user forwards a message separately to several recipients when an original attachment cannot be downloaded",
     "expected": "The sender sees a download error and no recipient receives the forward.",
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.refusal",
+    "title": "A sender corrects a rejected address",
+    "expected": "The composer shows the rejection and keeps the original content and attachments. Sending to the corrected address delivers one copy.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.recover-refused",
+    "title": "A sender reopens a refused draft",
+    "expected": "After a refresh, Drafts contains the editable message with its recipients, text, and attachments.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.partial",
+    "title": "A sender identifies rejected recipients after a partial send",
+    "expected": "After a refresh, personal Activity names the rejected addresses and indicates that the provider accepted the others.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.scheduled-failure",
+    "title": "A sender edits a refused scheduled message",
+    "expected": "The failed scheduled message opens as an ordinary editable draft.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.bulk-failure",
+    "title": "A sender recovers a batch refused by every recipient",
+    "expected": "Drafts keeps the complete recipient list for editing only when no delivery was accepted or uncertain.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.retry-once",
+    "title": "A sender retries a failed delivery while resending its draft",
+    "expected": "The recipient receives one copy and the draft disappears after acceptance.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail-compose.cancel-failed",
+    "title": "A sender cancels a failed submission",
+    "expected": "The original draft remains available for editing.",
+    "requires": [
+      "mail"
+    ]
   }
 ]
 ```

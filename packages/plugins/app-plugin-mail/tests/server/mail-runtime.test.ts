@@ -389,7 +389,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     },
   );
 
-  it.each(['accepted', 'failed', 'submission_unknown'] as const)(
+  it.each(['accepted', 'submission_unknown'] as const)(
     'consumes drafts for %s and rejects late autosaves with the same key',
     async (status) => {
       const sendMessage = vi.fn<MailProviderAdapter['sendMessage']>(async () =>

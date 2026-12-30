@@ -696,6 +696,7 @@ describe('Mail composer completion through the actual hook', () => {
     });
     const view = await mountComposer(value);
     act(() => view.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledOnce());
     const wire = mail.sendMessage.mock.calls[0]![0];
     const originalWire = structuredClone(wire);
     expect(wire).toMatchObject({
@@ -900,7 +901,31 @@ describe('Mail composer completion through the actual hook', () => {
     ).toEqual([]);
   });
 
-  it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(
+  it('keeps rejected mail editable and resends the saved draft with a fresh key', async () => {
+    mail.sendMessage.mockResolvedValueOnce({
+      ...submission('failed', 'failed'),
+      error: {
+        ...rejection,
+        category: 'recipient',
+        recipients: { accepted: [], rejected: ['rejected@example.com'] },
+      },
+    });
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    const view = await mountComposer(props({ onComplete }));
+    act(() => view.result.current.sendComposer());
+    await waitFor(() =>
+      expect(view.result.current.error).toContain('rejected@example.com'),
+    );
+    expect(view.result.current.composer?.draftMessageId).toBe('saved-draft');
+    expect(onComplete).not.toHaveBeenCalled();
+    act(() => view.result.current.sendComposer());
+    await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    expect(mail.sendMessage.mock.calls[1][0].idempotencyKey).not.toBe(
+      mail.sendMessage.mock.calls[0][0].idempotencyKey,
+    );
+  });
+
+  it.each(['accepted', 'unknown', 'partial'] as const)(
     'preserves %s response records and the legacy outcome/error arguments',
     async (outcome) => {
       const response: MailSubmissionView = {
@@ -1183,6 +1208,7 @@ describe('Mail composer completion through the actual hook', () => {
     );
     act(() => firstView.result.current.sendComposer());
     act(() => secondView.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     const firstWire = structuredClone(mail.sendMessage.mock.calls[0]![0]);
     const secondWire = structuredClone(mail.sendMessage.mock.calls[1]![0]);
     expect(firstWire.idempotencyKey).not.toBe(secondWire.idempotencyKey);
@@ -1287,7 +1313,8 @@ describe('Mail composer completion through the actual hook', () => {
       );
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(mail.sendMessage).toHaveBeenCalledTimes(1);
-      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
+      expect(mail.saveDraft).toHaveBeenCalledBefore(mail.sendMessage);
       expect(view.result.current.sending).toBe(false);
       expect(view.result.current.composer).toBeUndefined();
       expect(readPendingDeliveries(['account-1'])).toEqual([]);
@@ -1327,7 +1354,8 @@ describe('Mail composer completion through the actual hook', () => {
       );
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(mail.sendMessage).toHaveBeenCalledTimes(1);
-      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
+      expect(mail.saveDraft).toHaveBeenCalledBefore(mail.sendMessage);
       expect(view.result.current.composer).toBeUndefined();
       expect(view.result.current.sending).toBe(false);
     },
@@ -1361,7 +1389,7 @@ describe('Mail composer completion through the actual hook', () => {
       expect(mail.sendMessage).toHaveBeenCalledTimes(
         outcome === 'draft' ? 0 : 1,
       );
-      expect(mail.saveDraft).toHaveBeenCalledTimes(outcome === 'draft' ? 1 : 0);
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
     },
   );
 
@@ -1527,6 +1555,7 @@ describe('workspace composer account and identity switching', () => {
     const send = screen.getByRole('button', { name: 'Send', exact: true });
     await waitFor(() => expect(send).toBeEnabled());
     fireEvent.click(send);
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     const firstWire = mail.sendMessage.mock.calls[0]![0];
     const secondWire = mail.sendMessage.mock.calls[1]![0];
