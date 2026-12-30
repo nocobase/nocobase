@@ -1,6 +1,6 @@
 import type { MailSignature } from '../mail-client.js';
 
-import { sanitizeMailHtml } from './mail-template.js';
+import { htmlToPlainText, sanitizeMailHtml } from './mail-template.js';
 
 export interface MailSignatureContent {
   readonly text: string;
@@ -13,18 +13,22 @@ export function replaceMailSignatureContent(
   signatures: readonly MailSignature[],
   signatureId: string,
 ): MailSignatureContent {
-  const text = stripKnownSuffix(
-    content.text,
-    signatures
-      .map((signature) => `\n\n-- \n${signature.text}`)
-      .filter((suffix) => suffix.trim()),
-  );
   const html = stripKnownSuffix(
     content.html,
     signatures
       .map((signature) => signatureHtmlSuffix(signature))
       .filter(Boolean),
   );
+  // Editing rebuilds plain text without the signature separator. Only the
+  // unchanged HTML suffix still identifies the managed part of the message.
+  const text = content.html
+    ? html === content.html
+      ? content.text
+      : htmlToPlainText(html)
+    : stripKnownSuffix(
+        content.text,
+        signatures.map((signature) => `\n\n-- \n${signature.text}`),
+      );
   const signature =
     signatureId === '__none__'
       ? undefined

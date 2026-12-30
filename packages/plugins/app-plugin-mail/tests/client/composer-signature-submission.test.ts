@@ -19,6 +19,36 @@ import {
 } from '../../client/lib/mail-composer-state.js';
 import { htmlToPlainText } from '../../client/lib/mail-template.js';
 
+it('replaces only the managed signature after editing the message body', () => {
+  const original = {
+    id: 'team',
+    accountId: 'account',
+    name: 'Team',
+    text: 'Sales',
+    isDefault: true,
+    createdAt: '',
+    updatedAt: '',
+  };
+  const other = { ...original, id: 'other', isDefault: false, text: 'Support' };
+  const signatures = [original, other];
+  const composer = replaceComposerSignature(EMPTY_COMPOSER, signatures, '');
+  const html = `Sales${composer.html}`;
+  const edited = { ...composer, html, text: htmlToPlainText(html) };
+
+  expect(
+    replaceComposerSignature(edited, signatures, '__none__'),
+  ).toMatchObject({
+    text: 'Sales',
+    html: 'Sales',
+  });
+  const switched = replaceComposerSignature(edited, signatures, other.id);
+  expect(switched.text).toBe('Sales\n\n-- \nSupport');
+  expect(htmlToPlainText(switched.html)).toBe('Sales\n\nSupport');
+  expect(replaceComposerSignature(switched, signatures, other.id)).toEqual(
+    switched,
+  );
+});
+
 describe('composer signature submission', () => {
   let database: DatabaseManager;
   let store: MailStore;
