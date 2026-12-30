@@ -367,6 +367,71 @@ function FieldsTab({
   );
 }
 
+/** What a step's settings say: its people, which can be changed for this environment, and its rules as facts. */
+export function ReadOnlyNodeSettings({
+  flow: definition,
+  nodeKey,
+  env,
+  title,
+  fieldTitle,
+  text,
+  roleTitle,
+}: Pick<
+  ReadOnlyNodePanelProps,
+  'flow' | 'nodeKey' | 'env' | 'fieldTitle' | 'text' | 'roleTitle'
+> & {
+  /** The step's name. */
+  readonly title: string;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const flow = useMemo(() => applyEnv(definition, env), [definition, env]);
+  const node = nodeKey === 'start' ? undefined : findNode(flow, nodeKey)?.node;
+  const type = node?.type ?? 'start';
+  const plugin = useApprovalSlots().nodeTypes.find(
+    (item) => item.type === type,
+  );
+  return (
+    <>
+      <PeopleEditor
+        flow={definition}
+        env={env}
+        stepKey={nodeKey}
+        name={title}
+        title={
+          node && isHandling(node)
+            ? t(
+                node.type === 'approve'
+                  ? 'admin.flowView.diagram.approvers'
+                  : 'admin.flowView.diagram.handlers',
+              )
+            : node
+              ? t('admin.designerView.settings.ccTo')
+              : t('admin.start.who')
+        }
+        roleTitle={roleTitle}
+        fieldTitle={fieldTitle}
+      />
+      {!node ? (
+        <StartSettings flow={flow} />
+      ) : isHandling(node) ? (
+        <HandlingSettings node={node} flow={flow} fieldTitle={fieldTitle} />
+      ) : node.type === 'cc' ? (
+        <Hint>{t('admin.designerView.settings.ccHint')}</Hint>
+      ) : node.type === 'branch' ? (
+        <BranchSettings node={node} text={text} />
+      ) : plugin ? (
+        <plugin.Settings
+          config={Reflect.get(node, 'config')}
+          people={env?.nodes[nodeKey]?.['users'] ?? []}
+          readOnly
+        />
+      ) : (
+        <p>{t('center.unavailableNode', { type })}</p>
+      )}
+    </>
+  );
+}
+
 export function ReadOnlyNodePanel({
   flow: definition,
   nodeKey,
@@ -464,42 +529,15 @@ export function ReadOnlyNodePanel({
       ) : null}
       {/* Hidden rather than removed, so people being changed stay while another tab is looked at. */}
       <div hidden={shown !== 'settings'} className='grid gap-5'>
-        <PeopleEditor
+        <ReadOnlyNodeSettings
           flow={definition}
+          nodeKey={nodeKey}
           env={env}
-          stepKey={nodeKey}
-          name={title}
-          title={
-            node && isHandling(node)
-              ? t(
-                  node.type === 'approve'
-                    ? 'admin.flowView.diagram.approvers'
-                    : 'admin.flowView.diagram.handlers',
-                )
-              : node
-                ? t('admin.designerView.settings.ccTo')
-                : t('admin.start.who')
-          }
-          roleTitle={roleTitle}
+          title={title}
           fieldTitle={fieldTitle}
+          text={text}
+          roleTitle={roleTitle}
         />
-        {!node ? (
-          <StartSettings flow={flow} />
-        ) : isHandling(node) ? (
-          <HandlingSettings node={node} flow={flow} fieldTitle={fieldTitle} />
-        ) : node.type === 'cc' ? (
-          <Hint>{t('admin.designerView.settings.ccHint')}</Hint>
-        ) : node.type === 'branch' ? (
-          <BranchSettings node={node} text={text} />
-        ) : plugin ? (
-          <plugin.Settings
-            config={Reflect.get(node, 'config')}
-            people={env?.nodes[nodeKey]?.['users'] ?? []}
-            readOnly
-          />
-        ) : (
-          <p>{t('center.unavailableNode', { type })}</p>
-        )}
       </div>
     </NodePanelFrame>
   );

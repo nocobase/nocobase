@@ -149,6 +149,8 @@ export {
 export { type TestCaseResult } from './test-report.js';
 export {
   envOverride,
+  isEnvPlaceholder,
+  isPeopleField,
   peopleField,
   PEOPLE_FIELDS,
   userConditions,

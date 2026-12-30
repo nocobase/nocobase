@@ -44,13 +44,13 @@ import {
   type PeopleEditing,
   PeopleEditingContext,
   type PeopleLinkState,
+  PeopleNotices,
   placedNodes,
   unresolvedSteps,
   VersionSwitcher,
 } from '../../designer/index.js';
 import { FieldsTable } from '../../designer/fields-table.js';
 import { DesignerTitle } from '../../designer/header.js';
-import { PeopleNotices } from './people-notices.js';
 import { useVersionConfirmation } from './use-version-confirmation.js';
 import { useLeaveGuard } from '#components/leave-guard';
 import { nodeName } from '#lib/flow-describe';

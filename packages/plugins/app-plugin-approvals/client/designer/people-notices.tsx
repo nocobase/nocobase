@@ -3,9 +3,10 @@ import { Loader, UserPen } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
-import { useApprovalFlowsTranslation } from '#lib/i18n';
-import { LockedNotice, unresolvedSteps } from '../../designer/index.js';
-import type { ApprovalVersionDetail } from '../../../shared/management-views.js';
+import type { ApprovalVersionDetail } from '../../shared/management-views.js';
+import { useApprovalFlowsTranslation } from '../lib/i18n.js';
+import { LockedNotice } from './header.js';
+import { unresolvedSteps } from './step-people.js';
 
 export function PeopleNotices({
   version,
