@@ -29,7 +29,8 @@ export default defineConfig({
               // Keep the fixture, application and plugin clients in the same React/router context.
               // Server and shared modules stay external to preserve their service identities.
               inline: [
-                /@nocobase\/app-testing\/(?:dist\/)?src\/client\//u,
+                // Client libraries can import a plugin's TypeScript entry transitively.
+                /@nocobase\/[^/]+\/(?:dist\/)?(?:src\/)?client(?:\/|$)/u,
                 /@nocobase\/app-client\//u,
                 /@[^/]+\/app-(?:plugin|portal)-[^/]+\/(?:dist\/)?client(?:\/|$)/u,
               ],
