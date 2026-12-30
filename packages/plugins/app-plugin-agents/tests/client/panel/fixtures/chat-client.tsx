@@ -88,6 +88,7 @@ import {
   uiItemKey as realUIItemKey,
   snapshotUIContext as realSnapshotUIContext,
 } from '../../../../client/chat/context-model.js';
+export { withCarriedContext } from '../../../../client/chat/context-model.js';
 import { clonePageUIContext } from '../../../../shared/page-ui-context.js';
 
 // The preview's stand-in for @nocobase/app-plugin-agents/client/chat, aliased in vite.config.ts and mocked with it in

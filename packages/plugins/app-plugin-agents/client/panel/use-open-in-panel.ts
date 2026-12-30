@@ -6,8 +6,8 @@ import {
   sidePanelTarget,
   useChatPageTracking,
   type ChatPanelValue,
+  type DraftSurface,
 } from '../chat.js';
-import { DraftSurface } from '../chat/page-draft.js';
 
 function subscribeNothing(): () => void {
   return () => {};
@@ -25,9 +25,7 @@ export interface OpenInPanel {
 export function useOpenInPanel(panel: ChatPanelValue): OpenInPanel {
   const store = useContext(PageDraftStoreContext);
   // oxlint-disable-next-line react/hook-use-state -- One for this visit to the page.
-  const [surface] = useState(() =>
-    store ? new DraftSurface(store, 'page') : null,
-  );
+  const [surface] = useState(() => store?.createPage() ?? null);
   const blocked = useSyncExternalStore(
     surface?.subscribe ?? subscribeNothing,
     () => surface?.sending ?? false,

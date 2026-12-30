@@ -19,11 +19,11 @@ import {
   useChatAttachments,
   useChatPanel,
   useChatSources,
+  withCarriedContext,
   type ChatContextChip,
   type ChatContextInput,
+  type PageUIContext,
 } from '../chat.js';
-import { withCarriedContext } from '../chat/context-model.js';
-import type { PageUIContext } from '../../shared/page-ui-context.js';
 import type {
   MessageAttachment,
   PageContext,

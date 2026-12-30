@@ -173,6 +173,7 @@ export {
   itemKey,
   uiItemKey,
   snapshotUIContext,
+  withCarriedContext,
   type ChatUIContextSource,
   selectionPreview,
   SOURCE_ATTRIBUTE,
@@ -332,6 +333,7 @@ export {
   CapturingPageDraftContext,
   PageDraftStoreContext,
   RestoredPageDraftContext,
+  type DraftSurface,
 } from './chat/page-draft.js';
 export { AgentsOptionsContext } from './shell/options.js';
 export {

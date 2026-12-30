@@ -226,6 +226,11 @@ export class PageDraftStore {
   #replaced: KeptDraft[] = [];
   readonly #used = new WeakSet<PageDraft>();
 
+  /** The message box of one visit to a full page. */
+  createPage(): DraftSurface {
+    return new DraftSurface(this, 'page');
+  }
+
   save(draft: PageDraft, to: 'panel' | 'page' = 'page'): string {
     const key = createUuid();
     this.pending = { key, draft, to };
