@@ -113,6 +113,8 @@ export interface FlowListViewProps {
   readonly customPage?: (key: string) => boolean;
   /** A step's events; without it the list has no events column. */
   readonly events?: (key: string) => ReactNode;
+  /** Shown under a step's people, such as that this environment changed them. */
+  readonly peopleMark?: (key: string) => ReactNode;
   /** Actions at the end of the toolbar, such as replacing people. */
   readonly actions?: ReactNode;
 }
@@ -133,6 +135,7 @@ export function FlowListView({
   problems,
   customPage,
   events,
+  peopleMark,
   actions,
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
@@ -387,13 +390,14 @@ export function FlowListView({
                           ) : null}
                         </span>
                       </span>
-                      <span className='min-w-0'>
+                      <span className='grid min-w-0 justify-items-start gap-1'>
                         <PeopleSummary
                           step={step}
                           state={state}
                           roleTitle={roleTitle}
                           describers={flowDescribers}
                         />
+                        {peopleMark?.(step.key)}
                       </span>
                       <span className='text-xs'>
                         {step.node

@@ -155,6 +155,53 @@ export async function withEnvPeople(
   ];
 }
 
+/**
+ * The steps whose people in effect name something this environment does not have, such as a department or a role: they
+ * keep a version from being used until someone changes them.
+ */
+export async function unavailablePeople(
+  flow: Flow,
+  env: StoredEnv,
+  context: ApprovalCheckContext,
+  files: Readonly<Record<string, string>>,
+): Promise<string[]> {
+  const { userScopes } = context;
+  if (!userScopes) return [];
+  const inEffect = [
+    ...[...selections(flow)].filter(
+      (selection) =>
+        !isReplaced(selection, env) &&
+        !(selection.key === 'start' && flow.start?.allUsers),
+    ),
+    ...envSelections(flow, env),
+  ];
+  const problems = await checkConditions(
+    inEffect,
+    { file: FLOW_FILE, code: 'SCHEMA' },
+    { ...context, userScopes },
+    parseDocumentModel(files[MODEL_FILE]),
+  );
+  const conditionOf = (selection: ApprovalSelection) =>
+    JSON.stringify(flowCondition(selection.condition));
+  const missing = new Set(
+    problems
+      .filter(isMissingReference)
+      .flatMap((problem) =>
+        inEffect
+          .filter(({ path }) => problem.path?.startsWith(path + '/'))
+          .map(conditionOf),
+      ),
+  );
+  // A condition several steps share is looked up, and reported, once.
+  return [
+    ...new Set(
+      inEffect
+        .filter((selection) => missing.has(conditionOf(selection)))
+        .map(({ key }) => key),
+    ),
+  ];
+}
+
 function readEnv(text: string | undefined, flow: Flow): StoredEnv | undefined {
   const env = text === undefined ? undefined : parse<StoredEnv>(text);
   return env && modernEnv(env, flow);

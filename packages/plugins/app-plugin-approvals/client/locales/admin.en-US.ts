@@ -177,6 +177,69 @@ const admin = {
         'Conditions are evaluated by priority; the default branch runs when none matches. A branch may have no nodes.',
     },
   },
+  environmentPeople: {
+    modified: 'Modified in this environment',
+    edit: 'Change people',
+    save: 'Save',
+    restore: 'Restore default',
+    restored: '“{{step}}” uses its default people again',
+    restoreTitle: 'Restore the default people of “{{step}}”?',
+    restoreDescription:
+      'The people set in this environment are removed, and these take part again:',
+    saved: 'People of “{{step}}” saved',
+    discardTitle: 'Discard your changes?',
+    keepEditing: 'Keep editing',
+    discard: 'Discard',
+    liveHint:
+      'This version is in use. Changes apply to new requests as soon as you save.',
+    everyoneLocked:
+      'Only the flow definition can let everyone start this approval.',
+    applicantReplaced:
+      'The flow assigns this step to the applicant. The people you choose here replace the applicant.',
+    applicantNote: 'The person who submitted the request.',
+    needPeople: 'Add at least one condition.',
+    incomplete: 'Complete or remove the unfinished conditions.',
+    defaultsChanged:
+      'The flow’s default people have changed. This environment still uses its own.',
+    newDefault: 'New default',
+    keep: 'Keep current people',
+    kept: '“{{step}}” keeps its current people',
+    missingStep: 'Choose people before this version can be used.',
+    unavailableStep:
+      'A role, department or other item chosen here no longer exists. Choose people again.',
+    adjust: 'Adjust people',
+    adjusted: 'V{{no}} created. Change its people, then put it into use.',
+    frozenNotice:
+      'This version has been used and can no longer change. Adjust people in a new version with the same flow. Requests in progress keep the people of their version.',
+    frozenStep:
+      'This version has been used. Adjust its people in a new version.',
+    activeNotice:
+      'This version is in use, and changing it directly needs permission to publish. Adjust people in a new version, then ask a publisher to use it.',
+    activeStep: 'This version is in use. Adjust its people in a new version.',
+    missingNotice: 'Choose people for these steps before using this version.',
+    defaultsNotice:
+      'The default people of these steps have changed. This environment still uses its own.',
+    finishEditing: 'Save or cancel your people changes first.',
+    group_subject: 'Related to the applicant',
+    group_fixed: 'Specific people',
+    group_variables: 'From the form',
+    previewFor: 'Preview for applicant',
+    on: 'On',
+    off: 'Off',
+    replace: 'Replace people',
+    replaceTitle: 'Replace a person',
+    replaceDescription:
+      'Replace one person with another in every step of this version that names them. Roles, departments and other conditions stay as they are.',
+    replaceFrom: 'Replace',
+    replaceTo: 'With',
+    replaceSteps: '{{name}} is named in: {{steps}}',
+    replaceAction: 'Replace',
+    replaced: '{{from}} replaced with {{to}}',
+    useTitle: 'Use V{{no}}?',
+    useDescription:
+      'New requests will follow V{{no}}. Requests in progress keep their version and its people.',
+    samePeople: 'Only people changed, same flow as V{{no}}',
+  },
   versionPage: {
     tabs: {
       flow: 'Flow',

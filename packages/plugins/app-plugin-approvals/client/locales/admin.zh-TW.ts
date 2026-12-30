@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-TW.js';
+import environmentPeople from './environment-people.zh-TW.js';
 import flowView from './flow-view.zh-TW.js';
 import hookEvents from './hook-events.zh-TW.js';
 import versionPage from './version-page.zh-TW.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.zh-TW.js';
 const adminZhTW: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {

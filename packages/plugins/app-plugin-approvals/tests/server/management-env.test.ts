@@ -588,11 +588,19 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
   expect(gone.problems).toContainEqual(
     expect.objectContaining({ level: 'error', code: 'REFERENCE_NOT_FOUND' }),
   );
+  expect((await detail()).unavailablePeople).toEqual(['fin']);
   await failure(
     await admin.fetch(url + '/enable', request({ revision })),
     400,
     'DEFINITION_INVALID',
   );
+
+  // Who configures people finds them, and names the saved ones, without managing users.
+  const lookup = `/approvalFlows/people?ids=${second.id},999999`;
+  expect(await data(await get(configurer.session, lookup))).toMatchObject([
+    { id: second.id },
+  ]);
+  await failure(await get(viewer.session, lookup), 403, 'PERMISSION_DENIED');
 
   const replaced = await data(
     await patch({
@@ -653,13 +661,31 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
   expect(imported.env.nodes.fin.assignee).toEqual([named(second.id)]);
   expect(imported).not.toHaveProperty('sameDefinitionAs');
   expect((await detail()).defaultsUpdated).toEqual([]);
+  // Setting the same people again keeps them, in copies of the version too.
+  const kept = await data(
+    await admin.fetch(
+      nextUrl + '/env',
+      request(
+        {
+          revision: imported.revision,
+          nodes: { fin: { assignee: [named(second.id)] } },
+        },
+        { method: 'PATCH' },
+      ),
+    ),
+  );
+  expect((await detail(nextUrl)).defaultsUpdated).toEqual([]);
+  const { no: keptNo } = await data(await copy(admin, next.versionNo), 201);
+  expect((await detail(`${base}/versions/${keptNo}`)).defaultsUpdated).toEqual(
+    [],
+  );
   // Clearing goes back to the defaults of the new flow.
   const restored = await data(
     await admin.fetch(
       nextUrl + '/env',
       request(
         {
-          revision: imported.revision,
+          revision: kept.revision,
           start: { initiators: null },
           nodes: { fin: { assignee: [] }, pay: { assignee: null } },
         },

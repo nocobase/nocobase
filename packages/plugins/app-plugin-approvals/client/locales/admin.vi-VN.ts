@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.vi-VN.js';
+import environmentPeople from './environment-people.vi-VN.js';
 import flowView from './flow-view.vi-VN.js';
 import hookEvents from './hook-events.vi-VN.js';
 import versionPage from './version-page.vi-VN.js';
@@ -9,6 +10,7 @@ import versionPage from './version-page.vi-VN.js';
 const adminViVN: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
   events: hookEvents,
   status: {

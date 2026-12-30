@@ -8,6 +8,7 @@ import {
   type HandleNode,
   type UserScopeCondition,
 } from '../../shared/definition.js';
+import { isEnvPlaceholder } from '../../shared/user-scope.js';
 /**
  * The people of each step (ui.md 5.10): who starts the approval, who handles each node and who receives the CC, read
  * from flow.json (roles, the way, several people) and env.json (the specific people), and how they are written back.
@@ -62,7 +63,10 @@ export interface PeopleStep {
   readonly users: boolean;
   /** The applicant handles this node or receives a copy. */
   readonly applicant: boolean;
+  /** The people named are part of flow.json, which this environment does not change by replacing one. */
   readonly inline?: boolean;
+  /** Those of `people` who fill the placeholder of a step that also has other conditions. */
+  readonly filled?: readonly ApprovalUserRef[];
   /** A handling node's assignee. */
   readonly assignee?: 'role' | 'users' | 'scope' | 'applicant';
   readonly scope?: readonly UserScopeCondition[];
@@ -126,7 +130,11 @@ export function peopleSteps(
       people,
       users: people.length > 0,
       anyOf: true,
-      inline: !replaced(key),
+      ...(replaced(key)
+        ? {}
+        : entries.some((entry) => isEnvPlaceholder(entry.type))
+          ? { filled: named }
+          : { inline: true }),
     };
   };
   const start: PeopleStep = {
@@ -282,13 +290,16 @@ export function peoplePatch(
     : { nodes: { [key]: { users } } };
 }
 
+/** The people of a step an environment can replace: not those only flow.json names. */
+const replaceable = (step: PeopleStep): readonly ApprovalUserRef[] =>
+  step.inline || !step.users ? [] : (step.filled ?? step.people);
+
 /** Everyone a step names by person, each once, for the chooser's suggestions and the replacement. */
 export function namedPeople(steps: readonly PeopleStep[]): ApprovalUserRef[] {
   const seen = new Map<string, ApprovalUserRef>();
   for (const step of steps)
-    if (step.users && !step.inline)
-      for (const person of step.people)
-        if (!seen.has(person.id)) seen.set(person.id, person);
+    for (const person of replaceable(step))
+      if (!seen.has(person.id)) seen.set(person.id, person);
   return [...seen.values()];
 }
 
@@ -297,12 +308,7 @@ export const stepsWith = (
   steps: readonly PeopleStep[],
   id: string,
 ): PeopleStep[] =>
-  steps.filter(
-    (step) =>
-      !step.inline &&
-      step.users &&
-      step.people.some((person) => person.id === id),
-  );
+  steps.filter((step) => replaceable(step).some((person) => person.id === id));
 
 /** One env.json change that puts `to` where `from` is, keeping the order and naming nobody twice. */
 export function replacePatch(
@@ -314,8 +320,8 @@ export function replacePatch(
   const nodes: Record<string, EnvFieldsPatch> = {};
   for (const step of stepsWith(steps, from)) {
     const field = peopleField(step.type);
-    if (step.scope && field) {
-      const conditions = step.scope.map((condition) =>
+    if (step.scope && field && !step.filled) {
+      const conditions: UserScopeCondition[] = step.scope.map((condition) =>
         condition.type === 'users'
           ? {
               ...condition,
@@ -332,12 +338,14 @@ export function replacePatch(
             }
           : condition,
       );
+      // A copy's conditions leave out the applicant, who stays a recipient.
+      if (step.applicant) conditions.unshift({ type: 'applicant' });
       if (step.key === 'start') start = { [field]: conditions };
       else nodes[step.key] = { [field]: conditions };
       continue;
     }
     const ids: string[] = [];
-    for (const person of step.people) {
+    for (const person of replaceable(step)) {
       const id = person.id === from ? to.id : person.id;
       if (!ids.includes(id)) ids.push(id);
     }

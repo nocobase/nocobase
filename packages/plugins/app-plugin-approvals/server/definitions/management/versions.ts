@@ -17,7 +17,7 @@ import { editableEnv, versionEnv, missingEnv } from '../env.js';
 import { canonical } from '../../../shared/definition/canonical.js';
 import { defaultPeople } from '../../../shared/definition/environment.js';
 import { placedNodes } from '../../../shared/definition/node-paths.js';
-import { PEOPLE_FIELDS } from '../../../shared/user-scope.js';
+import { PEOPLE_FIELDS, scopeValues } from '../../../shared/user-scope.js';
 import type { StoredEnv } from '../../compiler/model.js';
 import { listDeliveries } from '../deliveries.js';
 import { lockFlow, type VersionRow } from '../service.js';
@@ -36,7 +36,8 @@ import {
   inFlight,
   versionViews,
 } from './rows.js';
-import { validateExecutable } from './editor.js';
+import { unavailablePeople } from '../../code/check.js';
+import { KEPT_PEOPLE, keptPeople, validateExecutable } from './editor.js';
 
 export async function remove(
   ctx: ManagementContext,
@@ -210,8 +211,9 @@ export async function versionDetail(
     db,
   )) as VersionRow;
   const env = versionEnv(version, ctx.envLists);
-  const refs = await userRefs(db, envIds(env));
   const flow = parse<Flow>(version.files['flow.json']);
+  const defaults = defaultIds(flow);
+  const refs = await userRefs(db, [...envIds(env), ...defaults]);
   const sources = versionMap(version.files, version.compiledHooks);
   return {
     ...view,
@@ -233,7 +235,7 @@ export async function versionDetail(
     files: version.files,
     dataAccess: await hookDataAccess(sources, db),
     hookManifest: await hookManifest(sources),
-    env: envView(env, refs),
+    env: envView(env, refs, defaults),
     missing: flow
       ? missingEnv(flow, version.env, ctx.envLists).map((item) => ({
           nodeKey: item.node,
@@ -241,8 +243,27 @@ export async function versionDetail(
         }))
       : [],
     defaultsUpdated: await defaultsUpdated(ctx, version, env),
+    unavailablePeople:
+      flow && Array.isArray(flow.nodes) && !version.firstUsedAt
+        ? await unavailablePeople(
+            flow,
+            env,
+            await ctx.options.checkContext(),
+            version.files,
+          )
+        : [],
   };
 }
+
+/** The people flow.json itself names by id. */
+const defaultIds = (flow: Flow | undefined): string[] => [
+  ...new Set(
+    [
+      flow?.start,
+      ...[...placedNodes(flow?.nodes ?? [])].map(({ node }) => node),
+    ].flatMap((owner) => scopeValues(defaultPeople(owner), 'users')),
+  ),
+];
 
 /** The default people of the start or of a step, `allUsers` included, as text to compare. */
 function defaultsOf(flow: Flow | undefined, key: string): string {
@@ -260,7 +281,8 @@ function defaultsOf(flow: Flow | undefined, key: string): string {
 
 /**
  * Where this environment replaces the defaults with the same people as in the previous definition, although flow.json
- * has changed the defaults since. Editing or clearing the people ends it, so nothing has to be stored.
+ * has changed the defaults since. Editing or clearing the people ends it, and so does setting the same people again,
+ * which the version records (`KEPT_PEOPLE`).
  */
 async function defaultsUpdated(
   ctx: ManagementContext,
@@ -275,8 +297,9 @@ async function defaultsUpdated(
     );
     return people && JSON.stringify(canonical(people));
   };
-  const keys = ['start', ...Object.keys(env.nodes ?? {})].filter((key) =>
-    replaced(env, key),
+  const kept = keptPeople(version.origin);
+  const keys = ['start', ...Object.keys(env.nodes ?? {})].filter(
+    (key) => replaced(env, key) && !kept.includes(key),
   );
   if (!flow || !keys.length || version.parentId === null) return [];
   const rows = new Map(
@@ -322,8 +345,10 @@ export async function copyVersion(
         'Review the migrated conflicts before copying this version.',
         { key, no },
       );
+    const kept = keptPeople(source.origin);
     return ctx.options.definitions.insertVersion(tx, {
       key,
+      ...(kept.length ? { origin: { [KEPT_PEOPLE]: kept } } : {}),
       files: source.files,
       compiledHooks: source.compiledHooks ?? null,
       hash: source.hash,

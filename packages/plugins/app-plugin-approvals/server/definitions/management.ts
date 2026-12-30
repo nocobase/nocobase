@@ -183,7 +183,8 @@ export class ApprovalManagement {
 
   /**
    * Writes a version's files and people at `revision`, after checking the actor's permissions and, for the version in
-   * use, that it can still be executed. A version used for submissions cannot change.
+   * use, that it can still be executed. A version used for submissions cannot change. `confirmed` names the steps whose
+   * people were set again as they were, which keeps them although their defaults have changed.
    */
   public saveVersion(
     actor: ManagementActor,
@@ -192,6 +193,7 @@ export class ApprovalManagement {
     files: Record<string, string>,
     env: StoredEnv,
     resolveConflicts = false,
+    confirmed: readonly string[] = [],
   ): Promise<VersionRow> {
     return editorOps.saveVersion(
       this.context,
@@ -201,6 +203,7 @@ export class ApprovalManagement {
       files,
       env,
       resolveConflicts,
+      confirmed,
     );
   }
 

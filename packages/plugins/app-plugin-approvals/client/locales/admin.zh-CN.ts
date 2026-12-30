@@ -1,10 +1,12 @@
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-CN.js';
+import environmentPeople from './environment-people.zh-CN.js';
 import flowView from './flow-view.zh-CN.js';
 import hookEvents from './hook-events.zh-CN.js';
 import versionPage from './version-page.zh-CN.js';
 
 const adminZhCN: typeof admin = {
+  environmentPeople,
   versionPage,
   flowView,
   designerView,

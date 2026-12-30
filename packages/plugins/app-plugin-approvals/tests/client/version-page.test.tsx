@@ -163,6 +163,8 @@ function detail(
     },
     env,
     missing: [],
+    defaultsUpdated: [],
+    unavailablePeople: [],
   };
 }
 
@@ -409,7 +411,7 @@ describe('community version page', () => {
     expect(await screen.findByText('trip is used by Purchase')).toBeVisible();
   });
 
-  it('draws the flow read-only with its branches, and shows the settings of the node chosen in the designer’s panel', async () => {
+  it('draws the flow with its branches, its rules as facts, and shows the settings of the node chosen in the designer’s panel', async () => {
     await open('/settings/approvals/flows/trip/1/flow', {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
@@ -439,43 +441,33 @@ describe('community version page', () => {
 
     // The start is chosen until another node is.
     const start = screen.getByRole('complementary', { name: 'Applicant' });
-    expect(
-      within(start).getByRole('combobox', {
-        name: 'When no assignee is found',
-      }),
-    ).toHaveTextContent('Stop and report a configuration error');
-    expect(
-      within(start).getByRole('radio', { name: 'Only selected users' }),
-    ).toBeChecked();
+    const facts = (panel: HTMLElement, term: string) =>
+      within(panel).getByText(term).closest('dt')?.nextElementSibling;
+    expect(facts(start, 'When no assignee is found')).toHaveTextContent(
+      'Stop and report a configuration error',
+    );
     expect(await within(start).findByText(/Members/)).toBeVisible();
-    expect(
-      within(start).getByRole('combobox', { name: 'Withdrawing' }),
-    ).toHaveTextContent('Before the first node handles it');
-    expect(
-      within(start).getByRole('combobox', { name: 'Withdrawing' }),
-    ).toBeDisabled();
+    expect(facts(start, 'Withdrawing')).toHaveTextContent(
+      'Before the first node handles it',
+    );
 
     fireEvent.click(within(diagram).getByText('Team lead'));
     const lead = await screen.findByRole('complementary', {
       name: 'Team lead',
     });
-    expect(within(lead).getByText('Chosen: Alice')).toBeVisible();
-    expect(within(lead).getByRole('radio', { name: /Any one/ })).toBeChecked();
-    expect(
-      within(lead).getByRole('switch', { name: /Allow returning/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      within(lead)
-        .getAllByRole('switch')
-        .every((toggle) => toggle.getAttribute('aria-disabled') === 'true'),
-    ).toBe(true);
+    expect(within(lead).getByText('Alice')).toBeVisible();
+    expect(facts(lead, 'Approval method')).toHaveTextContent('Any one');
+    expect(facts(lead, 'Allow returning')).toHaveTextContent(
+      'To the applicant',
+    );
     fireEvent.mouseDown(within(lead).getByRole('tab', { name: 'Fields' }));
     fireEvent.click(within(lead).getByRole('tab', { name: 'Fields' }));
-    const amount = await within(lead).findByRole('group', { name: 'Amount' });
     expect(
-      within(amount).getByRole('button', { name: /Read/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(within(amount).getByRole('button', { name: /Edit/ })).toBeDisabled();
+      (await within(lead).findByText('Amount')).closest('li'),
+    ).toHaveTextContent('Read');
+    // The rules are flow.json's: nothing here looks like a control that is only turned off.
+    for (const role of ['switch', 'radio', 'combobox', 'checkbox'])
+      expect(within(lead).queryByRole(role)).toBeNull();
 
     fireEvent.click(within(diagram).getByText('By amount'));
     const route = await screen.findByRole('complementary', {
@@ -539,18 +531,14 @@ describe('community version page', () => {
       };
     };
 
-    // Without the extension its settings are nowhere: no switch, no tag and no other way of deciding.
+    // Without the extension its settings are nowhere: not among the rules and not as a tag.
     const plain = await open('/settings/approvals/flows/trip/1/flow', server);
     const start = await screen.findByRole('complementary', {
       name: 'Applicant',
     });
-    // Only the plugin's own switch: saving drafts.
-    expect(within(start).getAllByRole('switch')).toHaveLength(1);
+    expect(within(start).queryByText('Merge approvals')).toBeNull();
     const before = await leadPanel();
-    expect(within(before.lead).getAllByRole('radio')).toHaveLength(2);
-    expect(
-      within(before.lead).queryByRole('switch', { name: /signers/i }),
-    ).toBeNull();
+    expect(within(before.lead).queryByText(/signers/i)).toBeNull();
     plain.unmount();
 
     const setting = (value: object | undefined, key: string): unknown =>
@@ -560,6 +548,7 @@ describe('community version page', () => {
       tags: (node) =>
         setting(node.actions, 'addSigner') ? ['Signers, back to me'] : [],
       methods: [{ value: 'vote', label: 'By vote', hint: 'Votes decide' }],
+      method: () => 'vote',
       flowSettings: (definition) => [
         {
           key: 'merge',
@@ -610,19 +599,16 @@ describe('community version page', () => {
       server,
       <WithExtension />,
     );
-    const merge = await screen.findByRole('switch', {
-      name: /Merge approvals/,
-    });
-    expect(merge).toBeChecked();
-    expect(merge).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      (await screen.findByText('Merge approvals')).closest('dt')
+        ?.nextElementSibling,
+    ).toHaveTextContent('On');
     const after = await leadPanel();
     expect(
       within(after.diagram).getByText('Signers, back to me'),
     ).toBeVisible();
-    expect(within(after.lead).getAllByRole('radio')).toHaveLength(3);
-    expect(
-      within(after.lead).getByRole('switch', { name: /Adding signers/ }),
-    ).toBeChecked();
+    expect(within(after.lead).getByText('By vote')).toBeVisible();
+    expect(within(after.lead).getByText('Adding signers')).toBeVisible();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
     expect(within(after.diagram).getByText('External review')).toBeVisible();
     // The plugin's summary is the card's line; its type name is not repeated.
@@ -1284,7 +1270,7 @@ describe('community version page', () => {
     }
   });
 
-  it('shows the basic information as the designer does, with nothing to change', async () => {
+  it('shows the basic information as the designer does, with only who can start to change', async () => {
     const server: Server = {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
@@ -1300,12 +1286,6 @@ describe('community version page', () => {
 
     const initiators = document.getElementById('approval-initiators')!;
     expect(initiators).toHaveAccessibleName('Who can start');
-    expect(
-      within(initiators).getByRole('radio', { name: 'Only selected users' }),
-    ).toBeChecked();
-    expect(
-      within(initiators).getByRole('radio', { name: 'All users' }),
-    ).toHaveAttribute('aria-disabled', 'true');
     expect(await within(initiators).findByText('Members')).toBeVisible();
     expect(
       await within(initiators).findByText('Can start it now: 4 people'),
@@ -1379,25 +1359,6 @@ describe('community version page', () => {
       expect(within(fields).getAllByText(kind)[0]).toBeInTheDocument();
   });
 
-  it('shows a used version without a lock notice or a copy', async () => {
-    await open('/settings/approvals/flows/trip/2/basic', {
-      flows: ['view', 'publish', 'manage', 'configure'],
-      calls: [],
-      details: {
-        2: detail(view(2, { frozen: true, firstUsedAt: '2026-12-02' }), {
-          nodes: {},
-        }),
-      },
-    });
-    expect(
-      await screen.findByRole('textbox', { name: 'Applicant instructions' }),
-    ).toBeDisabled();
-    expect(screen.queryByText(/has been used for submissions/)).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Copy as new version' }),
-    ).toBeNull();
-  });
-
   it('offers using another version only to someone who may publish flows', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
@@ -1414,6 +1375,15 @@ describe('community version page', () => {
     const page = await open('/settings/approvals/flows/trip/2/basic', server);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Use this version' }),
+    );
+    // It says first that only new requests are affected.
+    const confirm = await screen.findByRole('alertdialog', { name: 'Use V2?' });
+    expect(confirm).toHaveTextContent(
+      'Requests in progress keep their version and its people.',
+    );
+    expect(server.calls.some((call) => call.method === 'POST')).toBe(false);
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Use this version' }),
     );
     await waitFor(() =>
       expect(page.toasts().map((toast) => toast.title)).toContain(

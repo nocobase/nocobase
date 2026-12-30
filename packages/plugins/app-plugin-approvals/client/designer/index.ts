@@ -1,5 +1,5 @@
 // What Approvals Pro builds its designer from: the flow model and its people, and the parts of the designer the
-// community version page shows read-only.
+// community version page shows, where only people can be changed.
 export {
   APPROVAL_FILE,
   type ApprovalInfo,
@@ -46,6 +46,23 @@ export {
   replacePatch,
   stepsWith,
 } from './people-steps.js';
+export { previewingEnvironment } from './environment-api.js';
+export { EnvironmentScopes } from './environment-scopes.js';
+export {
+  type PeopleEditing,
+  PeopleEditingContext,
+  type PeopleLinkState,
+} from './people-editing.js';
+export {
+  ModifiedBadge,
+  PeopleEditor,
+  type PeopleEditorProps,
+} from './people-editor.js';
+export {
+  ReplacePeopleDialog,
+  type ReplacePeopleDialogProps,
+} from './replace-people-dialog.js';
+export { type StepPeople, stepPeople, unresolvedSteps } from './step-people.js';
 export { ACCESS, accessChoices, resubmitDiffers } from './access.js';
 export {
   DETAIL_COLUMNS_STYLE,
@@ -56,6 +73,8 @@ export { SegmentedControl } from './segmented-control.js';
 export { AccessSegments } from './access-control.js';
 export {
   Choice,
+  Fact,
+  Facts,
   Hint,
   RadioCards,
   Section,

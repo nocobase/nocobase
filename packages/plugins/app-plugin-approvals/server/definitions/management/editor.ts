@@ -5,6 +5,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   isPeopleField,
   peopleField,
+  PEOPLE_FIELDS,
   scopeValues,
   type EnvFields,
   type UserScopeCondition,
@@ -48,6 +49,7 @@ import {
   envSelections,
   isMissingReference,
 } from '../env.js';
+import { canonical } from '../../../shared/definition/canonical.js';
 import { lockFlow, type FlowRow, type VersionRow } from '../service.js';
 import {
   type ManagementContext,
@@ -152,6 +154,33 @@ async function checkVersion(
   return problems;
 }
 
+/** Where a version's `origin` records the steps whose people were kept although their defaults have changed. */
+export const KEPT_PEOPLE = 'keptPeople';
+
+export function keptPeople(origin: VersionRow['origin']): readonly string[] {
+  const kept = origin?.[KEPT_PEOPLE];
+  return Array.isArray(kept)
+    ? kept.filter((key): key is string => typeof key === 'string')
+    : [];
+}
+
+/** The positions `patch` sets to the people they already have. */
+function confirmedPeople(env: StoredEnv, patch: EnvPatch): string[] {
+  const text = (value: unknown) => JSON.stringify(canonical(value ?? null));
+  return Object.entries({ start: patch.start, ...patch.nodes }).flatMap(
+    ([key, fields]) => {
+      const stored = key === 'start' ? env.start : env.nodes?.[key];
+      return PEOPLE_FIELDS.some(
+        (field) =>
+          fields?.[field]?.length &&
+          text(fields[field]) === text(stored?.[field]),
+      )
+        ? [key]
+        : [];
+    },
+  );
+}
+
 export async function patchEnv(
   ctx: ManagementContext,
   actor: ManagementActor,
@@ -167,7 +196,15 @@ export async function patchEnv(
     input,
   );
   return ctx.editorView(
-    await ctx.saveVersion(actor, version, input.revision, version.files, env),
+    await ctx.saveVersion(
+      actor,
+      version,
+      input.revision,
+      version.files,
+      env,
+      false,
+      confirmedPeople(editableEnv(version), input),
+    ),
   );
 }
 
@@ -208,6 +245,7 @@ export async function saveVersion(
   files: Record<string, string>,
   env: StoredEnv,
   resolveConflicts = false,
+  confirmed: readonly string[] = [],
 ): Promise<VersionRow> {
   const { key, id } = version;
   if (version.firstUsedAt)
@@ -255,13 +293,25 @@ export async function saveVersion(
     paths,
     now,
   });
-  const resolution =
-    resolveConflicts && version.legacyConflicts
+  const resolved = resolveConflicts && Boolean(version.legacyConflicts);
+  const originChanges = {
+    ...(resolved ? { unresolvedConflicts: false } : {}),
+    ...(actor.source === 'cli' ? { cli: 'push' } : {}),
+    ...(confirmed.length
       ? {
-          legacyConflicts: null,
-          origin: { ...version.origin, unresolvedConflicts: false },
+          [KEPT_PEOPLE]: [
+            ...new Set([...keptPeople(version.origin), ...confirmed]),
+          ],
         }
-      : {};
+      : {}),
+  };
+  const origin = Object.keys(originChanges).length
+    ? { origin: { ...version.origin, ...originChanges } }
+    : {};
+  const resolution = {
+    ...(resolved ? { legacyConflicts: null } : {}),
+    ...origin,
+  };
   const saved = {
     ...version,
     ...resolution,
@@ -287,9 +337,7 @@ export async function saveVersion(
           f.date('firstUsedAt').empty(),
         ]),
       values: {
-        ...(resolveConflicts && version.legacyConflicts
-          ? { origin: { ...version.origin, unresolvedConflicts: false } }
-          : {}),
+        ...origin,
         files: JSON.stringify(files),
         compiledHooks: artifact,
         hash: saved.hash,
@@ -297,18 +345,13 @@ export async function saveVersion(
         env: { ...env },
         envHash: saved.envHash,
         revision: revision + 1,
-        ...(actor.source === 'cli'
-          ? { origin: { ...version.origin, cli: 'push' } }
-          : {}),
         updatedById: actor.id || null,
         updatedAt: now,
       },
     });
     if (written.updatedCount === 1 && ctx.options.extensions?.versionMeta) {
       await ctx.options.extensions.versionMeta.write(tx, String(id), {
-        ...(resolveConflicts && version.legacyConflicts
-          ? { legacyConflicts: null }
-          : {}),
+        ...(resolved ? { legacyConflicts: null } : {}),
         uiBroken: null,
         fileMeta,
         viaAgent: saved.viaAgent,

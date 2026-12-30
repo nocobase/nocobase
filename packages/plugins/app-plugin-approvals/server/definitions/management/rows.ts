@@ -53,9 +53,11 @@ export function envIds(env: StoredEnv): string[] {
   ];
 }
 
+/** The stored values with names; `defaults` are the people flow.json names by id, who need names as well. */
 export function envView(
   env: StoredEnv,
   refs: ReadonlyMap<string, ApprovalUserRef>,
+  defaults: readonly string[] = [],
 ): ApprovalEnvView {
   const people = (ids: readonly string[]) =>
     ids.map((id) => refs.get(id) ?? { id, nickname: id });
@@ -66,7 +68,7 @@ export function envView(
         isPeopleField(name) ? owner[name] : people(envUsers(owner, name)),
       ]),
     );
-  const named = conditionIds(env);
+  const named = [...new Set([...conditionIds(env), ...defaults])];
   return {
     ...(named.length ? { scopePeople: people(named) } : {}),
     ...(env.start ? { start: fields(env.start) } : {}),

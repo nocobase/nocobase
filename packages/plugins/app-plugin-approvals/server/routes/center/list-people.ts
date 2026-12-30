@@ -97,6 +97,11 @@ const approvalFlowsListPeople: AppApiRouteContribution<AppPluginApplication> =
             'PERMISSION_DENIED',
             'People lookup is unavailable here.',
           );
+        if (query.ids && !detailed)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'Looking people up by id is unavailable here.',
+          );
         if (query.disabled) {
           if (!lookup.disabled.length)
             throw new ApprovalFlowsError(
@@ -107,10 +112,15 @@ const approvalFlowsListPeople: AppApiRouteContribution<AppPluginApplication> =
             await requireAction(c, lookup.disabled[0]);
         }
         return c.json({
-          data: await views().people(query.q, query.pageSize, {
-            disabled: query.disabled === true,
-            detailed,
-          }),
+          data: await views().people(
+            query.q,
+            query.ids?.length ?? query.pageSize,
+            {
+              ...(query.ids ? { allowedIds: query.ids } : {}),
+              disabled: query.disabled === true,
+              detailed,
+            },
+          ),
           meta: {},
         });
       },

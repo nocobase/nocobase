@@ -78,6 +78,11 @@ export interface ApprovalVersionDetail extends ApprovalVersionView {
    * changed their defaults since: worth a look, because this environment still replaces them.
    */
   readonly defaultsUpdated: readonly string[];
+  /**
+   * `start` and the keys of the nodes whose people name something this environment does not have, such as a department,
+   * which keeps the version from being activated. Empty for a version whose people can no longer change.
+   */
+  readonly unavailablePeople: readonly string[];
 }
 
 /**

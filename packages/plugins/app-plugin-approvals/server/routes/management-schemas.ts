@@ -485,7 +485,11 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
     missing,
     defaultsUpdated: z.array(z.string()).meta({
       description:
-        '`start` and the keys of the nodes whose people this environment replaces and carried over, although flow.json has changed their defaults since.',
+        '`start` and the keys of the nodes whose people this environment replaces and carried over, although flow.json has changed their defaults since. Setting the same people again keeps them and ends it.',
+    }),
+    unavailablePeople: z.array(z.string()).meta({
+      description:
+        '`start` and the keys of the nodes whose people name something that does not exist here, such as a department. They keep the version from being used; empty for a version whose people can no longer change.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsVersionDetail' });
