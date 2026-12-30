@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 import {
   authenticationToken,
   authenticatorTypesToken,
@@ -26,7 +24,6 @@ import { userSyncSourceTypesToken } from '../tokens.js';
 export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = NAMESPACE;
   private departments?: DepartmentDirectory;
-  private unsubscribe: (() => void)[] = [];
 
   public override register(): void {
     const { container, config } = this.app;
@@ -100,23 +97,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     this.departments = await connectDepartments(container);
   }
 
-  public override start(): Promise<void> {
-    const { config, container } = this.app;
-    const runs = container.resolve(runServiceToken);
-    // A subscriber cannot load the configuration, which ending drafts has to: it works outside of the notification.
-    const outside = AsyncLocalStorage.snapshot();
-    const check = () => outside(() => runs.endChangedDrafts());
-    // The authenticator of a source belongs to its connection.
-    this.unsubscribe = ['auth', 'userSync'].map((section) =>
-      config.subscribe(section, check),
-    );
-    // The settings may have changed while the application was down.
-    check();
-    return Promise.resolve();
-  }
-
   public override async shutdown(): Promise<void> {
-    for (const unsubscribe of this.unsubscribe) unsubscribe();
     await this.app.container.resolve(runServiceToken).shutdown();
   }
 }

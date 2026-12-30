@@ -1179,71 +1179,20 @@ describe('a source that changes during a sync', () => {
     return { id, shown: await preview(id) };
   };
 
-  /** With a connection of its own, of which a test changes one part. */
-  const ownConnection = (change: object = {}) => ({
-    connectionMode: 'standalone',
-    authenticator: null,
-    connection: {
-      urls: ['ldaps://one.example.com'],
-      bind: { password: 'first-secret' },
-      idAttribute: 'objectGUID',
-      ...change,
-    },
-  });
-  /** Changes the authenticator on the page of Authentication, which knows nothing about syncs. */
-  const inAuthentication = async (values: object) => {
-    const settings = '/authentication/settings/authenticators';
-    const { meta } = await (await admin.fetch(settings)).json();
-    const response = await admin.fetch(`${settings}/corp`, {
-      method: 'PATCH',
-      headers: {
-        origin: 'http://localhost',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        revision: meta.configuration.revision,
-        values,
-        confirmIdentityChange: true,
-      }),
-    });
-    expect([response.status, await response.json()]).toMatchObject([200, {}]);
-  };
-
-  it.each<[string, object, (id: string) => Promise<unknown>, boolean]>([
+  it.each<[string, (id: string) => Promise<unknown>, boolean]>([
     [
       'another authenticator',
-      {},
       (id) => update(id, { authenticator: 'spare' }, eve),
       false,
     ],
     [
       'another external ID attribute in the authenticator',
-      {},
       () => configure(authenticator('corp', { idAttribute: 'entryUUID' })),
       false,
     ],
-    [
-      'another password in the authenticator',
-      {},
-      () => configure(authenticator('corp', { 'bind.password': 'other' })),
-      false,
-    ],
-    [
-      'another server',
-      ownConnection(),
-      (id) =>
-        update(id, ownConnection({ urls: ['ldaps://two.example.com'] }), eve),
-      false,
-    ],
-    [
-      'another password',
-      ownConnection(),
-      (id) => update(id, ownConnection({ bind: { password: 'other' } }), eve),
-      false,
-    ],
-    ['a deleted source', {}, (id) => send('DELETE', `/sources/${id}`), true],
-  ])('writes nothing with %s', async (_, settings, change, sourceDeleted) => {
-    const source = await addSource(settings);
+    ['a deleted source', (id) => send('DELETE', `/sources/${id}`), true],
+  ])('writes nothing with %s', async (_, change, sourceDeleted) => {
+    const source = await addSource();
     has([person('ada')]);
     const { id, shown } = await ready(source);
     await change(source.id);
@@ -1399,128 +1348,6 @@ describe('a source that changes during a sync', () => {
     expect((await confirming).status).toBe(409);
   });
 
-  it('is noticed without anybody opening the sync', async () => {
-    const source = await addSource();
-    has([person('ada')]);
-    const { id } = await ready(source);
-    await inAuthentication({ idAttribute: 'entryUUID' });
-    await vi.waitFor(async () =>
-      expect(await select('userSyncRunItems')).toEqual([]),
-    );
-    await expectCleared(id, 'sourceChanged');
-  });
-
-  it('is noticed when it happened while the application was down', async () => {
-    const source = await addSource();
-    has([person('ada')]);
-    const { id } = await ready(source);
-    // This application is not told, and the next one starts with it.
-    await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
-    const next = await userSyncServer(store, { sources: [directory] })({
-      rootDir: import.meta.dirname,
-      viteDevUrl: false,
-      configPath: testApp.config.path,
-      env: {
-        APP_STORAGE_DIR: `${testApp.config.directory}/next-${randomUUID()}`,
-      },
-    });
-    try {
-      await vi.waitFor(async () =>
-        expect(await select('userSyncRunItems')).toEqual([]),
-      );
-    } finally {
-      await next.close();
-    }
-    await expectCleared(id, 'sourceChanged');
-  });
-
-  it('still writes nothing when the old sync could not be removed at first', async () => {
-    const source = await addSource();
-    has([person('ada')]);
-    const { id, shown } = await ready(source);
-    const refused = vi
-      .spyOn(testApp.connection, 'transaction')
-      .mockImplementationOnce(() => Promise.reject(new Error('stopped')));
-    // Saved all the same.
-    await inAuthentication({ idAttribute: 'entryUUID' });
-    await vi.waitFor(() => expect(refused).toHaveBeenCalled());
-    refused.mockRestore();
-    expect(await select('userSyncRunItems')).toHaveLength(1);
-    expect(await confirm(id, shown)).toMatchObject(
-      refusal(409, 'USER_SYNC_RUN_SOURCE_CHANGED'),
-    );
-    await expectCleared(id, 'sourceChanged');
-    expect(await userOf({ username: 'ada' })).toBeUndefined();
-  });
-
-  it.each<[string, object, (id: string) => Promise<unknown>]>([
-    ['its name', {}, (id) => update(id, { name: 'Renamed' })],
-    [
-      // An empty secret means the saved one.
-      'nothing, as the same connection is saved again',
-      ownConnection(),
-      (id) => update(id, ownConnection({ bind: { password: '' } }), eve),
-    ],
-    [
-      'the name of the authenticator and how it treats accounts',
-      {},
-      () =>
-        inAuthentication({
-          label: 'Renamed directory',
-          updateEmail: true,
-          permissionSets: ['member'],
-        }),
-    ],
-    [
-      'an authenticator it does not use',
-      {},
-      () => configure(authenticator('spare', { idAttribute: 'entryUUID' })),
-    ],
-    [
-      'another source',
-      {},
-      async () => {
-        const other = await addSource({ authenticator: 'spare' });
-        await update(other.id, ownConnection());
-        return send('DELETE', `/sources/${other.id}`);
-      },
-    ],
-    [
-      'the external ID attribute, changed back before it was noticed',
-      {},
-      async () => {
-        await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
-        await configure(authenticator('corp'));
-      },
-    ],
-  ])('goes on when this changes: %s', async (_, settings, change) => {
-    const source = await addSource(settings);
-    has([person('ada')]);
-    const { id, shown } = await ready(source);
-    const answer = (await change(source.id)) as Answer | undefined;
-    if (answer) expect(answer.status).toBeLessThan(300);
-    expect((await confirm(id, shown)).status).toBe(202);
-    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
-  });
-
-  it('keeps nothing a password could be guessed from quickly, and nothing at all once it writes', async () => {
-    const source = await addSource(ownConnection());
-    has([person('ada')]);
-    const seen = async (id: string) =>
-      (await select<{ settings: any }>('userSyncRuns', { id }))[0].settings;
-    const { sourceKey } = await seen((await ready(source)).id);
-    const { id, shown } = await ready(source);
-    const settings = await seen(id);
-    // The same settings, and still another value: it is salted for each sync.
-    expect(settings.sourceKey).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/u);
-    expect(settings.sourceKey).not.toBe(sourceKey);
-    expect(JSON.stringify(settings)).not.toContain('first-secret');
-    expect(JSON.stringify(await get(id))).not.toContain(settings.sourceKey);
-    expect((await confirm(id, shown)).status).toBe(202);
-    await finished(id);
-    expect((await seen(id)).sourceKey).toBeNull();
-  });
-
   it('leaves the sync of the new directory alone when an old one is read to its end late', async () => {
     const source = await addSource();
     has([person('ada')]);
@@ -1574,6 +1401,106 @@ describe('a source that changes during a sync', () => {
     expect((await sync(source)).items).toMatchObject({
       bob: { result: 'ignore', notes: [{ code: 'CREATE_DISABLED' }] },
     });
+  });
+
+  const ownConnection = (change: object = {}) => ({
+    connectionMode: 'standalone',
+    authenticator: null,
+    connection: {
+      urls: ['ldaps://one.example.com'],
+      bind: { password: 'first-secret' },
+      idAttribute: 'objectGUID',
+      ...change,
+    },
+  });
+  const saved = async (answer: Promise<Answer>) =>
+    expect((await answer).status).toBe(200);
+
+  it.each<[string, object, (id: string) => Promise<unknown>]>([
+    [
+      'the authenticator was changed and changed back',
+      {},
+      async (id) => {
+        await saved(update(id, { authenticator: 'spare' }, eve));
+        await saved(update(id, { authenticator: 'corp' }, eve));
+      },
+    ],
+    [
+      'the external ID attribute of its connection was changed and changed back',
+      ownConnection(),
+      async (id) => {
+        await saved(
+          update(id, ownConnection({ idAttribute: 'entryUUID' }), eve),
+        );
+        await saved(update(id, ownConnection(), eve));
+      },
+    ],
+    [
+      'the external ID attribute was changed in Authentication and changed back',
+      {},
+      async () => {
+        for (const change of [{ idAttribute: 'entryUUID' }, {}]) {
+          await configure(authenticator('corp', change));
+          await testApp.application.config.reload();
+        }
+      },
+    ],
+    [
+      'only the server and the password of its connection changed',
+      ownConnection(),
+      (id) =>
+        saved(
+          update(
+            id,
+            ownConnection({
+              urls: ['ldaps://two.example.com'],
+              bind: { password: 'other' },
+            }),
+            eve,
+          ),
+        ),
+    ],
+    [
+      'only the name of the authenticator and how it treats accounts changed',
+      {},
+      () =>
+        configure(
+          authenticator('corp', { label: 'Renamed', updateEmail: true }),
+        ),
+    ],
+  ])('writes what was previewed when %s', async (_, settings, change) => {
+    const source = await addSource(settings);
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    // What the source answers from now on is of no interest to this sync.
+    has([person('grace')]);
+    await change(source.id);
+    expect((await confirm(id, shown)).status).toBe(202);
+    expect(await finished(id)).toMatchObject({
+      result: 'success',
+      counts: { created: 1 },
+    });
+    expect(await userOf({ username: 'ada' })).toBeDefined();
+    expect(await userOf({ username: 'grace' })).toBeUndefined();
+  });
+
+  it('writes what was confirmed before the authenticator changed, and cannot be synced after', async () => {
+    const source = await addSource();
+    has([person('ada')]);
+    const { id, shown } = await ready(source);
+    const held = holdAt('confirm:registered');
+    const confirming = confirm(id, shown);
+    await held.reached;
+    // Authentication does not know about syncs, so nothing keeps it from saving.
+    await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
+    held.release();
+    expect((await confirming).status).toBe(202);
+    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
+    expect(await send('POST', `/sources/${source.id}/startSync`)).toMatchObject(
+      refusal(400, 'USER_SYNC_SOURCE_UNAVAILABLE', {
+        problems: ['identityChanged'],
+      }),
+    );
   });
 
   it('lets both a confirmation and another setting saved at the same moment succeed', async () => {

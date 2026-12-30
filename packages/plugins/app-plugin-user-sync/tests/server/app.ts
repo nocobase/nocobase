@@ -53,7 +53,6 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import userSync, {
   UserSyncSourceError,
-  userSyncSourceTypesToken,
   type UserSyncReadContext,
   type UserSyncSettings,
   type UserSyncSnapshot,
@@ -161,12 +160,7 @@ export const directory: UserSyncSourceType = {
   ],
   authenticator: {
     type: 'corp',
-    toConnection: ({ urls, bind, idAttribute, baseDn }) => ({
-      urls,
-      bind,
-      idAttribute,
-      baseDn,
-    }),
+    toConnection: (entry) => entry,
     accountPolicy: ({ updateEmail, permissionSets }) => ({
       updateEmail: updateEmail === true,
       permissionSets: Array.isArray(permissionSets)
@@ -214,11 +208,7 @@ export function memoryStore(): ConfigStore & {
 
 export function userSyncServer(
   store: ConfigStore,
-  options: {
-    readonly departments?: boolean;
-    /** Registered while booting, as the plugin of a source does. */
-    readonly sources?: readonly UserSyncSourceType[];
-  } = {},
+  options: { readonly departments?: boolean } = {},
 ): TestAppServerFactory {
   class TestSources extends ServiceProvider<AppPluginApplication> {
     public readonly name: string = 'test-sources';
@@ -234,8 +224,6 @@ export function userSyncServer(
       this.release = this.app.container
         .resolve(authenticatorTypesToken)
         .register({ type: 'corp', multiple: true, build: () => ({}) });
-      for (const source of options.sources ?? [])
-        this.app.container.resolve(userSyncSourceTypesToken).register(source);
       return Promise.resolve();
     }
 
@@ -336,7 +324,6 @@ export function userSyncServer(
               label: { type: 'string', writable: true },
               baseDn: { type: 'string', writable: true },
               idAttribute: { type: 'string', writable: true },
-              'bind.password': { type: 'string', secret: true, writable: true },
               updateEmail: { type: 'boolean', writable: true },
               permissionSets: { type: 'array', writable: true },
             },

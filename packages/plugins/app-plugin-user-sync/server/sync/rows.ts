@@ -32,8 +32,6 @@ export interface RunSettings {
   readonly identity: Values;
   readonly identityKey: string;
   readonly providerId: string;
-  /** A fingerprint of `settingsOf` the source, secrets included. `null` once the sync writes. */
-  readonly sourceKey: string | null;
   readonly syncUsers: boolean;
   readonly syncDepartments: boolean;
   readonly plan: PlanSettings;

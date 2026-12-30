@@ -28,8 +28,6 @@ Departments can be chosen in the settings of a source, but are not read or writt
 
 A person who is missing from the source or disabled there is only reported. A sync never disables or deletes an account.
 
-A sync that was not confirmed can only go on while its source has the authenticator, external ID and connection it was read with, passwords and keys included. When they differ, or the source was deleted, nothing is written: start the sync again. What was read is removed shortly after the application learns of the change, and at the latest when somebody goes on with the sync. Renaming the source or its authenticator, its sync options, its linking rules and how the authenticator treats accounts have no such effect: a sync goes on with the settings it started with.
-
 Only one source is written at a time in an application. Starting a sync replaces one of the same source that was not confirmed yet. When the server stops while writing, what was written stays, and the sync is closed as failed once its deadline has passed and somebody opens the list or starts another one.
 
 ## Settings

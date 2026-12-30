@@ -50,10 +50,7 @@ export interface UserSyncAccountPolicy {
 export interface UserSyncAuthenticatorSupport {
   /** The authenticator type, such as `ldap`. */
   readonly type: string;
-  /**
-   * Answers only what the connection needs: a sync that was not confirmed cannot go on when any of it changed. Throw
-   * `CONFIG_INVALID` when a setting the connection needs is missing.
-   */
+  /** Throw `CONFIG_INVALID` when a setting the connection needs is missing. */
   toConnection(entry: UserSyncSettings): UserSyncSettings;
   accountPolicy?(entry: UserSyncSettings): UserSyncAccountPolicy;
 }

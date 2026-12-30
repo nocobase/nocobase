@@ -10,7 +10,6 @@ import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import type { ConnectionMode } from '../../shared/contracts.js';
 import {
   isEmpty,
-  isGroup,
   valueAt,
   withValue,
   type Values,
@@ -152,37 +151,7 @@ export class SourceCatalog {
       return undefined;
     }
   }
-
-  /** `settingsOf` a source as it is configured now, or `undefined` while that cannot be told. */
-  public settingsOf(id: string): string | undefined {
-    const entry = this.configured().get(id);
-    try {
-      return entry && settingsOf(this.open(id, entry));
-    } catch {
-      return undefined;
-    }
-  }
 }
-
-/**
- * What a draft of the source depends on: which directory it is and all of how it is reached, as a source may use
- * settings that are on no form. It holds secrets: keep `fingerprintOf` it instead, and never log it.
- */
-export const settingsOf = ({
-  identity,
-  providerId,
-  connection,
-}: OpenSource): string =>
-  // The same text for the same values, in whatever order their keys are.
-  JSON.stringify([identity.key, providerId, connection], (_, part: unknown) =>
-    isGroup(part)
-      ? Object.fromEntries(
-          Object.keys(part)
-            .sort()
-            .map((key) => [key, part[key]]),
-        )
-      : part,
-  );
 
 export function authenticatorLabel(
   name: string,
