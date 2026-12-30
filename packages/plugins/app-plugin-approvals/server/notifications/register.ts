@@ -26,6 +26,7 @@ import {
 } from '../tokens.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import {
+  DEFAULT_TEMPLATE_CHANNEL,
   NOTICE_CHANNEL_ORDER,
   approvalNoticeKind,
   noticeEvents,
@@ -41,9 +42,15 @@ import {
   type NoticeExtension,
   type RegisteredNoticeDefaults,
 } from '../../shared/notifications/templates.js';
+import { withDocumentLink } from '../../shared/notifications/defaults-v1.js';
 import { createMessageRenderer } from '../../shared/notifications/render.js';
 import { noticeSample } from '../../shared/notifications/samples.js';
-import { saveTemplate, templateEdition } from './application-templates.js';
+import {
+  customizedTemplateChannels,
+  saveTemplate,
+  templateEdition,
+  templateSummary,
+} from './application-templates.js';
 
 export interface ApprovalNotificationEventDefinition {
   /** Unique event key. Extensions should use a package-specific namespace. */
@@ -265,6 +272,7 @@ function registerEvent(
     locale: string,
     source: NotificationTemplateContent,
     channel = 'in-app',
+    options?: { readonly sharedDefault?: boolean },
   ) =>
     previewMessage(
       definition.context,
@@ -274,14 +282,38 @@ function registerEvent(
       url ?? 'https://app.example.test/approvals/123',
       extension,
       builtins,
+      options?.sharedDefault,
     );
   const database = () =>
     app.container.resolve(databaseManagerToken).connection();
   const kind = approvalNoticeKind(event);
-  const read = async (locale: string, channel = 'in-app') => ({
-    ...(await templateEdition(database(), event, channel, locale)),
-    defaults: defaults(locale, channel),
-  });
+  const read = async (locale: string, channel?: string) => {
+    const db = database();
+    if (!channel) {
+      return {
+        ...(await templateEdition(db, event, DEFAULT_TEMPLATE_CHANNEL, locale)),
+        defaults: defaults(locale, undefined),
+      };
+    }
+    const [edition, shared] = await Promise.all([
+      templateEdition(db, event, channel, locale),
+      templateEdition(db, event, DEFAULT_TEMPLATE_CHANNEL, locale),
+    ]);
+    const builtin = defaults(locale, channel);
+    const sharedBody = shared.overrides.body;
+    const inheritedBody = sharedBody
+      ? channel === 'email' && !sharedBody.includes('{{document.url}}')
+        ? withDocumentLink(sharedBody, 'email')
+        : sharedBody
+      : builtin.body;
+    return {
+      ...edition,
+      defaults: {
+        title: shared.overrides.title ?? builtin.title,
+        body: inheritedBody,
+      },
+    };
+  };
   const template: Omit<
     NotificationTemplateDefinition,
     'channels' | 'channelSelection'
@@ -327,9 +359,15 @@ function registerEvent(
         : preview(locale, source, channel);
     },
     applicationTemplate: {
-      byChannel: channels().length > 0,
+      channelOverrides: channels().length > 0,
       read,
-      async save(locale, parts, revision, _actor, channel = 'in-app') {
+      async save(
+        locale,
+        parts,
+        revision,
+        _actor,
+        channel = DEFAULT_TEMPLATE_CHANNEL,
+      ) {
         for (const source of Object.values(parts)) {
           if (
             !source.trim() ||
@@ -347,6 +385,9 @@ function registerEvent(
         );
       },
       sample: preview,
+      summary: () => templateSummary(database(), event),
+      customizedChannels: (locale) =>
+        customizedTemplateChannels(database(), event, locale),
     },
   };
 
@@ -370,8 +411,10 @@ function previewMessage(
   url: string,
   extension?: NoticeExtension,
   builtins?: RegisteredNoticeDefaults,
+  sharedDefault = false,
 ): NotificationTemplateContent {
   const sample = noticeSample(locale);
+  const templateSlot = sharedDefault ? DEFAULT_TEMPLATE_CHANNEL : channel;
   return createMessageRenderer(
     event,
     {
@@ -401,7 +444,7 @@ function previewMessage(
     new Map(),
     locale,
     locale,
-    { [extension?.event ?? event]: { [channel]: { [locale]: source } } },
+    { [extension?.event ?? event]: { [templateSlot]: { [locale]: source } } },
     extension,
     extension?.samples[locale],
     undefined,

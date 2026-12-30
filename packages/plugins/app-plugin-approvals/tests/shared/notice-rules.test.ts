@@ -86,4 +86,74 @@ describe('notice channels', () => {
       ]),
     ).toEqual(['in-app', 'email', 'web-push', 'pager', 'team']);
   });
+
+  it('falls back from channel override to shared default application template with email auto-link', () => {
+    const defaults = {
+      todo: {
+        default: {
+          'en-US': {
+            title: 'Shared: {{document.title}}',
+            body: 'Shared body for {{document.title}}',
+          },
+        },
+        email: {
+          'en-US': {
+            title: 'Email only: {{document.title}}',
+          },
+        },
+      },
+    };
+    expect(
+      noticeTemplate(
+        'todo',
+        'title',
+        undefined,
+        new Map(),
+        'en-US',
+        'en-US',
+        defaults,
+        undefined,
+        'email',
+      ),
+    ).toBe('Email only: {{document.title}}');
+    expect(
+      noticeTemplate(
+        'todo',
+        'title',
+        undefined,
+        new Map(),
+        'en-US',
+        'en-US',
+        defaults,
+        undefined,
+        'in-app',
+      ),
+    ).toBe('Shared: {{document.title}}');
+    expect(
+      noticeTemplate(
+        'todo',
+        'body',
+        undefined,
+        new Map(),
+        'en-US',
+        'en-US',
+        defaults,
+        undefined,
+        'in-app',
+      ),
+    ).toBe('Shared body for {{document.title}}');
+    expect(
+      noticeTemplate(
+        'todo',
+        'body',
+        undefined,
+        new Map(),
+        'en-US',
+        'en-US',
+        defaults,
+        undefined,
+        'email',
+      ),
+    ).toBe('Shared body for {{document.title}}\n\n{{document.url}}');
+  });
 });

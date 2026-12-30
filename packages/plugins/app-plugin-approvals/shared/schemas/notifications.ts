@@ -9,6 +9,16 @@ export const noticeOverrideSchema: JsonSchema = {
       propertyNames: {
         pattern: '^(?!channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
       },
+      properties: {
+        default: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            title: { type: 'string', pattern: '\\S' },
+            body: { type: 'string', pattern: '\\S' },
+          },
+        },
+      },
       additionalProperties: {
         anyOf: [
           { type: 'boolean' },
@@ -50,6 +60,16 @@ export function notificationSchemaFor(extra: readonly string[]): JsonSchema {
     additionalProperties: false,
     properties: {
       $schema: { type: 'string' },
+      enabled: { type: 'boolean' },
+      channels: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          pattern: '^(?!default$|channels$|title$|body$)[a-zA-Z][a-zA-Z0-9_.-]*$',
+        },
+      },
       events: { $ref: '#/$defs/events' },
     },
     $defs: {

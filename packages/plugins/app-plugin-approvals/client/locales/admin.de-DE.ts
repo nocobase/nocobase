@@ -632,6 +632,129 @@ const adminDeDE: LocaleResource<typeof admin> = {
       returned: 'Zur Überarbeitung zurückgegeben',
       terminated: 'Beendet',
     },
+    manageGlobalTemplates: 'Globale Vorlagen verwalten',
+    policySection: 'Zustellkanäle',
+    modeDefaultTitle: 'Anwendungsstandards verwenden',
+    modeDefaultDesc: 'Den Systemstandardkanälen folgen',
+    modeCustomTitle: 'Kanäle für diese Genehmigung festlegen',
+    modeCustomDesc: 'Kanäle für alle Ereignisse hier wählen',
+    modeMuteTitle: 'Alle Benachrichtigungen ausschalten',
+    modeMuteDesc: 'Erinnerungen für alle Ereignisse pausieren',
+    channelNotConfigured: 'Nicht konfiguriert',
+    defaultChannelsHint:
+      'Anwendungsstandards (schreibgeschützt; Kopien schließen E-Mail standardmäßig aus). Wechseln Sie zum Ändern zu „Kanäle für diese Genehmigung festlegen“.',
+    customChannelsLastHint:
+      'Behalten Sie mindestens einen Kanal bei oder wählen Sie „Alle Benachrichtigungen ausschalten“.',
+    customChannelsHint:
+      'Gilt für alle Ereignisse ohne Kanalüberschreibung; Nachrichtentexte übernehmen weiterhin globale Vorlagen.',
+    muteBanner:
+      'Alle Benachrichtigungen sind für diese Genehmigung ausgeschaltet. Bearbeiter und Antragsteller müssen das Genehmigungszentrum direkt prüfen.',
+    muteSavedRulesHint:
+      'Vorhandene benutzerdefinierte Regeln ({{count}}) bleiben erhalten und werden beim erneuten Aktivieren wieder wirksam.',
+    activeEventsHint:
+      'Aktive Ereignisse (klicken Sie auf ein Ereignis, um die Standardvorlage anzuzeigen oder eine benutzerdefinierte Regel hinzuzufügen)',
+    nodeRuleCount: '(+{{count}} Knoten)',
+    customRulesSection: 'Benutzerdefinierte Regeln',
+    addCustomRule: 'Benutzerdefinierte Regel hinzufügen',
+    scopeColumn: 'Geltungsbereich',
+    copyColumn: 'Nachrichtentext',
+    enabledColumn: 'Aktiviert',
+    scopeFlow: 'Gesamte Genehmigung',
+    scopeNode: 'Knoten: {{name}}',
+    deliveryOff: 'Nicht senden',
+    deliveryOverrideBadge: 'Überschrieben',
+    deliveryFollowApproval: 'Genehmigung folgen ({{channels}})',
+    copyCustomBadge: 'Benutzerdefiniert',
+    copyFollowApproval: 'Genehmigungstext folgen',
+    copyGlobalDefault: 'Globaler Standard',
+    emptyRulesTitle: 'Noch keine benutzerdefinierten Regeln',
+    emptyRulesDesc:
+      'Alle Ereignisse verwenden die obigen Zustellkanäle und die globalen Standardvorlagen.',
+    redundantBadge: 'Entspricht der Standardrichtlinie',
+    redundantHint:
+      'Sowohl Kanäle als auch Text folgen den Standards. Klicken Sie zum Anpassen auf die Zeile oder',
+    removeRule: 'Regel entfernen',
+    ruleRemoved:
+      'Benutzerdefinierte Regel entfernt und Standards wiederhergestellt.',
+    ruleEnabledToast: 'Benachrichtigungen für {{name}} ({{scope}}) aktiviert.',
+    ruleDisabledToast:
+      'Benachrichtigungen für {{name}} ({{scope}}) deaktiviert.',
+    ruleEnabledRedundantToast:
+      '{{name}} aktiviert. Entspricht nun den Standardeinstellungen; klicken Sie auf die Zeile zum Anpassen oder Entfernen.',
+    previewBanner:
+      'Noch nicht angepasst. Verwendet die obigen Kanäle ({{channels}}) und die globale Anwendungsvorlage.',
+    previewDefaultHeading: 'Vorschau des aktuellen Standardtexts',
+    editGlobalDefault: 'Globalen Standard bearbeiten',
+    addRuleForEvent: 'Benutzerdefinierte Regel für dieses Ereignis hinzufügen',
+    addRuleTitle: 'Benutzerdefinierte Regel hinzufügen',
+    editRuleTitle: 'Benutzerdefinierte Regel bearbeiten',
+    ruleDrawerDesc:
+      'Konfigurieren Sie Zustellkanäle und Nachrichtentext unabhängig voneinander; unveränderte Teile übernehmen weiterhin Standards.',
+    scopeTaken: ' (hat bereits eine Regel)',
+    duplicateRuleWarning:
+      'Für {{event}} ({{scope}}) existiert bereits eine benutzerdefinierte Regel.',
+    openExistingRule: 'Vorhandene Regel öffnen',
+    ruleDeliveryInherit: 'Genehmigungskanälen folgen',
+    ruleDeliveryCustom: 'Kanäle festlegen',
+    ruleDeliveryCustomDesc: 'Kanäle für diesen Bereich überschreiben',
+    ruleDeliveryOff: 'Nicht senden',
+    ruleDeliveryOffDesc: 'Erinnerungen für diesen Bereich ausschalten',
+    ruleDeliveryPaused: 'Pausiert',
+    customCopyToggle: 'Nachrichtentext anpassen',
+    customCopyFollowGlobal:
+      'Deaktiviert lassen, um der globalen Vorlage zu folgen',
+    customCopyFollowApproval:
+      'Deaktiviert lassen, um dem Genehmigungstext zu folgen',
+    sharedCopyTab: 'Gemeinsam (alle Kanäle)',
+    addChannelCopy: 'Kanalspezifischer Text',
+    removeChannelCopy: 'Kanalüberschreibung entfernen',
+    channelCopyHint:
+      'Überschreibt nur {{channel}}. Entfernen, um wieder dem gemeinsamen Text zu folgen.',
+    channelCopyPreviewNote:
+      'Hinweis: {{channel}} hat einen eigenen Text, der beim Versand Vorrang hat.',
+    emailAutoLinkPreview:
+      'Wird automatisch angehängt, wenn im E-Mail-Text keine Link-Variable vorhanden ist',
+    noOpAddWarning:
+      'Passen Sie mindestens Kanäle oder Nachrichtentext an: wählen Sie „Kanäle festlegen“, „Nicht senden“ oder aktivieren Sie „Nachrichtentext anpassen“.',
+    noOpEditWarning:
+      'Kanäle und Text entsprechen beide den Standards, was dem Fehlen einer Regel entspricht. Löschen Sie die Regel oder passen Sie den Text an.',
+    deleteAndRestore: 'Löschen und Standard wiederherstellen',
+    deleteRule: 'Regel löschen',
+    saveRule: 'Regel speichern',
+    ruleAddedToast:
+      'Benutzerdefinierte Regel für {{event}} ({{scope}}) hinzugefügt.',
+    ruleSavedToast: 'Regeländerungen gespeichert.',
+    closeDrawer: 'Schließen',
+    cancel: 'Abbrechen',
+    enableRuleAria: 'Benachrichtigungen für {{name}} aktivieren',
+    nodeSummaryTitle: 'Benachrichtigungseinstellungen',
+    nodeSummaryDefaultChannels: 'Standardkanäle der Genehmigung: {{channels}}',
+    nodeSummaryMuted:
+      'Alle Benachrichtigungen sind für diese Genehmigung ausgeschaltet',
+    nodeSummaryFollowAll:
+      'Alle Ereignisse für diesen Knoten folgen den Genehmigungseinstellungen.',
+    nodeSummaryAddRule: 'Regel für diesen Knoten hinzufügen',
+    nodeSummaryAllConfigured: 'Alle Ereignisse konfiguriert',
+    nodeSummaryGoToPage: 'Tab Benachrichtigungen öffnen',
+    nodeSummaryEdit: 'Bearbeiten',
+    nodeSummaryChannels: 'Kanäle: {{channels}}',
+    nodeSummaryCustomCopy: 'Benutzerdefinierter Text',
+    nodeSummaryFollowDefault: 'Folgt Standards',
+    offHints: {
+      todo: 'Bearbeiter erhalten keine Aufgabenerinnerungen und müssen das Genehmigungszentrum prüfen; der Ablauf könnte stocken.',
+      unassigned:
+        'Genehmigungsadministratoren werden nicht benachrichtigt, wenn ein Schritt keinen Bearbeiter hat.',
+      cc: 'Personen in Kopie werden nicht benachrichtigt und müssen das Genehmigungszentrum prüfen.',
+      approved:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung abgeschlossen ist.',
+      rejected:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung abgelehnt wird.',
+      returned:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung zur Änderung zurückgesendet wird.',
+      terminated:
+        'Antragsteller werden nicht benachrichtigt, wenn ein Administrator die Genehmigung beendet.',
+      default: 'Empfänger erhalten für dieses Ereignis keine Erinnerungen.',
+    },
     triggers: {
       todo: 'Sobald eine Aufgabe bearbeitet werden kann, ihren Bearbeiter benachrichtigen.',
       unassigned:

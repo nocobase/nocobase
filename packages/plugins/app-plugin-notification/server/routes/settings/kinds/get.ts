@@ -65,14 +65,18 @@ const route: AppApiRouteContribution<
     }),
     apiValidator('param', kindParams),
     apiValidator('query', kindChannelQuery),
-    (context) =>
-      context.json({
-        data:
-          kinds().get(
-            context.req.valid('param').kindId,
-            context.req.valid('query').channelType,
-          ) ?? kindNotFound(context as Context),
-      }),
+    async (context) => {
+      const id = context.req.valid('param').kindId;
+      const view = kinds().get(id, context.req.valid('query').channelType);
+      if (!view) return kindNotFound(context as Context);
+      const templateSummary = await kinds().templateSummary(id);
+      return context.json({
+        data: {
+          ...view,
+          ...(templateSummary !== undefined && { templateSummary }),
+        },
+      });
+    },
   );
   return new Hono().route('/', router);
 });

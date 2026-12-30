@@ -73,7 +73,8 @@ const route: AppApiRouteContribution<
     apiValidator('param', kindParams),
     apiValidator('json', previewInput),
     async (context) => {
-      const { locale, draft, channelType } = context.req.valid('json');
+      const { locale, draft, channelType, previewChannelType } =
+        context.req.valid('json');
       try {
         return context.json({
           data:
@@ -82,6 +83,7 @@ const route: AppApiRouteContribution<
               locale,
               draft,
               channelType,
+              previewChannelType,
             )) ?? kindNotFound(context as Context),
         });
       } catch (error) {

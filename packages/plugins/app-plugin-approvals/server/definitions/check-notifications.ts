@@ -3,7 +3,11 @@ import type {
   FlowNode,
 } from '../../shared/definition/types.js';
 import {
+  DEFAULT_TEMPLATE_CHANNEL,
+  NOTICE_CHANNEL_ORDER,
+  channelOptions,
   noticeScopes,
+  sortNoticeChannels,
   type NoticeResolver,
   noticeColumns,
   noticeEvents,
@@ -74,16 +78,44 @@ export function checkNotifications(
           const key = options[part];
           if (!key) continue;
           const at = path + '/' + event + '/' + channel + '/' + part;
-          const effective = noticeScopes(
-            config,
-            event,
-            part,
-            channel,
-            owner,
-            nodes,
-            basis,
-            resolve,
-          );
+          const effective =
+            channel === DEFAULT_TEMPLATE_CHANNEL
+              ? [
+                  ...new Set(
+                    sortNoticeChannels([
+                      ...NOTICE_CHANNEL_ORDER,
+                      ...(config.channels ?? []),
+                      ...Object.keys(rule),
+                    ])
+                      .filter(
+                        (type) =>
+                          type !== DEFAULT_TEMPLATE_CHANNEL &&
+                          channelOptions(rule, type)[part] === undefined,
+                      )
+                      .flatMap((type) =>
+                        noticeScopes(
+                          config,
+                          event,
+                          part,
+                          type,
+                          owner,
+                          nodes,
+                          basis,
+                          resolve,
+                        ),
+                      ),
+                  ),
+                ]
+              : noticeScopes(
+                  config,
+                  event,
+                  part,
+                  channel,
+                  owner,
+                  nodes,
+                  basis,
+                  resolve,
+                );
           let present = false;
           for (const [language, messages] of locales) {
             const template = messages[key];

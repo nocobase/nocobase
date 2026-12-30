@@ -942,77 +942,52 @@ describe('community version page', () => {
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
-    // The designer's table: every channel the application has, checked when the community engine sends through it.
-    const table = await screen.findByRole('table', {
-      name: 'Approval notifications',
+    // Refactored read-only delivery channels policy card + active events pill strip.
+    const policySection = await screen.findByRole('region', {
+      name: 'Delivery channels',
     });
-    const copied = within(table)
-      .getByRole('button', { name: 'Copy' })
-      .closest('tr')!;
     expect(
-      within(copied).getByRole('checkbox', { name: 'In app' }),
-    ).toBeChecked();
-    expect(
-      within(copied).getByRole('checkbox', { name: 'Email' }),
-    ).not.toBeChecked();
-    const task = within(table)
-      .getByRole('button', { name: 'New task' })
-      .closest('tr')!;
-    // The version turns email off for tasks, which only Approvals Pro applies.
-    expect(within(task).getByRole('checkbox', { name: 'Email' })).toBeChecked();
-    expect(within(task).getByText('Application default')).toBeVisible();
-    for (const box of within(table).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
-
-    // Opening an event shows its template and a preview, and nothing to change them.
-    fireEvent.click(within(table).getByRole('button', { name: 'New task' }));
-    const details = await screen.findByText('Notification template');
-    const panel = details.closest('td')!;
-    // The title is the one the application sets, as notifications are sent; the body is still the built-in one.
-    const title = within(panel).getByLabelText('Title');
-    expect(title).toHaveValue('Task: {{document.title}}');
-    expect(title).toHaveAttribute('readonly');
-    const body = within(panel).getByLabelText('Body');
-    expect(body).toHaveValue(
-      '“{{document.title}}” is at step “{{node.name}}” and waiting for your action.',
-    );
-    expect(body).toHaveAttribute('readonly');
-    expect(within(panel).getByText('Application default')).toBeVisible();
-    expect(within(panel).getByText('Built-in default')).toBeVisible();
-    expect(within(panel).getByText('Channel preview')).toBeVisible();
-    expect(within(panel).getByText('Task: Example request')).toBeVisible();
-    expect(
-      screen.queryByRole('button', {
-        name: /customize|insert variable|restore|copy to/i,
+      within(policySection).getByRole('radio', {
+        name: /Use application defaults/,
       }),
-    ).toBeNull();
-
-    // The community engine notifies the applicant when an administrator terminates an approval, so it is listed too;
-    // the events Approvals Pro adds are not.
-    const terminated = within(table)
-      .getByRole('button', { name: 'Terminated' })
-      .closest('tr')!;
-    expect(terminated).toHaveTextContent('Applicant');
-    for (const box of within(terminated).getAllByRole('checkbox'))
+    ).toBeChecked();
+    for (const radio of within(policySection).getAllByRole('radio'))
+      expect(radio).toBeDisabled();
+    for (const box of within(policySection).getAllByRole('checkbox'))
       expect(box).toHaveAttribute('aria-disabled', 'true');
     expect(
-      within(table).queryByRole('button', { name: 'Reminder' }),
+      within(policySection).queryByRole('button', { name: 'Reminder' }),
     ).toBeNull();
     expect(
-      within(table).queryByRole('button', { name: 'Missing assignee' }),
+      within(policySection).queryByRole('button', { name: 'Missing assignee' }),
     ).toBeNull();
-    fireEvent.click(within(table).getByRole('button', { name: 'Terminated' }));
-    const ended = (
-      await screen.findByText(
-        'Your Business trip “Example request” was terminated',
-      )
-    ).closest('td')!;
-    const [endedTitle, endedBody] = within(ended).getAllByRole('textbox');
-    expect(endedTitle).toHaveValue(
-      'Your {{approval.name}} “{{document.title}}” was terminated',
+
+    // Clicking an event pill opens the read-only preview drawer with the application default title and built-in body.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'New task' }),
     );
-    expect(endedTitle).toHaveAttribute('readonly');
-    expect(endedBody).toHaveAttribute('readonly');
+    const taskDrawer = within(await screen.findByRole('dialog'));
+    expect(await taskDrawer.findByText('Channel preview')).toBeVisible();
+    expect(taskDrawer.getByText('Task: Example request')).toBeVisible();
+    expect(
+      taskDrawer.queryByRole('button', { name: /add custom rule|save/i }),
+    ).toBeNull();
+    fireEvent.click(taskDrawer.getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The community engine notifies the applicant when an administrator terminates an approval.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'Terminated' }),
+    );
+    const endedDrawer = within(await screen.findByRole('dialog'));
+    expect(
+      await endedDrawer.findByText(
+        'Your Business trip “Example request” was terminated',
+      ),
+    ).toBeVisible();
+    expect(
+      endedDrawer.queryByRole('button', { name: /add custom rule|save/i }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', {
         name: /customize|insert variable|restore|copy to/i,
@@ -1127,17 +1102,18 @@ describe('community version page', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Approved' }));
+    const drawer = await screen.findByRole('dialog');
     expect(
-      await screen.findByText(
+      await within(drawer).findByText(
         'Your Business trip “Example request” was approved',
       ),
     ).toBeVisible();
     const card = () =>
-      document.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
-    for (const [language, wording, sample, person] of [
-      ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
-      ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
-      ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
+      drawer.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
+    for (const [language, labelPattern, wording, sample, person] of [
+      ['ja-JP', /Japanese|日本語/, 'が承認されました', '申請のサンプル', '佐藤'],
+      ['ko-KR', /Korean|한국어/, '승인되었습니다', '예시 문서', '김민수'],
+      ['ru-RU', /Russian|русский/i, 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
       const load = locales[language]!;
       let arrive = (): void => undefined;
@@ -1149,32 +1125,31 @@ describe('community version page', () => {
         arrive();
         loader.mockRestore();
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Language' }));
-      const choice = await screen.findByRole('menuitemradio', {
-        name: language,
+      fireEvent.click(
+        within(drawer).getByRole('combobox', { name: 'Language' }),
+      );
+      const choice = await screen.findByRole('option', {
+        name: labelPattern,
       });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
       fireEvent.click(choice);
-      // Choosing leaves the menu open.
-      fireEvent.keyDown(choice, { key: 'Escape' });
       // While the language's words load, the message is left out: neither the interface's words nor the language before.
       await waitFor(() => expect(loader).toHaveBeenCalled());
       expect(card()).toHaveTextContent('Channel preview');
       expect(card()).not.toHaveTextContent('Business trip');
       expect(card().querySelector('[aria-busy="true"]')).not.toBeNull();
       arrive();
-      const [title] = await screen.findAllByText(new RegExp(sample));
+      const [title] = await within(drawer).findAllByText(new RegExp(sample));
       expect(title).toHaveTextContent('Business trip');
       expect(title).toHaveTextContent(wording);
-      expect(screen.queryByText(/Example request/)).toBeNull();
+      expect(within(drawer).queryByText(/Example request/)).toBeNull();
       expect(card().querySelector('[aria-busy="true"]')).toBeNull();
-      const preview = title.closest('td')!;
-      expect(within(preview).getByText('Channel preview')).toBeVisible();
-      const email = within(preview).getByRole('tab', { name: 'Email' });
+      const email = within(card()).getByRole('button', { name: 'Email' });
       fireEvent.click(email);
       expect(
-        await within(preview).findByText(`${person} <alex@example.test>`),
+        await within(card()).findByText(`${person} <alex@example.test>`),
       ).toBeVisible();
-      fireEvent.click(within(preview).getByRole('tab', { name: 'In app' }));
+      fireEvent.click(within(card()).getByRole('button', { name: 'In app' }));
     }
   });
 

@@ -56,7 +56,7 @@ const route: AppApiRouteContribution<
       const sent =
         (await runtime().store.countSendsByKind?.(since)) ??
         new Map<string, number>();
-      const data = kinds()
+      const matched = kinds()
         .list()
         .filter(
           (item) =>
@@ -88,8 +88,17 @@ const route: AppApiRouteContribution<
                 .join(' ')
                 .toLowerCase()
                 .includes(query.search.toLowerCase())),
-        )
-        .map((item) => ({ ...item, sentLast7Days: sent.get(item.id) ?? 0 }));
+        );
+      const summaries = await Promise.all(
+        matched.map((item) => kinds().templateSummary(item.id)),
+      );
+      const data = matched.map((item, index) => ({
+        ...item,
+        ...(summaries[index] !== undefined && {
+          templateSummary: summaries[index],
+        }),
+        sentLast7Days: sent.get(item.id) ?? 0,
+      }));
       return context.json({ data, meta: { total: data.length } });
     },
   );

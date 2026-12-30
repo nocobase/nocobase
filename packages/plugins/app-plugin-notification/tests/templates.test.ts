@@ -440,6 +440,157 @@ describe('kind routes own their permission boundary', () => {
     });
   });
 
+  it('supports shared default templates with optional per-channel overrides and summary metadata', async () => {
+    const { router, registry } = await fixture();
+    const store = new Map<
+      string,
+      { revision: number; title?: string; body?: string }
+    >();
+    const slotKey = (locale: string, channel?: string) =>
+      `${channel ?? 'default'}:${locale}`;
+    registry.register({
+      id: 'approvalFlows.todo',
+      contributor: '@nocobase/app-plugin-approvals',
+      category: 'Approvals',
+      name: 'New task',
+      trigger: 'Task assigned',
+      recipients: 'Assignee',
+      businessRule: 'Selected by approval administrator',
+      locales: ['en-US', 'zh-CN'],
+      languagePolicy: 'Recipient language',
+      variables: [{ name: 'document.title', description: 'Title' }],
+      channelSelection: 'sender',
+      channels: ['in-app', 'email', 'web-push'],
+      content: () => ({ title: 'Built-in', body: 'Built-in body' }),
+      applicationTemplate: {
+        channelOverrides: true,
+        async read(locale, channelType) {
+          const row = store.get(slotKey(locale, channelType));
+          const shared = store.get(slotKey(locale));
+          return {
+            revision: row?.revision ?? 0,
+            defaults: {
+              title: (channelType && shared?.title) || 'Default title',
+              body: (channelType && shared?.body) || 'Default body',
+            },
+            overrides: {
+              ...(row?.title ? { title: row.title } : {}),
+              ...(row?.body ? { body: row.body } : {}),
+            },
+          };
+        },
+        async save(locale, overrides, revision, _actor, channelType) {
+          const key = slotKey(locale, channelType);
+          const current = store.get(key);
+          if ((current?.revision ?? 0) !== revision) return 'conflict';
+          store.set(key, {
+            revision: revision + 1,
+            ...(overrides.title ? { title: overrides.title } : {}),
+            ...(overrides.body ? { body: overrides.body } : {}),
+          });
+          return 'saved';
+        },
+        sample(_locale, source, channelType) {
+          return {
+            title: source.title,
+            body:
+              channelType === 'email' && !source.body.includes('https://')
+                ? `${source.body}\n\nhttps://app.example.test/1`
+                : source.body,
+          };
+        },
+        async summary() {
+          let customized = false;
+          const channels = new Set<string>();
+          for (const [k, row] of store) {
+            if (!row.title && !row.body) continue;
+            customized = true;
+            const ch = k.split(':')[0]!;
+            if (ch !== 'default') channels.add(ch);
+          }
+          return { customized, channels: [...channels] };
+        },
+        async customizedChannels(locale) {
+          const channels: string[] = [];
+          for (const [k, row] of store) {
+            if (!row.title && !row.body) continue;
+            const [ch, loc] = k.split(':');
+            if (loc === locale && ch && ch !== 'default') channels.push(ch);
+          }
+          return channels;
+        },
+      },
+    });
+
+    const previewRes = await router.request(
+      '/notifications/kinds/approvalFlows.todo/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', previewChannelType: 'email' }),
+      },
+    );
+    expect(previewRes.status).toBe(200);
+    expect(await previewRes.json()).toMatchObject({
+      data: {
+        channelType: 'email',
+        edition: { revision: 0, customizedChannels: [] },
+        content: { body: 'Default body\n\nhttps://app.example.test/1' },
+      },
+    });
+
+    const saveShared = await router.request(
+      '/notifications/kinds/approvalFlows.todo/template',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          locale: 'en-US',
+          revision: 0,
+          overrides: { title: 'Shared custom title' },
+        }),
+      },
+    );
+    expect(saveShared.status).toBe(200);
+
+    const saveEmail = await router.request(
+      '/notifications/kinds/approvalFlows.todo/template',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          locale: 'en-US',
+          channelType: 'email',
+          revision: 0,
+          overrides: { title: 'Email only title' },
+        }),
+      },
+    );
+    expect(saveEmail.status).toBe(200);
+
+    const listJson = await (
+      await router.request('/notifications/kinds?search=approvalFlows.todo')
+    ).json();
+    expect(listJson.data[0]).toMatchObject({
+      channelOverrides: true,
+      templateSummary: { customized: true, channels: ['email'] },
+    });
+
+    const emailPreview = await (
+      await router.request('/notifications/kinds/approvalFlows.todo/preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', channelType: 'email' }),
+      })
+    ).json();
+    expect(emailPreview.data.edition).toMatchObject({
+      revision: 1,
+      defaults: { title: 'Shared custom title' },
+      overrides: { title: 'Email only title' },
+      customizedChannels: ['email'],
+    });
+  });
+
   it('supports filters, detail, missing/empty results and strict synthetic-only preview', async () => {
     const { router, render, registry } = await fixture();
     expect(findUndeclaredApiRoutes(router)).toEqual([]);

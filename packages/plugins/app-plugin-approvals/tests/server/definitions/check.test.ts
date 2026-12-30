@@ -1245,6 +1245,8 @@ describe('notice.permission', () => {
   it.each([
     { events: { bad: {} } },
     { events: { todo: { title: ' ' } } },
+    { events: { todo: { default: false } } },
+    { events: { todo: { default: { enabled: true } } } },
     { events: { todo: { email: { enabled: 'false' } } } },
     { events: { todo: { channels: { email: true } } } },
     { events: { todo: { channels: ['email', 'email'] } } },
@@ -1254,6 +1256,56 @@ describe('notice.permission', () => {
     { channels: {} },
   ])('rejects incompatible notification configuration %j', (config) => {
     expect(hasErrors(check({ 'notifications.json': config }))).toBe(true);
+  });
+
+  it('respects node default-slot overrides and per-channel overrides when checking field visibility', () => {
+    // `values.note` is hidden from `mgr` (nodes[0]) but visible to `fin` (nodes[2]).
+    // When `mgr` overrides `todo.default.body`, approval-level `todo.default.body` must not flag `mgr`.
+    expect(
+      check({
+        'flow.json': changedFlow((f) => {
+          f.nodes[2].notifications = { todo: { 'in-app': true } };
+          f.nodes[0].notifications = {
+            todo: { 'in-app': true, default: { body: 'notice.all' } },
+          };
+        }),
+        'notifications.json': {
+          events: {
+            todo: {
+              'in-app': false,
+              email: false,
+              'web-push': false,
+              default: { body: 'notice.fin' },
+            },
+          },
+        },
+        'locales/fr-FR.json': template,
+      }),
+    ).toEqual([]);
+
+    // When `mgr` only delivers `email` and approval-level `todo` provides `email.body: 'notice.all'`,
+    // approval-level `todo.default.body: 'notice.fin'` is not inherited by `email`, so `mgr` must not be flagged.
+    expect(
+      check({
+        'flow.json': changedFlow((f) => {
+          f.nodes[2].notifications = { todo: { 'in-app': true } };
+          f.nodes[0].notifications = {
+            todo: { email: true },
+          };
+        }),
+        'notifications.json': {
+          events: {
+            todo: {
+              'in-app': false,
+              'web-push': false,
+              default: { body: 'notice.fin' },
+              email: { enabled: false, body: 'notice.all' },
+            },
+          },
+        },
+        'locales/fr-FR.json': template,
+      }),
+    ).toEqual([]);
   });
 });
 

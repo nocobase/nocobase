@@ -95,10 +95,26 @@ export {
 export { fieldIcons, fieldTone } from './field-kind-visuals.js';
 export { FieldRow, FieldsTableHeader } from './fields-table.js';
 export {
+  type ApprovalChannelMode,
+  type CustomRuleDraft,
+  type CustomRuleScope,
   type NoticePart,
+  type NoticePolicyChange,
+  type NoticeRuleRow,
   NoticeTable,
   type NoticeTableEditor,
+  type RuleDeliveryMode,
 } from './notice-table.js';
+export {
+  approvalBaseChannels,
+  approvalChannelMode,
+  extractCustomRules,
+  hasCustomCopyContent,
+  inheritedEventChannels,
+  nodeSelectableEvents,
+  ruleKey,
+  scopeNodeKey,
+} from './notice-rules-view.js';
 export { ApplicantGuide, BasicInformationLayout } from './start-entry.js';
 export { ApprovalDisplay } from './approval-display.js';
 export {

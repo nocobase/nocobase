@@ -1,6 +1,8 @@
 import { defaultBody, titlesV1, withDocumentLink } from './defaults-v1.js';
 
 export const NOTIFICATIONS_FILE = 'notifications.json';
+/** Reserved channel key for a shared template that all channels without an explicit override inherit. */
+export const DEFAULT_TEMPLATE_CHANNEL = 'default';
 export const noticeEvents = [
   'todo',
   'unassigned',
@@ -13,6 +15,8 @@ export const noticeEvents = [
 export type NoticeEvent = (typeof noticeEvents)[number];
 export interface ChannelOptions extends TemplateParts {
   enabled?: boolean;
+  /** Runtime marker set when `body` was inherited from the shared `default` template slot. */
+  sharedBody?: boolean;
 }
 export type ChannelRule = boolean | ChannelOptions;
 export type NoticeOverride = false | Record<string, ChannelRule>;
@@ -33,6 +37,10 @@ export type EventOverrides<E extends string = string> = Partial<
   Record<E, NoticeOverride>
 >;
 export interface NoticeConfig {
+  /** When `false`, silences all notifications for this approval while keeping saved `channels` and `events`. */
+  enabled?: boolean;
+  /** Custom default channel types for this approval; replaces application defaults for all events unless overridden. */
+  channels?: string[];
   events?: EventOverrides;
   $schema?: string;
 }
@@ -217,7 +225,11 @@ export function noticeScopes(
       (n) =>
         nodeEvents(n.type).some((e) => e === context) &&
         delivers(n.notifications) &&
-        channelOptions(n.notifications?.[event], channel)[part] === undefined,
+        channelOptions(n.notifications?.[event], channel)[part] === undefined &&
+        channelOptions(
+          n.notifications?.[event],
+          DEFAULT_TEMPLATE_CHANNEL,
+        )[part] === undefined,
     )
     .map((n) => n.key);
 }
@@ -277,8 +289,17 @@ export function noticeTemplate(
     : builtinLocales(event, builtins);
   const language = noticeLocale(supported, locale, fallback);
   const localized = defaults?.[keyOfEvent]?.[channel]?.[language];
+  if (localized?.[part] !== undefined) return localized[part];
+  const shared = defaults?.[keyOfEvent]?.[DEFAULT_TEMPLATE_CHANNEL]?.[language];
+  if (shared?.[part] !== undefined) {
+    const value = shared[part];
+    return part === 'body' &&
+      channel === 'email' &&
+      !value.includes('{{document.url}}')
+      ? withDocumentLink(value, 'email')
+      : value;
+  }
   return (
-    localized?.[part] ??
     extension?.channelDefaults?.[channel]?.[language]?.[part] ??
     extension?.defaults[language]?.[part] ??
     builtinTemplate(event, part, locale, fallback, channel, builtins)

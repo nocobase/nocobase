@@ -32,6 +32,10 @@ export function TemplateEditor({
   id,
   locale,
   channelType,
+  previewChannelType,
+  previewChannels,
+  onPreviewChannelChange,
+  displayChannel,
   savedPreview,
   edition,
   variables,
@@ -42,6 +46,10 @@ export function TemplateEditor({
   readonly id: string;
   readonly locale: string;
   readonly channelType?: string;
+  readonly previewChannelType?: string;
+  readonly previewChannels?: readonly string[];
+  readonly onPreviewChannelChange?: (channel: string) => void;
+  readonly displayChannel?: (channel: string) => string;
   readonly savedPreview?: NotificationTemplatePreview;
   readonly edition: NotificationTemplateEdition;
   readonly variables: NotificationTemplateView['variables'];
@@ -165,6 +173,10 @@ export function TemplateEditor({
         id={id}
         locale={locale}
         channelType={channelType}
+        previewChannelType={previewChannelType}
+        previewChannels={previewChannels}
+        onPreviewChannelChange={onPreviewChannelChange}
+        displayChannel={displayChannel}
         savedPreview={savedPreview}
         draft={draft}
         unknown={unknown}
@@ -178,6 +190,10 @@ function DraftPreview({
   id,
   locale,
   channelType,
+  previewChannelType,
+  previewChannels,
+  onPreviewChannelChange,
+  displayChannel,
   savedPreview,
   draft,
   unknown,
@@ -185,6 +201,10 @@ function DraftPreview({
   readonly id: string;
   readonly locale: string;
   readonly channelType?: string;
+  readonly previewChannelType?: string;
+  readonly previewChannels?: readonly string[];
+  readonly onPreviewChannelChange?: (channel: string) => void;
+  readonly displayChannel?: (channel: string) => string;
   readonly savedPreview?: NotificationTemplatePreview;
   readonly draft: TemplateDraft;
   readonly unknown: readonly string[];
@@ -200,6 +220,7 @@ function DraftPreview({
     id,
     locale,
     channelType,
+    previewChannelType,
     draft.title,
     draft.body,
   ]);
@@ -207,18 +228,20 @@ function DraftPreview({
     if (savedPreview || unknown.length) return;
     let current = true;
     const timer = setTimeout(() => {
-      api.previewKind(id, locale, draft, channelType).then(
-        (preview) => {
-          if (current) setResult({ key, preview });
-        },
-        (cause: unknown) => {
-          if (current)
-            setResult({
-              key,
-              error: failureMessage(cause, t('templates.invalidTemplate')),
-            });
-        },
-      );
+      api
+        .previewKind(id, locale, draft, channelType, previewChannelType)
+        .then(
+          (preview) => {
+            if (current) setResult({ key, preview });
+          },
+          (cause: unknown) => {
+            if (current)
+              setResult({
+                key,
+                error: failureMessage(cause, t('templates.invalidTemplate')),
+              });
+          },
+        );
     }, 300);
     return () => {
       current = false;
@@ -229,15 +252,46 @@ function DraftPreview({
   }, [key, savedPreview]);
   const pending = !savedPreview && !unknown.length && result?.key !== key;
   const content = savedPreview?.content ?? result?.preview?.content;
+  const activePreviewChannel = previewChannelType ?? channelType;
   return (
     <section aria-label={t('templates.preview')} className='space-y-1.5'>
-      <p className='flex items-center gap-2 text-sm font-medium'>
-        {t('templates.preview')}
-        <span className='text-xs font-normal text-muted-foreground'>
-          {t('templates.synthetic')}
-        </span>
-        {pending ? <Spinner aria-hidden className='size-3.5' /> : null}
-      </p>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <p className='flex items-center gap-2 text-sm font-medium'>
+          {t('templates.preview')}
+          <span className='text-xs font-normal text-muted-foreground'>
+            {t('templates.synthetic')}
+          </span>
+          {pending ? <Spinner aria-hidden className='size-3.5' /> : null}
+        </p>
+        {previewChannels &&
+        previewChannels.length > 1 &&
+        onPreviewChannelChange ? (
+          <div
+            role='group'
+            aria-label={t('templates.channel')}
+            className='inline-flex flex-wrap items-center gap-0.5 rounded-md border bg-muted p-0.5'
+          >
+            {previewChannels.map((ch) => {
+              const active = ch === activePreviewChannel;
+              return (
+                <button
+                  key={ch}
+                  type='button'
+                  aria-pressed={active}
+                  onClick={() => onPreviewChannelChange(ch)}
+                  className={
+                    active
+                      ? 'rounded px-2 py-0.5 text-xs font-medium bg-card text-foreground shadow-xs'
+                      : 'rounded px-2 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground'
+                  }
+                >
+                  {displayChannel ? displayChannel(ch) : ch}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
       {unknown.length ? (
         <p
           role='alert'
@@ -258,6 +312,11 @@ function DraftPreview({
         >
           <p className='font-semibold break-words'>{content.title}</p>
           <p className='break-words whitespace-pre-wrap'>{content.body}</p>
+          {!channelType && activePreviewChannel === 'email' ? (
+            <p className='pt-1 text-xs text-muted-foreground'>
+              {t('templates.emailAutoLinkHint')}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className='h-16 rounded-lg bg-muted' />
