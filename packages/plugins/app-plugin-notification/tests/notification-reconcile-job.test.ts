@@ -1,7 +1,7 @@
 import { createLogger } from '@nocobase/logging';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { NotificationReconcileJob } from '../server/notification-reconcile-job.js';
+import { NotificationReconcileJob } from '@nocobase/notification';
 
 describe('NotificationReconcileJob', () => {
   afterEach(() => vi.useRealTimers());
@@ -47,7 +47,10 @@ describe('NotificationReconcileJob', () => {
 
     expect(execute).toHaveBeenCalledTimes(2);
     expect(logError).toHaveBeenCalledWith(
-      { event: 'notification.reconcile_failed', err: error },
+      {
+        event: 'notification.reconcile_failed',
+        err: { code: 'DELIVERY_FAILED', errorClass: 'Error' },
+      },
       'Notification reconciliation failed.',
     );
   });

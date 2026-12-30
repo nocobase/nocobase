@@ -5,7 +5,7 @@ import type {
   NotificationPreferenceChannel,
   NotificationPreferenceKind,
   NotificationPreferencesView,
-} from '../../shared/preferences.js';
+} from '@nocobase/notification/shared';
 import { Switch } from '../components/ui/switch.js';
 import { type Translate, type ResolveText } from '../text.js';
 import {

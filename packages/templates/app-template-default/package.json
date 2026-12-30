@@ -220,6 +220,7 @@
     "@nocobase/queue": "workspace:*",
     "@nocobase/message-broker": "workspace:*",
     "@nocobase/jobs": "workspace:*",
+    "@nocobase/notification": "workspace:*",
     "@nocobase/lifecycle": "workspace:*",
     "@nocobase/i18n": "workspace:*",
     "@nocobase/caching": "workspace:*",

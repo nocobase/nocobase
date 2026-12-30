@@ -178,6 +178,16 @@ describe('source-owned template directory', () => {
         },
       }),
     );
+    await expect(
+      registry.saveTemplate(
+        'example.assigned',
+        'en-US',
+        {},
+        1,
+        undefined,
+        'email',
+      ),
+    ).rejects.toMatchObject({ name: 'NotificationTemplateChannelError' });
     expect(
       (await registry.preview('example.assigned', 'en-US'))?.content,
     ).toEqual({ title: 'Review Budget', body: 'Saved body' });

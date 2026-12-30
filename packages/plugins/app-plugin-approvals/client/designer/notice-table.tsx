@@ -1,4 +1,4 @@
-import { useApiClient, useClientApplication } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useOptionalI18nRuntime } from '@nocobase/i18n/client';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { cn } from 'cn';
@@ -347,7 +347,6 @@ export function NoticeTable({
   const resolveRule = rules ?? defaultRule;
   const api = useApiClient();
   const runtime = useOptionalI18nRuntime();
-  const { services } = useClientApplication();
   const catalog = useQuery({
     queryKey: ['approvalFlows', 'noticeChannelCatalog'],
     queryFn: async () => {
@@ -357,22 +356,9 @@ export function NoticeTable({
         }>({
           path: 'notifications/preferences',
         });
-        const displays: { type: string; title: NoticeLabel }[] = [];
-        if (
-          runtime?.registry.hasNamespace('@nocobase/app-plugin-notification')
-        ) {
-          const { notificationChannelTypesToken } =
-            await import('@nocobase/app-plugin-notification/client');
-          if (services.has(notificationChannelTypesToken)) {
-            for (const display of services
-              .resolve(notificationChannelTypesToken)
-              .list())
-              displays.push({ type: display.type, title: display.title });
-          }
-        }
-        return { types: data.channelTypes, displays };
+        return data.channelTypes;
       } catch (error) {
-        if (errorStatus(error) === 404) return { types: [], displays: [] };
+        if (errorStatus(error) === 404) return [];
         throw error;
       }
     },
@@ -475,7 +461,7 @@ export function NoticeTable({
         );
   };
   const selected = events.find((e) => e === search.get('event'));
-  const types = catalog.data?.types ?? [];
+  const types = catalog.data ?? [];
   const requested = search.get('channel');
   const channel =
     types.find((type) => type === requested) ?? types[0] ?? 'in-app';
@@ -492,10 +478,6 @@ export function NoticeTable({
     );
   const channelLabel = (type: string) => {
     const provider = options?.noticeChannelDisplays?.[type];
-    const title = catalog.data?.displays.find(
-      (display) => display.type === (provider?.type ?? type),
-    )?.title;
-    if (title) return label(title);
     const systemKey = 'channelTypes.' + type;
     const ns = '@nocobase/app-plugin-notification';
     return runtime?.i18n.exists(systemKey, { ns })

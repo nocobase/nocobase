@@ -267,7 +267,6 @@ const koKR: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: '사용자',
-      category: '계정',
       name: '사용자 초대',
       trigger:
         '관리자가 이메일 발송을 선택해 사용자를 초대하거나 초대를 다시 보낼 때.',

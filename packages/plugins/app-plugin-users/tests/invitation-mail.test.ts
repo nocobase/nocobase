@@ -137,13 +137,12 @@ it('retains invitation capacity for original sends after cancellation and closes
   }
 });
 
-it('preserves explicit invitation channel selection ahead of a new default and explicit mailers ahead of channels', async () => {
+it('preserves explicit invitation channel selection ahead of a new default and rejects conflicting references', async () => {
   const { vi } = await import('vitest');
   const { MailSenderFactory, mailSenderFactoryToken } =
     await import('@nocobase/app-server/mailers');
   const { ServiceContainer } = await import('@nocobase/service-provider');
-  const { notificationServiceToken } =
-    await import('@nocobase/app-plugin-notification/server');
+  const { notificationServiceToken } = await import('@nocobase/notification');
   const { createNotificationMailer } =
     await import('../server/invitations/notification-mailer.js');
   const factory = new MailSenderFactory({
@@ -155,11 +154,13 @@ it('preserves explicit invitation channel selection ahead of a new default and e
   const create = vi
     .spyOn(factory, 'create')
     .mockImplementation(() => ({ send, close: async () => {} }) as never);
-  const legacy = vi.fn(async () => [{ status: 'accepted' as const }]);
+  const legacy = vi.fn(async () => ({
+    results: [{ status: 'accepted' as const }],
+  }));
   const container = new ServiceContainer();
   container.instance(mailSenderFactoryToken, factory);
   container.instance(notificationServiceToken, {
-    sendTransient: legacy,
+    sendDirect: legacy,
   } as never);
   const email = {
     to: 'synthetic@example.test',
@@ -178,11 +179,22 @@ it('preserves explicit invitation channel selection ahead of a new default and e
       },
     } as never);
   try {
+    const custom = vi.fn(async () => {});
+    await adapter({ send: custom, mailer: 'other' }).send(
+      await buildInvitationEmail(input),
+    );
+    expect(custom).toHaveBeenCalledWith(
+      expect.objectContaining({ to: input.to }),
+    );
+    expect(legacy).not.toHaveBeenCalled();
     await adapter({ emailChannel: 'legacy' }).send(email);
     expect(legacy).toHaveBeenCalledOnce();
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
-    await adapter({ mailer: 'other', emailChannel: 'legacy' }).send(email);
+    expect(() => adapter({ mailer: 'other', emailChannel: 'legacy' })).toThrow(
+      /mutually exclusive/u,
+    );
+    await adapter({ mailer: 'other' }).send(email);
     expect(create).toHaveBeenCalledExactlyOnceWith(
       'other',
       'users.invitations.mailer',

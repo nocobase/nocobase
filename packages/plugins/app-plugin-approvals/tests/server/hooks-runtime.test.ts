@@ -1,4 +1,4 @@
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -695,7 +695,7 @@ test('concurrent retries share the decision and run its effects once', async ({
   const { runId } = await f.start();
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   const input = { requestId: randomUUID(), revision: 0 };
   const [task] = await f.tasks(runId!);
@@ -718,7 +718,10 @@ test('concurrent retries share the decision and run its effects once', async ({
   }
   expect(await f.trail()).toEqual(['approved']);
   expect(
-    send.mock.calls.filter(([key]) => key === 'approvalFlows.approved'),
+    send.mock.calls.filter(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.approved',
+    ),
   ).toHaveLength(1);
 });
 test('hooks.node.countersign: rejected stale revision runs no hooks, retry leaves once', async ({
@@ -760,7 +763,7 @@ test('keeps an unverified hook reference internal even when notifications fire',
   const f = await setup(app, testApp);
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   await f.publish(
     hooks({
@@ -792,7 +795,10 @@ test('keeps an unverified hook reference internal even when notifications fire',
     ).json(),
   ).toMatchObject({ meta: { total: 0 } });
   expect(
-    send.mock.calls.some(([key]) => key === 'approvalFlows.approved'),
+    send.mock.calls.some(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.approved',
+    ),
   ).toBe(true);
   expect(JSON.stringify(send.mock.calls)).not.toContain('PrivateHookMarker');
   const numeric = await f.start();
@@ -1395,7 +1401,7 @@ test('hooks.error: multiple hooks cumulatively exceeding the operation budget fa
   );
   const notify = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   await expect(f.start()).rejects.toMatchObject({
     code: 'HOOK_FAILED',

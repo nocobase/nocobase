@@ -1,3 +1,4 @@
+import { notificationServiceToken } from '@nocobase/notification';
 import { chunked } from '../batches.js';
 import { cleanOrphanAttachments } from '../documents/attachments.js';
 import {
@@ -18,7 +19,6 @@ import { ApprovalNoticeExtensions } from '../notifications/extensions.js';
 import {
   registerApprovalNoticeKinds,
   configuredNoticeChannels,
-  loadNotificationPlatform,
 } from '../notifications/register.js';
 import { databaseManagerToken } from '@nocobase/db';
 import {
@@ -396,26 +396,19 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
     const { container } = this.app;
     const lifecycles = container.resolve(approvalLifecycleRuntimeToken);
 
-    const notification = await loadNotificationPlatform();
-    if (
-      notification &&
-      container.has(notification.notificationTemplateRegistryToken)
-    ) {
+    if (container.has(notificationServiceToken)) {
+      const notification = container.resolve(notificationServiceToken);
       const catalog = () => configuredNoticeChannels(this.app, notification);
       this.noticeChannels = catalog;
-      this.noticeDocumentUrl = documentUrl(
-        this.app,
-        notification.resolveNotificationTargetUrl,
-        '123',
-      );
+      this.noticeDocumentUrl = documentUrl(this.app, '123');
       const channels = () => [...catalog().keys()];
       this.releaseKinds = registerApprovalNoticeKinds(
         this.app,
-        container.resolve(notification.notificationTemplateRegistryToken),
+        notification.templates,
         channels,
         this.noticeDocumentUrl,
       );
-      this.notifier = createApprovalNotifier(this.app, notification, channels);
+      this.notifier = createApprovalNotifier(this.app, channels);
     }
     // Share the lifecycle scheduler's setup and shutdown, and one rule across workers.
     if (

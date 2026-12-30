@@ -9,12 +9,18 @@ const ptBR: LocaleResource<typeof enUS> = {
     addHint:
       'Modelos de notificação são adicionados no código, pelo plugin dono do evento de negócio. Entregue este prompt a um agente de desenvolvimento para adicionar um.',
     agentPrompt:
-      'Adicione um modelo de notificação a esta aplicação NocoBase. Leia primeiro a Skill {{skill}}, principalmente {{reference}}.\n\nNo service provider de servidor do plugin dono do evento de negócio, resolva {{registry}} de {{module}} em {{boot}} e chame {{register}} com: um id estável como {{id}}; contributor (o nome do pacote) e contributorLabel; category, name, trigger, recipients e businessRule; locales e languagePolicy; variables com suas descrições; políticas de canal como {{policies}}; um {{content}} puro; e um sample sintético. Guarde o callback de liberação que {{register}} retorna e chame-o em {{shutdown}}.\n\nEscreva todo texto voltado a administradores como {{text}}, com o texto em inglês como defaultValue, e adicione as chaves aos arquivos de idioma do cliente do plugin para cada idioma que ele inclui.\n\nEnvie a partir do código de negócio por {{service}}: {{notify}}, derivando idempotencyKey do evento de negócio para que um evento repetido envie só uma vez.\n\nAdicione um teste ao lado dos testes de servidor existentes do plugin que registre o modelo e notifique com ele, rode lint, typecheck e test do plugin e então liste os arquivos alterados e onde o modelo aparece: Configurações do sistema › Notificações › Modelos de notificação.',
+      'Adicione um modelo de notificação a esta aplicação NocoBase. Leia primeiro a Skill {{skill}}, principalmente {{reference}}.\n\nNo service provider de servidor do plugin dono do evento de negócio, resolva {{service}} de {{module}} em {{boot}} e chame {{register}} com: um id estável como {{id}}; contributor (o nome do pacote) e contributorLabel; category, name, trigger, recipients e businessRule; languagePolicy; variables com suas descrições; políticas de canal como {{policies}}; {{defaults}} com o título e o corpo em cada idioma; e um sample sintético. Guarde o callback de liberação que {{register}} retorna e chame-o em {{shutdown}}.\n\nEscreva todo texto voltado a administradores como {{text}}, com o texto em inglês como defaultValue, e adicione as chaves aos arquivos de idioma do cliente do plugin para cada idioma que ele inclui.\n\nEnvie a partir do código de negócio por {{service}}: {{send}}, derivando idempotencyKey do evento de negócio para que um evento repetido envie só uma vez. Para um link ou código de uso único, declare {{directOnly}} e envie com {{sendDirect}}, para que nunca entre no registro de envios.\n\nAdicione um teste ao lado dos testes de servidor existentes do plugin que registre o modelo e notifique com ele, rode lint, typecheck e test do plugin e então liste os arquivos alterados e onde o modelo aparece: Configurações do sistema › Notificações › Modelos de notificação.',
     messageTitle: 'Título',
     messageBody: 'Corpo',
     save: 'Salvar',
     invalidTemplate: 'Modelo inválido ou variável desconhecida.',
-    templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
+    directOnly: 'Somente envio direto',
+    directOnlyHint:
+      'Enviado apenas de forma síncrona e direta, nunca registrado no registro de envios.',
+    conflictTitle: 'Outra pessoa alterou este texto',
+    conflictHint:
+      'Nada foi salvo. Copie as alterações que quiser manter e depois carregue o texto mais recente.',
+    loadLatest: 'Descartar minhas alterações e carregar a versão mais recente',
     title: 'Modelos de notificação',
     filters: 'Filtrar modelos',
     search: 'Pesquisar modelos de notificação',
@@ -75,7 +81,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     noChannel: 'Nenhum canal configurado. Adicione ou ative um na aba Canais.',
     notEditable:
       'O texto deste modelo vem do código do plugin e não pode ser alterado aqui.',
-    reload: 'Recarregar',
     restore: 'Restaurar texto padrão',
     restoreDescription:
       'O título e o corpo personalizados em {{language}} são removidos e o texto padrão volta a valer.',
@@ -305,7 +310,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Envia uma mensagem de teste ao grupo ou endereço configurado neste canal. Ela aparece no registro de envios.',
     testSend: 'Enviar teste',
     testSent:
-      'Teste aceito · registro {{id}}. As contagens das últimas 24 horas foram atualizadas.',
+      'Teste aceito, registro {{id}}. As contagens das últimas 24 horas foram atualizadas.',
     testFailed: 'Não foi possível enviar o teste.',
     attention: 'Requer atenção',
     builtinBadge: 'Integrado',
@@ -422,6 +427,35 @@ const ptBR: LocaleResource<typeof enUS> = {
       unknown: 'Resultado desconhecido',
       pending: 'Pendente',
       accepted: 'Aceito',
+      skipped: 'Ignorado',
+    },
+    skipped: {
+      search: 'ID da notificação, nome ou ID da origem (exato)',
+      reasonsColumn: 'Motivos',
+      back: 'Voltar aos detalhes do envio',
+      deliveriesColumn: 'Envios',
+      view: 'Ver destinatários ignorados',
+      title: 'Destinatários ignorados',
+      hint: 'Pessoas para quem esta notificação não foi enviada e o motivo.',
+      empty: 'Ninguém foi ignorado nesta notificação.',
+      limited: 'Mostrando os primeiros {{shown}} de {{total}}.',
+      emptyTitle: 'Nenhuma notificação ignorada',
+      noResults: 'Nenhuma notificação ignorada corresponde a estes filtros',
+      nobody:
+        'Ninguém recebeu esta notificação: todos os destinatários foram ignorados.',
+      reasons: {
+        preference: 'Desativado pelo destinatário',
+        no_channel: 'Nenhum canal disponível',
+        no_recipient: 'Sem endereço no canal',
+      },
+      reasonHints: {
+        preference:
+          'A pessoa desativou este canal nas configurações de notificação dela.',
+        no_channel:
+          'Nenhum canal deste tipo está configurado e ativado. Adicione ou ative um na aba Canais.',
+        no_recipient:
+          'A conta da pessoa não tem endereço nem dispositivo para este canal.',
+      },
     },
     channel: 'Canal',
     kind: 'Modelo de notificação',

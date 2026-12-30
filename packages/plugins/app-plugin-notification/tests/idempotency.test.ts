@@ -7,17 +7,17 @@ import { describe, expect, it } from 'vitest';
 import type {
   ChannelInstance,
   ChannelPreparationInput,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
-import type { ProviderSendResult } from '../server/types.js';
+import type { ProviderSendResult } from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 import {
   notificationRequestFingerprint,
   notifyRequestFingerprint,
   validateNotificationIdempotencyKey,
-} from '../server/idempotency.js';
+} from '@nocobase/notification';
 
 describe('notification idempotency', () => {
   it('normalizes Channel and object key order', () => {

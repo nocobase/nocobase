@@ -11,7 +11,7 @@ import type {
   NotificationSettingField,
   ProviderSendResult,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { webhookChannelFields } from '../../fields.js';
 import { postJson } from '../../http.js';

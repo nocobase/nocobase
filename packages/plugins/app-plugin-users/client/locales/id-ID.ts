@@ -270,7 +270,6 @@ const idID: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Pengguna',
-      category: 'Akun',
       name: 'Undangan pengguna',
       trigger:
         'Administrator mengundang seseorang, atau mengirim ulang undangan, dengan opsi email dipilih.',

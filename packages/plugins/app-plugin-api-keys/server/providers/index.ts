@@ -11,9 +11,9 @@ import {
 } from '@nocobase/app-plugin-authentication/server';
 import {
   notificationServiceToken,
-  notificationUserLocalesToken,
-} from '@nocobase/app-plugin-notification/server';
-import { i18nToken } from '@nocobase/app-server/i18n';
+  renderTemplateText,
+} from '@nocobase/notification';
+import locales from '../locales/index.js';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -24,7 +24,6 @@ import type {
 import { loggingToken } from '@nocobase/app-server/logging';
 import { apiDocsToken } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
-import type { Translator } from '@nocobase/i18n';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
@@ -50,7 +49,7 @@ import {
   systemApiKeysToken,
 } from '../tokens.js';
 
-const DEFAULT_INBOX_CHANNEL = 'inbox';
+const reminderIds = { idle: 'apiKeys.idle', expiry: 'apiKeys.expiring' };
 
 /**
  * Binds the key-scope registry and the scoped-key service, and at boot teaches authentication and authorization to
@@ -125,52 +124,84 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   private async remind(reminder: IdleReminder): Promise<void> {
     const { container } = this.app;
     if (!container.has(notificationServiceToken)) return;
-    const channel =
-      this.app.config.get<ApiKeysConfig>('apiKeys')?.inboxChannel ??
-      DEFAULT_INBOX_CHANNEL;
-    const { t, locale } = await this.recipientTranslator(reminder.userId);
-    const name = reminder.keyName ?? t('reminders.unnamedKey');
-    // The day the sweep acts on, which it counts in UTC.
-    const date = new Intl.DateTimeFormat(locale, {
-      dateStyle: 'long',
-      timeZone: 'UTC',
-    }).format(reminder.disableAt);
     const day = reminder.disableAt.toISOString().slice(0, 10);
     await container.resolve(notificationServiceToken).send({
       idempotencyKey: `api-keys:${reminder.kind}:${reminder.keyId}:${day}`,
       source: { type: 'api-keys', referenceId: reminder.keyId },
-      messages: {
-        [channel]: {
-          to: [reminder.userId],
-          title: t(`reminders.${reminder.kind}.title`, { name }),
-          body: t(`reminders.${reminder.kind}.body`, { name, date }),
-          target: {
-            type: 'route',
-            path: reminder.system
-              ? '/settings/api-keys'
-              : `/me/api-keys/${encodeURIComponent(reminder.keyId)}`,
-          },
-        },
+      to: { users: [reminder.userId] },
+      template: reminderIds[reminder.kind],
+      // Defer substitution until the template knows the recipient locale.
+      data: {
+        name: '{{name}}',
+        date: '{{date}}',
+        keyName: reminder.keyName,
+        disableAt: day,
+      },
+      target: {
+        type: 'route',
+        path: reminder.system
+          ? '/settings/api-keys'
+          : '/me/api-keys/' + encodeURIComponent(reminder.keyId),
       },
     });
   }
-
-  /** This plugin's messages in the language `userId` reads, or the application's default when they chose none. */
-  private async recipientTranslator(
-    userId: string,
-  ): Promise<{ readonly t: Translator; readonly locale: string }> {
+  private async registerReminders(): Promise<void> {
     const { container } = this.app;
-    const i18n = container.resolve(i18nToken);
-    const chosen = container.has(notificationUserLocalesToken)
-      ? (
-          await container
-            .resolve(notificationUserLocalesToken)
-            .resolve([userId])
-        ).get(userId)
-      : undefined;
-    const locale = i18n.resolveLocale(chosen);
-    await i18n.ensureLocaleLoaded(locale);
-    return { t: i18n.getFixedT(this.name, locale), locale };
+    if (!container.has(notificationServiceToken)) return;
+    const { templates } = container.resolve(notificationServiceToken);
+    const resources = await Promise.all(
+      Object.entries(locales).map(async ([locale, load]) => ({
+        locale,
+        reminders: (await load()).default.reminders,
+      })),
+    );
+    for (const kind of ['expiry', 'idle'] as const) {
+      const expiry = kind === 'expiry';
+      this.releases.push(
+        templates.register({
+          id: reminderIds[kind],
+          contributor: this.name,
+          category: 'API keys',
+          categoryKey: 'apiKeys',
+          name: expiry ? 'Expiring API key' : 'Idle API key',
+          trigger: expiry
+            ? 'A key is about to expire.'
+            : 'An idle key is about to be disabled.',
+          recipients: 'The key owner.',
+          businessRule: 'The owner always receives an in-app reminder.',
+          languagePolicy: 'Uses the owner’s preferred language.',
+          channels: { 'in-app': 'required' },
+          variables: [
+            { name: 'name', description: 'Key name' },
+            {
+              name: 'date',
+              description: expiry ? 'Expiration date' : 'Disable date',
+            },
+          ],
+          defaults: Object.fromEntries(
+            resources.map(({ locale, reminders }) => [locale, reminders[kind]]),
+          ),
+          sample: { name: 'Reporting', date: '2030-01-15' },
+          content: ({ locale, data, template }) => {
+            if (typeof data.disableAt !== 'string') return template!;
+            const values = {
+              name:
+                data.keyName ??
+                resources.find((r) => r.locale === locale)?.reminders
+                  .unnamedKey,
+              date: new Intl.DateTimeFormat(locale, {
+                dateStyle: 'long',
+                timeZone: 'UTC',
+              }).format(new Date(data.disableAt)),
+            };
+            return {
+              title: renderTemplateText(template!.title, values),
+              body: renderTemplateText(template!.body, values),
+            };
+          },
+        }),
+      );
+    }
   }
 
   public override async boot(): Promise<void> {
@@ -182,6 +213,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     )
       return;
     this.booted = true;
+    await this.registerReminders();
     if (container.has(authenticatorTypesToken))
       this.releases.push(
         container.resolve(authenticatorTypesToken).register({

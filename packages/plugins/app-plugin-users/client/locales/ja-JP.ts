@@ -270,7 +270,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'ユーザー',
-      category: 'アカウント',
       name: 'ユーザー招待',
       trigger:
         '管理者がメール送信を選んでユーザーを招待したとき、または招待を再送信したとき。',

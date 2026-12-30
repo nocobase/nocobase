@@ -1,7 +1,7 @@
 import type { ServiceContainer } from '@nocobase/service-provider';
-import type { NotificationSettingInput } from '../shared/settings.js';
-import type { NotificationTemplateContent } from '../shared/templates.js';
-import type { NotificationTarget } from '../shared/target.js';
+import type { NotificationSettingInput } from './settings.js';
+import type { NotificationTemplateContent } from './shared-templates.js';
+import type { NotificationTarget } from './shared-target.js';
 import type {
   NotificationI18nText,
   NotificationProviderCapabilities,
@@ -78,6 +78,9 @@ export interface ChannelInstance<
    * no device) is left out of the map or maps to an empty list, and is skipped on this channel. A channel without it,
    * such as a group webhook, takes no part in `notify()`.
    */
+  resolveExternalRecipients?(
+    addresses: readonly string[],
+  ): readonly TRecipient[] | Promise<readonly TRecipient[]>;
   resolveUsers?(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly TRecipient[]>>;
@@ -252,6 +255,7 @@ export interface ChannelTypeClass<
   TPrepared extends object = object,
 > {
   readonly type: TConfig['type'];
+  readonly messageType?: import('./contracts.js').NotificationChannelFamily;
   readonly label?: string | NotificationI18nText;
   /** The package that registers the type, shown beside each channel of it. */
   readonly contributor?: string;

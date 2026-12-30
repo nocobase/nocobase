@@ -1,3 +1,4 @@
+import { safeLogError } from './redaction.js';
 import type { Logger } from '@nocobase/logging';
 
 export interface NotificationReconcileJobOptions {
@@ -40,7 +41,7 @@ export class NotificationReconcileJob {
       .execute()
       .catch((error: unknown) => {
         this.options.logger.error(
-          { event: 'notification.reconcile_failed', err: error },
+          { event: 'notification.reconcile_failed', err: safeLogError(error) },
           'Notification reconciliation failed.',
         );
       })

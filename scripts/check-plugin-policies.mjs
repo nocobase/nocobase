@@ -21,6 +21,58 @@ const expectedSection = new Map([
 ]);
 
 const scheduler = '@nocobase/app-plugin-scheduler';
+// Remove the three legacy registerProvider bridges in phase 4C.
+const notificationAllowlist = new Set([
+  'plugins/app-plugin-notification-in-app/server/compatibility.ts',
+  'plugins/app-plugin-notification-providers/server/compatibility.ts',
+  'plugins/app-plugin-notification-web-push/server/compatibility.ts',
+]);
+const pluginExports = new Set([
+  'default',
+  'NotificationProvider',
+  'NotificationProviderApplicationConfig',
+  'notificationServerLocales',
+  'notificationAccess',
+  'NOTIFICATION_ACCESS',
+]);
+export function importsLegacyNotification(source, path) {
+  if (
+    notificationAllowlist.has(path) ||
+    !source.includes('@nocobase/app-plugin-notification')
+  )
+    return false;
+  const file = ts.createSourceFile('server.ts', source, ts.ScriptTarget.Latest);
+  const legacy = (node) =>
+    node &&
+    ts.isStringLiteral(node) &&
+    /^@nocobase\/app-plugin-notification(?:\/server)?$/u.test(node.text);
+  function visit(node) {
+    if (ts.isModuleDeclaration(node) && legacy(node.name)) return true;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (!legacy(node.moduleSpecifier)) return false;
+      const names = ts.isImportDeclaration(node)
+        ? node.importClause?.namedBindings
+        : node.exportClause;
+      if (!names) return ts.isExportDeclaration(node);
+      return (
+        !names.elements ||
+        names.elements.some(
+          (item) => !pluginExports.has((item.propertyName ?? item.name).text),
+        )
+      );
+    }
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        node.expression.getText(file) === 'require') &&
+      legacy(node.arguments[0])
+    )
+      return true;
+    if (ts.isImportTypeNode(node) && legacy(node.argument.literal)) return true;
+    return ts.forEachChild(node, visit);
+  }
+  return !!visit(file);
+}
 
 export function importsSchedulerTokens(source) {
   return (
@@ -268,6 +320,24 @@ if (process.argv[1] === import.meta.filename) {
     const file = join(root, 'plugins', basename(name), 'package.json');
     return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   };
+
+  for (const file of globSync(
+    '{plugins,examples}/*/server/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}',
+    {
+      cwd: root,
+      exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
+    },
+  )) {
+    const path = file.replaceAll('\\', '/');
+    if (
+      importsLegacyNotification(readFileSync(join(root, file), 'utf8'), path)
+    ) {
+      console.error(
+        `packages/${path}: import notification services and contracts from @nocobase/notification`,
+      );
+      process.exitCode = 1;
+    }
+  }
 
   for (const entry of readdirSync(join(root, 'plugins'), {
     withFileTypes: true,

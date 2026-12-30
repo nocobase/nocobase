@@ -71,6 +71,18 @@ const viVN: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       'Xác thực hai yếu tố đã được thiết lập. Hãy tải lại trang.',
   },
+  accountMail: {
+    category: 'Tài khoản',
+    reset: 'Đặt lại mật khẩu',
+    verify: 'Xác minh email',
+    request: 'Người dùng yêu cầu đặt lại mật khẩu.',
+    signup: 'Người dùng đăng ký hoặc yêu cầu liên kết xác minh.',
+    recipient: 'Địa chỉ email của tài khoản',
+    rule: 'Gửi trực tiếp khi dịch vụ tích hợp được bật.',
+    language: 'Ngôn ngữ yêu cầu hoặc tiếng Anh nếu chưa có bản dịch.',
+    app: 'Tên ứng dụng',
+    url: 'Liên kết dùng một lần',
+  },
   settings: {
     title: 'Xác thực',
     navigationDescription:

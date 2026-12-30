@@ -2,7 +2,9 @@ import { useState } from 'react';
 
 import type {
   NotificationDeliveryFilter,
+  NotificationDeliveryOutcome,
   NotificationDeliveryPage,
+  NotificationDispatchPage,
 } from './api.js';
 import {
   useLoaded,
@@ -24,7 +26,9 @@ export const DELIVERY_PAGE_SIZES = [10, 20, 50, 100] as const;
 export const DEFAULT_DELIVERY_PAGE_SIZE = 20;
 
 /** The log's filters and page, as the host keeps them in its URL. */
-export type DeliveriesFilter = NotificationDeliveryFilter & {
+export type DeliveriesFilter = Omit<NotificationDeliveryFilter, 'status'> & {
+  /** An outcome of deliveries, or `skipped` for the sends that left somebody out, which have no delivery there. */
+  readonly status?: NotificationDeliveryOutcome | 'skipped';
   readonly range?: string;
   /** 1-based. */
   readonly page?: string;
@@ -52,7 +56,12 @@ export function deliveriesView(filter: DeliveriesFilter): DeliveriesView {
     DELIVERY_PAGE_SIZES.find(
       (candidate) => candidate === Number(filter.pageSize),
     ) ?? DEFAULT_DELIVERY_PAGE_SIZE;
-  const conditions = [filter.status, filter.channel, filter.kind];
+  const conditions = [
+    filter.status,
+    // A recipient left out has no delivery, so there is no channel to filter by.
+    filter.status === 'skipped' ? undefined : filter.channel,
+    filter.kind,
+  ];
   const ranged = range !== DEFAULT_RANGE;
   const conditioned = [...conditions, filter.q].some(Boolean);
   return {
@@ -75,19 +84,28 @@ function requestFilter(
 ): NotificationDeliveryFilter {
   const span = RANGE_MS[range];
   return {
-    ...(filter.status ? { status: filter.status } : {}),
-    ...(filter.channel ? { channel: filter.channel } : {}),
+    ...(filter.status && filter.status !== 'skipped'
+      ? { status: filter.status }
+      : {}),
+    ...(filter.channel && filter.status !== 'skipped'
+      ? { channel: filter.channel }
+      : {}),
     ...(filter.kind ? { kind: filter.kind } : {}),
     ...(filter.q ? { q: filter.q } : {}),
     ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
   };
 }
 
+/** A page of the log: deliveries, or the sends that left somebody out. */
+export type LogPage =
+  | ({ readonly view: 'deliveries' } & NotificationDeliveryPage)
+  | ({ readonly view: 'skipped' } & NotificationDispatchPage);
+
 export interface DeliveriesPage {
-  readonly loaded: Loaded<NotificationDeliveryPage>;
+  readonly loaded: Loaded<LogPage>;
   readonly reload: () => void;
   /** The rows to show, which may be the last ones while others load; undefined when there are none to show. */
-  readonly shown: NotificationDeliveryPage | undefined;
+  readonly shown: LogPage | undefined;
 }
 
 /**
@@ -114,9 +132,19 @@ export function useDeliveriesPage({
   const [opened] = useState(() => Date.now());
   const query = requestFilter(filter, range, Math.max(opened, revision));
   // The server words the cause of a failure in the request's language, so a language switch loads the page again.
-  const key = JSON.stringify([query, page, pageSize, language]);
-  const [loaded, reload, loading] = useLoaded(
-    () => api.deliveries(query, { page, pageSize }),
+  const skipped = filter.status === 'skipped';
+  const key = JSON.stringify([skipped, query, page, pageSize, language]);
+  const [loaded, reload, loading] = useLoaded<LogPage>(
+    async () =>
+      skipped
+        ? {
+            view: 'skipped',
+            ...(await api.skippedDispatches(query, { page, pageSize })),
+          }
+        : {
+            view: 'deliveries',
+            ...(await api.deliveries(query, { page, pageSize })),
+          },
     key,
   );
   useReportLoading(onLoadingChange, loading);
@@ -131,7 +159,7 @@ export function useDeliveriesPage({
   ]);
   const [kept, setKept] = useState<{
     readonly identity: string;
-    readonly data: NotificationDeliveryPage;
+    readonly data: LogPage;
   }>();
   if (loaded.state === 'ready') {
     if (kept?.data !== loaded.data || kept.identity !== identity)
@@ -143,4 +171,18 @@ export function useDeliveriesPage({
     kept.data.data.length > 0 &&
     (loaded.state === 'loading' || kept.identity === identity);
   return { loaded, reload, shown: usable ? kept.data : undefined };
+}
+
+const DISPATCH_PREFIX = 'dispatch:';
+
+/** The selection that opens the recipients the send `id` left out. */
+export function dispatchSelection(id: string): string {
+  return `${DISPATCH_PREFIX}${id}`;
+}
+
+/** The send a selection names, or `null` when it names a delivery or nothing. */
+export function selectedDispatch(selection: string | null): string | null {
+  return selection?.startsWith(DISPATCH_PREFIX)
+    ? selection.slice(DISPATCH_PREFIX.length)
+    : null;
 }

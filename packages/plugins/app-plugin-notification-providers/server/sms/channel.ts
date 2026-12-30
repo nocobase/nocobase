@@ -1,4 +1,4 @@
-import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import type { NotificationSettingField } from '@nocobase/notification';
 import { SMS_CHANNEL_FIELDS } from '../fields.js';
 import type {
   ChannelCapabilities,
@@ -14,7 +14,7 @@ import type {
   NotificationI18nText,
   ProviderSendResult,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { notificationProviderText } from '../i18n.js';
 import { PROVIDERS_CONTRIBUTOR, settingItem } from '../summary.js';
@@ -147,7 +147,7 @@ export class SmsChannel implements ChannelInstance<
       );
   }
 
-  /** Why `notify()` and a test cannot reach users yet: no phone number directory, or no `notification` template. */
+  /** Why `send()` and a test cannot reach users yet: no phone number directory, or no `notification` template. */
   diagnose(): readonly ChannelIssue[] {
     if (!this.context.container.has(userPhoneDirectoryToken))
       return [
@@ -173,6 +173,14 @@ export class SmsChannel implements ChannelInstance<
   }
 
   /** Each user's verified phone number, when the verification plugin provides the directory and `notification` is configured. */
+  resolveExternalRecipients(
+    phones: readonly string[],
+  ): readonly SmsRecipient[] {
+    return phones.map((phone) => {
+      if (!isE164(phone)) throw new Error('Invalid E.164 phone number.');
+      return { phone };
+    });
+  }
   async resolveUsers(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly SmsRecipient[]>> {
@@ -307,7 +315,7 @@ export class SmsChannel implements ChannelInstance<
   }
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     sms: { readonly recipient: SmsRecipient; readonly message: SmsMessage };
   }

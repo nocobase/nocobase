@@ -1,3 +1,12 @@
+import {
+  userPreferencesServiceToken,
+  USER_LOCALE_PREFERENCE_KEY,
+} from '@nocobase/app-plugin-users/server';
+import {
+  notificationLocaleResolverToken,
+  notificationServiceToken,
+  resolveNotificationTargetUrl,
+} from '@nocobase/notification';
 import { activeUserIds } from '../engine/people.js';
 import { chunked } from '../batches.js';
 import { applicationTemplates } from './application-templates.js';
@@ -99,14 +108,11 @@ export function registeredDefaults(
     : {};
 }
 
-type ResolveTarget =
-  typeof import('@nocobase/app-plugin-notification/server').resolveNotificationTargetUrl;
 export function documentUrl(
   app: AppPluginApplication,
-  resolve: ResolveTarget,
   id: string,
 ): string | undefined {
-  return resolve(
+  return resolveNotificationTargetUrl(
     { type: 'route', path: documentPath(id) },
     {
       publicOrigin: app.config.get<string>('app.publicOrigin'),
@@ -292,16 +298,6 @@ export function renderRecipientMessages(
 /** One platform send per recipient keeps localized content and field permissions isolated. */
 export function createApprovalNotifier(
   app: AppPluginApplication,
-  {
-    notificationServiceToken,
-    notificationUserLocalesToken,
-    resolveNotificationTargetUrl,
-  }: Pick<
-    typeof import('@nocobase/app-plugin-notification/server'),
-    | 'notificationServiceToken'
-    | 'notificationUserLocalesToken'
-    | 'resolveNotificationTargetUrl'
-  >,
   channels: () => readonly string[],
 ): ApprovalNotifier | undefined {
   const { container } = app;
@@ -309,8 +305,8 @@ export function createApprovalNotifier(
     return undefined;
   const service = container.resolve(notificationServiceToken);
   const i18n = container.resolve(i18nToken);
-  const preferences = container.has(notificationUserLocalesToken)
-    ? container.resolve(notificationUserLocalesToken)
+  const preferences = container.has(notificationLocaleResolverToken)
+    ? container.resolve(notificationLocaleResolverToken)
     : undefined;
   const logger = container.has(loggingToken)
     ? container.resolve(loggingToken).getLogger('approval-flows')
@@ -330,6 +326,7 @@ export function createApprovalNotifier(
         let recipients = [...new Set(notice.userIds)];
         let defaults: ApplicationNoticeTemplates;
         let fallback: string;
+        let locales: ReadonlyMap<string, unknown> | undefined;
         try {
           // Direct sends have no engine snapshot. Resolve the version's rule once for all recipients.
           if (!notice.rule && container.has(approvalExtensionsToken)) {
@@ -363,6 +360,14 @@ export function createApprovalNotifier(
           recipients = enabled;
           if (!recipients.length) continue;
           fallback = i18n.getDefaultLocale();
+          // Users hosts predating the core locale SPI still expose their preference service.
+          locales = preferences
+            ? await preferences.resolve(recipients)
+            : container.has(userPreferencesServiceToken)
+              ? await container
+                  .resolve(userPreferencesServiceToken)
+                  .getForUsers(recipients, USER_LOCALE_PREFERENCE_KEY)
+              : undefined;
           defaults = await applicationTemplates(db, [
             notice.extension?.event ?? notice.type,
           ]);
@@ -377,8 +382,8 @@ export function createApprovalNotifier(
         }
         for (const userId of recipients) {
           try {
-            const locale =
-              (await preferences?.resolve([userId]))?.get(userId) ?? fallback;
+            const chosen = locales?.get(userId);
+            const locale = typeof chosen === 'string' ? chosen : fallback;
             const data = await recipientContent(
               app,
               notice,
@@ -386,26 +391,21 @@ export function createApprovalNotifier(
               locale,
               fallback,
               defaults,
-              documentUrl(
-                app,
-                resolveNotificationTargetUrl,
-                String(notice.document.id),
-              ),
+              documentUrl(app, String(notice.document.id)),
               builtins,
             );
             if (!data) continue;
             const referenceId = String(notice.document.id);
-            await service.notify(
-              approvalNoticeKind(notice.extension?.event ?? notice.type),
-              {
-                to: [userId],
-                channelTypes: notice.channelTypes,
-                data,
-                target: { type: 'route', path: documentPath(referenceId) },
-                source: { type: 'approvalFlows.document', referenceId },
-                idempotencyKey: notice.key + ':user:' + userId,
-              },
-            );
+            await service.send({
+              template: approvalNoticeKind(
+                notice.extension?.event ?? notice.type,
+              ),
+              to: { users: [userId], channelTypes: notice.channelTypes },
+              data,
+              target: { type: 'route', path: documentPath(referenceId) },
+              source: { type: 'approvalFlows.document', referenceId },
+              idempotencyKey: notice.key + ':user:' + userId,
+            });
           } catch {
             logger?.warn(
               { key: notice.key, userId },

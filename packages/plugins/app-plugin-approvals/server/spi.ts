@@ -565,10 +565,7 @@ export {
 } from './package-tests/runner.js';
 
 export { administrators, documentPath } from './notifications/index.js';
-export {
-  configuredNoticeChannels,
-  loadNotificationPlatform,
-} from './notifications/register.js';
+export { configuredNoticeChannels } from './notifications/register.js';
 
 export { USER_COLLECTION, lifecycleDefinitionName } from '../shared/names.js';
 export { approvalNoticeKind } from '../shared/notifications/templates.js';
