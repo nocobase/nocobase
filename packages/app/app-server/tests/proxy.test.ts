@@ -30,6 +30,16 @@ afterEach(async () => {
 });
 
 describe('HTTP proxy', () => {
+  it('hides upstream details when a connection fails', async () => {
+    const response = await proxyRequest(
+      new Request('https://app.example'),
+      new URL('http://127.0.0.1:1'),
+      { unavailableMessage: 'Unavailable' },
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: 'Unavailable' });
+  });
+
   it('strips compressed upstream response headers before returning proxied responses', async () => {
     const payload = JSON.stringify({ ok: true });
     const compressedPayload = gzipSync(payload);
@@ -77,6 +87,19 @@ describe('origin proxy', () => {
     await expect(response.text()).resolves.toBe(
       'origin:GET:/main/test/settings?tab=apps',
     );
+  });
+
+  it('keeps double-slash paths on the configured upstream', async () => {
+    const upstream = await startHttpStub((req, res) => {
+      res.end(req.url);
+    });
+    const other = await startHttpStub((_req, res) => {
+      res.end('wrong upstream');
+    });
+    const path = `//${new URL(other).host}/ws?v=1`;
+    const proxy = createOriginProxyHandler(new URL(upstream));
+    const response = await proxy(new Request('http://localhost' + path));
+    expect(await response.text()).toBe(path);
   });
 
   it('restores a public base path and aligns same-origin browser headers', async () => {

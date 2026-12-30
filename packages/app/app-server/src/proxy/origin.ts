@@ -28,10 +28,10 @@ export function proxyToOrigin(
   options: OriginProxyOptions,
 ): Promise<Response> {
   const requestUrl = new URL(request.url);
-  const targetUrl = new URL(
-    `${requestUrl.pathname}${requestUrl.search}`,
-    options.targetOrigin,
-  );
+  const targetUrl = new URL(options.targetOrigin);
+  targetUrl.pathname = requestUrl.pathname;
+  targetUrl.search = requestUrl.search;
+  targetUrl.hash = '';
 
   return proxyRequest(request, targetUrl, {
     unavailableMessage:
