@@ -12,9 +12,12 @@ it('notice.transitions: notifies todo tasks, copies, and final approval in order
   onTestFinished,
 }) => {
   const notices: ApprovalNotice[] = [];
+  let channelTypes = ['feishu', 'email', 'in-app'];
   const h = await createEngineHarness({
     notifier: {
-      channelTypes: ['in-app'],
+      get channelTypes() {
+        return channelTypes;
+      },
       send(batch) {
         notices.push(...batch);
         return Promise.resolve();
@@ -57,9 +60,21 @@ it('notice.transitions: notifies todo tasks, copies, and final approval in order
     ['cc', 'receipt', [USERS.lin]],
     ['approved', null, [USERS.lin]],
   ]);
+  // Every event goes through whatever the application has enabled, copies included.
+  for (const notice of notices)
+    expect([...notice.channelTypes].sort()).toEqual([
+      'email',
+      'feishu',
+      'in-app',
+    ]);
   expect(
     (await h.tasks(id)).filter((t) => t.kind === 'cc').map((t) => t.nodeKey),
   ).toEqual(['receipt']);
+  // With no channel enabled nothing is sent.
+  const sent = notices.length;
+  channelTypes = [];
+  await h.submit(await h.draft());
+  expect(notices).toHaveLength(sent);
 });
 
 it('shares the applicant profile within a parallel task operation', async ({

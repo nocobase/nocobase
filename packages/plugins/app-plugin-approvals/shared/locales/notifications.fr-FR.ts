@@ -43,6 +43,7 @@ const notificationsFrFR: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Restaurer un circuit d’approbation',
       deleteFlow: 'Supprimer un circuit d’approbation',
       settings: 'Modifier les paramètres d’un circuit d’approbation',
+      copyVersion: 'Copier une version d’approbation',
       versionEnv: 'Définir les personnes d’une version d’approbation',
       importPackages: 'Importer des paquets d’approbation',
       retryExternalSync: 'Relancer une synchronisation externe d’approbation',

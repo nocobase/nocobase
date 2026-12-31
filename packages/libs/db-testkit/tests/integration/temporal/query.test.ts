@@ -19,6 +19,78 @@ describeIntegrationDatabases('Temporal query values', (context) => {
     });
   }
 
+  it('round-trips and matches timestamp-shaped text with and without milliseconds', async () => {
+    await context.builder.createCollection('timestampLabels', (collection) => {
+      collection.string('id').primary();
+      collection.string('label');
+      collection.text('body');
+    });
+    const rows = ['2026-08-13 10:00:00', '2026-08-13 10:00:00.123'].map(
+      (label, i) => ({ id: String(i), label, body: label }),
+    );
+    const query = context.database.query();
+    for (const row of rows)
+      await query.insertInto('timestampLabels').values(row).execute();
+    await expect(
+      query
+        .selectFrom('timestampLabels')
+        .selectAll()
+        .orderBy('id', 'asc')
+        .execute(),
+    ).resolves.toEqual(rows);
+    const repository = context.database.repository('timestampLabels');
+    for (const row of rows) {
+      await expect(
+        repository.findOne({
+          filter: { label: row.label },
+          select: (select) => select.fields('id', 'label', 'body'),
+        }),
+      ).resolves.toEqual(row);
+    }
+  });
+
+  it('preserves datetime and datetimeTz across UTC and America/Los_Angeles process time zones', async () => {
+    const original = process.env.TZ;
+    const zones = ['UTC', 'America/Los_Angeles'];
+    const times = {
+      local: '2026-08-13T10:00:00.123',
+      instant: '2026-08-13T10:00:00.123Z',
+    };
+    const setZone = (zone: string) => {
+      process.env.TZ = zone;
+      expect(new Date(times.instant).getTimezoneOffset()).toBe(
+        zone === 'UTC' ? 0 : 420,
+      );
+    };
+    await createCollection('processZoneTimes');
+    try {
+      for (const id of zones) {
+        setZone(id);
+        await context.database
+          .query()
+          .insertInto('processZoneTimes')
+          .values({ id, ...times })
+          .execute();
+      }
+      for (const zone of zones) {
+        setZone(zone);
+        for (const id of zones) {
+          await expect(
+            context.database
+              .query()
+              .selectFrom('processZoneTimes')
+              .select(['local', 'instant'])
+              .where('id', '=', id)
+              .execute(),
+          ).resolves.toEqual([times]);
+        }
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
+
   it('inserts, selects, and updates temporal values through Query', async () => {
     await createCollection('temporalQueryValues');
 

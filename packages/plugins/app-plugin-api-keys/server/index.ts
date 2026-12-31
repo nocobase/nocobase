@@ -49,6 +49,7 @@ export {
   isApiKeySession,
   isDeviceApprovalPath,
   isKeyManagementPath,
+  isPasskeyPath,
   requireSignInSession,
 } from './key-sessions.js';
 export {

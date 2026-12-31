@@ -13,14 +13,16 @@ import { Hono } from 'hono';
 import {
   FILE_STORAGE_CHECK,
   FileStorageSchema,
-  serverFileRepositoryManagerToken,
+  FILE_STORAGE_CONFIGURE,
+  countUsages,
+  describeManagement,
   defaultDiskOf,
   tags,
   accessDescription,
   noStore,
+  requestText,
   requireStorageAccess,
   storageRouteState,
-  warnFile,
 } from '@nocobase/app-plugin-file/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -53,51 +55,39 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           tags,
           summary: 'Describe the file storage',
           operationId: 'fileGetStorage',
-          description: `Lists the disks the application's \`drive\` configuration declares and the features that store files, with how many files each holds on each disk. The response is never cached. Disk locations are summaries: no credential, secret or absolute path on the server is included. ${accessDescription}`,
+          description: `Lists the disks the application's \`drive\` configuration declares and the features that store files, with how many files each holds on each disk. \`configuration\` and each disk's \`management\` say what can be changed. The response is never cached. Disk locations are summaries: no credential, secret or absolute path on the server is included. ${accessDescription}`,
           responses: {
             200: dataResponse(FileStorageSchema),
             ...apiErrorResponses,
           },
         }),
         async (context) => {
-          const manager = container.has(serverFileRepositoryManagerToken)
-            ? container.resolve(serverFileRepositoryManagerToken)
-            : undefined;
-          const usages = manager?.describeUsages() ?? [];
-          // One grouped aggregate per feature, in parallel; a feature whose count fails shows no figures and leaves the
-          // rest.
-          const stats = await Promise.allSettled(
-            usages.map((usage) =>
-              manager!.usageStats({
-                collection: usage.collection,
-                connection: usage.connection ?? undefined,
-                disk: usage.disk,
-              }),
-            ),
+          const authz = context.get('authz');
+          const [canCheck, canConfigure, usages] = await Promise.all([
+            authz.can(FILE_STORAGE_CHECK),
+            authz.can(FILE_STORAGE_CONFIGURE),
+            countUsages(app),
+          ]);
+          const text = requestText(context);
+          const listed = disks(text);
+          const { configuration, management } = describeManagement(
+            app,
+            listed,
+            usages,
+            canConfigure,
+            text,
           );
-          stats.forEach((result, index) => {
-            if (result.status === 'rejected')
-              warnFile(
-                app,
-                `File storage could not count the files of "${usages[index].id}".`,
-                { err: result.reason as unknown, usage: usages[index].id },
-              );
-          });
           return context.json({
             data: {
               defaultDisk: defaultDiskOf(app.config),
-              canCheck: await context.get('authz').can(FILE_STORAGE_CHECK),
-              disks: disks().map((disk) => ({
+              configuration,
+              canCheck,
+              disks: listed.map((disk) => ({
                 ...disk,
                 lastCheck: checks.get(disk.name) ?? null,
+                management: management.get(disk.name)!,
               })),
-              usages: usages.map((usage, index) => {
-                const result = stats[index];
-                return {
-                  ...usage,
-                  stats: result.status === 'fulfilled' ? result.value : null,
-                };
-              }),
+              usages,
             },
           });
         },

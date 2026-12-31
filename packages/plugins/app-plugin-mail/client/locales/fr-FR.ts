@@ -6,6 +6,7 @@ import pagesFrFR from '../../shared/locales/pages.fr-FR.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   ...pagesFrFR,
+  fileUsage: 'Pièces jointes des e-mails',
   content: {
     memberSyncPending:
       'Le corps n’est pas encore entièrement téléchargé. Il sera lisible après la prochaine synchronisation du membre.',
@@ -99,6 +100,9 @@ const frFR: LocaleResource<typeof enUS> = {
     sentContent: 'Contenu du message',
     deleteImage: "Supprimer l'image",
     scheduledSaved: 'Programmé. Affichez-le ou annulez-le dans les brouillons.',
+    scheduledBatchCancelled: 'Envois en attente de « {{subject}} » annulés.',
+    scheduledAlreadyAccepted:
+      'Le fournisseur a déjà accepté certains envois de « {{subject}} ». Les envois en attente sont annulés.',
     scheduledCancelFailed:
       "L'envoi a commencé ou l'état a changé. Actualisez pour vérifier l’état de l’envoi.",
     scheduledPending: 'Programmé',
@@ -299,6 +303,8 @@ const frFR: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Ajouter une note privée…',
     more: "Plus d'actions",
     saveNote: 'Enregistrer la note',
+    savingNote: 'Enregistrement…',
+    noteSaved: 'Note enregistrée',
     todo: 'À faire',
     hasAttachments: 'Contient des pièces jointes',
     hasNote: 'Contient une note',

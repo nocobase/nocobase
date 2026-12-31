@@ -1,10 +1,10 @@
-import type { NotificationTarget } from '@nocobase/app-plugin-notification';
+import type { NotificationTarget } from '@nocobase/notification/shared';
 export interface InAppMessage {
   readonly to: string | readonly [string, ...string[]];
   readonly title: string;
   readonly body: string;
   readonly target?: NotificationTarget;
-  /** The notification kind the message was sent for; `notify()` sets it. */
+  /** The notification kind the message was sent for; `send()` sets it. */
   readonly kind?: string;
   /** The kind's category key, which the inbox filters by. */
   readonly category?: string;

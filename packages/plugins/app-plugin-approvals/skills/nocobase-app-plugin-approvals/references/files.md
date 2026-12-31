@@ -3,7 +3,7 @@
 Each approval version is a directory of text files. `approvals check` validates every file against its schema and the rules below and reports each problem with its file, line and JSON path; trust it over this summary.
 
 ```
-approval.json        name, icon, category, document title, optional refKey, summary fields
+approval.json        name, icon, category, document title, optional number format and refKey, summary fields
 model.json           form fields, types, validation and display hints
 flow.json            the steps: nodes, branches, who handles them, what they may do
 permissions.json     field × column → hide / read / edit / req
@@ -25,13 +25,40 @@ To try the purchase example, copy the first JSON block under each of `approval.j
   "category": "Finance",
   "refKey": "purchases:{{orderNo}}",
   "title": "{{applicant.nickname}}: {{reason}}",
+  "numbering": "CG-{{YYYYMM}}-{{0000}}",
   "summary": ["amount", "reason"]
 }
 ```
 
 `name` is required. `name` and `category` are a locale key or literal text. `icon` is a lucide icon name. `refKey` optionally links a document to a business record. `summary` lists the form fields a document card shows, at most three; `approvals check` warns about more (`SUMMARY_TOO_MANY`), and the schema refuses more than six.
 
-For `title`, `localizedTitles` and `refKey`, each `{{field}}` must be visible at `start`, `resubmit` and every approval, handling and CC node. The example grants this access to `reason` and `orderNo` in `permissions.json`. If a field must stay private, omit it from the template. Only titles accept `{{applicant.nickname}}`, the sole supported applicant placeholder.
+For `title`, `localizedTitles` and `refKey`, each `{{field}}` must be visible at `start`, `resubmit` and every approval, handling and CC node. The example grants this access to `reason` and `orderNo` in `permissions.json`. If a field must stay private, omit it from the template. Only titles accept `{{applicant.nickname}}`, the sole supported applicant placeholder, and `{{documentNo}}`, the document's number on an approval with `numbering`. A form field named `documentNo` takes precedence over the number.
+
+### Document numbers
+
+`numbering` gives each document a number on its first submission. Without it, pages show the document's ID. The format is fixed text with these placeholders, 64 characters at most:
+
+| Placeholder   | Value                                                                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{{0000}}`    | The sequence, required exactly once. The zeros set its width. It starts at 1 and grows past the width without being cut.                                              |
+| `{{YYYY-MM}}` | The date of the submission, made of the year `YYYY` or `YY`, the month `MM` and the day `DD` in any order, with any separators other than letters `A`-`Z` and digits. |
+
+A date can also be split over several placeholders. The smallest unit in the whole format restarts the sequence: each day with `DD`, each month with `MM`, each year with only a year, and never without a date. A month needs a year, and a day needs both, or different periods would give the same numbers.
+
+| Format                        | First number      | Restarts   |
+| ----------------------------- | ----------------- | ---------- |
+| `CG-{{YYYYMM}}-{{0000}}`      | `CG-202612-0001`  | Each month |
+| `CG-{{YYYY-MM}}-{{0000}}`     | `CG-2026-12-0001` | Each month |
+| `CG/{{YYYY}}/{{MM}}/{{0000}}` | `CG/2026/12/0001` | Each month |
+| `BX{{YYMMDD}}{{000}}`         | `BX261230001`     | Each day   |
+
+`approvals check` reports any other placeholder, a missing or second sequence, and a date without its year or month as `NUMBERING_INVALID`, with the position in the format.
+
+- Each approval counts on its own, and versions of one approval share the sequence of a period. Changing the format leaves existing numbers alone, and a format that restarts as often goes on from the last sequence: `{{YYYYMM}}` and `{{YYYY-MM}}` share a month's.
+- A draft has no number. A document keeps its number when it is returned, resubmitted, rejected or terminated, and no other document gets it. Numbers can have gaps, so do not use them as voucher numbers.
+- Documents submitted before `numbering` was set, or on a version without it, never get one.
+- Dates use the time zone in `approvals.timeZone` of the application's `config.yml` for every approval, and the server's by default.
+- The number appears in lists, the document page, prints and searches. Links and the API keep using the ID. The default title is the approval's name and the number. Notification templates use `{{document.documentNo}}`, which is `#` and the ID for a document without a number.
 
 Use `"startFormOrder": ["reason", "amount"]` to show those top-level fields first on the generated start and resubmit forms. Other visible fields follow in model order. Field access still comes from the current column of `permissions.json`.
 
@@ -146,7 +173,7 @@ The person filling out the form selects files from their device. The form upload
 
 - **Nodes** run in order. `key`: `^[a-z][a-z0-9_-]*$`, at most 64, unique in the whole tree, not `start`, `resubmit` or `end`; it is stable (it names the permissions column), so do not rename it. `name` is a locale key (`node.<key>`) or literal text.
 - **`approve`** needs `assignee`. In Community, `mode` is `any` (one of them, the default) or `all` (all of them). Use `all` with `sequential: true` for sequential review (legacy `mode: "seq"`). Pro adds `vote` with at most one of `passCount` and `passPercentage`. **`handle`** needs `assignee`; `mode` `any` or `all`. **`branch`** needs at least 2 `branches`. **`cc`** needs `to`; it may go anywhere, also between steps or in a branch, and copies go out when the flow reaches it.
-- Every initiator, assignee and CC recipient uses `type` and optional `params`. Use `{"type":"role","params":{"roles":["finance"]}}` for one or more roles (default scope `app`), `{"type":"users","params":{"userIds":["12"]}}` for fixed local IDs, or another installed users condition. Put environment-specific usernames in `env.json` and reference them with `{"type":"env"}`. The Pro plugin adds `{"type":"envScope"}` for `scopes.start` and `scopes.<key>` on start and work nodes.
+- Every initiator, assignee and CC recipient uses `type` and optional `params`. Use `{"type":"role","params":{"roles":["finance"]}}` for one or more roles (default scope `app`), `{"type":"users","params":{"userIds":["12"]}}` for fixed local IDs, or another installed users condition. Put environment-specific usernames in `env.json` and reference them with `{"type":"env"}`. `flow.json` holds the default people, and each environment can replace those of any step, so name roles or `{"type":"env"}` here: `approvals check` warns with `PEOPLE_NOT_PORTABLE` about people and departments named by id.
 - Keep `mode` on the node. Use only registered selection types.
 - **Branches**: each has a `key` unique in its branch node, a `name`, and `when` (an expression) or `else: true`; exactly one `else`, last. A node itself never has `when`.
 - **Expressions** (`when`): literals, form fields (`values.amount`), applicant fields (`applicant.<field>`), upstream results (`steps.<nodeKey>.outcome`: `approved`, `done`, or the selected branch key), `== != > >= < <=`, `and or not` (or `&& || !`), `in [..]`, arithmetic and parentheses. No function calls. An expression that fails (an empty field compared) counts as false.
@@ -235,4 +262,8 @@ From the application root, run `pnpm nocobase approvals check approvals/purchase
 
 ## The version's people
 
-With configure permission, both editions allow assigning people on versions without submissions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people list`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before using the version.
+With configure permission, both editions allow assigning people on versions without submissions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people list`; `null` clears a field; fields not given stay.
+
+To replace the default people of a step in this environment, whatever `flow.json` names, set `start.initiators`, `nodes.<key>.assignee` (approve and handle) or `nodes.<key>.to` (cc) to a list of conditions, such as `[{ "type": "role", "params": { "roles": ["finance"] } }]`. They take the condition types of `flow.json` at the same position except `env`, including `applicant` for an approve, handle or cc step. The list replaces every default of the position, `start.allUsers` included, and any `users` beside it. `null` or `[]` goes back to the default. `allUsers` cannot be set here. When a version lists a step in `defaultsUpdated`, its default changed behind the people set here: change them, restore the default, or send `"keep": ["<node key>"]` (`start` for who can start) to leave them as they are. The same fields work in `env.json`, where `users` are usernames and the ids in `params` are ids of that environment. For a version with submissions, run `approvals versions copy <key> <no>` first and set the people on the copy.
+
+A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before using the version.

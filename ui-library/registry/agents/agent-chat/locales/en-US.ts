@@ -137,6 +137,7 @@ export interface AgentChatLocale {
     readonly restoreSize: string;
     readonly openPage: string;
     readonly openInPanel: string;
+    readonly openInPanelSending: string;
     readonly openPageSending: string;
     readonly focusPageComposer: string;
     readonly pageReadOnly: string;
@@ -746,6 +747,7 @@ const agentChatEnUS: AgentChatLocale = {
     restoreSize: 'Back to side panel',
     openPage: 'Open full screen',
     openInPanel: 'Open in side panel',
+    openInPanelSending: 'Opens in the side panel once the message is sent',
     openPageSending: 'Opens full screen once the message is sent',
     focusPageComposer: 'Go to the message box',
     pageReadOnly: 'This shared conversation is read-only',

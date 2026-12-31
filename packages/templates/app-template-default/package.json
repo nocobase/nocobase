@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-template-default",
   "displayName": "Default Template",
-  "version": "3.0.0-beta.17",
+  "version": "3.0.0-beta.18",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -10,7 +10,7 @@
   "packageManager": "pnpm@11.28.5",
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "3.0.0-beta.17",
+    "defaultTemplateVersion": "3.0.0-beta.18",
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",
@@ -32,6 +32,7 @@
     "@nocobase/app-cli-client": "workspace:*",
     "@nocobase/app-client": "workspace:*",
     "@nocobase/app-plugin-approvals": "workspace:*",
+    "@nocobase/app-plugin-auth-passkey": "workspace:*",
     "@nocobase/app-plugin-knowledge": "workspace:*",
     "@nocobase/app-plugin-mail": "workspace:*",
     "@nocobase/app-plugin-table-views": "workspace:*",
@@ -219,6 +220,7 @@
     "@nocobase/queue": "workspace:*",
     "@nocobase/message-broker": "workspace:*",
     "@nocobase/jobs": "workspace:*",
+    "@nocobase/notification": "workspace:*",
     "@nocobase/lifecycle": "workspace:*",
     "@nocobase/i18n": "workspace:*",
     "@nocobase/caching": "workspace:*",

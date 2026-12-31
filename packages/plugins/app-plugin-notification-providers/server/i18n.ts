@@ -1,4 +1,4 @@
-import type { NotificationI18nText } from '@nocobase/app-plugin-notification';
+import type { NotificationI18nText } from '@nocobase/notification';
 
 export const NOTIFICATION_PROVIDERS_NAMESPACE: string =
   '@nocobase/app-plugin-notification-providers';

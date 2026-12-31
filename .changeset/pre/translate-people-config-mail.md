@@ -3,7 +3,6 @@
 "@nocobase/app-plugin-config": patch
 "@nocobase/app-plugin-department": patch
 "@nocobase/app-plugin-mail": patch
-"@nocobase/app-plugin-organization": patch
 "@nocobase/app-skills": patch
 ---
 

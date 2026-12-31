@@ -226,7 +226,7 @@ describe('Mail participant index lifecycle transactions', () => {
   );
 
   it.each(['message ID', 'draft key'] as const)(
-    'createSubmission closes the draft selected by %s without leaving index rows or touching another account',
+    'keeps the draft selected by %s indexed until acceptance without touching another account',
     async (selector) => {
       const draft = await store.saveMessage(ids.account, snapshot());
       const other = await store.saveMessage(ids.otherAccount, snapshot());
@@ -250,6 +250,18 @@ describe('Mail participant index lifecycle transactions', () => {
         'fingerprint',
         ids.owner,
         input,
+      );
+      expect(await participants(draft.id)).toEqual(snapshotRows(draft.id));
+      expect(
+        (await store.getMessageForAccount(ids.account, draft.id))?.scheduledSend
+          ?.id,
+      ).toBe(ids.submission);
+      expect(
+        await store.claimSubmission(ids.submission, 'sender', scheduledAt),
+      ).toBe(true);
+      await store.finishSubmission(
+        { ...submission, status: 'accepted', providerMessageId: 'sent-copy' },
+        'sender',
       );
       expect(await participants(draft.id)).toEqual([]);
       expect(

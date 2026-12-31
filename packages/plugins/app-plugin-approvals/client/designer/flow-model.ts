@@ -1,10 +1,12 @@
 import { NOTIFICATIONS_FILE } from '../../shared/definition.js';
 import {
+  containerBranches,
   placedNodes,
   type NodePath,
   type PlacedNode,
 } from '../../shared/definition.js';
 export {
+  containerBranches,
   placedNodes,
   type NodePath,
   type PlacedNode,
@@ -73,6 +75,7 @@ export function columnNodes(flow: Flow): FlowNode[] {
     .filter((node) => ['approve', 'handle', 'cc'].includes(node.type));
 }
 
+/** The steps whose outcome a condition at `key` may read, the children of a container before it included. */
 export function precedingOutcomes(flow: Flow, key: string): FlowNode[] {
   const path = findNode(flow, key)?.path ?? [];
   const available: FlowNode[] = [];
@@ -80,7 +83,13 @@ export function precedingOutcomes(flow: Flow, key: string): FlowNode[] {
   for (let depth = 0; depth < path.length; depth += 2) {
     const index = path[depth];
     available.push(
-      ...sequence.slice(0, index).filter((node) => node.type !== 'cc'),
+      ...sequence
+        .slice(0, index)
+        .flatMap((node) => [
+          ...containerBranches(node).map((child) => child.node),
+          node,
+        ])
+        .filter((node) => node.type !== 'cc'),
     );
     if (depth + 1 < path.length) {
       const branch = sequence[index];
@@ -103,6 +112,22 @@ function listAt(nodes: FlowNode[], list: NodePath): FlowNode[] {
     current = branch.nodes;
   }
   return current;
+}
+
+/**
+ * What holds a container's child: `config.branches[]` of the container in `nodes`, whose `node` is the child. A child
+ * has no list of its own, so it is replaced in place and never inserted, moved or removed by itself.
+ */
+function childSlot(
+  nodes: FlowNode[],
+  { path, containerKey }: PlacedNode,
+): { node: FlowNode<PluginNode> } | undefined {
+  if (!containerKey) return undefined;
+  const container = listAt(nodes, path.slice(0, -3))[path.at(-3)!];
+  const { config } = container as unknown as {
+    config: { branches: { node: FlowNode<PluginNode> }[] };
+  };
+  return config.branches[path.at(-2)!];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -165,9 +190,10 @@ export function insertNode(
   return next;
 }
 
+/** Removes a node with everything inside it. A container's child goes with its branch, so the flow stays as it is. */
 export function removeNode(flow: Flow, key: string): Flow {
   const placed = findNode(flow, key);
-  if (!placed) return flow;
+  if (!placed || placed.containerKey) return flow;
   const next = clone(flow);
   listAt(next.nodes, placed.path.slice(0, -1)).splice(placed.path.at(-1)!, 1);
   return next;
@@ -175,7 +201,8 @@ export function removeNode(flow: Flow, key: string): Flow {
 
 /**
  * Whether the node `key` can move to the slot before position `at` of the list at `list` (both as the flow is now):
- * not into itself or one of its own branches, and not to the slots on either side of where it already is.
+ * not into itself or one of its own branches, and not to the slots on either side of where it already is. The child of
+ * a container neither leaves it nor makes room for another.
  */
 export function canMoveNode(
   flow: Flow,
@@ -184,7 +211,7 @@ export function canMoveNode(
   at: number,
 ): boolean {
   const placed = findNode(flow, key);
-  if (!placed) return false;
+  if (!placed || placed.containerKey) return false;
   const { path } = placed;
   const parent = path.slice(0, -1);
   const index = path.at(-1)!;
@@ -233,6 +260,11 @@ export function updateNode(
   const placed = findNode(flow, key);
   if (!placed) return flow;
   const next = clone(flow);
+  const slot = childSlot(next.nodes, placed);
+  if (slot) {
+    slot.node = update(slot.node as FlowNode);
+    return next;
+  }
   const list = listAt(next.nodes, placed.path.slice(0, -1));
   const written: FlowNode<PluginNode>[] = list;
   const index = placed.path.at(-1)!;
@@ -449,14 +481,15 @@ export type { Literal };
 export function conditionFields(flow: Flow): string[] {
   const fields = new Set<string>();
   for (const { node } of placedNodes(flow.nodes))
-    if (node.type === 'branch')
-      for (const branch of node.branches ?? [])
-        if (branch.when)
-          try {
-            for (const ref of referencedFields(parseExpression(branch.when)))
-              if (ref.scope === 'values') fields.add(ref.name);
-          } catch {
-            // An expression that does not parse is the check's problem; it reads no field here.
-          }
+    for (const { when } of node.type === 'branch'
+      ? (node.branches ?? [])
+      : containerBranches(node))
+      if (when)
+        try {
+          for (const ref of referencedFields(parseExpression(when)))
+            if (ref.scope === 'values') fields.add(ref.name);
+        } catch {
+          // An expression that does not parse is the check's problem; it reads no field here.
+        }
   return [...fields];
 }

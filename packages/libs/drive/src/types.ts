@@ -1,6 +1,8 @@
 import type { Disk, DriveManager } from 'flydrive';
 import type { DriverContract, SignedURLOptions } from 'flydrive/types';
 
+import type { DriveDriverRegistry } from './drivers.js';
+
 export type DriveVisibility = 'public' | 'private';
 
 export interface DriveUploadOptions {
@@ -61,8 +63,17 @@ export interface OssDriveDiskConfig extends DriveUploadOptions {
       };
 }
 
-export type AppDriveDiskConfig =
-  FsDriveDiskConfig | S3DriveDiskConfig | OssDriveDiskConfig;
+/**
+ * The configuration of each kind of disk, by `driver`. A plugin that adds a driver may augment this interface, so code
+ * writing its disks in TypeScript is checked: `declare module '@nocobase/drive' { interface DriveDiskConfigs { … } }`.
+ */
+export interface DriveDiskConfigs {
+  fs: FsDriveDiskConfig;
+  s3: S3DriveDiskConfig;
+  oss: OssDriveDiskConfig;
+}
+
+export type AppDriveDiskConfig = DriveDiskConfigs[keyof DriveDiskConfigs];
 
 /** Creates a driver synchronously on first use, without a bound receiver. */
 export type DriveDriverFactory = ((this: void) => DriverContract) &
@@ -80,8 +91,20 @@ export type NocoBaseDriveDisk = Disk;
 export type NocoBaseDriveManager = DriveManager<
   Record<string, () => DriverContract>
 > & {
+  /** The upload limit of every disk configured now. Read it on each use; an update replaces the object. */
   readonly limits: Readonly<Record<string, DriveUploadLimit>>;
   getUploadLimit(disk?: string): DriveUploadLimit;
+  /**
+   * Applies another configuration to this manager. Only disks whose definition changed are replaced; a disk already
+   * handed out keeps the settings it was created with, so running uploads and downloads finish.
+   */
+  update(config: AppDriveConfig): void;
+  /**
+   * The disk a stored file's record names, for reading the file. Another instance may have added the disk moments ago,
+   * so a name this process does not know reloads the configuration once before it fails as `use()` does. Do not call it
+   * inside a database transaction: the reload reads the configuration store.
+   */
+  useRecorded(disk: string): Promise<NocoBaseDriveDisk>;
 };
 
 export interface FlydriveFakesConfig {
@@ -102,5 +125,14 @@ export interface FlydriveFakesConfig {
 }
 
 export interface CreateDriveManagerOptions {
+  /** The drivers disks may name; the built-in ones unless given. A driver is looked up when a disk is first used. */
+  drivers?: Pick<DriveDriverRegistry, 'get' | 'list'>;
   fakes?: FlydriveFakesConfig;
+  /**
+   * Create the manager although its default disk is not configured; using the default disk then fails until an update
+   * provides it, and the other disks work.
+   */
+  allowUnavailableDefault?: boolean;
+  /** Reloads the configuration and applies it through `update()`, when a record names a disk that is not known. */
+  reload?: () => Promise<void>;
 }

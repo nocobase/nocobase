@@ -42,6 +42,8 @@ export function settingDraft(
 }
 
 const WHOLE = /^\s*\d+\s*$/u;
+/** A negative whole number is out of range rather than not whole. */
+const INTEGER = /^\s*-?\d+\s*$/u;
 
 /**
  * The value a setting is saved as, or `'invalid'` with what is wrong. A number is typed in the unit it is shown in and
@@ -68,7 +70,7 @@ export function settingValue(
   }
   if (field.input === 'number') {
     if (!draft.trim()) return { value: null };
-    if (!WHOLE.test(draft)) return { error: 'whole' };
+    if (!INTEGER.test(draft)) return { error: 'whole' };
     const value = Number(draft);
     if (
       (field.min !== undefined && value < field.min) ||

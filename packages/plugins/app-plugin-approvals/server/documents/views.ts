@@ -47,7 +47,7 @@ export {
   type Viewer,
   type ApprovalPerson,
 } from './views/shared.js';
-import { ViewContext } from './views/context.js';
+import { ViewContext, type AttachmentAccess } from './views/context.js';
 import {
   startable,
   startForm,
@@ -74,6 +74,20 @@ import {
  * timeline and the expected path. Who may see what follows section 2.3; the fields follow section 2.4.
  */
 export class ApprovalViews {
+  public async attachmentAccess(
+    documentId: string,
+    viewer: Viewer,
+  ): Promise<AttachmentAccess | undefined> {
+    const ctx = this.context;
+    const db = ctx.db();
+    const document = await ctx.visibleDocument(db, documentId, viewer);
+    const model =
+      document.versionId === null
+        ? await ctx.options.definitions.versionFor(document.approvalKey)
+        : await ctx.options.definitions.model(document.versionId);
+    return ctx.attachmentAccess(db, document, viewer, model);
+  }
+
   private readonly context: ViewContext;
   public constructor(options: ApprovalViewsOptions) {
     this.context = new ViewContext(options);

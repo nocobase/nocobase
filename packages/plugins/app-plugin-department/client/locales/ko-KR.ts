@@ -60,7 +60,6 @@ const koKR: DepartmentClientResource = {
   },
   routeOverlay: { close: '닫기' },
   common: {
-    refresh: '새로 고침',
     save: '저장',
     cancel: '취소',
     confirm: '확인',

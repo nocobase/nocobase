@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const zhCN: ConfigClientResource = {
+  fileUsage: '品牌图片',
   access: {
     settings: { appearance: '外观' },
     actions: { read: '查看', manage: '修改' },

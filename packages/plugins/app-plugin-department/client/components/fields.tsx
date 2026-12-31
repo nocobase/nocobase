@@ -5,6 +5,7 @@
  * stand-ins for the shared components changes nothing below.
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { Building2Icon, PlusIcon, UserIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -15,7 +16,9 @@ import {
 } from '../lib/department-names.js';
 import { usePersonNames, usePersonNameStore } from '../lib/person-names.js';
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
+import { DepartmentPath } from './department-path.js';
 import { DepartmentPeoplePicker } from './department-people-picker.js';
+import { PersonLabel } from './person-label.js';
 import {
   DepartmentPickerDialog,
   type DepartmentPickerItem,
@@ -77,9 +80,21 @@ function Field({
   );
 }
 
-function Chip({ children }: { readonly children: ReactNode }): ReactElement {
+function Chip({
+  wrap,
+  children,
+}: {
+  /** Wraps a long text instead of cutting off the end that tells it from another. */
+  readonly wrap?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
   return (
-    <span className='inline-block max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-sm'>
+    <span
+      className={cn(
+        'inline-block max-w-full rounded-md bg-muted px-2 py-0.5 text-sm',
+        wrap ? 'whitespace-normal' : 'truncate',
+      )}
+    >
       {children}
     </span>
   );
@@ -103,7 +118,7 @@ export interface DepartmentFieldProps {
   /** An accessible name when no visible label names the field. */
   readonly label?: string;
   readonly value: string | null;
-  /** The text shown for the chosen department instead of its name, such as its full path. */
+  /** The path shown for the chosen department instead of its name; a long one wraps. */
   readonly valueLabel?: string;
   readonly onChange: (value: string | null) => void;
   /** Departments that cannot be chosen here, shown dimmed in the dialog with the reason. */
@@ -144,7 +159,13 @@ export function DepartmentField({
         onOpen={() => setOpen(true)}
       >
         {value ? (
-          <Chip>{valueLabel || (names[value] ?? value)}</Chip>
+          valueLabel ? (
+            <Chip wrap>
+              <DepartmentPath path={valueLabel} />
+            </Chip>
+          ) : (
+            <Chip>{names[value]?.name ?? value}</Chip>
+          )
         ) : (
           <Hint>
             {noneLabel ?? placeholder ?? t('picker.chooseDepartment')}
@@ -196,7 +217,7 @@ export function TargetField({
         {value === 'leave' ? (
           <Chip>{t('remove.leave')}</Chip>
         ) : departmentId ? (
-          <Chip>{names[departmentId] ?? departmentId}</Chip>
+          <Chip>{names[departmentId]?.name ?? departmentId}</Chip>
         ) : (
           <Hint>{placeholder ?? t('remove.choose')}</Hint>
         )}
@@ -260,7 +281,7 @@ export function AddDepartmentButton({
   );
 }
 
-/** People for a field, shown by name, with those already in `departmentId` kept out of the choice. */
+/** People for a field, shown by name and username, with those already in `departmentId` kept out of the choice. */
 export function PeopleField({
   labelledBy,
   value,
@@ -292,7 +313,9 @@ export function PeopleField({
       >
         {value.length ? (
           value.map((userId) => (
-            <Chip key={userId}>{names[userId] ?? userId}</Chip>
+            <Chip key={userId} wrap>
+              <PersonLabel person={names[userId] ?? { name: userId }} />
+            </Chip>
           ))
         ) : (
           <Hint>{placeholder ?? t('people.placeholder')}</Hint>

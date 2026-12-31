@@ -5,6 +5,7 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
+  fileUsage: 'メールの添付ファイル',
   content: {
     memberSyncPending:
       '本文のダウンロードが完了していません。メンバーの次回の同期後に閲覧できます。',
@@ -94,6 +95,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleteImage: '画像を削除',
     scheduledSaved:
       '送信を予約しました。下書きフォルダーで確認またはキャンセルできます。',
+    scheduledBatchCancelled:
+      '「{{subject}}」の送信待ちメールを取り消しました。',
+    scheduledAlreadyAccepted:
+      '「{{subject}}」の一部はプロバイダーが受理済みです。送信待ちのメールは取り消しました。',
     scheduledCancelFailed:
       'すでに送信が始まっているか、状態が変わっています。再読み込みして送信状況を確認してください。',
     scheduledPending: '送信予約済み',
@@ -291,6 +296,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     notePlaceholder: '自分だけに見えるメモを追加…',
     more: 'その他の操作',
     saveNote: 'メモを保存',
+    savingNote: '保存中…',
+    noteSaved: 'メモを保存しました',
     todo: '要対応',
     hasAttachments: '添付ファイルあり',
     hasNote: 'メモあり',

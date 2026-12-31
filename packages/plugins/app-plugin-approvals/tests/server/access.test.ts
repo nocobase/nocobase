@@ -9,9 +9,61 @@ import {
 import { registerBusinesses } from '../../server/providers/authorization.js';
 import { ApprovalAccessRegistry } from '../../server/spi.js';
 import { communityRouteMetadata } from '../../server/route-kit.js';
-import { holds } from '../../server/routes/http.js';
+import { apiSuggestionsOf } from '../../../../app/app-cli-client/src/lib/envelope.ts';
+import { ApprovalFlowsError } from '../../server/errors.js';
+import { toApiError, holds } from '../../server/routes/http.js';
 import enUS from '../../server/locales/en-US.js';
 import zhCN from '../../server/locales/zh-CN.js';
+
+it('delivers recovery steps through the CLI without losing error details', () => {
+  for (const code of [
+    'DRAFT_CHANGED',
+    'SETTINGS_CHANGED',
+    'VERSION_FROZEN',
+    'VERSION_ACTIVE',
+    'ENV_MISSING',
+    'NO_CURRENT_VERSION',
+    'CODE_NOT_ALLOWED',
+    'DRAFT_HAS_ERRORS',
+    'DEFINITION_INVALID',
+  ] as const) {
+    const details = {
+      key: 'expense',
+      no: 2,
+      missing: [{ nodeKey: 'manager' }],
+    };
+    const error = toApiError(new ApprovalFlowsError(code, 'Failed', details));
+    expect(error.metadata).toMatchObject(details);
+    const steps = apiSuggestionsOf(error.metadata);
+    expect(steps).toEqual([{ message: expect.any(String) }]);
+    if (code === 'ENV_MISSING')
+      expect(steps?.[0]?.message).toContain('manager');
+  }
+});
+
+it.each([
+  [
+    'HAS_DOCUMENTS',
+    { key: 'expense', documents: 1 },
+    'approvals settings update expense --enabled=false',
+  ],
+  ['HAS_DOCUMENTS', { key: 'expense', no: 1 }, 'Keep this version'],
+  [
+    'VERSION_IS_CURRENT',
+    { key: 'expense', no: 2 },
+    'approvals versions enable expense <other-no> --revision <revision> --enable-flow=false',
+  ],
+] as const)(
+  'explains a refused deletion for %s with %j',
+  (code, details, expected) => {
+    const error = toApiError(new ApprovalFlowsError(code, 'Failed', details));
+    expect(error.metadata).toMatchObject(details);
+    const message = apiSuggestionsOf(error.metadata)?.[0]?.message;
+    expect(message).toContain(expected);
+    if ('no' in details)
+      expect(message).not.toMatch(/disable|settings update/i);
+  },
+);
 
 describe('approval business actions', () => {
   it('describes community operations to extensions, one or several actions each', () => {
@@ -34,12 +86,13 @@ describe('approval business actions', () => {
       'approvalFlowsEnableVersion',
       'approvalFlowsPatchSettings',
     ]) {
-      expect(communityRouteMetadata(id)).toEqual({
-        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
+      expect(communityRouteMetadata(id)).toMatchObject({
         'x-cli': {
-          hidden: true,
-          identities: ['person'],
-          action: 'approvalFlows.flows/manage',
+          command: id.endsWith('Version')
+            ? 'approvals versions enable'
+            : 'approvals settings update',
+          confirm: expect.any(String),
+          action: 'approvalFlows.flows/publish',
           requiresAll: ['approvalFlows.flows/view'],
         },
       });
@@ -54,6 +107,8 @@ describe('approval business actions', () => {
     expect(BUSINESS_KEYS.map(({ key }) => key)).toEqual([
       'approvalFlows.flows/view',
       'approvalFlows.flows/manage',
+      'approvalFlows.flows/code',
+      'approvalFlows.flows/publish',
       'approvalFlows.flows/configure',
       'approvalFlows.flows/delete',
       'approvalFlows.documents/view',
@@ -117,9 +172,16 @@ describe('approval business actions', () => {
     expect(flowActions?.['view']?.requires).toBeUndefined();
     for (const action of ['manage', 'configure', 'delete'])
       expect(flowActions?.[action]?.requires).toEqual(['view']);
-    // Changing approvals is one permission: agents may hold it, its risk is high, and the role editor explains it.
-    expect(flowActions?.['manage']).toMatchObject({
+    expect(flowActions?.['code']).toMatchObject({
       risk: 'high',
+      requires: ['view', 'manage'],
+    });
+    expect(flowActions?.['publish']).toMatchObject({
+      risk: 'high',
+      requires: ['view'],
+    });
+    expect(flowActions?.['manage']).toMatchObject({
+      risk: 'sensitive',
       description: {
         key: 'access.businesses.flows.actions.manage.description',
       },
@@ -174,6 +236,8 @@ describe('approval business actions', () => {
     expect(Object.keys(community['approvalFlows.flows']!)).toEqual([
       'view',
       'manage',
+      'code',
+      'publish',
       'configure',
       'delete',
     ]);

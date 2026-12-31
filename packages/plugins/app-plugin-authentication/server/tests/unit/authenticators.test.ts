@@ -22,6 +22,7 @@ import {
 import { createRebuildQueue } from '../../authenticators/rebuild-queue.js';
 import { createAuthenticatorTypeRegistry } from '../../authenticators/registry.js';
 import type { AuthenticatorTypeRegistry } from '../../authenticators/types.js';
+import { managedLinkingPlugin } from '../../managed-linking.js';
 import { defineAuthConfig } from '../../config.js';
 
 const SECRET = 'the-client-secret';
@@ -544,3 +545,19 @@ describe('the configuration of authenticators', () => {
     ).toThrow('must remain private');
   });
 });
+
+it.each(['/sign-in/oauth2', '/oauth2/link', '/oauth2/callback/:providerId'])(
+  'guards managed providers on %s',
+  (path) => {
+    const hook = managedLinkingPlugin(new Set(['staff'])).hooks!.before![0]!;
+    const matches = (providerId: string) =>
+      hook.matcher({
+        path,
+        ...(path.includes('callback')
+          ? { params: { providerId } }
+          : { body: { providerId } }),
+      } as Parameters<typeof hook.matcher>[0]);
+    expect(matches('staff')).toBe(true);
+    expect(matches('custom')).toBe(false);
+  },
+);

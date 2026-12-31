@@ -5,7 +5,7 @@ import {
 import {
   notificationServiceToken,
   type NotificationService as NotificationServiceContract,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -20,6 +20,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { Hono } from 'hono';
 import { taskInvalidationToken } from '../task-realtime.js';
 
@@ -65,7 +66,7 @@ interface UserRow {
   readonly email: string;
 }
 
-type NotificationService = Pick<NotificationServiceContract, 'notify'>;
+type NotificationService = Pick<NotificationServiceContract, 'send'>;
 
 type NotificationExampleApplication = AppPluginApplication;
 type NotificationExampleEnv = AuthEnv;
@@ -202,11 +203,37 @@ export const apiRoutes: AppApiRouteContribution<NotificationExampleApplication> 
 
         const task = (await findTask(database, id))!;
         await announce([userId, assigneeId]);
-        await sendTaskNotification(notifications, task, assigneeId, 'assigned');
-        return context.json(
-          { data: (await toTaskViews(database, [task]))[0] },
-          201,
-        );
+        const [view] = await toTaskViews(database, [task]);
+        try {
+          await sendTaskNotification(
+            notifications,
+            task,
+            assigneeId,
+            'assigned',
+          );
+        } catch (error) {
+          // Provider messages and causes may contain credentials.
+          const reason =
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'NOTIFICATION_TRANSPORT_UNAVAILABLE'
+              ? 'transport_unavailable'
+              : 'delivery_failed';
+          if (container.has(loggingToken))
+            container
+              .resolve(loggingToken)
+              .getLogger('notification-example')
+              .warn(
+                { taskId: id, reason },
+                'Task created but assignment notification failed.',
+              );
+          // Creation has committed. Retrying the request would create a duplicate.
+          return context.json(
+            { data: { ...view, notificationFailed: true } },
+            201,
+          );
+        }
+        return context.json({ data: view }, 201);
       },
     );
 
@@ -385,6 +412,7 @@ async function findUser(
     .query.selectFrom(USER_PATH)
     .select(['id', 'name', 'email'])
     .where('id', '=', id)
+    .where('kind', '=', 'person')
     .where('disabledAt', 'is', null)
     .where('deletedAt', 'is', null)
     .executeTakeFirst();
@@ -396,6 +424,7 @@ async function listUsers(database: DatabaseManager): Promise<UserRow[]> {
     .connection()
     .query.selectFrom(USER_PATH)
     .select(['id', 'name', 'email'])
+    .where('kind', '=', 'person')
     .where('disabledAt', 'is', null)
     .where('deletedAt', 'is', null)
     .orderBy('name', 'asc')
@@ -491,9 +520,10 @@ async function sendTaskNotification(
   recipientId: string,
   event: 'assigned' | 'updated',
 ): Promise<void> {
-  // The kind decides the channels; each person's settings and devices decide who gets push or email.
-  await notifications.notify(`notification-example.task-${event}`, {
-    to: [recipientId],
+  // The template decides the channels; each person's settings and devices decide who gets push or email.
+  await notifications.send({
+    template: `notification-example.task-${event}`,
+    to: { users: [recipientId] },
     data: {
       title: task.title,
       description: task.description,

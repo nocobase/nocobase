@@ -55,6 +55,10 @@ const viVN: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Tài khoản thư này phải được kết nối lại trước khi có thể sử dụng.',
     syncRunNotFound: 'Không tìm thấy hoạt động đồng bộ hóa thư.',
+    forwardAttachmentUnavailable:
+      'Không thể tải xuống tệp đính kèm gốc. Hãy kiểm tra thư gốc rồi thử lại.',
+    attachmentsTooLarge:
+      'Tổng dung lượng tệp đính kèm không được vượt quá 25 MB.',
     messageNotFound: 'Không tìm thấy thư.',
     authorizationStateRequired: 'Trạng thái ủy quyền thư là bắt buộc.',
     settingsChanged:

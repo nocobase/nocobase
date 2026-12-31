@@ -19,6 +19,7 @@ import {
 } from '@nocobase/app-server/router';
 import {
   ATTACHMENT_COLLECTION,
+  canUpload,
   attachmentRef,
   orphanAttachmentCutoff,
   ApprovalFlowsError,
@@ -39,7 +40,11 @@ import {
 const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const router = approvalRouter();
     router.post(
@@ -51,7 +56,7 @@ const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplicatio
         ...operation('approvalFlowsUploadAttachment'),
         summary: 'Upload an approval attachment',
         description:
-          'Supply approvalKey or documentId. Each user may have up to 50 unbound uploads. The caller must be an eligible initiator or a participant in the specified draft or in-flight document. The upload is bound when it is saved in the document values.',
+          'Supply approvalKey or documentId. Each user may have up to 50 unbound uploads. The caller must be able to edit an attachment field on the start form or specified document. The upload is bound when it is saved in the document values.',
         requestBody: {
           required: true,
           content: {
@@ -84,26 +89,27 @@ const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplicatio
       apiValidator('query', AttachmentUploadQuery),
       async (c, next) => {
         const { approvalKey, documentId } = c.req.valid('query');
-        const { id } = await viewerOf(c);
+        const viewer = await viewerOf(c);
+        let allowed: boolean;
         if (documentId) {
-          const document = await views().requireVisibleDocument(documentId, {
-            id,
-          });
-          if (!['draft', 'running', 'returned'].includes(document.status))
-            throw new ApprovalFlowsError(
-              'NOT_PARTICIPANT',
-              'The document is no longer in flight.',
-            );
+          const context = await views().attachmentAccess(documentId, viewer);
+          allowed = !!context && canUpload(context.model, context.access);
         } else if (approvalKey) {
-          await container
+          const model = await container
             .resolve(approvalEngineToken)
-            .startable(approvalKey, id);
+            .startable(approvalKey, viewer.id);
+          allowed = canUpload(model, model.columnFields('start'));
         } else {
           throw new ApprovalFlowsError(
             'INVALID_ARGUMENT',
             'Supply approvalKey or documentId.',
           );
         }
+        if (!allowed)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'No attachment field is writable here.',
+          );
         const disk = app.config.get<AppDriveConfig>('drive')?.default;
         if (
           !disk ||

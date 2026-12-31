@@ -76,6 +76,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     next: 'Próximo',
     page: 'Página {{page}}',
     add: 'Nova tarefa',
+    createdWithoutNotification:
+      'Tarefa criada, mas não foi possível enviar a notificação.',
     drawerTitle: 'Nova tarefa',
     drawerDescription:
       'A criação de uma tarefa envia suas informações básicas ao destinatário.',

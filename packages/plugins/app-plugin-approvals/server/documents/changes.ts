@@ -27,3 +27,20 @@ export function fieldChanges(
     }),
   );
 }
+
+/** Keep each event's delta intact while composing the net change for later hooks. */
+export function mergeFieldChanges(
+  earlier: JsonObject | undefined,
+  later: JsonObject,
+): JsonObject {
+  if (!earlier) return later;
+  const merged = { ...earlier, ...later };
+  for (const field of Object.keys(later)) {
+    if (!Object.hasOwn(earlier, field)) continue;
+    const { from } = earlier[field] as JsonObject;
+    const { to } = later[field] as JsonObject;
+    if (isDeepStrictEqual(from, to)) delete merged[field];
+    else merged[field] = { from, to };
+  }
+  return merged;
+}

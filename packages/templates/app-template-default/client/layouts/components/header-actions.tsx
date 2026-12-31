@@ -73,12 +73,12 @@ const PHONE_INLINE_ACTIONS = 2;
  * buttons stand side by side and are a little narrower, so a count is kept short of the next icon and drawn above the next button's ground.
  */
 const PHONE_BARE_BADGE =
-  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:right-auto max-md:[&_[data-slot=header-action-badge]]:left-5 max-md:[&_[data-slot=header-action-badge]]:px-0.5 max-md:[&_[data-slot=header-action-badge]]:z-10';
+  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:end-auto max-md:[&_[data-slot=header-action-badge]]:start-5 max-md:[&_[data-slot=header-action-badge]]:px-0.5 max-md:[&_[data-slot=header-action-badge]]:z-10';
 const PHONE_BARE_ACTION =
   'max-md:[&_:is(a,button).size-10]:w-9 max-md:[&_:is(a,button):not([aria-current],[data-active])]:border-transparent max-md:[&_:is(a,button):not([aria-current],[aria-expanded=true],[data-active])]:bg-transparent';
 
 /**
- * The header's right-hand actions: the buttons the application and its plugins register (`headerActions`) that the
+ * The header's end-side actions: the buttons the application and its plugins register (`headerActions`) that the
  * viewer may see, composed by `headerActionsMenu` (`client/config/header-menu.ts`), then the account menu, always last.
  * `systemSettings` adds the built-in System settings entry for a viewer who may open a settings page: `default` (or
  * `true`, with `client.systemSettings.entry: header`) follows the ordinary actions, and `optional` shows it only where
@@ -464,7 +464,7 @@ function HeaderActionSlot({
 }
 
 /**
- * A count on a button's top-right corner, ringed in the background so it stays apart from the border. The action's own
+ * A count on a button's top end corner, ringed in the background so it stays apart from the border. The action's own
  * accessible name carries what the count means, so this is hidden from screen readers.
  */
 function CornerBadge({
@@ -481,7 +481,7 @@ function CornerBadge({
       data-slot='header-action-badge'
       data-tone={tone}
       className={cn(
-        'pointer-events-none absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
+        'pointer-events-none absolute -top-1.5 -end-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
         tone === 'danger'
           ? 'bg-destructive text-background'
           : tone === 'attention'

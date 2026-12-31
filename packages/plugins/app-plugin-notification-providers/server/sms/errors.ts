@@ -1,7 +1,7 @@
 import type {
   NotificationProviderErrorCategory,
   ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 /** The stable error codes of an SMS submission. Administrators and callers read these, never the provider's own codes. */
 export const SMS_ERROR_CODES = [

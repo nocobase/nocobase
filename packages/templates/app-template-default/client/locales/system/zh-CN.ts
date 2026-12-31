@@ -105,6 +105,7 @@ const systemZhCN: SystemResource = {
   'auth.signingIn': '正在登录…',
   'auth.hidePassword': '隐藏密码',
   'auth.showPassword': '显示密码',
+  'auth.resendVerification': '重新发送验证邮件',
   'auth.forgotLink': '忘记密码？',
   'auth.noAccount': '还没有账户？',
   'auth.signUp': '注册',
@@ -189,7 +190,7 @@ const systemZhCN: SystemResource = {
     },
     example: {
       title: '可以这样提需求',
-      text: '帮我做一个采购订单应用。\n\n订单包含编号、采购事项、申请人、金额和审批状态。申请人可以创建订单，只能查看自己的订单；审批人可以查看所有待审批订单，并通过或驳回。\n审批完成后，用站内信通知申请人，点击可以打开对应订单。',
+      text: '帮我做一个采购订单管理应用。\n\n需要管理供应商和采购订单。采购订单包含编号、供应商、采购日期、状态（草稿、已下单、已收货、已完成）和备注，每笔订单可以添加多条采购明细（商品名称、数量、单价，自动计算小计和订单总金额）。\n在订单页顶部展示订单总数、进行中订单数和采购总金额的统计概览卡片；支持按状态和供应商筛选订单，在详情页查看明细并更新订单状态。',
       hint: '粘贴到在这个项目中打开的 Claude Code、Codex、Cursor 或其他 Coding Agent 中即可。',
     },
     capabilitiesTitle: '内置能力',

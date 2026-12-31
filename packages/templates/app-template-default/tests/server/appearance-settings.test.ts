@@ -5,7 +5,10 @@ import {
   signIn,
   type TestSession,
 } from '@nocobase/app-plugin-authentication/testing';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
+import { findConfigReferences } from '@nocobase/app-server/config';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
@@ -125,4 +128,85 @@ test('a new default language applies at once and leaves a language someone chose
   // Removing the stored value returns to the one the deployment gives.
   await change(admin, { defaultLocale: null });
   expect((await languageOf()).data.defaultLocale).toBe('en-US');
+});
+
+test('changing the default disk applies at once and keeps the images and skill files stored before', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const files = app.container.resolve(serverFileRepositoryManagerToken);
+  const { skills } = app.container.resolve(agentsToken);
+  const upload = async () => {
+    const form = new FormData();
+    form.append(
+      'file',
+      new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'logo.svg', {
+        type: 'image/svg+xml',
+      }),
+    );
+    const response = await admin.fetch('/config/appearance/assets', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: form,
+    });
+    expect(response.status).toBe(201);
+    return (await response.json()).data.url.replace(/^\/api/u, '') as string;
+  };
+  const skill = (name: string) =>
+    skills.create('1', {
+      content: `---\nname: ${name}\ndescription: Notes.\n---\n\nRead a.md.\n`,
+      files: [{ path: 'a.md', content: `contents of ${name}` }],
+    });
+  const disksOf = async (id: string) => {
+    const usage = files.describeUsages().find((item) => item.id === id)!;
+    const { disks } = await files.usageStats({
+      collection: usage.collection,
+      disk: usage.disk,
+    });
+    return {
+      disk: usage.disk,
+      stored: Object.fromEntries(disks.map((item) => [item.disk, item.files])),
+    };
+  };
+  const shipped = (await disksOf('agents.skillFiles')).stored.local ?? 0;
+
+  const image = await upload();
+  const before = await skill('before');
+  const { revision } = app.config.status!();
+  await app.config.update!(
+    [
+      {
+        op: 'set',
+        path: 'drive.disks.archive',
+        value: {
+          driver: 'fs',
+          visibility: 'private',
+          location: 'storage/uploads/archive',
+        },
+      },
+      { op: 'set', path: 'drive.default', value: 'archive' },
+    ],
+    { expectedRevision: revision },
+  );
+  const secondImage = await upload();
+  const after = await skill('after');
+
+  for (const url of [image, secondImage])
+    expect((await testApp.request(url)).status).toBe(200);
+  expect(await disksOf('config.appearanceImages')).toEqual({
+    disk: 'archive',
+    stored: { archive: 1, local: 1 },
+  });
+  expect(await disksOf('agents.skillFiles')).toEqual({
+    disk: 'archive',
+    stored: { archive: 1, local: shipped + 1 },
+  });
+  for (const { id, slug } of [before, after])
+    expect((await skills.get(id)).files[0]!.content).toBe(
+      `contents of ${slug}`,
+    );
+  expect(findConfigReferences(app.config, 'drive.disks', 'archive')).toEqual([
+    { path: 'drive.default', section: 'drive' },
+  ]);
 });

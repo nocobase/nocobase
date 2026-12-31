@@ -58,6 +58,7 @@ export interface ApprovalsConfigInput {
   /** Removed with `draft: fs`. Still read, to say so. */
   readonly activateOnSave?: unknown;
   readonly dir?: unknown;
+  readonly timeZone?: unknown;
 }
 
 /** The resolved configuration. */
@@ -76,6 +77,8 @@ export interface ApprovalsConfig {
   readonly agentMaxSteps: number;
   /** The approvals directory, absolute. */
   readonly dir: string;
+  /** The IANA time zone the dates in document numbers are worked out in, for every approval. */
+  readonly timeZone: string;
   readonly env: {
     /** `prod` reads `env.prod.json`; unset reads `env.json`. */
     readonly file: string | undefined;
@@ -145,6 +148,7 @@ const ENV = {
   editable: 'APPROVALS_EDITABLE',
   importOnly: 'APPROVALS_IMPORT_ONLY',
   dir: 'APPROVALS_DIR',
+  timeZone: 'APPROVALS_TIME_ZONE',
   activateOnSave: 'APPROVALS_ACTIVATE_ON_SAVE',
 } as const;
 
@@ -214,6 +218,11 @@ export function defineApprovalsConfig(
         description:
           'The approvals directory, relative to the application root.',
       },
+      timeZone: {
+        type: 'string',
+        description:
+          "The time zone of the dates in document numbers, such as Asia/Shanghai. Defaults to the server's.",
+      },
     },
     env: {
       ...Object.fromEntries(
@@ -237,8 +246,25 @@ export function defineApprovalsConfig(
         'string',
         'The approvals directory, relative to the application root.',
       ),
+      [ENV.timeZone]: env(
+        ENV.timeZone,
+        'timeZone',
+        'string',
+        "The time zone of the dates in document numbers. Defaults to the server's.",
+      ),
     },
   });
+}
+
+const serverTimeZone = (): string =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function isTimeZone(value: string): boolean {
+  try {
+    return value !== '' && !!new Intl.DateTimeFormat('en', { timeZone: value });
+  } catch {
+    return false;
+  }
 }
 
 /** The packages every page may import without configuration: compiled into the pages that use them. */
@@ -332,6 +358,7 @@ export function resolveApprovalsConfig(
       'import.enabled',
       'import.only',
       'dir',
+      'timeZone',
       ...mappings.map(([, mapping]) => mapping.path),
     ],
     emptyVariable,
@@ -353,6 +380,7 @@ export function resolveApprovalsConfig(
     [ENV.importEnabled, 'import.enabled'],
     [ENV.importOnly, 'import.only'],
     [ENV.dir, 'dir'],
+    [ENV.timeZone, 'timeZone'],
     ...mappings.map(([name, mapping]) => [name, mapping.path] as const),
   ] as const)
     if (blank(envName)) emptyVariable(envName, field);
@@ -403,6 +431,7 @@ export function resolveApprovalsConfig(
   const activatePicked = pick(ENV.importActivate, importInput.activate);
   const onlyPicked = pick(ENV.importOnly, importInput.only);
   const dirPicked = pick(ENV.dir, input.dir);
+  const timeZonePicked = pick(ENV.timeZone, input.timeZone);
   const activateOnSavePicked = pick(ENV.activateOnSave, input.activateOnSave);
   const editablePicked = pick(ENV.editable, input.editable);
   const unavailable = (field: string): void => {
@@ -421,6 +450,7 @@ export function resolveApprovalsConfig(
     'editable',
     'import',
     'dir',
+    'timeZone',
     ...extensions.flatMap((ext) =>
       Object.keys(ext.fields).map((key) => key.split('.')[0]),
     ),
@@ -496,6 +526,16 @@ export function resolveApprovalsConfig(
     else invalid('dir', 'a path');
   }
 
+  let timeZone = serverTimeZone();
+  if (timeZonePicked.set) {
+    const zone =
+      typeof timeZonePicked.value === 'string'
+        ? timeZonePicked.value.trim()
+        : '';
+    if (isTimeZone(zone)) timeZone = zone;
+    else invalid('timeZone', 'an IANA time zone, such as "Asia/Shanghai"');
+  }
+
   const ineffective = (field: string, reason: string): void => {
     problems.push({
       level: 'notice',
@@ -520,6 +560,7 @@ export function resolveApprovalsConfig(
       agent: false,
       agentMaxSteps: 48,
       dir,
+      timeZone,
       env: { file: undefined },
       ...extra,
       ui: {

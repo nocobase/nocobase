@@ -10,7 +10,7 @@ In the Pro remote CLI, read `approvals options --json` and look up `actionExtens
 
 The example package enables this switch on the finance step of Expense claim. A pending main assignee can ask a previous reviewer or copied participant in the current round. The recipient can reply once per question while the same task is pending. The question, the reply and their authors are public to readers of the document. Neither action grants access, counts a vote, changes assignment or delays approval. The reply shares the question's switch.
 
-Run the offline check for file structure and the Pro online version check for registration and node compatibility. If a requested operation is missing, ask the application developer to install it. Never invent a key, add an API route in a candidate, impersonate a participant or execute a real decision to test a switch.
+Check file structure offline in a repository. Online, inspect the Pro save diagnostics for registration and node compatibility. If a requested operation is missing, ask the application developer to install it. Never invent a key, add an API route in a candidate, impersonate a participant or execute a real decision to test a switch.
 
 ## Test with fixtures
 

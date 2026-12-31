@@ -4,6 +4,7 @@ import {
   appConfigErrors,
   declaredPluginConfigSections,
   importsSchedulerTokens,
+  importsLegacyNotification,
   policyErrors,
   requiredConfigSections,
 } from '../../scripts/check-plugin-policies.mjs';
@@ -241,5 +242,67 @@ test('a plugin only takes over a section the other plugin declares', () => {
       manifestOf: () => ({ nocobase: { appConfig } }),
     }),
     [],
+  );
+});
+test('blocks new legacy server imports but permits plugin installation and exact compatibility bridges', () => {
+  const source =
+    "import { notificationServiceToken as service } from '@nocobase/app-plugin-notification/server'";
+  assert.equal(
+    importsLegacyNotification(
+      "declare module '@nocobase/app-plugin-notification' { interface NotificationChannelSchemas {} }",
+      'plugins/app-plugin-new/server/index.ts',
+    ),
+    true,
+  );
+  assert.equal(
+    importsLegacyNotification(source, 'plugins/app-plugin-new/server/index.ts'),
+    true,
+  );
+  for (const channel of ['providers', 'in-app', 'web-push']) {
+    const dir = `plugins/app-plugin-notification-${channel}/server`;
+    assert.equal(
+      importsLegacyNotification(source, `${dir}/compatibility.ts`),
+      false,
+    );
+    assert.equal(
+      importsLegacyNotification(source, `${dir}/nested/compatibility.ts`),
+      true,
+    );
+  }
+  for (const name of [
+    'users',
+    'authentication',
+    'api-keys',
+    'verification',
+    'approvals',
+  ]) {
+    assert.equal(
+      importsLegacyNotification(
+        source,
+        `plugins/app-plugin-${name}/server/compatibility.ts`,
+      ),
+      true,
+    );
+  }
+  assert.equal(
+    importsLegacyNotification(
+      source,
+      'examples/app-plugin-notification-example/server/index.ts',
+    ),
+    true,
+  );
+  assert.equal(
+    importsLegacyNotification(
+      "export type { NotificationChannelSchemas } from '@nocobase/app-plugin-notification'",
+      'plugins/app-plugin-new/server/index.ts',
+    ),
+    true,
+  );
+  assert.equal(
+    importsLegacyNotification(
+      "import notification from '@nocobase/app-plugin-notification/server'",
+      'plugins/app-plugin-new/server/index.ts',
+    ),
+    false,
   );
 });

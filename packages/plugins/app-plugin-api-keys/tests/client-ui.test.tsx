@@ -4,7 +4,14 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -122,8 +129,20 @@ const adminApi = vi.hoisted(() => ({
     mocks.systemKeyQueries.push(query);
     return mocks.answerList(mocks.systemKeys, query.search);
   },
-  memberKeys: async (query: { search?: string; idleDays?: number }) =>
-    mocks.answerList(query.idleDays ? [] : mocks.memberKeys, query.search),
+  memberKeys: async (query: {
+    search?: string;
+    idleDays?: number;
+    page: number;
+  }) => {
+    const { data, total } = await mocks.answerList(
+      query.idleDays ? [] : mocks.memberKeys,
+      query.search,
+    );
+    return { data: data.slice((query.page - 1) * 20, query.page * 20), total };
+  },
+  revokeMemberKey: async (id: string) => {
+    mocks.memberKeys = mocks.memberKeys.filter((key) => key.id !== id);
+  },
 }));
 vi.mock('../client/lib/admin-api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../client/lib/admin-api.js')>()),
@@ -594,6 +613,35 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.queryByRole('button', { name: 'Retry' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('goes back to the last page with keys after revoking the only key on the page behind it', async () => {
+    const user = userEvent.setup();
+    mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+      can: true,
+      isPending: false,
+    });
+    mocks.memberKeys = Array.from({ length: 21 }, (_, index) => ({
+      ...memberKey,
+      id: `member-key-${index + 1}`,
+      name: `Script ${index + 1}`,
+    }));
+    await renderUi(<MemberKeysPage />, ['/settings/api-keys/members']);
+    expect(await screen.findByText('Script 1')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Script 21')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Revoke',
+      }),
+    );
+    expect(await screen.findByText('Script 20')).toBeVisible();
+    expect(screen.queryByText('Script 21')).not.toBeInTheDocument();
+    expect(screen.queryByText('No member keys yet')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Search keys or members' }),
+    ).toBeVisible();
   });
 
   it('keeps the search and filter when reading member keys fails, and Clear filters lists them again', async () => {

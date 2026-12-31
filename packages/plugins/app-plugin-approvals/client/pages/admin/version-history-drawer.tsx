@@ -41,7 +41,8 @@ export interface VersionHistoryDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onView: (no: number) => void;
-  readonly onActivate: (version: ApprovalVersionView) => Promise<void>;
+  /** Asks whether to use the version. */
+  readonly onActivate: (version: ApprovalVersionView) => void;
 }
 
 export function VersionHistoryDrawer({
@@ -103,7 +104,7 @@ export function VersionHistoryDrawer({
                 .filter(Boolean)
                 .join(t('center.flow.separator'));
               const canActivate =
-                access.manageFlows &&
+                access.publish &&
                 (!version.current || version.state === 'pendingActivation');
               const deleteReason = version.referenced
                 ? t('center.errors.HAS_DOCUMENTS')
@@ -156,6 +157,13 @@ export function VersionHistoryDrawer({
                     {version.message ? (
                       <p className='break-words text-sm'>{version.message}</p>
                     ) : null}
+                    {version.sameDefinitionAs !== undefined ? (
+                      <p className='text-xs break-words text-muted-foreground'>
+                        {t('admin.environmentPeople.samePeople', {
+                          no: version.sameDefinitionAs,
+                        })}
+                      </p>
+                    ) : null}
                     {meta ? (
                       <p className='text-xs leading-relaxed break-words text-muted-foreground'>
                         {meta}
@@ -200,9 +208,7 @@ export function VersionHistoryDrawer({
                           {canActivate ? (
                             <DropdownMenuItem
                               disabled={busy}
-                              onClick={() =>
-                                void run(() => onActivate(version))
-                              }
+                              onClick={() => onActivate(version)}
                             >
                               <Upload aria-hidden />
                               {t('admin.versionPage.versions.activate')}

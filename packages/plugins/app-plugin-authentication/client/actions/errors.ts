@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback } from 'react';
 
+import { AuthenticatorError } from '../authenticators.js';
 import errorMessages from './error-messages.js';
 import type { AuthenticationActionError } from './types.js';
 
@@ -30,7 +31,11 @@ function record(value: unknown): Record<string, unknown> | null {
  * `BetterFetchError` holding the body in `error` and the status in `status`; without `throw` it returns the body itself
  * with `status` added. A plain `Error` with neither is a request that never got an answer.
  */
-function describe(error: unknown): { code?: string; status?: number } {
+function describe(error: unknown): {
+  code?: string;
+  status?: number;
+  verificationEmailSent?: boolean;
+} {
   const outer = record(error);
   if (!outer) return {};
   const body = record(outer.error) ?? outer;
@@ -41,7 +46,11 @@ function describe(error: unknown): { code?: string; status?: number } {
       : typeof body.status === 'number'
         ? body.status
         : undefined;
-  return { code, status };
+  return {
+    code,
+    status,
+    verificationEmailSent: body.verificationEmailSent === true,
+  };
 }
 
 /**
@@ -58,7 +67,7 @@ export function resolveAuthenticationActionError(
     : window.location.origin,
 ): AuthenticationActionError | undefined {
   if (!error) return undefined;
-  const { code, status } = describe(error);
+  const { code, status, verificationEmailSent } = describe(error);
   const message = (key: ErrorKey) => translate(key, errorMessages[key]);
   if (code === 'INVALID_ORIGIN' && origin && /^https?:\/\//u.test(origin)) {
     const template = translate(
@@ -68,6 +77,12 @@ export function resolveAuthenticationActionError(
     );
     return { code, message: template.replaceAll('{{origin}}', () => origin) };
   }
+  if (code === 'EMAIL_NOT_VERIFIED' && verificationEmailSent)
+    return {
+      code,
+      message: message('verificationEmailSent'),
+      verificationEmailSent: true,
+    };
   if (code && KNOWN_CODES.has(code))
     return { code, message: message(code as ErrorKey) };
   if (status === 429)
@@ -83,10 +98,20 @@ export function useAuthenticationErrorResolver(): (
 ) => AuthenticationActionError | undefined {
   const { t } = useTranslation(AUTHENTICATION_NAMESPACE);
   return useCallback(
-    (error: unknown) =>
-      resolveAuthenticationActionError(error, (key, defaultValue, values) =>
-        t(`errors.${key}`, { defaultValue, ...values }),
-      ),
+    (error: unknown) => {
+      if (error instanceof AuthenticatorError) {
+        const { ns, key, defaultValue } = error.text;
+        return {
+          ...(error.code ? { code: error.code } : {}),
+          message: t(key, { ns, defaultValue }),
+        };
+      }
+      return resolveAuthenticationActionError(
+        error,
+        (key, defaultValue, values) =>
+          t(`errors.${key}`, { defaultValue, ...values }),
+      );
+    },
     [t],
   );
 }

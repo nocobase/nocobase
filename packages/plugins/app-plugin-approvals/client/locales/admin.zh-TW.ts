@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-TW.js';
+import environmentPeople from './environment-people.zh-TW.js';
 import flowView from './flow-view.zh-TW.js';
+import hookEvents from './hook-events.zh-TW.js';
 import versionPage from './version-page.zh-TW.js';
 
 const adminZhTW: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: '設定業務編號',
-  },
+  events: hookEvents,
   status: {
     enabled: '已啟用',
     disabled: '已停用',
@@ -21,6 +22,8 @@ const adminZhTW: LocaleResource<typeof admin> = {
     deniedHint: '請聯絡管理員授予「檢視簽核流程」或「檢視所有簽核」權限。',
   },
   list: {
+    importFailed: '「{{name}}」的新版本匯入失敗',
+    stillActive: '目前仍使用版本 {{no}}。',
     open: '開啟',
     denied: '沒有檢視簽核流程的權限',
     deniedHint: '「流程」分頁需要「檢視簽核流程」權限。',
@@ -305,6 +308,21 @@ const adminZhTW: LocaleResource<typeof admin> = {
     meta: '{{step}}，{{applicant}}',
     noSummary: '尚未設定摘要欄位',
     notifyTitle: '新的簽核：{{name}}',
+    numbering: {
+      title: '單據編號',
+      hint: '每個審批單獨編號，單據首次提交時取號。留空則顯示單據 ID。',
+      off: '未設定，單據顯示 ID。',
+      sequence: '流水號',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint: '日期可用 YYYY 或 YY、MM、DD 自由組合，例如 {{date}}。',
+      reset: {
+        year: '流水號每年從 1 重新開始。',
+        month: '流水號每月從 1 重新開始。',
+        day: '流水號每天從 1 重新開始。',
+        never: '流水號不重置。',
+      },
+      timeZone: '日期按 {{timeZone}} 時區計算。',
+    },
     originalTitle: '原始標題',
     pending: '待處理',
     preview: '待辦清單預覽',
@@ -424,6 +442,20 @@ const adminZhTW: LocaleResource<typeof admin> = {
     switch: '切換版本',
     conflictBadge: '有遷移衝突待確認',
     problemReason: {
+      numbering: {
+        sequenceMissing: '請加入流水號，例如 {{sequence}}。',
+        sequenceMultiple:
+          '第 {{position}} 個字元：「{{token}}」是第二個流水號，只能保留一個。',
+        yearMissing:
+          '第 {{position}} 個字元：「{{token}}」缺少年，請加入 YYYY 或 YY。',
+        monthMissing:
+          '第 {{position}} 個字元：「{{token}}」有日但缺少月，請加入 MM。',
+        yearMonthMissing:
+          '第 {{position}} 個字元：「{{token}}」有日但缺少年和月，請加入 YYYY（或 YY）和 MM。',
+        placeholder:
+          '第 {{position}} 個字元：不支援「{{token}}」。請使用流水號（例如 {{sequence}}），或由 YYYY、YY、MM、DD 組成的日期（例如 {{date}}）。',
+        tooLong: '格式最多 {{max}} 個字元。',
+      },
       summaryTooMany:
         '摘要列了 {{count}} 個欄位，簽核卡片只顯示前 {{max}} 個。',
     },
@@ -524,6 +556,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
       document: {
         url: '簽核連結',
         id: '簽核 ID',
+        documentNo: '單據編號',
         title: '簽核標題',
         refKey: '業務編號',
         status: '簽核狀態',
@@ -566,6 +599,8 @@ const adminZhTW: LocaleResource<typeof admin> = {
     invalid: '請在程式碼檢視中開啟 {{file}}。',
     missingTranslation:
       '尚無 {{language}} 譯文。使用 {{language}} 的收件者會收到這裡顯示的 {{source}} 文案；修改即可補上譯文。',
+    missingTranslationReadOnly:
+      '尚無 {{language}} 譯文。使用 {{language}} 的收件者會收到這裡顯示的 {{source}} 文案。',
     inheritedFile: '簽核層級的設定繼承應用程式預設通知範本。',
     recipients: {
       todo: '處理人',
@@ -584,6 +619,123 @@ const adminZhTW: LocaleResource<typeof admin> = {
       rejected: '已駁回',
       returned: '退回修改',
       terminated: '已終止',
+    },
+    manageGlobalTemplates: '管理全域範本',
+    policySection: '發送管道',
+    modeDefaultTitle: '沿用應用預設',
+    modeDefaultDesc: '跟隨系統預設管道設定',
+    modeCustomTitle: '指定本審批管道',
+    modeCustomDesc: '統一勾選本審批發送管道',
+    modeMuteTitle: '關閉本審批全部通知',
+    modeMuteDesc: '暫停所有事件提醒',
+    channelNotConfigured: '未設定',
+    defaultChannelsHint:
+      '以上為應用目前啟用的管道（不可直接修改）；如需調整請切換為「指定本審批管道」。',
+    defaultChannelsReadOnlyHint:
+      '沿用應用預設管道與全域範本；如需修改預設文案，可前往「管理全域範本」。',
+    customChannelsLastHint:
+      '至少保留一個管道；如不需要任何提醒，請選擇「關閉本審批全部通知」。',
+    customChannelsHint:
+      '作用於本審批全部未單獨覆寫管道的事件，文案繼續沿用全域範本。',
+    muteBanner: '本審批已關閉全部通知，處理人與申請人需自行到審批中心檢視。',
+    muteSavedRulesHint:
+      '已有 {{count}} 條自訂規則已暫存，重新開啟通知後自動恢復生效。',
+    muteSavedRulesReadOnlyHint: '已有 {{count}} 條自訂規則已保留，目前不生效。',
+    activeEventsHint:
+      '生效事件（點擊任意事件可預覽全域預設文案或快速新增自訂規則）',
+    activeEventsReadOnlyHint: '生效事件（點擊任意事件可預覽全域預設文案）',
+    nodeRuleCount: '(+{{count}}關卡)',
+    customRulesSection: '自訂規則',
+    addCustomRule: '新增自訂規則',
+    scopeColumn: '適用範圍',
+    copyColumn: '通知文案',
+    enabledColumn: '啟用',
+    scopeFlow: '整個審批',
+    scopeNode: '關卡：{{name}}',
+    deliveryOff: '不發送',
+    deliveryOverrideBadge: '覆蓋',
+    deliveryFollowApproval: '沿用審批（{{channels}}）',
+    copyCustomBadge: '自訂',
+    copyFollowApproval: '沿用審批文案',
+    copyGlobalDefault: '全域預設',
+    emptyRulesTitle: '目前沒有自訂規則',
+    emptyRulesDesc:
+      '本審批全部事件均沿用上方發送管道與全域預設範本，無需額外設定。',
+    redundantBadge: '與預設策略一致',
+    redundantHint: '管道與文案均沿用預設，可點行自訂或',
+    redundantReadOnlyHint: '管道與文案均沿用預設。',
+    removeRule: '移除此規則',
+    ruleRemoved: '已移除規則，恢復預設設定。',
+    ruleEnabledToast: '已開啟「{{name}}（{{scope}}）」通知。',
+    ruleDisabledToast: '已關閉「{{name}}（{{scope}}）」通知。',
+    ruleEnabledRedundantToast:
+      '已開啟「{{name}}」，目前與預設策略一致，可繼續點行自訂或移除此規則。',
+    previewBanner:
+      '目前未單獨自訂此事件，生效管道沿用上方發送管道（{{channels}}），文案沿用應用全域範本。',
+    previewReadOnlyBanner: '發送管道為{{channels}}，文案使用應用全域範本。',
+    previewDefaultHeading: '目前預設文案預覽',
+    editGlobalDefault: '前往編輯全域預設',
+    addRuleForEvent: '為此事件新增自訂規則',
+    addRuleTitle: '新增自訂規則',
+    editRuleTitle: '編輯自訂規則',
+    viewRuleTitle: '自訂規則',
+    ruleDrawerDesc:
+      '發送管道與通知文案獨立設定，未修改的部分繼續繼承預設策略。',
+    scopeTaken: '（已有規則）',
+    duplicateRuleWarning:
+      '「{{event}}（{{scope}}）」已存在自訂規則，不可重複新增。',
+    openExistingRule: '開啟已有規則',
+    ruleDeliveryInherit: '沿用審批管道',
+    ruleDeliveryCustom: '指定管道',
+    ruleDeliveryCustomDesc: '單獨覆蓋發送管道',
+    ruleDeliveryOff: '不發送',
+    ruleDeliveryOffDesc: '關閉此範圍提醒',
+    ruleDeliveryPaused: '已暫停',
+    customCopyToggle: '自訂通知文案',
+    customCopyFollowGlobal: '不勾選則沿用全域範本',
+    customCopyFollowApproval: '不勾選則沿用審批文案',
+    sharedCopyTab: '通用（全管道）',
+    addChannelCopy: '管道專屬文案',
+    removeChannelCopy: '移除此管道',
+    channelCopyHint: '僅覆蓋「{{channel}}」管道文案，移除後恢復跟隨通用文案。',
+    channelCopyPreviewNote:
+      '提示：已為「{{channel}}」設定專屬文案，發送時優先使用該頁籤。',
+    emailAutoLinkPreview: '郵件未寫連結時自動附加',
+    noOpAddWarning:
+      '自訂規則需要至少調整管道或文案之一才會生效：請選擇「指定管道」、「不發送」，或勾選上方「自訂通知文案」。',
+    noOpEditWarning:
+      '目前發送管道與通知文案均已沿用預設，與未設定此規則效果相同。如需恢復預設可直接刪除，或繼續勾選「自訂通知文案」。',
+    deleteAndRestore: '刪除並恢復預設',
+    deleteRule: '刪除此規則',
+    saveRule: '儲存規則',
+    ruleAddedToast: '已新增「{{event}}（{{scope}}）」規則。',
+    ruleSavedToast: '已儲存規則修改。',
+    closeDrawer: '關閉',
+    cancel: '取消',
+    enableRuleAria: '啟用{{name}}通知',
+    nodeSummaryTitle: '通知設定',
+    nodeSummaryDefaultChannels: '審批預設管道：{{channels}}',
+    nodeSummaryMuted: '本審批已關閉全部通知',
+    nodeSummaryFollowAll: '本關卡全部事件沿用審批設定。',
+    nodeSummaryAddRule: '新增本關卡規則',
+    nodeSummaryAllConfigured: '全部事件已設定',
+    nodeSummaryGoToPage: '前往通知頁',
+    nodeSummaryEdit: '編輯',
+    nodeSummaryView: '檢視',
+    discardTitle: '捨棄修改？',
+    discardHint: '若未儲存就離開，對此規則的變更將會遺失。',
+    nodeSummaryChannels: '管道：{{channels}}',
+    nodeSummaryCustomCopy: '自訂文案',
+    nodeSummaryFollowDefault: '沿用預設',
+    offHints: {
+      todo: '處理人不會收到待辦提醒，需自行到審批中心檢視，流程可能停滯。',
+      unassigned: '審批管理員不會收到提醒，找不到處理人的任務會一直等待。',
+      cc: '副本收件者不會收到提醒，需要自己到審批中心檢視副本記錄。',
+      approved: '申請人不會收到結果提醒，需要自己到審批中心檢視。',
+      rejected: '申請人不會收到駁回提醒，需要自己到審批中心檢視意見。',
+      returned: '申請人不會收到退回提醒，退回的單據可能長時間無人修改。',
+      terminated: '申請人不會收到終止提醒，需要自己到審批中心檢視原因。',
+      default: '接收人不會收到此事件的提醒。',
     },
     triggers: {
       todo: '任務進入待處理時通知處理人。',

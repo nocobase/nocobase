@@ -31,7 +31,7 @@ import type {
   ChannelSettingsEntry,
   NotificationSettingField,
   NotificationSettingsGroup,
-} from './channel-type.js';
+} from '@nocobase/notification';
 import {
   localizedNotificationText,
   notificationApiError,
@@ -43,13 +43,13 @@ import {
 import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_RETRY_INTERVAL_MS,
-} from './channel-manager.js';
+} from '@nocobase/notification';
 import { DEFAULT_NOTIFICATION_RATE_LIMITS } from './rate-limit.js';
 import {
   NOTIFICATION_NAMESPACE,
   type NotificationI18nText,
   type NotificationRateLimitedAction,
-} from './types.js';
+} from '@nocobase/notification';
 
 /** Where the channels are configured. */
 export const NOTIFICATION_CHANNELS_PATH = 'notification.channels';
@@ -1272,6 +1272,38 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
       ],
     },
     {
+      key: 'logs',
+      title: coreText('groups.logs', 'Delivery log'),
+      fields: [
+        {
+          key: 'notification.logs.retentionDays',
+          label: coreText('retentionDays', 'Keep records for'),
+          description: coreText(
+            'retentionDaysHint',
+            'Finished notifications older than this are deleted automatically. Enter 0 to keep them forever.',
+          ),
+          input: 'number',
+          min: 0,
+          max: 36500,
+          unit: coreText('daysUnit', 'days'),
+        },
+        {
+          key: 'notification.logs.pruneBatchSize',
+          label: coreText(
+            'pruneBatchSize',
+            'Notifications deleted in one batch',
+          ),
+          description: coreText(
+            'pruneBatchSizeHint',
+            'Lower this if cleanup slows the database down.',
+          ),
+          input: 'number',
+          min: 1,
+          max: 500,
+        },
+      ],
+    },
+    {
       key: 'rateLimits',
       title: coreText('groups.rateLimits', 'Rate limits'),
       fields: (
@@ -1286,6 +1318,8 @@ export const NOTIFICATION_RUNTIME_SETTINGS: readonly NotificationSettingsGroup[]
 
 /** What a runtime setting is when nothing sets it. */
 function runtimeDefault(key: string): NotificationRuntimeSettingView['value'] {
+  if (key === 'notification.logs.retentionDays') return 90;
+  if (key === 'notification.logs.pruneBatchSize') return 100;
   if (key === 'notification.retry.maxAttempts') return DEFAULT_MAX_ATTEMPTS;
   if (key === 'notification.retry.intervalMs') return DEFAULT_RETRY_INTERVAL_MS;
   const action = /^notification\.rateLimits\.(\w+)$/u.exec(key)?.[1];

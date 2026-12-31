@@ -9,12 +9,18 @@ const esES: LocaleResource<typeof enUS> = {
     addHint:
       'Las plantillas de notificación se añaden en el código, desde el plugin al que pertenece el evento de negocio. Da este prompt a un agente de desarrollo para añadir una.',
     agentPrompt:
-      'Añade una plantilla de notificación a esta aplicación NocoBase. Lee primero la Skill {{skill}}, sobre todo {{reference}}.\n\nEn el service provider de servidor del plugin al que pertenece el evento de negocio, resuelve {{registry}} desde {{module}} en {{boot}} y llama a {{register}} con: un id estable como {{id}}; contributor (el nombre del paquete) y contributorLabel; category, name, trigger, recipients y businessRule; locales y languagePolicy; variables con sus descripciones; políticas de canal como {{policies}}; un {{content}} puro; y un sample sintético. Guarda el callback de liberación que devuelve {{register}} y llámalo en {{shutdown}}.\n\nEscribe todo texto para administradores como {{text}} con el texto en inglés como defaultValue, y añade las claves a los archivos de idioma de cliente del plugin para cada idioma que incluye.\n\nEnvíala desde el código de negocio mediante {{service}}: {{notify}}, derivando idempotencyKey del evento de negocio para que un evento repetido se envíe una sola vez.\n\nAñade una prueba junto a las pruebas de servidor existentes del plugin que registre la plantilla y notifique con ella, ejecuta lint, typecheck y test del plugin, y luego indica los archivos que cambiaste y dónde aparece la plantilla: Configuración del sistema › Notificaciones › Plantillas de notificación.',
+      'Añade una plantilla de notificación a esta aplicación NocoBase. Lee primero la Skill {{skill}}, sobre todo {{reference}}.\n\nEn el service provider de servidor del plugin al que pertenece el evento de negocio, resuelve {{service}} desde {{module}} en {{boot}} y llama a {{register}} con: un id estable como {{id}}; contributor (el nombre del paquete) y contributorLabel; category, name, trigger, recipients y businessRule; languagePolicy; variables con sus descripciones; políticas de canal como {{policies}}; {{defaults}} con el título y el cuerpo en cada idioma; y un sample sintético. Guarda el callback de liberación que devuelve {{register}} y llámalo en {{shutdown}}.\n\nEscribe todo texto para administradores como {{text}} con el texto en inglés como defaultValue, y añade las claves a los archivos de idioma de cliente del plugin para cada idioma que incluye.\n\nEnvíala desde el código de negocio mediante {{service}}: {{send}}, derivando idempotencyKey del evento de negocio para que un evento repetido se envíe una sola vez. Para un enlace o código de un solo uso, declara {{directOnly}} y envíalo con {{sendDirect}}, para que nunca entre en el registro de envíos.\n\nAñade una prueba junto a las pruebas de servidor existentes del plugin que registre la plantilla y notifique con ella, ejecuta lint, typecheck y test del plugin, y luego indica los archivos que cambiaste y dónde aparece la plantilla: Configuración del sistema › Notificaciones › Plantillas de notificación.',
     messageTitle: 'Título',
     messageBody: 'Cuerpo',
     save: 'Guardar',
     invalidTemplate: 'Plantilla no válida o variable desconocida.',
-    templateChanged: 'La plantilla ha cambiado. Recárgala antes de guardar.',
+    directOnly: 'Solo envío directo',
+    directOnlyHint:
+      'Solo se envía de forma síncrona y directa, y nunca aparece en el registro de envíos.',
+    conflictTitle: 'Otra persona cambió este texto',
+    conflictHint:
+      'No se guardó nada. Copie los cambios que quiera conservar y luego cargue el texto más reciente.',
+    loadLatest: 'Descartar mis cambios y cargar el más reciente',
     title: 'Plantillas de notificación',
     filters: 'Filtrar plantillas',
     search: 'Buscar plantillas de notificación',
@@ -74,7 +80,6 @@ const esES: LocaleResource<typeof enUS> = {
       'Sin canal configurado. Añada o active uno en la pestaña Canales.',
     notEditable:
       'El texto de esta plantilla procede del código de su plugin y no se puede cambiar aquí.',
-    reload: 'Recargar',
     restore: 'Restaurar texto integrado',
     restoreDescription:
       'Se eliminan el título y el cuerpo personalizados en {{language}} y se vuelve al texto integrado.',
@@ -88,6 +93,29 @@ const esES: LocaleResource<typeof enUS> = {
     unsaved: 'Cambios sin guardar',
     emptyHint:
       'Las plantillas aparecen aquí cuando un plugin las registra en el código.',
+    statusFilter: 'Estado de plantilla',
+    allTemplates: 'Todas las plantillas',
+    customizedOnly: 'Solo personalizadas',
+    channelOverridesOnly: 'Con plantillas por canal',
+    templateMode: 'Plantilla',
+    sharedDefaultAll: 'Compartida en todos los canales',
+    sharedDefaultLabel: 'Plantilla común',
+    modifiedBadge: 'Modificada',
+    sharedDefaultTab: 'Común (predeterminada)',
+    addChannelOverride: 'Añadir plantilla de canal',
+    removeChannelOverride: 'Quitar plantilla de canal',
+    removeChannelTitle: '¿Quitar la plantilla de canal?',
+    removeChannelDescription:
+      'Se quitará la plantilla personalizada de {{channel}} en {{language}} y volverá a seguir la plantilla común.',
+    channelOverrideRemoved: 'Plantilla de canal eliminada.',
+    channelOverrideHint:
+      'Sobrescribe solo {{channel}}. Al quitarla, vuelve a usar la plantilla común.',
+    policySummary:
+      'Política predeterminada y canales (los cambios se aplican a quienes heredan la plantilla global)',
+    showDetails: 'Expandir',
+    hideDetails: 'Contraer',
+    emailAutoLinkHint:
+      'Los correos añaden el enlace automáticamente cuando el cuerpo no incluye la variable de enlace.',
   },
   logs: {
     deliveryOperations: 'Operaciones de envío',
@@ -237,8 +265,11 @@ const esES: LocaleResource<typeof enUS> = {
       requestsPer_other: 'veces cada',
       window: 'intervalo',
       seconds_one: 'segundo',
+      days_one: 'día',
       seconds_many: 'segundos',
+      days_many: 'días',
       seconds_other: 'segundos',
+      days_other: 'días',
       saved: 'Configuración de ejecución guardada',
       saveFailed: 'No se pudo guardar la configuración.',
       readonly: {
@@ -304,7 +335,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Envía un mensaje de prueba al grupo o a la dirección configurados en este canal. Aparece en el registro de envíos.',
     testSend: 'Enviar prueba',
     testSent:
-      'Prueba aceptada · registro {{id}}. Los recuentos de las últimas 24 horas están actualizados.',
+      'Prueba aceptada, registro {{id}}. Los recuentos de las últimas 24 horas están actualizados.',
     testFailed: 'No se pudo enviar la prueba.',
     attention: 'Requiere atención',
     builtinBadge: 'Integrado',
@@ -422,6 +453,35 @@ const esES: LocaleResource<typeof enUS> = {
       unknown: 'Resultado desconocido',
       pending: 'Pendiente',
       accepted: 'Aceptado',
+      skipped: 'Omitido',
+    },
+    skipped: {
+      search: 'ID de notificación, nombre o ID de origen (exacto)',
+      reasonsColumn: 'Motivos de omisión',
+      back: 'Volver a los detalles del envío',
+      deliveriesColumn: 'Envíos',
+      view: 'Ver destinatarios omitidos',
+      title: 'Destinatarios omitidos',
+      hint: 'Personas a las que no se envió esta notificación y el motivo.',
+      empty: 'No se omitió a nadie en esta notificación.',
+      limited: 'Se muestran los primeros {{shown}} de {{total}}.',
+      emptyTitle: 'No hay notificaciones omitidas',
+      noResults: 'Ninguna notificación omitida coincide con estos filtros',
+      nobody:
+        'Nadie recibió esta notificación: se omitió a todos los destinatarios.',
+      reasons: {
+        preference: 'Desactivado por el destinatario',
+        no_channel: 'Ningún canal disponible',
+        no_recipient: 'Sin dirección en el canal',
+      },
+      reasonHints: {
+        preference:
+          'La persona desactivó este canal en sus ajustes de notificaciones.',
+        no_channel:
+          'No hay ningún canal de este tipo configurado y activado. Añada o active uno en la pestaña Canales.',
+        no_recipient:
+          'La cuenta de la persona no tiene ninguna dirección ni dispositivo para este canal.',
+      },
     },
     channel: 'Canal',
     kind: 'Plantilla de notificación',

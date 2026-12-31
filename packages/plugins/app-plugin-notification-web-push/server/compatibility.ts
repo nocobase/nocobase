@@ -1,6 +1,9 @@
-import type {
-  NotificationChannelDefinition,
-  NotificationExtensionRegistry,
+// LEGACY COMPAT ONLY — DO NOT COPY INTO NEW CODE; REMOVE IN PHASE 4C WITH app-plugin-notification/server/compat/
+import type { ServiceContainer } from '@nocobase/service-provider';
+import {
+  notificationExtensionRegistryToken,
+  type NotificationChannelDefinition,
+  type NotificationExtensionRegistry,
 } from '@nocobase/app-plugin-notification/server';
 import {
   PushMessage,
@@ -10,10 +13,13 @@ import {
 
 /** Keep the message handler available to third-party legacy Providers. */
 export function installLegacyMessageHandler(
-  registry: NotificationExtensionRegistry,
+  container: ServiceContainer,
   service: () => WebPushService,
 ): void {
-  registry.registerChannel(createWebPushChannelDefinition(service));
+  if (container.has(notificationExtensionRegistryToken))
+    container
+      .resolve(notificationExtensionRegistryToken)
+      .registerChannel(createWebPushChannelDefinition(service));
 }
 
 export function createWebPushChannelDefinition(

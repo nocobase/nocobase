@@ -76,6 +76,8 @@ export interface ChatWorkspaceProps {
   readonly onExpand?: (() => void) | undefined;
   /** A page's "Open in side panel" for the open conversation; a panel has none. */
   readonly onOpenInPanel?: ((conversationId: string) => void) | undefined;
+  /** Shows that button disabled while a message is on its way. */
+  readonly openInPanelBlocked?: boolean | undefined;
   readonly expanded?: boolean;
   /** Keeps the folded list and the details choice per layout across visits. */
   readonly storageKey?: string;
@@ -135,6 +137,7 @@ export function ChatWorkspace({
   onClose,
   onExpand,
   onOpenInPanel,
+  openInPanelBlocked,
   expanded = false,
   storageKey,
   listFolded,
@@ -252,6 +255,7 @@ export function ChatWorkspace({
       onClose={onClose}
       onExpand={onExpand}
       onOpenInPanel={onOpenInPanel}
+      openInPanelBlocked={openInPanelBlocked}
       expanded={expanded}
       details={detailsOpen && !asideOpen}
       beside={layout === 'wide'}
@@ -387,6 +391,7 @@ function WorkspaceConversation({
   onClose,
   onExpand,
   onOpenInPanel,
+  openInPanelBlocked,
   expanded,
   details,
   beside,
@@ -405,6 +410,7 @@ function WorkspaceConversation({
   readonly onClose?: (() => void) | undefined;
   readonly onExpand?: (() => void) | undefined;
   readonly onOpenInPanel?: ((conversationId: string) => void) | undefined;
+  readonly openInPanelBlocked?: boolean | undefined;
   readonly expanded: boolean;
   readonly details: boolean;
   readonly beside: boolean;
@@ -467,6 +473,7 @@ function WorkspaceConversation({
           onOpenInPanel={
             detail && onOpenInPanel ? () => onOpenInPanel(detail.id) : undefined
           }
+          openInPanelBlocked={openInPanelBlocked}
           onToggleDetails={detail ? onToggleDetails : undefined}
           details={details}
           onExpand={onExpand}

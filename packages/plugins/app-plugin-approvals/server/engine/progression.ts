@@ -1,4 +1,4 @@
-import { fieldChanges } from '../documents/changes.js';
+import { fieldChanges, mergeFieldChanges } from '../documents/changes.js';
 import { checkPersonFields } from '../documents/relations.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import {
@@ -89,13 +89,17 @@ export class Progression {
       ...(applicant ? { applicant } : {}),
     };
   }
-  private async children(op: Operation, parent: NodeRunRow) {
-    const rows = await op.db
+  /** The visits of `parent`'s child steps, in the order they were entered. */
+  public async children(
+    db: DatabaseConnection,
+    parent: NodeRunRow,
+  ): Promise<NodeRunRow[]> {
+    const rows = await db
       .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
       .findMany({
         filter: (f) =>
           f.and([
-            f.number('runId').eq(op.run.id),
+            f.number('runId').eq(parent.runId),
             f.number('id').gt(parent.id),
           ]),
         sort: (s) => s.field('id').asc(),
@@ -103,7 +107,7 @@ export class Progression {
     return rows.filter((row) => row.ext?.containerRunId === String(parent.id));
   }
   private async cancelChildren(op: Operation, parent: NodeRunRow) {
-    for (const row of await this.children(op, parent)) {
+    for (const row of await this.children(op.db, parent)) {
       if (row.status !== 'active') continue;
       const node = op.model.places.get(row.nodeKey)?.node;
       if (node?.type !== 'approve' && node?.type !== 'handle')
@@ -137,7 +141,7 @@ export class Progression {
     };
     if (container)
       context.container = {
-        children: () => this.children(op, nodeRun),
+        children: () => this.children(op.db, nodeRun),
         matched: async () => {
           const { keys, errors } = matchChildren(
             container.branches,
@@ -170,7 +174,7 @@ export class Progression {
         enterChildren: async (keys, ext) => {
           if (
             new Set(keys).size !== keys.length ||
-            (await this.children(op, nodeRun)).length
+            (await this.children(op.db, nodeRun)).length
           )
             fail('INVALID_ARGUMENT', 'Duplicate child entry.');
           if (ext) {
@@ -215,7 +219,7 @@ export class Progression {
       op.action = {
         type: result.kind,
         comment: result.cause ? null : op.conclusionComment,
-        actorId: null,
+        actorId: result.actorId ?? null,
       };
     }
     let changes: JsonObject | undefined;
@@ -230,13 +234,14 @@ export class Progression {
         op.model,
         document,
         nodeRun.nodeKey,
-        op.run.initiatorId,
+        { id: op.run.initiatorId },
         result.save,
         false,
         true,
       );
       await checkPersonFields(op.db, op.model, edited, snapshots);
       changes = fieldChanges(previous, edited);
+      op.changes = mergeFieldChanges(op.changes, changes);
       await this.ctx.data.storeEdits(op, document, edited, snapshots);
       context.values = edited;
     }
@@ -288,6 +293,18 @@ export class Progression {
     );
     if (!this.ctx.options.simulateNodes)
       await plugin.leave?.({ ...context, nodeRun: ended }, 'completed');
+    const node = op.model.places.get(nodeRun.nodeKey)?.node;
+    if (node?.type !== 'plugin') return;
+    if (result.kind === 'complete')
+      await this.ctx.hooks.afterLeave(op, node, ended, result.outcome);
+    else
+      op.leaving = {
+        node,
+        run: ended,
+        ...(result.kind === 'return'
+          ? { outcome: 'returned', target: 'applicant' }
+          : { outcome: result.kind === 'reject' ? 'rejected' : 'cancelled' }),
+      };
   }
   public async resume({
     nodeRunId,
@@ -411,8 +428,9 @@ export class Progression {
           row,
           null,
         );
-        if (!plugin || (this.ctx.options.simulateNodes && !plugin.container))
-          return 'wait';
+        if (!plugin) return 'wait';
+        await this.ctx.hooks.afterEnter(op, node, row);
+        if (this.ctx.options.simulateNodes && !plugin.container) return 'wait';
         const context = await this.pluginContext(op, row, node.compiled);
         const result = await plugin.enter(context);
         if (result.kind === 'wait') return 'wait';
@@ -606,7 +624,7 @@ export class Progression {
         }
         op.conclusion = 'reject';
         op.conclusionComment = rejectionComment;
-        op.leaving = { node, run: nodeRun };
+        op.leaving = { node, run: nodeRun, outcome: 'rejected' };
         return false;
       }
       let changed = false;
@@ -773,12 +791,13 @@ export class Progression {
       op.position = node.key;
       return;
     }
-    if (settled) await this.finishChild(op, nodeRun, false);
+    if (settled) await this.finishChild(op, nodeRun);
   }
   public async finishChild(
     op: Operation,
     child: NodeRunRow,
-    returned: boolean,
+    /** Where the child returned the document, which closes the container. */
+    returnedTo?: string,
   ): Promise<void> {
     const id = child.ext?.containerRunId;
     if (!id) return;
@@ -793,11 +812,18 @@ export class Progression {
     )
       fail('FEATURE_UNAVAILABLE', 'Missing active container.');
     const context = await this.pluginContext(op, parent, node.compiled);
-    if (returned) {
+    if (returnedTo !== undefined) {
       await this.cancelChildren(op, parent);
       await this.ctx.store.finishNodeRun(op, parent, 'cancelled', null);
       if (!this.ctx.options.simulateNodes)
         await plugin.leave?.(context, 'cancelled');
+      await this.ctx.hooks.afterLeave(
+        op,
+        node,
+        parent,
+        'cancelled',
+        returnedTo,
+      );
       return;
     }
     const result = await plugin.container.onChildSettle(

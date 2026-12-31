@@ -39,7 +39,7 @@ const login = usePasswordLogin();
 
 ## Methods
 
-`AuthMethods` takes `methods` as `{ id, label, content }` and shows a full-width segmented tab list only when there is more than one, and `providers` as `{ id, label, icon, onClick or href }`, separated from the methods by an "Or continue with" rule. One or two providers are full-width outline buttons; from three on they become a row of icon buttons, each named "Continue with {provider}". `labels` takes `methods`, `separator` and `continueWith`.
+`AuthMethods` takes `methods` as `{ id, label, content }` and shows a full-width segmented tab list only when there is more than one, and `providers` as `{ id, label, icon, onClick or href }`, separated from the methods by an "Or continue with" rule. One or two providers are full-width outline buttons; from three on they become a row of icon buttons, each named "Continue with {provider}". A provider's optional `text` replaces that whole phrase, for one whose name does not read well in it, such as "Sign in with a passkey". `labels` takes `methods`, `separator` and `continueWith`.
 
 ## Layouts
 

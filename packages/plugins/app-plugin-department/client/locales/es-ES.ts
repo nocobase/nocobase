@@ -72,7 +72,6 @@ const esES: DepartmentClientResource = {
     close: 'Cerrar',
   },
   common: {
-    refresh: 'Actualizar',
     save: 'Guardar',
     cancel: 'Cancelar',
     confirm: 'Confirmar',

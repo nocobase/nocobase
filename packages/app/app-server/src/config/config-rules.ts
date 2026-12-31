@@ -22,6 +22,11 @@ export interface ConfigDynamicEntryRule {
   /** Built-in entries that cannot be replaced or removed. */
   readonly protected?: readonly string[];
   /**
+   * The only fields of a protected entry that can change at runtime, whatever its variant declares writable. Unset,
+   * its fields are as writable as those of any other entry.
+   */
+  readonly protectedWritable?: readonly string[];
+  /**
    * The owner of the section leaves an entry that breaks a rule out and runs without it. Such an error is still
    * reported by `config check` and refuses the change that would introduce it, but an entry that is already broken
    * neither stops the application nor blocks changes to other settings; it is reported as a warning.
@@ -390,6 +395,8 @@ export interface DynamicEntry {
   readonly variant: ConfigVariantRule;
   readonly valid: boolean;
   readonly protected: boolean;
+  /** `field` belongs to a protected entry that does not let it change. */
+  readonly fixed: boolean;
   readonly isolated: boolean;
 }
 
@@ -408,12 +415,18 @@ export function dynamicEntryOf(
     if (rule.reserved?.includes(name)) continue;
     const variant = own(rules.variants, pattern);
     if (!variant) continue;
+    const field = parts.slice(depth).join('.');
+    const isProtected = rule.protected?.includes(name) ?? false;
     return {
       path: entry,
-      field: parts.slice(depth).join('.'),
+      field,
       variant,
       valid: new RegExp(rule.keyPattern, 'u').test(name),
-      protected: rule.protected?.includes(name) ?? false,
+      protected: isProtected,
+      fixed:
+        isProtected &&
+        rule.protectedWritable !== undefined &&
+        !rule.protectedWritable.includes(field),
       isolated: rule.isolated ?? false,
     };
   }
@@ -445,6 +458,7 @@ export function matchesReadonlyRule(
   path: string,
   match: ScopedVariantMatch | undefined,
 ): boolean {
+  if (dynamicEntryOf(rules, path)?.fixed) return true;
   const canonical = match?.scoped && match.entryPath + '.' + match.field;
   return rules.readonly.some(
     (pattern) =>

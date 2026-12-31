@@ -604,6 +604,65 @@ describe('runner end to end', () => {
     await waitFor(() => !existsSync(file), 5_000, 'credentials removal');
   });
 
+  it.each(['worker', 'supervisor'] as const)(
+    'cleans up blocked conversation uploads after %s cancellation',
+    async (mode) => {
+      const run = server.enqueue({
+        outputBlocks: true,
+        prompt: {
+          system: '',
+          session: 'fresh',
+          turn: 'say ready\nwait-input\nusage demo 12 7\nsay received\nwait-input',
+        },
+      });
+      const id = run.payload.run.id;
+      const files = spoolPaths(runnerPaths(home).runsDir, id);
+      await daemon();
+      const pid = await waitFor(
+        () =>
+          server.events(id).some((event) => event.content === 'ready') &&
+          existsSync(files.ack)
+            ? server.workerPid(id)
+            : undefined,
+        15_000,
+        'first acknowledgement',
+      );
+      server.eventsDown = true;
+      const input = server.addInput(id, 'continue');
+      await waitFor(
+        () =>
+          server.eventsFailures > 0 &&
+          readFileSync(files.spool, 'utf8').includes('received'),
+        5000,
+        'blocked upload',
+      );
+      if (mode === 'supervisor') process.kill(pid, 'SIGSTOP');
+      try {
+        server.cancel(id);
+        await waitFor(
+          () => run.status === 'cancelled',
+          FAST_TIMINGS.cancelGraceMs + 4000,
+          'cancel ack',
+        );
+        if (mode === 'worker')
+          expect(run.cancelAck).toMatchObject({
+            sessionId: expect.stringMatching(/^echo-/),
+            handledInputIds: [input.id],
+            usage: [{ model: 'demo', inputTokens: 12, outputTokens: 7 }],
+          });
+        else expect(run.cancelAck).toEqual({});
+        await waitFor(
+          () => !existsSync(files.ack) && !existsSync(files.spool),
+          2000,
+          'spool cleanup',
+        );
+      } finally {
+        if (mode === 'supervisor' && groupAlive(pid))
+          process.kill(pid, 'SIGCONT');
+      }
+    },
+  );
+
   it('delivers an input that arrives mid-run and covers it on complete', async () => {
     const run = server.enqueue({
       prompt: {

@@ -1,4 +1,4 @@
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -21,6 +21,7 @@ import {
   approvalEngineToken,
   approvalExtensionsToken,
 } from '../../server/tokens.js';
+import type { ApprovalNodeType } from '../../server/node-types.js';
 import { Transitions } from '../../server/engine/transitions.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
@@ -268,6 +269,203 @@ async function setup(app: Application, testApp: Parameters<typeof signIn>[0]) {
 
 const trace = (label: string) =>
   `await ctx.db.repository('hookLedger').createOne({ values: { entry: ${label} } });`;
+const recordContext = `async run(ctx) { ${trace('JSON.stringify([ctx.event, ctx.actor, ctx.changes])')} }`;
+
+test('hook context carries plugin saves through resume and synchronous submission', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  let waiting = true;
+  let nodeRunId = '';
+  const result = {
+    kind: 'complete' as const,
+    outcome: 'ok',
+    save: { decision: 'checked' },
+  };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('audit', {
+    type: 'audit',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    async enter({ nodeRun }) {
+      nodeRunId = String(nodeRun.id);
+      return waiting
+        ? { kind: 'wait' }
+        : { ...result, save: { ...result.save, amount: 5 } };
+    },
+  });
+  const audit = { key: 'verify', type: 'audit', name: 'Verify', config: {} };
+  const resume = (save = true) =>
+    f.engine.kernel.resumeNode({
+      nodeRunId,
+      requestId: randomUUID(),
+      result: save ? result : { kind: 'complete', outcome: 'ok' },
+    });
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const changes = { decision: { from: null, to: 'checked' } };
+  const system = { system: true };
+  await f.publish(hooks({ afterEnd: recordContext }), [audit]);
+  await f.start();
+  await resume();
+  expect.soft(await trail()).toEqual([['afterEnd', system, changes]]);
+  await f.start();
+  await resume(false);
+  expect.soft((await trail()).at(-1)).toEqual(['afterEnd', system, {}]);
+  waiting = false;
+  await f.start();
+  expect.soft((await trail()).at(-1)).toEqual([
+    'afterEnd',
+    expect.objectContaining({ id: f.applicant.id }),
+    {
+      reason: { from: null, to: 'leave' },
+      amount: { from: null, to: 5 },
+      ...changes,
+    },
+  ]);
+  const draft = await f.start({ reason: 'leave', amount: 5 }, false);
+  await f.engine.submit({
+    documentId: draft.documentId,
+    actor: f.applicant,
+    requestId: randomUUID(),
+    values: { amount: 2 },
+  });
+  expect
+    .soft((await trail()).at(-1))
+    .toEqual([
+      'afterEnd',
+      expect.objectContaining({ id: f.applicant.id }),
+      changes,
+    ]);
+  waiting = true;
+  for (const next of [
+    node('lead'),
+    node('lead', 'handle'),
+    { key: 'copy', type: 'cc', name: 'Copy', to: [{ type: 'applicant' }] },
+  ]) {
+    const event = `node.${next.key}.afterEnter`;
+    await f.publish(hooks({ [event]: recordContext }), [audit, next]);
+    const before = (await trail()).length;
+    await f.start();
+    await resume();
+    expect
+      .soft((await trail()).slice(before))
+      .toEqual([[event, system, changes]]);
+  }
+});
+
+test('hooks of container children carry the acting person, the system and the container saves', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  let nodeRunId = '';
+  const result = {
+    kind: 'complete' as const,
+    outcome: 'ok',
+    save: { decision: 'checked' },
+  };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    async enter({ container, nodeRun }) {
+      nodeRunId = String(nodeRun.id);
+      await container!.enterChildren(await container!.matched());
+      return { kind: 'wait' };
+    },
+    container: { onChildSettle: async () => result },
+  });
+  await f.publish(
+    hooks(
+      Object.fromEntries(
+        ['node.lead.afterLeave', 'node.fin.afterLeave', 'afterEnd'].map(
+          (event) => [event, recordContext],
+        ),
+      ),
+    ),
+    [
+      {
+        key: 'group',
+        type: 'group',
+        config: { branches: [{ node: node('lead') }, { node: node('fin') }] },
+      },
+    ],
+  );
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const ending = (actor: object, changes: object) => [
+    ['node.lead.afterLeave', actor, changes],
+    ['node.fin.afterLeave', actor, changes],
+    ['afterEnd', actor, { decision: { from: null, to: 'checked' } }],
+  ];
+  // One approval closes the other child; the container saves over what the person entered.
+  await f.act((await f.start()).runId!, f.lead, 'approve', {
+    values: { decision: 'yes' },
+  });
+  expect(await trail()).toEqual(
+    ending(expect.objectContaining({ id: f.lead.id }), {
+      decision: { from: null, to: 'yes' },
+    }),
+  );
+  await f.start();
+  await f.engine.kernel.resumeNode({
+    nodeRunId,
+    requestId: randomUUID(),
+    result,
+  });
+  expect((await trail()).slice(3)).toEqual(ending({ system: true }, {}));
+});
+
+test('hook context distinguishes plugin termination from human actions', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  await f.publish(
+    hooks({ 'node.lead.afterLeave': recordContext, afterEnd: recordContext }),
+    [node('lead')],
+    undefined,
+    { withdraw: 'beforeEnd' },
+  );
+  const trail = async () => (await f.trail()).map((entry) => JSON.parse(entry));
+  const ending = (actor: object, changes: object = {}) => [
+    ['node.lead.afterLeave', actor, changes],
+    ['afterEnd', actor, changes],
+  ];
+  const stop = async () => ({
+    documentId: (await f.start()).documentId,
+    reason: 'Stopped',
+    requestId: randomUUID(),
+  });
+  await f.engine.kernel.terminateDocument({
+    ...(await stop()),
+    source: 'audit',
+  });
+  expect.soft(await trail()).toEqual(ending({ system: true }));
+  const lead = expect.objectContaining({ id: f.lead.id });
+  await f.engine.terminate({
+    ...(await stop()),
+    actor: { ...f.lead, admin: true },
+  });
+  expect((await trail()).slice(-2)).toEqual(ending(lead));
+  await f.act((await f.start()).runId!, f.lead, 'approve', {
+    values: { decision: 'yes' },
+  });
+  expect((await trail()).slice(-2)).toEqual(
+    ending(lead, { decision: { from: null, to: 'yes' } }),
+  );
+  await f.engine.withdraw({
+    documentId: (await f.start()).documentId,
+    actor: f.applicant,
+    requestId: randomUUID(),
+  });
+  expect((await trail()).at(-1)).toEqual([
+    'node.lead.afterLeave',
+    expect.objectContaining({ id: f.applicant.id }),
+    {},
+  ]);
+});
 
 test('hooks.start.reject and hooks.precheck: HTTP fields, rollback and computed preview', async ({
   app,
@@ -497,7 +695,7 @@ test('concurrent retries share the decision and run its effects once', async ({
   const { runId } = await f.start();
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   const input = { requestId: randomUUID(), revision: 0 };
   const [task] = await f.tasks(runId!);
@@ -520,7 +718,10 @@ test('concurrent retries share the decision and run its effects once', async ({
   }
   expect(await f.trail()).toEqual(['approved']);
   expect(
-    send.mock.calls.filter(([key]) => key === 'approvalFlows.approved'),
+    send.mock.calls.filter(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.approved',
+    ),
   ).toHaveLength(1);
 });
 test('hooks.node.countersign: rejected stale revision runs no hooks, retry leaves once', async ({
@@ -562,7 +763,7 @@ test('keeps an unverified hook reference internal even when notifications fire',
   const f = await setup(app, testApp);
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   await f.publish(
     hooks({
@@ -594,7 +795,10 @@ test('keeps an unverified hook reference internal even when notifications fire',
     ).json(),
   ).toMatchObject({ meta: { total: 0 } });
   expect(
-    send.mock.calls.some(([key]) => key === 'approvalFlows.approved'),
+    send.mock.calls.some(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.approved',
+    ),
   ).toBe(true);
   expect(JSON.stringify(send.mock.calls)).not.toContain('PrivateHookMarker');
   const numeric = await f.start();
@@ -1197,7 +1401,7 @@ test('hooks.error: multiple hooks cumulatively exceeding the operation budget fa
   );
   const notify = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   await expect(f.start()).rejects.toMatchObject({
     code: 'HOOK_FAILED',
@@ -1345,11 +1549,12 @@ test('container entry is atomic and every active child leaves once on interrupti
     requestId: randomUUID(),
     reason: 'Stopped',
   });
-  expect((await f.trail()).sort()).toEqual([
-    'node.fin.afterLeave:cancelled',
+  // In the order the steps were entered, on a withdrawal and on a termination.
+  expect(await f.trail()).toEqual([
+    'node.lead.afterLeave:cancelled',
     'node.fin.afterLeave:cancelled',
     'node.lead.afterLeave:cancelled',
-    'node.lead.afterLeave:cancelled',
+    'node.fin.afterLeave:cancelled',
   ]);
   await f.publish('', group('values.amount > 3'));
   expect((await f.start()).status).toBe('approved');
@@ -1389,4 +1594,126 @@ test('container entry is atomic and every active child leaves once on interrupti
   const before = await count();
   await expect(f.start()).rejects.toMatchObject({ code: 'NO_ASSIGNEE' });
   expect(await count()).toBe(before);
+});
+
+test('a plugin step runs the hooks its type declares on every way in and out', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  type Settled = Awaited<ReturnType<ApprovalNodeType['enter']>>;
+  let entered: Settled = { kind: 'wait' };
+  let settled: Settled = { kind: 'wait' };
+  app.container.resolve(approvalExtensionsToken).nodeTypes.set('group', {
+    type: 'group',
+    schema: { type: 'object' },
+    outcomes: ['ok', 'none'],
+    hooks: ['afterEnter', 'afterLeave'],
+    compile: () => null,
+    async enter({ container }) {
+      if (entered.kind === 'wait')
+        await container!.enterChildren(await container!.matched());
+      return entered;
+    },
+    container: { onChildSettle: async () => settled },
+  });
+  const moments = ['group', 'lead', 'fin'].flatMap((key) => [
+    [
+      `node.${key}.afterEnter`,
+      `async run(ctx) { ${trace("ctx.node.type + ' ' + ctx.node.key + ' entered'")} }`,
+    ],
+    [
+      `node.${key}.afterLeave`,
+      `async run(ctx) { ${trace("[ctx.node.type, ctx.node.key, ctx.outcome, ctx.target?.node, ctx.document.status].filter(Boolean).join(' ')")} }`,
+    ],
+  ]);
+  const group = [
+    {
+      type: 'group',
+      key: 'group',
+      config: { branches: [{ node: node('lead') }, { node: node('fin') }] },
+    },
+  ];
+  await f.publish(hooks(Object.fromEntries(moments)), group);
+  const opened = [
+    'group group entered',
+    'approve lead entered',
+    'approve fin entered',
+  ];
+  let seen = 0;
+  /** What the hooks recorded since the last call. */
+  const recorded = async () => {
+    const entries = await f.trail();
+    const added = entries.slice(seen);
+    seen = entries.length;
+    return added;
+  };
+  for (const [result, left] of [
+    [{ kind: 'complete', outcome: 'ok' }, 'group group ok running'],
+    [{ kind: 'reject' }, 'group group rejected rejected'],
+    [{ kind: 'return' }, 'group group returned applicant returned'],
+    [{ kind: 'cancel' }, 'group group cancelled withdrawn'],
+  ] as const) {
+    settled = result;
+    await f.act((await f.start()).runId!);
+    expect
+      .soft(await recorded())
+      .toEqual([
+        ...opened,
+        'approve lead approved running',
+        'approve fin cancelled running',
+        left,
+      ]);
+  }
+
+  const returned = await f.start();
+  await f.act(returned.runId!, f.lead, 'return', {
+    target: 'applicant',
+    comment: 'Fix it',
+  });
+  expect
+    .soft(await recorded())
+    .toEqual([
+      ...opened,
+      'approve lead returned applicant running',
+      'approve fin cancelled running',
+      'group group cancelled applicant running',
+    ]);
+
+  const withdrawn = await f.start();
+  await f.engine.withdraw({
+    actor: f.applicant,
+    documentId: withdrawn.documentId,
+    requestId: randomUUID(),
+  });
+  const terminated = await f.start();
+  await f.engine.terminate({
+    actor: { id: f.lead.id, admin: true },
+    documentId: terminated.documentId,
+    requestId: randomUUID(),
+    reason: 'Stopped',
+  });
+  expect
+    .soft(await recorded())
+    .toEqual(
+      ['returned', 'terminated'].flatMap((status) => [
+        ...opened,
+        `approve lead cancelled ${status}`,
+        `approve fin cancelled ${status}`,
+        `group group cancelled ${status}`,
+      ]),
+    );
+
+  entered = { kind: 'complete', outcome: 'none' };
+  await f.publish(
+    hooks({
+      'node.group.afterEnter': moments[0][1],
+      'node.group.afterLeave': `when: { outcome: ['none'] }, ${moments[1][1]}`,
+    }),
+    group,
+  );
+  expect((await f.start()).status).toBe('approved');
+  expect
+    .soft(await recorded())
+    .toEqual(['group group entered', 'group group none running']);
 });

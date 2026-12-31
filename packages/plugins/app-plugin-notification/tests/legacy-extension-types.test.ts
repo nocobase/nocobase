@@ -70,3 +70,22 @@ it('preserves legacy config reads and provider-only defaults while accepting typ
     expect(channel.type).toBe('in-app');
   }
 });
+
+declare module '@nocobase/app-plugin-notification' {
+  interface NotificationChannelSchemas {
+    feishu: { recipient: { id: string }; message: { text: string } };
+    dingtalk: NotificationChannelSchemas['feishu'];
+    wecom: NotificationChannelSchemas['feishu'];
+  }
+}
+it('bridges legacy channel schema declarations into core', () => {
+  type Schemas = import('@nocobase/notification').NotificationChannelSchemas;
+  // @ts-expect-error A channel cannot redefine the message schema inherited from the legacy module.
+  interface ConflictingSchemas extends Schemas {
+    feishu: { message: { text: number } };
+  }
+  expectTypeOf<ConflictingSchemas>().not.toMatchTypeOf<Schemas>();
+  expectTypeOf<
+    Schemas['feishu' | 'wecom' | 'dingtalk']['message']
+  >().toEqualTypeOf<{ text: string }>();
+});

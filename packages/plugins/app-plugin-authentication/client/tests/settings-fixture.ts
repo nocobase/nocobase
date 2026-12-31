@@ -16,7 +16,6 @@ export const fromEnv = (path: string, env: string): ConfigOrigin => ({
 
 export function method(
   id: string,
-  guide: AuthenticationSignInMethod['guide'],
   providers: readonly string[],
 ): AuthenticationSignInMethod {
   return {
@@ -25,7 +24,6 @@ export function method(
     status: providers.length ? 'enabled' : 'notConfigured',
     signInEntry: true,
     providers,
-    ...(guide ? { guide } : {}),
   };
 }
 
@@ -40,17 +38,9 @@ export const settings = {
     authBaseUrl: 'https://crm.example.com/api/auth',
   },
   methods: [
-    method('sso', 'sso', ['acme-sso']),
-    method('social', 'social', ['github']),
-    {
-      ...method('passkey', 'passkey', []),
-      config: 'passkey()',
-      configNote: {
-        key: 'settings.methods.migration',
-        ns: 'x',
-        defaultValue: 'Database migration',
-      },
-    },
+    method('sso', ['acme-sso']),
+    method('social', ['github']),
+    method('passkey', []),
   ],
   signInPage: { password: true, signUp: true, forgotPassword: true },
   registration: {

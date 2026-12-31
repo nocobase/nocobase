@@ -26,6 +26,8 @@ const frFR: LocaleResource<typeof enUS> = {
     close: 'Fermer',
     cancel: 'Annuler',
     create: 'Créer',
+    createdWithoutNotification:
+      'Tâche créée, mais la notification n’a pas pu être envoyée.',
     created: 'Tâche créée "{{title}}"',
     status: {
       open: 'À faire',

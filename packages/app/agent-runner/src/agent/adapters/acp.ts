@@ -503,6 +503,10 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   let cancelled = false;
   let finished = false;
   let summary = '';
+  // The raw end of the text stream, without the blank lines `summary` adds between passages.
+  let textTail = '';
+  // A step ran since the last text, so the next text starts a new passage.
+  let stepSinceText = false;
   let command: string | undefined;
   let defaultModel = '';
   const usage: Usage[] = [];
@@ -636,20 +640,35 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
     ) {
       const text = update.content.text;
       if (update.sessionUpdate === 'agent_message_chunk') {
-        summary = (summary + text).slice(-64 * 1024);
+        if (text) {
+          // Chunks of one passage join as they are. Text after a step is a new passage: without a blank line, a
+          // heading, table or list that opens it would run into the previous sentence and lose its formatting.
+          if (stepSinceText && summary)
+            summary += '\n'.repeat(
+              Math.max(
+                0,
+                2 -
+                  /\n*$/u.exec(summary)![0].length -
+                  /^\n*/u.exec(text)![0].length,
+              ),
+            );
+          stepSinceText = false;
+          summary = (summary + text).slice(-64 * 1024);
+          textTail = (textTail + text).slice(-512);
+        }
         // agy 1.5 can stream its terminal warning as assistant text and then return end_turn.
         // Never apply generic quota wording to arbitrary model output.
         if (
           spec.id === 'antigravity' &&
           rejectPrompt &&
           /(?:^|\n)\s*⚠\uFE0F?\s*Individual quota reached\.\s*Please upgrade your subscription to increase your limits\.\s*Resets in \d+[dhms]/u.test(
-            summary.slice(-512),
+            textTail,
           )
         ) {
           rejectPrompt(new Error('Individual quota reached.'));
           return;
         }
-      }
+      } else if (text) stepSinceText = true;
       emitChunk(
         update.sessionUpdate === 'agent_message_chunk' ? 'text' : 'thinking',
         text,
@@ -661,6 +680,8 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       flushPendingChunk();
       const previous = toolCalls.get(update.toolCallId);
       if (previous?.finished) return;
+      // Only a new call: an earlier one can report progress while the agent is in the middle of a sentence.
+      if (!previous) stepSinceText = true;
       const call: ToolCall = {
         title: update.title ?? previous?.title,
         kind: update.kind ?? previous?.kind,
@@ -697,6 +718,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       }
       toolCalls.set(update.toolCallId, call);
     } else if (update.sessionUpdate === 'plan') {
+      stepSinceText = true;
       flushPendingChunk();
       emit({
         type: 'status',

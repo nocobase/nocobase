@@ -1,7 +1,7 @@
 import type {
   NotificationI18nText,
   NotificationSettingField,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { notificationProviderText } from './i18n.js';
 
 const text = notificationProviderText;

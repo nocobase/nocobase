@@ -140,7 +140,7 @@ export interface PermissionSettingsPage {
 
 /** Objects a page uses, by object id. Only for reference tags and the empty-page warning; it grants nothing. */
 export interface PermissionMenuUses {
-  /** The objects the page lists; without View on them the page opens empty. */
+  /** The objects the page lists; without View on any of them the page opens empty. */
   readonly primary?: readonly string[] | undefined;
   /** Objects the page also shows, such as the customer of a contract. */
   readonly related?: readonly string[] | undefined;
@@ -225,7 +225,7 @@ export interface PermissionChange {
   readonly notices: readonly PermissionNotice[];
 }
 
-/** A checked menu whose page lists an object this role cannot view: it would open empty. */
+/** A checked menu whose page would open empty, with one of the objects it lists: View on any of them fills it. */
 export interface PermissionMenuWarning {
   readonly menu: PermissionMenuNode;
   readonly object: PermissionObject;
@@ -1266,7 +1266,11 @@ export function canViewObject(
     : object.actions.some((action) => grants[action.id]);
 }
 
-/** Checked menus whose page lists an object the role cannot view: they would open empty. Advice, never enforced. */
+/**
+ * Checked menus whose page lists only objects the role cannot view: they would open empty. Any object the role can view
+ * fills the page, so a menu warns about all of its objects, in the order it declares them, or about none. Advice, never
+ * enforced.
+ */
 export function menuWarnings(
   nodes: readonly PermissionMenuNode[],
   objects: readonly PermissionObject[],
@@ -1275,13 +1279,14 @@ export function menuWarnings(
   const warnings: PermissionMenuWarning[] = [];
   for (const menu of menuLeaves(nodes)) {
     if (menu.public || !isMenuChecked(menu, value)) continue;
-    for (const id of menu.uses?.primary ?? []) {
+    const listed = (menu.uses?.primary ?? []).flatMap((id) => {
       const object = objects.find((item) => item.id === id);
-      const action = object
-        ? (viewActionOf(object) ?? object.actions[0])
-        : undefined;
-      if (object && action && !canViewObject(object, value.grants))
-        warnings.push({ menu, object, action });
+      return object ? [object] : [];
+    });
+    if (listed.some((object) => canViewObject(object, value.grants))) continue;
+    for (const object of listed) {
+      const action = viewActionOf(object) ?? object.actions[0];
+      if (action) warnings.push({ menu, object, action });
     }
   }
   return warnings;

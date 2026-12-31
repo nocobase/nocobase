@@ -1,14 +1,24 @@
 import {
+  applyEnv,
+  peopleField,
+  PEOPLE_FIELDS,
   scopeValues,
+  userConditions,
   type ApproveNode,
   type HandleNode,
   type UserScopeCondition,
 } from '../../shared/definition.js';
+import { isEnvPlaceholder } from '../../shared/user-scope.js';
 /**
  * The people of each step (ui.md 5.10): who starts the approval, who handles each node and who receives the CC, read
  * from flow.json (roles, the way, several people) and env.json (the specific people), and how they are written back.
  */
-import { columnNodes, placedNodes, type Flow } from './flow-model.js';
+import {
+  columnNodes,
+  containerBranches,
+  placedNodes,
+  type Flow,
+} from './flow-model.js';
 import type { PluginNode } from '../../shared/definition/types.js';
 import {
   isSequential,
@@ -17,14 +27,13 @@ import {
 } from '../../shared/definition.js';
 import type { Translate } from '../lib/i18n.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
-import type { ApprovalEnvView, EnvPatch } from '../../shared/definition.js';
+import type {
+  ApprovalEnvView,
+  EnvFieldsPatch,
+  EnvPatch,
+} from '../../shared/definition.js';
 import type { ApprovalUserRef } from '../../shared/definition.js';
-import {
-  nodeName,
-  nodeUsers,
-  startUsers,
-  userConditions,
-} from '../lib/flow-describe.js';
+import { nodeName, nodeUsers, startUsers } from '../lib/flow-describe.js';
 import type { ApprovalClientNodeType } from '../extensions/slots.js';
 import type { PackageText } from '../lib/package-text.js';
 import type { FlowRoleMembers as RoleMembers } from '../components/flow-diagram/flow-diagram.js';
@@ -38,6 +47,14 @@ export interface PeopleStep {
   readonly type: string;
   readonly name: string;
   readonly branch?: string;
+  /** The container step that holds it, and which of the container's children it is. */
+  readonly container?: {
+    readonly key: string;
+    readonly type: string;
+    readonly name: string;
+    readonly config: unknown;
+    readonly index: number;
+  };
   /** Start and CC take roles and people together, any of which qualifies; a handling node takes one of them. */
   readonly anyOf: boolean;
   readonly allUsers?: boolean;
@@ -46,7 +63,10 @@ export interface PeopleStep {
   readonly users: boolean;
   /** The applicant handles this node or receives a copy. */
   readonly applicant: boolean;
+  /** The people named are part of flow.json, which this environment does not change by replacing one. */
   readonly inline?: boolean;
+  /** Those of `people` who fill the placeholder of a step that also has other conditions. */
+  readonly filled?: readonly ApprovalUserRef[];
   /** A handling node's assignee. */
   readonly assignee?: 'role' | 'users' | 'scope' | 'applicant';
   readonly scope?: readonly UserScopeCondition[];
@@ -77,19 +97,23 @@ export function branchNames(
  */
 export function peopleSteps(
   t: Translate,
-  flow: Flow,
+  source: Flow,
   env: ApprovalEnvView | undefined,
   text: PackageText,
   nodeTypes: readonly ApprovalClientNodeType[] = [],
 ): PeopleStep[] {
+  const flow = applyEnv(source, env);
   const branches = branchNames(flow, text);
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
+  const replaced = (key: string) => {
+    const fields = key === 'start' ? env?.start : env?.nodes[key];
+    return PEOPLE_FIELDS.some((field) => fields?.[field]?.length);
+  };
   const scopeStep = (key: string, entries: readonly UserScopeCondition[]) => {
     const named = key === 'start' ? startUsers(env) : nodeUsers(env, key);
     const scope = userConditions(
       entries,
       named.map((p) => p.id),
-      env?.scopes?.[key],
     );
     const roles = scopeValues(scope, 'role');
     const people = scopeValues(scope, 'users').map(
@@ -106,7 +130,11 @@ export function peopleSteps(
       people,
       users: people.length > 0,
       anyOf: true,
-      inline: !entries.every((entry) => entry.type === 'envScope'),
+      ...(replaced(key)
+        ? {}
+        : entries.some((entry) => isEnvPlaceholder(entry.type))
+          ? { filled: named }
+          : { inline: true }),
     };
   };
   const start: PeopleStep = {
@@ -125,17 +153,35 @@ export function peopleSteps(
       ? scopeStep('start', initiators)
       : {}),
   };
-  const placed = [...placedNodes(flow.nodes)].map((item) => item.node);
-  const nodes = placed.flatMap((node): PeopleStep[] => {
+  const placed = [...placedNodes(flow.nodes)];
+  const containers = new Map(
+    placed.flatMap(({ node }) => {
+      const held = containerBranches(node);
+      if (!held.length) return [];
+      const container = node as unknown as PluginNode;
+      const { key, type, config } = container;
+      const name =
+        text(container.name) ||
+        nodeTypes.find((item) => item.type === type)?.name ||
+        type;
+      return held.map(
+        ({ node: child, index }) =>
+          [child.key, { key, type, name, config, index }] as const,
+      );
+    }),
+  );
+  const nodes = placed.flatMap(({ node }): PeopleStep[] => {
     if (node.type === 'branch') return [];
     const custom = node as unknown as PluginNode;
     const plugin = nodeTypes.find((type) => type.type === custom.type);
     const branch = branches.get(node.key);
+    const container = containers.get(node.key);
     const common = {
       key: node.key,
       type: node.type,
       name: nodeName(t, node, text),
       ...(branch ? { branch } : {}),
+      ...(container ? { container } : {}),
       people: nodeUsers(env, node.key),
     };
     if (!['approve', 'handle', 'cc'].includes(node.type)) {
@@ -244,13 +290,16 @@ export function peoplePatch(
     : { nodes: { [key]: { users } } };
 }
 
+/** The people of a step an environment can replace: not those only flow.json names. */
+const replaceable = (step: PeopleStep): readonly ApprovalUserRef[] =>
+  step.inline || !step.users ? [] : (step.filled ?? step.people);
+
 /** Everyone a step names by person, each once, for the chooser's suggestions and the replacement. */
 export function namedPeople(steps: readonly PeopleStep[]): ApprovalUserRef[] {
   const seen = new Map<string, ApprovalUserRef>();
   for (const step of steps)
-    if (step.users && !step.inline)
-      for (const person of step.people)
-        if (!seen.has(person.id)) seen.set(person.id, person);
+    for (const person of replaceable(step))
+      if (!seen.has(person.id)) seen.set(person.id, person);
   return [...seen.values()];
 }
 
@@ -259,12 +308,7 @@ export const stepsWith = (
   steps: readonly PeopleStep[],
   id: string,
 ): PeopleStep[] =>
-  steps.filter(
-    (step) =>
-      !step.inline &&
-      step.users &&
-      step.people.some((person) => person.id === id),
-  );
+  steps.filter((step) => replaceable(step).some((person) => person.id === id));
 
 /** One env.json change that puts `to` where `from` is, keeping the order and naming nobody twice. */
 export function replacePatch(
@@ -273,11 +317,11 @@ export function replacePatch(
   to: ApprovalUserRef,
 ): EnvPatch {
   let start: EnvPatch['start'];
-  const nodes: Record<string, { users: string[] | null }> = {};
-  const scopes: Record<string, UserScopeCondition[]> = {};
+  const nodes: Record<string, EnvFieldsPatch> = {};
   for (const step of stepsWith(steps, from)) {
-    if (step.scope) {
-      scopes[step.key] = step.scope.map((condition) =>
+    const field = peopleField(step.type);
+    if (step.scope && field && !step.filled) {
+      const conditions: UserScopeCondition[] = step.scope.map((condition) =>
         condition.type === 'users'
           ? {
               ...condition,
@@ -294,10 +338,14 @@ export function replacePatch(
             }
           : condition,
       );
+      // A copy's conditions leave out the applicant, who stays a recipient.
+      if (step.applicant) conditions.unshift({ type: 'applicant' });
+      if (step.key === 'start') start = { [field]: conditions };
+      else nodes[step.key] = { [field]: conditions };
       continue;
     }
     const ids: string[] = [];
-    for (const person of step.people) {
+    for (const person of replaceable(step)) {
       const id = person.id === from ? to.id : person.id;
       if (!ids.includes(id)) ids.push(id);
     }
@@ -305,7 +353,6 @@ export function replacePatch(
     else nodes[step.key] = { users: ids };
   }
   return {
-    ...(Object.keys(scopes).length ? { scopes } : {}),
     ...(start ? { start } : {}),
     ...(Object.keys(nodes).length ? { nodes } : {}),
   };
@@ -317,13 +364,10 @@ export function assignmentFieldNames(
   env: ApprovalEnvView | undefined,
 ): ReadonlySet<string | undefined> {
   return new Set(
-    (flow ? columnNodes(flow) : []).flatMap((node) => {
+    (flow ? columnNodes(applyEnv(flow, env)) : []).flatMap((node) => {
       if (node.type === 'branch') return [];
       const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
       return entries
-        .flatMap((entry) =>
-          entry.type === 'envScope' ? (env?.scopes?.[node.key] ?? []) : [entry],
-        )
         .filter((entry) => entry.type === scopeType)
         .map((entry) => (entry.params as { field?: string })?.field);
     }),

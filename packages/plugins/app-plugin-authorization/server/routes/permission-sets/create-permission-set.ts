@@ -10,6 +10,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  checkDelegation,
   PERMISSION_SETS_SETTINGS,
   ROLE_ACTIONS,
   settingsRouteError,
@@ -102,6 +103,7 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
         validateGrants(host, input);
         await validateWriteGrants(host, input.grants);
         api.assertWritable(input.key, 'create');
+        await checkDelegation(host, context.var.authz, input.grants);
         const data = await submitSettingsMutation(
           input,
           async (transaction) => {

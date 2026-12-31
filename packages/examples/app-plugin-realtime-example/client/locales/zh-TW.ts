@@ -25,6 +25,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     close: '關閉',
     cancel: '取消',
     create: '建立',
+    createdWithoutNotification: '任務已建立，但通知傳送失敗。',
     created: '建立任務“{{title}}”',
     status: {
       open: '待辦事項',

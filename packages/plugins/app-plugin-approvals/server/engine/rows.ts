@@ -25,6 +25,8 @@ export interface RunRow {
   /** The keys from the top of the flow down to the current node: `[branch, branchKey, node]` inside a branch. */
   readonly cursor: readonly string[];
   readonly currentNodeKey: string | null;
+  /** Its document's number, kept here for lists and searches. */
+  readonly documentNo?: string | null;
   readonly title: string;
   readonly localizedTitles?: Readonly<Record<string, string>> | null;
   readonly initialData: string;

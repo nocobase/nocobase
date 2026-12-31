@@ -1,8 +1,14 @@
 import { expect, it } from 'vitest';
 
 import {
+  canMoveNode,
+  conditionFields,
   conditionSource,
+  findNode,
+  precedingOutcomes,
+  removeNode,
   simpleCondition,
+  updateNode,
 } from '../../client/designer/flow-model.js';
 
 it('reads a condition that excludes options as a row and writes it back', () => {
@@ -52,4 +58,40 @@ it.each([
   'not (applicant.tags hasAny ["a"])',
 ])('leaves %s to the advanced editor', (source) => {
   expect(simpleCondition(source)).toBeUndefined();
+});
+
+it('edits a container child in place, and neither moves nor removes it alone', () => {
+  const step = (key: string) => ({ key, type: 'approve' as const });
+  const flow = {
+    nodes: [
+      step('lead'),
+      {
+        key: 'review',
+        type: 'gate',
+        config: {
+          branches: [
+            { when: 'values.amount > 1000', node: step('finance') },
+            { node: step('legal') },
+          ],
+        },
+      },
+      step('gm'),
+    ],
+  } as unknown as Parameters<typeof updateNode>[0];
+  const renamed = updateNode(flow, 'legal', (node) => ({
+    ...node,
+    name: 'Legal review',
+  }));
+  expect(findNode(renamed, 'legal')?.node.name).toBe('Legal review');
+  expect(findNode(renamed, 'finance')).toEqual(findNode(flow, 'finance'));
+  expect(removeNode(flow, 'legal')).toBe(flow);
+  expect(canMoveNode(flow, 'legal', [], 0)).toBe(false);
+  expect(canMoveNode(flow, 'review', [], 0)).toBe(true);
+  expect(precedingOutcomes(flow, 'gm').map((node) => node.key)).toEqual([
+    'lead',
+    'finance',
+    'legal',
+    'review',
+  ]);
+  expect(conditionFields(flow)).toEqual(['amount']);
 });

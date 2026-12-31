@@ -47,7 +47,27 @@ function: Reading and browsing inbox messages
   {
     "key": "notifications-inbox.back-to-list",
     "title": "A recipient on a phone goes back from a message opened in the inbox",
-    "expected": "Back returns to the inbox list with the same filter and scroll position. The next Back leaves the inbox for the page before it."
+    "expected": "Back returns to the inbox list with the same filter and scroll position, and a message opened from Unread is still in its place, shown as read. The next Back leaves the inbox for the page before it."
+  },
+  {
+    "key": "notifications-inbox.unread-read-through",
+    "title": "A recipient reads through the messages in Unread",
+    "expected": "Each message opened is the one shown in the details. It loses its unread dot and bold title but stays in place in the list, and the unread count goes down by one, to 0 after the last one. A message opened again leaves the count unchanged."
+  },
+  {
+    "key": "notifications-inbox.unread-refilter",
+    "title": "A recipient returns to Unread after reading messages there",
+    "expected": "After switching to another view and back, changing the type filter, or reloading, Unread lists only messages that are still unread, or says All caught up. On a phone, reloading the details of a read message returns to the list instead of an empty page."
+  },
+  {
+    "key": "notifications-inbox.unread-pending",
+    "title": "An approver reads an approval request in Unread",
+    "expected": "The unread count goes down by one, the Pending count stays the same, and the request is still listed in Pending, where it can be handled."
+  },
+  {
+    "key": "notifications-inbox.unread-open-failed",
+    "title": "A recipient opens a message in Unread while it cannot be marked read",
+    "expected": "The details show the message that was opened, it turns back to unread with the previous unread count, and an error toast says the request failed."
   }
 ]
 ```

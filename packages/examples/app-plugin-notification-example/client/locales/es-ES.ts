@@ -77,6 +77,8 @@ const esES: LocaleResource<typeof enUS> = {
     next: 'Siguiente',
     page: 'Página {{page}}',
     add: 'Nueva tarea',
+    createdWithoutNotification:
+      'Se creó la tarea, pero no se pudo enviar la notificación.',
     drawerTitle: 'Nueva tarea',
     drawerDescription:
       'La creación de una tarea envía su información básica al asignado.',

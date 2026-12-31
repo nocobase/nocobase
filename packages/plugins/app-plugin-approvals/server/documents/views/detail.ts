@@ -55,6 +55,19 @@ import {
   pageNode,
 } from './presentation.js';
 
+/**
+ * How a container ended without success: the results that end the round, the `rejected` outcome an approve node also
+ * records, for a container that lets the round go on, and `skipped`, for one none of whose steps took part.
+ */
+const CONTAINER_ENDS: ReadonlyMap<string | null, ApprovalNodeView['ended']> =
+  new Map([
+    ['reject', 'rejected'],
+    ['rejected', 'rejected'],
+    ['return', 'returned'],
+    ['cancel', 'cancelled'],
+    ['skipped', 'skipped'],
+  ]);
+
 // ---------------------------------------------------------------------------------------------------------------
 // Documents (section 4).
 
@@ -117,18 +130,20 @@ export async function documentDetail(
   todo.forEach((step) => step.assignees.forEach((id) => people.add(id)));
   const refs = await userRefs(db, people);
 
-  const myOpen = run
-    ? runTasks.filter(
-        (task) =>
-          task.assigneeId === viewer.id &&
-          (task.status === 'pending' || task.status === 'waiting'),
-      )
-    : [];
+  const myOpen =
+    run && !viewer.scopedKey
+      ? runTasks.filter(
+          (task) =>
+            task.assigneeId === viewer.id &&
+            (task.status === 'pending' || task.status === 'waiting'),
+        )
+      : [];
   const selected = myOpen.find(
     (task) => task.status === 'pending' && String(task.id) === taskId,
   );
   const selection = selected ? [selected] : myOpen;
   const personalSession =
+    !viewer.scopedKey &&
     run?.status === 'running' &&
     !!ctx.options.extensions?.seatResolver &&
     (await viewer.personalSession?.()) === true;
@@ -166,8 +181,12 @@ export async function documentDetail(
   if (run && model) {
     nodes = await Promise.all(
       nodeRuns.map(async (nodeRun): Promise<ApprovalNodeView> => {
-        const custom =
-          model.places.get(nodeRun.nodeKey)?.node.type === 'plugin';
+        const visited = model.places.get(nodeRun.nodeKey)?.node;
+        const custom = visited?.type === 'plugin';
+        const ended =
+          custom && visited.container && nodeRun.status === 'completed'
+            ? CONTAINER_ENDS.get(nodeRun.outcome)
+            : undefined;
         const plugin = nodeRun.ext?.missingAtEntry
           ? undefined
           : ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
@@ -199,6 +218,7 @@ export async function documentDetail(
                 ? 'done'
                 : // Cancelled: the run ended while this step was in progress; it was not skipped.
                   'stopped',
+          ...(ended ? { ended } : {}),
           tasks: tasks.map((task) =>
             taskView(ctx, model, task, refs, viewer.locale),
           ),
@@ -208,6 +228,7 @@ export async function documentDetail(
     nodes.push(
       ...todo.map((step) => ({
         key: step.nodeKey,
+        ...(step.containerKey ? { containerKey: step.containerKey } : {}),
         ...(step.policy ? { policy: step.policy } : {}),
         ...(step.verdict ? { verdict: step.verdict } : {}),
         // The engine names a step in the default locale; the page shows it in the viewer's.
@@ -241,6 +262,7 @@ export async function documentDetail(
   return {
     id: documentId,
     refKey: model ? visibleReference(model, document.refKey, record) : null,
+    documentNo: document.documentNo ?? null,
     ...(document.writeBackResults?.length
       ? {
           writeBackResults: document.writeBackResults.filter(({ path }) =>
@@ -321,18 +343,22 @@ export async function documentDetail(
     myCopies,
     actions: {
       ...baseActions,
-      ...(ctx.options.extensions?.actionViews.seatActions?.(
-        runTasks,
-        viewer.id,
-        personalSession,
-        exits,
-      ) ?? {}),
+      ...(viewer.scopedKey
+        ? {}
+        : (ctx.options.extensions?.actionViews.seatActions?.(
+            runTasks,
+            viewer.id,
+            personalSession,
+            exits,
+          ) ?? {})),
     },
     ...(model
       ? await formPage(
           ctx,
           model,
-          pageNode(ctx, status, identity, selection, runTasks, viewer),
+          viewer.scopedKey
+            ? null
+            : pageNode(ctx, status, identity, selection, runTasks, viewer),
           viewer.locale,
         )
       : { ui: null }),
@@ -374,7 +400,7 @@ async function actions(
     }
   }
   return {
-    ...(run && model
+    ...(run && model && !viewer.scopedKey
       ? {
           extensions: await ctx.options.engine.availableActions(
             db,

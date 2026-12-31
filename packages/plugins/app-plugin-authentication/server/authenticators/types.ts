@@ -78,7 +78,12 @@ export interface AuthenticatorSettingField {
     | string
     | { readonly value: string; readonly label: SignInMethodText | string }
   )[];
-  readonly placeholder?: string;
+  /**
+   * What the empty field shows, or a function that takes it from the application, for a value the type derives while the
+   * setting is empty. Return `undefined` when it cannot be known. It is never saved.
+   */
+  readonly placeholder?:
+    string | ((app: AuthenticatorBuildContext['app']) => string | undefined);
   /** Shown below the other fields, under a collapsed "Advanced settings"; for what most providers do not need. */
   readonly advanced?: boolean;
   /**
@@ -133,7 +138,9 @@ export interface AuthenticatorType<
   /** Tries the connection an entry describes. */
   test?(
     entry: T,
-    context: AuthenticatorBuildContext,
+    context: AuthenticatorBuildContext & {
+      readonly restrictDiscovery?: boolean;
+    },
   ): Promise<AuthenticatorTestResult>;
 }
 

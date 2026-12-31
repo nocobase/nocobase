@@ -50,8 +50,10 @@ export class MemberKeys {
     now: Date = new Date(),
   ): Promise<{ data: MemberKeyView[]; total: number }> {
     const db = this.options.connection();
-    const search = filter.search?.trim().toLocaleLowerCase();
-    const pattern = search ? `%${search.replace(/[%_\\]/gu, '')}%` : undefined;
+    const search = filter.search?.trim();
+    const pattern = search
+      ? `%${search.replace(db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&')}%`
+      : undefined;
     const cutoff =
       filter.idleDays === undefined
         ? undefined
@@ -78,8 +80,14 @@ export class MemberKeys {
       if (pattern)
         query = query.where((eb) =>
           eb.or([
-            eb(eb.fn.lower('apikey.name'), 'like', pattern),
-            eb(eb.fn.lower('user.name'), 'like', pattern),
+            eb.fn.escapedLike(
+              eb.fn.lower('apikey.name'),
+              eb.fn.lower(eb.val(pattern)),
+            ),
+            eb.fn.escapedLike(
+              eb.fn.lower('user.name'),
+              eb.fn.lower(eb.val(pattern)),
+            ),
           ]),
         );
       return query;

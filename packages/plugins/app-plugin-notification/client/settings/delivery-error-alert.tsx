@@ -3,7 +3,7 @@ import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { isNotificationTarget } from '../../shared/target.js';
+import { isNotificationTarget } from '@nocobase/notification/shared';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.js';
 import type { NotificationDeliveryError } from '../notification-client.js';
 import { useNotificationText } from '../text.js';

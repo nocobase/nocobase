@@ -126,9 +126,10 @@ export class Transitions {
         !(transition === 'terminate' && end?.skipHooks) &&
         this.ctx.hooks.hooksEnabled(op.model);
       const rows = runHooks
-        ? await op.db
-            .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-            .findMany({ filter: { runId: op.run.id, status: 'active' } })
+        ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+            filter: { runId: op.run.id, status: 'active' },
+            sort: (s) => s.field('id').asc(),
+          })
         : [];
       await this.firing(String(op.run.documentId), op, () =>
         op.tx.fire(
@@ -148,11 +149,17 @@ export class Transitions {
           op.db,
           String(op.run.documentId),
         );
-        for (const active of rows) {
+        // As on a return, a container leaves after its child steps.
+        const held = rows.filter((row) => row.ext?.containerRunId);
+        for (const active of [
+          ...held,
+          ...rows.filter((row) => !row.ext?.containerRunId),
+        ]) {
           const activeNode = op.model.places.get(active.nodeKey)?.node;
           if (
             activeNode &&
-            (activeNode.type === 'approve' || activeNode.type === 'handle')
+            activeNode.type !== 'branch' &&
+            !active.ext?.missingAtEntry
           )
             await this.ctx.hooks.afterLeave(
               op,
@@ -314,7 +321,8 @@ export class Transitions {
           op,
           op.leaving.node,
           op.leaving.run,
-          'rejected',
+          op.leaving.outcome,
+          op.leaving.target,
         );
       }
       if (op.conclusion !== 'return') {
@@ -569,8 +577,10 @@ export class Transitions {
     task?: Pick<TaskRow, 'id' | 'nodeKey' | 'seat'>,
     extension?: NoticeExtension,
   ): Promise<void> {
+    if (!op.notify || (type !== 'unassigned' && !userIds.length)) return;
     const nodeKey = task?.nodeKey ?? (extension ? op.run.currentNodeKey : null);
     const resolve = this.ctx.options.extensions?.noticeResolver;
+    const available = op.notify.channelTypes;
     const rule = resolve
       ? resolve(
           op.model.notifications ?? {},
@@ -579,10 +589,10 @@ export class Transitions {
             ? op.model.places.get(nodeKey)?.node.notifications
             : undefined,
           type,
+          available,
         )
-      : defaultNoticeRule(type);
-    if (!op.notify || (type !== 'unassigned' && !userIds.length)) return;
-    const channels = deliveryChannels(rule, op.notify.channelTypes);
+      : defaultNoticeRule(type, available);
+    const channels = deliveryChannels(rule, available);
     if (!channels.length) return;
     // A live application template can reference either person, even when the version has no overrides.
     const person = async (id: string | null | undefined) => {
@@ -593,7 +603,7 @@ export class Transitions {
     };
     const applicant = await person(op.run.initiatorId);
     const actor = await person(op.action?.actorId);
-    const { id, title, localizedTitles, refKey, data } =
+    const { id, title, localizedTitles, refKey, documentNo, data } =
       await this.documentOf(op);
     const owner =
       !extension && type === 'todo'
@@ -618,6 +628,7 @@ export class Transitions {
         title,
         ...(localizedTitles ? { localizedTitles } : {}),
         refKey,
+        documentNo,
         data,
       },
       status:

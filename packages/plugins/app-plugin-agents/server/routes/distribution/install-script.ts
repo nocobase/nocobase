@@ -44,7 +44,7 @@ const agentsGetRunnerInstallScript: AppApiRouteContribution<AppPluginApplication
           200,
           {
             'content-type': 'text/x-shellscript; charset=utf-8',
-            'cache-control': 'no-cache',
+            'cache-control': 'private, no-store',
           },
         );
       },

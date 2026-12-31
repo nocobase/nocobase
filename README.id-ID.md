@@ -51,14 +51,14 @@ Seluruh kode sumber bisnis tetap berada di repositori Git Anda sendiri. Setelah 
 
 ## Lebih dari 30 fitur perusahaan siap pakai
 
-| Kategori | Fitur bawaan |
-| --- | --- |
-| **Identitas & Akses** | [Autentikasi](https://www.nocobase.com/id-ID/features/authentication/) (OIDC, login sosial, LDAP, 2FA, passkey, kunci API), [Izin akses](https://www.nocobase.com/id-ID/features/permissions/) (halaman, aksi, tingkat baris, dan kolom), [Organisasi](https://www.nocobase.com/id-ID/features/organization/), [Log audit](https://www.nocobase.com/id-ID/features/audit/) |
-| **Alur Kerja & Kolaborasi** | [Persetujuan](https://www.nocobase.com/id-ID/features/approvals/) (alur berbasis kode dan desainer visual, pemungutan suara, delegasi, pratinjau agen), [Siklus hidup rekaman](https://www.nocobase.com/id-ID/features/lifecycles/), [Notifikasi](https://www.nocobase.com/id-ID/features/notifications/) (dalam aplikasi, email, SMS, Feishu, DingTalk, Web Push), [Email](https://www.nocobase.com/id-ID/features/mail/) |
-| **Data & File** | [Database](https://www.nocobase.com/id-ID/features/database/) (multi-koneksi, migrasi berversi dan rollback), [Penyimpanan file](https://www.nocobase.com/id-ID/features/storage/) (lokal dan S3/OSS, pratinjau browser, akses tingkat rekaman), [Pencetakan templat](https://www.nocobase.com/id-ID/features/printing/) (Word / Excel / PowerPoint) |
-| **AI** | [Agen bisnis](https://www.nocobase.com/id-ID/features/agents/) (model cloud dan lokal, pewarisan izin, konfirmasi manusia), [Basis pengetahuan](https://www.nocobase.com/id-ID/features/knowledge/) (versi dan tinjauan, pencarian teks penuh & semantik, kutipan sumber) |
-| **Pengembangan & Ekstensi** | [Basis kode siap agen](https://www.nocobase.com/id-ID/features/agent-ready/) (struktur seragam, konvensi, Skills, dan CLI), [Plugin & Ambil Alih](https://www.nocobase.com/id-ID/features/plugins/) (`eject` per halaman atau API), [Tugas & Pesan](https://www.nocobase.com/id-ID/features/jobs/) (tugas terjadwal, antrean persisten, pesan transaksional) |
-| **Multi-Aplikasi & Operasional** | [Deployment & Upgrade](https://www.nocobase.com/id-ID/features/deployment/) (upgrade terstandar dan auto-rollback), [Multi-Portal & Multi-Aplikasi](https://www.nocobase.com/id-ID/features/multi-app/), [Multi-tenant](https://www.nocobase.com/id-ID/features/multi-tenant/), [Ketersediaan tinggi](https://www.nocobase.com/id-ID/features/high-availability/) |
+| Kategori                         | Fitur bawaan                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Identitas & Akses**            | [Autentikasi](https://www.nocobase.com/id-ID/features/authentication/) (OIDC, login sosial, LDAP, 2FA, passkey, kunci API), [Izin akses](https://www.nocobase.com/id-ID/features/permissions/) (halaman, aksi, tingkat baris, dan kolom), [Organisasi](https://www.nocobase.com/id-ID/features/organization/), [Log audit](https://www.nocobase.com/id-ID/features/audit/)                                                 |
+| **Alur Kerja & Kolaborasi**      | [Persetujuan](https://www.nocobase.com/id-ID/features/approvals/) (alur berbasis kode dan desainer visual, pemungutan suara, delegasi, pratinjau agen), [Siklus hidup rekaman](https://www.nocobase.com/id-ID/features/lifecycles/), [Notifikasi](https://www.nocobase.com/id-ID/features/notifications/) (dalam aplikasi, email, SMS, Feishu, DingTalk, Web Push), [Email](https://www.nocobase.com/id-ID/features/mail/) |
+| **Data & File**                  | [Database](https://www.nocobase.com/id-ID/features/database/) (multi-koneksi, migrasi berversi dan rollback), [Penyimpanan file](https://www.nocobase.com/id-ID/features/storage/) (lokal dan S3/OSS, pratinjau browser, akses tingkat rekaman), [Pencetakan templat](https://www.nocobase.com/id-ID/features/printing/) (Word / Excel / PowerPoint)                                                                       |
+| **AI**                           | [Agen bisnis](https://www.nocobase.com/id-ID/features/agents/) (model cloud dan lokal, pewarisan izin, konfirmasi manusia), [Basis pengetahuan](https://www.nocobase.com/id-ID/features/knowledge/) (versi dan tinjauan, pencarian teks penuh & semantik, kutipan sumber)                                                                                                                                                  |
+| **Pengembangan & Ekstensi**      | [Basis kode siap agen](https://www.nocobase.com/id-ID/features/agent-ready/) (struktur seragam, konvensi, Skills, dan CLI), [Plugin & Ambil Alih](https://www.nocobase.com/id-ID/features/plugins/) (`eject` per halaman atau API), [Tugas & Pesan](https://www.nocobase.com/id-ID/features/jobs/) (tugas terjadwal, antrean persisten, pesan transaksional)                                                               |
+| **Multi-Aplikasi & Operasional** | [Deployment & Upgrade](https://www.nocobase.com/id-ID/features/deployment/) (upgrade terstandar dan auto-rollback), [Multi-Portal & Multi-Aplikasi](https://www.nocobase.com/id-ID/features/multi-app/), [Multi-tenant](https://www.nocobase.com/id-ID/features/multi-tenant/), [Ketersediaan tinggi](https://www.nocobase.com/id-ID/features/high-availability/)                                                          |
 
 **Tanpa ketergantungan pada alat coding, model, atau database:**
 
@@ -82,7 +82,7 @@ Read https://docs.nocobase.com/manual/start/create-and-start/ and create a local
 <summary>Atau buat secara manual melalui terminal</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
@@ -131,16 +131,16 @@ Saat versi baru dirilis, `pnpm nocobase skills sync` memperbarui Skills bawaan d
 <details>
 <summary>Jelajahi struktur repositori ini</summary>
 
-| Direktori | Isi |
-| --- | --- |
-| `packages/app/` | Runtime aplikasi (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
-| `packages/plugins/` | Plugin fitur produk (autentikasi, otorisasi, organisasi, persetujuan, file, notifikasi, email, penjadwal, agen, basis pengetahuan, rilis, dan lainnya) |
-| `packages/libs/` | Pustaka mandiri (`db` dan dialek SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, dan lainnya) |
-| `packages/templates/` | Templat awal yang dibuat oleh `create-app` (`app-template-default`) |
-| `packages/examples/` | Plugin referensi yang menunjukkan penggunaan tiap fitur bawaan |
-| `packages/tools/` | Alat scaffolding, pengujian, instalasi, dan build (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
-| `ui-library/` | Pustaka komponen React UI bersama berbasis Tailwind CSS dan Base UI / shadcn |
-| `skills/` | Skills agen global (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
+| Direktori             | Isi                                                                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | Runtime aplikasi (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                      |
+| `packages/plugins/`   | Plugin fitur produk (autentikasi, otorisasi, organisasi, persetujuan, file, notifikasi, email, penjadwal, agen, basis pengetahuan, rilis, dan lainnya)                                   |
+| `packages/libs/`      | Pustaka mandiri (`db` dan dialek SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, dan lainnya) |
+| `packages/templates/` | Templat awal yang dibuat oleh `create-app` (`app-template-default`)                                                                                                                      |
+| `packages/examples/`  | Plugin referensi yang menunjukkan penggunaan tiap fitur bawaan                                                                                                                           |
+| `packages/tools/`     | Alat scaffolding, pengujian, instalasi, dan build (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                          |
+| `ui-library/`         | Pustaka komponen React UI bersama berbasis Tailwind CSS dan Base UI / shadcn                                                                                                             |
+| `skills/`             | Skills agen global (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                                  |
 
 </details>
 

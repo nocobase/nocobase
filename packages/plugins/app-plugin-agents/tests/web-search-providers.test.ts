@@ -96,6 +96,7 @@ describe('Ollama Cloud native web search', () => {
       );
 
       await services.update(model.modelService, {
+        apiKey,
         baseUrl: 'https://ollama.com:443/api',
       });
       expect(

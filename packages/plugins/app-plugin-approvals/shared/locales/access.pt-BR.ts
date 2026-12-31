@@ -18,7 +18,17 @@ const accessPtBR: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Gerenciar fluxos de aprovação',
             description:
-              'Criar e projetar fluxos de aprovação, escrever seu código, executar testes, importar versões e escolher qual versão usar. O titular, ou um agente que atue em seu nome, pode escrever hooks que são executados dentro da transação de aprovação com privilégios de banco de dados em nível de sistema e podem ler e gravar qualquer tabela, exceto as próprias tabelas de aprovações. Isso equivale a um administrador do sistema: conceda esta permissão apenas a administradores do sistema.',
+              'Criar e projetar fluxos, executar testes e importar versões candidatas sem código.',
+          },
+          code: {
+            title: 'Editar código de aprovação',
+            description:
+              'Escrever ou importar páginas personalizadas e hooks com acesso ao banco de dados em nível de sistema.',
+          },
+          publish: {
+            title: 'Publicar fluxos de aprovação',
+            description:
+              'Alternar versões, ativar ou desativar fluxos e permitir a edição direta da versão ativa.',
           },
           configure: {
             title: 'Configurar participantes',

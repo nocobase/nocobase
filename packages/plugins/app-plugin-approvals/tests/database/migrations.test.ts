@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-testing/server';
 import { describe, expect, it, vi } from 'vitest';
 
+import split from '../../database/migrations/202612290001_approval_flow_permissions.js';
 import pageAccess from '../../database/migrations/202612230001_approval_settings_page_access.js';
 import { COLLECTIONS } from '../../shared/names.js';
 
@@ -38,6 +39,8 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       '202612230001_approval_settings_page_access',
       '202612230002_approval_run_revision_cause',
       '202612240001_approval_document_plugin_source',
+      '202612290001_approval_flow_permissions',
+      '202612300001_approval_document_numbering',
     ]);
   });
 
@@ -137,7 +140,10 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
           .insertInto('apiKeySystemKeys')
           .values({ ...dates, identityId: id, keyId: id })
           .execute();
-      const actions = ['approvalFlows.flows/view'];
+      const actions = [
+        'approvalFlows.flows/view',
+        'approvalFlows.flows/manage',
+      ];
       await query
         .insertInto('agAgents')
         .values({ id: 'agent', actions: JSON.stringify(actions), revision: 1 })
@@ -211,8 +217,48 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
         agent: actions,
       });
 
+      // A seed can still write the former type after the page migration.
+      const legacy = [formerGrants[0]!];
+      await query
+        .insertInto(table)
+        .values({
+          ...dates,
+          id: 'legacy',
+          key: 'legacy',
+          grants: JSON.stringify(legacy),
+        })
+        .execute();
+      const credentialsBeforeSplit = await credentials();
+      await split.up(context);
+      const upgraded = await stored();
+      expect(upgraded.flows).toEqual([
+        grant(
+          'resource',
+          'approvalFlows.flows',
+          'view',
+          'manage',
+          'code',
+          'publish',
+        ),
+        page,
+      ]);
+      expect(upgraded.legacy).toEqual([
+        grant(
+          'approvalFlows',
+          'approvalFlows.flows',
+          'view',
+          'manage',
+          'code',
+          'publish',
+        ),
+      ]);
+      expect(upgraded['system-key-robot']).toEqual([flows]);
+      expect(upgraded.documents).toEqual(after.documents);
+      expect(await credentials()).toEqual(credentialsBeforeSplit);
+      await split.down!(context);
+      expect(await stored()).toEqual({ ...after, legacy });
       await pageAccess.down!(context);
-      expect(await stored()).toEqual(before);
+      expect(await stored()).toEqual({ ...before, legacy });
       expect(await credentials()).toEqual(beforeCredentials);
       expect(
         await builder.hasCollection('approvalFlowAuthorizationJournal'),
@@ -229,7 +275,8 @@ describeMigration('202612170001_approvals_create_collections', {
     for (const { name } of (await connection.collections.list()).items) {
       if (!name.startsWith('_')) expect(name).toMatch(/^approvalFlow/);
     }
-    for (const table of Object.values(COLLECTIONS)) {
+    const { numberCounters: _later, ...created } = COLLECTIONS;
+    for (const table of Object.values(created)) {
       await expectCollection(table).toExist();
     }
     const versions = expectCollection(COLLECTIONS.versions);
@@ -324,6 +371,59 @@ describeMigration('202612240001_approval_document_plugin_source', {
     await documents.toHaveField('ext');
     expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
       3,
+    );
+  },
+});
+
+const documentRow = (title: string) => ({
+  approvalKey: 'purchase',
+  applicantId: 'lin',
+  status: 'draft',
+  lifecycle: 'approval',
+  title,
+  data: '{}',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
+
+describeMigration('202612300001_approval_document_numbering', {
+  sources: migrations,
+  before: async ({ connection }) => {
+    // Rows of one approval without a number, which the unique index has to accept on every dialect.
+    for (const title of ['first', 'second'])
+      await connection.query
+        .insertInto(COLLECTIONS.documents)
+        .values(documentRow(title))
+        .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection(COLLECTIONS.runs).toHaveField('documentNo');
+    const insert = (title: string, documentNoKey: string | null) =>
+      connection.query
+        .insertInto(COLLECTIONS.documents)
+        .values({ ...documentRow(title), documentNoKey })
+        .execute();
+    await insert('third', null);
+    await insert('numbered', 'purchase:CG-0001');
+    await insert('other approval', 'leave:CG-0001');
+    await expect(insert('duplicate', 'purchase:CG-0001')).rejects.toThrow();
+    const count = (values: object) =>
+      connection.query
+        .insertInto(COLLECTIONS.numberCounters)
+        .values({ approvalKey: 'purchase', period: 'all', value: 1, ...values })
+        .execute();
+    await count({});
+    await count({ period: '202612' });
+    await expect(count({})).rejects.toThrow();
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection(COLLECTIONS.numberCounters).not.toExist();
+    await expectCollection(COLLECTIONS.runs).not.toHaveField('documentNo');
+    const documents = expectCollection(COLLECTIONS.documents);
+    await documents.not.toHaveField('documentNo');
+    await documents.not.toHaveField('documentNoKey');
+    expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
+      5,
     );
   },
 });

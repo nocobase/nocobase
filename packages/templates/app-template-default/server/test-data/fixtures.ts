@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 
 export const dates = {
@@ -23,6 +24,12 @@ type ProtectedRecord = {
   boundary: string;
 };
 
+const primaryKeys: Record<string, string> = {
+  ag_skill_blobs: 'hash',
+  api_key_system_keys: 'identity_id',
+  ag_model_services: 'name',
+  mail_message_folders: 'message_id',
+};
 export class Fixtures {
   readonly admin: string;
   readonly initializedAt: string;
@@ -30,7 +37,7 @@ export class Fixtures {
   readonly protected: ProtectedRecord[] = [];
   readonly values: Record<string, string | number> = {
     key: 'root',
-    page: 'members',
+    page: 1,
   };
   readonly missing: Record<string, string> = {
     actionKey:
@@ -39,8 +46,101 @@ export class Fixtures {
   };
   readonly entities: Record<string, Row[]> = {};
   readonly counts: Record<string, number> = {};
+  readonly samples: Record<string, { parameters: Row }> = {};
+  readonly paths: Record<string, Row> = {
+    '/settings/department/:page': { page: 'members' },
+    '/settings/roles/:key/edit': { key: 'root' },
+  };
+  readonly files = new Map<string, Buffer>();
+  skillFile() {
+    const bytes = Buffer.from('Fixture skill notes.\n');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    this.files.set('skills/blobs/' + hash, bytes);
+    this.add(
+      'ag_skill_blobs',
+      {
+        hash,
+        size: bytes.length,
+        text: 1,
+        created_at: dates.created_at,
+        last_used_at: this.initializedAt,
+      },
+      { hash },
+    );
+    this.values.path = 'notes.md';
+    return {
+      path: 'notes.md',
+      blobHash: hash,
+      size: bytes.length,
+      text: true,
+      executable: false,
+    };
+  }
+  protectPersonal(
+    entity: string,
+    id: string | number,
+    marker: string,
+    readBack: string,
+  ) {
+    this.protected.push({
+      entity,
+      id,
+      markers: [marker],
+      read: ['admin'],
+      write: ['admin'],
+      readBack,
+      boundary: 'personal',
+    });
+  }
+  assets() {
+    const file = '00000000-0000-4000-8000-000000000144.png';
+    this.values.file = file;
+    this.entities.appearanceAssets = [{ file }];
+    this.files.set(
+      'appearance/' + file,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    );
+    const id = '00000000-0000-4000-8000-000000000145';
+    const conversationId = String(this.values.conversationId);
+    this.values.attachmentId = id;
+    const text = 'Protected chat attachment';
+    this.protectPersonal(
+      'ag_chat_attachments',
+      id,
+      text,
+      '/api/agents/chatAttachments/' + id + '/content',
+    );
+    this.add(
+      'ag_chat_attachments',
+      {
+        ...this.attachment(id, text),
+        uploader_id: this.admin,
+        conversation_id: conversationId,
+        message_id: conversationId + '-welcome',
+      },
+      { id, conversationId },
+    );
+  }
+  attachment(id: string, text: string) {
+    const key = 'fixture-files/' + id + '.txt',
+      bytes = Buffer.from(text);
+    this.files.set(key, bytes);
+    return {
+      id,
+      key,
+      disk: 'local',
+      filename: 'example.txt',
+      ext: 'txt',
+      mime_type: 'text/plain',
+      size: bytes.length,
+      ...dates,
+    };
+  }
   private readonly rows = new Map<string, Row[]>();
-  static async open(db: Knex.Transaction, database?: string) {
+  static async open(db: Knex.Transaction, grants: string[], database?: string) {
     if (database) {
       const {
         rows: [actual],
@@ -70,9 +170,9 @@ export class Fixtures {
         'a.permission_set_key': 'root',
       })
       .first<Admin>('u.id', 'u.created_at');
-    return new Fixtures(admin);
+    return new Fixtures(grants, admin);
   }
-  private constructor(admin?: Admin) {
+  private constructor(grants: string[], admin?: Admin) {
     if (!admin)
       throw new Error(
         'Initialize the isolated database with INITIAL_ADMIN_EMAIL=admin@example.test',
@@ -86,7 +186,7 @@ export class Fixtures {
       id: this.admin,
       key: 'admin',
       signIn: { email: 'admin@example.test' },
-      grants: ['*'],
+      grants,
       purpose: 'Native administrator',
     });
   }
@@ -118,19 +218,17 @@ export class Fixtures {
       const query = db(table);
       if (Object.hasOwn(initial, table))
         query.whereRaw('NOT (' + initial[table] + ')');
-      // Plugins install their own skills and versions during startup.
-      if (expected && (table === 'ag_skills' || table === 'ag_skill_versions'))
+      const primary = primaryKeys[table] ?? 'id';
+      // Plugins install their own skills, files and versions during startup.
+      if (
+        expected &&
+        ['ag_skills', 'ag_skill_versions', 'ag_skill_blobs'].includes(table)
+      )
         query.whereIn(
-          'id',
-          expected.map((row) => String(row.id)),
+          primary,
+          expected.map((row) => String(row[primary])),
         );
       if (repeat && expected) {
-        const primary =
-          table === 'api_key_system_keys'
-            ? 'identity_id'
-            : table === 'ag_model_services'
-              ? 'name'
-              : 'id';
         const ids = new Set(expected.map((row) => String(row[primary])));
         for (const id of await query.pluck(primary)) {
           if (!ids.delete(String(id)))
@@ -157,11 +255,29 @@ export class Fixtures {
       bindings: {
         values: this.values,
         writes: { userId: this.values.userId },
-        paths: this.values.documentId
-          ? { '/api/approvalFlows/documents/*': { id: this.values.documentId } }
-          : {},
+        paths: this.paths,
+        samples: this.samples,
       },
       declarations: [
+        {
+          on: [
+            'GET /api/notifications/templates',
+            'GET /api/notifications/templates/{templateId}',
+            'POST /api/notifications/templates/{templateId}/preview',
+            'GET /api/notifications/dispatches',
+            'GET /api/notifications/dispatches/{dispatchId}',
+          ],
+          action: 'notification/read',
+          reason: 'Notification settings read grant.',
+        },
+        {
+          on: [
+            'PUT /api/notifications/templates/{templateId}',
+            'DELETE /api/notifications/templates/{templateId}',
+          ],
+          action: 'notification/manage',
+          reason: 'Notification settings manage grant.',
+        },
         {
           on: ['GET /api/notificationInApp/messages'],
           access: 'own',

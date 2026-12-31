@@ -18,6 +18,7 @@ import { generateP256PrivateKey, type SettingDraft } from './setting-values.js';
 
 /** Units that follow the number typed before them; the unit the server sends fits only a plural. */
 const COUNTED_UNITS: Readonly<Record<string, string>> = {
+  'notification.logs.retentionDays': 'settings.runtime.days',
   'notification.retry.maxAttempts': 'settings.runtime.attempts',
   'notification.retry.intervalMs': 'settings.runtime.seconds',
 };
@@ -163,7 +164,7 @@ export function SettingInput({
       <span className='flex flex-wrap items-center gap-2'>
         <Input
           {...common}
-          aria-label={`${field.label} · ${t('settings.runtime.requests')}`}
+          aria-label={`${field.label}, ${t('settings.runtime.requests')}`}
           className='w-24 tabular-nums'
           inputMode='numeric'
           autoComplete='off'
@@ -176,7 +177,7 @@ export function SettingInput({
         <Input
           {...common}
           id={`${id}-window`}
-          aria-label={`${field.label} · ${t('settings.runtime.window')}`}
+          aria-label={`${field.label}, ${t('settings.runtime.window')}`}
           className='w-24 tabular-nums'
           inputMode='numeric'
           autoComplete='off'

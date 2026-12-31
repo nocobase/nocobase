@@ -72,8 +72,6 @@ export interface AuthenticationSignInMethod {
   readonly title: SignInMethodText;
   readonly description?: SignInMethodText;
   readonly config?: string;
-  /** A step the method needs besides `config`, such as a database migration, in the reader's language. */
-  readonly configNote?: SignInMethodText;
   /**
    * `incomplete`: single sign-on or social providers are configured, but each lacks a required setting, such as its
    * client secret, so none can sign anybody in. `disabled`: turned off in the configuration. `error`: an authenticator
@@ -107,8 +105,6 @@ export interface AuthenticationSignInMethod {
     readonly name: string;
     readonly message: string;
   }[];
-  /** For a built-in method that is not configured: the guide that explains how to turn it on. */
-  readonly guide?: 'sso' | 'social' | 'passkey';
 }
 
 /** Which mail sender password reset uses, by name only. */

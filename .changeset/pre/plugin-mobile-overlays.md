@@ -9,7 +9,6 @@
 '@nocobase/app-plugin-mail': patch
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-notification-web-push': patch
-'@nocobase/app-plugin-organization': patch
 '@nocobase/app-plugin-scheduler': patch
 '@nocobase/app-plugin-table-views': patch
 '@nocobase/app-plugin-users': patch

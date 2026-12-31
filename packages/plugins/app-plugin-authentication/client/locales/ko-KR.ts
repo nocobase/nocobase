@@ -27,6 +27,10 @@ const koKR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '직접 비밀번호를 재설정하는 기능이 꺼져 있습니다. 관리자에게 비밀번호 재설정을 요청해 주세요.',
     PASSWORD_TOO_LONG: '비밀번호가 너무 깁니다.',
+    verificationEmailSent:
+      '로그인하기 전에 이메일 주소를 인증해야 합니다. 인증 메일을 보냈으니 받은 편지함을 확인하세요.',
+    verificationEmailResent:
+      '인증 메일을 다시 보냈습니다. 받은 편지함을 확인하세요.',
     EMAIL_NOT_VERIFIED: '로그인하기 전에 이메일 주소를 인증해 주세요.',
     INVALID_TOKEN: '링크가 올바르지 않거나 만료되었습니다.',
     TOKEN_EXPIRED: '링크가 만료되었습니다.',
@@ -64,6 +68,18 @@ const koKR: LocaleResource<typeof enUS> = {
     TWO_FACTOR_NOT_ENABLED: '이 계정에는 2단계 인증이 설정되어 있지 않습니다.',
     TOTP_ALREADY_ENABLED:
       '2단계 인증이 이미 설정되어 있습니다. 페이지를 새로 고치세요.',
+  },
+  accountMail: {
+    category: '계정',
+    reset: '비밀번호 재설정',
+    verify: '이메일 인증',
+    request: '사용자가 비밀번호 재설정을 요청합니다.',
+    signup: '사용자가 가입하거나 인증 링크를 요청합니다.',
+    recipient: '계정 이메일 주소',
+    rule: '기본 발송 서비스가 활성화되면 직접 발송합니다.',
+    language: '요청 언어를 사용하며 번역이 없으면 영어를 사용합니다.',
+    app: '앱 이름',
+    url: '일회용 링크',
   },
   settings: {
     title: '인증',
@@ -107,7 +123,6 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '{{provider}}에 필요한 설정이 없습니다: {{settings}}',
-      migration: '데이터베이스 마이그레이션',
       password: {
         title: '비밀번호',
         descriptionEmail: '이메일과 비밀번호',
@@ -264,146 +279,6 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: '에이전트에게 맡기기',
-    promptHint:
-      '이 애플리케이션의 설정으로 작성했습니다. 필요하면 수정한 후 복사하세요.',
-    publicOriginMissing:
-      'app.publicOrigin이 설정되지 않아 프롬프트에 현재 접속한 주소({{origin}})를 사용했습니다. 공개 주소가 맞는지 확인하세요.',
-    notes: '참고 사항',
-    after: '배포 후',
-    passkey: {
-      title: '패스키 켜기',
-      description:
-        '켜면 사용자가 “계정 및 보안”에서 패스키(지문, 얼굴, 보안 키)를 추가할 수 있고, 로그인 페이지에 “패스키로 로그인”이 표시됩니다. 코드 변경, 데이터베이스 마이그레이션, 재배포가 필요합니다. 아래 프롬프트를 애플리케이션 저장소에서 사용하는 개발 에이전트(Claude Code, Codex 등)에 전달하세요. 이 페이지에서는 아무것도 저장되지 않습니다.',
-      note1:
-        '패스키는 HTTPS에서만 사용할 수 있습니다(localhost 제외). 그 외에는 브라우저가 거부합니다.',
-      note2:
-        '배포한 후 도메인을 변경하면 이미 추가한 패스키를 모두 사용할 수 없게 됩니다.',
-      after:
-        '로그인 페이지에 “패스키로 로그인”이, “계정 및 보안”에 “패스키” 항목이 나타납니다.',
-    },
-  },
-  prompt: {
-    title: '프롬프트',
-    copy: '프롬프트 복사',
-    label: '개발 에이전트용 프롬프트',
-    followSignIn:
-      'nocobase-app-plugin-authentication 스킬의 “Adding sign-in methods” 참조 문서를 따르세요:',
-    followPlugin:
-      'nocobase-app-plugin-authentication 스킬의 “Enabling an official Better Auth plugin” 참조 문서를 따르세요:',
-    discoveryUnknown:
-      '({{name}}에서 공개하는 OIDC 디스커버리 URL. /.well-known/openid-configuration으로 끝남)',
-    sso: {
-      intro:
-        '이 NocoBase 애플리케이션에서 {{name}} 통합 로그인을 켜세요(auth.authenticators, type: oidc).',
-      add: 'server/config/auth.ts의 authenticators에 type: oidc, discoveryUrl {{discovery}}인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
-    },
-    application:
-      '애플리케이션 이름은 {{appName}}, 접속 주소는 {{origin}}입니다.',
-    oauth: {
-      intro:
-        '이 NocoBase 애플리케이션에서 {{name}}(으)로 로그인하도록 켜세요. type: social은 {{name}}을(를) 지원하지 않으므로 auth.authenticators에서 type: oidc로 연결하세요. type: oidc에는 OAuth 2.0 제공자의 엔드포인트도 지정할 수 있습니다.',
-      add: 'server/config/auth.ts의 authenticators에 type: oidc인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요. {{name}}이(가) OIDC 디스커버리를 공개하면 discoveryUrl을 설정하세요. 그렇지 않으면 {{name}}의 문서를 보고 authorizationUrl, tokenUrl, userInfoUrl을 설정하세요. 이 경우 사용자 정보는 계정 id를 sub 또는 id로 반환하고 이메일도 반환해야 합니다. {{name}}의 방식이 이와 다르면 Skill의 authenticators 참조 문서에 있는 "Provide a type from the application"에 따라 전용 인증 방법 유형을 등록하세요.',
-    },
-    social: {
-      intro:
-        '이 NocoBase 애플리케이션에서 {{name}} 로그인을 켜세요(auth.authenticators, type: social).',
-      add: 'server/config/auth.ts의 authenticators에 type: social, provider: {{id}}인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
-    },
-    custom: {
-      intro:
-        '이 NocoBase 애플리케이션에서 {{name}}과(와)의 싱글 사인온을 켜세요. {{name}}의 로그인은 OIDC 표준을 따르지 않아 type: oidc로 연결할 수 없습니다. 전용 인증 방법 유형을 등록하고 auth.authenticators에서 구성하세요.',
-      add: 'Skill의 authenticators 참조 문서에 있는 "Provide a type from the application"에 따라 server/providers/{{id}}-sign-in.ts에서 authenticatorTypesToken을 통해 {{type}} 유형을 등록하고, 그 프로바이더를 server/providers/index.ts에 추가하세요. 그런 다음 server/config/auth.ts의 authenticators에 이 유형의 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
-      feishu:
-        '클라이언트 ID는 Feishu 앱의 App ID, 클라이언트 시크릿은 App Secret입니다. 계정은 union_id로 식별합니다. 이메일이 필요하면 Feishu 앱에서 contact:user.email:readonly 권한을 켜고 scopes에서 요청하세요.',
-      dingtalk:
-        '클라이언트 ID와 클라이언트 시크릿은 DingTalk 앱의 것을 사용하며, 앱에는 Contact.User.Read 권한이 필요합니다. 계정은 unionId로 식별합니다. 자신의 조직만 허용하려면 scopes에서 openid와 corpid를 요청하고 corpId가 다른 토큰을 거부하세요.',
-      wecom:
-        '클라이언트 ID는 기업의 CorpID, 클라이언트 시크릿은 앱의 Secret, agentId는 앱의 AgentId입니다. 계정은 userid로 식별합니다. WeCom 관리 콘솔에서 {{origin}}의 도메인을 앱의 웹 로그인 콜백 도메인으로 설정하고, 서버의 아웃바운드 IP 주소를 신뢰할 수 있는 IP에 추가하세요.',
-    },
-    credentials:
-      'clientId와 clientSecret은 env에서 환경 변수 {{prefix}}_CLIENT_ID와 {{prefix}}_CLIENT_SECRET으로 매핑하고, 코드에는 절대 직접 쓰지 마세요.',
-    firstSignIn: {
-      create:
-        '첫 로그인: 직접 가입할 때와 같은 역할로 계정을 자동으로 만듭니다(signUp: create).',
-      existing:
-        '첫 로그인: 기존 계정만 허용합니다(signUp: existing). 먼저 “사용자”에서 초대하고, 사용자가 “계정 및 보안”에서 {{name}} 계정을 연결한 후 로그인합니다.',
-    },
-    matching:
-      'authenticators는 제공자의 신원으로 계정을 일치시키며 이메일로 기존 사용자와 병합하지 않으므로, account.accountLinking은 그대로 두세요.',
-    callback:
-      '콜백 URL은 {{callback}}입니다. app.publicOrigin이 다음 주소인지 확인하세요: {{origin}}',
-    checkProvider:
-      '로그인 페이지에 "{{name}}(으)로 로그인"이 표시되는지, 그리고 계정 및 보안에서 {{name}}을(를) 연결하고 해제할 수 있는지 확인하세요. 두 곳 모두 자동으로 표시하므로 client/plugins.ts는 바꾸지 않아도 됩니다. 로그인 페이지가 아직 useAuthenticatorSignInButtons()를 호출하지 않는 경우에만 추가하세요.',
-    testsProvider:
-      '로그인 흐름 테스트를 추가하고 lint, typecheck, test, build를 실행하세요. 데이터베이스 마이그레이션은 필요 없습니다.',
-    configIntro: '설정 예시:',
-    config: {
-      merge: '기존 defineAuthConfig()에 병합하고 이미 있는 항목은 유지',
-      discovery: 'A. 제공자가 OIDC discovery를 게시하는 경우.',
-      endpoints:
-        'B. 일반 OAuth 2.0: 대신 이 항목을 사용하세요. 사용자 정보는 sub 또는 id와 email을 반환해야 합니다.',
-      placeholderEmail:
-        'Better Auth에는 이메일 주소가 필요합니다. .invalid로 끝나는 주소로는 메일이 전송되지 않습니다.',
-      authCode:
-        'DingTalk는 인증 코드를 authCode로 돌려주지만 Better Auth는 code를 읽습니다.',
-      corpToken:
-        '기업의 액세스 토큰은 반환하지 마세요. Better Auth가 이 사람의 토큰으로 저장하게 됩니다.',
-    },
-    doneProvider:
-      '작업이 끝나면 변경한 파일과 배포할 때 설정해야 할 환경 변수를 알려 주세요.',
-    passkey: {
-      intro:
-        '이 NocoBase 애플리케이션에서 패스키를 켜세요(Better Auth 공식 플러그인 passkey, @better-auth/passkey 패키지).',
-      add: "better-auth와 같은 버전의 @better-auth/passkey를 설치하세요. server/config/auth.ts의 plugins에 @better-auth/passkey의 passkey를 추가하고 rpName은 {{appName}} 값으로 설정하세요. rpID(호스트 이름)와 origin은 코드에 직접 쓰지 말고 app.publicOrigin에서 읽으세요. 공개 주소는 {{origin}}이므로 app.publicOrigin도 이 값으로 설정하세요. snake_case 열 이름으로는 credentialID를 복원할 수 없으므로 schema: { passkey: { fields: { credentialID: 'credentialId' } } }를 전달하세요. client/config/auth.ts에는 @better-auth/passkey/client의 passkeyClient를 추가하세요. 기존 플러그인은 그대로 둡니다.",
-      migration:
-        '설치된 버전의 passkey 스키마(1.7.21용은 스킬에 있음)에 맞는 마이그레이션을 database/main/migrations/에 추가하세요. credentialID는 credentialId로 저장합니다. passkey 테이블을 만들고 down도 작성하세요. better-auth 자체의 migrate나 스키마 생성은 실행하지 마세요.',
-      account:
-        '“계정 및 보안”에 “패스키” 항목을 추가해(페이지를 확장하거나 authentication({ accountSecurityComponentLoader })로 교체) 사용자가 패스키를 추가하고 이름을 바꾸고 삭제할 수 있게 하세요.',
-      signIn: '로그인 페이지에 “패스키로 로그인”을 추가하세요(signIn.passkey).',
-      tests:
-        '“계정 및 보안”에 “패스키” 항목이, 로그인 페이지에 패스키 버튼이 표시되는지 확인하세요. 마이그레이션 테스트를 추가하고 lint, typecheck, test, build를 실행하세요.',
-    },
-    doneMethod:
-      '작업이 끝나면 변경한 파일과 배포할 때 주의할 점을 알려 주세요.',
-  },
-  sso: {
-    breadcrumb: '통합 로그인 또는 소셜 로그인 켜기',
-    title: '통합 로그인(OIDC) 켜기',
-    socialTitle: '소셜 로그인 켜기',
-    description:
-      '인증 제공업체에서 애플리케이션을 만든 후, 아래 프롬프트를 애플리케이션 저장소에서 사용하는 개발 에이전트(Claude Code, Codex 등)에 전달하세요. 클라이언트 시크릿은 배포 환경의 환경 변수에 두며 여기에 입력하지 않습니다. 이 페이지에서는 아무것도 저장되지 않습니다.',
-    provider: '인증 제공업체',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: '기타',
-    id: '식별자',
-    idLocked:
-      '{{name}}의 id로, 콜백 URL의 일부입니다. 다른 제공자는 기타를 선택하세요.',
-    idHint:
-      '콜백 URL에 포함됩니다. 배포한 후 변경하면 연결된 계정을 사용할 수 없으므로 변경하지 마세요.',
-    createApp: '1. {{name}}에서 애플리케이션 만들기',
-    copy: '복사',
-    copied: '복사했습니다',
-    callbackHint:
-      '이 콜백 URL을 {{name}} 개발자 콘솔의 리디렉션 URL에 입력하고, 클라이언트 ID와 클라이언트 시크릿을 기록해 두세요.',
-    publicOriginMissing:
-      'app.publicOrigin이 설정되지 않아 콜백 URL에 현재 접속한 주소를 사용했습니다. 공개 주소가 맞는지 확인하세요.',
-    firstSignIn: '2. 첫 로그인',
-    create: '계정 자동으로 만들기',
-    createHint:
-      '{{name}} 계정으로 처음 로그인하면 직접 가입할 때와 같은 역할로 새 사용자를 만듭니다.',
-    existing: '기존 계정만',
-    existingHint:
-      '먼저 “사용자”에서 초대하세요. 초대받은 사용자는 “계정 및 보안”에서 {{name}} 계정을 연결한 후 로그인할 수 있습니다.',
-    handOver: '3. 에이전트에게 맡기기',
-    promptHint:
-      '위에서 선택한 내용이 반영됩니다. 필요하면 수정한 후 복사하세요.',
-    deploy: '4. 배포',
-    deployDescription:
-      '배포 환경에 {{prefix}}_CLIENT_ID, {{prefix}}_CLIENT_SECRET을 설정하고 다시 배포하세요. “로그인 방식”의 해당 행이 “켜짐”으로 표시되고, 로그인 페이지에 {{name}} 로그인 버튼이 표시됩니다.',
-    back: '뒤로',
-  },
   authenticatorUi: {
     listFailed: '인증 방법을 불러올 수 없습니다.',
     loadFailed: '페이지의 이 부분을 불러올 수 없습니다.',
@@ -416,6 +291,8 @@ const koKR: LocaleResource<typeof enUS> = {
       config: '설정 위치: {{path}}',
     },
     signIn: {
+      verificationLink:
+        '인증 링크가 유효하지 않거나 만료되었습니다. 비밀번호로 로그인하면 새 인증 메일을 받을 수 있습니다.',
       failed: '로그인할 수 없습니다. 다시 시도하세요.',
       notLinked:
         '이 계정은 아직 사용자와 연결되지 않았습니다. 다른 방법으로 로그인한 다음 계정 및 보안에서 연결하세요.',
@@ -490,10 +367,6 @@ const koKR: LocaleResource<typeof enUS> = {
       description:
         '비밀번호를 입력한 후 일회용 코드를 입력합니다. 필수가 아니며, 사용자가 “{{link}}”에서 직접 설정합니다.',
     },
-    activation: {
-      title: '{{name}} 활성화',
-      hint: '이 줄을 개발 에이전트에게 전달하세요. 애플리케이션을 다시 배포하면 여기서 이 유형을 추가할 수 있습니다.',
-    },
     remove: {
       title: '{{name}} 항목을 삭제할까요?',
       description: '이제부터 이 방법으로 로그인할 수 없으며 설정도 삭제됩니다.',
@@ -502,6 +375,13 @@ const koKR: LocaleResource<typeof enUS> = {
       action: '삭제',
       done: '{{name}}: 삭제됨',
       failed: '{{name}} 항목을 삭제하지 못했습니다. 다시 시도하세요.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: '패스키',
+      prompt:
+        'pnpm nocobase plugin register auth-passkey 명령을 실행하여 패스키 플러그인을 활성화하세요.',
     },
   },
   twoFactorSignIn: {

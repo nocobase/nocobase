@@ -6,6 +6,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -56,6 +57,9 @@ export interface RouteOverlayProps {
 const ParentPopupContext =
   createContext<RefObject<HTMLDivElement | null> | null>(null);
 
+// Dispatched by `FeedbackForm` on its form around its `onSubmit`, with `detail.phase` `'start'` or `'end'`.
+const FORM_SUBMIT_EVENT = 'nocobase:form-submit';
+
 /**
  * The shared implementation of `RouteDialog` and `RouteDrawer`: a modal that is open for as long as its route matches,
  * and closes by navigating away from it. Route registration stays with the application.
@@ -90,6 +94,24 @@ export function RouteOverlay({
   const isClosing = closingAddress === address;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
+  // The forms of this panel whose FeedbackForm save is running: until it settles, Esc, the backdrop, × and Cancel
+  // (`close()`) keep the panel open, so a failed save still finds its input. A page needs no `beforeClose` for it.
+  const savingRef = useRef(new Set<Element>());
+  useEffect(() => {
+    const submit = (event: Event): void => {
+      const form = event.target;
+      if (
+        !(form instanceof Element) ||
+        form.closest('[data-slot=route-overlay-content]') !== popupRef.current
+      )
+        return;
+      const { phase } = (event as CustomEvent<{ phase?: string }>).detail ?? {};
+      if (phase === 'start') savingRef.current.add(form);
+      else if (phase === 'end') savingRef.current.delete(form);
+    };
+    document.addEventListener(FORM_SUBMIT_EVENT, submit);
+    return () => document.removeEventListener(FORM_SUBMIT_EVENT, submit);
+  }, []);
 
   // A still-mounted parent can change location while its confirmation is pending.
   // Invalidate that request as well as requests from an unmounted route.
@@ -102,11 +124,14 @@ export function RouteOverlay({
   }, [address]);
 
   const close = useCallback((): Promise<void> => {
+    if ([...savingRef.current].some((form) => form.isConnected))
+      return Promise.resolve();
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
     setClosingAddress(address);
     const request = Promise.resolve()
       .then(async () => {
+        if (generationRef.current !== requestGeneration) return;
         const allowed = beforeClose ? await beforeClose() : true;
         if (allowed && generationRef.current === requestGeneration) {
           await navigate(
@@ -219,7 +244,7 @@ export function RouteOverlay({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 end-2'
                   />
                 }
               >
