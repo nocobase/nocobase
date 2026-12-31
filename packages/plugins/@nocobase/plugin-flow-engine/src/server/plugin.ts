@@ -11,7 +11,7 @@ import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
-import { registerSqlBindingCleanup, writeSqlBinding } from './flow-sql/bindings';
+import { registerSqlBindingCleanup, rememberExecutedSql, saveSqlWithOwner } from './flow-sql/bindings';
 import { authorizeSql } from './flow-sql/access';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
@@ -85,10 +85,8 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.registerRecordSlotResolvers();
     registerFlowSurfacesResource(this);
     this.app.auditManager.registerAction('flowSql:save');
-    this.app.auditManager.registerAction('flowSql:bind');
-    this.app.auditManager.registerAction('flowSql:unbind');
     registerSqlBindingCleanup(this.db);
-    // Only the checked flowSql actions may write bindings, even for roles with general collection permissions.
+    // Keep SQL ownership internal even for roles with general collection permissions.
     this.app.acl.use(
       async (ctx, next) => {
         if (ctx.permission.resourceName === 'flowSqlBindings') ctx.throw(403);
@@ -236,11 +234,13 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
         const record = await authorizeSql(ctx, uid, sqlContext);
         const result = await transformSQL(record.sql);
         const sql = await parseLiquidContext(result.sql, liquidContext);
-        ctx.body = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
+        const data = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
           type,
           filter,
           bind,
         });
+        if (record.missingOwner) await rememberExecutedSql(ctx, record, sqlContext);
+        ctx.body = data;
         await next();
       },
       'flowSql:getBind': async (ctx, next) => {
@@ -250,22 +250,12 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
         ctx.body = {
           bind,
           liquidContext,
-          ...(record.needsBinding && { needsBinding: true }),
+          ...(record.missingOwner && { needsBinding: true }),
         };
         await next();
       },
       'flowSql:save': async (ctx, next) => {
-        await writeSqlBinding(ctx, 'save');
-        ctx.body = 'ok';
-        await next();
-      },
-      'flowSql:bind': async (ctx, next) => {
-        await writeSqlBinding(ctx, 'bind');
-        ctx.body = 'ok';
-        await next();
-      },
-      'flowSql:unbind': async (ctx, next) => {
-        await writeSqlBinding(ctx, 'unbind');
+        await saveSqlWithOwner(ctx);
         ctx.body = 'ok';
         await next();
       },

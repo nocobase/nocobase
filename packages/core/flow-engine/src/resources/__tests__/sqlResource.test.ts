@@ -244,7 +244,7 @@ describe('saved SQL request context', () => {
   }
 
   it.each(['root', 'admin', ['member', 'admin']].map((role) => ({ role })))(
-    'recovers missing SQL and model pairs before execution through both APIs as $role in design mode',
+    'recovers missing SQL and model pairs during execution through both APIs as $role in design mode',
     async ({ role }) => {
       const { block, context, request, code } = await jsCaller(role);
       const ctx = context();
@@ -260,16 +260,14 @@ describe('saved SQL request context', () => {
       };
       for (const [i, uid] of [
         [0, 'first'],
-        [3, 'second'],
+        [2, 'second'],
       ] as const) {
         expect(request.mock.calls[i + 1][0]).toMatchObject({
-          method: 'POST',
-          url: 'flowSql:bind',
+          method: expect.stringMatching(/^post$/i),
+          url: 'flowSql:runById',
           data: {
             uid,
-            modelUid: block.uid,
-            sqlContext,
-            automatic: { code, version: 'v1', flowSettingsEnabled: true, preview: false },
+            sqlContext: { ...sqlContext, recovery: { code, version: 'v1', flowSettingsEnabled: true, preview: false } },
           },
         });
         expect(request.mock.calls[i][0]).toMatchObject({ url: 'flowSql:getBind', params: { uid } });
@@ -277,9 +275,8 @@ describe('saved SQL request context', () => {
           ...sqlContext,
           checkLegacyBinding: true,
         });
-        expect(request.mock.calls[i + 2][0]).toMatchObject({ url: 'flowSql:runById', data: { uid, sqlContext } });
       }
-      expect(request).toHaveBeenCalledTimes(6);
+      expect(request).toHaveBeenCalledTimes(4);
     },
   );
 
@@ -293,13 +290,18 @@ describe('saved SQL request context', () => {
     const run = (preview: boolean) =>
       new FlowRuntimeContext(block, 'jsSettings').runjs(code, undefined, { version: 'v2', preview });
     expect(await run(true)).toMatchObject({ success: true, value: { success: true } });
+    expect(request.mock.calls[1][0].data).not.toHaveProperty('sqlContext.recovery');
+    expect(request.mock.calls[3][0].data).not.toHaveProperty('sqlContext.recovery');
     expect(request.mock.calls.map(([req]) => req.url)).toEqual(
       Array(2).fill(['flowSql:getBind', 'flowSql:runById']).flat(),
     );
     request.mockClear();
     expect(await run(false)).toMatchObject({ success: true, value: { success: true } });
-    expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:bind').map(([req]) => req.data)).toMatchObject(
-      ['first', 'second'].map((uid) => ({ uid, modelUid: block.uid, automatic: { code, version: 'v2' } })),
+    expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:runById').map(([req]) => req.data)).toMatchObject(
+      ['first', 'second'].map((uid) => ({
+        uid,
+        sqlContext: { modelUid: block.uid, recovery: { code, version: 'v2' } },
+      })),
     );
   });
 
@@ -324,15 +326,11 @@ describe('saved SQL request context', () => {
       expect(request.mock.calls[0][0]).toMatchObject({ url: 'flowSql:save', data: { modelUid: host.uid } });
       for (const [i, uid] of [
         [1, 'annual'],
-        [4, 'by-resource'],
+        [3, 'by-resource'],
       ] as const) {
         expect(request.mock.calls[i + 1][0]).toMatchObject({
-          url: 'flowSql:bind',
-          data: { uid, modelUid: host.uid, automatic: { code, version: 'v2' } },
-        });
-        expect(request.mock.calls[i + 2][0]).toMatchObject({
           url: 'flowSql:runById',
-          data: { uid, sqlContext: { modelUid: host.uid } },
+          data: { uid, sqlContext: { modelUid: host.uid, recovery: { code, version: 'v2' } } },
         });
       }
     },
@@ -361,13 +359,10 @@ describe('saved SQL request context', () => {
     expect(result.value).toEqual([true, 12]);
     expect(block.context.resource).toBe(live);
     expect(listener).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls.map(([r]) => r.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
     expect(request.mock.calls[1][0]).toMatchObject({
-      url: 'flowSql:bind',
-      data: { uid: 'after', modelUid: block.uid, automatic: { code: edited, version: 'v2' } },
-    });
-    expect(request.mock.calls[2][0]).toMatchObject({
       url: 'flowSql:runById',
-      data: { uid: 'after' },
+      data: { uid: 'after', sqlContext: { modelUid: block.uid, recovery: { code: edited, version: 'v2' } } },
       params: { pageSize: 12 },
     });
   });
@@ -413,6 +408,7 @@ describe('saved SQL request context', () => {
       const draft = await run(edited, true);
       await draft.refresh('draft');
       expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+      expect(request.mock.calls[1][0]).not.toHaveProperty('data.sqlContext.recovery');
       expect(draft.resource).not.toBe(live);
       expect(draft.same).toBe(true);
       request.mockClear();
@@ -427,8 +423,10 @@ describe('saved SQL request context', () => {
       await third.refresh('c');
       await second.refresh('b');
       await first.setFilterByTk('a').refresh();
-      expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:bind').map(([req]) => req.data)).toMatchObject(
-        [edited, newer, edited, original].map((code) => ({ automatic: { code, version: 'v2' } })),
+      expect(
+        request.mock.calls.filter(([req]) => req.url === 'flowSql:runById').map(([req]) => req.data),
+      ).toMatchObject(
+        [edited, newer, edited, original].map((code) => ({ sqlContext: { recovery: { code, version: 'v2' } } })),
       );
       expect(block.context.resource).toBe(live);
     },
@@ -445,15 +443,15 @@ describe('saved SQL request context', () => {
     await second.value();
     await first.value();
     await second.value();
-    expect(request.mock.calls.filter(([r]) => r.url === 'flowSql:bind').map(([r]) => r.data)).toMatchObject([
-      { uid: 'b', automatic: { code: after, version: 'v2' } },
-      { uid: 'a', automatic: { code: before, version: 'v1' } },
-      { uid: 'b', automatic: { code: after, version: 'v2' } },
+    expect(request.mock.calls.filter(([r]) => r.url === 'flowSql:runById').map(([r]) => r.data)).toMatchObject([
+      { uid: 'b', sqlContext: { recovery: { code: after, version: 'v2' } } },
+      { uid: 'a', sqlContext: { recovery: { code: before, version: 'v1' } } },
+      { uid: 'b', sqlContext: { recovery: { code: after, version: 'v2' } } },
     ]);
     request.mockClear();
     await Promise.all([first.value(), second.value()]);
-    expect(request.mock.calls.map(([r]) => r.url)).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById']);
-    expect(request.mock.calls[1][0]).toMatchObject({ data: { uid: 'b', automatic: { code: after } } });
+    expect(request.mock.calls.map(([r]) => r.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+    expect(request.mock.calls[1][0]).toMatchObject({ data: { uid: 'b', sqlContext: { recovery: { code: after } } } });
   });
 
   it('keeps the model resource on the flow runtime when a RunJS caller shadows a template variable', async () => {
@@ -477,7 +475,7 @@ describe('saved SQL request context', () => {
     );
   });
 
-  it('shares a pending recovery across two script runs but authorizes both executions and checks again later', async () => {
+  it('shares pending metadata across two script runs but authorizes both executions and checks again later', async () => {
     const { block, context, request } = await jsCaller('admin');
     request.mockResolvedValueOnce({
       data: { data: { needsBinding: true, bind: { __var1: '{{ctx.record.id}}' }, liquidContext: {} } },
@@ -491,10 +489,10 @@ describe('saved SQL request context', () => {
     other.resource.setFilterByTk('legacy');
     const actions = () => request.mock.calls.map(([options]) => options.url);
     await Promise.all([first.sql.runById('legacy'), other.resource.runById()]);
-    expect(request.mock.calls.slice(2).map(([options]) => options.data)).toEqual(
+    expect(request.mock.calls.slice(1).map(([options]) => options.data)).toEqual(
       expect.arrayContaining([41, 42].map((id) => expect.objectContaining({ bind: { __var1: id } }))),
     );
-    expect(actions()).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById', 'flowSql:runById']);
+    expect(actions()).toEqual(['flowSql:getBind', 'flowSql:runById', 'flowSql:runById']);
 
     request.mockClear().mockImplementation(async () => ({ data: { data: {} } }));
     await context().sql.runById('legacy');
@@ -507,8 +505,8 @@ describe('saved SQL request context', () => {
     await expect(context().sql.runById('first')).rejects.toThrow('metadata unavailable');
     request.mockClear();
     await Promise.all([context().sql.runById('first'), context().sql.runById('second')]);
-    const bindings = request.mock.calls.filter(([options]) => options.url === 'flowSql:bind');
-    expect(bindings.map(([options]) => options.data)).toEqual([
+    const executions = request.mock.calls.filter(([options]) => options.url === 'flowSql:runById');
+    expect(executions.map(([options]) => options.data)).toEqual([
       expect.objectContaining({ uid: 'first' }),
       expect.objectContaining({ uid: 'second' }),
     ]);
@@ -522,11 +520,8 @@ describe('saved SQL request context', () => {
     const result = await ctx.runjs(code);
     expect(result.value).toBe(block.uid);
     expect(request.mock.calls[1][0]).toMatchObject({
-      url: 'flowSql:bind',
-      data: { modelUid: 'configured-grid', automatic: { code } },
-    });
-    expect(request.mock.calls[2][0].data).toMatchObject({
-      sqlContext: { modelUid: 'configured-grid', references: ['js-ref'] },
+      url: 'flowSql:runById',
+      data: { sqlContext: { modelUid: 'configured-grid', references: ['js-ref'], recovery: { code } } },
     });
   });
 
@@ -568,8 +563,8 @@ describe('saved SQL request context', () => {
     request.mockClear();
     await runtime.resource.refresh();
     expect(request.mock.calls[1][0]).toMatchObject({
-      url: 'flowSql:bind',
-      data: { uid: 'saved', automatic: { code } },
+      url: 'flowSql:runById',
+      data: { uid: 'saved', sqlContext: { recovery: { code } } },
     });
   });
 
@@ -587,6 +582,7 @@ describe('saved SQL request context', () => {
     expect(request.mock.calls.map(([options]) => options.url)).toEqual(
       Array(3).fill(['flowSql:getBind', 'flowSql:runById']).flat(),
     );
+    for (const i of [1, 3, 5]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
     expect(JSON.parse(request.mock.calls[0][0].params.sqlContext).checkLegacyBinding).toBe(true);
     for (const i of [2, 4])
       expect(JSON.parse(request.mock.calls[i][0].params.sqlContext).checkLegacyBinding).toBeUndefined();
@@ -609,8 +605,13 @@ describe('saved SQL request context', () => {
     await preview.resource.refresh();
     await preview.sql.runById('preview');
     expect(request).toHaveBeenCalledTimes(4);
+    expect(request.mock.calls[1][0].data).not.toHaveProperty('sqlContext.recovery');
+    expect(request.mock.calls[3][0].data).not.toHaveProperty('sqlContext.recovery');
     await live.resource.refresh();
-    expect(request.mock.calls[5][0]).toMatchObject({ url: 'flowSql:bind', data: { uid: 'live' } });
+    expect(request.mock.calls[5][0]).toMatchObject({
+      url: 'flowSql:runById',
+      data: { uid: 'live', sqlContext: { recovery: { flowSettingsEnabled: true } } },
+    });
   });
 
   it('never enrolls an unsaved preview or retains its SQL resource for the next saved run', async () => {
@@ -621,12 +622,17 @@ describe('saved SQL request context', () => {
     await preview.resource.refresh();
     await preview.sql.runById('temporary');
     expect(request).toHaveBeenCalledTimes(4);
+    expect(request.mock.calls[1][0].data).not.toHaveProperty('sqlContext.recovery');
+    expect(request.mock.calls[3][0].data).not.toHaveProperty('sqlContext.recovery');
     const saved = context();
     saved.initResource('SQLResource');
     expect(saved.resource === preview.resource).toBe(false);
     saved.resource.setFilterByTk('live');
     await saved.resource.refresh();
-    expect(request.mock.calls[5][0]).toMatchObject({ url: 'flowSql:bind', data: { uid: 'live' } });
+    expect(request.mock.calls[5][0]).toMatchObject({
+      url: 'flowSql:runById',
+      data: { uid: 'live', sqlContext: { recovery: { flowSettingsEnabled: true } } },
+    });
   });
 
   it('skips automatic binding outside design mode, for non-admin roles, and without a saved script', async () => {
@@ -645,6 +651,7 @@ describe('saved SQL request context', () => {
       expect(request).toHaveBeenCalledTimes(4);
       expect(request.mock.calls[0][0]).toMatchObject({ url: 'flowSql:getBind' });
       expect(request.mock.calls[2][0]).toMatchObject({ url: 'flowSql:getBind' });
+      for (const i of [1, 3]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
     }
   });
 });

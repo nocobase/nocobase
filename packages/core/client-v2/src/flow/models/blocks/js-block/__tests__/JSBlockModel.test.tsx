@@ -69,22 +69,17 @@ describe('JSBlockModel', () => {
     model.setStepParams('jsSettings', 'runJs', versioned ? { code, version: 'v2' } : { code });
     renderBlock(engine, model);
     const calls = () => request.mock.calls.map(([options]) => options.url);
-    const expected = [
-      'flowSql:getBind',
-      'flowSql:bind',
-      'flowSql:runById',
-      'flowSql:getBind',
-      'flowSql:bind',
-      'flowSql:runById',
-    ];
+    const expected = ['flowSql:getBind', 'flowSql:runById', 'flowSql:getBind', 'flowSql:runById'];
     await model.applyFlow('jsSettings');
     await waitFor(() => expect(calls()).toEqual(expected), { timeout: 3000 });
     expect(request.mock.calls[1][0].data).toMatchObject({
       uid: 'old-report',
-      modelUid: model.uid,
-      automatic: { code, version: 'v2' },
+      sqlContext: { modelUid: model.uid, recovery: { code, version: 'v2' } },
     });
-    expect(request.mock.calls[4][0].data).toMatchObject({ uid: 'old-paged', modelUid: model.uid });
+    expect(request.mock.calls[3][0].data).toMatchObject({
+      uid: 'old-paged',
+      sqlContext: { modelUid: model.uid, recovery: { code } },
+    });
     request.mockClear();
     const draft = `
       const uid='draft-report';
@@ -107,10 +102,14 @@ describe('JSBlockModel', () => {
       { timeout: 3000 },
     );
     expect(request.mock.calls[0][0].data).toEqual({ uid: 'draft-report', sql: 'select 42 as n' });
+    for (const i of [2, 4]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
     request.mockClear();
     await model.applyFlow('jsSettings');
     await waitFor(() => expect(calls()).toEqual(expected), { timeout: 3000 });
-    expect(request.mock.calls[4][0].data).toMatchObject({ uid: 'old-paged', modelUid: model.uid });
+    expect(request.mock.calls[3][0].data).toMatchObject({
+      uid: 'old-paged',
+      sqlContext: { modelUid: model.uid, recovery: { code } },
+    });
   });
 
   it('renders with the outer block card by default', () => {

@@ -11,7 +11,7 @@ import type { Database, Model, Transactionable } from '@nocobase/database';
 import type { ResourcerActionContext as Context } from '@nocobase/resourcer';
 import FlowModelRepository from '../repository';
 import { isSqlScriptOwner } from './script-owner';
-import { authorizeSql, canRecoverSqlBinding, fail, isSqlDesigner, isUid } from './access';
+import { authorizeSql, fail, isSqlDesigner, isUid, type SavedSql } from './access';
 
 export function registerSqlBindingCleanup(db: Database) {
   const bindings = () => db.getModel('flowSqlBindings');
@@ -27,53 +27,46 @@ export function registerSqlBindingCleanup(db: Database) {
   });
 }
 
-export async function writeSqlBinding(ctx: Context, action: 'save' | 'bind' | 'unbind') {
+export async function saveSqlWithOwner(ctx: Context) {
   const db: Database = ctx.app.db;
-  const { uid, modelUid, sql, dataSourceKey, automatic, sqlContext } = ctx.action.params.values || {};
-  const autoBind = action === 'bind' && automatic !== undefined;
+  const { uid, modelUid, sql, dataSourceKey } = ctx.action.params.values || {};
   const statements = db.getRepository('flowSql');
   const template = { filterKeys: ['uid'], values: { uid, sql, dataSourceKey } };
   // Standalone templates, charts and legacy clients have no JS owner in their save request.
-  if (action === 'save' && modelUid === undefined) {
+  if (modelUid === undefined) {
     await statements.updateOrCreate(template);
     return;
   }
   if (!isSqlDesigner(ctx, 'save')) ctx.throw(403);
   if (!isUid(uid) || !isUid(modelUid)) fail(ctx, 400);
-  if (action === 'save' && (typeof sql !== 'string' || !sql.trim())) fail(ctx, 400);
-  // The implicit same-UID link is always present and cannot be revoked by removing a custom link.
-  if (action !== 'save' && modelUid === uid) fail(ctx, 400);
-  if (autoBind) {
-    if (!canRecoverSqlBinding(ctx)) ctx.throw(403);
-    if (automatic?.flowSettingsEnabled !== true || automatic.preview !== false || sqlContext?.modelUid !== modelUid)
-      fail(ctx, 400);
-  }
+  if (typeof sql !== 'string' || !sql.trim()) fail(ctx, 400);
   await db.sequelize.transaction(async (transaction) => {
-    const pair = { modelUid, sqlUid: uid };
-    const bindings = db.getModel('flowSqlBindings');
     const owner = await db.getModel('flowModels').findByPk(modelUid, { transaction, lock: true });
     const block = owner && FlowModelRepository.optionsToJson(owner.get('options') || {});
-    if (!block || (action !== 'unbind' && !isSqlScriptOwner(block, autoBind ? automatic : undefined))) fail(ctx, 404);
-    if (action === 'unbind') {
-      await bindings.destroy({ where: pair, transaction });
-      return;
+    if (!block || !isSqlScriptOwner(block)) fail(ctx, 404);
+    await statements.updateOrCreate({ ...template, transaction });
+    if (modelUid !== uid) {
+      await db.getModel('flowSqlBindings').findOrCreate({ where: { modelUid, sqlUid: uid }, transaction });
     }
-    if (action === 'save') {
-      await statements.updateOrCreate({ ...template, transaction });
-      if (modelUid === uid) return;
-    } else {
-      // Designers can link a previously saved template without knowing or changing its SQL.
-      const existing = await db
-        .getModel('flowSql')
-        .findOne({ where: { uid }, attributes: ['uid'], transaction, lock: true });
-      if (existing?.get('uid') !== uid) fail(ctx, 404);
-      if (autoBind && (await db.getModel('flowModels').findByPk(uid, { attributes: ['uid'], transaction }))) {
-        fail(ctx, 404);
-      }
+  });
+}
+
+// The query can run against another data source. Only lock the local rows after it succeeds,
+// then verify the saved revision, query and menu path again before recording this pair.
+export async function rememberExecutedSql(ctx: Context, executed: SavedSql, sqlContext: unknown) {
+  const modelUid = executed.missingOwner;
+  if (!modelUid) return;
+  const db: Database = ctx.app.db;
+  await db.sequelize.transaction(async (transaction) => {
+    const lock = { attributes: ['uid'], transaction, lock: true };
+    const owner = await db.getModel('flowModels').findByPk(modelUid, lock);
+    if (!owner) fail(ctx, 404);
+    const statement = await db.getModel('flowSql').findOne({ ...lock, where: { uid: executed.uid } });
+    if (!statement) fail(ctx, 404);
+    const current = await authorizeSql(ctx, executed.uid, sqlContext, { transaction });
+    if (current.sql !== executed.sql || current.dataSourceKey !== executed.dataSourceKey) fail(ctx, 404);
+    if (current.missingOwner === modelUid) {
+      await db.getModel('flowSqlBindings').findOrCreate({ where: { modelUid, sqlUid: executed.uid }, transaction });
     }
-    // The composite key makes retries idempotent and leaves other owners of the SQL intact.
-    await bindings.findOrCreate({ where: pair, transaction });
-    // Validate the actual path before committing the new pair, including concurrent retries.
-    if (autoBind) await authorizeSql(ctx, uid, sqlContext, { transaction });
   });
 }
