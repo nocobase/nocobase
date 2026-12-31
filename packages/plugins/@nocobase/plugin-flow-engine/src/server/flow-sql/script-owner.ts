@@ -33,23 +33,13 @@ const jsActions = new Set([
   'FilterFormJSActionModel',
 ]);
 
-type Script = { code: string; version: string };
 type Owner = { use: string; stepParams?: object; flowRegistry?: object };
 
-// Identify the configured script slot, never parse or execute the JS. Only recovery needs
-// the exact saved revision. An ordinary lookup still requires the UID pair and menu grant.
-export function isSqlScriptOwner(model: Owner, expected?: Script) {
-  const matches = (code: unknown, version: unknown = 'v1') =>
-    typeof code === 'string' &&
-    !!code.trim() &&
-    (!expected || (code === expected.code && version === expected.version));
+// Only recognize script-capable models and settings. The SQL UID comes from the saved binding.
+export function isSqlScriptOwner(model: Owner) {
+  if (jsModels.has(model.use) || jsActions.has(model.use)) return true;
+  const matches = (code: unknown) => typeof code === 'string' && !!code.trim();
   const stepParams = model.stepParams || {};
-  if (jsModels.has(model.use) || jsActions.has(model.use)) {
-    if (!expected) return true;
-    const step = get(stepParams, [jsActions.has(model.use) ? 'clickSettings' : 'jsSettings', 'runJs']);
-    // FlowExecutor merges the current v2 defaults into old settings that have no stored version.
-    if (matches(step?.code, step?.version) || (step?.version == null && matches(step?.code, 'v2'))) return true;
-  }
   if (model.use === 'ChartBlockModel') {
     const chart = get(stepParams, ['chartSettings', 'configure', 'chart']) as
       | {
@@ -66,20 +56,16 @@ export function isSqlScriptOwner(model: Owner, expected?: Script) {
     if (Array.isArray(value)) return value.some((item) => hasValue(item, valuesAllowed));
     if (!isPlainObject(value)) return false;
     const item = value as Record<string, unknown>;
-    if (
-      valuesAllowed &&
-      Object.keys(item).every((k) => k === 'code' || k === 'version') &&
-      matches(item.code, item.version)
-    ) {
+    if (valuesAllowed && Object.keys(item).every((k) => k === 'code' || k === 'version') && matches(item.code)) {
       return true;
     }
     if (
       (item.name === 'linkageRunjs' || item.name === 'runjs') &&
-      (matches(get(item, 'params.value.script')) || matches(get(item, 'params.code'), get(item, 'params.version')))
+      (matches(get(item, 'params.value.script')) || matches(get(item, 'params.code')))
     ) {
       return true;
     }
-    if (item.type === 'runjs' && matches(get(item, 'runjs.code'), get(item, 'runjs.version'))) return true;
+    if (item.type === 'runjs' && matches(get(item, 'runjs.code'))) return true;
     return Object.entries(item).some(([key, child]) => hasValue(child, valuesAllowed || valueSettings.has(key)));
   }
 
@@ -88,10 +74,7 @@ export function isSqlScriptOwner(model: Owner, expected?: Script) {
       if (!step) continue;
       // Step overrides take precedence over the saved defaults, just as in FlowExecutor.
       const params = Object.assign({}, step.defaultParams, step.params, get(stepParams, [flowKey, stepKey]));
-      if (
-        step.use === 'runjs' &&
-        (matches(get(params, 'code'), get(params, 'version')) || matches(get(params, 'value.script')))
-      ) {
+      if (step.use === 'runjs' && (matches(get(params, 'code')) || matches(get(params, 'value.script')))) {
         return true;
       }
       if (hasValue(params)) return true;

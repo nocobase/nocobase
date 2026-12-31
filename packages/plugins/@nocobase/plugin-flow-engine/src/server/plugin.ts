@@ -245,12 +245,11 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
       },
       'flowSql:getBind': async (ctx, next) => {
         const { uid, sqlContext } = ctx.action.params;
-        const record = await authorizeSql(ctx, uid, sqlContext, { metadata: true });
+        const record = await authorizeSql(ctx, uid, sqlContext);
         const { bind, liquidContext } = await transformSQL(record.sql);
         ctx.body = {
           bind,
           liquidContext,
-          ...(record.needsBinding && { needsBinding: true }),
         };
         await next();
       },

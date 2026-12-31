@@ -421,10 +421,7 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
     }
 
     const optionRaw = payload.mode === 'basic' ? genRawByBuilder(payload.builder) : payload.raw;
-    const { success, value, error, timeout } =
-      this._previousStepParams !== NO_PREVIEW_SNAPSHOT
-        ? await this.context.runjs(optionRaw, undefined, { preview: true })
-        : await this.context.runjs(optionRaw);
+    const { success, value, error, timeout } = await this.context.runjs(optionRaw);
     if (!success && error) {
       console.error('applyChartOptions runjs error:', error);
       return;
@@ -588,10 +585,9 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
     const cleanups: ChartEventCleanup[] = [];
 
     try {
-      const { success, value, error, timeout } =
-        this._previousStepParams !== NO_PREVIEW_SNAPSHOT
-          ? await this.context.runjs(raw, { chart }, { preview: true })
-          : await this.context.runjs(raw, { chart });
+      const { success, value, error, timeout } = await this.context.runjs(raw, {
+        chart,
+      });
       if (success) {
         if (typeof value === 'function') {
           cleanups.push(value);
