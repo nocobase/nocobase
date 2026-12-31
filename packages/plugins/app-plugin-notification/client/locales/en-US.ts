@@ -89,6 +89,29 @@ const enUS = {
       'Unknown variables {{variables}}. Fix them before saving.',
     unsaved: 'Unsaved changes',
     emptyHint: 'Templates appear here once a plugin registers them in code.',
+    statusFilter: 'Template status',
+    allTemplates: 'All templates',
+    customizedOnly: 'Customized only',
+    channelOverridesOnly: 'With channel overrides',
+    templateMode: 'Template',
+    sharedDefaultAll: 'Shared across channels',
+    sharedDefaultLabel: 'Shared default',
+    modifiedBadge: 'Modified',
+    sharedDefaultTab: 'Shared (default)',
+    addChannelOverride: 'Add channel template',
+    removeChannelOverride: 'Remove channel override',
+    removeChannelTitle: 'Remove channel override?',
+    removeChannelDescription:
+      'The custom template for {{channel}} in {{language}} will be removed and this channel will follow the shared default again.',
+    channelOverrideRemoved: 'Channel override removed.',
+    channelOverrideHint:
+      'Overrides only {{channel}}. Removing it restores the shared default.',
+    policySummary:
+      'Default policy and channels (changes apply to items inheriting the global template)',
+    showDetails: 'Expand',
+    hideDetails: 'Collapse',
+    emailAutoLinkHint:
+      'Emails automatically append the link when no link variable is in the body.',
   },
   logs: {
     deliveryOperations: 'Delivery operations',

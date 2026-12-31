@@ -54,6 +54,10 @@ describe('DatabaseNotificationDeliveryStore', () => {
       undefined,
     );
     expect(await templates.get(key)).toBeUndefined();
+    vi.spyOn(database.collections(), 'getPhysical').mockResolvedValueOnce(
+      undefined,
+    );
+    expect(await templates.list('task')).toEqual([]);
     const error = new Error('schema unavailable');
     vi.spyOn(database.collections(), 'getPhysical').mockRejectedValueOnce(
       error,
@@ -82,6 +86,31 @@ describe('DatabaseNotificationDeliveryStore', () => {
     });
     expect(await templates.save(key, { ...input, expectedRevision: 1 })).toBe(
       'conflict',
+    );
+  });
+  it('lists every edition of one template, including reset ones', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    const input = { expectedRevision: 0, title: 'Task', body: null };
+    await templates.save(key, input);
+    await templates.save({ ...key, channelType: 'email' }, input);
+    await templates.save(
+      { ...key, channelType: 'email' },
+      { expectedRevision: 1, title: null, body: null },
+    );
+    await templates.save({ ...key, templateId: 'other' }, input);
+    const rows = await templates.list('task');
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...key, title: 'Task', revision: 1 }),
+        expect.objectContaining({
+          ...key,
+          channelType: 'email',
+          title: null,
+          revision: 2,
+        }),
+      ]),
     );
   });
   it('prunes only older terminal dispatches, including empty ones', async () => {

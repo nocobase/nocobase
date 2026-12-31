@@ -128,6 +128,8 @@ export {
 } from './notifications/config-files.js';
 export { createMessageRenderer } from './notifications/render.js';
 export {
+  DEFAULT_TEMPLATE_CHANNEL,
+  EVENT_ENABLED_KEY,
   NOTIFICATIONS_FILE,
   isNodeEvent,
   nodeEvents,
@@ -136,6 +138,7 @@ export {
   eventContext,
   deliveryChannels,
   channelOptions,
+  overrideChannels,
   noticeLocales,
   defaultNoticeChannels,
   NOTICE_CHANNEL_ORDER,
@@ -146,6 +149,7 @@ export {
   noticeVariableGroups,
   sampleNoticeAction,
   noticeLocale,
+  type ChannelOptions,
   type EventOverrides,
   type NoticeLabel,
   type NoticeOverride,
@@ -153,6 +157,7 @@ export {
   type ChannelRule,
   type NoticeConfig,
   type NoticeEvent,
+  type TemplateParts,
   renderNotice,
 } from './notifications/templates.js';
 export { type TestCaseResult } from './test-report.js';

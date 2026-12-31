@@ -625,6 +625,185 @@ describe('notification template directory', () => {
       expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible(),
     );
   });
+
+  it('supports shared default + dynamic channel override tabs and status filtering', async () => {
+    const approvalKind: NotificationTemplateView = {
+      ...editable,
+      id: 'approvalFlows.todo',
+      name: 'Approval: New task',
+      category: 'Approvals',
+      contributorLabel: 'Approvals',
+      variables: [
+        { name: 'document.title', description: 'Document title' },
+        { name: 'document.url', description: 'Link', appendedTo: ['email'] },
+      ],
+      channelOverrides: true,
+      channels: [
+        { name: 'inbox', type: 'in-app', configured: true, enabled: true },
+        { name: 'mail', type: 'email', configured: true, enabled: true },
+      ],
+      templateSummary: { customized: true, channels: ['email'] },
+      policies: [
+        { type: 'in-app', policy: 'sender', adjustable: false },
+        { type: 'email', policy: 'sender', adjustable: false },
+        { type: 'web-push', policy: 'sender', adjustable: false },
+      ],
+    };
+    const unmodifiedKind: NotificationTemplateView = {
+      ...approvalKind,
+      id: 'approvalFlows.cc',
+      name: 'Approval: Copy',
+      templateSummary: { customized: false, channels: [] },
+    };
+    const calls: { path: string; method: string; json?: unknown }[] = [];
+    await renderWithApp(<Page initial={null} />, {
+      namespace: '@nocobase/app-plugin-notification',
+      namespaces: {
+        '@nocobase/app-plugin-notification': {
+          'en-US': () => Promise.resolve(enUS),
+          'zh-CN': () => Promise.resolve(zhCN),
+        },
+      },
+      services: (app) => {
+        app.container.instance(
+          authorizationClientToken,
+          new AuthorizationClient(app.container.resolve(apiClientToken)),
+        );
+      },
+      fetch: answerApi(async ({ path, method, json }) => {
+        calls.push({ path, method, json });
+        if (path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (path === 'notifications/templates')
+          return { data: [approvalKind, unmodifiedKind] };
+        if (path === `notifications/templates/${approvalKind.id}`)
+          return { data: method === 'DELETE' ? true : approvalKind };
+        if (path === `notifications/templates/${approvalKind.id}/preview`) {
+          const body = json as {
+            locale: string;
+            channelType?: string;
+            previewChannelType?: string;
+          };
+          return {
+            data: {
+              synthetic: true,
+              requestedLocale: body.locale,
+              effectiveLocale: body.locale,
+              channelType: body.channelType ?? body.previewChannelType,
+              edition:
+                body.channelType === 'email'
+                  ? {
+                      revision: 3,
+                      defaults: { title: 'Shared title', body: 'Shared body' },
+                      overrides: { title: 'Email custom title' },
+                      customizedChannels: ['email'],
+                    }
+                  : {
+                      revision: 1,
+                      defaults: {
+                        title: 'Default title',
+                        body: 'Default body',
+                      },
+                      overrides: { title: 'Shared title' },
+                      customizedChannels: ['email'],
+                    },
+              definition: { title: 'Shared title', body: 'Shared body' },
+              content: {
+                title:
+                  body.channelType === 'email'
+                    ? 'Email custom title'
+                    : 'Shared title',
+                body:
+                  body.previewChannelType === 'email'
+                    ? 'Shared body\n\nhttps://app.example.test/1'
+                    : 'Shared body',
+              },
+            },
+          };
+        }
+        return new Response(null, { status: 404 });
+      }),
+    });
+
+    expect(await screen.findByText('Modified')).toBeVisible();
+    expect(screen.getByText('Shared across channels')).toBeVisible();
+    expect(screen.getByText('+Email')).toBeVisible();
+
+    // Click row to open drawer in shared default tab with collapsed policy summary
+    fireEvent.click(screen.getByRole('button', { name: 'Approval: New task' }));
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(
+      await drawer.findByRole('tab', {
+        name: 'Shared (default)',
+        selected: true,
+      }),
+    ).toBeVisible();
+    expect(
+      await drawer.findByRole('tab', { name: 'Email', selected: false }),
+    ).toBeVisible();
+    // Policy summary is collapsed by default
+    const policyToggle = drawer.getByRole('button', {
+      name: /Default policy and channels/u,
+      expanded: false,
+    });
+    expect(policyToggle).toBeVisible();
+
+    // The email preview explains the added link, unless the text already has it.
+    const appended = /automatically append the link/u;
+    const preview = drawer.getByRole('region', { name: 'Preview' });
+    expect(drawer.queryByText(appended)).toBeNull();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Email' }));
+    expect(await drawer.findByText(appended)).toBeVisible();
+    fireEvent.change(drawer.getByLabelText('Body'), {
+      target: { value: 'See {{document.url}}' },
+    });
+    await waitFor(() => expect(drawer.queryByText(appended)).toBeNull());
+    fireEvent.change(drawer.getByLabelText('Body'), { target: { value: '' } });
+
+    // Dirtying shared default then cancelling adding a channel override does not leave a ghost tab
+    fireEvent.change(await drawer.findByLabelText('Title'), {
+      target: { value: 'Unsaved shared title' },
+    });
+    fireEvent.click(
+      drawer.getByRole('button', { name: /Add channel template/u }),
+    );
+    fireEvent.click(
+      await within(await screen.findByRole('menu')).findByRole('menuitem', {
+        name: 'In-app messages',
+      }),
+    );
+    const discardCancel = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(
+      discardCancel.getByRole('button', { name: 'Keep editing' }),
+    );
+    expect(drawer.queryByRole('tab', { name: 'In-app messages' })).toBeNull();
+    // Restore original value before switching to Email tab
+    fireEvent.change(drawer.getByLabelText('Title'), {
+      target: { value: 'Shared title' },
+    });
+
+    // Switch to Email override tab and remove it
+    fireEvent.click(drawer.getByRole('tab', { name: 'Email' }));
+    expect(await drawer.findByDisplayValue('Email custom title')).toBeVisible();
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Remove channel override' }),
+    );
+    const confirm = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(
+      confirm.getByRole('button', { name: 'Remove channel override' }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        path: 'notifications/templates/approvalFlows.todo',
+        method: 'DELETE',
+        json: {
+          locale: 'en-US',
+          channelType: 'email',
+          revision: 3,
+        },
+      }),
+    );
+  });
 });
 
 describe('preview language', () => {

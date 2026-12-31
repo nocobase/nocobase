@@ -93,6 +93,29 @@ const esES: LocaleResource<typeof enUS> = {
     unsaved: 'Cambios sin guardar',
     emptyHint:
       'Las plantillas aparecen aquí cuando un plugin las registra en el código.',
+    statusFilter: 'Estado de plantilla',
+    allTemplates: 'Todas las plantillas',
+    customizedOnly: 'Solo personalizadas',
+    channelOverridesOnly: 'Con plantillas por canal',
+    templateMode: 'Plantilla',
+    sharedDefaultAll: 'Compartida en todos los canales',
+    sharedDefaultLabel: 'Plantilla común',
+    modifiedBadge: 'Modificada',
+    sharedDefaultTab: 'Común (predeterminada)',
+    addChannelOverride: 'Añadir plantilla de canal',
+    removeChannelOverride: 'Quitar plantilla de canal',
+    removeChannelTitle: '¿Quitar la plantilla de canal?',
+    removeChannelDescription:
+      'Se quitará la plantilla personalizada de {{channel}} en {{language}} y volverá a seguir la plantilla común.',
+    channelOverrideRemoved: 'Plantilla de canal eliminada.',
+    channelOverrideHint:
+      'Sobrescribe solo {{channel}}. Al quitarla, vuelve a usar la plantilla común.',
+    policySummary:
+      'Política predeterminada y canales (los cambios se aplican a quienes heredan la plantilla global)',
+    showDetails: 'Expandir',
+    hideDetails: 'Contraer',
+    emailAutoLinkHint:
+      'Los correos añaden el enlace automáticamente cuando el cuerpo no incluye la variable de enlace.',
   },
   logs: {
     deliveryOperations: 'Operaciones de envío',

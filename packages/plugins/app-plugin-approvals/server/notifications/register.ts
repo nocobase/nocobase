@@ -11,6 +11,7 @@ import { extensionValues } from './extensions.js';
 import { resolveChannelType } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
+  DEFAULT_TEMPLATE_CHANNEL as PLATFORM_DEFAULT_CHANNEL,
   notificationServiceToken,
   NotificationTemplateInvalidError,
   type NotificationService,
@@ -32,6 +33,7 @@ import {
 } from '../tokens.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import {
+  DEFAULT_TEMPLATE_CHANNEL,
   NOTICE_CHANNEL_ORDER,
   approvalNoticeKind,
   noticeEvents,
@@ -47,9 +49,14 @@ import {
   type NoticeExtension,
   type RegisteredNoticeDefaults,
 } from '../../shared/notifications/templates.js';
+import { withDocumentLink } from '../../shared/notifications/defaults-v1.js';
 import { createMessageRenderer } from '../../shared/notifications/render.js';
 import { noticeSample } from '../../shared/notifications/samples.js';
-import { saveTemplate, templateEdition } from './application-templates.js';
+import {
+  saveTemplate,
+  templateEdition,
+  templateEditions,
+} from './application-templates.js';
 
 export interface ApprovalNotificationEventDefinition {
   /** Unique event key. Extensions should use a package-specific namespace. */
@@ -256,6 +263,7 @@ function registerEvent(
         name,
         group,
         description: label('admin.notice.variables.' + name, name),
+        ...(name === 'document.url' ? { appendedTo: ['email'] } : {}),
       };
       variables.set(name, variable);
     }
@@ -269,6 +277,7 @@ function registerEvent(
     locale: string,
     source: NotificationTemplateContent,
     channel = 'in-app',
+    options?: { readonly sharedDefault?: boolean },
   ) =>
     previewMessage(
       definition.context,
@@ -278,24 +287,61 @@ function registerEvent(
       url ?? 'https://app.example.test/approvals/123',
       extension,
       builtins,
+      options?.sharedDefault,
     );
   const database = () =>
     app.container.resolve(databaseManagerToken).connection();
   const kind = approvalNoticeKind(event);
+  // Approvals name the shared text's slot `default` in their own table.
+  const slot = (channelType: string) =>
+    channelType === PLATFORM_DEFAULT_CHANNEL
+      ? DEFAULT_TEMPLATE_CHANNEL
+      : channelType;
+  /** A channel's own text starts from the shared text, then from the built-in text. */
+  const inherited = async (locale: string, channelType: string) => {
+    if (channelType === PLATFORM_DEFAULT_CHANNEL) return defaults(locale);
+    const builtin = defaults(locale, channelType);
+    const { overrides: shared } = await templateEdition(
+      database(),
+      event,
+      DEFAULT_TEMPLATE_CHANNEL,
+      locale,
+    );
+    return {
+      title: shared.title ?? builtin.title,
+      body: !shared.body
+        ? builtin.body
+        : channelType === 'email' && !shared.body.includes('{{document.url}}')
+          ? withDocumentLink(shared.body, 'email')
+          : shared.body,
+    };
+  };
   const store: NotificationTemplateStore = {
     async get({ locale, channelType }) {
-      const { revision, overrides } = await templateEdition(
-        database(),
-        event,
-        channelType,
-        locale,
-      );
+      const [{ revision, overrides }, inheritedText] = await Promise.all([
+        templateEdition(database(), event, slot(channelType), locale),
+        inherited(locale, channelType),
+      ]);
       return {
         revision,
         title: overrides.title ?? null,
         body: overrides.body ?? null,
-        defaults: defaults(locale, channelType),
+        defaults: inheritedText,
       };
+    },
+    async list(templateId) {
+      const rows = await templateEditions(database(), event);
+      return rows.map(({ channelType, locale, revision, title, body }) => ({
+        templateId,
+        channelType:
+          channelType === DEFAULT_TEMPLATE_CHANNEL
+            ? PLATFORM_DEFAULT_CHANNEL
+            : channelType,
+        locale,
+        revision,
+        title,
+        body,
+      }));
     },
     async save({ locale, channelType }, { title, body, expectedRevision }) {
       const parts = {
@@ -308,7 +354,7 @@ function registerEvent(
       return saveTemplate(
         database(),
         event,
-        channelType,
+        slot(channelType),
         locale,
         parts,
         expectedRevision,
@@ -354,7 +400,7 @@ function registerEvent(
       return { title: message.title, body: message.body };
     },
     store,
-    byChannel: true,
+    channelOverrides: true,
     sampleText: preview,
   };
 
@@ -378,8 +424,10 @@ function previewMessage(
   url: string,
   extension?: NoticeExtension,
   builtins?: RegisteredNoticeDefaults,
+  sharedDefault = false,
 ): NotificationTemplateContent {
   const sample = noticeSample(locale);
+  const templateSlot = sharedDefault ? DEFAULT_TEMPLATE_CHANNEL : channel;
   return createMessageRenderer(
     event,
     {
@@ -410,7 +458,7 @@ function previewMessage(
     new Map(),
     locale,
     locale,
-    { [extension?.event ?? event]: { [channel]: { [locale]: source } } },
+    { [extension?.event ?? event]: { [templateSlot]: { [locale]: source } } },
     extension,
     extension?.samples[locale],
     undefined,

@@ -31,4 +31,14 @@ Static defaults infer locales. Unknown or malformed placeholders fail registrati
 
 List templates at `GET /api/notifications/templates`. Read `/{templateId}` and POST `/{templateId}/preview` with `locale`, optional `channelType` and optional `draft` under that base path. Preview uses synthetic data. With the manage grant, PUT the template with `locale`, optional `channelType`, the preview's `edition.revision` as `revision` and `overrides` containing title or body. DELETE with the same key and revision but omit overrides to reset. A reset keeps the row and increments the revision. On 409 `TEMPLATE_CHANGED`, preserve the draft and reload before reconciling. Never silently resubmit a conflicting edit.
 
+## Shared text with channel overrides
+
+Set `channelOverrides: true` on a template with a channel policy map or sender allowlist to let administrators edit one shared text for all channels and add an override for a single channel type. The shared text is stored under the wildcard channel type `*`. The default global store needs no further setup: a channel without its own title or body inherits it from the shared text, then from `defaults`.
+
+A custom `store` must implement `list(templateId)`, which returns every saved row, and return the text a channel inherits as `defaults` from `store.get()`. Registration fails when the store in use has no `list`, and so does `useTemplateStore()` when a registered template already relies on the global store.
+
+The view exposes `channelOverrides: true` and `templateSummary` (`{ customized, channels }`), and each edition returns `customizedChannels` for its locale. Omit `channelType` to read, preview or save the shared text, and pass it for that channel's override. Resetting an override returns the channel to the shared text. Pass `previewChannelType` to the preview endpoint to render the shared text as one channel receives it, such as `email`; `sampleText` then gets `{ sharedDefault: true }` as its fourth argument.
+
+When the contributor adds a variable, such as a record link, to the end of a channel's message because the shared body leaves it out, declare `appendedTo: ['email']` on that variable. The editor then explains the addition below the preview of a body without it.
+
 In server code use `templates.preview({ template, locale })`, `templates.save({ template, locale, title, expectedRevision })` and `templates.reset({ template, locale, expectedRevision })`. Check for `status: 'conflict'`. A direct-only template requires `sendDirect()` even after editing its text.

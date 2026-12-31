@@ -96,6 +96,29 @@ const deDE: LocaleResource<typeof enUS> = {
     unsaved: 'Ungespeicherte Änderungen',
     emptyHint:
       'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',
+    statusFilter: 'Vorlagenstatus',
+    allTemplates: 'Alle Vorlagen',
+    customizedOnly: 'Nur angepasst',
+    channelOverridesOnly: 'Mit Kanal-Vorlagen',
+    templateMode: 'Vorlage',
+    sharedDefaultAll: 'Für alle Kanäle gemeinsam',
+    sharedDefaultLabel: 'Gemeinsamer Standard',
+    modifiedBadge: 'Geändert',
+    sharedDefaultTab: 'Gemeinsam (Standard)',
+    addChannelOverride: 'Kanal-Vorlage hinzufügen',
+    removeChannelOverride: 'Kanal-Vorlage entfernen',
+    removeChannelTitle: 'Kanal-Vorlage entfernen?',
+    removeChannelDescription:
+      'Die angepasste Vorlage für {{channel}} in {{language}} wird entfernt und folgt wieder dem gemeinsamen Standard.',
+    channelOverrideRemoved: 'Kanal-Vorlage entfernt.',
+    channelOverrideHint:
+      'Überschreibt nur {{channel}}. Nach dem Entfernen gilt wieder der gemeinsame Standard.',
+    policySummary:
+      'Standardrichtlinie und Kanäle (Änderungen gelten für alle erbenden Vorlagen)',
+    showDetails: 'Erweitern',
+    hideDetails: 'Einklappen',
+    emailAutoLinkHint:
+      'E-Mails hängen den Link automatisch an, wenn keine Link-Variable im Text steht.',
   },
   logs: {
     deliveryOperations: 'Zustellungen',

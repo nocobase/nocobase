@@ -27,8 +27,8 @@ import {
 import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { useState, type ReactElement } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -38,6 +38,10 @@ import {
 } from '../../client/extensions/slots.js';
 import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
+import {
+  NoticeTable,
+  type NoticeTableEditor,
+} from '../../client/designer/notice-table.js';
 import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
 import ApprovalAdminListPage from '../../client/pages/admin/list-content.js';
@@ -1044,82 +1048,319 @@ describe('community version page', () => {
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
-    // The designer's table: every channel the application has, checked when the community engine sends through it.
-    const table = await screen.findByRole('table', {
-      name: 'Approval notifications',
+    // The channels are plain tags with their setup state; no form control and no custom rules are shown.
+    const policySection = await screen.findByRole('region', {
+      name: 'Delivery channels',
     });
-    const copied = within(table)
-      .getByRole('button', { name: 'Copy' })
-      .closest('tr')!;
-    expect(
-      within(copied).getByRole('checkbox', { name: 'In app' }),
-    ).toBeChecked();
-    expect(
-      within(copied).getByRole('checkbox', { name: 'Email' }),
-    ).not.toBeChecked();
-    const task = within(table)
-      .getByRole('button', { name: 'New task' })
-      .closest('tr')!;
-    // The version turns email off for tasks, which only Approvals Pro applies.
-    expect(within(task).getByRole('checkbox', { name: 'Email' })).toBeChecked();
-    expect(within(task).getByText('Application default')).toBeVisible();
-    for (const box of within(table).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
-
-    // Opening an event shows its template and a preview, and nothing to change them.
-    fireEvent.click(within(table).getByRole('button', { name: 'New task' }));
-    const details = await screen.findByText('Notification template');
-    const panel = details.closest('td')!;
-    // The title is the one the application sets, as notifications are sent; the body is still the built-in one.
-    const title = within(panel).getByLabelText('Title');
-    expect(title).toHaveValue('Task: {{document.title}}');
-    expect(title).toHaveAttribute('readonly');
-    const body = within(panel).getByLabelText('Body');
-    expect(body).toHaveValue(
-      '“{{document.title}}” is at step “{{node.name}}” and waiting for your action.',
+    const channels = within(policySection).getByRole('list', {
+      name: 'Delivery channels',
+    });
+    await waitFor(() =>
+      expect(
+        within(channels)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['In app', 'Email', 'Web push(Not configured)']),
     );
-    expect(body).toHaveAttribute('readonly');
-    expect(within(panel).getByText('Application default')).toBeVisible();
-    expect(within(panel).getByText('Built-in default')).toBeVisible();
-    expect(within(panel).getByText('Channel preview')).toBeVisible();
-    expect(within(panel).getByText('Task: Example request')).toBeVisible();
+    for (const role of ['radio', 'checkbox', 'switch'])
+      expect(screen.queryByRole(role)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Custom rules' })).toBeNull();
     expect(
-      screen.queryByRole('button', {
-        name: /customize|insert variable|restore|copy to/i,
+      within(policySection).getByText(/Follows the application default/),
+    ).toBeVisible();
+    expect(
+      within(policySection).getByText(/preview the global default text/),
+    ).toBeVisible();
+    expect(policySection).not.toHaveTextContent(/custom rule|switch to/i);
+    expect(
+      within(policySection).getByRole('link', {
+        name: 'Manage global templates',
       }),
+    ).toHaveAttribute('href', '/settings/notifications?tab=kinds');
+    expect(
+      within(policySection).queryByRole('button', { name: 'Reminder' }),
+    ).toBeNull();
+    expect(
+      within(policySection).queryByRole('button', { name: 'Missing assignee' }),
     ).toBeNull();
 
-    // The community engine notifies the applicant when an administrator terminates an approval, so it is listed too;
-    // the events Approvals Pro adds are not.
-    const terminated = within(table)
-      .getByRole('button', { name: 'Terminated' })
-      .closest('tr')!;
-    expect(terminated).toHaveTextContent('Applicant');
-    for (const box of within(terminated).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
+    // Clicking an event pill opens the read-only preview drawer with the application default title and built-in body.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'New task' }),
+    );
+    const taskDrawer = within(await screen.findByRole('dialog'));
+    expect(await taskDrawer.findByText('Channel preview')).toBeVisible();
+    expect(taskDrawer.getByText('Task: Example request')).toBeVisible();
     expect(
-      within(table).queryByRole('button', { name: 'Reminder' }),
-    ).toBeNull();
+      taskDrawer.getByRole('link', { name: 'Edit global default' }),
+    ).toHaveAttribute(
+      'href',
+      '/settings/notifications?tab=kinds&kindId=approvalFlows.todo',
+    );
     expect(
-      within(table).queryByRole('button', { name: 'Missing assignee' }),
+      taskDrawer.queryByRole('button', { name: /add custom rule|save/i }),
     ).toBeNull();
-    fireEvent.click(within(table).getByRole('button', { name: 'Terminated' }));
-    const ended = (
-      await screen.findByText(
+    fireEvent.click(taskDrawer.getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The community engine notifies the applicant when an administrator terminates an approval.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'Terminated' }),
+    );
+    const endedDrawer = within(await screen.findByRole('dialog'));
+    expect(
+      await endedDrawer.findByText(
         'Your Business trip “Example request” was terminated',
-      )
-    ).closest('td')!;
-    const [endedTitle, endedBody] = within(ended).getAllByRole('textbox');
-    expect(endedTitle).toHaveValue(
-      'Your {{approval.name}} “{{document.title}}” was terminated',
-    );
-    expect(endedTitle).toHaveAttribute('readonly');
-    expect(endedBody).toHaveAttribute('readonly');
+      ),
+    ).toBeVisible();
+    expect(
+      endedDrawer.queryByRole('button', { name: /add custom rule|save/i }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', {
         name: /customize|insert variable|restore|copy to/i,
       }),
     ).toBeNull();
+  });
+
+  describe('notification rules', () => {
+    const files = {
+      'flow.json': JSON.stringify({
+        ...flow,
+        nodes: [
+          { ...flow.nodes[0], notifications: { todo: { email: false } } },
+          { key: 'copy', type: 'cc' },
+        ],
+      }),
+      'notifications.json': JSON.stringify({
+        events: { todo: { enabled: false, default: { title: 'kept' } } },
+      }),
+      'locales/en-US.json': JSON.stringify({ kept: 'Saved title' }),
+    };
+    const saveRule = vi.fn<NoticeTableEditor['saveRule']>();
+
+    function Rules({
+      readOnly = false,
+      config,
+    }: {
+      readonly readOnly?: boolean;
+      readonly config?: object;
+    }): ReactElement {
+      const [versionNo, setVersionNo] = useState(1);
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => void navigate('/?tab=rules')}>Go on</button>
+          <button onClick={() => void navigate(-1)}>Back</button>
+          <button onClick={() => setVersionNo(2)}>Next version</button>
+          <NoticeTable
+            approvalKey='trip'
+            approvalName='Business trip'
+            editor={
+              readOnly
+                ? undefined
+                : { saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }
+            }
+            files={
+              config
+                ? { ...files, 'notifications.json': JSON.stringify(config) }
+                : files
+            }
+            flow={readFlow(files['flow.json'])}
+            language='en-US'
+            permissions={undefined}
+            // The approval mutes the new task; its first step sends it again, in the app only.
+            rules={(_config, _event, overrides) => ({
+              channels: overrides ? ['in-app'] : [],
+              byChannel: {},
+            })}
+            text={(value) => value}
+            versionNo={versionNo}
+          />
+        </>
+      );
+    }
+    const show = async (scope: string | RegExp) => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText(scope));
+      return within(await screen.findByRole('dialog'));
+    };
+
+    it('hides the text of a rule that is not sent, and keeps only what was saved', async () => {
+      const drawer = await show('Entire approval');
+      expect(drawer.queryByLabelText('Title')).toBeNull();
+      expect(drawer.queryByText('Channel preview')).toBeNull();
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Typed {{bad' },
+      });
+      fireEvent.click(drawer.getByRole('radio', { name: /Do not send/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          customCopy: true,
+          defaultCopy: { 'en-US': { title: 'Saved title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('shows the text of a rule that is not sent when a problem in it is opened', async () => {
+      saveRule.mockClear();
+      await open(
+        '/?event=todo&part=title&token=Saved',
+        { flows: ['view'], calls: [] },
+        <Rules />,
+      );
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Fixed title' },
+      });
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          defaultCopy: { 'en-US': { title: 'Fixed title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('asks before losing changes, whichever way the drawer closes', async () => {
+      const drawer = await show('Entire approval');
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Keep editing',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+      fireEvent.keyDown(drawer.getByRole('button', { name: 'Cancel' }), {
+        key: 'Escape',
+      });
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(saveRule).not.toHaveBeenCalled();
+      // Without a change it closes at once.
+      fireEvent.click(await screen.findByText('Entire approval'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('asks on every Back instead of leaving the page with changes', async () => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText('Go on'));
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      for (const answer of ['Keep editing', 'Keep editing', 'Discard']) {
+        expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+        fireEvent.click(screen.getByText('Back'));
+        fireEvent.click(
+          within(await screen.findByRole('alertdialog')).getByRole('button', {
+            name: answer,
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('moves a step’s rule to the whole approval when the step does not produce the chosen event', async () => {
+      const drawer = await show(/^Node: /);
+      fireEvent.click(drawer.getByRole('combobox', { name: 'Event' }));
+      const choice = await screen.findByRole('option', { name: /^Copy/ });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
+      fireEvent.click(choice);
+      await waitFor(() =>
+        expect(
+          drawer.getByRole('combobox', { name: 'Scope' }),
+        ).toHaveTextContent('Entire approval'),
+      );
+    });
+
+    it('explains how to change the channels and rules only where they can be changed', async () => {
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      expect(await screen.findByText(/Switch to “Specify/)).toBeVisible();
+      expect(screen.getByText(/or add a custom rule/)).toBeVisible();
+    });
+
+    it.each([
+      ['the application defaults', {}, /Follows the application default/],
+      [
+        'a single channel',
+        { channels: ['in-app'] },
+        /Applies to all events without a channel override/,
+      ],
+      ['no notifications', { enabled: false }, /kept but not in effect/],
+    ])(
+      'states %s of a locked version without saying how to change them',
+      async (_name, policy, hint) => {
+        await open(
+          '/',
+          { flows: ['view'], calls: [] },
+          <Rules
+            config={{ ...policy, events: { todo: { enabled: false } } }}
+            readOnly
+          />,
+        );
+        const section = await screen.findByRole('region', {
+          name: 'Delivery channels',
+        });
+        expect(within(section).getByText(hint)).toBeVisible();
+        for (const radio of within(section).getAllByRole('radio'))
+          expect(radio).toHaveAttribute('aria-disabled', 'true');
+        expect(section).not.toHaveTextContent(
+          /switch to|choose|keep at least|add a custom rule|re-enabled/i,
+        );
+        expect(
+          screen.queryByRole('button', { name: 'Add custom rule' }),
+        ).toBeNull();
+      },
+    );
+
+    it('shows a rule of a locked version without anything to edit', async () => {
+      await open(
+        '/',
+        { flows: ['view'], calls: [] },
+        <Rules
+          config={{ events: { todo: { default: { title: 'kept' } } } }}
+          readOnly
+        />,
+      );
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const dialog = await screen.findByRole('dialog', {
+        name: /^Custom rule/,
+      });
+      const drawer = within(dialog);
+      expect(await drawer.findByLabelText('Title')).toBeDisabled();
+      expect(drawer.getByLabelText('Title')).toHaveValue('Saved title');
+      expect(
+        drawer.queryByRole('button', { name: /variable|save|delete|cancel/i }),
+      ).toBeNull();
+      expect(dialog).not.toHaveTextContent(/configure|unchecked|edit/i);
+    });
+
+    it('closes the drawer when another version is shown', async () => {
+      await show('Entire approval');
+      fireEvent.click(screen.getByText('Next version'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
   });
 
   it('shows the events a version defines in flow order, with nothing to change', async () => {
@@ -1297,17 +1538,24 @@ describe('community version page', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Approved' }));
+    const drawer = await screen.findByRole('dialog');
     expect(
-      await screen.findByText(
+      await within(drawer).findByText(
         'Your Business trip “Example request” was approved',
       ),
     ).toBeVisible();
     const card = () =>
-      document.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
-    for (const [language, wording, sample, person] of [
-      ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
-      ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
-      ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
+      drawer.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
+    for (const [language, labelPattern, wording, sample, person] of [
+      [
+        'ja-JP',
+        /Japanese|日本語/,
+        'が承認されました',
+        '申請のサンプル',
+        '佐藤',
+      ],
+      ['ko-KR', /Korean|한국어/, '승인되었습니다', '예시 문서', '김민수'],
+      ['ru-RU', /Russian|русский/i, 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
       const load = locales[language]!;
       let arrive = (): void => undefined;
@@ -1319,32 +1567,31 @@ describe('community version page', () => {
         arrive();
         loader.mockRestore();
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Language' }));
-      const choice = await screen.findByRole('menuitemradio', {
-        name: language,
+      fireEvent.click(
+        within(drawer).getByRole('combobox', { name: 'Language' }),
+      );
+      const choice = await screen.findByRole('option', {
+        name: labelPattern,
       });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
       fireEvent.click(choice);
-      // Choosing leaves the menu open.
-      fireEvent.keyDown(choice, { key: 'Escape' });
       // While the language's words load, the message is left out: neither the interface's words nor the language before.
       await waitFor(() => expect(loader).toHaveBeenCalled());
       expect(card()).toHaveTextContent('Channel preview');
       expect(card()).not.toHaveTextContent('Business trip');
       expect(card().querySelector('[aria-busy="true"]')).not.toBeNull();
       arrive();
-      const [title] = await screen.findAllByText(new RegExp(sample));
+      const [title] = await within(drawer).findAllByText(new RegExp(sample));
       expect(title).toHaveTextContent('Business trip');
       expect(title).toHaveTextContent(wording);
-      expect(screen.queryByText(/Example request/)).toBeNull();
+      expect(within(drawer).queryByText(/Example request/)).toBeNull();
       expect(card().querySelector('[aria-busy="true"]')).toBeNull();
-      const preview = title.closest('td')!;
-      expect(within(preview).getByText('Channel preview')).toBeVisible();
-      const email = within(preview).getByRole('tab', { name: 'Email' });
+      const email = within(card()).getByRole('button', { name: 'Email' });
       fireEvent.click(email);
       expect(
-        await within(preview).findByText(`${person} <alex@example.test>`),
+        await within(card()).findByText(`${person} <alex@example.test>`),
       ).toBeVisible();
-      fireEvent.click(within(preview).getByRole('tab', { name: 'In app' }));
+      fireEvent.click(within(card()).getByRole('button', { name: 'In app' }));
     }
   });
 

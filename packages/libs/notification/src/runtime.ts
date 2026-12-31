@@ -61,16 +61,19 @@ export class NotificationServiceFacade implements NotificationService {
   constructor(private readonly options: Options) {
     this.channels = options.registry ?? new NotificationRegistry();
     this.templates = new NotificationTemplateRegistry(options, () =>
-      this.required(this.template),
+      this.required(
+        this.template,
+        'Call useTemplateStore() before registering a template with channelOverrides, and before start().',
+      ),
     );
     this.logs = new NotificationLogs(() => this.required(this.delivery));
   }
-  private required<T>(factory?: () => T): T {
+  private required<T>(
+    factory?: () => T,
+    message = 'Configure the notification stores before start().',
+  ): T {
     if (!factory)
-      throw new NotificationError(
-        'NOTIFICATION_STORE_REQUIRED',
-        'Configure the notification stores before start().',
-      );
+      throw new NotificationError('NOTIFICATION_STORE_REQUIRED', message);
     return factory();
   }
   private unlocked() {
@@ -90,7 +93,14 @@ export class NotificationServiceFacade implements NotificationService {
   }
   useTemplateStore(store: StoreOrFactory<NotificationTemplateStore>): void {
     this.unlocked();
+    const previous = this.template;
     this.template = lazy(store);
+    try {
+      this.templates.assertStores();
+    } catch (error) {
+      this.template = previous;
+      throw error;
+    }
   }
   get manager(): NotificationManager<NotificationChannelMap> {
     const delivery = () => this.required(this.delivery);

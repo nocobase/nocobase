@@ -53,6 +53,11 @@ export interface NotificationKindChannelPolicy {
   readonly adjustable: boolean;
 }
 
+export interface NotificationTemplateSummary {
+  readonly customized: boolean;
+  readonly channels: readonly string[];
+}
+
 export interface NotificationTemplateView {
   readonly deliveryMode?: 'direct-only' | 'reliable';
   readonly id: string;
@@ -75,10 +80,19 @@ export interface NotificationTemplateView {
     readonly description: NotificationTemplateText;
     /** Optional submenu title in the template editor. Ungrouped variables remain directly selectable. */
     readonly group?: NotificationTemplateText;
+    /** Channel types whose message gets this variable added at the end when the shared body leaves it out. */
+    readonly appendedTo?: readonly string[];
   }[];
   readonly channels: readonly NotificationTemplateChannel[];
   /** Each declared channel type has its own defaults and revisions. */
   readonly templateByChannel?: boolean;
+  /**
+   * One shared default edition per language with optional per-channel overrides. When `channelType` is omitted, the
+   * shared default is read or saved; naming a declared channel type reads or saves that channel's override.
+   */
+  readonly channelOverrides?: boolean;
+  /** Whether the kind has application overrides, and which channel types have channel-specific overrides. */
+  readonly templateSummary?: NotificationTemplateSummary;
   /**
    * The kind's channel policies, when it is sent with `notify()`. Absent for a template its owner sends itself (an
    * invitation to an email address), which is listed for reference only and has no personal preference.
@@ -96,6 +110,8 @@ export interface NotificationTemplateEdition {
   readonly overrides: Partial<
     Pick<NotificationTemplateContent, 'title' | 'body'>
   >;
+  /** Channel types that currently have channel-specific overrides for this language. */
+  readonly customizedChannels?: readonly string[];
 }
 
 export interface NotificationTemplatePreview {

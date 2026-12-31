@@ -2546,6 +2546,27 @@ test('notice.delivery: preparation failures identify affected recipients without
     path: '/approvals/' + created.id,
   });
   expect(await inbox(app, outsider.id, 0)).toEqual([]);
+  // A send without the engine's rule follows the version's own: its channels, or none for a muted event.
+  const resolver = vi.spyOn(
+    app.container.resolve(approvalExtensionsToken),
+    'noticeResolver',
+    'get',
+  );
+  send.mockClear();
+  for (const channels of [['email'], []]) {
+    resolver.mockReturnValue(() => ({ channels, byChannel: {} }));
+    await notifier.send([
+      { ...notice, channelTypes: ['in-app', 'email'], key: requestId() },
+    ]);
+  }
+  resolver.mockRestore();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      template: 'approvalFlows.todo',
+      to: { users: [lead.id], channelTypes: ['email'] },
+    }),
+  );
   // A plugin words why its step ended the document for each recipient.
   await notifier.send([
     {

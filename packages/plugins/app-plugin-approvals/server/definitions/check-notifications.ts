@@ -3,7 +3,11 @@ import type {
   FlowNode,
 } from '../../shared/definition/types.js';
 import {
+  DEFAULT_TEMPLATE_CHANNEL,
+  NOTICE_CHANNEL_ORDER,
+  channelOptions,
   noticeScopes,
+  sortNoticeChannels,
   type NoticeResolver,
   noticeColumns,
   noticeEvents,
@@ -11,6 +15,7 @@ import {
   type NoticeExtension,
   noticeVariables,
   type EventOverrides,
+  overrideChannels,
   renderNotice,
   type NoticeConfig,
   type Messages,
@@ -23,6 +28,9 @@ type Report = (
   message: string,
   params: Record<string, string>,
 ) => void;
+
+const nodeOverrides = (node: FlowNode): EventOverrides | undefined =>
+  node.notifications;
 
 export function checkNotifications(
   config: NoticeConfig,
@@ -74,16 +82,49 @@ export function checkNotifications(
           const key = options[part];
           if (!key) continue;
           const at = path + '/' + event + '/' + channel + '/' + part;
-          const effective = noticeScopes(
-            config,
-            event,
-            part,
-            channel,
-            owner,
-            nodes,
-            basis,
-            resolve,
-          );
+          const effective =
+            channel === DEFAULT_TEMPLATE_CHANNEL
+              ? [
+                  ...new Set(
+                    sortNoticeChannels([
+                      ...NOTICE_CHANNEL_ORDER,
+                      ...(config.channels ?? []),
+                      ...overrideChannels(rule),
+                      // A step may add a channel of its own that still uses this shared copy.
+                      ...(owner
+                        ? []
+                        : nodes.flatMap((node) =>
+                            overrideChannels(nodeOverrides(node)?.[event]),
+                          )),
+                    ])
+                      .filter(
+                        (type) =>
+                          channelOptions(rule, type)[part] === undefined,
+                      )
+                      .flatMap((type) =>
+                        noticeScopes(
+                          config,
+                          event,
+                          part,
+                          type,
+                          owner,
+                          nodes,
+                          basis,
+                          resolve,
+                        ),
+                      ),
+                  ),
+                ]
+              : noticeScopes(
+                  config,
+                  event,
+                  part,
+                  channel,
+                  owner,
+                  nodes,
+                  basis,
+                  resolve,
+                );
           let present = false;
           for (const [language, messages] of locales) {
             const template = messages[key];

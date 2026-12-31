@@ -633,6 +633,8 @@ const adminIdID: LocaleResource<typeof admin> = {
     invalid: 'Periksa {{file}} di tampilan kode.',
     missingTranslation:
       'Belum ada terjemahan {{language}}. Penerima yang membaca {{language}} menerima teks {{source}} yang ditampilkan di sini; ubah untuk menerjemahkannya.',
+    missingTranslationReadOnly:
+      'Belum ada terjemahan {{language}}. Penerima yang membaca {{language}} menerima teks {{source}} yang ditampilkan di sini.',
     inheritedFile: 'Bawaan persetujuan mewarisi templat aplikasi.',
     recipients: {
       todo: 'Penanggung jawab',
@@ -651,6 +653,137 @@ const adminIdID: LocaleResource<typeof admin> = {
       rejected: 'Ditolak',
       returned: 'Dikembalikan untuk revisi',
       terminated: 'Dihentikan',
+    },
+    manageGlobalTemplates: 'Kelola templat global',
+    policySection: 'Saluran pengiriman',
+    modeDefaultTitle: 'Gunakan bawaan aplikasi',
+    modeDefaultDesc: 'Ikuti saluran bawaan sistem',
+    modeCustomTitle: 'Tentukan saluran untuk persetujuan ini',
+    modeCustomDesc: 'Pilih saluran untuk semua peristiwa di sini',
+    modeMuteTitle: 'Matikan semua notifikasi',
+    modeMuteDesc: 'Jeda pengingat untuk setiap peristiwa',
+    channelNotConfigured: 'Belum dikonfigurasi',
+    defaultChannelsHint:
+      'Bawaan aplikasi (hanya-baca; salinan mengecualikan email secara bawaan). Beralih ke “Tentukan saluran untuk persetujuan ini” untuk mengubah.',
+    defaultChannelsReadOnlyHint:
+      'Menggunakan saluran bawaan aplikasi dan templat global; salinan tidak dikirim lewat email secara bawaan. Untuk mengubah teks bawaan, buka “Kelola templat global”.',
+    customChannelsLastHint:
+      'Pertahankan setidaknya satu saluran, atau pilih “Matikan semua notifikasi”.',
+    customChannelsHint:
+      'Berlaku untuk semua peristiwa tanpa penimpaan saluran; teks pesan tetap mewarisi templat global.',
+    muteBanner:
+      'Semua notifikasi dimatikan untuk persetujuan ini. Penanggung jawab dan pemohon harus memeriksa pusat persetujuan secara langsung.',
+    muteSavedRulesHint:
+      'Aturan khusus yang ada ({{count}}) tetap disimpan dan akan berlaku lagi saat notifikasi diaktifkan kembali.',
+    muteSavedRulesReadOnlyHint:
+      'Aturan khusus yang ada ({{count}}) tetap disimpan, tetapi tidak berlaku.',
+    activeEventsHint:
+      'Peristiwa aktif (klik peristiwa mana saja untuk mempratinjau templat bawaan atau menambahkan aturan khusus)',
+    activeEventsReadOnlyHint:
+      'Peristiwa aktif (klik peristiwa mana saja untuk mempratinjau teks bawaan global)',
+    nodeRuleCount: '(+{{count}} simpul)',
+    customRulesSection: 'Aturan khusus',
+    addCustomRule: 'Tambah aturan khusus',
+    scopeColumn: 'Cakupan',
+    copyColumn: 'Teks pesan',
+    enabledColumn: 'Aktif',
+    scopeFlow: 'Seluruh persetujuan',
+    scopeNode: 'Simpul: {{name}}',
+    deliveryOff: 'Jangan kirim',
+    deliveryOverrideBadge: 'Timpa',
+    deliveryFollowApproval: 'Ikuti persetujuan ({{channels}})',
+    copyCustomBadge: 'Khusus',
+    copyFollowApproval: 'Ikuti teks persetujuan',
+    copyGlobalDefault: 'Bawaan global',
+    emptyRulesTitle: 'Belum ada aturan khusus',
+    emptyRulesDesc:
+      'Semua peristiwa menggunakan saluran pengiriman di atas dan templat bawaan global.',
+    redundantBadge: 'Sesuai kebijakan bawaan',
+    redundantHint:
+      'Saluran dan teks mengikuti bawaan. Klik baris untuk menyesuaikan atau',
+    redundantReadOnlyHint: 'Saluran dan teks mengikuti bawaan.',
+    removeRule: 'Hapus aturan',
+    ruleRemoved: 'Aturan khusus dihapus dan bawaan dipulihkan.',
+    ruleEnabledToast: 'Notifikasi untuk {{name}} ({{scope}}) diaktifkan.',
+    ruleDisabledToast: 'Notifikasi untuk {{name}} ({{scope}}) dinonaktifkan.',
+    ruleEnabledRedundantToast:
+      '{{name}} diaktifkan. Sekarang sesuai dengan pengaturan bawaan; klik baris untuk menyesuaikan atau menghapus aturan ini.',
+    previewBanner:
+      'Belum disesuaikan. Menggunakan saluran di atas ({{channels}}) dan templat global aplikasi.',
+    previewReadOnlyBanner:
+      'Dikirim melalui {{channels}} dengan templat global aplikasi.',
+    previewDefaultHeading: 'Pratinjau teks bawaan saat ini',
+    editGlobalDefault: 'Edit bawaan global',
+    addRuleForEvent: 'Tambah aturan khusus untuk peristiwa ini',
+    addRuleTitle: 'Tambah aturan khusus',
+    editRuleTitle: 'Edit aturan khusus',
+    viewRuleTitle: 'Aturan khusus',
+    ruleDrawerDesc:
+      'Atur saluran pengiriman dan teks pesan secara terpisah; bagian yang tidak diubah tetap mewarisi bawaan.',
+    scopeTaken: ' (sudah memiliki aturan)',
+    duplicateRuleWarning:
+      'Aturan khusus untuk {{event}} ({{scope}}) sudah ada.',
+    openExistingRule: 'Buka aturan yang ada',
+    ruleDeliveryInherit: 'Ikuti saluran persetujuan',
+    ruleDeliveryCustom: 'Tentukan saluran',
+    ruleDeliveryCustomDesc: 'Timpa saluran untuk cakupan ini',
+    ruleDeliveryOff: 'Jangan kirim',
+    ruleDeliveryOffDesc: 'Matikan pengingat untuk cakupan ini',
+    ruleDeliveryPaused: 'Dijeda',
+    customCopyToggle: 'Sesuaikan teks pesan',
+    customCopyFollowGlobal:
+      'Biarkan tidak dicentang untuk mengikuti templat global',
+    customCopyFollowApproval:
+      'Biarkan tidak dicentang untuk mengikuti teks persetujuan',
+    sharedCopyTab: 'Bersama (semua saluran)',
+    addChannelCopy: 'Teks khusus saluran',
+    removeChannelCopy: 'Hapus penimpaan saluran',
+    channelCopyHint:
+      'Hanya menimpa {{channel}}. Hapus untuk kembali mengikuti teks bersama.',
+    channelCopyPreviewNote:
+      'Catatan: {{channel}} memiliki teks khusus yang diprioritaskan saat pengiriman.',
+    emailAutoLinkPreview:
+      'Ditambahkan otomatis bila tidak ada variabel tautan di isi email',
+    noOpAddWarning:
+      'Sesuaikan setidaknya saluran atau teks pesan: pilih “Tentukan saluran”, “Jangan kirim”, atau centang “Sesuaikan teks pesan”.',
+    noOpEditWarning:
+      'Saluran dan teks sama-sama sesuai bawaan, sama seperti tanpa aturan. Hapus untuk memulihkan bawaan, atau sesuaikan teks.',
+    deleteAndRestore: 'Hapus dan pulihkan bawaan',
+    deleteRule: 'Hapus aturan',
+    saveRule: 'Simpan aturan',
+    ruleAddedToast: 'Aturan khusus untuk {{event}} ({{scope}}) ditambahkan.',
+    ruleSavedToast: 'Perubahan aturan disimpan.',
+    closeDrawer: 'Tutup',
+    cancel: 'Batal',
+    enableRuleAria: 'Aktifkan notifikasi {{name}}',
+    nodeSummaryTitle: 'Pengaturan notifikasi',
+    nodeSummaryDefaultChannels: 'Saluran bawaan persetujuan: {{channels}}',
+    nodeSummaryMuted: 'Semua notifikasi dimatikan untuk persetujuan ini',
+    nodeSummaryFollowAll:
+      'Semua peristiwa untuk simpul ini mengikuti pengaturan persetujuan.',
+    nodeSummaryAddRule: 'Tambah aturan untuk simpul ini',
+    nodeSummaryAllConfigured: 'Semua peristiwa dikonfigurasi',
+    nodeSummaryGoToPage: 'Buka tab Notifikasi',
+    nodeSummaryEdit: 'Edit',
+    nodeSummaryView: 'Lihat',
+    discardTitle: 'Buang perubahan Anda?',
+    discardHint:
+      'Jika Anda keluar tanpa menyimpan, perubahan pada aturan ini akan hilang.',
+    nodeSummaryChannels: 'Saluran: {{channels}}',
+    nodeSummaryCustomCopy: 'Teks khusus',
+    nodeSummaryFollowDefault: 'Mengikuti bawaan',
+    offHints: {
+      todo: 'Penanggung jawab tidak akan menerima pengingat tugas dan harus memeriksa pusat persetujuan; alur dapat terhenti.',
+      unassigned:
+        'Administrator persetujuan tidak akan diberi tahu saat sebuah langkah tidak memiliki penanggung jawab.',
+      cc: 'Penerima tembusan tidak akan diberi tahu dan harus memeriksa pusat persetujuan.',
+      approved: 'Pemohon tidak akan diberi tahu saat persetujuan selesai.',
+      rejected: 'Pemohon tidak akan diberi tahu saat persetujuan ditolak.',
+      returned:
+        'Pemohon tidak akan diberi tahu saat persetujuan dikembalikan untuk diubah.',
+      terminated:
+        'Pemohon tidak akan diberi tahu saat administrator menghentikan persetujuan.',
+      default: 'Penerima tidak akan menerima pengingat untuk peristiwa ini.',
     },
     triggers: {
       todo: 'Saat tugas dapat dikerjakan, beri tahu penanggung jawabnya.',

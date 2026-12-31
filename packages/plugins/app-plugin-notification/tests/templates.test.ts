@@ -23,6 +23,11 @@ import getKind from '../server/routes/settings/kinds/get.js';
 import { taskReminder } from './fixtures/task-reminder.js';
 import updateTemplate from '../server/routes/settings/kinds/update-template.js';
 import previewKind from '../server/routes/settings/kinds/preview.js';
+import listTemplates from '../server/routes/templates/list.js';
+import getTemplate from '../server/routes/templates/get.js';
+import previewTemplate from '../server/routes/templates/preview.js';
+import saveTemplate from '../server/routes/templates/update.js';
+import resetTemplate from '../server/routes/templates/reset.js';
 import {
   notificationRuntimeToken,
   type NotificationRuntime,
@@ -363,13 +368,24 @@ async function fixture(authenticated = true, allowed = true) {
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
   const router = new Hono();
-  for (const route of [listKinds, getKind, previewKind, updateTemplate])
+  for (const route of [
+    listKinds,
+    getKind,
+    previewKind,
+    updateTemplate,
+    listTemplates,
+    getTemplate,
+    previewTemplate,
+    saveTemplate,
+    resetTemplate,
+  ])
     router.route('/', await route.createRouter({ container } as never));
   return {
     router,
     require,
     render,
     registry,
+    templates: container.resolve(notificationServiceToken).templates,
   };
 }
 
@@ -469,6 +485,91 @@ describe('kind routes own their permission boundary', () => {
     expect(await preview('in-app')).toMatchObject({
       edition: { revision: 1 },
       content: { body: 'Due soon' },
+    });
+  });
+
+  it('shares one text with optional channel overrides on the canonical routes', async () => {
+    const { router, templates } = await fixture();
+    const id = 'example.shared';
+    const path = '/notifications/templates/' + id;
+    templates.register({
+      id,
+      contributor: 'example',
+      category: 'Tasks',
+      name: 'New task',
+      trigger: 'Task assigned',
+      recipients: 'Assignee',
+      businessRule: 'Selected by the sender',
+      locales: ['en-US'],
+      languagePolicy: 'Recipient language',
+      variables: [
+        { name: 'title', description: 'Title' },
+        { name: 'url', description: 'Link', appendedTo: ['email'] },
+      ],
+      channelSelection: 'sender',
+      channels: ['in-app', 'email'],
+      channelOverrides: true,
+      defaults: { 'en-US': { title: 'Default title', body: 'Default body' } },
+      sampleText: (_locale, source, channelType) => ({
+        title: source.title,
+        body: source.body + (channelType === 'email' ? ' + link' : ''),
+      }),
+    });
+    const request = (method: string, url: string, input: object) =>
+      router.request(url, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', ...input }),
+      });
+    const preview = async (input: object = {}) => {
+      const response = await request('POST', path + '/preview', input);
+      expect(response.status).toBe(200);
+      return (await response.json()).data;
+    };
+
+    expect(await preview({ previewChannelType: 'email' })).toMatchObject({
+      channelType: 'email',
+      edition: { revision: 0, customizedChannels: [] },
+      content: { body: 'Default body + link' },
+    });
+    for (const input of [
+      { overrides: { title: 'Shared title' } },
+      { channelType: 'email', overrides: { title: 'Email title' } },
+    ])
+      expect(
+        (await request('PUT', path, { revision: 0, ...input })).status,
+      ).toBe(200);
+
+    const summary = {
+      channelOverrides: true,
+      templateSummary: { customized: true, channels: ['email'] },
+    };
+    const list = await router.request('/notifications/templates?search=' + id);
+    expect((await list.json()).data).toMatchObject([{ id, ...summary }]);
+    expect(await (await router.request(path)).json()).toMatchObject({
+      data: summary,
+    });
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: {
+        revision: 1,
+        defaults: { title: 'Shared title' },
+        overrides: { title: 'Email title' },
+        customizedChannels: ['email'],
+      },
+    });
+
+    // Resetting keeps the row and its revision, but the channel follows the shared text again.
+    const reset = (revision: number) =>
+      request('DELETE', path, { channelType: 'email', revision });
+    expect((await reset(0)).status).toBe(409);
+    expect((await reset(1)).status).toBe(200);
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: { revision: 2, overrides: {}, customizedChannels: [] },
+      content: { title: 'Shared title' },
+    });
+    expect(await templates.templateSummary(id)).toEqual({
+      customized: true,
+      channels: [],
     });
   });
 

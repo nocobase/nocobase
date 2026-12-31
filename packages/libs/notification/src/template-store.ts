@@ -57,20 +57,32 @@ interface TemplateRow extends Row {
   updatedAt: string;
 }
 
+function templateOverride(row: TemplateRow): NotificationTemplateOverride {
+  return {
+    title: row.title,
+    body: row.body,
+    revision: Number(row.revision),
+    updatedById: row.updatedBy,
+    updatedAt: String(row.updatedAt),
+  };
+}
+
 export class DatabaseNotificationTemplateStore implements NotificationTemplateStore {
   private tableExists = false;
   constructor(protected readonly database: DatabaseManager) {}
 
+  /** During installation and rolling upgrades the plugin migration may not have run yet. */
+  private async ready(): Promise<boolean> {
+    this.tableExists ||= Boolean(
+      await this.database.collections().getPhysical('notificationTemplates'),
+    );
+    return this.tableExists;
+  }
+
   async get(
     key: NotificationTemplateKey,
   ): Promise<NotificationTemplateOverride | undefined> {
-    // During installation and rolling upgrades the plugin migration may not have run yet.
-    if (
-      !this.tableExists &&
-      !(await this.database.collections().getPhysical('notificationTemplates'))
-    )
-      return undefined;
-    this.tableExists = true;
+    if (!(await this.ready())) return undefined;
     const [row] = await this.database
       .query()
       .selectFrom<TemplateRow>('notificationTemplates')
@@ -79,15 +91,35 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
       .where('channelType', '=', key.channelType)
       .where('locale', '=', key.locale)
       .execute<TemplateRow>();
-    return row
-      ? {
-          title: row.title,
-          body: row.body,
-          revision: Number(row.revision),
-          updatedById: row.updatedBy,
-          updatedAt: String(row.updatedAt),
-        }
-      : undefined;
+    return row ? templateOverride(row) : undefined;
+  }
+
+  async list(
+    templateId: string,
+  ): Promise<
+    readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
+  > {
+    if (!(await this.ready())) return [];
+    const rows = await this.database
+      .query()
+      .selectFrom<TemplateRow>('notificationTemplates')
+      .select([
+        'channelType',
+        'locale',
+        'title',
+        'body',
+        'revision',
+        'updatedBy',
+        'updatedAt',
+      ])
+      .where('templateId', '=', templateId)
+      .execute<TemplateRow>();
+    return rows.map((row) => ({
+      templateId,
+      channelType: row.channelType,
+      locale: row.locale,
+      ...templateOverride(row),
+    }));
   }
 
   async save(

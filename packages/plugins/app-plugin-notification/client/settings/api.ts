@@ -233,6 +233,7 @@ export interface NotificationSettingsApi {
     locale: string,
     draft?: { readonly title?: string; readonly body?: string },
     channelType?: string,
+    previewChannelType?: string,
   ): Promise<NotificationTemplatePreview>;
   /** Saves application defaults; answers 409 when they changed since `revision`. */
   saveKindTemplate(
@@ -317,11 +318,16 @@ export function notificationSettingsApi(
         ...(channelType !== undefined && { query: { channelType } }),
         path: `notifications/templates/${segment(id)}`,
       }),
-    previewKind: (id, locale, draft, channelType) =>
+    previewKind: (id, locale, draft, channelType, previewChannelType) =>
       data({
         path: `notifications/templates/${segment(id)}/preview`,
         method: 'POST',
-        json: { locale, draft, channelType },
+        json: {
+          locale,
+          draft,
+          channelType,
+          ...(previewChannelType !== undefined && { previewChannelType }),
+        },
       }),
     async saveKindTemplate(id, input) {
       await api.request({

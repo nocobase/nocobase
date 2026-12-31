@@ -85,7 +85,7 @@ export function createListTemplatesRoute(legacy = false): Route {
         const sent =
           (await runtime().store.countSendsByKind?.(since)) ??
           new Map<string, number>();
-        const data = templates()
+        const matched = templates()
           .list()
           .filter(
             (item) =>
@@ -117,11 +117,17 @@ export function createListTemplatesRoute(legacy = false): Route {
                   .join(' ')
                   .toLowerCase()
                   .includes(query.search.toLowerCase())),
-          )
-          .map((item) => ({
-            ...item,
-            sentLast7Days: sent.get(item.id) ?? 0,
-          }));
+          );
+        const summaries = await Promise.all(
+          matched.map((item) => templates().templateSummary(item.id)),
+        );
+        const data = matched.map((item, index) => ({
+          ...item,
+          ...(summaries[index] !== undefined && {
+            templateSummary: summaries[index],
+          }),
+          sentLast7Days: sent.get(item.id) ?? 0,
+        }));
         return context.json({ data, meta: { total: data.length } });
       },
     );
@@ -166,14 +172,21 @@ export function createGetTemplateRoute(legacy = false): Route {
       }),
       apiValidator('param', legacy ? kindParams : templateParams),
       apiValidator('query', kindChannelQuery),
-      (context) =>
-        context.json({
-          data:
-            templates().get(
-              context.req.param(legacy ? 'kindId' : 'templateId'),
-              context.req.valid('query').channelType,
-            ) ?? kindNotFound(context as Context),
-        }),
+      async (context) => {
+        const id = context.req.param(legacy ? 'kindId' : 'templateId');
+        const view = templates().get(
+          id,
+          context.req.valid('query').channelType,
+        );
+        if (!view) return kindNotFound(context as Context);
+        const templateSummary = await templates().templateSummary(id);
+        return context.json({
+          data: {
+            ...view,
+            ...(templateSummary !== undefined && { templateSummary }),
+          },
+        });
+      },
     );
     return new Hono().route('/', router);
   });
@@ -231,7 +244,8 @@ export function createPreviewTemplateRoute(legacy = false): Route {
       apiValidator('param', legacy ? kindParams : templateParams),
       apiValidator('json', previewInput),
       async (context) => {
-        const { locale, draft, channelType } = context.req.valid('json');
+        const { locale, draft, channelType, previewChannelType } =
+          context.req.valid('json');
         try {
           return context.json({
             data:
@@ -240,6 +254,7 @@ export function createPreviewTemplateRoute(legacy = false): Route {
                 locale,
                 ...(draft && { draft }),
                 ...(channelType && { channelType }),
+                ...(previewChannelType && { previewChannelType }),
               })) ?? kindNotFound(context as Context),
           });
         } catch (error) {
