@@ -33,7 +33,9 @@ List templates at `GET /api/notifications/templates`. Read `/{templateId}` and P
 
 ## Shared text with channel overrides
 
-Set `channelOverrides: true` on a template with a channel policy map or sender allowlist to let administrators edit one shared text for all channels and add an override for a single channel type. It requires a custom `store` that implements `list(templateId)`, which returns every saved row; an undefined `list` fails registration. The shared text is stored under the wildcard channel type `*`. Return the text a channel inherits as `defaults` from `store.get()`.
+Set `channelOverrides: true` on a template with a channel policy map or sender allowlist to let administrators edit one shared text for all channels and add an override for a single channel type. The shared text is stored under the wildcard channel type `*`. The default global store needs no further setup: a channel without its own title or body inherits it from the shared text, then from `defaults`.
+
+A custom `store` must implement `list(templateId)`, which returns every saved row, and return the text a channel inherits as `defaults` from `store.get()`. Registration fails when the store in use has no `list`, so configure a replacement global store before registering these templates.
 
 The view exposes `channelOverrides: true` and `templateSummary` (`{ customized, channels }`), and each edition returns `customizedChannels` for its locale. Omit `channelType` to read, preview or save the shared text, and pass it for that channel's override. Resetting an override returns the channel to the shared text. Pass `previewChannelType` to the preview endpoint to render the shared text as one channel receives it, such as `email`; `sampleText` then gets `{ sharedDefault: true }` as its fourth argument.
 

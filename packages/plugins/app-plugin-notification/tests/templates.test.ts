@@ -16,9 +16,6 @@ import {
   NotificationTemplateRegistry,
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
-  type NotificationTemplateKey,
-  type NotificationTemplateOverride,
-  type NotificationTemplateStore,
 } from '../server/templates.js';
 import { Hono } from 'hono';
 import listKinds from '../server/routes/settings/kinds/list.js';
@@ -26,6 +23,11 @@ import getKind from '../server/routes/settings/kinds/get.js';
 import { taskReminder } from './fixtures/task-reminder.js';
 import updateTemplate from '../server/routes/settings/kinds/update-template.js';
 import previewKind from '../server/routes/settings/kinds/preview.js';
+import listTemplates from '../server/routes/templates/list.js';
+import getTemplate from '../server/routes/templates/get.js';
+import previewTemplate from '../server/routes/templates/preview.js';
+import saveTemplate from '../server/routes/templates/update.js';
+import resetTemplate from '../server/routes/templates/reset.js';
 import {
   notificationRuntimeToken,
   type NotificationRuntime,
@@ -366,13 +368,24 @@ async function fixture(authenticated = true, allowed = true) {
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
   const router = new Hono();
-  for (const route of [listKinds, getKind, previewKind, updateTemplate])
+  for (const route of [
+    listKinds,
+    getKind,
+    previewKind,
+    updateTemplate,
+    listTemplates,
+    getTemplate,
+    previewTemplate,
+    saveTemplate,
+    resetTemplate,
+  ])
     router.route('/', await route.createRouter({ container } as never));
   return {
     router,
     require,
     render,
     registry,
+    templates: container.resolve(notificationServiceToken).templates,
   };
 }
 
@@ -475,156 +488,86 @@ describe('kind routes own their permission boundary', () => {
     });
   });
 
-  it('supports shared default templates with optional per-channel overrides and summary metadata', async () => {
-    const { router, registry } = await fixture();
-    const rows = new Map<
-      string,
-      NotificationTemplateKey & NotificationTemplateOverride
-    >();
-    const slotKey = ({ channelType, locale }: NotificationTemplateKey) =>
-      channelType + ':' + locale;
-    const store: NotificationTemplateStore = {
-      async get(key) {
-        const row = rows.get(slotKey(key));
-        const shared = rows.get(slotKey({ ...key, channelType: '*' }));
-        const inherits = key.channelType !== '*';
-        return {
-          revision: row?.revision ?? 0,
-          title: row?.title ?? null,
-          body: row?.body ?? null,
-          defaults: {
-            title: (inherits && shared?.title) || 'Default title',
-            body: (inherits && shared?.body) || 'Default body',
-          },
-        };
-      },
-      async save(key, { title, body, expectedRevision }) {
-        if ((rows.get(slotKey(key))?.revision ?? 0) !== expectedRevision)
-          return 'conflict';
-        rows.set(slotKey(key), {
-          ...key,
-          title,
-          body,
-          revision: expectedRevision + 1,
-        });
-        return 'saved';
-      },
-      list: async () => [...rows.values()],
-    };
-    registry.register({
-      id: 'approvalFlows.todo',
-      contributor: '@nocobase/app-plugin-approvals',
-      category: 'Approvals',
+  it('shares one text with optional channel overrides on the canonical routes', async () => {
+    const { router, templates } = await fixture();
+    const id = 'example.shared';
+    const path = '/notifications/templates/' + id;
+    templates.register({
+      id,
+      contributor: 'example',
+      category: 'Tasks',
       name: 'New task',
       trigger: 'Task assigned',
       recipients: 'Assignee',
-      businessRule: 'Selected by approval administrator',
-      locales: ['en-US', 'zh-CN'],
+      businessRule: 'Selected by the sender',
+      locales: ['en-US'],
       languagePolicy: 'Recipient language',
       variables: [
-        { name: 'document.title', description: 'Title' },
-        { name: 'document.url', description: 'Link', appendedTo: ['email'] },
+        { name: 'title', description: 'Title' },
+        { name: 'url', description: 'Link', appendedTo: ['email'] },
       ],
       channelSelection: 'sender',
-      channels: ['in-app', 'email', 'web-push'],
-      content: () => ({ title: 'Built-in', body: 'Built-in body' }),
+      channels: ['in-app', 'email'],
       channelOverrides: true,
-      store,
-      sampleText(_locale, source, channelType) {
-        return {
-          title: source.title,
-          body:
-            channelType === 'email' && !source.body.includes('https://')
-              ? `${source.body}\n\nhttps://app.example.test/1`
-              : source.body,
-        };
-      },
+      defaults: { 'en-US': { title: 'Default title', body: 'Default body' } },
+      sampleText: (_locale, source, channelType) => ({
+        title: source.title,
+        body: source.body + (channelType === 'email' ? ' + link' : ''),
+      }),
     });
-
-    const previewRes = await router.request(
-      '/notifications/kinds/approvalFlows.todo/preview',
-      {
-        method: 'POST',
+    const request = (method: string, url: string, input: object) =>
+      router.request(url, {
+        method,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ locale: 'en-US', previewChannelType: 'email' }),
-      },
-    );
-    expect(previewRes.status).toBe(200);
-    expect(await previewRes.json()).toMatchObject({
-      data: {
-        channelType: 'email',
-        edition: { revision: 0, customizedChannels: [] },
-        content: { body: 'Default body\n\nhttps://app.example.test/1' },
-      },
+        body: JSON.stringify({ locale: 'en-US', ...input }),
+      });
+    const preview = async (input: object = {}) => {
+      const response = await request('POST', path + '/preview', input);
+      expect(response.status).toBe(200);
+      return (await response.json()).data;
+    };
+
+    expect(await preview({ previewChannelType: 'email' })).toMatchObject({
+      channelType: 'email',
+      edition: { revision: 0, customizedChannels: [] },
+      content: { body: 'Default body + link' },
     });
+    for (const input of [
+      { overrides: { title: 'Shared title' } },
+      { channelType: 'email', overrides: { title: 'Email title' } },
+    ])
+      expect(
+        (await request('PUT', path, { revision: 0, ...input })).status,
+      ).toBe(200);
 
-    const saveShared = await router.request(
-      '/notifications/kinds/approvalFlows.todo/template',
-      {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          locale: 'en-US',
-          revision: 0,
-          overrides: { title: 'Shared custom title' },
-        }),
-      },
-    );
-    expect(saveShared.status).toBe(200);
-
-    const saveEmail = await router.request(
-      '/notifications/kinds/approvalFlows.todo/template',
-      {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          locale: 'en-US',
-          channelType: 'email',
-          revision: 0,
-          overrides: { title: 'Email only title' },
-        }),
-      },
-    );
-    expect(saveEmail.status).toBe(200);
-
-    const listJson = await (
-      await router.request('/notifications/kinds?search=approvalFlows.todo')
-    ).json();
-    expect(listJson.data[0]).toMatchObject({
+    const summary = {
       channelOverrides: true,
       templateSummary: { customized: true, channels: ['email'] },
+    };
+    const list = await router.request('/notifications/templates?search=' + id);
+    expect((await list.json()).data).toMatchObject([{ id, ...summary }]);
+    expect(await (await router.request(path)).json()).toMatchObject({
+      data: summary,
     });
-
-    const emailPreview = await (
-      await router.request('/notifications/kinds/approvalFlows.todo/preview', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ locale: 'en-US', channelType: 'email' }),
-      })
-    ).json();
-    expect(emailPreview.data.edition).toMatchObject({
-      revision: 1,
-      defaults: { title: 'Shared custom title' },
-      overrides: { title: 'Email only title' },
-      customizedChannels: ['email'],
-    });
-
-    // Restoring keeps the row and its revision, but is no longer an override.
-    const restored = await router.request(
-      '/notifications/kinds/approvalFlows.todo/template',
-      {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          locale: 'en-US',
-          channelType: 'email',
-          revision: 1,
-          overrides: {},
-        }),
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: {
+        revision: 1,
+        defaults: { title: 'Shared title' },
+        overrides: { title: 'Email title' },
+        customizedChannels: ['email'],
       },
-    );
-    expect(restored.status).toBe(200);
-    expect(await registry.templateSummary('approvalFlows.todo')).toEqual({
+    });
+
+    // Resetting keeps the row and its revision, but the channel follows the shared text again.
+    const reset = (revision: number) =>
+      request('DELETE', path, { channelType: 'email', revision });
+    expect((await reset(0)).status).toBe(409);
+    expect((await reset(1)).status).toBe(200);
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: { revision: 2, overrides: {}, customizedChannels: [] },
+      content: { title: 'Shared title' },
+    });
+    expect(await templates.templateSummary(id)).toEqual({
       customized: true,
       channels: [],
     });

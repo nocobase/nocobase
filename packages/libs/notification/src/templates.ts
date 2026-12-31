@@ -186,6 +186,7 @@ export class NotificationTemplateRegistry {
         `Notification template "${definition.id}" is already registered.`,
       );
     validateKindShape(definition);
+    if (definition.channelOverrides) this.listEditions(definition);
     if (definition.defaults && typeof definition.defaults !== 'function') {
       for (const value of Object.values(definition.defaults))
         this.check(definition, value);
@@ -400,13 +401,24 @@ export class NotificationTemplateRegistry {
   ): Promise<TemplateSaveResult> {
     return this.save({ ...input, title: null, body: null });
   }
+  /** `list()` of the store a kind with `channelOverrides` uses: its own, otherwise the runtime's default store. */
+  private listEditions(
+    d: NotificationKindDefinition,
+  ): NonNullable<NotificationTemplateStore['list']> {
+    const store = d.store ?? this.globalStore?.();
+    if (!store?.list)
+      throw new Error(
+        `Notification kind "${d.id}" requires a store with list() for channel overrides.`,
+      );
+    return store.list.bind(store);
+  }
   /** Saved editions of a kind with `channelOverrides`; a restored edition keeps its row and is left out. */
   private async savedEditions(
     d: NotificationKindDefinition,
   ): Promise<
     readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
   > {
-    const rows = (await d.store?.list?.(d.id)) ?? [];
+    const rows = await this.listEditions(d)(d.id);
     return rows.filter(({ title, body }) => title?.trim() || body?.trim());
   }
   /** What administrators changed of a kind with `channelOverrides`; `undefined` for any other kind. */
@@ -760,10 +772,6 @@ function validateKindShape(definition: NotificationKindDefinition): void {
           `Notification kind "${id}" has an invalid policy for channel type "${type}"; use required, on or off.`,
         );
   }
-  if (definition.channelOverrides && !definition.store?.list)
-    throw new Error(
-      `Notification kind "${id}" requires a store with list() for channel overrides.`,
-    );
   if (!definition.defaults && typeof definition.content !== 'function')
     throw new Error(`Notification kind "${id}" requires content().`);
   if (!definition.render && !definition.sample && !definition.sampleText)

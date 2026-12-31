@@ -49,7 +49,7 @@ Register a channel class with `notifications.channels.registerChannelType(Channe
 
 In System settings, open Notifications to configure channels, edit template text and inspect delivery history. Set `notification.logs.retentionDays` to zero to disable hourly cleanup. The default is 90 days with a batch size of 100. Changes to retention and `notification.logs.pruneBatchSize` (1–500) apply on the next cleanup run.
 
-Set [`channelOverrides`](skills/nocobase-app-plugin-notification/references/template-directory.md#shared-text-with-channel-overrides) to `true` on a template with its own `store` to edit one text shared by every channel and optionally give a channel its own text. Set `byChannel` to `true` instead when every channel keeps its own edition.
+Set [`channelOverrides`](skills/nocobase-app-plugin-notification/references/template-directory.md#shared-text-with-channel-overrides) to `true` on a template to edit one text shared by every channel and optionally give a channel its own text. Set `byChannel` to `true` instead when every channel keeps its own edition.
 
 ## Management API
 

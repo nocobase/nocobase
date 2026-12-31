@@ -55,6 +55,114 @@ it('validates static locales before registration and inherits wildcard overrides
     await app.close();
   }
 });
+it('shares one text across channels with optional overrides in the default store', async () => {
+  const app = createTestNotificationRuntime({
+    preset: 'default',
+    users: { u: { email: 'u@example.test' } },
+  });
+  const key = { template: definition.id, locale: 'en-US' };
+  const email = { ...key, channelType: 'email' };
+  const summary = () => app.templates.templateSummary(definition.id);
+  const preview = (input: Parameters<typeof app.templates.preview>[0]) =>
+    app.templates.preview(input);
+  try {
+    app.templates.register({
+      ...definition,
+      channels: { email: 'on', 'in-app': 'on' },
+      channelOverrides: true,
+    });
+    app.templates.register({ ...definition, id: 'order.plain' });
+    expect(await app.templates.templateSummary('order.plain')).toBeUndefined();
+    expect(await summary()).toEqual({ customized: false, channels: [] });
+    expect((await preview(email))?.content).toMatchObject({
+      title: 'en-US Alice',
+      body: 'Order',
+    });
+
+    const shared = { title: 'Shared {{name}}', body: 'Shared body' };
+    await app.templates.save({ ...key, ...shared, expectedRevision: 0 });
+    expect(await summary()).toEqual({ customized: true, channels: [] });
+    await app.templates.save({
+      ...email,
+      title: 'Email {{name}}',
+      expectedRevision: 0,
+    });
+    await app.templates.save({
+      ...key,
+      locale: 'zh-CN',
+      channelType: 'in-app',
+      body: 'zh in-app',
+      expectedRevision: 0,
+    });
+    expect(await summary()).toEqual({
+      customized: true,
+      channels: ['email', 'in-app'],
+    });
+    // The missing body comes from the shared text, and only this locale's channels are reported.
+    expect(await preview(email)).toMatchObject({
+      edition: {
+        revision: 1,
+        defaults: shared,
+        overrides: { title: 'Email {{name}}' },
+        customizedChannels: ['email'],
+      },
+      content: { title: 'Email Alice', body: 'Shared body' },
+    });
+    expect(
+      await preview({ ...key, previewChannelType: 'email' }),
+    ).toMatchObject({
+      channelType: 'email',
+      edition: { revision: 1, overrides: shared },
+      content: { title: 'Shared Alice' },
+    });
+
+    await app.send({
+      to: { users: ['u'] },
+      template: definition.id,
+      data: { name: 'Bob' },
+    });
+    expect(
+      Object.fromEntries(app.sent.map((row) => [row.channelType, row.title])),
+    ).toEqual({ email: 'Email Bob', 'in-app': 'Shared Bob' });
+
+    expect(
+      await app.templates.reset({ ...email, expectedRevision: 0 }),
+    ).toEqual({ status: 'conflict' });
+    expect(
+      await app.templates.reset({ ...email, expectedRevision: 1 }),
+    ).toEqual({ status: 'saved', revision: 2 });
+    expect(await preview(email)).toMatchObject({
+      edition: { revision: 2, overrides: {}, customizedChannels: [] },
+      content: { title: 'Shared Alice', body: 'Shared body' },
+    });
+    expect(await summary()).toEqual({ customized: true, channels: ['in-app'] });
+    await app.templates.reset({ ...key, expectedRevision: 1 });
+    expect((await preview(email))?.content.title).toBe('en-US Alice');
+  } finally {
+    await app.close();
+  }
+});
+it('requires list() of the store a channel override template uses', async () => {
+  const app = createTestNotificationRuntime();
+  const { get, save } = new MemoryNotificationTemplateStore();
+  const template = { ...definition, channelOverrides: true };
+  try {
+    expect(() =>
+      app.templates.register({ ...template, store: { get, save } }),
+    ).toThrow(/requires a store with list\(\)/);
+    app.useTemplateStore({ get, save });
+    expect(() => app.templates.register(template)).toThrow(
+      /requires a store with list\(\)/,
+    );
+    app.templates.register({
+      ...template,
+      store: new MemoryNotificationTemplateStore(),
+    });
+    app.templates.register({ ...definition, id: 'order.plain' });
+  } finally {
+    await app.close();
+  }
+});
 it('persists a dispatch when every user lacks an address and no key was supplied', async () => {
   const app = createTestNotificationRuntime({ preset: 'default' });
   try {

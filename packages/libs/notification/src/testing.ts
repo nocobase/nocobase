@@ -52,7 +52,10 @@ export class MemoryNotificationPreferenceStore implements NotificationPreference
   }
 }
 export class MemoryNotificationTemplateStore implements NotificationTemplateStore {
-  private readonly rows = new Map<string, NotificationTemplateOverride>();
+  private readonly rows = new Map<
+    string,
+    NotificationTemplateKey & NotificationTemplateOverride
+  >();
   private id(key: NotificationTemplateKey) {
     return JSON.stringify([key.templateId, key.channelType, key.locale]);
   }
@@ -60,6 +63,15 @@ export class MemoryNotificationTemplateStore implements NotificationTemplateStor
     key: NotificationTemplateKey,
   ): Promise<NotificationTemplateOverride | undefined> {
     return this.rows.get(this.id(key));
+  }
+  async list(
+    templateId: string,
+  ): Promise<
+    readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
+  > {
+    return [...this.rows.values()].filter(
+      (row) => row.templateId === templateId,
+    );
   }
   async save(
     key: NotificationTemplateKey,
@@ -69,6 +81,9 @@ export class MemoryNotificationTemplateStore implements NotificationTemplateStor
     if ((this.rows.get(id)?.revision ?? 0) !== input.expectedRevision)
       return 'conflict';
     this.rows.set(id, {
+      templateId: key.templateId,
+      channelType: key.channelType,
+      locale: key.locale,
       title: input.title,
       body: input.body,
       revision: input.expectedRevision + 1,

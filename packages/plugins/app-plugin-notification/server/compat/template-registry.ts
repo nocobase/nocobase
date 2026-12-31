@@ -114,22 +114,17 @@ export class LegacyTemplateRegistryAdapter {
   kind(id: string): ReturnType<Core['kind']> {
     return this.core.kind(id);
   }
-  templateSummary(id: string): ReturnType<Core['templateSummary']> {
-    return this.core.templateSummary(id);
-  }
   preview(
     template: string,
     locale: string,
     draft?: NotificationTemplateEdition['overrides'],
     channelType?: string,
-    previewChannelType?: string,
   ): ReturnType<Core['preview']> {
     return this.core.preview({
       template,
       locale,
       ...(draft && { draft }),
       ...(channelType && { channelType }),
-      ...(previewChannelType && { previewChannelType }),
     });
   }
   async saveTemplate(
