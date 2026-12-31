@@ -318,6 +318,77 @@ describe('saved SQL request context', () => {
     },
   );
 
+  it('uses the latest saved script when reusing a resource and keeps pagination and subscribers', async () => {
+    const { block, request } = await jsCaller('admin');
+    const code = (method: string, uid: string) => `
+      ctx.${method}('SQLResource');
+      const resource = ctx.resource;
+      resource.setFilterByTk('${uid}');
+      await resource.refresh();
+      return [resource === ctx.resource, resource.getPageSize()];`;
+    const original = code('initResource', 'before');
+    const edited = code('useResource', 'after');
+    const run = (source: string) =>
+      new FlowRuntimeContext(block, 'jsSettings').runjs(source, undefined, { version: 'v2' });
+    expect((await run(original)).success).toBe(true);
+    const live: SQLResource = block.context.resource;
+    const listener = vi.fn();
+    live.setPageSize(12);
+    live.on('refresh', listener);
+    request.mockClear();
+    const result = await run(edited);
+    expect(result.success).toBe(true);
+    expect(result.value).toEqual([true, 12]);
+    expect(block.context.resource).toBe(live);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[1][0]).toMatchObject({
+      url: 'flowSql:bind',
+      data: { uid: 'after', modelUid: block.uid, automatic: { code: edited, version: 'v2' } },
+    });
+    expect(request.mock.calls[2][0]).toMatchObject({
+      url: 'flowSql:runById',
+      data: { uid: 'after' },
+      params: { pageSize: 12 },
+    });
+  });
+
+  it('leaves the original resource in place outside the editor and for non-SQL resources', async () => {
+    for (const [type, editing] of [
+      ['SQLResource', false],
+      ['APIResource', true],
+    ] as const) {
+      const { block } = await jsCaller('admin', editing);
+      const run = () =>
+        new FlowRuntimeContext(block, 'jsSettings').runjs(
+          `ctx.initResource('${type}'); return ctx.resource === ctx.model.resource;`,
+        );
+      expect((await run()).value).toBe(true);
+      expect((await run()).value).toBe(true);
+    }
+  });
+
+  it('keeps deferred refreshes tied to the script that captured the resource, including after an edit', async () => {
+    const { block, request } = await jsCaller('root');
+    const before =
+      "ctx.initResource('SQLResource'); const r=ctx.resource; return () => r.setFilterByTk('a').refresh();";
+    const after = "const r=ctx.resource; return () => r.setFilterByTk('b').refresh();";
+    const first = await new FlowRuntimeContext(block, 'jsSettings').runjs(before, undefined, { version: 'v1' });
+    const second = await new FlowRuntimeContext(block, 'jsSettings').runjs(after, undefined, { version: 'v2' });
+    expect(first.success && second.success).toBe(true);
+    await second.value();
+    await first.value();
+    await second.value();
+    expect(request.mock.calls.filter(([r]) => r.url === 'flowSql:bind').map(([r]) => r.data)).toMatchObject([
+      { uid: 'b', automatic: { code: after, version: 'v2' } },
+      { uid: 'a', automatic: { code: before, version: 'v1' } },
+      { uid: 'b', automatic: { code: after, version: 'v2' } },
+    ]);
+    request.mockClear();
+    await Promise.all([first.value(), second.value()]);
+    expect(request.mock.calls.map(([r]) => r.url)).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById']);
+    expect(request.mock.calls[1][0]).toMatchObject({ data: { uid: 'b', automatic: { code: after } } });
+  });
+
   it('keeps the model resource on the flow runtime when a RunJS caller shadows a template variable', async () => {
     const { block, request } = await jsCaller('admin');
     request.mockImplementation(async ({ url }) => ({

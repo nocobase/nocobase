@@ -244,7 +244,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   private refreshWaiters: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
   private _debugEnabled = false;
   private _sql: string;
-  private ownerContext?: FlowContext;
+  private readonly scriptOwners = new WeakMap<this, FlowContext>();
 
   // 请求配置 - 与 APIClient 接口保持一致
   protected request = {
@@ -280,15 +280,22 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   }
 
   /** @internal Keep only the script identity for authorization. Template values belong to the flow runtime. */
-  setScriptOwner(caller: FlowContext) {
+  forScript(caller: FlowContext): this {
     const modelUid = caller.sqlScriptModelUid ?? caller.variableContractModelUid;
     const source = caller.runjsSource;
-    if (!modelUid && !source) return;
+    if (!modelUid && (!source || caller.flowSettingsEnabled !== true)) return this;
     const owner = new FlowContext();
     owner.addDelegate(this.context);
     if (modelUid) owner.defineProperty('sqlScriptModelUid', { value: modelUid });
     if (source) owner.defineProperty('runjsSource', { value: source });
-    this.ownerContext = owner;
+    // The model retains one resource, including its subscriptions, paging and refresh
+    // queue. A callback that kept a reference from an earlier script must still present
+    // that script's own revision, even after the model starts using a new one.
+    const scoped = new Proxy(this, {});
+    this.scriptOwners.set(scoped, owner);
+    // A refresh initiated by the model itself uses the latest live owner.
+    this.scriptOwners.set(this, owner);
+    return scoped;
   }
 
   copyPreviewState(live: SQLResource<TData>) {
@@ -398,10 +405,14 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   async runById() {
     const { uid } = this.request.data;
-    const { sqlContext, metadata } = await prepareSavedSql(this.ownerContext ?? this.context, uid, async (params) => {
-      const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
-      return result.data;
-    });
+    const { sqlContext, metadata } = await prepareSavedSql(
+      this.scriptOwners.get(this) ?? this.context,
+      uid,
+      async (params) => {
+        const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
+        return result.data;
+      },
+    );
     const { bind, liquidContext } = await this.context.resolveJsonTemplate(metadata);
     this.setBind(bind);
     this.setLiquidContext(liquidContext);

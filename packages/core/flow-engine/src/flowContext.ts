@@ -3964,35 +3964,27 @@ export class FlowRuntimeContext<
     this.defineMethod('getStepResults', (stepKey: string) => {
       return _.get(this.steps, [stepKey, 'result']);
     });
-    const runtime = this;
     this.defineMethod(
       'initResource',
-      function (
-        this: FlowRuntimeContext,
-        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
-      ) {
+      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
         if (model.context.has('resource')) {
           console.log(`[FlowRuntimeContext] useResource - resource already defined in context: ${className}`);
           return;
         }
         model.context.defineProperty('resource', {
-          get: () => runtime.makeResource(className),
+          get: () => {
+            return this.makeResource(className);
+          },
         });
         if (!model['resource']) {
           model['resource'] = model.context.resource;
-        }
-        if (className === 'SQLResource' && model.context.resource instanceof SQLResource) {
-          model.context.resource.setScriptOwner(this);
         }
       },
     );
     // @deprecated use `initResource` instead
     this.defineMethod(
       'useResource',
-      function (
-        this: FlowRuntimeContext,
-        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
-      ) {
+      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
         return this.initResource(className);
       },
     );
@@ -4700,7 +4692,26 @@ export class FlowRunJSContext extends FlowContext {
   constructor(delegate: FlowContext) {
     super();
     this.addDelegate(delegate);
-    if (delegate.inputArgs?.preview != null || delegate.sqlPreviewScope) setupSqlPreview(this, delegate);
+    if (delegate.inputArgs?.preview != null || delegate.sqlPreviewScope) {
+      setupSqlPreview(this, delegate);
+    } else if (delegate instanceof FlowRuntimeContext) {
+      // initResource is intentionally idempotent. A later script can also use the resource
+      // directly without calling initResource a second time.
+      let live: SQLResource;
+      let scoped: SQLResource;
+      this.defineProperty('resource', {
+        cache: false,
+        get: () => {
+          const resource = delegate.resource;
+          if (!(resource instanceof SQLResource)) return resource;
+          if (resource !== live) {
+            live = resource;
+            scoped = live.forScript(this);
+          }
+          return scoped;
+        },
+      });
+    }
     const submit = delegate.blockModel?.submitFromRunJs?.bind(delegate.blockModel);
     if (delegate.form && submit) {
       this.defineProperty('form', { value: { ...delegate.form, submit } });
