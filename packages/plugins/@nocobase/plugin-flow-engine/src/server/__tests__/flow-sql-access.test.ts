@@ -268,9 +268,12 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
 
   const saveInBlock = (agent: Agent, modelUid: unknown, uid: unknown, sql: string) =>
     agent.post('/flowSql:save').send({ uid, sql, modelUid });
-  const link = (agent: Agent, action: 'bind' | 'unbind', modelUid: unknown, uid: unknown) =>
-    agent.post('/flowSql:' + action).send({ uid, modelUid });
   const countBindings = (filter: Record<string, string>) => app.db.getRepository('flowSqlBindings').count({ filter });
+
+  it('does not expose separate binding management actions', () => {
+    expect(app.resourceManager.getRegisteredHandler('flowSql:bind')).toBeUndefined();
+    expect(app.resourceManager.getRegisteredHandler('flowSql:unbind')).toBeUndefined();
+  });
 
   it.each([
     'JSActionModel',
@@ -296,8 +299,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     const sqlContext = { modelUid };
     await save(modelUid, 'select 7 as n');
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 7 }]);
-    await save(uid, 'select 8 as n');
-    expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+    expect((await saveInBlock(designer, modelUid, uid, 'select 8 as n')).status).toBe(200);
     expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 8 }]);
     expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
     const created = 'new-' + use;
@@ -339,8 +341,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       const uid = 'form-query-' + i;
       await mount('dashboard-grid', popup('form-opener-' + i, { uid: modelUid, use: 'CreateFormModel', ...config }));
       const sqlContext = { modelUid, views: [{ uid: 'dashboard' }, { uid: 'form-opener-' + i }] };
-      await save(uid, 'select 12 as n');
-      expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+      expect((await saveInBlock(designer, modelUid, uid, 'select 12 as n')).status).toBe(200);
       expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 12 }]);
       expect((await getBind(restricted, uid, sqlContext)).status).toBe(404);
     }
@@ -374,8 +375,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 5 }]);
     expect(await countBindings({ sqlUid: modelUid })).toBe(0);
     for (const uid of ['event-query', 'option-query']) {
-      await save(uid, 'select 13 as n');
-      expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+      expect((await saveInBlock(designer, modelUid, uid, 'select 13 as n')).status).toBe(200);
       expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 13 }]);
       expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
     }
@@ -414,7 +414,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await getBind(member, uid, sqlContext)).status).toBe(404);
   });
 
-  it('lets a designer attach a legacy runById-only block without rewriting a shared SQL template', async () => {
+  it('keeps separate links for two JS blocks saving the same SQL and removes only the deleted block', async () => {
     const uid = 'shared-legacy';
     const modelUid = 'legacy-consumer';
     const other = 'other-consumer';
@@ -426,8 +426,8 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await saveInBlock(root, other, uid, sql)).status).toBe(200);
     expect((await getBind(member, uid, sqlContext)).status).toBe(404);
     expect((await run(member, uid, { sqlContext })).status).toBe(404);
-    expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
-    expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+    expect((await saveInBlock(designer, modelUid, uid, sql)).status).toBe(200);
+    expect((await saveInBlock(designer, modelUid, uid, sql)).status).toBe(200);
     expect(await countBindings({ sqlUid: uid })).toBe(2);
     for (const id of [modelUid, other]) {
       const result = await run(member, uid, {
@@ -443,7 +443,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, uid, { sqlContext, bind: { __var1: memberId } })).body.data).toEqual([
       { n: Number(memberId) },
     ]);
-    expect((await link(designer, 'unbind', modelUid, uid)).status).toBe(200);
+    await models.remove(modelUid);
     expect((await run(member, uid, { sqlContext })).status).toBe(404);
     expect((await getBind(member, uid, sqlContext)).status).toBe(404);
     expect(await countBindings({ sqlUid: uid })).toBe(1);
@@ -460,8 +460,6 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await mount('dashboard-grid', jsBlock(modelUid, code));
     for (const actor of [member, restricted]) {
       expect((await saveInBlock(actor, modelUid, uid, sql)).status).toBe(403);
-      expect((await link(actor, 'bind', modelUid, uid)).status).toBe(403);
-      expect((await link(actor, 'unbind', modelUid, uid)).status).toBe(403);
       expect((await actor.post('/flowSqlBindings:create').send({ modelUid, sqlUid: uid })).status).toBe(403);
       expect((await actor.get('/flowSqlBindings:list')).status).toBe(403);
       const sqlContext = { modelUid, sqlUids: [uid], code };
@@ -479,11 +477,9 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await save(uid, 'select 15 as n');
     for (const owner of ['missing-block', 'binding-other', 'report']) {
       expect((await saveInBlock(designer, owner, uid, 'select 4 as n')).status).toBe(404);
-      expect((await link(designer, 'bind', owner, uid)).status).toBe(404);
     }
     expect((await saveInBlock(designer, { bad: true }, uid, 'select 4 as n')).status).toBe(400);
-    expect((await link(designer, 'bind', modelUid, 'no-such-template')).status).toBe(404);
-    expect((await link(designer, 'bind', modelUid, { bad: true })).status).toBe(400);
+    expect((await saveInBlock(designer, modelUid, { bad: true }, 'select 4 as n')).status).toBe(400);
     expect((await run(designer, uid)).body.data).toEqual([{ n: 15 }]);
     expect(await countBindings({ sqlUid: uid })).toBe(0);
   });
@@ -531,7 +527,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await models.attach(copy.uid, { parentId: 'dashboard-grid', subKey: 'items', subType: 'array', position: 'last' });
     const copiedContext = { modelUid: copy.uid };
     expect((await getBind(member, uid, copiedContext)).status).toBe(404);
-    expect((await link(designer, 'bind', copy.uid, uid)).status).toBe(200);
+    expect((await saveInBlock(designer, copy.uid, uid, 'select 8 as n')).status).toBe(200);
     expect((await run(member, uid, { sqlContext: copiedContext })).body.data).toEqual([{ n: 8 }]);
     expect((await run(member, uid, { sqlContext })).status).toBe(404);
   });
@@ -799,10 +795,9 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       },
     });
     await save(modelUid, 'select 1 as n');
-    await save('events-custom', 'select 2 as n');
     expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 1 }]);
-    expect((await link(designer, 'bind', modelUid, 'events-custom')).status).toBe(200);
+    expect((await saveInBlock(designer, modelUid, 'events-custom', 'select 2 as n')).status).toBe(200);
     expect((await run(member, 'events-custom', { sqlContext })).body.data).toEqual([{ n: 2 }]);
     expect((await getBind(member, modelUid, { ...sqlContext, views: [{ uid: 'dashboard' }] })).status).toBe(404);
     expect((await getBind(member, modelUid, { ...sqlContext, layout: 'other' })).status).toBe(404);
