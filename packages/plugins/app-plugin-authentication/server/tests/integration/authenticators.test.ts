@@ -1245,6 +1245,11 @@ describe('authenticators of a running application', () => {
       const discoveryUrl = (tenant: string) => ({
         discoveryUrl: `${idpOrigin}/${tenant}/.well-known/openid-configuration`,
       });
+      // Another discovery document takes the secret again.
+      const secrets: Record<string, string> = {
+        staff: 'okta-secret',
+        synced: 'synced-secret',
+      };
       const syncWith = (authenticator: string) =>
         first.config.update(
           [
@@ -1261,7 +1266,7 @@ describe('authenticators of a running application', () => {
       ];
       const refusal = async (name: string, tenant: string) => {
         const { status, body } = await write('PATCH', name, {
-          values: discoveryUrl(tenant),
+          values: { ...discoveryUrl(tenant), clientSecret: secrets[name] },
         });
         expect(status).toBe(400);
         const { error } = body as {
@@ -1284,12 +1289,15 @@ describe('authenticators of a running application', () => {
           values: {
             ...discoveryUrl('one'),
             clientId: 'synced-id',
-            clientSecret: 'synced-secret',
+            clientSecret: secrets.synced,
           },
         }),
       ).toMatchObject({ status: 201 });
       const change = (tenant: string, extra: object = {}) =>
-        write('PATCH', 'synced', { values: discoveryUrl(tenant), ...extra });
+        write('PATCH', 'synced', {
+          values: { ...discoveryUrl(tenant), clientSecret: secrets.synced },
+          ...extra,
+        });
       try {
         // Neither accounts nor a source: nothing to confirm.
         expect((await change('two')).status).toBe(200);
