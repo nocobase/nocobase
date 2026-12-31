@@ -37,6 +37,7 @@ export interface ApprovalFunctionTitle {
 /** Approval management's list. */
 export interface ApprovalFlowList {
   readonly flows: ApprovalFlowListItem[];
+  readonly importFailures?: { key: string; reason: string }[];
 }
 
 export interface ManagementApi {
@@ -90,8 +91,9 @@ export function managementApi(client: ApiClient): ManagementApi {
     list: async (query = {}) => {
       const response = await client.request<{
         data: ApprovalFlowListItem[];
+        meta?: Pick<ApprovalFlowList, 'importFailures'>;
       }>({ path: 'approvalFlows', query });
-      return { flows: response.data };
+      return { flows: response.data, ...response.meta };
     },
     roles: () =>
       data(

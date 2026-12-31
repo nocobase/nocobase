@@ -23,6 +23,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
       'Peça a um administrador a permissão “Ver fluxos de aprovação” ou “Ver todas as solicitações”.',
   },
   list: {
+    importFailed: 'Não foi possível importar a nova versão de “{{name}}”',
+    stillActive: 'A versão {{no}} continua ativa.',
     open: 'Abrir',
     denied: 'Você não pode ver os fluxos de aprovação',
     deniedHint: 'A aba Fluxos exige a permissão “Ver fluxos de aprovação”.',

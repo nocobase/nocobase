@@ -5,6 +5,11 @@ function: Local approval management
 ```json
 [
   {
+    "key": "approvals.directory-import-failure",
+    "title": "An approval manager checks why a deployment did not update an approval",
+    "expected": "The flow list shows the approval name (or key on first import), the blocking error, and the version still in use if enabled. The warning disappears after a successful directory, CLI, or ZIP import."
+  },
+  {
     "key": "approvals.local-import",
     "title": "A developer imports an approval without restarting the application",
     "expected": "Import runs without confirmation. The candidate appears in the version list with any assignment warnings. Submissions remain unchanged and importing the same files again creates no duplicate."

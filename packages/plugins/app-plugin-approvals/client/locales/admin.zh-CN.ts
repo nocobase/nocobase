@@ -20,6 +20,8 @@ const adminZhCN: typeof admin = {
     deniedHint: '请联系管理员授予「查看审批流程」或「查看全部审批」权限。',
   },
   list: {
+    importFailed: '“{{name}}”的新版本未能导入',
+    stillActive: '当前仍使用版本 {{no}}。',
     open: '查看',
     denied: '没有查看审批流程的权限',
     deniedHint: '打开「流程」页签需要「查看审批流程」权限。',

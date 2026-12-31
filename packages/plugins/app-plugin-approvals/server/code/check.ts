@@ -243,6 +243,7 @@ import { placedNodes } from '../../shared/definition/node-paths.js';
 export async function checkApprovalPackageFully(
   pkg: ApprovalPackage,
   context: ApprovalCheckContext = {},
+  verifiedBuild = false,
 ): Promise<ApprovalProblem[]> {
   const service = context.userScopes;
   const document = parseDocumentModel(pkg.files.get(MODEL_FILE));
@@ -325,7 +326,7 @@ export async function checkApprovalPackageFully(
       ({ file, level }) => file === MODEL_FILE && level === 'error',
     )
       ? []
-      : await checkApprovalHooks(pkg, context)),
+      : await checkApprovalHooks(pkg, context, verifiedBuild)),
     ...checkTestFiles(pkg.files, context.extensions),
   ];
 }
