@@ -56,6 +56,11 @@ export interface RestoreOptions {
   restoreMode?: 'preserveTables';
 }
 
+interface RestoreTask {
+  id: string;
+  rollbackDir?: string;
+}
+
 const RESTORE_STEPS = {
   BEGIN: 'restoring begin',
   DATABASE: 'restoring database',
@@ -243,7 +248,12 @@ export class RestoreManager {
     }
     // check the metadata file
     const metadata = await this.#parseMetadataFile(path.join(extractedDir, metadataFile), tolerentMode, options);
-    this.#restoreData(extractedDir, dbFile, uploadsExist, taskId, metadata, options).catch(async (error) => {
+    const task: RestoreTask = { id: taskId };
+    this.#restoreData(extractedDir, dbFile, uploadsExist, task, metadata, options).catch(async (error) => {
+      if (!task.rollbackDir) {
+        this.ctx.logger.error(`Error preparing database restore: ${error.message}`, { module: BACKUPS });
+        return;
+      }
       try {
         const dbVersion = await getDBVersion(this.ctx.app.db);
         const restoreClientVersion = await this.#dbAdapter.clientVersion('restore');
@@ -262,6 +272,7 @@ export class RestoreManager {
           await this.#restoreFilesAndCleanup(uploadsExist, extractedDir);
           // await sleep(5000); // wait for the client to show the error message, for debug
           await this.ctx.app.runCommand('upgrade');
+          await this.#removeTaskBackup(task.rollbackDir);
         } else {
           if (!tolerentMode && this.#isPostgresLikeDialect(this.#dbAdapter.dbOpts.dialect)) {
             const backupClientVersion = Number(toMajorVersion(metadata.database.backupClientVersion));
@@ -274,8 +285,8 @@ export class RestoreManager {
               });
             }
           }
-          if (!skipRevertOnError) {
-            await this.#revertDbRestore();
+          if (!skipRevertOnError && (await this.#revertDbRestore(task.rollbackDir))) {
+            await this.#removeTaskBackup(task.rollbackDir);
           }
           await this.ctx.app.runCommand('upgrade');
         }
@@ -531,7 +542,7 @@ export class RestoreManager {
     extractedDir: string,
     dbFile: string,
     restoreUploads: boolean,
-    taskId: string,
+    task: RestoreTask,
     metadata: Metadata,
     options?: RestoreOptions,
   ): Promise<void> {
@@ -539,15 +550,17 @@ export class RestoreManager {
     // restore the database
     this.#notify(RESTORE_STEPS.DATABASE);
     const statusCache = await this.getStatusCache();
-    const tmpBackupDir = path.join(this.#tempDir, 'before-restore');
+    let backupDir: string | undefined;
     try {
-      await fsPromises.mkdir(tmpBackupDir, { recursive: true });
-      await this.#dbAdapter.backup({ dir: tmpBackupDir });
+      backupDir = await fsPromises.mkdtemp(path.join(this.#tempDir, 'before-restore-'));
+      await this.#dbAdapter.backup({ dir: backupDir });
 
       // ensure the app cleaned before restoring the database
       await this.ctx.app.emitAsync('beforeStop');
       await this.ctx.app.emitAsync('afterStop');
 
+      // A partial dump may already exist. Only allow rollback once this task starts changing the database.
+      task.rollbackDir = backupDir;
       await this.#dbAdapter.restore({
         filePath: path.join(extractedDir, dbFile),
         schema: metadata.database.schema,
@@ -562,21 +575,30 @@ export class RestoreManager {
       }
       await this.#restoreFilesAndCleanup(restoreUploads, extractedDir);
     } catch (error) {
-      await statusCache.set(taskId, {
+      if (backupDir && !task.rollbackDir) {
+        await this.#removeTaskBackup(backupDir);
+      }
+      await statusCache.set(task.id, {
         inProgress: false,
         message: error.message,
-      });
-      this.ctx.logger.error(`Error restoring backup: ${error.message}. Trying to revert the backup process`, {
-        module: BACKUPS,
       });
       throw error;
     } finally {
       this.#notify(RESTORE_STEPS.END);
     }
-    await statusCache.set(taskId, {
+    await statusCache.set(task.id, {
       inProgress: false,
     });
     await this.ctx.app.runCommand('upgrade');
+    await this.#removeTaskBackup(backupDir);
+  }
+
+  async #removeTaskBackup(dir: string) {
+    try {
+      await fsPromises.rm(dir, { recursive: true, force: true });
+    } catch (error) {
+      this.ctx.logger.error(`Error cleaning up the pre-restore backup: ${error.message}`, { module: BACKUPS });
+    }
   }
 
   async #restoreFilesAndCleanup(restoreUploads: boolean, extractedDir: string) {
@@ -597,18 +619,20 @@ export class RestoreManager {
     });
   }
 
-  async #revertDbRestore() {
+  async #revertDbRestore(backupDir = path.join(this.#tempDir, 'before-restore')): Promise<boolean> {
     this.ctx.logger.info('Reverting the database restore process', { module: BACKUPS });
-    const dbFile = path.join(this.#tempDir, 'before-restore', 'data');
+    const dbFile = path.join(backupDir, 'data');
     if (await fs.pathExists(dbFile)) {
       try {
         await this.#dbAdapter.restore({ filePath: dbFile, schema: this.#dbAdapter.dbOpts.schema });
+        return true;
       } catch (error) {
-        this.ctx.logger.error('Error reverting the database restore process', { module: BACKUPS });
+        this.ctx.logger.error(`Error reverting the database restore process using ${dbFile}`, { module: BACKUPS });
       }
     } else {
       this.ctx.logger.error('Database backup file for revert restore process not found', { module: BACKUPS });
     }
+    return false;
   }
 
   async #notify(step: string) {

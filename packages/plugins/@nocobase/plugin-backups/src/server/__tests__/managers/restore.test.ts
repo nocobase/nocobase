@@ -11,7 +11,8 @@ import * as cp from 'child_process';
 import archiver from 'archiver';
 import path from 'path';
 import { storagePathJoin } from '@nocobase/utils';
-import { BACKUP_EXTENSION, getDBVersion, SETTINGS } from '../../utils';
+import { BACKUP_EXTENSION, getDBVersion, RESTORE_TASKS_CACHE_NAME, SETTINGS } from '../../utils';
+import * as database from '../../adapters/database';
 import { getApp } from '..';
 import fs from 'fs';
 import { MockServer, sleep } from '@nocobase/test/server';
@@ -388,6 +389,110 @@ describe('RestoreManager', () => {
     ]);
     expect(emit).not.toHaveBeenCalledWith('beforeStop');
     expect(runCommand).not.toHaveBeenCalled();
+  });
+
+  describe('pre-restore backup', () => {
+    let tempDir: string;
+
+    class TestRestoreManager extends RestoreManager {
+      constructor() {
+        super(createCtx());
+        this.tempDir = tempDir;
+      }
+    }
+
+    afterEach(async () => {
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    });
+
+    async function setup() {
+      const { backupFilePath, backupFileBaseName: taskId } = createBackupFile('rollback');
+      tempDir = storagePathJoin('tmp', 'backups', taskId);
+      await createBackupArchive(
+        backupFilePath,
+        createMetadata({ dialect: 'mysql', version: undefined, backupClientVersion: undefined }),
+      );
+      const adapter = database.getDBAdapter({ dialect: 'mysql', schema: 'source_schema' });
+      const backup = vi.spyOn(adapter, 'backup').mockImplementation(async ({ dir }) => {
+        await fs.promises.writeFile(path.join(dir, 'data'), 'safety backup');
+      });
+      const restore = vi.spyOn(adapter, 'restore').mockResolvedValue(undefined);
+      const factory = vi.spyOn(database, 'getDBAdapter').mockReturnValueOnce(adapter);
+      const manager = new TestRestoreManager();
+      factory.mockRestore();
+      const runCommand = vi.spyOn(app, 'runCommand').mockResolvedValue(undefined);
+      const getStatus = () => app.cacheManager.getCache(RESTORE_TASKS_CACHE_NAME).get(taskId);
+      return { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus };
+    }
+
+    it.each(['mysqldump exited with code 2', 'dump error ignored by client'])(
+      'never restores a partial dump or upgrades the app after a backup error (%s)',
+      async (message) => {
+        const { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus } = await setup();
+        const emit = vi.spyOn(app, 'emitAsync');
+        backup.mockImplementationOnce(async ({ dir }) => {
+          await fs.promises.writeFile(path.join(dir, 'data'), 'partial dump');
+          throw new Error(message);
+        });
+
+        await manager.restoreFromBackup(path.basename(backupFilePath), taskId, undefined, true);
+
+        await vi.waitFor(async () => {
+          expect(await getStatus()).toEqual({ inProgress: false, message });
+        });
+        expect(emit).not.toHaveBeenCalledWith('beforeStop');
+        expect(restore).not.toHaveBeenCalled();
+        expect(runCommand).not.toHaveBeenCalled();
+        expect(fs.existsSync(path.join(backup.mock.calls[0][0].dir, 'data'))).toBe(false);
+      },
+    );
+
+    it('does not roll back if stopping the app fails before the database restore starts', async () => {
+      const { manager, backupFilePath, taskId, backup, restore, getStatus } = await setup();
+      vi.spyOn(app, 'emitAsync').mockRejectedValueOnce(new Error('beforeStop failed'));
+
+      await manager.restore(backupFilePath, taskId);
+
+      await vi.waitFor(async () => {
+        expect(await getStatus()).toEqual({ inProgress: false, message: 'beforeStop failed' });
+      });
+      expect(restore).not.toHaveBeenCalled();
+      expect(fs.existsSync(backup.mock.calls[0][0].dir)).toBe(false);
+    });
+
+    it.each([false, true])('honors skipRevertOnError=%s after the database restore starts', async (skipRevert) => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand } = await setup();
+      restore.mockRejectedValueOnce(new Error('import failed'));
+
+      await manager.restore(backupFilePath, taskId, undefined, true, skipRevert);
+
+      await vi.waitFor(() => expect(runCommand).toHaveBeenCalledWith('upgrade'));
+      expect(restore).toHaveBeenCalledTimes(skipRevert ? 1 : 2);
+      expect(restore).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ filePath: path.join(tempDir, taskId, 'data') }),
+      );
+      const rollbackFile = path.join(backup.mock.calls[0][0].dir, 'data');
+      if (!skipRevert) {
+        expect(restore).toHaveBeenLastCalledWith({
+          filePath: rollbackFile,
+          schema: 'source_schema',
+        });
+        expect(fs.existsSync(rollbackFile)).toBe(false);
+      }
+    });
+
+    it('keeps the completed backup for manual recovery if rollback fails', async () => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand } = await setup();
+      restore.mockRejectedValue(new Error('import failed'));
+
+      await manager.restore(backupFilePath, taskId);
+
+      await vi.waitFor(() => expect(runCommand).toHaveBeenCalledWith('upgrade'));
+      expect(restore).toHaveBeenCalledTimes(2);
+      const rollbackFile = path.join(backup.mock.calls[0][0].dir, 'data');
+      await expect(fs.promises.readFile(rollbackFile, 'utf8')).resolves.toEqual('safety backup');
+    });
   });
 
   it('restoreFromBackup', async () => {

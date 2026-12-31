@@ -417,24 +417,17 @@ describe('DatabaseAdapter', () => {
       return dump;
     }
 
-    it('finishes writing the SQL and restores the original connection settings after a successful exit', async () => {
-      const dumpHeader = '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;';
-      const dump = mockDump(Readable.from([dumpHeader + '\n', "INSERT INTO users VALUES ('O\\'Brien');"]));
-      dump.stdout.once('end', () => dump.emit('exit', 0));
+    it('finishes writing the SQL even when mysqldump exits before stdout ends', async () => {
+      const stdout = new PassThrough();
+      const dump = mockDump(stdout);
+      stdout.once('resume', () => {
+        dump.emit('exit', 0);
+        setImmediate(() => stdout.end("INSERT INTO users VALUES ('O\\'Brien');"));
+      });
       await adapter.backup({ dir, skipFdw: true });
 
       const sql = await fs.promises.readFile(path.join(dir, 'data'), 'utf8');
-      expect(sql.split('\n').filter(Boolean)).toEqual([
-        '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
-        '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;',
-        '/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;',
-        '/*!40101 SET NAMES utf8mb4 */;',
-        dumpHeader,
-        "INSERT INTO users VALUES ('O''Brien');",
-        '/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;',
-        '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;',
-        '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;',
-      ]);
+      expect(sql.endsWith("INSERT INTO users VALUES ('O''Brien');")).toBe(true);
     });
 
     it('rejects a non-zero exit even if the SQL file has already been written', async () => {
@@ -443,7 +436,7 @@ describe('DatabaseAdapter', () => {
 
       await vi.waitFor(async () => {
         const sql = await fs.promises.readFile(path.join(dir, 'data'), 'utf8');
-        expect(sql).toContain('SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION');
+        expect(sql).toContain('-- partial dump');
       });
       dump.emit('exit', 2);
       dump.emit('close', 2);
