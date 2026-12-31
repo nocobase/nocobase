@@ -51,14 +51,14 @@ https://github.com/user-attachments/assets/b7631123-7f15-4878-af9f-38646a550b4c
 
 ## 30 多项企业级通用能力，开箱即用
 
-| 分组 | 内置能力 |
-| --- | --- |
-| **身份与权限** | [认证与登录](https://www.nocobase.com/zh-CN/features/authentication/)（OIDC、社交登录、LDAP、2FA、通行密钥、API 密钥）、[角色与精细权限](https://www.nocobase.com/zh-CN/features/permissions/)（页面、操作、行级数据与字段）、[组织架构](https://www.nocobase.com/zh-CN/features/organization/)、[审计日志](https://www.nocobase.com/zh-CN/features/audit/) |
-| **流程与协作** | [审批](https://www.nocobase.com/zh-CN/features/approvals/)（代码化定义与在线设计器、会签、委托与 Agent 预审）、[业务流转](https://www.nocobase.com/zh-CN/features/lifecycles/)、[通知](https://www.nocobase.com/zh-CN/features/notifications/)（站内信、邮件、短信、飞书、钉钉、Web Push）、[邮箱](https://www.nocobase.com/zh-CN/features/mail/) |
-| **数据与文件** | [数据库](https://www.nocobase.com/zh-CN/features/database/)（多数据库连接、版本化迁移与回滚）、[文件存储](https://www.nocobase.com/zh-CN/features/storage/)（本地与 S3/OSS、在线预览、记录级权限）、[模板打印](https://www.nocobase.com/zh-CN/features/printing/)（Word / Excel / PPT） |
-| **AI** | [业务 Agent](https://www.nocobase.com/zh-CN/features/agents/)（云端与本地模型、权限继承、关键操作人工确认）、[知识库](https://www.nocobase.com/zh-CN/features/knowledge/)（版本与审阅、全文与语义检索、引用原文） |
-| **开发与扩展** | [Agent 友好的工程](https://www.nocobase.com/zh-CN/features/agent-ready/)（统一结构、规范、Skills 与 CLI）、[插件与局部接管](https://www.nocobase.com/zh-CN/features/plugins/)（按页面或接口 `eject`）、[后台任务与消息](https://www.nocobase.com/zh-CN/features/jobs/)（定时任务、持久化队列、事务消息） |
-| **多应用与运维** | [部署与升级](https://www.nocobase.com/zh-CN/features/deployment/)（标准化升级与自动回滚）、[多门户与多应用](https://www.nocobase.com/zh-CN/features/multi-app/)、[多租户](https://www.nocobase.com/zh-CN/features/multi-tenant/)、[集群高可用](https://www.nocobase.com/zh-CN/features/high-availability/) |
+| 分组             | 内置能力                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **身份与权限**   | [认证与登录](https://www.nocobase.com/zh-CN/features/authentication/)（OIDC、社交登录、LDAP、2FA、通行密钥、API 密钥）、[角色与精细权限](https://www.nocobase.com/zh-CN/features/permissions/)（页面、操作、行级数据与字段）、[组织架构](https://www.nocobase.com/zh-CN/features/organization/)、[审计日志](https://www.nocobase.com/zh-CN/features/audit/) |
+| **流程与协作**   | [审批](https://www.nocobase.com/zh-CN/features/approvals/)（代码化定义与在线设计器、会签、委托与 Agent 预审）、[业务流转](https://www.nocobase.com/zh-CN/features/lifecycles/)、[通知](https://www.nocobase.com/zh-CN/features/notifications/)（站内信、邮件、短信、飞书、钉钉、Web Push）、[邮箱](https://www.nocobase.com/zh-CN/features/mail/)           |
+| **数据与文件**   | [数据库](https://www.nocobase.com/zh-CN/features/database/)（多数据库连接、版本化迁移与回滚）、[文件存储](https://www.nocobase.com/zh-CN/features/storage/)（本地与 S3/OSS、在线预览、记录级权限）、[模板打印](https://www.nocobase.com/zh-CN/features/printing/)（Word / Excel / PPT）                                                                     |
+| **AI**           | [业务 Agent](https://www.nocobase.com/zh-CN/features/agents/)（云端与本地模型、权限继承、关键操作人工确认）、[知识库](https://www.nocobase.com/zh-CN/features/knowledge/)（版本与审阅、全文与语义检索、引用原文）                                                                                                                                           |
+| **开发与扩展**   | [Agent 友好的工程](https://www.nocobase.com/zh-CN/features/agent-ready/)（统一结构、规范、Skills 与 CLI）、[插件与局部接管](https://www.nocobase.com/zh-CN/features/plugins/)（按页面或接口 `eject`）、[后台任务与消息](https://www.nocobase.com/zh-CN/features/jobs/)（定时任务、持久化队列、事务消息）                                                    |
+| **多应用与运维** | [部署与升级](https://www.nocobase.com/zh-CN/features/deployment/)（标准化升级与自动回滚）、[多门户与多应用](https://www.nocobase.com/zh-CN/features/multi-app/)、[多租户](https://www.nocobase.com/zh-CN/features/multi-tenant/)、[集群高可用](https://www.nocobase.com/zh-CN/features/high-availability/)                                                  |
 
 **不绑定编码工具、模型和数据库：**
 
@@ -131,16 +131,16 @@ my-app/
 <details>
 <summary>查看本仓库的目录结构</summary>
 
-| 目录 | 说明 |
-| --- | --- |
-| `packages/app/` | 应用运行时（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`） |
-| `packages/plugins/` | 产品功能插件（认证、授权、组织、审批、文件、通知、邮件、定时任务、Agent、知识库、发布管理等） |
-| `packages/libs/` | 独立基础库（`db` 及多数据库方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` 等） |
-| `packages/templates/` | `create-app` 使用的应用模板（`app-template-default`） |
-| `packages/examples/` | 演示各项基础能力用法的参考示例插件 |
-| `packages/tools/` | 脚手架、测试、安装部署与构建工具（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`） |
-| `ui-library/` | 基于 Tailwind CSS 和 Base UI / shadcn 的 React UI 组件库 |
-| `skills/` | 全局 Agent 技能（`nocobase-create-app`、`nocobase-app-installer`、`nocobase-app-plugin-development`） |
+| 目录                  | 说明                                                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | 应用运行时（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`）                                                             |
+| `packages/plugins/`   | 产品功能插件（认证、授权、组织、审批、文件、通知、邮件、定时任务、Agent、知识库、发布管理等）                                                                              |
+| `packages/libs/`      | 独立基础库（`db` 及多数据库方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` 等） |
+| `packages/templates/` | `create-app` 使用的应用模板（`app-template-default`）                                                                                                                      |
+| `packages/examples/`  | 演示各项基础能力用法的参考示例插件                                                                                                                                         |
+| `packages/tools/`     | 脚手架、测试、安装部署与构建工具（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`）                                                            |
+| `ui-library/`         | 基于 Tailwind CSS 和 Base UI / shadcn 的 React UI 组件库                                                                                                                   |
+| `skills/`             | 全局 Agent 技能（`nocobase-create-app`、`nocobase-app-installer`、`nocobase-app-plugin-development`）                                                                      |
 
 </details>
 

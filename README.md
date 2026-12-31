@@ -51,14 +51,14 @@ Your application source code lives in your own Git repository. Once deployed, ev
 
 ## 30+ enterprise capabilities, ready out of the box
 
-| Area | Built-in capabilities |
-| --- | --- |
-| **Identity & Access** | [Authentication](https://www.nocobase.com/features/authentication/) (OIDC, social login, LDAP, 2FA, passkeys, API keys), [Permissions](https://www.nocobase.com/features/permissions/) (page, action, row-level, and field), [Organization](https://www.nocobase.com/features/organization/), [Audit Logs](https://www.nocobase.com/features/audit/) |
-| **Workflow & Collaboration** | [Approvals](https://www.nocobase.com/features/approvals/) (flows as code and visual designer, voting, delegation, agent pre-review), [Record Lifecycles](https://www.nocobase.com/features/lifecycles/), [Notifications](https://www.nocobase.com/features/notifications/) (in-app, email, SMS, Feishu, DingTalk, Web Push), [Mail](https://www.nocobase.com/features/mail/) |
-| **Data & Files** | [Database](https://www.nocobase.com/features/database/) (multi-connection, versioned migrations and rollbacks), [File Storage](https://www.nocobase.com/features/storage/) (local and S3/OSS, browser previews, record-level access), [Template Printing](https://www.nocobase.com/features/printing/) (Word / Excel / PowerPoint) |
-| **AI** | [Business Agents](https://www.nocobase.com/features/agents/) (cloud and local models, inherited permissions, human sign-off), [Knowledge Base](https://www.nocobase.com/features/knowledge/) (versions and reviews, full-text and semantic search, citations) |
-| **Development & Extensibility** | [Agent-Ready Codebase](https://www.nocobase.com/features/agent-ready/) (consistent layout, conventions, skills, and CLI), [Plugins & Eject](https://www.nocobase.com/features/plugins/) (per-page or per-API `eject`), [Jobs & Messaging](https://www.nocobase.com/features/jobs/) (scheduled jobs, persistent queues, transactional messaging) |
-| **Multi-App & Operations** | [Deployment & Upgrades](https://www.nocobase.com/features/deployment/) (standardized upgrades and auto-rollback), [Multi-Portal & Multi-App](https://www.nocobase.com/features/multi-app/), [Multi-Tenancy](https://www.nocobase.com/features/multi-tenant/), [High Availability](https://www.nocobase.com/features/high-availability/) |
+| Area                            | Built-in capabilities                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Identity & Access**           | [Authentication](https://www.nocobase.com/features/authentication/) (OIDC, social login, LDAP, 2FA, passkeys, API keys), [Permissions](https://www.nocobase.com/features/permissions/) (page, action, row-level, and field), [Organization](https://www.nocobase.com/features/organization/), [Audit Logs](https://www.nocobase.com/features/audit/)                         |
+| **Workflow & Collaboration**    | [Approvals](https://www.nocobase.com/features/approvals/) (flows as code and visual designer, voting, delegation, agent pre-review), [Record Lifecycles](https://www.nocobase.com/features/lifecycles/), [Notifications](https://www.nocobase.com/features/notifications/) (in-app, email, SMS, Feishu, DingTalk, Web Push), [Mail](https://www.nocobase.com/features/mail/) |
+| **Data & Files**                | [Database](https://www.nocobase.com/features/database/) (multi-connection, versioned migrations and rollbacks), [File Storage](https://www.nocobase.com/features/storage/) (local and S3/OSS, browser previews, record-level access), [Template Printing](https://www.nocobase.com/features/printing/) (Word / Excel / PowerPoint)                                           |
+| **AI**                          | [Business Agents](https://www.nocobase.com/features/agents/) (cloud and local models, inherited permissions, human sign-off), [Knowledge Base](https://www.nocobase.com/features/knowledge/) (versions and reviews, full-text and semantic search, citations)                                                                                                                |
+| **Development & Extensibility** | [Agent-Ready Codebase](https://www.nocobase.com/features/agent-ready/) (consistent layout, conventions, skills, and CLI), [Plugins & Eject](https://www.nocobase.com/features/plugins/) (per-page or per-API `eject`), [Jobs & Messaging](https://www.nocobase.com/features/jobs/) (scheduled jobs, persistent queues, transactional messaging)                              |
+| **Multi-App & Operations**      | [Deployment & Upgrades](https://www.nocobase.com/features/deployment/) (standardized upgrades and auto-rollback), [Multi-Portal & Multi-App](https://www.nocobase.com/features/multi-app/), [Multi-Tenancy](https://www.nocobase.com/features/multi-tenant/), [High Availability](https://www.nocobase.com/features/high-availability/)                                      |
 
 **No lock-in to coding tools, models, or databases:**
 
@@ -131,16 +131,16 @@ When a new version ships, `pnpm nocobase skills sync` updates your bundled skill
 <details>
 <summary>Explore the repository structure</summary>
 
-| Directory | Contents |
-| --- | --- |
-| `packages/app/` | Application runtime (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
-| `packages/plugins/` | Product feature plugins (authentication, authorization, organization, approvals, files, notifications, mail, scheduler, agents, knowledge, releases, and more) |
-| `packages/libs/` | Standalone libraries (`db` and SQL dialects, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, and more) |
-| `packages/templates/` | Application starter template scaffolded by `create-app` (`app-template-default`) |
-| `packages/examples/` | Reference plugins demonstrating individual built-in capabilities |
-| `packages/tools/` | Scaffolding, testing, deployment, and build tooling (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
-| `ui-library/` | Shared React UI component library built on Tailwind CSS and Base UI / shadcn |
-| `skills/` | Global agent skills (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
+| Directory             | Contents                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | Application runtime (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                       |
+| `packages/plugins/`   | Product feature plugins (authentication, authorization, organization, approvals, files, notifications, mail, scheduler, agents, knowledge, releases, and more)                               |
+| `packages/libs/`      | Standalone libraries (`db` and SQL dialects, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, and more) |
+| `packages/templates/` | Application starter template scaffolded by `create-app` (`app-template-default`)                                                                                                             |
+| `packages/examples/`  | Reference plugins demonstrating individual built-in capabilities                                                                                                                             |
+| `packages/tools/`     | Scaffolding, testing, deployment, and build tooling (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                            |
+| `ui-library/`         | Shared React UI component library built on Tailwind CSS and Base UI / shadcn                                                                                                                 |
+| `skills/`             | Global agent skills (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                                     |
 
 </details>
 

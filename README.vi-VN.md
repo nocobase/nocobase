@@ -51,14 +51,14 @@ Toàn bộ mã nguồn nghiệp vụ nằm trong kho Git của riêng bạn. Khi
 
 ## Hơn 30 tính năng doanh nghiệp sẵn dùng
 
-| Nhóm | Tính năng tích hợp sẵn |
-| --- | --- |
-| **Danh tính & Phân quyền** | [Xác thực](https://www.nocobase.com/vi-VN/features/authentication/) (OIDC, đăng nhập mạng xã hội, LDAP, 2FA, passkey, khóa API), [Phân quyền](https://www.nocobase.com/vi-VN/features/permissions/) (theo trang, thao tác, dòng và trường), [Cơ cấu tổ chức](https://www.nocobase.com/vi-VN/features/organization/), [Nhật ký kiểm toán](https://www.nocobase.com/vi-VN/features/audit/) |
-| **Quy trình & Cộng tác** | [Phê duyệt](https://www.nocobase.com/vi-VN/features/approvals/) (định nghĩa bằng mã nguồn và trình thiết kế trực quan, biểu quyết, ủy quyền, agent rà soát trước), [Vòng đời bản ghi](https://www.nocobase.com/vi-VN/features/lifecycles/), [Thông báo](https://www.nocobase.com/vi-VN/features/notifications/) (trong ứng dụng, email, SMS, Feishu, DingTalk, Web Push), [Email](https://www.nocobase.com/vi-VN/features/mail/) |
-| **Dữ liệu & Tệp tin** | [Cơ sở dữ liệu](https://www.nocobase.com/vi-VN/features/database/) (đa kết nối, migration có phiên bản và hoàn tác), [Lưu trữ tệp tin](https://www.nocobase.com/vi-VN/features/storage/) (cục bộ và S3/OSS, xem trước trên trình duyệt, phân quyền theo bản ghi), [In theo mẫu](https://www.nocobase.com/vi-VN/features/printing/) (Word / Excel / PowerPoint) |
-| **AI** | [Agent nghiệp vụ](https://www.nocobase.com/vi-VN/features/agents/) (mô hình đám mây và cục bộ, kế thừa quyền, xác nhận thủ công), [Kho tri thức](https://www.nocobase.com/vi-VN/features/knowledge/) (phiên bản và duyệt sửa, tìm kiếm toàn văn & ngữ nghĩa, trích dẫn nguồn) |
-| **Phát triển & Mở rộng** | [Mã nguồn sẵn sàng cho agent](https://www.nocobase.com/vi-VN/features/agent-ready/) (cấu trúc thống nhất, quy ước, Skills và CLI), [Plugin & Tách mã nguồn](https://www.nocobase.com/vi-VN/features/plugins/) (`eject` theo trang hoặc API), [Tác vụ & Truyền tin](https://www.nocobase.com/vi-VN/features/jobs/) (tác vụ định kỳ, hàng đợi bền vững, truyền tin theo giao dịch) |
-| **Đa ứng dụng & Vận hành** | [Triển khai & Nâng cấp](https://www.nocobase.com/vi-VN/features/deployment/) (nâng cấp chuẩn hóa và tự động hoàn tác), [Đa cổng & Đa ứng dụng](https://www.nocobase.com/vi-VN/features/multi-app/), [Đa khách thuê](https://www.nocobase.com/vi-VN/features/multi-tenant/), [Tính sẵn sàng cao](https://www.nocobase.com/vi-VN/features/high-availability/) |
+| Nhóm                       | Tính năng tích hợp sẵn                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Danh tính & Phân quyền** | [Xác thực](https://www.nocobase.com/vi-VN/features/authentication/) (OIDC, đăng nhập mạng xã hội, LDAP, 2FA, passkey, khóa API), [Phân quyền](https://www.nocobase.com/vi-VN/features/permissions/) (theo trang, thao tác, dòng và trường), [Cơ cấu tổ chức](https://www.nocobase.com/vi-VN/features/organization/), [Nhật ký kiểm toán](https://www.nocobase.com/vi-VN/features/audit/)                                         |
+| **Quy trình & Cộng tác**   | [Phê duyệt](https://www.nocobase.com/vi-VN/features/approvals/) (định nghĩa bằng mã nguồn và trình thiết kế trực quan, biểu quyết, ủy quyền, agent rà soát trước), [Vòng đời bản ghi](https://www.nocobase.com/vi-VN/features/lifecycles/), [Thông báo](https://www.nocobase.com/vi-VN/features/notifications/) (trong ứng dụng, email, SMS, Feishu, DingTalk, Web Push), [Email](https://www.nocobase.com/vi-VN/features/mail/) |
+| **Dữ liệu & Tệp tin**      | [Cơ sở dữ liệu](https://www.nocobase.com/vi-VN/features/database/) (đa kết nối, migration có phiên bản và hoàn tác), [Lưu trữ tệp tin](https://www.nocobase.com/vi-VN/features/storage/) (cục bộ và S3/OSS, xem trước trên trình duyệt, phân quyền theo bản ghi), [In theo mẫu](https://www.nocobase.com/vi-VN/features/printing/) (Word / Excel / PowerPoint)                                                                   |
+| **AI**                     | [Agent nghiệp vụ](https://www.nocobase.com/vi-VN/features/agents/) (mô hình đám mây và cục bộ, kế thừa quyền, xác nhận thủ công), [Kho tri thức](https://www.nocobase.com/vi-VN/features/knowledge/) (phiên bản và duyệt sửa, tìm kiếm toàn văn & ngữ nghĩa, trích dẫn nguồn)                                                                                                                                                    |
+| **Phát triển & Mở rộng**   | [Mã nguồn sẵn sàng cho agent](https://www.nocobase.com/vi-VN/features/agent-ready/) (cấu trúc thống nhất, quy ước, Skills và CLI), [Plugin & Tách mã nguồn](https://www.nocobase.com/vi-VN/features/plugins/) (`eject` theo trang hoặc API), [Tác vụ & Truyền tin](https://www.nocobase.com/vi-VN/features/jobs/) (tác vụ định kỳ, hàng đợi bền vững, truyền tin theo giao dịch)                                                 |
+| **Đa ứng dụng & Vận hành** | [Triển khai & Nâng cấp](https://www.nocobase.com/vi-VN/features/deployment/) (nâng cấp chuẩn hóa và tự động hoàn tác), [Đa cổng & Đa ứng dụng](https://www.nocobase.com/vi-VN/features/multi-app/), [Đa khách thuê](https://www.nocobase.com/vi-VN/features/multi-tenant/), [Tính sẵn sàng cao](https://www.nocobase.com/vi-VN/features/high-availability/)                                                                      |
 
 **Không bị ràng buộc vào công cụ lập trình, model hay cơ sở dữ liệu:**
 
@@ -131,16 +131,16 @@ Khi có phiên bản mới, `pnpm nocobase skills sync` cập nhật Skills đi 
 <details>
 <summary>Khám phá cấu trúc kho mã nguồn</summary>
 
-| Thư mục | Nội dung |
-| --- | --- |
-| `packages/app/` | Runtime ứng dụng (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
-| `packages/plugins/` | Các plugin tính năng (xác thực, phân quyền, tổ chức, phê duyệt, tệp tin, thông báo, email, lập lịch, agent, kho tri thức, phát hành, v.v.) |
-| `packages/libs/` | Thư viện độc lập (`db` và các dialect SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, v.v.) |
-| `packages/templates/` | Mẫu khởi tạo ứng dụng cho `create-app` (`app-template-default`) |
-| `packages/examples/` | Các plugin tham chiếu minh họa từng tính năng tích hợp |
-| `packages/tools/` | Công cụ khởi tạo, kiểm thử, cài đặt và đóng gói (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
-| `ui-library/` | Thư viện component React UI dùng chung trên nền Tailwind CSS và Base UI / shadcn |
-| `skills/` | Skills toàn cục cho agent (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
+| Thư mục               | Nội dung                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | Runtime ứng dụng (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                    |
+| `packages/plugins/`   | Các plugin tính năng (xác thực, phân quyền, tổ chức, phê duyệt, tệp tin, thông báo, email, lập lịch, agent, kho tri thức, phát hành, v.v.)                                             |
+| `packages/libs/`      | Thư viện độc lập (`db` và các dialect SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, v.v.) |
+| `packages/templates/` | Mẫu khởi tạo ứng dụng cho `create-app` (`app-template-default`)                                                                                                                        |
+| `packages/examples/`  | Các plugin tham chiếu minh họa từng tính năng tích hợp                                                                                                                                 |
+| `packages/tools/`     | Công cụ khởi tạo, kiểm thử, cài đặt và đóng gói (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                          |
+| `ui-library/`         | Thư viện component React UI dùng chung trên nền Tailwind CSS và Base UI / shadcn                                                                                                       |
+| `skills/`             | Skills toàn cục cho agent (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                         |
 
 </details>
 
