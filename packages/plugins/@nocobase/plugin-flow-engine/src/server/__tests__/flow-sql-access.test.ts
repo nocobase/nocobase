@@ -38,13 +38,13 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     const response = await root.post('/flowSql:save').send({ uid, sql, dataSourceKey });
     expect(response.status).toBe(200);
   };
-  async function page(uid: string, parentId?: number) {
+  async function page(uid: string, parentId?: number, pageLayout = layout) {
     const routes = app.db.getRepository('desktopRoutes');
     const page = await routes.create({
-      values: { type: 'flowPage', parentId, schemaUid: uid, title: uid, enableTabs: false, uiLayouts: [layout] },
+      values: { type: 'flowPage', parentId, schemaUid: uid, title: uid, enableTabs: false, uiLayouts: [pageLayout] },
     });
     const tab = await routes.create({
-      values: { type: 'tabs', parentId: page.id, schemaUid: uid + '-tab', hidden: true, uiLayouts: [layout] },
+      values: { type: 'tabs', parentId: page.id, schemaUid: uid + '-tab', hidden: true, uiLayouts: [pageLayout] },
     });
     const grid = uid + '-grid';
     await models.ensureRouteContent({ uid: grid, parentId: uid + '-tab', subKey: 'grid', use: 'BlockGridModel' });
@@ -878,6 +878,66 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       await permissions.create({ values: grant });
       expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
     }
+  });
+
+  it('checks mobile page events and referenced blocks in nested mobile popups against the active layout and menu', async () => {
+    const mobile = 'mobile-layout-model';
+    const group = await app.db.getRepository('desktopRoutes').create({
+      values: { type: 'group', title: 'Mobile', schemaUid: 'mobile-group', uiLayouts: [mobile] },
+    });
+    const { grid, tab } = await page('mobile-page', group.id, mobile);
+    const code = 'await ctx.sql.runById(ctx.model.uid);';
+    const rootUid = 'mobile-root';
+    await models.upsertModel({
+      uid: rootUid,
+      parentId: 'mobile-page',
+      subKey: 'page',
+      subType: 'object',
+      use: 'MobileRootPageModel',
+      flowRegistry: {
+        load: { on: { eventName: 'beforeRender' }, steps: { sql: { use: 'runjs', defaultParams: { code } } } },
+      },
+    });
+    const blockUid = 'mobile-block';
+    await models.insertModel(jsBlock(blockUid, code));
+    const inner = popup('mobile-inner', {
+      uid: 'mobile-ref',
+      use: 'ReferenceBlockModel',
+      stepParams: { referenceSettings: { target: { mode: 'reference', targetUid: blockUid } } },
+    });
+    inner.subModels.page.use = 'MobileChildPageModel';
+    const outer = popup('mobile-outer', inner);
+    outer.subModels.page.use = 'MobileChildPageModel';
+    await mount(grid, outer);
+    await save(rootUid, 'select 1 as n');
+    await save(blockUid, 'select 2 as n');
+    const rootContext = { modelUid: rootUid, layout: mobile, views: [{ uid: 'mobile-page' }] };
+    const blockContext = {
+      modelUid: blockUid,
+      layout: mobile,
+      views: [...rootContext.views, { uid: 'mobile-outer' }, { uid: 'mobile-inner' }],
+      references: ['mobile-ref'],
+    };
+    for (const [sqlContext, n] of [
+      [rootContext, 1],
+      [blockContext, 2],
+    ] as const) {
+      const uid = sqlContext.modelUid;
+      expect((await getBind(member, uid, sqlContext)).status).toBe(200);
+      expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n }]);
+      expect((await getBind(member, uid, { ...sqlContext, layout })).status).toBe(404);
+      expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
+    }
+    expect((await getBind(member, blockUid, { ...blockContext, views: blockContext.views.slice(0, 2) })).status).toBe(
+      404,
+    );
+    expect((await getBind(member, blockUid, { ...blockContext, references: [] })).status).toBe(404);
+    const permissions = app.db.getRepository('rolesDesktopRoutes');
+    await permissions.destroy({ filter: { roleName: 'member', desktopRouteId: tab.id } });
+    expect((await run(member, blockUid, { sqlContext: blockContext })).status).toBe(404);
+    expect((await getBind(member, rootUid, rootContext)).status).toBe(200);
+    await permissions.destroy({ filter: { roleName: 'member', desktopRouteId: group.id } });
+    expect((await run(member, rootUid, { sqlContext: rootContext })).status).toBe(404);
   });
 
   it('requires the actual tab and every menu ancestor for the active role', async () => {
