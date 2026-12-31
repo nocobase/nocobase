@@ -142,35 +142,4 @@ export async function quality(
   });
   data.assets();
   await optionalModules(data, app, mail);
-  const v = data.values;
-  for (const [entity, recordId, readBack] of [
-    ['apikey', v.keyId, '/api/apiKeys/' + v.keyId],
-    ['api_key_system_keys', v.identityId, '/api/systemApiKeys/' + v.identityId],
-    [
-      'ag_conversations',
-      v.conversationId,
-      '/api/agents/conversations/' + v.conversationId,
-    ],
-    [
-      'ag_chat_attachments',
-      v.attachmentId,
-      '/api/agents/chatAttachments/' + v.attachmentId + '/content',
-    ],
-    [
-      'approval_flow_attachments',
-      v.fileId,
-      '/api/approvalFlows/documents/' + v.documentId + '/files/' + v.fileId,
-    ],
-  ] as const) {
-    if (recordId)
-      data.protected.push({
-        entity,
-        id: recordId,
-        markers: [String(recordId)],
-        read: ['admin'],
-        write: ['admin'],
-        readBack,
-        boundary: 'personal',
-      });
-  }
 }

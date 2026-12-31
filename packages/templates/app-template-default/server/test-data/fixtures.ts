@@ -37,7 +37,7 @@ export class Fixtures {
   readonly protected: ProtectedRecord[] = [];
   readonly values: Record<string, string | number> = {
     key: 'root',
-    page: 'members',
+    page: 1,
   };
   readonly missing: Record<string, string> = {
     actionKey:
@@ -48,7 +48,7 @@ export class Fixtures {
   readonly counts: Record<string, number> = {};
   readonly samples: Record<string, { parameters: Row }> = {};
   readonly paths: Record<string, Row> = {
-    '/settings/department/:page': { page: 'fixture-not-found' },
+    '/settings/department/:page': { page: 'members' },
     '/settings/roles/:key/edit': { key: 'root' },
   };
   readonly files = new Map<string, Buffer>();
@@ -76,6 +76,22 @@ export class Fixtures {
       executable: false,
     };
   }
+  protectPersonal(
+    entity: string,
+    id: string | number,
+    marker: string,
+    readBack: string,
+  ) {
+    this.protected.push({
+      entity,
+      id,
+      markers: [marker],
+      read: ['admin'],
+      write: ['admin'],
+      readBack,
+      boundary: 'personal',
+    });
+  }
   assets() {
     const file = '00000000-0000-4000-8000-000000000144.png';
     this.values.file = file;
@@ -90,10 +106,17 @@ export class Fixtures {
     const id = '00000000-0000-4000-8000-000000000145';
     const conversationId = String(this.values.conversationId);
     this.values.attachmentId = id;
+    const text = 'Protected chat attachment';
+    this.protectPersonal(
+      'ag_chat_attachments',
+      id,
+      text,
+      '/api/agents/chatAttachments/' + id + '/content',
+    );
     this.add(
       'ag_chat_attachments',
       {
-        ...this.attachment(id),
+        ...this.attachment(id, text),
         uploader_id: this.admin,
         conversation_id: conversationId,
         message_id: conversationId + '-welcome',
@@ -101,9 +124,9 @@ export class Fixtures {
       { id, conversationId },
     );
   }
-  attachment(id: string) {
+  attachment(id: string, text: string) {
     const key = 'fixture-files/' + id + '.txt',
-      bytes = Buffer.from('Example attachment ' + id);
+      bytes = Buffer.from(text);
     this.files.set(key, bytes);
     return {
       id,
@@ -117,7 +140,7 @@ export class Fixtures {
     };
   }
   private readonly rows = new Map<string, Row[]>();
-  static async open(db: Knex.Transaction, database?: string) {
+  static async open(db: Knex.Transaction, grants: string[], database?: string) {
     if (database) {
       const {
         rows: [actual],
@@ -147,9 +170,9 @@ export class Fixtures {
         'a.permission_set_key': 'root',
       })
       .first<Admin>('u.id', 'u.created_at');
-    return new Fixtures(admin);
+    return new Fixtures(grants, admin);
   }
-  private constructor(admin?: Admin) {
+  private constructor(grants: string[], admin?: Admin) {
     if (!admin)
       throw new Error(
         'Initialize the isolated database with INITIAL_ADMIN_EMAIL=admin@example.test',
@@ -163,7 +186,7 @@ export class Fixtures {
       id: this.admin,
       key: 'admin',
       signIn: { email: 'admin@example.test' },
-      grants: ['*'],
+      grants,
       purpose: 'Native administrator',
     });
   }
@@ -244,7 +267,7 @@ export class Fixtures {
             'GET /api/notifications/dispatches',
             'GET /api/notifications/dispatches/{dispatchId}',
           ],
-          access: 'notification/read',
+          action: 'notification/read',
           reason: 'Notification settings read grant.',
         },
         {
@@ -252,7 +275,7 @@ export class Fixtures {
             'PUT /api/notifications/templates/{templateId}',
             'DELETE /api/notifications/templates/{templateId}',
           ],
-          access: 'notification/manage',
+          action: 'notification/manage',
           reason: 'Notification settings manage grant.',
         },
         {
