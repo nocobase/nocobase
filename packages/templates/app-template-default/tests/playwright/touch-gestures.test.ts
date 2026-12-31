@@ -316,7 +316,11 @@ base.describe('views of the running application', () => {
             await drag(page, { x: 60, y: 500 }, { x: 290 });
           else await page.evaluate(() => history.back());
         };
-        await page.getByRole('button', { name: 'Open chat' }).tap();
+        await page.getByRole('button', { name: 'More actions' }).tap();
+        await page
+          .getByRole('dialog', { name: 'More actions' })
+          .getByRole('button', { name: 'Open chat' })
+          .tap();
         const panel = page.getByTestId('chat-panel');
         await panel.getByTestId('chat-history-button').tap();
         const arrow = panel.getByTestId('chat-history-back');
