@@ -2,7 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { AppConfigAccessor } from '@nocobase/app-server/config';
-import type { DatabaseConnection } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+} from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -641,6 +644,8 @@ export function createSourceService(
           await createContainer(directory, id, placement, actor, persist);
         else await options.connection().transaction(persist);
       } catch (error) {
+        // Another source may have claimed the name or authenticator since validation.
+        if (isUniqueConstraintViolation(error)) throw changedError(text);
         throw departmentProblem(text, error);
       }
     });

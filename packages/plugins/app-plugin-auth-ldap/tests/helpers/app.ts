@@ -70,8 +70,10 @@ import authLdap, {
 /** Every audit event the test applications recorded, oldest first. */
 export const auditEvents: AuditEvent[] = [];
 
-/** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
+// A restart of the same test installation must still open the saved connections.
 const sourceKey = randomBytes(32).toString('hex');
+
+/** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
 export interface LdapTestAppOptions {
   /** The Better Auth plugins in `auth.plugins`, or `undefined` to leave the list out; `[ldap(runtime)]` by default. */
   readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[] | undefined;

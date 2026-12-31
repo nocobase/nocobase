@@ -86,6 +86,8 @@ const migration: MigrationDefinition = defineMigration({
         );
     }
     for (const [id, { connection, options, ...settings }] of sources) {
+      // A sync of a file-only source could leave just its confirmation marker in the store.
+      if (!connection && !options && !Object.keys(settings).length) continue;
       if (
         typeof settings.name !== 'string' ||
         !settings.sourceType ||
@@ -116,11 +118,13 @@ const migration: MigrationDefinition = defineMigration({
           authenticator: settings.authenticator ?? null,
         })
         .execute();
+    }
+    // Do not remove an old entry until every source has been opened and saved.
+    for (const id of sources.keys())
       await query
         .deleteFrom('configEntries')
         .where('path', 'like', prefix + id + '.%')
         .execute();
-    }
   },
   async down(context: MigrationContext) {
     const { query, builder, container } = context;
@@ -144,12 +148,10 @@ const migration: MigrationDefinition = defineMigration({
       for (const { id, settings, sealedSettings } of rows) {
         const privateFields = sealedSettings
           ? (JSON.parse(
-              container
-                .resolve(secretsServiceToken)
-                .open(sealedSettings, {
-                  purpose: 'userSync.source',
-                  aad: [id],
-                }),
+              container.resolve(secretsServiceToken).open(sealedSettings, {
+                purpose: 'userSync.source',
+                aad: [id],
+              }),
             ) as Fields)
           : {};
         for (const [path, value] of flatten(

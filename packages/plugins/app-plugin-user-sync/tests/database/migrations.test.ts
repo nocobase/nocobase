@@ -195,6 +195,14 @@ const migration = '202612310001_create_user_sync_sources';
 describeMigration(migration, {
   sources,
   async before({ connection }) {
+    await connection.query
+      .insertInto('configEntries')
+      .values({
+        path: 'userSync.sources.fileonly.confirmedRunId',
+        value: 'legacy',
+        updatedAt: at,
+      })
+      .execute();
     for (const [field, value] of Object.entries({
       name: 'Office',
       sourceType: 'ldap',

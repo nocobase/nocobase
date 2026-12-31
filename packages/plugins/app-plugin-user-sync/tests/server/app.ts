@@ -189,10 +189,7 @@ export const directory: UserSyncSourceType = {
 };
 
 /** A store several applications can share, as two processes share the database. */
-export function memoryStore(): ConfigStore & {
-  /** Runs before the next write, to let another change win. */
-  beforeWrite?: () => Promise<void>;
-} {
+export function memoryStore(): ConfigStore {
   let snapshot: Awaited<ReturnType<ConfigStore['read']>> = {
     revision: '1',
     entries: {},
@@ -202,10 +199,7 @@ export function memoryStore(): ConfigStore & {
     shared: true,
     supportsSecrets: true,
     read: () => Promise.resolve(snapshot),
-    async write(changes: readonly ConfigChange[], options) {
-      const hook = this.beforeWrite;
-      this.beforeWrite = undefined;
-      await hook?.();
+    write(changes: readonly ConfigChange[], options) {
       if (options.expectedRevision !== snapshot.revision)
         throw new ConfigRevisionConflictError();
       const entries = { ...snapshot.entries };
@@ -213,7 +207,7 @@ export function memoryStore(): ConfigStore & {
         if (change.op === 'set') entries[change.path] = change.value;
         else delete entries[change.path];
       snapshot = { revision: String(Number(snapshot.revision) + 1), entries };
-      return snapshot;
+      return Promise.resolve(snapshot);
     },
   };
 }

@@ -503,6 +503,20 @@ describe('an application with LDAP sources', () => {
           authenticator: 'corp',
           options: await sync.defaults('corp'),
         });
+        const settings = await sync.send(
+          'GET',
+          '/authentication/settings/authenticators',
+        );
+        expect(
+          settings.body.data.find(
+            (item: { name: string }) => item.name === 'corp',
+          ),
+        ).toMatchObject({
+          values: { userSearch: { base: AUTHENTICATOR.userSearch.base } },
+          secrets: { bindPassword: true },
+          usedBy: [],
+        });
+        expect(settings.text).not.toContain(AUTHENTICATOR.bindPassword);
         await sync.addSource('HR', {
           sourceType: 'hr',
           connectionMode: 'standalone',

@@ -440,7 +440,6 @@ afterEach(() => {
   delete refuses.createUser;
   delete refuses.linkAccount;
   delete refuses.updateUser;
-  store.beforeWrite = undefined;
 });
 
 describe('a sync from start to end', () => {
