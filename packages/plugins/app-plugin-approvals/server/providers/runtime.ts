@@ -1,9 +1,11 @@
+import { notificationServiceToken } from '@nocobase/notification';
 import { chunked } from '../batches.js';
 import { cleanOrphanAttachments } from '../documents/attachments.js';
 import {
   userScopeServiceToken,
   userRoleScopeRegistryToken,
 } from '@nocobase/app-plugin-users/server/tokens';
+import { hasErrors } from '../../shared/definition/problems.js';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { VERSION_TOPIC, type VersionChange } from '../../shared/names.js';
 import { driveManagerToken } from '@nocobase/app-server/drive';
@@ -17,7 +19,6 @@ import { ApprovalNoticeExtensions } from '../notifications/extensions.js';
 import {
   registerApprovalNoticeKinds,
   configuredNoticeChannels,
-  loadNotificationPlatform,
 } from '../notifications/register.js';
 import { databaseManagerToken } from '@nocobase/db';
 import {
@@ -175,10 +176,6 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         compiler: new FlowCompiler(),
         lock: this.lock(),
         checkContext: () => loadCheckContext(this.app),
-        resolveScope: (conditions, connection) =>
-          container
-            .resolve(userScopeServiceToken)
-            .resolve(conditions, { connection }),
         envFile: config.env.file,
         extensions,
         ...(extensions?.uiCode?.problems
@@ -202,6 +199,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         actions: container.resolve(approvalActionsToken),
         database,
         ...(defaultLocale ? { defaultLocale } : {}),
+        timeZone: container.resolve(approvalsConfigToken).timeZone,
         ...(logger ? { logger } : {}),
         hookRuntime: new ApprovalHookRuntime({
           reserved: extensions?.reservedHookCollections,
@@ -293,17 +291,16 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
           }
           return groups;
         },
-        roles: async () =>
-          container.has(authorizationToken)
-            ? (
-                await container
-                  .resolve(authorizationToken)
-                  .permissionSets.list()
-              ).map((set) => ({
-                key: set.key,
-                ...(set.title === undefined ? {} : { title: set.title }),
-              }))
-            : [],
+        roles: async () => {
+          if (!container.has(authorizationToken)) return [];
+          const { permissionSets } = container.resolve(authorizationToken);
+          return (await permissionSets.list())
+            .filter((set) => !permissionSets.protection(set.key)?.hidden)
+            .map((set) => ({
+              key: set.key,
+              ...(set.title === undefined ? {} : { title: set.title }),
+            }));
+        },
         engine: () => container.resolve(approvalEngineToken),
         deleteAttachment: (file) =>
           container.resolve(driveManagerToken).use(file.disk).delete(file.key),
@@ -315,12 +312,16 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
             ? { connections: Object.keys(database.connections) }
             : {}),
           ...(defaultLocale ? { defaultLocale } : {}),
+          timeZone: config.timeZone,
         },
       });
     });
     container.singleton(approvalPackagesToken, () => {
       const config = container.resolve(approvalsConfigToken);
       return new ApprovalPackages({
+        extensions: container.has(approvalExtensionsToken)
+          ? container.resolve(approvalExtensionsToken)
+          : undefined,
         definitions: container.resolve(approvalDefinitionsServiceToken),
         management: () => container.resolve(approvalManagementToken),
         dir: config.dir,
@@ -395,26 +396,19 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
     const { container } = this.app;
     const lifecycles = container.resolve(approvalLifecycleRuntimeToken);
 
-    const notification = await loadNotificationPlatform();
-    if (
-      notification &&
-      container.has(notification.notificationTemplateRegistryToken)
-    ) {
+    if (container.has(notificationServiceToken)) {
+      const notification = container.resolve(notificationServiceToken);
       const catalog = () => configuredNoticeChannels(this.app, notification);
       this.noticeChannels = catalog;
-      this.noticeDocumentUrl = documentUrl(
-        this.app,
-        notification.resolveNotificationTargetUrl,
-        '123',
-      );
+      this.noticeDocumentUrl = documentUrl(this.app, '123');
       const channels = () => [...catalog().keys()];
       this.releaseKinds = registerApprovalNoticeKinds(
         this.app,
-        container.resolve(notification.notificationTemplateRegistryToken),
+        notification.templates,
         channels,
         this.noticeDocumentUrl,
       );
-      this.notifier = createApprovalNotifier(this.app, notification, channels);
+      this.notifier = createApprovalNotifier(this.app, channels);
     }
     // Share the lifecycle scheduler's setup and shutdown, and one rule across workers.
     if (
@@ -512,6 +506,11 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         logger?.error(
           { key, status, problems },
           'An approval in the approvals directory has errors and was not imported.',
+        );
+      else if (status === 'created' && hasErrors(problems))
+        logger?.warn(
+          { key, status, ...details, missing, problems },
+          'An approval was imported. Fix its problems before using this version.',
         );
       else
         logger?.info(

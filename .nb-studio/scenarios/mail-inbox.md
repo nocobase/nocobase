@@ -35,6 +35,18 @@ function: Mailbox and message management
     "permission": true
   },
   {
+    "key": "mail-inbox.note",
+    "title": "A user leaves a message's private note without saving it",
+    "expected": "Cancel, the close button, Escape, clicking outside and browser Back ask before unsaved text is discarded, and Keep editing keeps the dialog and its text.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.note-save",
+    "title": "A user saves a message's private note after a failed attempt",
+    "expected": "The failed save keeps the dialog open with the text and the reason above it; saving again closes the dialog, reports Note saved and shows the note on the message after refresh.",
+    "permission": true
+  },
+  {
     "key": "mail-inbox.move",
     "title": "A user moves a message to another folder",
     "expected": "The message appears under the destination folder on the connected account.",
@@ -86,6 +98,13 @@ function: Mailbox and message management
     "title": "A user applies one action to several conversations at once",
     "expected": "The checked conversations are marked read or unread, archived, labeled or, after confirmation, deleted, and the user is told how many succeeded and failed.",
     "permission": true
+  },
+  {
+    "key": "mail-inbox.empty-last-page",
+    "title": "A user clears every message on the last page of a mailbox list",
+    "expected": "Mailboxes and Team mailboxes return to the last page that still has mail with the same folder, search and filters, and the footer shows the remaining total; the empty message appears only when nothing is left.",
+    "permission": true,
+    "requires": ["mail"]
   },
   {
     "key": "mail-inbox.quick-actions",
@@ -193,6 +212,11 @@ function: Mailbox and message management
     "key": "mail-inbox.former-addresses",
     "title": "A user opens a bookmark or OAuth return address to a former Mail address",
     "expected": "/mail, /mail/team and /mail/accounts open Mailboxes at /mailboxes, Team mailboxes at /mailboxes/team and Mail settings at /mailboxes/accounts with the query parameters, such as mailAuthorization=success&mailAccountId=…, and the hash kept, without a full page reload, and Back does not return to the former address."
+  },
+  {
+    "key": "mail-inbox.phone-back",
+    "title": "A phone user goes back from an open message",
+    "expected": "Browser Back or the back gesture returns to the message list with its page and scroll position kept, and the next one leaves Mail. After the Back to message list button, a single Back leaves Mail."
   }
 ]
 ```

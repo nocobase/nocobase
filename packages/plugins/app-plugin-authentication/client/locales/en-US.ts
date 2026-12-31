@@ -3,6 +3,18 @@ import type { LocaleResource } from '@nocobase/i18n';
 import errorMessages from '../actions/error-messages.js';
 
 const messages = {
+  accountMail: {
+    category: 'Accounts',
+    reset: 'Password reset',
+    verify: 'Email verification',
+    request: 'A user requests a password reset.',
+    signup: 'A user signs up or requests a verification link.',
+    recipient: 'Account email address',
+    rule: 'Sent directly when the built-in sender is enabled.',
+    language: 'Request language, with English as the fallback.',
+    app: 'Application name',
+    url: 'One-time link',
+  },
   settings: {
     title: 'Authentication',
     navigationDescription:
@@ -219,6 +231,8 @@ const messages = {
       config: 'Configured in {{path}}',
     },
     signIn: {
+      verificationLink:
+        'This verification link is invalid or has expired. Sign in with your password to get a new one.',
       failed: 'Could not sign in. Please try again.',
       notLinked:
         'This account is not linked to a user yet. Sign in another way, then link it in Account & security.',

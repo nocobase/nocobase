@@ -126,6 +126,34 @@ export const keptEnglish = [
   },
   {
     reason:
+      'What Amazon S3 and Alibaba Cloud OSS call this in their consoles, where the reader has to find the value.',
+    locales: ['zh-CN', 'zh-TW'],
+    texts: [
+      'Access Key ID',
+      'Access Key Secret',
+      'Bucket',
+      'Secret Access Key',
+    ],
+  },
+  {
+    reason:
+      'The word these languages use for a container of cloud storage, as the consoles of the services do.',
+    locales: ['es-ES', 'pt-BR', 'fr-FR', 'de-DE', 'vi-VN', 'id-ID'],
+    texts: ['Bucket'],
+  },
+  {
+    reason: 'The symbol of the unit megabyte beside a number.',
+    keys: ['disk.megabytes'],
+    texts: ['MB'],
+  },
+  {
+    reason: 'The international symbol of the unit millisecond.',
+    keys: ['drivers.units.ms'],
+    locales: ['es-ES', 'pt-BR', 'fr-FR', 'de-DE', 'vi-VN'],
+    texts: ['ms'],
+  },
+  {
+    reason:
       'The word cloud storage services use for this address in these languages, beside the host name.',
     locales: ['es-ES', 'pt-BR', 'id-ID'],
     texts: ['endpoint'],

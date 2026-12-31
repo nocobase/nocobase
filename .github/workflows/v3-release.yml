@@ -8,7 +8,7 @@ name: V3 Release
 #   - stable (no pre.json, or mode "exit" right after changeset pre exit): final versions under latest, the aggregate tag nocobase-v3/<batch>, the release branch release/<batch>, Pro tagged release/<batch>, and a GitHub Release that takes the repository's Latest marker. During the transition from beta, beta is pointed at the stable versions too; see "Transition".
 # Either way the release commit is merged back into v3 with a merge commit, so every release tag stays reachable from v3. .agents/rules/release-channels.md describes the channels and how to publish the first stable release.
 #
-# The commercial plugins in nocobase/nocobase3-pro are released with it. pro-check builds, tests, and smoke-tests Pro against this release candidate before anything is published, so a change here that breaks a commercial plugin stops the open-source release too; fix Pro develop first, then use "Re-run failed jobs" (same open-source candidate, latest Pro develop) or, when the fix needs open-source changes merged after this run started, start a new run. Pro releases every package whose published @nocobase/* ranges reject this release (on beta that is any new major.minor.patch, not only a new major), together with Pro's own pending changesets, and every package when Pro leaves prerelease mode: pro-candidate pushes the tested tree to release-candidate/<batch> in the Pro repository, and after npm pro-release publishes that commit. When Pro has nothing to publish, it is still tested and its publishing is skipped. skip_pro releases the open-source packages alone.
+# The commercial plugins in nocobase/nocobase3-pro are released with it. pro-check builds, tests, and smoke-tests Pro against this release candidate before anything is published, so a change here that breaks a commercial plugin stops the open-source release too; fix Pro develop first, then use "Re-run failed jobs" (same open-source candidate, all of the latest Pro develop) or, when the fix needs open-source changes merged after this run started, start a new run. Pro releases every package whose published @nocobase/* ranges reject this release (on beta that is any new major.minor.patch, not only a new major), together with Pro's own pending changesets, and every package when Pro leaves prerelease mode: pro-candidate prepares the versioned tree while pro-check tests it and pushes it to release-candidate/<batch> in the Pro repository once every check passed on it, and pro-release builds that commit while the open-source packages are published and publishes it only after that release succeeded. When Pro has nothing to publish, it is still tested and its publishing is skipped. skip_pro releases the open-source packages alone.
 
 on:
   workflow_dispatch:
@@ -527,29 +527,76 @@ jobs:
       - name: Continue once no standalone Pro release is running
         run: echo "No standalone Pro release holds pro-release-write; the Pro checks can start."
 
+  # Pin the Pro commit once, after a standalone Pro release that was running has finished, so every check and pro-candidate work on the same one whenever their runners start. It also records the release tags of either channel that this commit does not contain: pro-release refuses to publish when any other one has appeared since, because another Pro release was then made from a develop this candidate does not include. "Re-run failed jobs" keeps this result.
+  pro-pin:
+    name: Pin the Pro commit
+    needs: pro-wait
+    if: '!inputs.skip_pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.pro.outputs.sha }}
+      unmerged_tags: ${{ steps.pro.outputs.unmerged_tags }}
+    steps:
+      - name: Create a read token for the Pro repository
+        id: checkout_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
+
+      - name: Check out Pro develop
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/nocobase3-pro
+          ref: ${{ env.PRO_BRANCH }}
+          fetch-depth: 0
+          token: ${{ steps.checkout_token.outputs.token }}
+          persist-credentials: false
+
+      - name: Record the Pro commit
+        id: pro
+        run: |
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "unmerged_tags=$(git tag -l 'release-beta/*' 'release/*' --no-merged HEAD | tr '\n' ' ')"
+          } >> "$GITHUB_OUTPUT"
+
   # Pro checks out and builds commercial source on public Actions minutes. Nothing from these jobs leaves them through Actions: no artifact is uploaded and no cache is saved, and the only artifact they read is the open-source release state.
   #
-  # The Pro checks run as two parallel legs, each on its own freshly versioned tree of Pro develop: test builds what the Pro tests need and runs them, and smoke runs the create-app smoke test, which builds Pro and the open-source packages itself. In one job they took longer than the whole open-source side. Both legs check out and version Pro develop the same way, and pro-candidate publishes nothing unless they tested the same commit and tree. A leg that is re-run checks the whole of Pro on its own, so "Re-run failed jobs" after a Pro fix tests the new Pro develop completely even though the other leg keeps its earlier result. The release skips the private packages/examples/** in both legs (pnpm release:build and release:test in Pro).
+  # The Pro checks run as eight parallel legs, each on its own freshly versioned tree of the commit pro-pin chose: the build pro-release repeats, the package tests, the Enterprise template's application tests in three, and the create-app smoke test in three. Together they run what Pro's release:build, release:test and a complete verify-create-app run, and skip the private packages/examples/**. The tests read source, so only the legs that need built packages build them. A leg re-run by "Re-run failed jobs" repeats only its own part while Pro develop is still at the pinned commit; the other legs keep their results for the same tree. Once develop moved, typically with the fix, the leg checks all of Pro at the new commit on its own, and pro-candidate follows it. Each leg announces the commit and tree it checked in its last step; pro-candidate, which runs at the same time, reads that and publishes nothing unless every leg passed. The matrix is repeated in v3-pro-compatibility.yml.
   pro-check:
     name: Test Pro with this release (${{ matrix.part }})
-    needs: [prepare, pro-wait]
+    needs: [prepare, pro-pin]
     if: '!inputs.skip_pro'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        part: [test, smoke]
-    # A matrix job combines the outputs of its legs, so each leg writes outputs named after its part.
-    outputs:
-      test_sha: ${{ steps.tested.outputs.test_sha }}
-      test_tree: ${{ steps.tested.outputs.test_tree }}
-      test_unmerged_tags: ${{ steps.tested.outputs.test_unmerged_tags }}
-      test_complete: ${{ steps.tested.outputs.test_complete }}
-      smoke_sha: ${{ steps.tested.outputs.smoke_sha }}
-      smoke_tree: ${{ steps.tested.outputs.smoke_tree }}
-      smoke_unmerged_tags: ${{ steps.tested.outputs.smoke_unmerged_tags }}
-      smoke_complete: ${{ steps.tested.outputs.smoke_complete }}
+        include:
+          - part: build
+            command: pnpm release:build
+          - part: packages
+            command: pnpm release:test:packages
+          - part: enterprise checks
+            command: pnpm test:enterprise --part=checks
+          - part: enterprise 1/2
+            command: pnpm test:enterprise --part=main --shard=1/2
+          - part: enterprise 2/2
+            command: pnpm test:enterprise --part=main --shard=2/2
+          - part: smoke general test
+            group: organization
+            phase: test
+          - part: smoke general lifecycle
+            group: organization
+            phase: lifecycle
+          - part: smoke departments
+            group: departments
+            phase: all
     env:
       # Keep the release tooling's pnpm when Pro declares a different version.
       pnpm_config_pm_on_fail: ignore
@@ -582,24 +629,53 @@ jobs:
           repositories: nocobase3-pro
           permission-contents: read
 
-      - name: Check out Pro develop
+      # The first attempt checks its own part of the pinned commit. So does a re-run while Pro develop has not moved. Once it moved, a re-run checks all of the new commit: the results the other legs keep are for the old one.
+      - name: Choose what this leg checks
+        id: scope
+        env:
+          GH_TOKEN: ${{ steps.checkout_token.outputs.token }}
+          ATTEMPT: ${{ github.run_attempt }}
+          PINNED_SHA: ${{ needs.pro-pin.outputs.sha }}
+        run: |
+          SHA="$PINNED_SHA"
+          SCOPE=part
+          if [ "$ATTEMPT" != 1 ]; then
+            SHA=$(gh api "repos/nocobase/nocobase3-pro/commits/${PRO_BRANCH}" --jq .sha)
+            if [ "$SHA" = "$PINNED_SHA" ]; then
+              echo "Pro $PRO_BRANCH is still at $SHA, so attempt $ATTEMPT repeats only this leg."
+            else
+              SCOPE=all
+              echo "Pro $PRO_BRANCH moved from $PINNED_SHA to $SHA, so attempt $ATTEMPT builds, tests, and smoke-tests all of Pro in this leg."
+            fi
+          fi
+          {
+            echo "sha=$SHA"
+            echo "scope=$SCOPE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the Pro commit
         uses: actions/checkout@v4
         with:
           repository: nocobase/nocobase3-pro
-          ref: ${{ env.PRO_BRANCH }}
+          ref: ${{ steps.scope.outputs.sha }}
           fetch-depth: 0
           submodules: recursive
           token: ${{ steps.checkout_token.outputs.token }}
           persist-credentials: false
 
-      # Release tags of either channel that Pro develop does not contain at this point. pro-release refuses to publish when any other one has appeared since, because another Pro release was then made from a develop this candidate does not include.
-      - name: Record the Pro commit
-        id: pro
+      # The tags pro-pin recorded belong to the pinned commit. A leg that checks a newer one records what that one lacks, as pro-pin does.
+      - name: Record the release tags the Pro commit lacks
+        id: tags
+        env:
+          SCOPE: ${{ steps.scope.outputs.scope }}
+          PINNED_TAGS: ${{ needs.pro-pin.outputs.unmerged_tags }}
         run: |
-          {
-            echo "sha=$(git rev-parse HEAD)"
-            echo "unmerged_tags=$(git tag -l 'release-beta/*' 'release/*' --no-merged HEAD | tr '\n' ' ')"
-          } >> "$GITHUB_OUTPUT"
+          if [ "$SCOPE" = all ]; then
+            TAGS=$(git tag -l 'release-beta/*' 'release/*' --no-merged HEAD | tr '\n' ' ')
+          else
+            TAGS="$PINNED_TAGS"
+          fi
+          echo "unmerged_tags=$TAGS" >> "$GITHUB_OUTPUT"
 
       # Pro's own .changeset/pre.json decides its channel by the same rule, and it must match the open-source one: a beta of one released with a stable release of the other would leave Pro's peer ranges and dist-tags out of step.
       - name: Verify Pro is in the release channel
@@ -722,37 +798,31 @@ jobs:
           git add -A
           echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
 
-      # The first attempt splits the checks between the two legs. A re-run leg checked out Pro develop again, possibly a newer commit than the one the other leg checked, whose result "Re-run failed jobs" keeps, so it checks both halves itself.
-      - name: Choose what this leg checks
-        id: scope
-        env:
-          PART: ${{ matrix.part }}
-          ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          if [ "$ATTEMPT" = 1 ]; then
-            echo "parts=$PART" >> "$GITHUB_OUTPUT"
-          else
-            echo "Attempt $ATTEMPT re-runs this leg, so it builds, tests, and smoke-tests Pro on its own."
-            echo "parts=test smoke" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Check this part of Pro
+        id: pro_part
+        if: steps.scope.outputs.scope == 'part' && matrix.command
+        run: ${{ matrix.command }}
 
-      - name: Build and test Pro
-        id: pro_build
-        if: contains(steps.scope.outputs.parts, 'test')
+      - name: Build and test all of Pro
+        id: pro_all
+        if: steps.scope.outputs.scope == 'all'
         run: |
           pnpm release:build
           pnpm release:test
 
       - name: Verify Pro packages in OSS Default
         id: pro_verify
-        if: contains(steps.scope.outputs.parts, 'smoke')
+        if: steps.scope.outputs.scope == 'all' || matrix.group
         uses: ./.github/actions/verify-create-app
+        with:
+          group: ${{ steps.scope.outputs.scope == 'all' && 'all' || matrix.group }}
+          phase: ${{ steps.scope.outputs.scope == 'all' && 'all' || matrix.phase }}
 
-      # An open-source change that breaks a commercial plugin surfaces in one of the three steps above. Say how to unblock the release instead of leaving only a failed test log.
+      # An open-source change that breaks a commercial plugin surfaces in one of the steps above. Say how to unblock the release instead of leaving only a failed test log.
       - name: Explain how to unblock the release
-        if: failure() && (steps.pro_install.outcome == 'failure' || steps.pro_build.outcome == 'failure' || steps.pro_verify.outcome == 'failure')
+        if: failure() && (steps.pro_install.outcome == 'failure' || steps.pro_part.outcome == 'failure' || steps.pro_all.outcome == 'failure' || steps.pro_verify.outcome == 'failure')
         run: |
-          MESSAGE='Pro develop failed to install, build, test, or smoke-test against this open-source release candidate, so nothing was published, open-source packages included. Fix Pro first: open a pull request against nocobase/nocobase3-pro develop that fixes the affected plugins and adds a changeset, and merge it. Then choose how to continue. Re-run failed jobs: this run keeps the same open-source release candidate, and the re-run Pro check checks out the latest Pro develop again and covers all of Pro, so use it when the Pro fix needs only open-source code already in this candidate (the fix may bump vendor/nocobase3 with pnpm nocobase3:sync, but only to a v3 commit this release already contains). Start a new V3 Release instead when the Pro fix depends on open-source changes merged after this release started: a re-run never picks them up. In an emergency, run V3 Release with skip_pro to release the open-source packages alone, then run V3 Release Pro once Pro is fixed.'
+          MESSAGE='Pro develop failed to install, build, test, or smoke-test against this open-source release candidate, so nothing was published, open-source packages included. Fix Pro first: open a pull request against nocobase/nocobase3-pro develop that fixes the affected plugins and adds a changeset, and merge it. Then choose how to continue. Re-run failed jobs: this run keeps the same open-source release candidate, and a re-run Pro check finds that Pro develop moved and covers all of its latest commit (while develop has not moved, it repeats only its own part, which is enough for a flaky failure), so use it when the Pro fix needs only open-source code already in this candidate (the fix may bump vendor/nocobase3 with pnpm nocobase3:sync, but only to a v3 commit this release already contains). Start a new V3 Release instead when the Pro fix depends on open-source changes merged after this release started: a re-run never picks them up. In an emergency, run V3 Release with skip_pro to release the open-source packages alone, then run V3 Release Pro once Pro is fixed.'
           echo "::error title=Pro is broken by this release::$MESSAGE"
           {
             echo '### Pro is broken by this release'
@@ -760,29 +830,30 @@ jobs:
             echo "$MESSAGE"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Record what this leg tested
-        id: tested
+      # The last step, so a leg announces its commit and tree only once its check passed. pro-candidate reads this with scripts/wait-for-release-jobs.mjs.
+      - name: Announce what this leg checked
         env:
-          PART: ${{ matrix.part }}
-          PARTS: ${{ steps.scope.outputs.parts }}
-          SHA: ${{ steps.pro.outputs.sha }}
-          UNMERGED_TAGS: ${{ steps.pro.outputs.unmerged_tags }}
+          SCOPE: ${{ steps.scope.outputs.scope }}
+          SHA: ${{ steps.scope.outputs.sha }}
           TREE: ${{ steps.tree.outputs.tree }}
+          UNMERGED_TAGS: ${{ steps.tags.outputs.unmerged_tags }}
         run: |
-          {
-            echo "${PART}_sha=$SHA"
-            echo "${PART}_tree=$TREE"
-            echo "${PART}_unmerged_tags=$UNMERGED_TAGS"
-            echo "${PART}_complete=$([ "$PARTS" = 'test smoke' ] && echo true || echo false)"
-          } >> "$GITHUB_OUTPUT"
+          RESULT=$(jq -cn --arg scope "$SCOPE" --arg sha "$SHA" --arg tree "$TREE" --arg tags "$UNMERGED_TAGS" \
+            '{scope: $scope, sha: $sha, tree: $tree, unmerged_tags: $tags}')
+          echo "::notice title=Pro check result::$RESULT"
 
-  # Turns what pro-check tested into the commit pro-release publishes. It checks out the Pro commit the checks tested, versions it again as they did, and stops unless the result is the tree they tested. Only then does it name the release, write the changelog section (no build or test reads the changelogs), and, when Pro has something to release, push the commit to release-candidate/<batch> in the Pro repository. It uploads and caches nothing, like pro-check.
+  # Turns what pro-check tests into the commit pro-release publishes. It starts together with the checks: it checks out the commit pro-pin chose and versions it as they do, then waits until every leg passed and stops unless they checked exactly its commit and tree. Only then does it name the release, write the changelog section (no build or test reads the changelogs), and, when Pro has something to release, push the commit to release-candidate/<batch> in the Pro repository. On a re-run it waits first, because the legs may have moved on to a newer Pro commit. It uploads and caches nothing, like pro-check.
   pro-candidate:
     name: Prepare the Pro release candidate
-    needs: [prepare, pro-check]
+    needs: [prepare, pro-pin]
     if: '!inputs.skip_pro'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 150
+    # actions and checks: read let it read the results and announcements of this run's Pro checks.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     outputs:
       pro_sha: ${{ steps.tested.outputs.sha }}
       unmerged_tags: ${{ steps.tested.outputs.unmerged_tags }}
@@ -813,68 +884,7 @@ jobs:
       - name: Copy release tooling outside the checkout
         run: |
           mkdir -p "$RUNNER_TEMP/oss-tools"
-          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/release-channel.mjs .workflow-tools/scripts/check-package-versions.mjs "$RUNNER_TEMP/oss-tools/"
-
-      # A leg that checked all of Pro by itself, on a re-run, decides alone. Otherwise both legs checked half each and must have checked the same commit and tree; they differ only when Pro develop or the registry changed between their starts.
-      - name: Choose the Pro commit the checks tested
-        id: tested
-        env:
-          TEST_SHA: ${{ needs.pro-check.outputs.test_sha }}
-          TEST_TREE: ${{ needs.pro-check.outputs.test_tree }}
-          TEST_TAGS: ${{ needs.pro-check.outputs.test_unmerged_tags }}
-          TEST_COMPLETE: ${{ needs.pro-check.outputs.test_complete }}
-          SMOKE_SHA: ${{ needs.pro-check.outputs.smoke_sha }}
-          SMOKE_TREE: ${{ needs.pro-check.outputs.smoke_tree }}
-          SMOKE_TAGS: ${{ needs.pro-check.outputs.smoke_unmerged_tags }}
-          SMOKE_COMPLETE: ${{ needs.pro-check.outputs.smoke_complete }}
-        run: |
-          if [ "$TEST_COMPLETE" = true ]; then
-            LEG=test
-          elif [ "$SMOKE_COMPLETE" = true ]; then
-            LEG=smoke
-          elif [ -n "$TEST_SHA" ] && [ "$TEST_SHA" = "$SMOKE_SHA" ] && [ -n "$TEST_TREE" ] && [ "$TEST_TREE" = "$SMOKE_TREE" ]; then
-            LEG=test
-          else
-            echo "::error::The two Pro checks tested different versioned trees: test checked Pro ${TEST_SHA:-?} as ${TEST_TREE:-?}, smoke checked Pro ${SMOKE_SHA:-?} as ${SMOKE_TREE:-?}. Pro develop or the registry changed between them, so nothing was published. Use \"Re-run job\" on one of the two \"Test Pro with this release\" jobs: a re-run leg checks all of Pro on its own, and this job follows it."
-            exit 1
-          fi
-          if [ "$LEG" = test ]; then
-            SHA="$TEST_SHA" TREE="$TEST_TREE" TAGS="$TEST_TAGS"
-          else
-            SHA="$SMOKE_SHA" TREE="$SMOKE_TREE" TAGS="$SMOKE_TAGS"
-          fi
-          echo "Publishing what the $LEG check tested: Pro $SHA as tree $TREE."
-          {
-            echo "sha=$SHA"
-            echo "tree=$TREE"
-            echo "unmerged_tags=$TAGS"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Create a read token for the Pro repository
-        id: checkout_token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.NOCOBASE_APP_ID }}
-          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
-          owner: nocobase
-          repositories: nocobase3-pro
-          permission-contents: read
-
-      - name: Check out the tested Pro commit
-        uses: actions/checkout@v4
-        with:
-          repository: nocobase/nocobase3-pro
-          ref: ${{ steps.tested.outputs.sha }}
-          fetch-depth: 0
-          submodules: recursive
-          token: ${{ steps.checkout_token.outputs.token }}
-          persist-credentials: false
-
-      - name: Verify Pro is in the release channel
-        id: pro_channel
-        env:
-          CHANNEL: ${{ needs.prepare.outputs.channel }}
-        run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
+          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/release-channel.mjs .workflow-tools/scripts/check-package-versions.mjs .workflow-tools/scripts/wait-for-pro-checks.mjs .workflow-tools/scripts/wait-for-release-jobs.mjs "$RUNNER_TEMP/oss-tools/"
 
       - name: Validate the Pro npm registry
         env:
@@ -894,6 +904,49 @@ jobs:
           node-version: 24
           registry-url: ${{ secrets.PRO_NPM_REGISTRY }}
           scope: '@nocobase'
+
+      # Which Pro commit a re-run publishes depends on what the re-run legs check, so it is known only once they passed.
+      - name: Wait for the Pro checks of a re-run
+        if: github.run_attempt != 1
+        id: rerun
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node "$RUNNER_TEMP/oss-tools/wait-for-release-jobs.mjs" checks --timeout-minutes 125 \
+            --job 'Test Pro with this release (build)' \
+            --job 'Test Pro with this release (packages)' \
+            --job 'Test Pro with this release (enterprise checks)' \
+            --job 'Test Pro with this release (enterprise 1/2)' \
+            --job 'Test Pro with this release (enterprise 2/2)' \
+            --job 'Test Pro with this release (smoke general test)' \
+            --job 'Test Pro with this release (smoke general lifecycle)' \
+            --job 'Test Pro with this release (smoke departments)'
+
+      - name: Create a read token for the Pro repository
+        id: checkout_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
+
+      - name: Check out the Pro commit
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/nocobase3-pro
+          ref: ${{ steps.rerun.outputs.sha || needs.pro-pin.outputs.sha }}
+          fetch-depth: 0
+          submodules: recursive
+          token: ${{ steps.checkout_token.outputs.token }}
+          persist-credentials: false
+
+      - name: Verify Pro is in the release channel
+        id: pro_channel
+        env:
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
 
       - name: Download release source state
         uses: actions/download-artifact@v4
@@ -973,7 +1026,37 @@ jobs:
       - name: Check Pro package versions
         run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private
 
-      # The Pro publisher skips a version the registry already holds, so a version this release produced that is already published would be skipped silently. That happens when Pro develop still carries an earlier release's versions, such as after its merge back failed.
+      - name: Wait for the Pro checks
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node "$RUNNER_TEMP/oss-tools/wait-for-release-jobs.mjs" checks --timeout-minutes 125 \
+            --job 'Test Pro with this release (build)' \
+            --job 'Test Pro with this release (packages)' \
+            --job 'Test Pro with this release (enterprise checks)' \
+            --job 'Test Pro with this release (enterprise 1/2)' \
+            --job 'Test Pro with this release (enterprise 2/2)' \
+            --job 'Test Pro with this release (smoke general test)' \
+            --job 'Test Pro with this release (smoke general lifecycle)' \
+            --job 'Test Pro with this release (smoke departments)'
+
+      # The candidate must be the tree the checks ran against. Versioning the same commit against the same release state reproduces it; anything else changed since they ran, and nothing they did not test is pushed.
+      - name: Verify the tree the Pro checks tested
+        env:
+          TESTED_SHA: ${{ steps.tested.outputs.sha }}
+          TESTED_TREE: ${{ steps.tested.outputs.tree }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA" || { echo "::error::This job prepared Pro $(git rev-parse HEAD), but the Pro checks tested $TESTED_SHA, so nothing was published. Start a new V3 Release."; exit 1; }
+          git add -A
+          TREE=$(git write-tree)
+          if [ "$TREE" != "$TESTED_TREE" ]; then
+            git diff --cached --stat "$TESTED_TREE" || true
+            echo "::error::Versioning the tested Pro commit here produced tree $TREE, not the tree $TESTED_TREE the Pro checks ran against, so nothing was published. The registry changed between them; start a new V3 Release."
+            exit 1
+          fi
+
+      # The Pro publisher skips a version the registry already holds, so a version this release produced that is already published would be skipped silently. That happens when Pro develop still carries an earlier release's versions, such as after its merge back failed, or when a standalone Pro release was published while the checks ran, so this is checked after them and before the open-source release starts.
       - name: Verify the Pro versions are new
         if: steps.plan.outputs.release == 'true'
         env:
@@ -983,25 +1066,24 @@ jobs:
         # SPECS is a space-separated list of name@version specs; word splitting passes one argument per spec.
         run: node ./scripts/check-release-versions.mjs --registry "$PRO_NPM_REGISTRY" --unpublished $SPECS
 
-      # The candidate must be the tree the checks ran against. Versioning the same commit against the same release state reproduces it; anything else changed since they ran, and nothing they did not test is pushed.
-      - name: Verify the tree the Pro checks tested
-        env:
-          TESTED_TREE: ${{ steps.tested.outputs.tree }}
-        run: |
-          git add -A
-          TREE=$(git write-tree)
-          if [ "$TREE" != "$TESTED_TREE" ]; then
-            git diff --cached --stat "$TESTED_TREE" || true
-            echo "::error::Versioning the tested Pro commit again produced tree $TREE, not the tree $TESTED_TREE the Pro checks ran against, so nothing was published. Use \"Re-run job\" on one of the two \"Test Pro with this release\" jobs: a re-run leg checks all of Pro on its own, and this job follows it."
-            exit 1
-          fi
+      # The checks may have taken longer than the hour an installation token lasts.
+      - name: Create a fresh read token for the Pro repository
+        if: steps.plan.outputs.release == 'true'
+        id: read_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: nocobase3-pro
+          permission-contents: read
 
       # The changelog below heads its section with the release name (release-beta/<batch> or release/<batch>), so the name is chosen before the tree is staged. A rerun of this job takes the name of the candidate this run already pushed, so it writes the same section and can reuse that candidate. Otherwise the Pro batch number skips the numbers of today's release tags of both channels and of the other candidates still pushed, so a candidate of a failed run that was never tagged cannot give this one the same name. The read token is in the remote only while this step runs.
       - name: Name the Pro release
         if: steps.plan.outputs.release == 'true'
         id: release_name
         env:
-          PRO_TOKEN: ${{ steps.checkout_token.outputs.token }}
+          PRO_TOKEN: ${{ steps.read_token.outputs.token }}
           OSS_BATCH: ${{ needs.prepare.outputs.batch }}
           RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
           BRANCH_PREFIX: ${{ needs.prepare.outputs.branch_prefix }}
@@ -1152,12 +1234,13 @@ jobs:
 
   release:
     name: Publish ${{ needs.prepare.outputs.channel }}
-    needs: [prepare, build, test, smoke, pro-candidate]
+    needs: [prepare, build, test, smoke, pro-check, pro-candidate]
     if: >-
       !cancelled() && needs.prepare.result == 'success'
       && needs.build.result == 'success'
       && (needs.test.result == 'success' || (needs.prepare.outputs.quality_passed == 'true' && needs.test.result == 'skipped'))
       && (needs.smoke.result == 'success' || (inputs.skip_smoke_test && needs.smoke.result == 'skipped'))
+      && (needs.pro-check.result == 'success' || (inputs.skip_pro && needs.pro-check.result == 'skipped'))
       && (needs.pro-candidate.result == 'success' || (inputs.skip_pro && needs.pro-candidate.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -1167,8 +1250,6 @@ jobs:
     outputs:
       tag: ${{ needs.prepare.outputs.release_tag }}
       merged: ${{ steps.merge.outputs.merged }}
-      merge_sha: ${{ steps.merge.outputs.sha }}
-      published: ${{ steps.publish.outputs.published }}
     steps:
       - name: Check out workflow tooling
         uses: actions/checkout@v4
@@ -1311,13 +1392,10 @@ jobs:
           fi
           git push origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
 
-      # Publish the exact tarballs prepared and tested from the immutable release source state. pro-release starts once this step succeeds, even if a later step here fails.
+      # Publish the exact tarballs prepared and tested from the immutable release source state.
       - name: Publish to npm
         if: '!inputs.dry_run'
-        id: publish
-        run: |
-          pnpm changeset publish --from-pack-dir "$RUNNER_TEMP/release-publish"
-          echo "published=true" >> "$GITHUB_OUTPUT"
+        run: pnpm changeset publish --from-pack-dir "$RUNNER_TEMP/release-publish"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -1429,7 +1507,7 @@ jobs:
             echo "merged=false" >> "$GITHUB_OUTPUT"
           else
             echo "merged=true" >> "$GITHUB_OUTPUT"
-            # pro-release returns Pro develop's submodule pointer to this commit on v3.
+            # pro-release, which waits for this job, returns Pro develop's submodule pointer to this commit on v3.
             echo "sha=$(gh pr view "$PR_URL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
           fi
 
@@ -1452,11 +1530,24 @@ jobs:
 
             发版分支 `${{ needs.prepare.outputs.release_branch }}` 已保留，解决冲突后合并即可。
             **在此之前不要再次发版**，否则版本号会从旧基线重新计算。
+            ${{ !inputs.skip_pro && 'Pro 会等 OSS 合回 `v3` 之后才发布：合并后在这次运行上点「Re-run failed jobs」，它会接着发布 Pro。' || '' }}
         run: ../scripts/feishu-notify.sh
 
       - name: Fail the run when merge back failed
         if: "!inputs.dry_run && steps.merge.outputs.merged == 'false'"
         run: exit 1
+
+      # pro-release started with this job and cannot read its outputs, so it reads this through scripts/wait-for-release-jobs.mjs, and only once the whole job succeeded.
+      - name: Announce the published release
+        if: "!inputs.dry_run && steps.merge.outputs.merged == 'true'"
+        env:
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          MERGE_SHA: ${{ steps.merge.outputs.sha }}
+        run: |
+          RESULT=$(jq -cn --arg tag "$TAG" --arg source "$SOURCE_SHA" --arg merge "$MERGE_SHA" \
+            '{tag: $tag, source_sha: $source, merge_sha: $merge}')
+          echo "::notice title=Open-source release published::$RESULT"
 
       - name: Notify success
         if: "!inputs.dry_run && steps.merge.outputs.merged == 'true'"
@@ -1482,13 +1573,23 @@ jobs:
   notify-failure:
     name: Notify release failure
     needs:
-      [prepare, build, test, smoke, pro-wait, pro-check, pro-candidate, release]
+      [
+        prepare,
+        build,
+        test,
+        smoke,
+        pro-wait,
+        pro-pin,
+        pro-check,
+        pro-candidate,
+        release,
+      ]
     if: >-
       always() && !cancelled() && !inputs.dry_run
       && needs.release.outputs.merged != 'false'
       && (needs.prepare.result == 'failure' || needs.build.result == 'failure' || needs.test.result == 'failure'
         || needs.smoke.result == 'failure' || needs.pro-wait.result == 'failure' || needs.pro-wait.result == 'cancelled'
-        || needs.pro-check.result == 'failure' || needs.pro-candidate.result == 'failure' || needs.release.result == 'failure')
+        || needs.pro-pin.result == 'failure' || needs.pro-check.result == 'failure' || needs.pro-candidate.result == 'failure' || needs.release.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Check out workflow tooling
@@ -1505,7 +1606,7 @@ jobs:
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CONTENT: |
             ${{ needs.prepare.outputs.channel == 'stable' && '正式版' || '预览版' }}发版流程中断，请查看 Actions 日志确认失败阶段和仓库状态。
-            ${{ needs.pro-check.result == 'failure' && 'Pro 用这次的候选版本测试失败，OSS 也没有发布。先在 Pro develop 上合并修复插件的 PR。如果修复只用到这次候选版本里已有的 OSS 代码，在这次运行上点「Re-run failed jobs」：重跑沿用同一个 OSS 候选版本，重跑的 Pro 检查会重新拉取最新的 Pro develop，并自己把 Pro 的测试和冒烟都跑一遍。如果修复依赖发版开始之后才合进 v3 的 OSS 改动，重跑拿不到这些改动，要重新跑一次 V3 Release。紧急情况下可以勾选 skip_pro 单独发 OSS。' || '' }}
+            ${{ needs.pro-check.result == 'failure' && 'Pro 用这次的候选版本测试失败，OSS 也没有发布。先在 Pro develop 上合并修复插件的 PR。如果修复只用到这次候选版本里已有的 OSS 代码，在这次运行上点「Re-run failed jobs」：重跑沿用同一个 OSS 候选版本；Pro develop 有新提交时，重跑的 Pro 检查会用最新的 develop 把 Pro 的构建、测试和冒烟都跑一遍（约一小时）。如果只是偶发失败、develop 没有变，重跑只会重做失败的那一部分。如果修复依赖发版开始之后才合进 v3 的 OSS 改动，重跑拿不到这些改动，要重新跑一次 V3 Release。紧急情况下可以勾选 skip_pro 单独发 OSS。' || '' }}
             ${{ needs.pro-wait.result == 'cancelled' && '等待独立 Pro 发版结束时，有另一个 Pro 发版也在排队，这次的等待被取消，OSS 和 Pro 都没有发布。等那些 Pro 发版结束后，重新跑一次 V3 Release。' || '' }}
         run: ./scripts/feishu-notify.sh
 
@@ -1526,20 +1627,24 @@ jobs:
     permissions:
       contents: read
 
-  # Publish the Pro release candidate pro-candidate tested and pushed, now that npm holds the open-source release it pins. Nothing is regenerated: the job checks out that exact commit, confirms that its submodule pointer is the commit behind the open-source release tag, installs and builds without changing the tree, and publishes it. A rerun continues from the release tag, the packages already on pkg-v3, and the branch it already pushed.
+  # Publish the Pro release candidate pro-candidate tested and pushed. It starts together with release, which publishes the open-source packages the candidate pins, and builds the candidate meanwhile; nothing is regenerated. It then waits for release and stops, having written nothing, unless that job succeeded for exactly the commit the candidate pins. A job cannot start before one it needs, so release is not in its needs and its result is read through the Actions API (scripts/wait-for-release-jobs.mjs). A rerun continues from the release tag, the packages already on pkg-v3, and the branch it already pushed.
   pro-release:
     name: Publish Pro ${{ needs.prepare.outputs.channel }}
-    needs: [prepare, pro-candidate, release]
+    needs: [prepare, pro-candidate]
     if: >-
-      !cancelled() && !inputs.dry_run && !inputs.skip_pro
-      && needs.pro-candidate.result == 'success' && needs.pro-candidate.outputs.release == 'true'
+      !inputs.dry_run && !inputs.skip_pro
+      && needs.pro-candidate.outputs.release == 'true'
       && needs.pro-candidate.outputs.candidate_sha != ''
-      && needs.release.outputs.published == 'true'
     concurrency:
       group: pro-release-write
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
+    # actions and checks: read let it read the result and announcement of this run's release job.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     env:
       # Keep the release tooling's pnpm when Pro declares a different version.
       pnpm_config_pm_on_fail: ignore
@@ -1581,29 +1686,6 @@ jobs:
           token: ${{ steps.checkout_token.outputs.token }}
           persist-credentials: false
 
-      # The pinned commit is the open-source release commit. v3 contains it only once the open-source merge back succeeded, so the submodule is fetched by the release tag instead of by actions/checkout.
-      - name: Check out the published release commit in the submodule
-        env:
-          CANDIDATE_SHA: ${{ needs.pro-candidate.outputs.candidate_sha }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
-          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA" || { echo "::error::Checked out $(git rev-parse HEAD), not the candidate $CANDIDATE_SHA"; exit 1; }
-          GITLINK=$(git ls-tree HEAD vendor/nocobase3 | awk '{print $3}')
-          test "$GITLINK" = "$SOURCE_SHA" || { echo "::error::The candidate pins $GITLINK, not the release commit $SOURCE_SHA"; exit 1; }
-          git submodule init vendor/nocobase3
-          rm -rf vendor/nocobase3
-          git init --quiet vendor/nocobase3
-          git -C vendor/nocobase3 remote add origin "$(git config --get submodule.vendor/nocobase3.url)"
-          git -C vendor/nocobase3 fetch --quiet --no-tags origin \
-            "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}" \
-            "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
-          TAG_SHA=$(git -C vendor/nocobase3 rev-parse "refs/tags/${RELEASE_TAG}^{commit}")
-          test "$TAG_SHA" = "$GITLINK" || { echo "::error::$RELEASE_TAG points to $TAG_SHA, but the candidate pins $GITLINK"; exit 1; }
-          git -C vendor/nocobase3 checkout --quiet --detach "$TAG_SHA"
-          git submodule absorbgitdirs vendor/nocobase3
-          test -z "$(git status --porcelain --untracked-files=no)" || { git status --short; echo '::error::The candidate checkout is not clean'; exit 1; }
-
       - name: Validate the Pro npm registry
         env:
           PRO_NPM_REGISTRY: ${{ secrets.PRO_NPM_REGISTRY }}
@@ -1623,7 +1705,58 @@ jobs:
           registry-url: ${{ secrets.PRO_NPM_REGISTRY }}
           scope: '@nocobase'
 
-      # Publishing needs dependencies and build output, but neither may change what was tested. Build what pro-check's test leg built (Pro's release:build: every Pro package except the private packages/examples/**, which are never published), so a build that passed there passes here, after the open-source packages are already out.
+      # On a re-run after release pushed its tag, the submodule is fetched by it, so a re-run needs no artifact, which are kept for 7 days only.
+      - name: Look for the open-source release tag
+        id: oss_tag
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          FOUND=$(git ls-remote --tags "$(git config --file .gitmodules --get submodule.vendor/nocobase3.url)" "refs/tags/${RELEASE_TAG}")
+          echo "pushed=$([ -n "$FOUND" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Download release source state
+        if: steps.oss_tag.outputs.pushed == 'false'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-source-state
+          path: ${{ runner.temp }}/release-state
+
+      # The pinned commit is the open-source release commit, which is on GitHub only once release pushed its tag. Until then it is restored from the release state, as in the Pro checks. actions/checkout can do neither.
+      - name: Check out the release commit in the submodule
+        env:
+          CANDIDATE_SHA: ${{ needs.pro-candidate.outputs.candidate_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          RELEASE_BRANCH: ${{ needs.prepare.outputs.release_branch }}
+          BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          TAG_PUSHED: ${{ steps.oss_tag.outputs.pushed }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA" || { echo "::error::Checked out $(git rev-parse HEAD), not the candidate $CANDIDATE_SHA"; exit 1; }
+          GITLINK=$(git ls-tree HEAD vendor/nocobase3 | awk '{print $3}')
+          test "$GITLINK" = "$SOURCE_SHA" || { echo "::error::The candidate pins $GITLINK, not the release commit $SOURCE_SHA"; exit 1; }
+          git submodule init vendor/nocobase3
+          rm -rf vendor/nocobase3
+          git init --quiet vendor/nocobase3
+          git -C vendor/nocobase3 remote add origin "$(git config --get submodule.vendor/nocobase3.url)"
+          git -C vendor/nocobase3 fetch --quiet --no-tags origin "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+          if [ "$TAG_PUSHED" = true ]; then
+            git -C vendor/nocobase3 fetch --quiet --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            git -C vendor/nocobase3 checkout --quiet --detach "refs/tags/${RELEASE_TAG}^{commit}"
+          else
+            git -C vendor/nocobase3 checkout --quiet --detach "$BASE_SHA"
+            (cd vendor/nocobase3 && node "$RUNNER_TEMP/oss-tools/release-state.mjs" restore \
+              --directory "$RUNNER_TEMP/release-state" \
+              --base "$BASE_SHA" \
+              --expected "$SOURCE_SHA" \
+              --branch "$RELEASE_BRANCH")
+            git -C vendor/nocobase3 checkout --quiet --detach
+          fi
+          CHECKED_OUT=$(git -C vendor/nocobase3 rev-parse HEAD)
+          test "$CHECKED_OUT" = "$GITLINK" || { echo "::error::The submodule is at $CHECKED_OUT, but the candidate pins $GITLINK"; exit 1; }
+          git submodule absorbgitdirs vendor/nocobase3
+          test -z "$(git status --porcelain --untracked-files=no)" || { git status --short; echo '::error::The candidate checkout is not clean'; exit 1; }
+
+      # Publishing needs dependencies and build output, but neither may change what was tested. Build what pro-check's build leg built (Pro's release:build: every Pro package except the private packages/examples/**, which are never published), so a build that passed there passes here, when the open-source packages may already be out.
       - name: Install and build the candidate
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
@@ -1632,7 +1765,30 @@ jobs:
           pnpm release:build
           test -z "$(git status --porcelain --untracked-files=no)" || { git status --short; echo '::error::Installing or building changed the tested candidate'; exit 1; }
 
-      # Installation tokens expire after one hour, so mint the write token only after the build.
+      # Nothing above writes outside the runner. When release fails, is cancelled, or is skipped because an open-source check failed, this step fails, every step below is skipped, and "Re-run failed jobs" runs this job again together with release.
+      - name: Wait for the open-source release
+        id: oss_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_JOB: Publish ${{ needs.prepare.outputs.channel }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+        run: |
+          node "$RUNNER_TEMP/oss-tools/wait-for-release-jobs.mjs" release --timeout-minutes 130 \
+            --job "$RELEASE_JOB" --tag "$RELEASE_TAG" --source "$SOURCE_SHA"
+
+      - name: Verify the published open-source release
+        env:
+          CANDIDATE_SHA: ${{ needs.pro-candidate.outputs.candidate_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA" || { echo "::error::HEAD is $(git rev-parse HEAD), not the candidate $CANDIDATE_SHA"; exit 1; }
+          GITLINK=$(git ls-tree HEAD vendor/nocobase3 | awk '{print $3}')
+          git -C vendor/nocobase3 fetch --quiet --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          TAG_SHA=$(git -C vendor/nocobase3 rev-parse "refs/tags/${RELEASE_TAG}^{commit}")
+          test "$TAG_SHA" = "$GITLINK" || { echo "::error::$RELEASE_TAG points to $TAG_SHA, but the candidate pins $GITLINK"; exit 1; }
+
+      # Installation tokens expire after one hour, so mint the write token only after the wait.
       - name: Create a fresh Pro write token
         if: '!inputs.dry_run'
         id: pro_write_token
@@ -1646,7 +1802,7 @@ jobs:
           permission-pull-requests: write
 
       # Every step below that talks to the Pro repository puts the write token in the remote itself and takes it out again when it ends, so no later step (pnpm publish runs the packages' lifecycle scripts) can read it from .git/config, and each step works on its own when the job is re-run.
-      # The standalone Pro release refuses to start while this candidate is in flight, but one started before it was pushed may have released meanwhile. Its release tag (of either channel) is then one Pro develop did not contain when pro-candidate recorded the tags it lacked, and this candidate would publish the same versions without its changes.
+      # The standalone Pro release refuses to start while this candidate is in flight, but one started before it was pushed may have released meanwhile. Its release tag (of either channel) is then one the tested Pro commit did not contain when the tags it lacked were recorded, and this candidate would publish the same versions without its changes.
       - name: Refuse to publish over a newer Pro release
         if: '!inputs.dry_run'
         env:
@@ -1655,7 +1811,7 @@ jobs:
           CANDIDATE_BRANCH: ${{ needs.pro-candidate.outputs.candidate_branch }}
           PRO_SHA: ${{ needs.pro-candidate.outputs.pro_sha }}
           KNOWN_TAGS: ${{ needs.pro-candidate.outputs.unmerged_tags }}
-          MERGE_SHA: ${{ needs.release.outputs.merge_sha }}
+          MERGE_SHA: ${{ steps.oss_release.outputs.merge_sha }}
         run: |
           git remote set-url origin "https://x-access-token:${PRO_TOKEN}@github.com/nocobase/nocobase3-pro.git"
           trap 'git remote set-url origin https://github.com/nocobase/nocobase3-pro.git' EXIT
@@ -1778,7 +1934,7 @@ jobs:
           trap 'git remote set-url origin https://github.com/nocobase/nocobase3-pro.git' EXIT
           node "$RUNNER_TEMP/oss-tools/pro-release-candidates.mjs" prune --keep "$BRANCH" --superseded
 
-      # The release commit pins the open-source release commit, which v3 contains only through the merge commit of the open-source merge back. Pro develop must track v3, so the release branch moves the pointer to that merge commit on v3 (the merged release commit) before merging back, unless Pro develop already points at a descendant of it, which it keeps so the merge back never moves develop's pointer backwards; a pointer unrelated to the merged release commit is replaced by it with a warning. When the open-source merge back failed (merged is 'false'), it keeps Pro develop's current pointer instead; when release has not reported a merge at all, this job waits for release to be re-run. Pro develop may have moved since pro-candidate, so develop is merged into the release branch first. Its pnpm-workspace.yaml and pnpm-lock.yaml are taken from develop, so the Pro-owned entries develop added or changed (catalog, allowBuilds, overrides) survive; the gitlink is regenerated rather than merged, and sync-release-oss.mjs then re-syncs the upstream blocks of pnpm-workspace.yaml and regenerates the lockfile against the target pointer. A rerun starts from the release branch it already pushed. The write token is moved into a shell variable that is not exported, handed to gh explicitly, and put in the remote only to fetch and to push, so no install, sync, or conflict script this step runs can read it.
+      # The release commit pins the open-source release commit, which v3 contains only through the merge commit of the open-source merge back. Pro develop must track v3, so the release branch moves the pointer to that merge commit on v3 (the merged release commit) before merging back, unless Pro develop already points at a descendant of it, which it keeps so the merge back never moves develop's pointer backwards; a pointer unrelated to the merged release commit is replaced by it with a warning. This job runs its publishing steps only once release merged back, so that commit is always known. Pro develop may have moved since pro-candidate, so develop is merged into the release branch first. Its pnpm-workspace.yaml and pnpm-lock.yaml are taken from develop, so the Pro-owned entries develop added or changed (catalog, allowBuilds, overrides) survive; the gitlink is regenerated rather than merged, and sync-release-oss.mjs then re-syncs the upstream blocks of pnpm-workspace.yaml and regenerates the lockfile against the target pointer. A rerun starts from the release branch it already pushed. The write token is moved into a shell variable that is not exported, handed to gh explicitly, and put in the remote only to fetch and to push, so no install, sync, or conflict script this step runs can read it.
       - name: Return the submodule pointer to v3
         if: '!inputs.dry_run'
         id: pointer
@@ -1786,8 +1942,7 @@ jobs:
           GH_TOKEN: ${{ steps.pro_write_token.outputs.token }}
           PRO_TOKEN: ${{ steps.pro_write_token.outputs.token }}
           NAME: ${{ needs.pro-candidate.outputs.name }}
-          MERGED: ${{ needs.release.outputs.merged }}
-          MERGE_SHA: ${{ needs.release.outputs.merge_sha }}
+          MERGE_SHA: ${{ steps.oss_release.outputs.merge_sha }}
           NODE_AUTH_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
         run: |
           WRITE_TOKEN="$PRO_TOKEN"
@@ -1802,15 +1957,8 @@ jobs:
           trap 'git remote set-url origin https://github.com/nocobase/nocobase3-pro.git' EXIT
           git fetch --quiet origin "+refs/heads/${PRO_BRANCH}:refs/remotes/origin/${PRO_BRANCH}" "+refs/heads/${NAME}:refs/remotes/origin/${NAME}"
           git remote set-url origin https://github.com/nocobase/nocobase3-pro.git
-          if [ -n "$MERGE_SHA" ]; then
-            TARGET="$MERGE_SHA"
-          elif [ "$MERGED" = false ]; then
-            TARGET=$(git rev-parse refs/remotes/origin/${PRO_BRANCH}:vendor/nocobase3)
-            echo "::warning::The open-source release did not merge back into v3; $NAME keeps Pro develop's current pointer $TARGET."
-          else
-            echo "::error::The open-source release has not merged back into v3 yet (merged='${MERGED}'), so the commit Pro develop should point at is unknown. Pro is published and tagged; use \"Re-run failed jobs\" so that the open-source Publish job finishes its merge back, and this job continues from here."
-            exit 1
-          fi
+          TARGET="$MERGE_SHA"
+          test -n "$TARGET" || { echo "::error::The commit that merged the open-source release back into v3 is unknown"; exit 1; }
           # Never move Pro develop's pointer backwards: develop may have been bumped past the merged release commit since the open-source merge back. The submodule fetches v3 so the ancestry check sees both commits.
           DEV_PTR=$(git rev-parse refs/remotes/origin/${PRO_BRANCH}:vendor/nocobase3)
           if [ "$DEV_PTR" != "$TARGET" ]; then
@@ -1942,8 +2090,9 @@ jobs:
           CONTENT: 版本 **${{ needs.pro-candidate.outputs.batch }}** 已随 OSS **${{ needs.prepare.outputs.batch }}** 一起发布到私有 npm（${{ needs.prepare.outputs.channel == 'stable' && 'dist-tag `latest`，过渡期内 `beta` 也指向它' || 'dist-tag `beta` 和 `latest`' }}）。
         run: bash "$RUNNER_TEMP/oss-tools/feishu-notify.sh"
 
+      # When release did not succeed, notify-failure or its own merge failure message reports it.
       - name: Notify Pro failure
-        if: failure() && !inputs.dry_run
+        if: "failure() && !inputs.dry_run && steps.oss_release.outputs.aborted != 'true'"
         env:
           WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
           ACTOR: ${{ github.actor }}
@@ -1953,8 +2102,8 @@ jobs:
           STATUS_TEXT_FAILURE: 发版中断
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CONTENT: |
-            OSS **${{ needs.prepare.outputs.batch }}** 已经发布，Pro 发布中断，失败原因见 Actions 日志里的报错。
-            多数情况下在这次运行上点「Re-run failed jobs」即可，它会接着已经打的 tag、已经推的分支和已经发布的包继续；如果报错是 OSS 还没合回 `v3`，重跑会先让 OSS 的 Publish 任务完成合回。
+            ${{ steps.oss_release.outcome == 'success' && format('OSS **{0}** 已经发布，', needs.prepare.outputs.batch) || format('OSS **{0}** 在同一次运行里单独发布，结果见 Actions。', needs.prepare.outputs.batch) }}Pro 发布中断，失败原因见 Actions 日志里的报错。
+            多数情况下在这次运行上点「Re-run failed jobs」即可，它会接着已经打的 tag、已经推的分支和已经发布的包继续。
             如果报错是 Pro develop 和发版分支冲突，先按报错把 develop 手动合进发版分支并推上去，再重跑。
             如果报错是发版期间另有 Pro 版本发布，不要重跑：按报错删掉候选分支，再用 V3 Release Pro 单独发 Pro。
         run: bash "$RUNNER_TEMP/oss-tools/feishu-notify.sh"

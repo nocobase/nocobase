@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-server/router';
 import { approvalViewsToken } from '@nocobase/app-plugin-approvals/server/tokens';
 import {
+  ApprovalFlowsError,
   approvalRouter,
   requireAction,
   tags,
@@ -33,7 +34,10 @@ const approvalFlowsListDocuments: AppApiRouteContribution<AppPluginApplication> 
       authz,
       noStore,
       async (c, next) => {
-        if (c.req.query('mine') !== 'true' && !c.req.query('refKey'))
+        if (
+          c.get('approvalScopedKey') ||
+          (c.req.query('mine') !== 'true' && !c.req.query('refKey'))
+        )
           await requireAction(c, 'approvalFlows.documents/view');
         await next();
       },
@@ -42,7 +46,7 @@ const approvalFlowsListDocuments: AppApiRouteContribution<AppPluginApplication> 
         ...operation('approvalFlowsListDocuments'),
         summary: 'List documents',
         description:
-          '`mine=true`: the documents I started, drafts included. With `refKey`, only matching documents the caller may see. Otherwise needs `approvalFlows.documents/view`. Newest first.',
+          '`mine=true`: the documents I started, drafts included. Scoped keys cannot use this personal list and always need `approvalFlows.documents/view`. With `refKey`, only matching documents the caller may see. Otherwise needs `approvalFlows.documents/view`. Newest first.',
         responses: {
           200: listResponse(DocumentSummarySchema, DocumentPageMeta),
           ...apiErrorResponses,
@@ -50,6 +54,11 @@ const approvalFlowsListDocuments: AppApiRouteContribution<AppPluginApplication> 
       }),
       apiValidator('query', DocumentListQuery),
       async (c) => {
+        if (c.get('approvalScopedKey') && c.req.valid('query').mine === true)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'Scoped keys cannot use personal approval views.',
+          );
         const query = c.req.valid('query');
         return c.json(
           await views().documents(await viewerOf(c, app, query.locale), {

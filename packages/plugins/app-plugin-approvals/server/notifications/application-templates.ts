@@ -24,6 +24,10 @@ function overrides(row: TemplateRow): TemplateParts {
   };
 }
 
+function hasOverrides(row: TemplateRow): boolean {
+  return Boolean(row.title?.trim() || row.body?.trim());
+}
+
 export async function applicationTemplates(
   db: DatabaseConnection,
   events: readonly string[],
@@ -36,12 +40,32 @@ export async function applicationTemplates(
   const templates: ApplicationNoticeTemplates = Object.create(
     null,
   ) as ApplicationNoticeTemplates;
-  for (const row of rows)
+  for (const row of rows) {
+    if (!hasOverrides(row)) continue;
     ((templates[row.event] ??= Object.create(null) as Record<
       string,
       Record<string, TemplateParts>
     >)[row.channelType] ??= {})[row.locale] = overrides(row);
+  }
   return templates;
+}
+
+/** Every saved edition of an event, restored ones included. */
+export async function templateEditions(
+  db: DatabaseConnection,
+  event: string,
+): Promise<
+  readonly {
+    readonly channelType: string;
+    readonly locale: string;
+    readonly revision: number;
+    readonly title: string | null;
+    readonly body: string | null;
+  }[]
+> {
+  return db
+    .repository<TemplateRow>(COLLECTIONS.noticeTemplates)
+    .findMany({ filter: { event } });
 }
 
 export async function templateEdition(

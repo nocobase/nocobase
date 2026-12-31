@@ -40,11 +40,11 @@ export interface FileUploader {
 
 /** A Drive manager, as far as reading and deleting go. */
 export interface FileDisks {
-  use(disk: string): {
+  useRecorded(disk: string): Promise<{
     getBytes(key: string): Promise<Uint8Array>;
     getStream(key: string): Promise<Readable>;
     delete(key: string): Promise<void>;
-  };
+  }>;
 }
 
 /** Where a stored file's bytes are. */
@@ -115,14 +115,19 @@ export function createFileStore(deps: FileStoreDeps): KnowledgeFileStore {
         .uploadOne({ file });
       return String(record.id);
     },
-    bytes: (object) => disks().use(object.disk).getBytes(object.key),
+    async bytes(object) {
+      const disk = await disks().useRecorded(object.disk);
+      return disk.getBytes(object.key);
+    },
     async stream(object) {
-      const stream = await disks().use(object.disk).getStream(object.key);
+      const disk = await disks().useRecorded(object.disk);
+      const stream = await disk.getStream(object.key);
       return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
     },
     async remove(object) {
       try {
-        await disks().use(object.disk).delete(object.key);
+        const disk = await disks().useRecorded(object.disk);
+        await disk.delete(object.key);
       } catch (error) {
         (deps.onError ?? console.error)(
           'The knowledge base could not delete a stored file.',

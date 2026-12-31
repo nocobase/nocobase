@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
-import type {
-  AppDriveConfig,
-  AppDriveDiskDefinition,
-  NocoBaseDriveDisk,
+import {
+  createDriveDriverRegistry,
+  diagnoseDriveDisk,
+  immutableDriveFields,
+  type AppDriveConfig,
+  type AppDriveDiskDefinition,
+  type DriveDriverDefinition,
+  type DriveDriverRegistry,
+  type NocoBaseDriveDisk,
 } from '@nocobase/drive';
 import type {
   CheckResult,
@@ -18,6 +23,7 @@ import type {
   DiskVisibility,
   SettingSource,
 } from '../shared/storage.js';
+import { englishText, type RequestText } from './request-text.js';
 
 /**
  * The file storage settings: what the application's `drive` configuration says about each disk, and a check that a
@@ -37,9 +43,9 @@ export interface DescribeDisksInput {
   /** The merged `drive` section, before the application drops incomplete disks. */
   readonly drive: AppDriveConfig | undefined;
   /**
-   * Which layer supplies a configuration key, `AppConfig.provenance()`. A value from the configuration store, a
-   * deployment file or the environment is `config`; one from the application's code is `code`. Preferred over
-   * `layers`, which cannot see the store.
+   * Which layer supplies a configuration key, `AppConfig.provenance()`. A value from the configuration store is
+   * `store`, one from a deployment file or the environment is `config` and one from the application's code is `code`.
+   * Preferred over `layers`, which cannot see the store.
    */
   readonly provenance?: (key: string) => ConfigProvenance | undefined;
   /** The configuration layers, to tell code defaults from configured values when `provenance` is absent. */
@@ -51,6 +57,10 @@ export interface DescribeDisksInput {
   readonly rootDir: string;
   /** The disks Drive actually loaded. */
   readonly loaded: readonly string[];
+  /** The application's drivers; only the built-in ones when absent. */
+  readonly drivers?: Pick<DriveDriverRegistry, 'get'>;
+  /** The language the drivers' own texts are in; English unless set. */
+  readonly text?: RequestText;
 }
 
 const DEFAULT_MAX_FILE_SIZE_MB = 20;
@@ -61,8 +71,9 @@ const CHECK_CONTENT = 'nocobase-ok\n';
 
 export function describeDisks(input: DescribeDisksInput): DiskDescription[] {
   const disks = input.drive?.disks ?? {};
+  const drivers = input.drivers ?? createDriveDriverRegistry();
   return Object.entries(disks).map(([name, definition]) =>
-    describeDisk(name, definition, input),
+    describeDisk(name, definition, input, drivers),
   );
 }
 
@@ -70,6 +81,7 @@ function describeDisk(
   name: string,
   definition: AppDriveDiskDefinition,
   input: DescribeDisksInput,
+  drivers: Pick<DriveDriverRegistry, 'get'>,
 ): DiskDescription {
   const isDefault = input.drive?.default === name;
   const sourceOf = (...keys: string[]): SettingSource => {
@@ -78,9 +90,10 @@ function describeDisk(
       for (const key of keys) {
         const origin = input.provenance(`drive.disks.${name}.${key}`)?.source;
         if (origin === undefined) continue;
-        // Code defaults and values the application sets at run time are its code; every other layer is configured.
-        if (origin === 'defaults' || origin === 'runtime') source = 'code';
-        else return 'config';
+        if (origin === 'store') return 'store';
+        // Code defaults and values the application sets at run time are its code; the other layers are deployed.
+        if (origin !== 'defaults' && origin !== 'runtime') source = 'config';
+        else if (source === 'default') source = 'code';
       }
       return source;
     }
@@ -104,6 +117,7 @@ function describeDisk(
     bucket: null,
     region: null,
     endpointHost: null,
+    summary: null,
   };
   if (typeof definition === 'function') {
     return {
@@ -114,8 +128,10 @@ function describeDisk(
       maxFileSizeMb,
       urls: 'application',
       isDefault,
+      source: 'code',
       complete: input.loaded.includes(name),
       problems: input.loaded.includes(name) ? [] : ['NOT_LOADED'],
+      problemMessages: {},
       sources: {
         driver: 'code',
         location: 'code',
@@ -126,55 +142,35 @@ function describeDisk(
     };
   }
   const problems: DiskProblem[] = [];
-  let location: DiskLocation;
+  const problemMessages: Record<string, string> = {};
   const visibility: DiskVisibility | null =
     definition.visibility === 'public' || definition.visibility === 'private'
       ? definition.visibility
       : null;
-  let urls: DiskUrls;
-  if (definition.driver === 'fs') {
-    const configured = nonEmpty(definition.location);
-    if (!configured) problems.push('LOCATION_MISSING');
-    location = {
-      ...emptyLocation,
-      ...relativeLocation(configured, input.rootDir),
-    };
-    urls =
-      visibility === 'public' && nonEmpty(definition.url)
-        ? 'public'
-        : 'application';
-  } else {
-    const bucket = nonEmpty(definition.bucket);
-    const region = nonEmpty(definition.region);
-    if (!bucket) problems.push('BUCKET_MISSING');
-    if (!region) problems.push('REGION_MISSING');
-    if (definition.driver === 'oss')
-      problems.push(
-        ...ossProblems(definition as unknown as Record<string, unknown>),
-      );
-    location = {
-      ...emptyLocation,
-      bucket,
-      region,
-      endpointHost:
-        definition.driver === 's3'
-          ? hostOf(definition.endpoint)
-          : definition.driver === 'oss'
-            ? hostOf(definition.domain)
-            : null,
-    };
-    urls = visibility === 'public' ? 'public' : 'signed';
-  }
+  let location = emptyLocation;
+  let urls: DiskUrls = 'application';
+  let immutable: readonly string[] = [];
+  const driver = drivers.get(definition.driver);
+  if (driver) {
+    for (const problem of diagnoseDriveDisk(driver, { ...definition })) {
+      problems.push(problem.code);
+      if (problem.message !== undefined)
+        problemMessages[problem.code] = (input.text ?? englishText)(
+          problem.message,
+        );
+    }
+    const visible = withoutSecrets(driver, definition);
+    location = describedLocation(driver, visible, input.rootDir);
+    urls = driver.downloadUrls?.(visible) ?? 'application';
+    immutable = [...immutableDriveFields(driver)].filter(
+      (field) => field !== 'visibility',
+    );
+  } else problems.push('DRIVER_NOT_REGISTERED');
   if (problems.length === 0 && !input.loaded.includes(name))
     problems.push('NOT_LOADED');
   return {
     name,
-    driver:
-      definition.driver === 'fs' ||
-      definition.driver === 's3' ||
-      definition.driver === 'oss'
-        ? definition.driver
-        : 'custom',
+    driver: String(definition.driver),
     location,
     visibility,
     maxFileSizeMb,
@@ -182,9 +178,20 @@ function describeDisk(
     isDefault,
     complete: problems.length === 0,
     problems,
+    problemMessages,
+    source: sourceOf('driver'),
     sources: {
       driver: sourceOf('driver'),
-      location: sourceOf('location', 'bucket', 'region', 'endpoint', 'domain'),
+      location: sourceOf(
+        ...new Set([
+          'location',
+          'bucket',
+          'region',
+          'endpoint',
+          'domain',
+          ...immutable,
+        ]),
+      ),
       visibility: sourceOf('visibility'),
       maxFileSizeMb: sourceOf('maxFileSizeMb'),
       urls:
@@ -192,6 +199,42 @@ function describeDisk(
           ? sourceOf('visibility', 'url')
           : sourceOf('visibility'),
     },
+  };
+}
+
+/** A disk's entry as a driver may describe it: without the fields it declares secret. */
+function withoutSecrets(
+  driver: DriveDriverDefinition,
+  entry: object,
+): Record<string, unknown> {
+  const visible = structuredClone(entry) as Record<string, unknown>;
+  for (const { path: field, secret } of driver.fields ?? []) {
+    if (!secret) continue;
+    const keys = field.split('.');
+    const last = keys.pop()!;
+    const parent = valueAt(visible, keys);
+    if (parent && typeof parent === 'object')
+      Reflect.deleteProperty(parent, last);
+  }
+  return visible;
+}
+
+/** What a driver tells of a disk's place, keeping back an absolute path of this machine a plugin may let through. */
+function describedLocation(
+  driver: DriveDriverDefinition,
+  entry: Record<string, unknown>,
+  rootDir: string,
+): DiskLocation {
+  const told = driver.describeLocation?.(entry, { rootDir }) ?? {};
+  const relative = (value: string | undefined): string | null =>
+    value && !path.isAbsolute(value) && !value.includes(rootDir) ? value : null;
+  return {
+    path: relative(told.path),
+    outsideApp: told.outsideApp ?? Boolean(told.path && !relative(told.path)),
+    bucket: told.bucket ?? null,
+    region: told.region ?? null,
+    endpointHost: told.endpointHost ?? null,
+    summary: relative(told.summary),
   };
 }
 
@@ -220,6 +263,18 @@ export interface RunCheckInput {
    * checks of the disk until it settles.
    */
   readonly track?: (cleanup: Promise<void>) => void;
+  /** Files already on the disk, which its changed settings must still reach; adds the `existing` step. */
+  readonly existing?: ExistingFiles;
+}
+
+/** A few files already on a disk, for each feature that has some there. */
+export interface ExistingFiles {
+  /** Object keys by feature. One readable file proves the feature's files are still reached. */
+  readonly samples: readonly (readonly string[])[];
+  /** Whether the files of some feature could not be looked up, so nothing proves they stay readable. */
+  readonly unknown: boolean;
+  /** The disk as it is now, to tell a file that was already missing from one the change loses. */
+  readonly current: () => NocoBaseDriveDisk;
 }
 
 /**
@@ -272,6 +327,11 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
       }),
     ]).finally(() => clearTimeout(timer));
   };
+  const skipRest = (): void => {
+    for (const name of ['read', 'url', 'delete'] as const)
+      step(name, 'skipped');
+    if (input.existing) step('existing', 'skipped');
+  };
   const finish = (): CheckResult => ({
     disk: disk.name,
     ok: steps.every((item) => item.status === 'passed'),
@@ -280,8 +340,7 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
   });
   if (!disk.complete) {
     step('write', 'failed', disk.problems.join(','), 'CONFIG_INCOMPLETE');
-    for (const name of ['read', 'url', 'delete'] as const)
-      step(name, 'skipped');
+    skipRest();
     return finish();
   }
   const key = `${CHECK_DIRECTORY}/${randomUUID()}.txt`;
@@ -290,8 +349,7 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
     driver = input.drive.use(disk.name);
   } catch (error) {
     step('write', 'failed', null, 'DISK_UNAVAILABLE', error);
-    for (const name of ['read', 'url', 'delete'] as const)
-      step(name, 'skipped');
+    skipRest();
     return finish();
   }
   let written = false;
@@ -336,6 +394,40 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
   } catch (error) {
     step('delete', 'failed', key, 'DELETE_FAILED', error);
   }
+  if (input.existing) {
+    if (!written) step('existing', 'skipped');
+    else if (input.existing.unknown)
+      step('existing', 'failed', null, 'EXISTING_FILES_UNKNOWN');
+    else {
+      const { samples, current } = input.existing;
+      const read = await Promise.allSettled(
+        samples.map((keys) =>
+          readAnyExisting(keys, driver, current, (operation) =>
+            limited(operation),
+          ),
+        ),
+      );
+      const failed = read.find((result) => result.status === 'rejected');
+      if (failed)
+        step(
+          'existing',
+          'failed',
+          null,
+          'EXISTING_FILE_UNREADABLE',
+          failed.reason,
+        );
+      else
+        step(
+          'existing',
+          'passed',
+          String(
+            read.filter(
+              (result) => result.status === 'fulfilled' && result.value,
+            ).length,
+          ),
+        );
+    }
+  }
   if (late.length) {
     // A write that finishes after its timeout recreates the file the delete above removed; delete it once more when
     // every late operation has settled. A failure is logged with its key, which the operator can remove by hand.
@@ -357,6 +449,36 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
     input.track?.(cleanup);
   }
   return finish();
+}
+
+/**
+ * Reads the start of the first file that can be read. Answers false when the disk's current settings say every one of
+ * them is already missing, which no change of settings causes, and throws when a file would be lost.
+ */
+async function readAnyExisting(
+  keys: readonly string[],
+  driver: NocoBaseDriveDisk,
+  current: () => NocoBaseDriveDisk,
+  limited: <T>(operation: () => Promise<T>) => Promise<T>,
+): Promise<boolean> {
+  let lost: { readonly error: unknown } | undefined;
+  for (const key of keys) {
+    try {
+      await limited(async () => {
+        const stream = await driver.getStream(key);
+        // Leaving the loop destroys the stream, so only its first chunk is transferred.
+        for await (const _chunk of stream) break;
+      });
+      return true;
+    } catch (error) {
+      const missing = await limited(async () => !(await current().exists(key)))
+        // The current settings cannot tell, so the failure stands.
+        .catch(() => false);
+      if (!missing) lost ??= { error };
+    }
+  }
+  if (lost) throw lost.error;
+  return false;
 }
 
 /**
@@ -433,94 +555,6 @@ function errorNameOf(error: unknown, depth = 0): string | null {
     if (typeof value === 'string' && KNOWN_ERROR_CODES.has(value)) return value;
   }
   return null;
-}
-
-/**
- * What the OSS driver refuses when it is created (`@nocobase/drive`'s `oss.ts`): a region of the form `oss-<region>`,
- * exactly one credentials source, and a valid timeout and domain. An empty bucket or region is reported by the caller.
- */
-function ossProblems(definition: Record<string, unknown>): DiskProblem[] {
-  const problems: DiskProblem[] = [];
-  const region = nonEmpty(definition.region);
-  if (region && !/^oss-[a-z0-9-]+$/.test(region))
-    problems.push('REGION_INVALID');
-  const credentials = definition.credentials;
-  if (!credentials || typeof credentials !== 'object')
-    problems.push('CREDENTIALS_MISSING');
-  else {
-    const value = credentials as Record<string, unknown>;
-    if ('provider' in value) {
-      if (
-        value.provider !== 'aliyun-ecs-ram-role' ||
-        'accessKeyId' in value ||
-        'accessKeySecret' in value ||
-        (value.roleName !== undefined && !nonEmpty(value.roleName))
-      )
-        problems.push('CREDENTIALS_INVALID');
-    } else if ('roleName' in value) problems.push('CREDENTIALS_INVALID');
-    else if (!nonEmpty(value.accessKeyId) || !nonEmpty(value.accessKeySecret))
-      problems.push('CREDENTIALS_MISSING');
-  }
-  const timeout = definition.timeout;
-  let domainValid = true;
-  if (definition.domain !== undefined && definition.domain !== '') {
-    try {
-      if (typeof definition.domain !== 'string') throw new TypeError();
-      const domain = new URL(definition.domain);
-      domainValid =
-        domain.protocol === 'https:' &&
-        !domain.username &&
-        !domain.password &&
-        domain.pathname === '/' &&
-        !domain.search &&
-        !domain.hash;
-    } catch {
-      domainValid = false;
-    }
-  }
-  if (
-    (timeout !== undefined &&
-      (typeof timeout !== 'number' ||
-        !Number.isInteger(timeout) ||
-        timeout < 1 ||
-        timeout > 2147483647)) ||
-    !domainValid
-  )
-    problems.push('SETTINGS_INVALID');
-  return problems;
-}
-
-function relativeLocation(
-  location: string | null,
-  rootDir: string,
-): Pick<DiskLocation, 'path' | 'outsideApp'> {
-  if (!location) return { path: null, outsideApp: false };
-  const relative = path.relative(rootDir, path.resolve(rootDir, location));
-  // Only a `..` segment leaves the directory; a directory named `..files` is inside it.
-  if (
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  )
-    return { path: null, outsideApp: true };
-  return {
-    path: relative ? `${relative.split(path.sep).join('/')}/` : './',
-    outsideApp: false,
-  };
-}
-
-function hostOf(endpoint: unknown): string | null {
-  if (typeof endpoint !== 'string' || !endpoint) return null;
-  try {
-    // `host` leaves out user information and the path, which may carry credentials or tokens.
-    return new URL(endpoint).host || null;
-  } catch {
-    return null;
-  }
-}
-
-function nonEmpty(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null;
 }
 
 function readPositiveInteger(value: unknown): number | undefined {

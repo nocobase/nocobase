@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { FilePreviewContent } from './components/previewers/file-preview-content.js';
 import {
+  pdfBlob,
   resolveFilePreviewKind,
   type FilePreviewKind,
 } from './lib/file-preview.js';
@@ -45,8 +46,9 @@ export function FilePreview({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load the PDF preview.');
-        const blob = await response.blob();
+        const blob = pdfBlob(await response.arrayBuffer());
         if (controller.signal.aborted) return;
+        if (!blob) throw new Error('The file is not a PDF.');
         objectUrl = URL.createObjectURL(blob);
         setBlobUrl(objectUrl);
       })

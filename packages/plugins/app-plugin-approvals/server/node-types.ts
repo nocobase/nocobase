@@ -24,6 +24,8 @@ export type NodeResult =
   | {
       kind: 'reject' | 'return' | 'cancel';
       comment?: string;
+      /** The user whose decision ended the step, as the notice's `actor`. Without it the notice names nobody. */
+      actorId?: string;
       /**
        * Why the step ended this way, as facts `view` and `describe` word for each reader. It stays in the node's `ext`,
        * so nobody reads it without them. A `comment` beside it reaches hooks only.

@@ -5,6 +5,16 @@ function: CLI packaging and distribution
 ```json
 [
   {
+    "key": "cli-distribution.retry-platform",
+    "title": "A user corrects a mistyped platform or selects an available archive",
+    "expected": "The original token retrieves the correct archive after a failed lookup or a mistyped platform that resolved to a universal archive."
+  },
+  {
+    "key": "cli-distribution.installer-origin",
+    "title": "An operator downloads a CLI installer through an HTTPS proxy",
+    "expected": "The script uses the configured public origin or the proxy address and its response prohibits storage in shared caches."
+  },
+  {
     "key": "cli-distribution.preview-install",
     "title": "An operator previews installation from a configured distribution path",
     "expected": "The installer dry run prints the archive download URL under the application's configured distribution path."

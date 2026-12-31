@@ -6,6 +6,8 @@ export interface AuthenticationActionError {
    * `NETWORK_ERROR` when the server gave none. Absent when nothing identifies the failure.
    */
   readonly code?: string;
+  /** Set on `EMAIL_NOT_VERIFIED` when the refused sign-in sent the verification email. */
+  readonly verificationEmailSent?: true;
 }
 
 export interface AuthenticationActionState<Input> {
@@ -17,6 +19,28 @@ export interface AuthenticationActionState<Input> {
 export interface PasswordLoginInput {
   readonly identifier: string;
   readonly password: string;
+}
+
+export interface PasswordLoginActionState extends AuthenticationActionState<PasswordLoginInput> {
+  /**
+   * Set while the last sign-in was refused until the email address is verified and the verification email was sent.
+   * `error` then says so, or why sending it again failed.
+   */
+  readonly emailVerification?: {
+    /** Whether `error` is only the instruction to check the inbox, rather than a failure. */
+    readonly isSent: boolean;
+    readonly isPending: boolean;
+    /** Sends the email again, for the identifier and password last submitted. */
+    readonly resend: () => Promise<void>;
+  };
+}
+
+export interface VerificationEmailInput {
+  readonly email: string;
+}
+
+export interface VerificationEmailActionState extends AuthenticationActionState<VerificationEmailInput> {
+  readonly isSuccess: boolean;
 }
 
 export interface PasswordRegistrationInput {

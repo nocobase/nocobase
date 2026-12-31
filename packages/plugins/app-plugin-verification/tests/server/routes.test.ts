@@ -744,9 +744,11 @@ test('keeps code and credentials out of verification storage, audit logs, and pu
       'userPhones',
       'verificationNumberLimits',
       'notificationDeliveries',
+      'notificationDispatches',
+      'notificationDeliveryAttempts',
     ].map(async (name) => db.repository(name).findMany()),
   );
-  expect(stored[4]).toEqual([]);
+  expect(stored.slice(4)).toEqual([[], [], []]);
   expect(audit.mock.calls.map(([fields]) => fields)).toContainEqual(
     expect.objectContaining({ event: 'code.verified' }),
   );

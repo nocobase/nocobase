@@ -279,7 +279,6 @@ const deDE: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Benutzer',
-      category: 'Konten',
       name: 'Benutzereinladung',
       trigger:
         'Ein Administrator lädt jemanden ein oder sendet eine Einladung erneut, wobei E-Mail ausgewählt ist.',
@@ -410,6 +409,11 @@ const deDE: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Sie haben bereits ein Konto? Anmelden',
     goToLogin: 'Zur Anmeldung',
     signOutAndSignIn: 'Abmelden und zur Anmeldung',
+    verifyEmail:
+      'Ihr Konto wurde erstellt. Eine Bestätigungs-E-Mail wurde an {{email}} gesendet. Öffnen Sie den Link darin und melden Sie sich dann an.',
+    resendVerification: 'Bestätigungs-E-Mail erneut senden',
+    verificationResent:
+      'Die Bestätigungs-E-Mail wurde erneut an {{email}} gesendet. Öffnen Sie den Link darin und melden Sie sich dann an.',
     accountCreated:
       'Ihr Konto wurde erstellt. Melden Sie sich an, um fortzufahren.',
     errors: {

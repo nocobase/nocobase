@@ -9,12 +9,18 @@ const viVN: LocaleResource<typeof enUS> = {
     addHint:
       'Mẫu thông báo được thêm trong mã, bởi plugin sở hữu sự kiện nghiệp vụ. Hãy đưa prompt này cho trợ lý lập trình AI để thêm mẫu.',
     agentPrompt:
-      'Hãy thêm một mẫu thông báo vào ứng dụng NocoBase này. Trước tiên đọc Skill {{skill}}, nhất là {{reference}}.\n\nTrong service provider phía máy chủ của plugin sở hữu sự kiện nghiệp vụ, lấy {{registry}} từ {{module}} trong {{boot}} rồi gọi {{register}} với: id cố định như {{id}}; contributor (tên gói) và contributorLabel; category, name, trigger, recipients và businessRule; locales và languagePolicy; variables kèm mô tả; chính sách kênh như {{policies}}; hàm thuần {{content}}; và một sample tổng hợp. Giữ callback giải phóng mà {{register}} trả về và gọi nó trong {{shutdown}}.\n\nViết mọi văn bản dành cho quản trị viên dưới dạng {{text}}, defaultValue là tiếng Anh, và thêm các khóa vào tệp ngôn ngữ phía client của plugin cho mọi ngôn ngữ mà plugin hỗ trợ.\n\nGửi từ mã nghiệp vụ qua {{service}}: {{notify}}, lấy idempotencyKey từ sự kiện nghiệp vụ để một sự kiện lặp lại chỉ gửi một lần.\n\nThêm một bài kiểm thử bên cạnh các bài kiểm thử máy chủ hiện có của plugin để đăng ký mẫu và gửi thông báo với nó, chạy lint, typecheck và test của plugin, rồi liệt kê các tệp đã thay đổi và nơi mẫu xuất hiện: Cài đặt hệ thống › Thông báo › Mẫu thông báo.',
+      'Hãy thêm một mẫu thông báo vào ứng dụng NocoBase này. Trước tiên đọc Skill {{skill}}, nhất là {{reference}}.\n\nTrong service provider phía máy chủ của plugin sở hữu sự kiện nghiệp vụ, lấy {{service}} từ {{module}} trong {{boot}} rồi gọi {{register}} với: id cố định như {{id}}; contributor (tên gói) và contributorLabel; category, name, trigger, recipients và businessRule; languagePolicy; variables kèm mô tả; chính sách kênh như {{policies}}; {{defaults}} có tiêu đề và nội dung cho mọi ngôn ngữ; và một sample tổng hợp. Giữ callback giải phóng mà {{register}} trả về và gọi nó trong {{shutdown}}.\n\nViết mọi văn bản dành cho quản trị viên dưới dạng {{text}}, defaultValue là tiếng Anh, và thêm các khóa vào tệp ngôn ngữ phía client của plugin cho mọi ngôn ngữ mà plugin hỗ trợ.\n\nGửi từ mã nghiệp vụ qua {{service}}: {{send}}, lấy idempotencyKey từ sự kiện nghiệp vụ để một sự kiện lặp lại chỉ gửi một lần. Với liên kết hoặc mã dùng một lần, khai báo {{directOnly}} và gửi bằng {{sendDirect}} để không bao giờ vào nhật ký gửi.\n\nThêm một bài kiểm thử bên cạnh các bài kiểm thử máy chủ hiện có của plugin để đăng ký mẫu và gửi thông báo với nó, chạy lint, typecheck và test của plugin, rồi liệt kê các tệp đã thay đổi và nơi mẫu xuất hiện: Cài đặt hệ thống › Thông báo › Mẫu thông báo.',
     messageTitle: 'Tiêu đề',
     messageBody: 'Nội dung',
     save: 'Lưu',
     invalidTemplate: 'Mẫu không hợp lệ hoặc có biến không xác định.',
-    templateChanged: 'Mẫu này đã thay đổi. Hãy tải lại trước khi lưu.',
+    directOnly: 'Chỉ gửi trực tiếp',
+    directOnlyHint:
+      'Chỉ gửi trực tiếp, đồng bộ và không bao giờ được ghi vào nhật ký gửi.',
+    conflictTitle: 'Người khác đã thay đổi nội dung này',
+    conflictHint:
+      'Chưa lưu gì cả. Hãy sao chép các chỉnh sửa muốn giữ, rồi tải nội dung mới nhất.',
+    loadLatest: 'Bỏ chỉnh sửa của tôi và tải bản mới nhất',
     title: 'Mẫu thông báo',
     filters: 'Lọc mẫu',
     search: 'Tìm mẫu thông báo',
@@ -73,7 +79,6 @@ const viVN: LocaleResource<typeof enUS> = {
     noChannel: 'Chưa có kênh. Hãy thêm hoặc bật một kênh trong thẻ Kênh.',
     notEditable:
       'Nội dung mẫu này đến từ mã của plugin và không thể sửa tại đây.',
-    reload: 'Tải lại',
     restore: 'Khôi phục nội dung tích hợp',
     restoreDescription:
       'Tiêu đề và nội dung tùy chỉnh bằng {{language}} sẽ bị xóa và dùng lại nội dung tích hợp.',
@@ -86,6 +91,29 @@ const viVN: LocaleResource<typeof enUS> = {
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
     unsaved: 'Có thay đổi chưa lưu',
     emptyHint: 'Mẫu sẽ hiển thị tại đây sau khi plugin đăng ký trong mã.',
+    statusFilter: 'Trạng thái mẫu',
+    allTemplates: 'Tất cả mẫu',
+    customizedOnly: 'Chỉ mẫu đã sửa',
+    channelOverridesOnly: 'Có mẫu riêng theo kênh',
+    templateMode: 'Cấu hình mẫu',
+    sharedDefaultAll: 'Dùng chung cho mọi kênh',
+    sharedDefaultLabel: 'Mẫu dùng chung',
+    modifiedBadge: 'Đã sửa',
+    sharedDefaultTab: 'Dùng chung (mặc định)',
+    addChannelOverride: 'Thêm mẫu riêng theo kênh',
+    removeChannelOverride: 'Gỡ kênh này',
+    removeChannelTitle: 'Gỡ mẫu riêng của kênh?',
+    removeChannelDescription:
+      'Mẫu tùy chỉnh cho {{channel}} bằng {{language}} sẽ bị gỡ và kênh này sẽ quay lại dùng mẫu chung.',
+    channelOverrideRemoved: 'Đã gỡ mẫu riêng của kênh.',
+    channelOverrideHint:
+      'Chỉ ghi đè kênh {{channel}}. Gỡ bỏ để quay lại mẫu dùng chung.',
+    policySummary:
+      'Chính sách mặc định và kênh gửi (thay đổi áp dụng cho các mục kế thừa mẫu toàn cục)',
+    showDetails: 'Mở rộng',
+    hideDetails: 'Thu gọn',
+    emailAutoLinkHint:
+      'Email tự động thêm liên kết khi nội dung không chứa biến liên kết.',
   },
   logs: {
     deliveryOperations: 'Hoạt động gửi',
@@ -228,7 +256,9 @@ const viVN: LocaleResource<typeof enUS> = {
       requestsPer_other: 'lần mỗi',
       window: 'khoảng thời gian',
       seconds_one: 'giây',
+      days_one: 'ngày',
       seconds_other: 'giây',
+      days_other: 'ngày',
       saved: 'Đã lưu cấu hình vận hành',
       saveFailed: 'Không thể lưu cấu hình.',
       readonly: {
@@ -292,7 +322,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Gửi một tin nhắn thử đến nhóm hoặc địa chỉ đã thiết lập cho kênh này. Lần gửi này xuất hiện trong nhật ký gửi.',
     testSend: 'Gửi thử',
     testSent:
-      'Đã tiếp nhận lần gửi thử · bản ghi {{id}}. Số liệu 24 giờ qua đã được cập nhật.',
+      'Đã tiếp nhận lần gửi thử, bản ghi {{id}}. Số liệu 24 giờ qua đã được cập nhật.',
     testFailed: 'Không gửi thử được.',
     attention: 'Cần chú ý',
     builtinBadge: 'Tích hợp sẵn',
@@ -406,6 +436,34 @@ const viVN: LocaleResource<typeof enUS> = {
       unknown: 'Không rõ kết quả',
       pending: 'Đang chờ',
       accepted: 'Đã tiếp nhận',
+      skipped: 'Đã bỏ qua',
+    },
+    skipped: {
+      search: 'ID thông báo, tên hoặc ID nguồn (chính xác)',
+      reasonsColumn: 'Lý do bỏ qua',
+      back: 'Quay lại chi tiết lần gửi',
+      deliveriesColumn: 'Lần gửi',
+      view: 'Xem người nhận bị bỏ qua',
+      title: 'Người nhận bị bỏ qua',
+      hint: 'Những người không được gửi thông báo này và lý do.',
+      empty: 'Không ai bị bỏ qua trong thông báo này.',
+      limited: 'Đang hiển thị {{shown}} mục đầu tiên trong tổng số {{total}}.',
+      emptyTitle: 'Không có thông báo bị bỏ qua',
+      noResults: 'Không có thông báo bị bỏ qua nào khớp với bộ lọc',
+      nobody:
+        'Không ai nhận được thông báo này: tất cả người nhận đều bị bỏ qua.',
+      reasons: {
+        preference: 'Người nhận đã tắt',
+        no_channel: 'Không có kênh khả dụng',
+        no_recipient: 'Không có địa chỉ trên kênh',
+      },
+      reasonHints: {
+        preference: 'Người này đã tắt kênh trong cài đặt thông báo của họ.',
+        no_channel:
+          'Chưa có kênh loại này được thiết lập và bật. Hãy thêm hoặc bật một kênh trong thẻ Kênh.',
+        no_recipient:
+          'Tài khoản của người này không có địa chỉ hoặc thiết bị cho kênh này.',
+      },
     },
     channel: 'Kênh',
     kind: 'Mẫu thông báo',

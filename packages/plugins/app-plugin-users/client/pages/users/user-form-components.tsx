@@ -363,14 +363,26 @@ export function UserFormFrame<
                       ? 'management.outcomeRetryRefused'
                       : 'management.outcomeUnresolved',
                   )}
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={frame.unresolved.resolve}
-                  >
-                    {t('management.outcomeNotSaved')}
-                  </Button>
+                  <div className='flex flex-wrap gap-2'>
+                    {frame.retry ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={frame.retry}
+                      >
+                        {t('management.retry')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={frame.unresolved.resolve}
+                    >
+                      {t('management.outcomeNotSaved')}
+                    </Button>
+                  </div>
                 </AlertDescription>
               </Alert>
             ) : null}

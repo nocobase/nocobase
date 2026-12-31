@@ -1,19 +1,12 @@
 /**
- * The node panel of the community version page (ui.md 5.5): the designer's panel for the step chosen on the flow, with
- * its settings and its field permissions shown as the designer shows them, and nothing that changes them.
+ * The node panel of the community version page (ui.md 5.5): the designer's panel for the step chosen on the flow. Its
+ * rules, field permissions and events are facts here, because flow.json decides them; its people can be changed for
+ * this environment (`PeopleEditor`).
  */
-import { Info } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 
 import { Badge } from '#components/ui/badge';
-import { Checkbox } from '#components/ui/checkbox';
-import { Label } from '#components/ui/label';
-import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
-import {
-  assigneeSummary,
-  nodeName,
-  scopeSummary,
-} from '../lib/flow-describe.js';
+import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalSlots } from '../extensions/slots.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
@@ -22,58 +15,47 @@ import type {
   FieldPermissions,
   Flow,
   FlowNode,
-  ReturnTarget,
+  HookManifestItem,
 } from '../../shared/definition.js';
-import { allowsDraft } from '../../shared/definition.js';
+import { allowsDraft, applyEnv } from '../../shared/definition.js';
 import type { ApprovalEnvView } from '../../shared/management-views.js';
 import { containerBranches, findNode, placedNodes } from './flow-model.js';
-import { AccessSegments } from './access-control.js';
-import { accessChoices } from './access.js';
+import { HookEvents } from './hook-events.js';
+import { stepHooks } from './hook-steps.js';
 import type { FlowDescriber, SettingView } from '../extensions/slots.js';
 import { useFlowDescribers } from '../hooks/use-flow-describers.js';
 import { settlementMode } from '../../shared/definition/approval-mode.js';
 import { NodePanelFrame, type NodePanelVariant } from './node-panel-frame.js';
-import {
-  Choice,
-  Hint,
-  RadioCards,
-  Row,
-  Section,
-  Toggle,
-  Toggles,
-} from './primitives.js';
+import { PeopleEditor } from './people-editor.js';
+import { Fact, Facts, Hint, Row, Section } from './primitives.js';
 
-type ReadOnlyTab = 'settings' | 'fields';
+type ReadOnlyTab = 'settings' | 'fields' | 'events';
 type HandlingNode = Extract<FlowNode, { type: 'approve' | 'handle' }>;
 
-const RETURN_TARGETS: readonly ReturnTarget[] = [
-  'applicant',
-  'previous',
-  'visited',
-];
+const isHandling = (node: FlowNode): node is HandlingNode =>
+  node.type === 'approve' || node.type === 'handle';
 const ignore = (): void => undefined;
 
-/** The switches of the settings extensions add, as the designer shows them. */
-function ExtensionToggles({
+/** The settings extensions add, on or off. */
+function ExtensionFacts({
   settings,
 }: {
   readonly settings: readonly SettingView[];
 }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
   return (
     <>
       {settings.map((setting) => (
-        <Toggle
+        <Fact
           key={setting.key}
           label={setting.label}
           {...(setting.hint ? { hint: setting.hint } : {})}
-          checked={setting.checked}
-          disabled
-          onChange={ignore}
-        >
-          {setting.checked && setting.detail ? (
-            <p className='text-sm'>{setting.detail}</p>
-          ) : null}
-        </Toggle>
+          value={
+            setting.checked && setting.detail
+              ? setting.detail
+              : t(`admin.environmentPeople.${setting.checked ? 'on' : 'off'}`)
+          }
+        />
       ))}
     </>
   );
@@ -81,7 +63,7 @@ function ExtensionToggles({
 
 export interface ReadOnlyNodePanelProps {
   readonly flow: Flow;
-  /** `start` or a step's key. */
+  /** `start`, `end` or a step's key. */
   readonly nodeKey: string;
   readonly env: ApprovalEnvView | undefined;
   readonly permissions: FieldPermissions | undefined;
@@ -89,119 +71,61 @@ export interface ReadOnlyNodePanelProps {
   readonly fieldTitle: (name: string) => string;
   readonly text: PackageText;
   readonly roleTitle: (key: string) => string;
+  /** The version's files and events, for the code and effects of the step's events. */
+  readonly files: Readonly<Record<string, string>>;
+  readonly hooks: readonly HookManifestItem[];
+  readonly functionTitle?: (name: string) => string;
   readonly variant?: NodePanelVariant;
-}
-
-/** Who a step's setting names, as a line in a box. */
-function People({ children }: { readonly children: ReactNode }): ReactElement {
-  return (
-    <p className='rounded-lg border border-input bg-card px-3 py-2.5 text-sm'>
-      {children}
-    </p>
-  );
 }
 
 function StartSettings({
   flow,
-  env,
-  roleTitle,
-}: Pick<ReadOnlyNodePanelProps, 'flow' | 'env' | 'roleTitle'>): ReactElement {
+}: Pick<ReadOnlyNodePanelProps, 'flow'>): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const flowDescribers = useFlowDescribers();
   const extra = flowDescribers.flatMap(
     (describer) => describer.flowSettings?.(flow) ?? [],
   );
-  const start = flow.start ?? {};
   const settings = flow.settings ?? {};
-  const all = Boolean(start.allUsers);
   return (
     <>
-      <Section title={t('admin.start.who')}>
-        <RadioGroup
-          aria-label={t('admin.start.who')}
-          value={all ? 'all' : 'selected'}
-          disabled
-          className='flex flex-wrap gap-4'
-        >
-          {(['all', 'selected'] as const).map((value) => (
-            <div key={value} className='flex items-center gap-2'>
-              <RadioGroupItem value={value} id={`start-who-${value}`} />
-              <Label htmlFor={`start-who-${value}`} className='font-normal'>
-                {t(
-                  `admin.start.${value === 'all' ? 'allUsers' : 'selectedUsers'}`,
-                )}
-              </Label>
-            </div>
-          ))}
-        </RadioGroup>
-        {all ? null : (
-          <People>
-            {start.initiators?.length
-              ? scopeSummary(
-                  t,
-                  env,
-                  'start',
-                  roleTitle,
-                  start.initiators,
-                  flowDescribers,
-                )
-              : t('admin.basic.initiatorsEmpty')}
-          </People>
-        )}
-      </Section>
       <Section title={t('admin.start.submitting')}>
-        <Toggles>
-          <Toggle
+        <Facts>
+          <Fact
             label={t('admin.start.draft')}
             hint={t('admin.start.draftHint')}
-            checked={allowsDraft(start)}
-            disabled
-            onChange={ignore}
+            value={t(
+              `admin.environmentPeople.${allowsDraft(flow.start ?? {}) ? 'on' : 'off'}`,
+            )}
           />
-        </Toggles>
+        </Facts>
       </Section>
       <Section title={t('admin.designerView.settings.rules')}>
-        <Choice
-          label={t('admin.designerView.settings.withdraw')}
-          value={settings.withdraw ?? 'beforeFirstAction'}
-          disabled
-          options={(['beforeFirstAction', 'beforeEnd', 'never'] as const).map(
-            (value) => ({
-              value,
-              label: t(`admin.designerView.settings.withdraw_${value}`),
-            }),
-          )}
-          onChange={ignore}
-        />
-        <Choice
-          label={t('admin.designerView.settings.onEmpty')}
-          value={
-            settings.onEmpty ??
-            flowDescribers.find((d) => d.defaultEmpty)?.defaultEmpty ??
-            'fail'
-          }
-          disabled
-          options={(['fail', 'admin', 'autoApprove'] as const).map((value) => ({
-            value,
-            label: t(`admin.designerView.settings.onEmpty_${value}`),
-          }))}
-          onChange={ignore}
-        />
-        <Choice
-          label={t('admin.designerView.settings.onApplicant')}
-          value={settings.onApplicant ?? 'normal'}
-          disabled
-          options={(['normal', 'autoApprove'] as const).map((value) => ({
-            value,
-            label: t(`admin.designerView.settings.onApplicant_${value}`),
-          }))}
-          onChange={ignore}
-        />
-        {extra.length ? (
-          <Toggles>
-            <ExtensionToggles settings={extra} />
-          </Toggles>
-        ) : null}
+        <Facts>
+          <Fact
+            label={t('admin.designerView.settings.withdraw')}
+            value={t(
+              `admin.designerView.settings.withdraw_${settings.withdraw ?? 'beforeFirstAction'}`,
+            )}
+          />
+          <Fact
+            label={t('admin.designerView.settings.onEmpty')}
+            value={t(
+              `admin.designerView.settings.onEmpty_${
+                settings.onEmpty ??
+                flowDescribers.find((d) => d.defaultEmpty)?.defaultEmpty ??
+                'fail'
+              }`,
+            )}
+          />
+          <Fact
+            label={t('admin.designerView.settings.onApplicant')}
+            value={t(
+              `admin.designerView.settings.onApplicant_${settings.onApplicant ?? 'normal'}`,
+            )}
+          />
+          <ExtensionFacts settings={extra} />
+        </Facts>
       </Section>
     </>
   );
@@ -226,10 +150,8 @@ function Condition({ when }: { readonly when: string }): ReactElement {
 function HandlingSettings({
   node,
   flow,
-  env,
-  roleTitle,
   fieldTitle,
-}: Pick<ReadOnlyNodePanelProps, 'flow' | 'env' | 'roleTitle' | 'fieldTitle'> & {
+}: Pick<ReadOnlyNodePanelProps, 'flow' | 'fieldTitle'> & {
   readonly node: HandlingNode;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
@@ -255,19 +177,14 @@ function HandlingSettings({
       ? 'admin.designerView.settings.mode'
       : 'admin.designerView.settings.handlingMode',
   );
-  const modes = [
-    ...(['any', 'all'] as const).map((value) => ({
-      value,
-      label: t(`admin.designerView.settings.method_${value}`),
-      hint: t(`admin.designerView.settings.methodHint_${value}`),
-    })),
-    ...(approve
-      ? flowDescribers.flatMap((describer) => describer.methods ?? [])
-      : []),
-  ];
   const method =
     first((describer) => describer.method?.(node)) ??
     (settlementMode(node) === 'all' ? 'all' : 'any');
+  const extension = flowDescribers
+    .flatMap((describer) => describer.methods ?? [])
+    .find((option) => option.value === method);
+  const onOff = (on: boolean): string =>
+    t(`admin.environmentPeople.${on ? 'on' : 'off'}`);
   return (
     <>
       {when ? (
@@ -275,136 +192,71 @@ function HandlingSettings({
           <Condition when={when} />
         </Section>
       ) : null}
-      <Section
-        title={t(
-          approve
-            ? 'admin.flowView.diagram.approvers'
-            : 'admin.flowView.diagram.handlers',
-        )}
-      >
-        <People>
-          {assigneeSummary(t, node, env, roleTitle, flowDescribers)}
-        </People>
-      </Section>
-      <Section title={modeLabel}>
-        <RadioCards
-          label={modeLabel}
-          value={method}
-          disabled
-          options={modes}
-          onChange={ignore}
-        />
-      </Section>
-      <Section title={t('admin.designerView.settings.actions')}>
-        <Toggles>
+      <Section title={t('admin.designerView.settings.rules')}>
+        <Facts>
+          <Fact
+            label={modeLabel}
+            hint={
+              extension
+                ? extension.hint
+                : t(`admin.designerView.settings.methodHint_${method}`)
+            }
+            value={
+              extension?.label ??
+              t(`admin.designerView.settings.method_${method}`)
+            }
+          />
           {approve ? (
-            <Toggle
+            <Fact
               label={t('admin.designerView.settings.reject')}
               hint={
                 first((describer) => describer.rejectHint?.(node)) ??
                 t('admin.designerView.settings.rejectHint')
               }
-              checked={actions.reject ?? true}
-              disabled
-              onChange={ignore}
+              value={onOff(actions.reject ?? true)}
             />
           ) : null}
-          <Toggle
+          <Fact
             label={t('admin.designerView.settings.return')}
             hint={t('admin.designerView.settings.returnHint')}
-            checked={returns !== false}
-            disabled
-            onChange={ignore}
-          >
-            {returns !== false
-              ? RETURN_TARGETS.map((target) => (
-                  <div key={target} className='flex items-center gap-2'>
-                    <Checkbox
-                      id={`${node.key}-return-${target}`}
-                      checked={returns.includes(target)}
-                      disabled
-                    />
-                    <Label
-                      htmlFor={`${node.key}-return-${target}`}
-                      className='text-sm font-normal'
-                    >
+            value={
+              returns === false || !returns.length
+                ? onOff(false)
+                : returns.map((target) => (
+                    <span key={target} className='block'>
                       {t(`admin.designerView.settings.return_${target}`)}
-                    </Label>
-                  </div>
-                ))
-              : null}
-          </Toggle>
-          <ExtensionToggles
+                    </span>
+                  ))
+            }
+          />
+          <ExtensionFacts
             settings={flowDescribers.flatMap(
               (describer) => describer.nodeSettings?.(node, flow) ?? [],
             )}
           />
-        </Toggles>
+        </Facts>
       </Section>
       <Section title={t('admin.designerView.settings.comments')}>
-        <Toggles>
+        <Facts>
           {approve ? (
             <>
-              <Toggle
+              <Fact
                 label={t('admin.designerView.settings.approveNeedsComment')}
-                checked={actions.approveNeedsComment ?? false}
-                disabled
-                onChange={ignore}
+                value={onOff(actions.approveNeedsComment ?? false)}
               />
-              <Toggle
+              <Fact
                 label={t('admin.designerView.settings.rejectNeedsComment')}
-                checked={actions.rejectNeedsComment ?? true}
-                disabled
-                onChange={ignore}
+                value={onOff(actions.rejectNeedsComment ?? true)}
               />
             </>
           ) : (
-            <Toggle
+            <Fact
               label={t('admin.designerView.settings.doneNeedsComment')}
-              checked={actions.doneNeedsComment ?? false}
-              disabled
-              onChange={ignore}
+              value={onOff(actions.doneNeedsComment ?? false)}
             />
           )}
-        </Toggles>
+        </Facts>
       </Section>
-    </>
-  );
-}
-
-function CcSettings({
-  node,
-  env,
-  roleTitle,
-  fieldTitle,
-}: Pick<ReadOnlyNodePanelProps, 'env' | 'roleTitle' | 'fieldTitle'> & {
-  readonly node: Extract<FlowNode, { type: 'cc' }>;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
-  const flowDescribers = useFlowDescribers(fieldTitle);
-  const others = node.to.filter((to) => to.type !== 'applicant');
-  const applicant = node.to.some((to) => to.type === 'applicant');
-  return (
-    <>
-      <Section title={t('admin.designerView.settings.ccTo')}>
-        {others.length ? (
-          <People>
-            {scopeSummary(t, env, node.key, roleTitle, others, flowDescribers)}
-          </People>
-        ) : null}
-        <Toggles>
-          <Toggle
-            label={t('admin.designerView.settings.ccApplicant')}
-            checked={applicant}
-            disabled
-            onChange={ignore}
-          />
-        </Toggles>
-      </Section>
-      <p className='flex gap-2 rounded-lg bg-muted px-3 py-2.5 text-xs text-muted-foreground'>
-        <Info aria-hidden className='mt-px size-3.5 shrink-0' />
-        {t('admin.designerView.settings.ccHint')}
-      </p>
     </>
   );
 }
@@ -471,12 +323,10 @@ function BranchSettings({
 
 function FieldsTab({
   column,
-  cc,
   permissions,
   fieldTitle,
 }: {
   readonly column: string;
-  readonly cc: boolean;
   readonly permissions: FieldPermissions | undefined;
   readonly fieldTitle: (name: string) => string;
 }): ReactElement {
@@ -507,13 +357,9 @@ function FieldsTab({
                 {name}
               </span>
             </span>
-            <AccessSegments
-              value={access}
-              choices={accessChoices(cc)}
-              label={title}
-              disabled
-              onChange={ignore}
-            />
+            <Badge variant='outline' className='shrink-0 font-normal'>
+              {t(`admin.designerView.access.${access}`)}
+            </Badge>
           </li>
         );
       })}
@@ -521,25 +367,125 @@ function FieldsTab({
   );
 }
 
+/** What a step's settings say: its people, which can be changed for this environment, and its rules as facts. */
+export function ReadOnlyNodeSettings({
+  flow: definition,
+  nodeKey,
+  env,
+  title,
+  fieldTitle,
+  text,
+  roleTitle,
+}: Pick<
+  ReadOnlyNodePanelProps,
+  'flow' | 'nodeKey' | 'env' | 'fieldTitle' | 'text' | 'roleTitle'
+> & {
+  /** The step's name. */
+  readonly title: string;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const flow = useMemo(() => applyEnv(definition, env), [definition, env]);
+  const node = nodeKey === 'start' ? undefined : findNode(flow, nodeKey)?.node;
+  const type = node?.type ?? 'start';
+  const plugin = useApprovalSlots().nodeTypes.find(
+    (item) => item.type === type,
+  );
+  return (
+    <>
+      <PeopleEditor
+        flow={definition}
+        env={env}
+        stepKey={nodeKey}
+        name={title}
+        title={
+          node && isHandling(node)
+            ? t(
+                node.type === 'approve'
+                  ? 'admin.flowView.diagram.approvers'
+                  : 'admin.flowView.diagram.handlers',
+              )
+            : node
+              ? t('admin.designerView.settings.ccTo')
+              : t('admin.start.who')
+        }
+        roleTitle={roleTitle}
+        fieldTitle={fieldTitle}
+      />
+      {!node ? (
+        <StartSettings flow={flow} />
+      ) : isHandling(node) ? (
+        <HandlingSettings node={node} flow={flow} fieldTitle={fieldTitle} />
+      ) : node.type === 'cc' ? (
+        <Hint>{t('admin.designerView.settings.ccHint')}</Hint>
+      ) : node.type === 'branch' ? (
+        <BranchSettings node={node} text={text} />
+      ) : plugin ? (
+        <plugin.Settings
+          config={Reflect.get(node, 'config')}
+          people={env?.nodes[nodeKey]?.['users'] ?? []}
+          readOnly
+        />
+      ) : (
+        <p>{t('center.unavailableNode', { type })}</p>
+      )}
+    </>
+  );
+}
+
 export function ReadOnlyNodePanel({
-  flow,
+  flow: definition,
   nodeKey,
   env,
   permissions,
   fieldTitle,
   text,
   roleTitle,
+  files,
+  hooks,
+  functionTitle,
   variant = 'embedded',
 }: ReadOnlyNodePanelProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
+  const flow = useMemo(() => applyEnv(definition, env), [definition, env]);
   const node: FlowNode | undefined =
-    nodeKey === 'start' ? undefined : findNode(flow, nodeKey)?.node;
+    nodeKey === 'start' || nodeKey === 'end'
+      ? undefined
+      : findNode(flow, nodeKey)?.node;
   const tabs = [
     { value: 'settings' as const, label: t('admin.designerView.tabSettings') },
     { value: 'fields' as const, label: t('admin.designerView.tabFields') },
+    {
+      value: 'events' as const,
+      label: t('admin.tabs.events'),
+      count: stepHooks(hooks, nodeKey).length,
+    },
   ];
+  const events = (
+    <HookEvents
+      node={nodeKey}
+      flow={flow}
+      env={env}
+      items={hooks}
+      files={files}
+      text={text}
+      fieldTitle={fieldTitle}
+      {...(functionTitle ? { functionTitle } : {})}
+    />
+  );
   const slots = useApprovalSlots();
+  // Only events happen after the approval ends.
+  if (nodeKey === 'end')
+    return (
+      <NodePanelFrame
+        variant={variant}
+        title={t('admin.flowView.diagram.end')}
+        showClose={false}
+        onClose={ignore}
+      >
+        {events}
+      </NodePanelFrame>
+    );
   if (nodeKey !== 'start' && !node)
     return (
       <NodePanelFrame
@@ -572,41 +518,27 @@ export function ReadOnlyNodePanel({
       showClose={false}
       onClose={ignore}
     >
-      {shown === 'fields' ? (
+      {shown === 'events' ? (
+        events
+      ) : shown === 'fields' ? (
         <FieldsTab
           column={nodeKey}
-          cc={type === 'cc'}
           permissions={permissions}
           fieldTitle={fieldTitle}
         />
-      ) : !node ? (
-        <StartSettings flow={flow} env={env} roleTitle={roleTitle} />
-      ) : node.type === 'approve' || node.type === 'handle' ? (
-        <HandlingSettings
-          node={node}
-          flow={flow}
+      ) : null}
+      {/* Hidden rather than removed, so people being changed stay while another tab is looked at. */}
+      <div hidden={shown !== 'settings'} className='grid gap-5'>
+        <ReadOnlyNodeSettings
+          flow={definition}
+          nodeKey={nodeKey}
           env={env}
-          roleTitle={roleTitle}
+          title={title}
           fieldTitle={fieldTitle}
-        />
-      ) : node.type === 'cc' ? (
-        <CcSettings
-          node={node}
-          env={env}
+          text={text}
           roleTitle={roleTitle}
-          fieldTitle={fieldTitle}
         />
-      ) : node.type === 'branch' ? (
-        <BranchSettings node={node} text={text} />
-      ) : plugin ? (
-        <plugin.Settings
-          config={Reflect.get(node, 'config')}
-          people={env?.nodes[nodeKey]?.['users'] ?? []}
-          readOnly
-        />
-      ) : (
-        <p>{t('center.unavailableNode', { type })}</p>
-      )}
+      </div>
     </NodePanelFrame>
   );
 }

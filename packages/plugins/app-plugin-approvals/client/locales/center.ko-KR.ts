@@ -298,6 +298,8 @@ const centerKoKR: LocaleResource<typeof center> = {
     forbidden: '이 결재 문서를 볼 권한이 없습니다',
     notFound: '결재 문서가 없거나 삭제되었습니다',
     refresh: '새로 고침',
+    updated:
+      '결재 문서가 업데이트되었습니다. 새로 고치면 최신 내용이 표시되며 입력한 내용이 지워질 수 있습니다.',
     handle: '내가 처리할 단계',
     handleHint:
       '“{{node}}” 단계의 담당자입니다. 이 단계에서 작성하거나 수정할 필드만 편집할 수 있습니다.',

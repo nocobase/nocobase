@@ -7,8 +7,9 @@
  * The route stands behind `scheduler.schedules` read. Controls appear only where the task's code allows them and the
  * list says the reader holds `manage` (`meta.canManage`); the API checks both again.
  */
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import {
   useLoad,
@@ -18,6 +19,7 @@ import {
   type ScheduleView,
   type SchedulesAnswer,
 } from '../../lib/api.js';
+import { useSchedulerTranslation } from '../../lib/i18n.js';
 import type { OpenRun } from './run-sheet.js';
 import { useNow } from './use-now.js';
 import { useSearchParam } from './use-search-param.js';
@@ -46,9 +48,11 @@ export interface SchedulesPageState {
 
 /** Loads the tasks and keeps the selected tab, task and run in the URL. */
 export function useSchedulesPage(): SchedulesPageState {
+  const { t } = useSchedulerTranslation();
   const api = useSchedulerApi();
   const now = useNow();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const [tabParam, setTab] = useSearchParam('tab');
   const tab: SchedulesTab = TABS.find((item) => item === tabParam) ?? 'tasks';
   const [scheduleId, setScheduleId] = useSearchParam('schedule');
@@ -61,6 +65,21 @@ export function useSchedulesPage(): SchedulesPageState {
   const schedules = list.data?.schedules ?? [];
   const scheduleOf = (id: string) =>
     schedules.find((schedule) => schedule.id === id);
+  // An open task replaces the tabs, so the header names it and leads back to the list, with the rest of the URL kept.
+  const listParams = new URLSearchParams(search);
+  listParams.delete('schedule');
+  listParams.delete('run');
+  usePageBreadcrumb(
+    scheduleId
+      ? [
+          {
+            label: t('nav.schedules'),
+            to: { pathname, search: listParams.toString() },
+          },
+          { label: scheduleOf(scheduleId)?.title ?? t('runs.task') },
+        ]
+      : null,
+  );
   const occurrence = opened && runId === opened.id ? opened : undefined;
   return {
     now,

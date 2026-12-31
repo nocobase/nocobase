@@ -68,6 +68,28 @@ describeMigration('202612100001_config_nodes', {
   },
 });
 
+describeMigration('202612300001_config_appearance_assets', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-config',
+      directory: fileURLToPath(
+        new URL('../../database/migrations', import.meta.url),
+      ),
+    },
+  ],
+  async up({ expectCollection }) {
+    await expectCollection('configAppearanceAssets').toHaveField('disk', {
+      type: 'string',
+      nullable: false,
+      length: 100,
+    });
+  },
+  async down({ expectCollection }) {
+    await expectCollection('configAppearanceAssets').not.toExist();
+    await expectCollection('configNodes').toExist();
+  },
+});
+
 const REVISION = 'before-upgrade';
 const kept = {
   resource: { type: 'resource', id: 'notification' },

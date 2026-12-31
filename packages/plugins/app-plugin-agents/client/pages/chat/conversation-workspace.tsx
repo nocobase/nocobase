@@ -7,18 +7,16 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import {
-  PageDraftStoreContext,
-  RestoredPageDraftContext,
-} from '../../chat/page-draft.js';
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import {
   AgentsOptionsContext,
   CHAT_MOBILE_QUERY,
+  CapturingPageDraftContext,
   ChatPanelScope,
-  sidePanelTarget,
+  PageDraftStoreContext,
+  RestoredPageDraftContext,
   useChatPageTracking,
   useChatPanel,
   useConversation,
@@ -26,6 +24,7 @@ import {
 } from '../../chat.js';
 import { ConversationView } from '../../panel/conversation-view.js';
 import { useMediaQuery } from '../../panel/use-media-query.js';
+import { useOpenInPanel } from '../../panel/use-open-in-panel.js';
 import { ChatWorkspace } from '../../panel/workspace.js';
 import type { WorkspaceLayout } from '../../panel/workspace-layout.js';
 import type { ReactNode } from 'react';
@@ -46,7 +45,6 @@ export function ConversationWorkspace({
 }): ReactElement {
   const panel = useChatPanel();
   const tracking = useChatPageTracking();
-  const navigate = useNavigate();
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { chatPath } = useContext(AgentsOptionsContext);
   const phone = useMediaQuery(CHAT_MOBILE_QUERY);
@@ -151,12 +149,10 @@ export function ConversationWorkspace({
     tracking?.composer({ focus: bringComposer, readOnly });
   }, [tracking, bringComposer, readOnly]);
   useEffect(() => () => tracking?.composer(null), [tracking]);
-  const dock = (conversationId: string): void => {
-    // The panel shows once this page has left, at a location outside the chat pages.
-    panel.openChat({ conversationId, view: 'chat' });
-    panel.setMode('docked');
-    void navigate(sidePanelTarget(tracking?.returnTo(), chatPath));
-  };
+  const openInPanel = useOpenInPanel(panel);
+  // The conversation last shown, still the same one after going back to the list: opening it again keeps its message.
+  const [lastId, setLastId] = useState(id);
+  if (!unnamed && lastId !== id) setLastId(id);
 
   const select: ChatPanelValue['selectConversation'] = (
     next,
@@ -164,7 +160,7 @@ export function ConversationWorkspace({
     options,
   ) => {
     if (next === null && agent !== undefined) setAgentId(agent);
-    if (!options?.preserveComposer) {
+    if (!options?.preserveComposer && (next === null || next !== lastId)) {
       setHandoff(null);
       setRevision((value) => value + 1);
       if (!agent) setAgentId(null);
@@ -204,7 +200,8 @@ export function ConversationWorkspace({
           onBack={() => setQuery({})}
           onDeleted={() => setQuery({})}
           onLayoutChange={setLayout}
-          onOpenInPanel={phone ? undefined : dock}
+          onOpenInPanel={phone ? undefined : openInPanel.open}
+          openInPanelBlocked={openInPanel.blocked}
           storageKey={`agents:chat-workspace:${panel.memoryKey ?? ''}`}
           scope={({ children }) =>
             choosing ? (
@@ -220,9 +217,17 @@ export function ConversationWorkspace({
               children
             )
           }
-          renderBody={(conversationId) => (
-            <ConversationView conversationId={conversationId} variant='page' />
-          )}
+          renderBody={(conversationId) =>
+            // Behind the list alone there is no conversation, rather than an empty new one.
+            listOnly ? null : (
+              <CapturingPageDraftContext.Provider value={openInPanel.surface}>
+                <ConversationView
+                  conversationId={conversationId}
+                  variant='page'
+                />
+              </CapturingPageDraftContext.Provider>
+            )
+          }
         />
       </RestoredPageDraftContext.Provider>
     </ChatPanelScope>

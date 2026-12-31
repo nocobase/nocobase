@@ -19,8 +19,10 @@ import {
   useChatAttachments,
   useChatPanel,
   useChatSources,
+  withCarriedContext,
   type ChatContextChip,
   type ChatContextInput,
+  type PageUIContext,
 } from '../chat.js';
 import type {
   MessageAttachment,
@@ -167,65 +169,89 @@ export function DefaultComposer({
   const restored = useContext(RestoredPageDraftContext);
   const [usedContext, setUsedContext] = useState(false);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
-  const carried = !usedContext && restored?.context;
-  const input: ChatContextInput = carried
-    ? { ...carried, removed: new Set([...carried.removed, ...removed]) }
-    : {
-        route: `${location.pathname}${location.search}`,
-        pinned: panel.pinned,
-        sources: sources.items,
-        uiSources: sources.uiSources.filter((source) =>
-          sources.selectedUIKeys.has(uiItemKey(source)),
-        ),
-        filter: sources.filter,
-        selection: sources.selection,
-        removed: sources.removed,
-      };
-  const inputRef = useRef(input);
+  const restoredContext = usedContext ? undefined : restored?.context;
+  const carried = useMemo(
+    () =>
+      restoredContext && {
+        ...restoredContext,
+        removed: new Set([...restoredContext.removed, ...removed]),
+      },
+    [restoredContext, removed],
+  );
+  const current: ChatContextInput = {
+    route: `${location.pathname}${location.search}`,
+    pinned: panel.pinned,
+    sources: sources.items,
+    uiSources: sources.uiSources.filter((source) =>
+      sources.selectedUIKeys.has(uiItemKey(source)),
+    ),
+    filter: sources.filter,
+    selection: sources.selection,
+    removed: sources.removed,
+  };
+  // The full page shows nothing of its own to add; beside a page, the panel adds what that page offers.
+  const input: ChatContextInput = !carried
+    ? current
+    : variant === 'page'
+      ? carried
+      : withCarriedContext(carried, current);
+  const ownUI =
+    sources.selectedUIKeys.size > 0 && !(carried && variant === 'page');
+  // Values read before the handover: their form went away with its page. One selected again here is read anew.
+  const carriedUI = (carried?.ui?.items ?? []).filter((item) => {
+    const key = uiItemKey(item);
+    return !carried?.removed.has(key) && !sources.selectedUIKeys.has(key);
+  });
+  const withUI = (own?: PageUIContext): ChatContextInput => {
+    const { ui: _ui, ...rest } = input;
+    const items = [...carriedUI, ...(own?.items ?? [])];
+    return items.length > 0 ? { ...rest, ui: { version: 1, items } } : rest;
+  };
+  const latestRef = useRef({ current, carried, ownUI, withUI });
   useLayoutEffect(() => {
-    inputRef.current = input;
+    latestRef.current = { current, carried, ownUI, withUI };
   });
   useLayoutEffect(() => {
-    if (!store) return;
-    return store.register('context', async () => {
-      const saved = inputRef.current;
-      const ui = saved.uiSources?.length
-        ? await sources.snapshotUI()
-        : undefined;
-      return { ...saved, ...(ui ? { ui } : {}) };
+    if (!store) return undefined;
+    const undoContext = store.register('context', async () => {
+      const latest = latestRef.current;
+      return latest.withUI(
+        latest.ownUI ? await sources.snapshotUI() : undefined,
+      );
     });
+    const undoCarried = store.register(
+      'carried',
+      () => latestRef.current.carried,
+    );
+    return () => {
+      undoContext();
+      undoCarried();
+    };
   }, [store, sources]);
   const context: AgentComposerContext = {
     chips: contextChips(input),
-    onRemove: carried
-      ? (key) => setRemoved((current) => new Set([...current, key]))
-      : sources.remove,
+    onRemove: (key) => {
+      if (carried) setRemoved((keys) => new Set([...keys, key]));
+      if (!carried || variant !== 'page') sources.remove(key);
+    },
     inspect: chipContent,
     build: () => {
-      if (carried) {
-        const items = carried.ui?.items.filter(
-          (item) => !input.removed.has(uiItemKey(item)),
-        );
-        const { ui: _ui, ...rest } = input;
-        return buildPageContext(
-          items?.length ? { ...rest, ui: { version: 1, items } } : rest,
-        );
-      }
-      if (sources.selectedUIKeys.size === 0) return buildPageContext(input);
+      if (!ownUI) return buildPageContext(withUI());
       return sources.snapshotUI().then((ui) => {
-        const latest = inputRef.current;
+        const latest = latestRef.current;
         if (
-          latest.route !== input.route ||
-          latest.pinned !== input.pinned ||
-          latest.sources !== input.sources ||
-          latest.filter !== input.filter ||
-          latest.selection !== input.selection ||
-          latest.removed !== input.removed
+          latest.carried !== carried ||
+          latest.current.route !== current.route ||
+          latest.current.pinned !== current.pinned ||
+          latest.current.sources !== current.sources ||
+          latest.current.filter !== current.filter ||
+          latest.current.selection !== current.selection ||
+          latest.current.removed !== current.removed
         )
           throw new Error(
             'Page context changed while reading the UI snapshot.',
           );
-        return buildPageContext({ ...input, ui });
+        return buildPageContext(withUI(ui));
       });
     },
   };

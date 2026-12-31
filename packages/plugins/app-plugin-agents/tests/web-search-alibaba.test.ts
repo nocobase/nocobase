@@ -199,6 +199,7 @@ describe('Alibaba search without source evidence', () => {
 
   it('preserves an explicitly configured Singapore endpoint without regional fallback', async () => {
     await harness.services.models.services.update('alibaba-search', {
+      apiKey: 'offline-alibaba-key',
       baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
     });
     expect((await search()).results[0]?.status).toBe('unverified');

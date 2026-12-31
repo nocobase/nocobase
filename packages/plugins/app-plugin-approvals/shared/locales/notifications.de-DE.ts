@@ -43,6 +43,7 @@ const notificationsDeDE: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Genehmigungsablauf zurücksetzen',
       deleteFlow: 'Genehmigungsablauf löschen',
       settings: 'Einstellungen eines Genehmigungsablaufs ändern',
+      copyVersion: 'Genehmigungsversion kopieren',
       versionEnv: 'Personen einer Genehmigungsversion festlegen',
       importPackages: 'Genehmigungspakete importieren',
       retryExternalSync:

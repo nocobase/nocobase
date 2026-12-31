@@ -41,6 +41,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Percakapan saya',
   fileUsage: 'Lampiran obrolan',
+  skillFileUsage: 'Berkas keterampilan',
   modelSuggestions: {
     design:
       'Penalaran terkuat: usulan, arsitektur, penyelidikan rumit dan peninjauan perubahan penting; juga implementasi rutin dan perubahan lintas paket.',
@@ -125,6 +126,8 @@ const idID: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Chat Agent ini tidak tersedia.',
       EFFORT_UNSUPPORTED:
         'Agen ini tidak mendukung tingkat penalaran yang dipilih. Pilih yang lain.',
+      MODEL_KEY_REQUIRED:
+        'Masukkan kembali kunci API setelah mengubah penyedia, protokol, host, atau port.',
       MODEL_UNAVAILABLE: 'Model ini tidak tersedia.',
       NO_CHAT_AGENT: 'Tidak ada Chat Agent yang dapat Anda gunakan.',
       SERVICE_UNAVAILABLE: 'Layanan model ini tidak ada atau dinonaktifkan.',
@@ -1902,6 +1905,7 @@ const idID: LocaleResource<typeof enUS> = {
     restoreSize: 'Kembali ke panel samping',
     openPage: 'Buka layar penuh',
     openInPanel: 'Buka di panel samping',
+    openInPanelSending: 'Terbuka di panel samping setelah pesan terkirim',
     openPageSending: 'Terbuka layar penuh setelah pesan terkirim',
     focusPageComposer: 'Ke kotak pesan',
     pageReadOnly: 'Percakapan bersama ini hanya dapat dibaca',

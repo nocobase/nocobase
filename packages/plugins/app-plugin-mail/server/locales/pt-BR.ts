@@ -60,6 +60,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Esta conta de e-mail deve ser reconectada antes de poder ser usada.',
     syncRunNotFound:
       'A execução de sincronização de correio não foi encontrada.',
+    forwardAttachmentUnavailable:
+      'Não foi possível baixar um anexo. Verifique a mensagem original e tente novamente.',
+    attachmentsTooLarge: 'O tamanho total dos anexos não pode exceder 25 MB.',
     messageNotFound: 'A mensagem de correio não foi encontrada.',
     authorizationStateRequired:
       'O estado de autorização de correio é necessário.',

@@ -144,6 +144,55 @@ export function contextChips(input: ChatContextInput): ChatContextChip[] {
   return chips;
 }
 
+/**
+ * What an earlier handover brought along (such as from the full page back to the panel) together with what the page
+ * shows now. What was removed from the carried part stays removed when the page offers it again; an explicit choice,
+ * a pinned object or selected text, brings it back.
+ */
+export function withCarriedContext(
+  carried: ChatContextInput,
+  current: ChatContextInput,
+): ChatContextInput {
+  const kept = (key: string): boolean => !carried.removed.has(key);
+  const shown = (key: string): boolean => !current.removed.has(key);
+  const uiSources = (current.uiSources ?? []).filter((source) =>
+    shown(uiItemKey(source)),
+  );
+  const uiKeys = new Set(uiSources.map(uiItemKey));
+  const ownFilter =
+    current.filter && shown(FILTER_KEY) && kept(FILTER_KEY)
+      ? current.filter
+      : null;
+  return {
+    route: current.route,
+    pinned: [
+      ...carried.pinned.filter((item) => kept(itemKey(item))),
+      ...current.pinned.filter((item) => shown(itemKey(item))),
+    ],
+    sources: [
+      ...carried.sources.filter((item) => kept(itemKey(item))),
+      ...current.sources.filter(
+        (item) => shown(itemKey(item)) && kept(itemKey(item)),
+      ),
+    ],
+    uiSources: [
+      ...(carried.uiSources ?? []).filter((source) => {
+        const key = uiItemKey(source);
+        return kept(key) && !uiKeys.has(key);
+      }),
+      ...uiSources,
+    ],
+    filter: ownFilter ?? (kept(FILTER_KEY) ? carried.filter : null),
+    selection:
+      current.selection && shown(SELECTION_KEY)
+        ? current.selection
+        : kept(SELECTION_KEY)
+          ? carried.selection
+          : null,
+    removed: new Set(),
+  };
+}
+
 function clip(value: string, max: number): string {
   return value.length > max ? value.slice(0, max) : value;
 }

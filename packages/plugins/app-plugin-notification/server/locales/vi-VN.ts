@@ -44,7 +44,9 @@ const viVN: NotificationServerResource = {
     settingsRejected: 'Không thể lưu cấu hình.',
   },
   audit: {
+    previewTemplate: 'Xem trước mẫu thông báo',
     updateKindTemplate: 'Cập nhật nội dung mẫu thông báo',
+    resetTemplate: 'Khôi phục nội dung tích hợp của mẫu thông báo',
   },
   test: {
     title: 'Thông báo thử',
@@ -73,6 +75,7 @@ const viVN: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Gửi',
+        logs: 'Nhật ký gửi',
         rateLimits: 'Giới hạn tần suất',
       },
       maxAttempts: 'Số lần thử mỗi lần gửi',
@@ -80,6 +83,13 @@ const viVN: NotificationServerResource = {
       retryInterval: 'Khoảng cách giữa các lần thử',
       secondsUnit: 'giây',
       jobs: 'Hàng đợi tác vụ',
+      retentionDays: 'Giữ bản ghi trong',
+      retentionDaysHint:
+        'Thông báo đã hoàn tất cũ hơn mức này sẽ tự động bị xóa. Nhập 0 để giữ mãi mãi.',
+      daysUnit: 'ngày',
+      pruneBatchSize: 'Số thông báo bị xóa mỗi đợt',
+      pruneBatchSizeHint:
+        'Giảm giá trị này nếu việc dọn dẹp làm chậm cơ sở dữ liệu.',
       rateLimits: {
         channelTest: 'Gửi thử kênh',
         deliveryRetry: 'Gửi lại',

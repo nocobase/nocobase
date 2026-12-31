@@ -1,21 +1,14 @@
-import {
-  copyText,
-  ListEmpty,
-  ListNoResults,
-  useToaster,
-} from '@nocobase/app-client';
+import { ListEmpty, ListNoResults, useToaster } from '@nocobase/app-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { CopyIcon, SendIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { SendIcon, TriangleAlertIcon } from 'lucide-react';
 import {
   useId,
   useRef,
   useState,
   type FormEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
-import { Link } from 'react-router';
 
 import { DataTable } from '../components/data-table/index.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
@@ -48,11 +41,20 @@ import {
   DEFAULT_DELIVERY_PAGE_SIZE,
   DELIVERY_PAGE_SIZES,
   deliveriesView,
+  dispatchSelection,
+  selectedDispatch,
   useDeliveriesPage,
   type DeliveriesFilter,
   type DeliveriesView,
 } from './deliveries-query.js';
 import { DeliveriesToolbar } from './deliveries-toolbar.js';
+import {
+  CloseDrawer,
+  CopyValue,
+  DetailRow,
+  SourceLabel,
+  SourceRow,
+} from './delivery-details.js';
 import { DeliveryErrorAlert } from './delivery-error-alert.js';
 import { deliveryErrorText } from './delivery-error.js';
 import {
@@ -62,12 +64,14 @@ import {
 } from './hooks.js';
 import { useChannelTypeDisplay } from './channel-display.js';
 import { LoadState, RefreshFailure, StatusBadge } from './shared.js';
+import { SkippedDetail, SkippedTable } from './skipped-dispatches.js';
 
 const REASON_LENGTH = 500;
 
 export interface DeliveriesTabProps {
   readonly filter: DeliveriesFilter;
   readonly onFilterChange: (filter: DeliveriesFilter) => void;
+  /** The delivery open in the drawer, or `dispatch:<id>` for the recipients a send left out. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
   /** When the host last refreshed the page, as a timestamp; a change loads the current page again. */
@@ -222,7 +226,7 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
 ];
 
 /**
- * The delivery log: one row per channel delivery, filtered by outcome, channel, kind, time and an exact search, paged
+ * The delivery log: one row per channel delivery, or per send that left somebody out, filtered by outcome, channel, kind, time and an exact search, paged
  * by number. Every page, filter change and retry loads the page from the server again.
  */
 export function DeliveriesTab({
@@ -272,7 +276,25 @@ export function DeliveriesTab({
         channelType: entry.delivery.channelType,
       },
     );
+  const dispatchId = selectedDispatch(selectedId);
+  // The delivery whose drawer led to the recipients its send left out, to go back to.
+  const [origin, setOrigin] = useState<{
+    readonly delivery: string;
+    readonly dispatch: string;
+  }>();
   const total = shown?.meta.total ?? shown?.data.length ?? 0;
+  const paging = {
+    rowCount: total,
+    pagination: { pageIndex: view.page - 1, pageSize: view.pageSize },
+    onPaginationChange: (next: {
+      readonly pageIndex: number;
+      readonly pageSize: number;
+    }) => onFilterChange({ ...filter, ...pageFilter(next, view) }),
+    pageSizeOptions: DELIVERY_PAGE_SIZES,
+    summary: t('deliveries.total', { count: total }),
+    loading: loaded.state === 'loading',
+    selectedRowId: selectedId,
+  };
   const unmatched = view.conditioned && shown !== undefined && total === 0;
   return (
     <div className='min-w-0 space-y-4'>
@@ -297,6 +319,7 @@ export function DeliveriesTab({
         />
       ) : total === 0 ? (
         <NoDeliveries
+          skipped={filter.status === 'skipped'}
           view={view}
           onClear={() => {
             clear();
@@ -309,31 +332,33 @@ export function DeliveriesTab({
           {loaded.state === 'error' ? (
             <RefreshFailure loaded={loaded} onRetry={reload} />
           ) : null}
-          <DataTable
-            columns={DELIVERY_COLUMNS}
-            meta={
-              {
-                t,
-                language,
-                kindName,
-                channelTypeName,
-                onSelect,
-              } satisfies DeliveryTableMeta
-            }
-            data={shown.data}
-            rowCount={total}
-            pagination={{ pageIndex: view.page - 1, pageSize: view.pageSize }}
-            onPaginationChange={(next) =>
-              onFilterChange({ ...filter, ...pageFilter(next, view) })
-            }
-            pageSizeOptions={DELIVERY_PAGE_SIZES}
-            columnClassName={{ attempts: 'text-right' }}
-            summary={t('deliveries.total', { count: total })}
-            loading={loaded.state === 'loading'}
-            getRowId={(row) => row.delivery.id}
-            selectedRowId={selectedId}
-            onRowClick={(row) => onSelect(row.original.delivery.id)}
-          />
+          {shown.view === 'skipped' ? (
+            <SkippedTable
+              data={shown.data}
+              kindName={kindName}
+              onSelect={(id) => onSelect(dispatchSelection(id))}
+              {...paging}
+              selectedRowId={dispatchId}
+            />
+          ) : (
+            <DataTable
+              columns={DELIVERY_COLUMNS}
+              meta={
+                {
+                  t,
+                  language,
+                  kindName,
+                  channelTypeName,
+                  onSelect,
+                } satisfies DeliveryTableMeta
+              }
+              data={shown.data}
+              {...paging}
+              columnClassName={{ attempts: 'text-right' }}
+              getRowId={(row) => row.delivery.id}
+              onRowClick={(row) => onSelect(row.original.delivery.id)}
+            />
+          )}
         </>
       )}
       <Sheet
@@ -346,12 +371,28 @@ export function DeliveriesTab({
           showCloseButton={false}
           className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
         >
-          {selectedId ? (
+          {dispatchId ? (
+            <SkippedDetail
+              key={dispatchId}
+              id={dispatchId}
+              kindName={kindName}
+              onBack={
+                origin?.dispatch === dispatchId
+                  ? () => onSelect(origin.delivery)
+                  : undefined
+              }
+              onClose={() => onSelect(null)}
+            />
+          ) : selectedId ? (
             <DeliveryDetail
               key={selectedId}
               id={selectedId}
               kindName={kindName}
               channelTypeName={channelTypeName}
+              onShowSkipped={(dispatch) => {
+                setOrigin({ delivery: selectedId, dispatch });
+                onSelect(dispatchSelection(dispatch));
+              }}
               onClose={() => onSelect(null)}
               onRetried={() => {
                 reload();
@@ -409,16 +450,23 @@ function pageFilter(
 
 /** Why the log is empty: filters without a match, a time range without deliveries, or no delivery at all. */
 function NoDeliveries({
+  skipped,
   view,
   onClear,
 }: {
+  readonly skipped: boolean;
   readonly view: DeliveriesView;
   readonly onClear: () => void;
 }): ReactElement {
   const { t } = useNotificationText();
   if (view.conditioned)
     return (
-      <ListNoResults title={t('deliveries.noResults')} onClear={onClear} />
+      <ListNoResults
+        title={t(
+          skipped ? 'deliveries.skipped.noResults' : 'deliveries.noResults',
+        )}
+        onClear={onClear}
+      />
     );
   if (view.range === 'all')
     return (
@@ -438,79 +486,19 @@ function NoDeliveries({
   );
 }
 
-/**
- * The source record's name, or its type and ID when the sender named none, linked to its page when the sender gave
- * one.
- */
-function SourceLabel({
-  entry,
-  className,
-}: {
-  readonly entry: Pick<
-    NotificationDeliveryLogEntry,
-    'sourceLabel' | 'sourcePath' | 'sourceType' | 'sourceReferenceId'
-  >;
-  readonly className?: string;
-}): ReactElement {
-  const title = [entry.sourceType, entry.sourceReferenceId]
-    .filter(Boolean)
-    .join(' · ');
-  const text = entry.sourceLabel ?? title;
-  return entry.sourcePath ? (
-    <Link
-      to={entry.sourcePath}
-      title={title}
-      className={cn(
-        'break-all text-primary underline-offset-4 hover:underline',
-        className,
-      )}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {text}
-    </Link>
-  ) : (
-    <span title={title} className={cn('break-all', className)}>
-      {text}
-    </span>
-  );
-}
-
-function CopyValue({ value }: { readonly value: string }): ReactElement {
-  const { t } = useNotificationText();
-  const toaster = useToaster();
-  return (
-    <span className='flex min-w-0 items-center gap-1'>
-      <code className='min-w-0 text-xs break-all'>{value}</code>
-      <Button
-        variant='ghost'
-        size='icon-xs'
-        aria-label={t('deliveries.copy', { value })}
-        onClick={() => {
-          void copyText(value).then((copied) =>
-            toaster.show(
-              copied
-                ? { type: 'success', title: t('deliveries.copied') }
-                : { type: 'error', title: t('channels.manualCopy') },
-            ),
-          );
-        }}
-      >
-        <CopyIcon />
-      </Button>
-    </span>
-  );
-}
-
 function DeliveryDetail({
   id,
   kindName,
   channelTypeName,
+  onShowSkipped,
   onClose,
   onRetried,
 }: {
   readonly id: string;
   readonly kindName: (id: string | undefined) => string | undefined;
   readonly channelTypeName: (entry: NotificationDeliveryLogEntry) => string;
+  /** Shows the recipients the send of this delivery left out. */
+  readonly onShowSkipped: (dispatchId: string) => void;
   readonly onClose: () => void;
   readonly onRetried: () => void;
 }): ReactElement {
@@ -523,6 +511,14 @@ function DeliveryDetail({
   );
   const detail: NotificationDeliveryLogDetails | undefined =
     loaded.state === 'ready' ? loaded.data : undefined;
+  const dispatchId = detail?.delivery.notificationId;
+  // Nothing to ask for until the delivery, and so its send, is known.
+  const [dispatch] = useLoaded(
+    () =>
+      dispatchId ? api.dispatch(dispatchId) : new Promise<never>(() => {}),
+    `dispatch:${dispatchId ?? ''}`,
+  );
+  const skipped = dispatch.state === 'ready' ? dispatch.data.skipped.length : 0;
   const status = detail?.delivery.status;
   const error = detail?.delivery.lastError;
   const recipient =
@@ -530,9 +526,9 @@ function DeliveryDetail({
   return (
     <>
       <SheetHeader className='border-b pr-12'>
-        <SheetTitle className='text-lg'>
+        <SheetTitle>
           {detail
-            ? `${kindName(detail.kind) ?? t('deliveries.directSend')} · ${channelTypeName(detail)}`
+            ? (kindName(detail.kind) ?? t('deliveries.directSend'))
             : t('deliveries.details')}
         </SheetTitle>
         <SheetDescription
@@ -547,21 +543,13 @@ function DeliveryDetail({
               </span>
               {recipient ? (
                 <span className='break-all'>
-                  · {t('deliveries.recipientLabel')} {recipient}
+                  {t('deliveries.recipientLabel')} {recipient}
                 </span>
               ) : null}
             </>
           ) : null}
         </SheetDescription>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          className='absolute top-3 right-3'
-          aria-label={t('common.close')}
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
+        <CloseDrawer onClose={onClose} />
       </SheetHeader>
       <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
         {loaded.state !== 'ready' ? (
@@ -580,28 +568,10 @@ function DeliveryDetail({
               </Alert>
             ) : null}
             <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
-              <DetailRow label={t('deliveries.source')}>
-                {detail.sourceLabel ? (
-                  <SourceLabel entry={detail} className='block' />
-                ) : null}
-                {detail.sourcePath && !detail.sourceLabel ? (
-                  // Without a name, the type and ID themselves link to the record.
-                  <SourceLabel entry={detail} className='font-mono text-xs' />
-                ) : (
-                  <code
-                    className={cn(
-                      'text-xs break-all',
-                      detail.sourceLabel && 'text-muted-foreground',
-                    )}
-                  >
-                    {[detail.sourceType, detail.sourceReferenceId]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </code>
-                )}
-              </DetailRow>
+              <SourceRow entry={detail} />
               <DetailRow label={t('deliveries.columns.channel')}>
-                <code className='text-xs break-all'>
+                {channelTypeName(detail)}{' '}
+                <code className='text-xs break-all text-muted-foreground'>
                   {detail.delivery.channelName}
                 </code>
               </DetailRow>
@@ -626,6 +596,18 @@ function DeliveryDetail({
                   <code className='text-xs break-all'>
                     {detail.idempotencyKey}
                   </code>
+                </DetailRow>
+              ) : null}
+              {skipped && dispatchId ? (
+                <DetailRow label={t('deliveries.skipped.title')}>
+                  <span className='tabular-nums'>{skipped}</span>{' '}
+                  <Button
+                    variant='link'
+                    className='h-auto p-0'
+                    onClick={() => onShowSkipped(dispatchId)}
+                  >
+                    {t('deliveries.skipped.view')}
+                  </Button>
                 </DetailRow>
               ) : null}
               {detail.delivery.nextRunAt ? (
@@ -716,21 +698,6 @@ function DeliveryDetail({
         ) : null}
       </div>
     </>
-  );
-}
-
-function DetailRow({
-  label,
-  children,
-}: {
-  readonly label: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <div className='contents'>
-      <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0'>{children}</dd>
-    </div>
   );
 }
 

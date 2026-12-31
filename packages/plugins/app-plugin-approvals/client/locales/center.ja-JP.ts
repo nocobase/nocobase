@@ -300,6 +300,8 @@ const centerJaJP: LocaleResource<typeof center> = {
     forbidden: 'この申請を表示する権限がありません',
     notFound: '申請が存在しないか、削除されています',
     refresh: '再読み込み',
+    updated:
+      'この申請は更新されています。再読み込みすると最新の内容が表示され、入力した内容が消える場合があります。',
     handle: '対応が必要です',
     handleHint:
       '「{{node}}」の担当者です。このステップで入力または変更する項目を編集できます。',

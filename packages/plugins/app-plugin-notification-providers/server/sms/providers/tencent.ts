@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 
-import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
+import type { ChannelConfigSummaryItem } from '@nocobase/notification';
 
 import { endpointHost } from '../../http.js';
 import { secretItem, settingItem } from '../../summary.js';

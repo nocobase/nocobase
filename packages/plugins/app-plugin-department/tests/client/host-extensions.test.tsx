@@ -20,6 +20,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEPARTMENT_ACCESS, DEPARTMENT_PAGE } from '../../shared/access.js';
@@ -199,7 +200,7 @@ describe('workspace', () => {
 
   it('keeps the names of each source apart', async () => {
     const { wrap } = archive();
-    const Name = () => useDepartmentNames(['d-exec'])['d-exec'];
+    const Name = () => useDepartmentNames(['d-exec'])['d-exec']?.name;
     await renderDepartmentPage(MEMBERS, {
       wrap: (pages) => (
         <>
@@ -626,6 +627,85 @@ describe('workspace', () => {
       ['jobTitle', 'remove'],
       ['jobTitle', 'edit'],
     ]);
+  });
+});
+
+describe('member editor sections', () => {
+  /** Two sections with a value each; Line asks its own question elsewhere and then opens the job titles. */
+  class SectionsProvider extends ServiceProvider<{
+    container: ServiceContainer;
+  }> {
+    public readonly name: string = '@nocobase/department-test-sections';
+    public override boot(): void {
+      const { memberEditorSections } = this.app.container.resolve(
+        departmentClientExtensionsToken,
+      );
+      memberEditorSections.add({
+        key: 'line',
+        order: 1,
+        Section: ({ onChange, allowLeave }) => {
+          const navigate = useNavigate();
+          return (
+            <>
+              <button type='button' onClick={() => onChange('new')}>
+                Change line
+              </button>
+              <button
+                type='button'
+                onClick={() => {
+                  allowLeave?.();
+                  void navigate(JOB_TITLES);
+                }}
+              >
+                Leave from line
+              </button>
+            </>
+          );
+        },
+      });
+      memberEditorSections.add({
+        key: 'badge',
+        order: 2,
+        Section: ({ onChange }) => (
+          <button type='button' onClick={() => onChange('new')}>
+            Change badge
+          </button>
+        ),
+      });
+    }
+  }
+  const sections = defineClientPlugin({
+    packageName: '@nocobase/department-test-sections',
+    serviceProviders: [SectionsProvider],
+  });
+  const click = async (name: string) =>
+    userEvent.click(await screen.findByRole('button', { name }));
+
+  it('lets a section that settled the changes leave without a second question', async () => {
+    const { history } = await renderDepartmentPage(`${MEMBERS}/users/u-06`, {
+      plugins: [sections()],
+    });
+    await click('Remove Operations');
+    await click('Change line');
+    await click('Cancel');
+    await answerDiscard('Cancel');
+    await click('Leave from line');
+    await waitFor(() => expect(history.path()).toBe(JOB_TITLES));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('still asks when another section has changes', async () => {
+    const { history } = await renderDepartmentPage(`${MEMBERS}/users/u-06`, {
+      plugins: [sections()],
+    });
+    await click('Change line');
+    await click('Change badge');
+    await click('Leave from line');
+    await answerDiscard('Cancel');
+    expect(history.path()).toBe(`${MEMBERS}/users/u-06`);
+    await click('Leave from line');
+    await answerDiscard('Discard');
+    await waitFor(() => expect(history.path()).toBe(JOB_TITLES));
   });
 });
 

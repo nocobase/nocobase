@@ -72,7 +72,6 @@ const jaJP: DepartmentClientResource = {
     close: '閉じる',
   },
   common: {
-    refresh: '再読み込み',
     save: '保存',
     cancel: 'キャンセル',
     confirm: '確定',

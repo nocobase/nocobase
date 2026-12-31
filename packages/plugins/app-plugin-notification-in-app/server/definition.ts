@@ -1,3 +1,7 @@
+import type {
+  NotificationChannelDefinition,
+  NotificationProviderDefinition,
+} from './compatibility.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type {
   ChannelCapabilities,
@@ -10,12 +14,8 @@ import type {
   NotificationContent,
   NotificationI18nText,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
-import {
-  validateNotificationTarget,
-  type NotificationChannelDefinition,
-  type NotificationProviderDefinition,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
+import { validateNotificationTarget } from '@nocobase/notification';
 import { inAppNotificationText } from './i18n.js';
 import type { InAppStore } from './store.js';
 import { inAppNotificationStoreToken } from './tokens.js';
@@ -165,7 +165,7 @@ export function createDatabaseProviderDefinition(options: {
   };
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     'in-app': {
       readonly recipient: InAppRecipient;

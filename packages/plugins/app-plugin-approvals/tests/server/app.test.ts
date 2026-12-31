@@ -596,18 +596,25 @@ export default defineHook<Values, 'afterStart'>({
         { used: 1 },
       );
       expect(
-        (
-          await container
-            .resolve(approvalManagementToken)
-            .versionDetail('budget', 1)
-        ).dataAccess,
-      ).toEqual([
-        {
-          connection: 'main',
-          collection: 'accessLedger',
-          operations: ['update'],
-        },
-      ]);
+        await container
+          .resolve(approvalManagementToken)
+          .versionDetail('budget', 1),
+      ).toMatchObject({
+        dataAccess: [
+          {
+            connection: 'main',
+            collection: 'accessLedger',
+            operations: ['update'],
+          },
+        ],
+        hookManifest: [
+          {
+            title: 'Test event',
+            blocking: false,
+            detectedEffects: { writes: ['accessLedger'] },
+          },
+        ],
+      });
     } finally {
       await original.close();
     }

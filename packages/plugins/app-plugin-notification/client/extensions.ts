@@ -22,7 +22,7 @@ import {
 } from '@nocobase/service-provider';
 import type { ComponentType } from 'react';
 
-import type { NotificationTemplateText } from '../shared/templates.js';
+import type { NotificationTemplateText } from '@nocobase/notification/shared';
 import type { NotificationChannelView } from './settings/api.js';
 
 /** How the channels tab shows the channels of one configured type, such as `smtp` or `web-push`. */

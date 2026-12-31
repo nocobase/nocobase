@@ -323,6 +323,18 @@ export class ApprovalExtensionRegistry {
   public readonly onDocumentEnd: Set<
     (event: ApprovalDocumentEvent) => Promise<void>
   > = new Set();
+  public beforeImportDirectory?: (
+    directory: string,
+    actorId: string | null,
+  ) => Promise<void>;
+  public inspectImportWarnings?: (
+    directory: string,
+    key: string,
+  ) => Promise<readonly string[]>;
+  public referencesOf?: (
+    db: DatabaseConnection,
+    key: string,
+  ) => Promise<readonly string[]>;
   public readonly beforeDeleteFlow: Set<
     (db: DatabaseConnection, key: string) => Promise<void>
   > = new Set();
@@ -331,6 +343,9 @@ export class ApprovalExtensionRegistry {
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
+      'beforeImportDirectory',
+      'inspectImportWarnings',
+      'referencesOf',
       'definitionHooks',
       'viewSchemas',
       'defaultEmpty',
@@ -550,10 +565,7 @@ export {
 } from './package-tests/runner.js';
 
 export { administrators, documentPath } from './notifications/index.js';
-export {
-  configuredNoticeChannels,
-  loadNotificationPlatform,
-} from './notifications/register.js';
+export { configuredNoticeChannels } from './notifications/register.js';
 
 export { USER_COLLECTION, lifecycleDefinitionName } from '../shared/names.js';
 export { approvalNoticeKind } from '../shared/notifications/templates.js';
@@ -604,7 +616,12 @@ export { localizedNodeName } from './engine/engine.js';
 
 export { approvalKeyError } from './definitions/check.js';
 export { normalizeEnv, envDifferences } from './definitions/version-files.js';
-export { definitionHash, versionEnv } from './definitions/env.js';
+export {
+  definitionHash,
+  editableEnv,
+  versionEnv,
+  type VersionContent,
+} from './definitions/env.js';
 export { appliedDelivery, revertedPaths } from './definitions/deliveries.js';
 export {
   lockFlow,

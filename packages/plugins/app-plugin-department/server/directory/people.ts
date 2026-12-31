@@ -1,5 +1,7 @@
 import {
+  declareUserScope,
   UserScopeError,
+  type UserScopeDeclaration,
   type UserScopeService,
   type UserScopeResolution as Resolution,
   type UserScopeResolveContext as Context,
@@ -7,6 +9,7 @@ import {
   type UserScopeTraceStep as Step,
 } from '@nocobase/app-plugin-users/server';
 import type { DatabaseConnection } from '@nocobase/db';
+import type { ServiceContainer } from '@nocobase/service-provider';
 import {
   leadersParams,
   membersParams,
@@ -16,7 +19,10 @@ import {
 import {
   fromSubject,
   peopleTitle,
+  type Leaders,
+  type Members,
   type SubjectDepartment,
+  type Superiors,
 } from '../../shared/people.js';
 import type { DepartmentQueryService, DepartmentSummary } from '../tokens.js';
 
@@ -48,6 +54,35 @@ function trace(
 }
 const at = (up: number, { name: department }: DepartmentSummary): Text =>
   up ? trace('up', { up, department }) : { text: department };
+
+const membersType: UserScopeDeclaration<Members> = {
+  ...peopleTitle('members'),
+  params: membersParams,
+  needs: (params) => (fromSubject(params) ? { subject: true } : {}),
+};
+const leadersType: UserScopeDeclaration<Leaders> = {
+  ...peopleTitle('leaders'),
+  params: leadersParams,
+  needs: (params) => (fromSubject(params) ? { subject: true } : {}),
+};
+const subjectLeadersType: UserScopeDeclaration<Record<string, never>> = {
+  ...peopleTitle('subjectLeaders'),
+  params: subjectLeadersParams,
+  needs: () => ({ subject: true }),
+};
+const subjectSuperiorsType: UserScopeDeclaration<Superiors> = {
+  ...peopleTitle('subjectSuperiors'),
+  params: superiorsParams,
+  needs: () => ({ subject: true }),
+};
+
+/** The conditions `registerPeople()` resolves, for checks that run without the database. */
+export function declarePeople(container: ServiceContainer): void {
+  declareUserScope(container, membersType);
+  declareUserScope(container, leadersType);
+  declareUserScope(container, subjectLeadersType);
+  declareUserScope(container, subjectSuperiorsType);
+}
 
 export function registerPeople(
   queries: DepartmentQueryService,
@@ -96,9 +131,7 @@ export function registerPeople(
   }
   const remove = [
     users.register({
-      ...peopleTitle('members'),
-      params: membersParams,
-      needs: (params) => (fromSubject(params) ? { subject: true } : {}),
+      ...membersType,
       async resolve(params, ctx) {
         const { connection } = ctx;
         const { includeDescendants } = params;
@@ -131,9 +164,7 @@ export function registerPeople(
       },
     }),
     users.register({
-      ...peopleTitle('leaders'),
-      params: leadersParams,
-      needs: (params) => (fromSubject(params) ? { subject: true } : {}),
+      ...leadersType,
       async resolve(params, ctx) {
         const { connection } = ctx;
         if (fromSubject(params)) {
@@ -170,9 +201,7 @@ export function registerPeople(
       },
     }),
     users.register({
-      ...peopleTitle('subjectLeaders'),
-      params: subjectLeadersParams,
-      needs: () => ({ subject: true }),
+      ...subjectLeadersType,
       async resolve(_, ctx) {
         // Kept as published flows rely on it: the primary department only, the subject included, nobody above it.
         const id = subject(ctx);
@@ -196,9 +225,7 @@ export function registerPeople(
       },
     }),
     users.register({
-      ...peopleTitle('subjectSuperiors'),
-      params: superiorsParams,
-      needs: () => ({ subject: true }),
+      ...subjectSuperiorsType,
       async resolve({ level, type }, ctx) {
         const id = subject(ctx);
         const groups = await queries.superiorsOf([id], {

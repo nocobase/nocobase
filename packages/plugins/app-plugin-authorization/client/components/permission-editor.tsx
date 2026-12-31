@@ -161,6 +161,9 @@ export interface PermissionEditorLabels {
   readonly settingsTab: string;
   readonly noMenus: string;
   readonly openView: (action: string) => string;
+  /** An action named with its object, as `openView` receives it on a page of several objects. */
+  readonly objectAction?:
+    ((object: string, action: string) => string) | undefined;
   /** @deprecated No longer shown; an empty page reads as "Opens empty" with its fix. */
   readonly emptyPage?: ((menu: string, object: string) => string) | undefined;
   /** @deprecated The editor shows no counts. */
@@ -408,6 +411,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   settingsTab: 'System settings',
   noMenus: 'No menus',
   openView: (action) => `Turn on “${action}”`,
+  objectAction: (object, action) => `${object}: ${action}`,
   opensWith: (action) => `Shown with “${action}”`,
   objects: 'Business operations',
   search: 'Search objects or actions',
@@ -1386,7 +1390,7 @@ function MenuRows({
   readonly idPrefix: string;
   /** Every menu by id, as declared: a group a search narrowed still checks, and shows, all its menus. */
   readonly source: ReadonlyMap<string, PermissionMenuNode>;
-  /** Checked menus that would open empty, with each object they cannot view and the action that fixes it. */
+  /** Checked menus that would open empty, with each object they list and the action on it that fills the page. */
   readonly empty: ReadonlyMap<string, readonly PermissionMenuWarning[]>;
   readonly flash: MenuFlash | undefined;
   /** Groups folded away; a search unfolds every group it keeps. */
@@ -1494,12 +1498,16 @@ function MenuRows({
                               onClick={() => onTurnOn(warning.action)}
                             >
                               {labels.openView(
-                                // Several objects missing: each fix names its object.
-                                missing.length > 1 &&
+                                // A page of several objects: each fix names its object.
+                                (node.uses?.primary?.length ?? 0) > 1 &&
                                   !warning.action.label.includes(
                                     warning.object.label,
                                   )
-                                  ? `${warning.object.label}: ${warning.action.label}`
+                                  ? (labels.objectAction?.(
+                                      warning.object.label,
+                                      warning.action.label,
+                                    ) ??
+                                      `${warning.object.label}: ${warning.action.label}`)
                                   : warning.action.label,
                               )}
                             </HintAction>

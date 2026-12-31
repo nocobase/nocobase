@@ -245,6 +245,7 @@ export interface SyncRunRow extends Row {
 }
 
 export interface SubmissionRow extends Row {
+  draftMessageId?: string | null;
   id: string;
   accountId: string;
   idempotencyKey: string;

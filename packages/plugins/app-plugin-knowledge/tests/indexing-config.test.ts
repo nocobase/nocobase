@@ -1,5 +1,9 @@
 // db-test-portability: sqlite-only — validates sqlite-vec deployment configuration, including rejection of an in-memory vector store; no database is opened.
-import { AppConfig, defaultAppConfigs } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  defaultAppConfigs,
+  findConfigReferences,
+} from '@nocobase/app-server/config';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import {
   defineAppRuntime,
@@ -83,6 +87,12 @@ describe('pure Knowledge indexing deployment configuration', () => {
       expect((await runtime.config.validate()).length).toBeGreaterThan(0);
     },
   );
+  it('counts its disk among the settings that use a Drive disk', async () => {
+    const runtime = await config({ disk: 'archive' });
+    expect(
+      findConfigReferences(runtime.config, 'drive.disks', 'archive'),
+    ).toEqual([{ path: 'knowledge.disk', section: 'knowledge' }]);
+  });
   it('rejects duplicate types and seals registration', () => {
     const registry = createKnowledgeIndexingRegistry();
     const release = registry.register(sqliteVecIndexingExtension);

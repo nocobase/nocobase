@@ -1,7 +1,7 @@
 /**
  * The contents of skills' files: each stored once, by the SHA-256 of its bytes, in the application's drive at
  * `skills/blobs/<sha256>` (`SkillDisk`), whichever versions and skills name it, and recorded in `agSkillBlobs` with its
- * size, whether it is text and when it was last stored or named. A version lists its files by hash
+ * size, whether it is text, the disk that holds it and when it was last stored or named. A version lists its files by hash
  * (`agSkillVersions.manifest`); nothing else points at a blob.
  *
  * Blobs are written outside the transaction that saves a version, so a save that fails leaves blobs nothing names. The
@@ -28,6 +28,8 @@ export interface BlobRecord {
   readonly hash: string;
   readonly size: number;
   readonly text: boolean;
+  /** The Drive disk that holds it; null without Drive, or until the start after an upgrade records it. */
+  readonly disk: string | null;
   readonly createdAt: string;
   readonly lastUsedAt: string;
 }
@@ -102,6 +104,20 @@ function blobsRepo(conn: DatabaseConnection): Repository<BlobRecord> {
   return conn.repository<BlobRecord>('agSkillBlobs');
 }
 
+/**
+ * Records `disk` on the blobs stored before their disk was recorded: called when the application starts, before the disk
+ * new blobs go to can change under them.
+ */
+export async function recordSkillBlobDisk(
+  conn: DatabaseConnection,
+  disk: string,
+): Promise<void> {
+  await blobsRepo(conn).updateMany({
+    filter: (f) => f.string('disk').eq(null),
+    values: { disk },
+  });
+}
+
 /** A least-recently-used cache of values with a size, bounded by their total. */
 export class SizedCache<V> {
   private readonly entries = new Map<string, { value: V; size: number }>();
@@ -159,8 +175,13 @@ export interface SkillBlobs {
 export interface SkillBlobsDeps {
   readonly tx: TxRunner;
   readonly clock: Clock;
-  /** Asked on each use: the drive is resolved when the first blob is stored or read. */
-  readonly disk: () => SkillDisk;
+  /**
+   * The disk a blob's record names, or the one new blobs go to when it names none. Asked on each use: the drive is
+   * resolved when the first blob is stored or read.
+   */
+  readonly disk: (recorded?: string) => SkillDisk | Promise<SkillDisk>;
+  /** The name of the disk new blobs go to, kept with each; undefined when it has none. */
+  readonly diskName?: () => string | undefined;
   /** Bytes of blobs kept in memory for reads; 32 MB by default. */
   readonly cacheBytes?: number;
 }
@@ -194,7 +215,9 @@ export function createSkillBlobs(deps: SkillBlobsDeps): SkillBlobs {
           text: Boolean(existing.text),
         };
       }
-      await deps.disk().put(blobKey(hash), bytes);
+      const diskName = deps.diskName?.();
+      const disk = await deps.disk(diskName);
+      await disk.put(blobKey(hash), bytes);
       const text = isText(bytes);
       const now = clock.now().toISOString();
       try {
@@ -203,6 +226,7 @@ export function createSkillBlobs(deps: SkillBlobsDeps): SkillBlobs {
             hash,
             size: bytes.length,
             text,
+            disk: diskName ?? null,
             createdAt: now,
             lastUsedAt: now,
           },
@@ -237,7 +261,9 @@ export function createSkillBlobs(deps: SkillBlobsDeps): SkillBlobs {
     async read(hash) {
       const cached = cache.get(hash);
       if (cached) return cached;
-      const bytes = await deps.disk().getBytes(blobKey(hash));
+      const record = await blobsRepo(tx.read()).findOne({ filter: { hash } });
+      const disk = await deps.disk(record?.disk ?? undefined);
+      const bytes = await disk.getBytes(blobKey(hash));
       cache.set(hash, bytes, bytes.length);
       return bytes;
     },
@@ -262,7 +288,8 @@ export function createSkillBlobs(deps: SkillBlobsDeps): SkillBlobs {
         });
         if (deletedCount === 0) continue;
         try {
-          await deps.disk().delete(blobKey(blob.hash));
+          const disk = await deps.disk(blob.disk ?? undefined);
+          await disk.delete(blobKey(blob.hash));
         } catch {
           // Already gone from the drive.
         }

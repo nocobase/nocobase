@@ -15,7 +15,6 @@
 '@nocobase/app-plugin-users': minor
 '@nocobase/app-plugin-config': patch
 '@nocobase/app-plugin-department': patch
-'@nocobase/app-plugin-organization': patch
 '@nocobase/app-plugin-table-views': patch
 '@nocobase/app-skills': patch
 '@nocobase/create-plugin': patch

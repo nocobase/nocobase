@@ -26,9 +26,6 @@ export type OracleOptions = Omit<
   'dialect' | 'driver' | 'databaseDriver'
 >;
 
-const SPACE_DATETIME_PATTERN =
-  /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
-
 export const oracleDriver: DatabaseDriverDefinition<
   'oracle',
   OracleConnectionConfig
@@ -370,17 +367,6 @@ export const oracleDriver: DatabaseDriverDefinition<
       ): Knex.Transaction {
         const transaction = super.transaction(container, config, outerTx);
         return outerTx ? preserveNestedTransaction(transaction) : transaction;
-      }
-
-      prepBindings(bindings: readonly unknown[]): unknown[] {
-        const prepared = super.prepBindings(
-          bindings as Parameters<Knex.Client['prepBindings']>[0],
-        ) as unknown[];
-        return prepared.map((value) =>
-          typeof value === 'string' && SPACE_DATETIME_PATTERN.test(value)
-            ? new Date(value.replace(' ', 'T'))
-            : value,
-        );
       }
     }
     return NocobaseOracleClient;

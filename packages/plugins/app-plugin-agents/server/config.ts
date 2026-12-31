@@ -81,6 +81,9 @@ export function defineAgentsConfig(
       ),
     },
     liveMode: 'read-on-use',
+    fields: {
+      'skills.disk': { type: 'string', references: 'drive.disks' },
+    },
     validate(value, context) {
       for (const problem of mcpConfigProblems(value.mcp))
         context.error(problem.path.slice('agents.'.length), problem.message);

@@ -29,6 +29,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { ApprovalForm } from '#components/approval-form';
 import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
+import { DocumentUpdated } from '#components/document-updated';
 import { useLeaveGuard } from '#components/leave-guard';
 import { PathPreview } from '#components/path-preview';
 import { groupPath } from '#lib/container-steps';
@@ -92,11 +93,12 @@ import {
   tasksPath,
 } from '../../paths.js';
 import {
-  DOCUMENT_QUERY_KEY,
   MINE_QUERY_KEY,
   OPENED_FROM_LIST,
   openedFromList,
   TASKS_QUERY_KEY,
+  useHoldDocument,
+  useStaysOnDocument,
 } from './shared.js';
 
 const FINAL_START_ERRORS = new Set([
@@ -178,12 +180,23 @@ function usePathPreview(
   };
 }
 
+/** How a saved draft's form keeps its document page up to date, and is kept by it. */
+interface DraftPage {
+  /** Shows what a save or submission answered with; `keepInput` leaves the form with what was typed since. */
+  onSaved?: (result: ApprovalDocument, keepInput: boolean) => Promise<void>;
+  /** The form holds input that a newer version of the draft must not replace. */
+  onHold?: (holds: boolean) => void;
+  /** The draft changed elsewhere while the form held input: shows the newer version instead of it. */
+  onRefresh?: (() => void) | undefined;
+}
+
 export function StartForm({
   approvalKey,
   draft,
   onBack,
   onRemoved,
-}: {
+  ...page
+}: DraftPage & {
   approvalKey: string;
   /** A saved draft: opened by the current version, with what it holds. */
   draft?: ApprovalDocument;
@@ -260,6 +273,7 @@ export function StartForm({
       {...(draft ? { draft } : {})}
       {...(onBack ? { onBack } : {})}
       {...(onRemoved ? { onRemoved } : {})}
+      {...page}
     />
   );
 }
@@ -300,7 +314,10 @@ function StartFormBody({
   draft,
   onBack,
   onRemoved,
-}: {
+  onSaved,
+  onHold,
+  onRefresh,
+}: DraftPage & {
   form: ApprovalStartForm;
   draft?: ApprovalDocument;
   onBack?: () => void;
@@ -374,7 +391,14 @@ function StartFormBody({
     if (!busy && (pending || confirmed))
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
-  const guard = useLeaveGuard(dirty || Boolean(confirmed));
+  const guard = useLeaveGuard(
+    dirty || Boolean(confirmed),
+    useStaysOnDocument(draft?.id, undefined),
+  );
+  useHoldDocument(
+    dirty || Boolean(confirmed) || busy !== null || submission.pending,
+    onHold,
+  );
   const { documentBanners: banners, confirmations } = useApprovalSlots();
   // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
   const requested = draft?.pluginDraft === true;
@@ -503,27 +527,23 @@ function StartFormBody({
       setBusy(null);
     }
   };
-  const openDocument = (result: ApprovalDocument, replace: boolean) => {
+  const openDocument = async (result: ApprovalDocument, replace: boolean) => {
     guard.release();
     // A resumed draft and its submitted details share the same route and query.
-    if (draft?.id === result.id)
-      queryClient.setQueryData(
-        [...DOCUMENT_QUERY_KEY, result.id, i18n.language],
-        result,
-      );
+    await onSaved?.(result, false);
     // It opens beside "Started by me", which now holds it.
     void navigate(selectedPath('mine', result.id), {
       replace,
       ...(replace ? { state: entry } : {}),
     });
   };
-  const accept = (result: ApprovalDocument, sent?: StartIntent) => {
+  const accept = async (result: ApprovalDocument, sent?: StartIntent) => {
     remember();
     setConfirmed(result);
     // The write is complete even if refreshing another view fails.
     void refresh().catch(() => setFailure(t('center.list.failed')));
     if (!sent && sameValues(latestValues.current, initial)) {
-      openDocument(result, true);
+      await openDocument(result, true);
       return;
     }
     if (
@@ -533,10 +553,15 @@ function StartFormBody({
         writableValues(form.fields, latestValues.current),
       ) ||
       (!sent.submit && result.status !== 'draft')
-    )
+    ) {
+      // What was typed since the save is compared with what was saved.
+      if (result.status === 'draft') await onSaved?.(result, true);
       return;
+    }
     if (result.status === 'draft') {
       guard.release();
+      // The list starts over on its drafts and opens the form again, from what was saved.
+      await onSaved?.(result, false);
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
       void navigate(selectedPath('mine', result.id, 'draft'), {
         replace: Boolean(onBack),
@@ -550,7 +575,7 @@ function StartFormBody({
             ? t('center.form.submitted')
             : t(`center.status.${documentStatusKey(result)}`),
       });
-      openDocument(result, Boolean(target));
+      await openDocument(result, Boolean(target));
     }
   };
 
@@ -586,7 +611,7 @@ function StartFormBody({
         );
       submission.acknowledgeOutcome('committed');
       // A document lookup proves its current state, not which original packet was applied.
-      accept(current, patch && matches ? sent : undefined);
+      await accept(current, patch && matches ? sent : undefined);
       if (patch && !matches) setFailure(t('center.form.reviewDraft'));
     } catch (error) {
       setFailure(errorMessage(t, error));
@@ -659,7 +684,7 @@ function StartFormBody({
           }
         },
       );
-      if (result) accept(result, input);
+      if (result) await accept(result, input);
     } catch (error) {
       if (error instanceof PendingSubmissionError)
         setFailure(t('center.form.restore'));
@@ -888,6 +913,9 @@ function StartFormBody({
             </Button>
           </AlertDescription>
         </Alert>
+      ) : null}
+      {onRefresh && !pending && !busy ? (
+        <DocumentUpdated onRefresh={onRefresh} />
       ) : null}
       {failure ? (
         <Alert variant='destructive' role='alert'>

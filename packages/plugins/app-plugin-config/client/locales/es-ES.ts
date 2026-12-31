@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const esES: ConfigClientResource = {
+  fileUsage: 'Imágenes de marca',
   access: {
     settings: { appearance: 'Apariencia' },
     actions: { read: 'Ver', manage: 'Modificar' },

@@ -7,12 +7,18 @@ const enUS = {
     addHint:
       'Notification templates are added in code, by the plugin that owns the business event. Give this prompt to a development agent to add one.',
     agentPrompt:
-      "Add a notification template to this NocoBase application. Read the {{skill}} Skill first, especially {{reference}}.\n\nIn the server service provider of the plugin that owns the business event, resolve {{registry}} from {{module}} in {{boot}} and call {{register}} with: a stable id such as {{id}}; contributor (the package name) and contributorLabel; category, name, trigger, recipients and businessRule; locales and languagePolicy; variables with their descriptions; channel policies such as {{policies}}; a pure {{content}} builder; and a synthetic sample. Keep the release callback {{register}} returns and call it in {{shutdown}}.\n\nWrite every administrator-facing text as {{text}} with the English text as defaultValue, and add the keys to the plugin's client locale files for every language it ships.\n\nSend it from the business code through {{service}}: {{notify}}, deriving idempotencyKey from the business event so a repeated event sends once.\n\nAdd a test beside the plugin's existing server tests that registers the template and notifies with it, run the plugin's lint, typecheck and test, then list the files you changed and say where the template appears: System settings › Notifications › Notification templates.",
+      "Add a notification template to this NocoBase application. Read the {{skill}} Skill first, especially {{reference}}.\n\nIn the server service provider of the plugin that owns the business event, resolve {{service}} from {{module}} in {{boot}} and call {{register}} with: a stable id such as {{id}}; contributor (the package name) and contributorLabel; category, name, trigger, recipients and businessRule; languagePolicy; variables with their descriptions; channel policies such as {{policies}}; {{defaults}} with a title and body for every language; and a synthetic sample. Keep the release callback {{register}} returns and call it in {{shutdown}}.\n\nWrite every administrator-facing text as {{text}} with the English text as defaultValue, and add the keys to the plugin's client locale files for every language it ships.\n\nSend it from the business code through {{service}}: {{send}}, deriving idempotencyKey from the business event so a repeated event sends once. For a one-time link or code, declare {{directOnly}} and send it with {{sendDirect}} instead, so it never enters the delivery log.\n\nAdd a test beside the plugin's existing server tests that registers the template and notifies with it, run the plugin's lint, typecheck and test, then list the files you changed and say where the template appears: System settings › Notifications › Notification templates.",
     messageTitle: 'Title',
     messageBody: 'Body',
     save: 'Save',
     invalidTemplate: 'Unknown variable or invalid template.',
-    templateChanged: 'This template changed. Reload before saving.',
+    directOnly: 'Direct only',
+    directOnlyHint:
+      'Sent synchronously only and never recorded in the delivery log.',
+    conflictTitle: 'Someone else changed this text',
+    conflictHint:
+      'Nothing was saved. Copy any edits you want to keep, then load the latest text.',
+    loadLatest: 'Discard my edits and load the latest',
     title: 'Notification templates',
     filters: 'Filter templates',
     search: 'Search notification templates',
@@ -71,7 +77,6 @@ const enUS = {
     noChannel: 'No channel set up. Add or enable one on the Channels tab.',
     notEditable:
       "This template's text comes from its plugin's code and cannot be changed here.",
-    reload: 'Reload',
     restore: 'Restore built-in text',
     restoreDescription:
       'The custom title and body in {{language}} are removed and the built-in text is used again.',
@@ -84,6 +89,29 @@ const enUS = {
       'Unknown variables {{variables}}. Fix them before saving.',
     unsaved: 'Unsaved changes',
     emptyHint: 'Templates appear here once a plugin registers them in code.',
+    statusFilter: 'Template status',
+    allTemplates: 'All templates',
+    customizedOnly: 'Customized only',
+    channelOverridesOnly: 'With channel overrides',
+    templateMode: 'Template',
+    sharedDefaultAll: 'Shared across channels',
+    sharedDefaultLabel: 'Shared default',
+    modifiedBadge: 'Modified',
+    sharedDefaultTab: 'Shared (default)',
+    addChannelOverride: 'Add channel template',
+    removeChannelOverride: 'Remove channel override',
+    removeChannelTitle: 'Remove channel override?',
+    removeChannelDescription:
+      'The custom template for {{channel}} in {{language}} will be removed and this channel will follow the shared default again.',
+    channelOverrideRemoved: 'Channel override removed.',
+    channelOverrideHint:
+      'Overrides only {{channel}}. Removing it restores the shared default.',
+    policySummary:
+      'Default policy and channels (changes apply to items inheriting the global template)',
+    showDetails: 'Expand',
+    hideDetails: 'Collapse',
+    emailAutoLinkHint:
+      'Emails automatically append the link when no link variable is in the body.',
   },
   logs: {
     deliveryOperations: 'Delivery operations',
@@ -223,7 +251,9 @@ const enUS = {
       requestsPer_other: 'times per',
       window: 'window',
       seconds_one: 'second',
+      days_one: 'day',
       seconds_other: 'seconds',
+      days_other: 'days',
       saved: 'Runtime settings saved',
       saveFailed: 'The settings could not be saved.',
       readonly: {
@@ -286,7 +316,7 @@ const enUS = {
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
     testSent:
-      'Test accepted · record {{id}}. The last 24 hours counts are updated.',
+      'Test accepted, record {{id}}. The last 24 hours counts are updated.',
     testFailed: 'The test could not be sent.',
     attention: 'Needs attention',
     builtinBadge: 'Built-in',
@@ -403,6 +433,34 @@ const enUS = {
       unknown: 'Result unknown',
       pending: 'Pending',
       accepted: 'Accepted',
+      skipped: 'Skipped',
+    },
+    skipped: {
+      search: 'Notification ID, source name or ID (exact)',
+      reasonsColumn: 'Why people were skipped',
+      back: 'Back to delivery details',
+      deliveriesColumn: 'Deliveries',
+      view: 'View skipped recipients',
+      title: 'Skipped recipients',
+      hint: 'People this notification was not sent to, and why.',
+      empty: 'Nobody was skipped for this notification.',
+      limited: 'Showing the first {{shown}} of {{total}}.',
+      emptyTitle: 'No skipped notifications',
+      noResults: 'No skipped notifications match these filters',
+      nobody: 'Nobody received this notification: every recipient was skipped.',
+      reasons: {
+        preference: 'Turned off by the recipient',
+        no_channel: 'No channel available',
+        no_recipient: 'No address on the channel',
+      },
+      reasonHints: {
+        preference:
+          'They turned this channel off in their notification settings.',
+        no_channel:
+          'No channel of this type is set up and enabled. Add or enable one on the Channels tab.',
+        no_recipient:
+          'Their account has no address or device this channel can send to.',
+      },
     },
     channel: 'Channel',
     kind: 'Notification template',

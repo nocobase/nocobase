@@ -31,6 +31,10 @@ export class FileStorageAuthorizationProvider extends ServiceProvider<AppPluginA
           },
         },
         check: { title: { key: 'storage.checkAction', ns: NAMESPACE } },
+        configure: {
+          title: { key: 'storage.configureAction', ns: NAMESPACE },
+          risk: 'sensitive',
+        },
       },
     });
     return Promise.resolve();

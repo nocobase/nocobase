@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-api-keys
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 0e2d7ef: An API key cannot reach the passkey endpoints under `/api/auth/passkey/`: the server answers `403` `API_KEY_SESSION_FORBIDDEN`.
+- Updated dependencies [454b686]
+- Updated dependencies [0e2d7ef]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+
 ## 3.0.0-beta.6
 
 ### Patch Changes

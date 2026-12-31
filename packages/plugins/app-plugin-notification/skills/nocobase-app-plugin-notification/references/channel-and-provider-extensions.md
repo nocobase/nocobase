@@ -57,6 +57,8 @@ The context has exactly these members:
 interface ChannelContext {
   readonly channelName: string;
   readonly container: ServiceContainer;
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
 }
 ```
 
@@ -70,7 +72,7 @@ This example assumes a team webhook contract where HTTP 2xx confirms acceptance,
 
 ```ts
 import {
-  notificationExtensionRegistryToken,
+  notificationServiceToken,
   type ChannelConfig,
   type ChannelContext,
   type ChannelInstance,
@@ -78,7 +80,7 @@ import {
   type ChannelSendInput,
   type ChannelSendResult,
   type ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
@@ -205,12 +207,12 @@ export class TeamNotificationsProvider extends ServiceProvider<AppPluginApplicat
   readonly name = 'app/team-notifications';
   override async boot(): Promise<void> {
     this.app.container
-      .resolve(notificationExtensionRegistryToken)
-      .registerChannelType(TeamWebhookChannel);
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(TeamWebhookChannel);
   }
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     'team-webhook': {
       readonly message: TeamMessage;
@@ -237,7 +239,8 @@ Map the key to `channels.team-alerts.apiKey` using the host configuration's envi
 const notification = app.container.resolve(notificationServiceToken);
 await notification.send({
   idempotencyKey: 'approval-123:team-alerts',
-  messages: { 'team-alerts': { text: 'Approval 123 is complete.' } },
+  to: { channel: 'team-alerts' },
+  message: { text: 'Approval 123 is complete.' },
 });
 ```
 
@@ -249,9 +252,9 @@ await notification.send({
 
 `NotificationChannelConfig` and the default legacy factory callback types keep their required `provider` field. Use `NotificationChannelConfigInput` for unnormalized configuration accepting either discriminator, and `ChannelConfig` for a class constructor's normalized `type` config. Dedicated compatibility modules in the built-in server plugins install the legacy `email`, `im`, `in-app` and `web-push` handlers so third-party Providers can reuse them through `messageType` alongside the built-in channel classes. Keep this setup separate from normal class registration and preserve lazy resolution of application-owned services. Registering a class directly does not install these legacy handlers.
 
-Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the two webhooks) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
+Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the three webhooks (Feishu, DingTalk and WeCom)) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
 
-`send()` and `sendTransient()` inputs, outputs, message maps, recipient rules, queue behavior and retry classification are unchanged. There is no new `submit()` API. SMTP and Resend still share email helpers; Feishu and DingTalk share IM helpers. SMS is a built-in `sms` channel type of `@nocobase/app-plugin-notification-providers`: register another SMS service through its service registry, as that package's Skill describes, instead of writing a new channel class.
+Implement `resolveExternalRecipients(addresses)` for named channels accepting external recipients. Validate each address separately, reject invalid lists and expose only a mailbox or phone number through `recipientKey` so the log can mask it. Implement `resolveUsers` for application users and `compose` for rendered content.
 
 ## Result classification
 

@@ -17,6 +17,7 @@ export {
   serializeDocumentModel,
   type SnapshotColumn,
 } from './definition/field-model.js';
+export { applyEnv, defaultPeople } from './definition/environment.js';
 export { flattenMessages } from './definition/locale.js';
 export {
   FIELD_NAME,
@@ -30,6 +31,15 @@ export {
   importFieldName,
   newFieldPermissions,
 } from './definition/model.js';
+export {
+  DEFAULT_SEQUENCE,
+  MAX_NUMBERING_LENGTH,
+  NUMBERING_DATES,
+  numberingExample,
+  parseNumbering,
+  type NumberingProblem,
+  type NumberingReset,
+} from './definition/numbering.js';
 export {
   renamePermissionColumns,
   nodeKeyChanges,
@@ -100,6 +110,7 @@ export {
   testReviewKey,
   type CollectionSource,
   type ImportedFields,
+  type EnvFieldsPatch,
   type EnvPatch,
   type ImportNotice,
   type ApprovalVersionDetail,
@@ -117,6 +128,8 @@ export {
 } from './notifications/config-files.js';
 export { createMessageRenderer } from './notifications/render.js';
 export {
+  DEFAULT_TEMPLATE_CHANNEL,
+  EVENT_ENABLED_KEY,
   NOTIFICATIONS_FILE,
   isNodeEvent,
   nodeEvents,
@@ -125,6 +138,7 @@ export {
   eventContext,
   deliveryChannels,
   channelOptions,
+  overrideChannels,
   noticeLocales,
   defaultNoticeChannels,
   NOTICE_CHANNEL_ORDER,
@@ -135,6 +149,7 @@ export {
   noticeVariableGroups,
   sampleNoticeAction,
   noticeLocale,
+  type ChannelOptions,
   type EventOverrides,
   type NoticeLabel,
   type NoticeOverride,
@@ -142,10 +157,16 @@ export {
   type ChannelRule,
   type NoticeConfig,
   type NoticeEvent,
+  type TemplateParts,
   renderNotice,
 } from './notifications/templates.js';
 export { type TestCaseResult } from './test-report.js';
 export {
+  envOverride,
+  isEnvPlaceholder,
+  isPeopleField,
+  peopleField,
+  PEOPLE_FIELDS,
   userConditions,
   roleCondition,
   scopeValues,

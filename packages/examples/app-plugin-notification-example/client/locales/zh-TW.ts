@@ -73,6 +73,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     next: '下一步',
     page: '頁{{page}}',
     add: '新任務',
+    createdWithoutNotification: '任務已建立，但通知傳送失敗。',
     drawerTitle: '新任務',
     drawerDescription: '建立任務會將其基本資訊傳送給受讓人。',
     create: '建立任務',

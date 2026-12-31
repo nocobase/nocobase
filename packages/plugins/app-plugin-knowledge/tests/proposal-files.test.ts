@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createKnowledgeTicketRoutes } from '../server/standalone-routes.js';
 import { filesRepo } from '../server/services/store.js';
@@ -209,6 +209,87 @@ describe('proposals with files', () => {
     expect(
       await h.knowledge.docs.search(h.user('member'), project, 'quokka md'),
     ).toMatchObject([{ kind: 'file', title: 'findings.md' }]);
+  });
+
+  it.each(['missing', 'wrong', 'unknown', 'expired', 'used'] as const)(
+    'refuses a ticket that is %s without reading the file',
+    async (state) => {
+      const { proposals } = h.knowledge;
+      const ticket = await proposals.ticket(h.agent('member', 'a1'), {
+        kind: 'create',
+        space: project,
+        reason: 'Found in the run.',
+      });
+      if (state === 'used')
+        await proposals.redeem(
+          ticket.id,
+          ticket.token,
+          fixture('sample.txt', 'first.txt'),
+        );
+      if (state === 'expired') h.advance(24 * 60 * 60 * 1000);
+      const before = await storedFiles();
+      const pull = vi.fn((controller: ReadableStreamDefaultController) => {
+        controller.enqueue(new Uint8Array(1024));
+        controller.close();
+      });
+      const token = state === 'wrong' ? 'nope' : ticket.token;
+      const app = new Hono();
+      app.route('/knowledge/tickets', createKnowledgeTicketRoutes(h.knowledge));
+      const response = await app.request(
+        `/knowledge/tickets/${state === 'unknown' ? 'nope' : ticket.id}/redeem`,
+        {
+          method: 'POST',
+          headers:
+            state === 'missing' ? {} : { authorization: `Bearer ${token}` },
+          // Without a buffer of its own the stream is pulled only by whoever reads the body.
+          body: new ReadableStream({ pull }, { highWaterMark: 0 }),
+          duplex: 'half',
+        } as RequestInit,
+      );
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'INVALID_TICKET' },
+      });
+      expect(pull).not.toHaveBeenCalled();
+      expect(await storedFiles()).toEqual(before);
+    },
+  );
+
+  it('spends a ticket once when two uploads both pass the first check', async () => {
+    const { proposals } = h.knowledge;
+    const ticket = await proposals.ticket(h.agent('member', 'a1'), {
+      kind: 'create',
+      space: project,
+      reason: 'Found in the run.',
+    });
+    const app = new Hono();
+    app.route('/knowledge/tickets', createKnowledgeTicketRoutes(h.knowledge));
+    // Neither body ends before both are being read, so both requests are past the check that precedes reading.
+    let reading = 0;
+    let release = () => {};
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const send = () =>
+      app.request(`/knowledge/tickets/${ticket.id}/redeem`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${ticket.token}` },
+        body: new ReadableStream(
+          {
+            async pull(controller) {
+              if (++reading === 2) release();
+              await both;
+              controller.enqueue(new TextEncoder().encode('notes'));
+              controller.close();
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        duplex: 'half',
+      } as RequestInit);
+    const statuses = (await Promise.all([send(), send()])).map(
+      ({ status }) => status,
+    );
+    expect(statuses.sort()).toEqual([200, 401]);
+    expect(await storedFiles()).toHaveLength(1);
   });
 
   it('refuses another’s upload and a ticket for an article', async () => {

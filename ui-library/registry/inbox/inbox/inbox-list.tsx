@@ -50,6 +50,7 @@ import {
   type InboxEntry,
   type InboxFilter,
   type InboxGroups,
+  type InboxOpened,
   type InboxView,
 } from './model.js';
 import { categoriesOfRegistry, useInboxRegistry } from './registry.js';
@@ -88,6 +89,8 @@ export interface InboxListProps {
   /** What waits in each waiting category, beside its group's heading; its unsettled items when left out. */
   readonly waiting?: Readonly<Record<string, number>>;
   readonly groups: InboxGroups;
+  /** The items opened in this round of Unread, which stay listed there once read. */
+  readonly opened?: InboxOpened;
   readonly loaded: boolean;
   readonly query: InboxListQuery;
   readonly selectedId: string | null;
@@ -129,6 +132,7 @@ export function InboxList({
   notificationCategories = [],
   waiting,
   groups,
+  opened,
   loaded,
   query,
   selectedId,
@@ -148,7 +152,7 @@ export function InboxList({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const categories = categoriesOfRegistry(useInboxRegistry());
   const { view, kind } = filter;
-  const shown = shownGroups(filter, groups, categories);
+  const shown = shownGroups(filter, groups, categories, opened);
   const selectedCollection = categories.find(
     (category) => category.type === 'collection' && category.id === kind,
   );

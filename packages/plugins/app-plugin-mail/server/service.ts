@@ -451,11 +451,12 @@ export class DefaultMailService implements MailService {
   public async cancelSubmission(
     context: MailOperationContext,
     submissionId: string,
+    scope?: 'draft',
   ): Promise<MailSubmissionLogView> {
     return this.submissions.transitionSubmission(
       context,
       submissionId,
-      'cancel',
+      scope === 'draft' ? 'cancelDraft' : 'cancel',
     );
   }
 

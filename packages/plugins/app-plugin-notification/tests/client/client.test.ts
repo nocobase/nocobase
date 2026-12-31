@@ -34,7 +34,7 @@ describe('@nocobase/app-plugin-notification client', () => {
       new NotificationClient({ request }).listLogs(),
     ).resolves.toEqual(details);
     expect(request).toHaveBeenCalledWith({
-      path: 'notifications/logs',
+      path: 'notifications/dispatches',
       query: { pageSize: 100 },
     });
   });
@@ -47,7 +47,7 @@ describe('@nocobase/app-plugin-notification client', () => {
         reason: 'NOTIFICATION_LOGS_FORBIDDEN',
         domain: 'notifications',
         method: 'GET',
-        url: '/api/notifications/logs',
+        url: '/api/notifications/dispatches',
       },
     );
     const request = vi.fn().mockRejectedValue(failure);

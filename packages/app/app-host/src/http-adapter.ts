@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { createNodeRequestUrl } from '@nocobase/app-websocket';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -24,7 +25,7 @@ export function toFetchRequest(
   req: IncomingMessage,
   runtime: AppRequestTarget,
 ): Request {
-  const url = requestUrl(req);
+  const url = createNodeRequestUrl(req);
   const pathInsideApp = url.pathname.slice(runtime.basePath.length) || '/';
   url.pathname = pathInsideApp.startsWith('/')
     ? pathInsideApp
@@ -118,17 +119,7 @@ export function isClientResponseClose(
 }
 
 export function requestPath(req: IncomingMessage): string {
-  return requestUrl(req).pathname;
-}
-
-function requestUrl(req: IncomingMessage): URL {
-  const host = req.headers.host ?? 'localhost';
-  const forwardedProto = req.headers['x-forwarded-proto'];
-  const protocol = Array.isArray(forwardedProto)
-    ? (forwardedProto[0] ?? 'http')
-    : (forwardedProto ?? 'http');
-
-  return new URL(req.url ?? '/', `${protocol}://${host}`);
+  return createNodeRequestUrl(req).pathname;
 }
 
 function requestAbortSignal(req: IncomingMessage): AbortSignal {

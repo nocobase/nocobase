@@ -40,6 +40,7 @@ export {
 import { COLLECTIONS } from '../shared/names.js';
 export const ATTACHMENT_COLLECTION: string = COLLECTIONS.attachments;
 export {
+  canUpload,
   attachmentRef,
   orphanAttachmentCutoff,
   type AttachmentRow,
@@ -52,12 +53,12 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AttachmentRow } from './documents/attachments.js';
 
 /** Opens the original file after the route has checked that its document is visible. */
-export function openAttachmentStream(
+export async function openAttachmentStream(
   app: AppPluginApplication,
   attachment: Pick<AttachmentRow, 'disk' | 'key'>,
 ): Promise<Readable> {
-  return app.container
+  const disk = await app.container
     .resolve(driveManagerToken)
-    .use(attachment.disk)
-    .getStream(attachment.key);
+    .useRecorded(attachment.disk);
+  return disk.getStream(attachment.key);
 }

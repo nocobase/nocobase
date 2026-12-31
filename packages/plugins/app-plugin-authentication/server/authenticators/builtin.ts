@@ -505,7 +505,11 @@ export function registerBuiltinAuthenticators(
     identityFields: ['discoveryUrl', 'authorizationUrl', 'clientId'],
     callbackHints: (_entry, context) => callbackHint(context.name, context),
     test: (entry, context) =>
-      testOidcConnection(entry, callbackUrl(context.name, context)),
+      testOidcConnection(
+        entry,
+        callbackUrl(context.name, context),
+        context.restrictDiscovery,
+      ),
     build(entry, { name }) {
       requireText(entry, 'clientId', 'clientSecret');
       checkTypes(entry, {

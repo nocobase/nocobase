@@ -706,8 +706,11 @@ export interface MailComposeInput {
   readonly draftKey?: string;
   readonly draftRevision?: number;
   readonly deliverySnapshot?: MailMessage;
+  /** Internal IMAP copies, separate from editable draft attachments. */
+  readonly forwardedAttachments?: readonly NormalizedMailAttachment[];
   /** Internal prepared context; never accepted from HTTP input. */
   readonly deliveryContext?: {
+    readonly forwardOfProviderMessageId?: string;
     readonly inReplyTo?: string;
     readonly references: readonly string[];
     readonly providerConversationId?: string;

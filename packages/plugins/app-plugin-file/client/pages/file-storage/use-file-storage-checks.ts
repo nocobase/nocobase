@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CheckResult } from './data.js';
+import type { CheckResult, FileStorageView } from './data.js';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 export type RunCheck = (disk: string) => Promise<CheckResult>;
 type CheckOutcome = 'ok' | 'failed' | 'error';
 
-/** The checks started from the list of disks. */
+/** The checks of the list of disks. */
 export interface FileStorageChecks {
   /** The disks being checked now. */
   readonly running: ReadonlySet<string>;
@@ -16,16 +16,22 @@ export interface FileStorageChecks {
   readonly announcement: string;
   readonly run: (disk: string) => Promise<void>;
   readonly runAll: (disks: readonly string[]) => Promise<void>;
+  /** Drops a disk's failure, once its details check it again. */
+  readonly forget: (disk: string) => void;
 }
 
 /**
  * The state of the checks started from the list, by disk name, so one disk's answer never shows on another. A check
  * that fails to run marks only its own disk; an answer arriving after the list left the page is dropped. Each answer
  * is announced in a status region: a single check by its disk and result, a batch by a summary once every disk answered.
+ *
+ * Given the page's `view`, its first answer also starts one check of every complete disk without a result, for someone
+ * who may check. It happens once per mounted page: neither a refresh nor a failure starts another.
  */
 export function useFileStorageChecks(
   check: RunCheck | undefined,
   t: Translate,
+  view?: FileStorageView,
 ): FileStorageChecks {
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -91,7 +97,21 @@ export function useFileStorageChecks(
     },
     [check, runOne, t],
   );
-  return { running, failed, announcement, run, runAll };
+  const started = useRef(false);
+  useEffect(() => {
+    if (!view || started.current) return;
+    started.current = true;
+    if (!view.canCheck) return;
+    const unchecked = view.disks
+      .filter((disk) => disk.complete && disk.lastCheck === null)
+      .map((disk) => disk.name);
+    queueMicrotask(() => void runAll(unchecked));
+  }, [view, runAll]);
+  const forget = useCallback(
+    (disk: string) => setFailed((set) => withItem(set, disk, false)),
+    [],
+  );
+  return { running, failed, announcement, run, runAll, forget };
 }
 
 function withItem(

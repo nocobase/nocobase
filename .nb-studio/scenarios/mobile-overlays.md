@@ -107,6 +107,11 @@ function: Mobile dialogs and drawers
     "key": "mobile-overlays.swipe-scroll",
     "title": "A user scrolls a wide table inside a drawer sideways",
     "expected": "The table scrolls and the drawer stays open, even when the table is already at its left edge."
+  },
+  {
+    "key": "mobile-overlays.saving-stays-open",
+    "title": "A user tries to close a dialog or drawer while its form is being saved",
+    "expected": "The user form, department editing and removal, and Add runtime stay open for Escape, the close button and browser Back until the save finishes. When the save fails, the panel shows why and still has the entered values."
   }
 ]
 ```

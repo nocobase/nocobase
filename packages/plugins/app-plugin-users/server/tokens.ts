@@ -32,13 +32,19 @@ export type {
 export type {
   ExplainedUserScope,
   UserScopeCondition,
+  UserScopeDeclaration,
   UserScopeResolution,
   UserScopeResolveContext,
   UserScopeResolveOptions,
   UserScopeService,
   UserScopeType,
   UserScopeTypeInfo,
+  UserScopeValidator,
 } from './user-scopes/service.js';
+export {
+  declaredUserScopes,
+  declareUserScope,
+} from './user-scopes/declarations.js';
 export {
   BUILT_IN_USER_SCOPE_TYPES,
   UserScopeError,
@@ -438,6 +444,10 @@ export interface UsersConfig {
   /** Disable when an application provides its own assignment scope. */
   readonly permissionSets?: boolean;
   readonly invitations?: {
+    /** Application-owned delivery bypasses notification templates and built-in transports. */
+    readonly send?: (
+      message: import('@nocobase/mailer').EmailMessage,
+    ) => Promise<void>;
     /** Named application mailer; otherwise the application default is used. */
     readonly mailer?: string;
     /** The notification Channel invitation emails go through; `system-email` by default. */

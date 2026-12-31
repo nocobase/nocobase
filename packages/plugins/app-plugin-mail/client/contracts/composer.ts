@@ -28,6 +28,7 @@ export interface MailComposerState {
   readonly mode: 'new' | 'reply' | 'forward' | 'edit';
   readonly relatedMessageId?: string;
   readonly forwardBodyIncluded?: boolean;
+  readonly forwardedAttachments?: MailMessage['attachments'];
   readonly forwardQuote?: MailForwardQuote;
   readonly removedForwardQuote?: MailForwardQuote;
   readonly draftMessageId?: string;

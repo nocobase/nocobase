@@ -59,7 +59,7 @@ import {
 } from '../composition.js';
 import { findAgent } from '../core/agents/index.js';
 import { createChatFileStorage } from '../core/conversations/index.js';
-import { directoryDisk } from '../core/skills/index.js';
+import { directoryDisk, recordSkillBlobDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
 import type { DistConfig } from '../distribution/index.js';
 import { resolveAgentCli, type AgentCli } from '../core/runs/index.js';
@@ -290,15 +290,15 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         modelServices: config?.modelServices,
         limitForDisk: resolver.has(driveManagerToken)
           ? (disk) => {
-              // Drive fails to create while its default disk is unusable, such as an S3 disk without a bucket. The
-              // application still starts with the default limit so the file storage page can say why.
-              let drive;
+              const drive = resolver.resolve(driveManagerToken);
+              if (disk !== undefined) return drive.getUploadLimit(disk);
+              // The default disk may be unusable, such as an S3 disk without a bucket. The application still starts
+              // with the default limit so the file storage page can say why.
               try {
-                drive = resolver.resolve(driveManagerToken);
+                return drive.getUploadLimit();
               } catch {
                 return DEFAULT_FILE_UPLOAD_LIMIT;
               }
-              return drive.getUploadLimit(disk);
             }
           : undefined,
         resolver,
@@ -342,14 +342,18 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         // The contents of skills' files: on the Drive disk `agents.skills.disk` names (Drive's default), else under the
         // application's storage. Asked on each use, so a configuration reload applies.
         skillDisk: resolver.has(driveManagerToken)
-          ? () =>
-              resolver
-                .resolve(driveManagerToken)
-                .use(this.app.config.get<AgentsConfig>('agents')?.skills?.disk)
+          ? (recorded) => {
+              const drive = resolver.resolve(driveManagerToken);
+              return recorded
+                ? drive.useRecorded(recorded)
+                : drive.use(this.skillDiskName());
+            }
           : (() => {
               const disk = directoryDisk(this.app.paths.storage('agents'));
               return () => disk;
             })(),
+        skillDiskName: () =>
+          resolver.has(driveManagerToken) ? this.skillDiskName() : undefined,
         // Files sent in chat: the application's default Drive disk, through the file plugin when it is registered, as
         // the projects plugin stores issue files. Asked on each use.
         chatFiles: createChatFileStorage({
@@ -371,6 +375,30 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
       });
     });
     this.registerSecretsStores();
+  }
+
+  /** The Drive disk skills' files go to: `agents.skills.disk`, else the default disk. */
+  private skillDiskName(): string | undefined {
+    const { config } = this.app;
+    return (
+      config.get<AgentsConfig>('agents')?.skills?.disk ||
+      config.get<{ readonly default?: string }>('drive')?.default
+    );
+  }
+
+  /** Gives the skill files stored before their disk was recorded the disk in use now, unless Drive cannot use it. */
+  private async recordSkillFileDisk(): Promise<void> {
+    const { container } = this.app;
+    const disk = this.skillDiskName();
+    if (
+      disk &&
+      container.has(driveManagerToken) &&
+      Object.hasOwn(container.resolve(driveManagerToken).limits, disk)
+    )
+      await recordSkillBlobDisk(
+        container.resolve(databaseManagerToken).connection(),
+        disk,
+      );
   }
 
   /** How runners name this application: `agents.app`, else the CLI's name, else the application's. */
@@ -530,21 +558,37 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     if (resolveConfigStoreType(this.app.config) !== 'none')
       this.validateSettings();
     // Listed on the file storage settings page, with the disk its files go to and how many it holds.
-    if (this.app.container.has(serverFileRepositoryManagerToken))
-      this.app.container
-        .resolve(serverFileRepositoryManagerToken)
-        .registerUsage({
-          id: 'agents.chatAttachments',
+    if (this.app.container.has(serverFileRepositoryManagerToken)) {
+      const files = this.app.container.resolve(
+        serverFileRepositoryManagerToken,
+      );
+      files.registerUsage({
+        id: 'agents.chatAttachments',
+        title: {
+          key: 'fileUsage',
+          ns: '@nocobase/app-plugin-agents',
+          defaultValue: 'Chat attachments',
+        },
+        plugin: '@nocobase/app-plugin-agents',
+        collection: 'agChatAttachments',
+        disk: { default: true },
+        download: 'authenticated',
+      });
+      if (this.app.container.has(driveManagerToken))
+        files.registerUsage({
+          id: 'agents.skillFiles',
           title: {
-            key: 'fileUsage',
+            key: 'skillFileUsage',
             ns: '@nocobase/app-plugin-agents',
-            defaultValue: 'Chat attachments',
+            defaultValue: 'Skill files',
           },
           plugin: '@nocobase/app-plugin-agents',
-          collection: 'agChatAttachments',
-          disk: { default: true },
+          collection: 'agSkillBlobs',
+          disk: { config: 'agents.skills.disk' },
           download: 'authenticated',
+          objectKey: { field: 'hash', prefix: 'skills/blobs/' },
         });
+    }
     if (this.releases.length > 0) return;
     const { container } = this.app;
     const services = container.resolve(agentsToken);
@@ -556,8 +600,10 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     // Command hosts also start Providers, but do not replace the serving process. Detected by
     // `consoleLogStream`, which `app-cli` sets to `stderr` for a command and leaves unset for
     // `start`/`dev`; a host that changes this logging configuration would need another signal.
-    if (this.app.consoleLogStream !== 'stderr')
+    if (this.app.consoleLogStream !== 'stderr') {
       await services.onlineAgent.recoverAtStartup();
+      await this.recordSkillFileDisk();
+    }
     this.announce(services);
     // The run token, runner key and registration token as security schemes of the API document.
     if (container.has(apiDocsToken))

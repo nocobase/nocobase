@@ -129,6 +129,39 @@ export function Toggles({ children }: { children: ReactNode }): ReactElement {
   return <div className='-my-2.5 grid'>{children}</div>;
 }
 
+/** Settings nobody can change here, each with what it does and its value. */
+export function Facts({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return <dl className='-my-2.5 grid'>{children}</dl>;
+}
+
+export function Fact({
+  label,
+  hint,
+  value,
+}: {
+  readonly label: ReactNode;
+  readonly hint?: ReactNode;
+  readonly value: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex items-start justify-between gap-4 py-2.5 text-sm [&+&]:border-t'>
+      <dt className='min-w-0 flex-1 space-y-0.5'>
+        <span className='block'>{label}</span>
+        {hint ? (
+          <span className='block text-xs text-muted-foreground'>{hint}</span>
+        ) : null}
+      </dt>
+      <dd className='max-w-[60%] text-right font-medium break-words'>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 /** Choices as cards with what each one means. */
 export function RadioCards<T extends string>({
   label,

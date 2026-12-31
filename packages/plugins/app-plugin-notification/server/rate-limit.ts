@@ -7,7 +7,7 @@ import type {
   NotificationConfigInput,
   NotificationRateLimit,
   NotificationRateLimitedAction,
-} from './types.js';
+} from '@nocobase/notification';
 
 /**
  * How often one person may call each notification route that sends, renders or writes: a test send or a retry reaches

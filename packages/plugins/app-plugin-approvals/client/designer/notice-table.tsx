@@ -1,25 +1,29 @@
-import { useApiClient, useClientApplication } from '@nocobase/app-client';
+import { useNavigationGuard, useToaster } from '@nocobase/app-client';
+import { getLocaleDisplayName } from '@nocobase/i18n';
 import { useOptionalI18nRuntime } from '@nocobase/i18n/client';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
   ArrowUpRight,
-  Bell,
+  Ban,
   ChevronDown,
-  Languages,
-  Mail,
   Plus,
-  RotateCcw,
+  TriangleAlert,
+  X,
 } from 'lucide-react';
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Link, useSearchParams } from 'react-router';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -29,13 +33,28 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
+import { Skeleton } from '#components/ui/skeleton';
+import { Switch } from '#components/ui/switch';
 import {
   Table,
   TableBody,
@@ -44,12 +63,8 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { Skeleton } from '#components/ui/skeleton';
-import { Spinner } from '#components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
-import { useIsMobile } from '../hooks/use-mobile.js';
-import { errorStatus } from '../lib/errors.js';
 import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import locales from '../locales/index.js';
@@ -63,9 +78,9 @@ import {
 } from '../lib/package-text.js';
 import {
   availableEvents,
-  channelOptions,
   createMessageRenderer,
-  deliveryChannels,
+  DEFAULT_TEMPLATE_CHANNEL,
+  defaultNoticeChannels,
   eventContext,
   isNodeEvent,
   MODEL_FILE,
@@ -83,32 +98,79 @@ import {
   placedNodes,
   readNoticeConfig,
   sampleNoticeAction,
-  validNoticeEvents,
-  type EventOverrides,
+  sortNoticeChannels,
   type FieldPermissions,
   type Flow,
   type NoticeLabel,
-  type NoticeOverride,
-  type NoticeRule,
 } from '../../shared/definition.js';
 import type { ApprovalDesignerOptions } from '../../shared/management-views.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import {
+  approvalNoticeKind,
   defaultNoticeRule,
   type NoticeResolver,
   type RegisteredNoticeDefaults,
   type TemplateParts,
 } from '../../shared/notifications/templates.js';
+import { ListLoadFailed } from '../pages/admin/list-states.js';
+import { useNoticeChannelCatalog } from './notice-channel-catalog.js';
+import {
+  approvalBaseChannels,
+  approvalChannelMode,
+  extractCustomRules,
+  hasCustomCopyContent,
+  inheritedEventChannels,
+  ruleDraftChanged,
+  ruleKey,
+  scopeNodeKey,
+  type ApprovalChannelMode,
+  type CustomRuleDraft,
+  type CustomRuleScope,
+  type NoticePart,
+  type NoticePolicyChange,
+  type NoticeRuleRow,
+  type NoticeTableEditor,
+  type RuleDeliveryMode,
+} from './notice-rules-view.js';
 
-/** The part of an event's notice a change sets: whether a channel sends it, or its title or body. */
-export type NoticePart = 'enabled' | 'title' | 'body';
+export type {
+  ApprovalChannelMode,
+  CustomRuleDraft,
+  CustomRuleScope,
+  NoticePart,
+  NoticePolicyChange,
+  NoticeRuleRow,
+  NoticeTableEditor,
+  RuleDeliveryMode,
+};
 
 type TemplatePart = 'title' | 'body';
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
-
 type SampleWord = 'sample' | 'samplePerson' | 'sampleComment';
 
-/** The preview's sample words in a language, which the application itself may not offer. */
+type DrawerState =
+  | {
+      readonly kind: 'preview-event';
+      readonly event: string;
+      readonly language: string;
+      readonly previewChannel: string;
+    }
+  | {
+      readonly kind: 'rule';
+      readonly mode: 'add' | 'edit';
+      readonly original?: {
+        readonly event: string;
+        readonly scope: CustomRuleScope;
+      };
+      readonly draft: CustomRuleDraft;
+      /** The draft as the drawer opened it, to tell whether closing loses anything. */
+      readonly initial: CustomRuleDraft;
+      readonly language: string;
+      /** `'default'` for the shared all-channel tab, or a specific channel key. */
+      readonly copyTab: string;
+      readonly previewChannel: string;
+    };
+
 async function sampleWordsIn(
   language: string,
 ): Promise<Partial<Record<SampleWord, string>>> {
@@ -117,29 +179,50 @@ async function sampleWordsIn(
   return loaded?.default.admin.notice ?? {};
 }
 
-const noSeatFields = (): readonly string[] => [];
-const defaultRule: NoticeResolver = (_config, event, _overrides, context) =>
-  defaultNoticeRule(context ?? event);
+function globalTemplateLink(basePath: string, event: string): string {
+  const [pathname, searchStr = ''] = basePath.split('?');
+  const params = new URLSearchParams(searchStr);
+  params.set('kindId', approvalNoticeKind(event));
+  return `${pathname}?${params.toString()}`;
+}
 
-function NoticePreview({
+const noSeatFields = (): readonly string[] => [];
+const defaultRule: NoticeResolver = (
+  _config,
+  event,
+  _overrides,
+  context,
+  availableChannels,
+) => defaultNoticeRule(context ?? event, availableChannels);
+
+function NoticePreviewCard({
   eventName,
   recipientRole,
   channel,
+  channelLabel,
+  availableChannels,
+  onSelectChannel,
   language,
   preview,
   samplePerson,
   sampleNodeName,
   loading,
+  noteText,
+  showEmailAutoLink,
 }: {
-  eventName: string;
-  recipientRole: string;
-  channel: string;
-  language: string;
-  preview: { title: string; body: string };
-  samplePerson: string;
-  sampleNodeName?: string;
-  /** The sample words are still loading: the texts holding them are left out rather than shown in two languages. */
-  loading: boolean;
+  readonly eventName: string;
+  readonly recipientRole: string;
+  readonly channel: string;
+  readonly channelLabel: (type: string) => string;
+  readonly availableChannels?: readonly string[];
+  readonly onSelectChannel?: (channel: string) => void;
+  readonly language: string;
+  readonly preview: { title: string; body: string };
+  readonly samplePerson: string;
+  readonly sampleNodeName?: string;
+  readonly loading: boolean;
+  readonly noteText?: string;
+  readonly showEmailAutoLink?: boolean;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const body =
@@ -150,29 +233,62 @@ function NoticePreview({
   return (
     <div
       data-slot='notice-preview'
-      className='grid gap-2.5 rounded-lg border bg-muted/40 p-3'
+      className='grid gap-2.5 rounded-lg border bg-muted/50 p-3'
     >
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <strong className='text-sm font-medium'>
-          {t('admin.notice.preview')}
-        </strong>
-        <div className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
-          <span>
-            {t('admin.notice.recipientLabel', { role: recipientRole })}
+        <div className='flex items-baseline gap-1.5'>
+          <strong className='text-sm font-medium'>
+            {t('admin.notice.preview')}
+          </strong>
+          <span className='text-xs text-muted-foreground'>
+            ({t('admin.notice.sampleData')})
           </span>
-          <span aria-hidden>—</span>
-          <span>{t('admin.notice.sampleData')}</span>
         </div>
+        {availableChannels &&
+        availableChannels.length > 1 &&
+        onSelectChannel ? (
+          <div
+            role='group'
+            aria-label={t('admin.notice.channels')}
+            className='inline-flex flex-wrap items-center gap-0.5 rounded-md border bg-muted p-0.5'
+          >
+            {availableChannels.map((ch) => {
+              const active = ch === channel;
+              return (
+                <button
+                  key={ch}
+                  type='button'
+                  aria-pressed={active}
+                  onClick={() => onSelectChannel(ch)}
+                  className={cn(
+                    'rounded px-2 py-0.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {channelLabel(ch)}
+                </button>
+              );
+            })}
+          </div>
+        ) : channel !== DEFAULT_TEMPLATE_CHANNEL ? (
+          <span className='text-xs text-muted-foreground'>
+            {channelLabel(channel)}
+          </span>
+        ) : null}
       </div>
+
+      {noteText ? <p className='text-xs text-primary'>{noteText}</p> : null}
 
       <div
         data-preview-channel={channel}
         aria-busy={loading}
-        className='overflow-hidden rounded-lg border bg-background'
+        className='overflow-hidden rounded-lg border bg-card text-card-foreground shadow-2xs'
       >
         <div
           className={cn(
-            'grid gap-1 border-b px-3.5 py-2.5',
+            'grid gap-1 border-b px-3 py-2.5',
             channel === 'email' && 'bg-muted/25',
           )}
         >
@@ -193,7 +309,7 @@ function NoticePreview({
               <>
                 {eventName}
                 {sampleNodeName
-                  ? `${t('center.flow.separator')}${t('admin.notice.sampleNode', { node: sampleNodeName })}`
+                  ? `, ${t('admin.notice.sampleNode', { node: sampleNodeName })}`
                   : ''}
               </>
             ) : (
@@ -212,7 +328,7 @@ function NoticePreview({
           </div>
         </div>
 
-        <div className='px-3.5 py-3'>
+        <div className='px-3 py-2.5'>
           {loading ? (
             <div className='min-h-12 pt-1'>
               <Skeleton className='h-4 w-3/4' />
@@ -222,10 +338,15 @@ function NoticePreview({
               {body}
             </p>
           )}
+          {showEmailAutoLink ? (
+            <p className='mt-2 text-xs text-primary'>
+              {t('admin.notice.emailAutoLinkPreview')}
+            </p>
+          ) : null}
         </div>
 
         {(channel === 'in-app' || channel === 'email') && (
-          <div className='flex items-center justify-between gap-2 border-t px-3.5 py-2 text-xs leading-4 text-muted-foreground'>
+          <div className='flex items-center justify-between gap-2 border-t px-3 py-2 text-xs leading-4 text-muted-foreground'>
             {channel === 'in-app' ? (
               <>
                 <span className='truncate'>
@@ -253,31 +374,6 @@ function NoticePreview({
   );
 }
 
-/** What a change of an event's notice names; the designer turns it into the new `notifications.json` or `flow.json`. */
-export interface NoticeChange {
-  readonly event: string;
-  readonly part: NoticePart;
-  readonly value: boolean | string | undefined;
-  readonly language: string;
-  readonly channel: string;
-}
-
-/** Copies the event's own title and body in `language` from the shown channel to `channel`. */
-export interface NoticeCopy {
-  readonly event: string;
-  readonly language: string;
-  readonly channel: string;
-  readonly own: TemplateParts;
-}
-
-/** How the Approvals Pro designer changes the notices; without it the table only shows them. */
-export interface NoticeTableEditor {
-  readonly change: (change: NoticeChange) => void;
-  readonly copy: (copy: NoticeCopy) => void;
-  /** A collection field's title, for the variables offered while writing a template. */
-  readonly fieldTitle?: (name: string) => string | undefined;
-}
-
 export interface NoticeTableProps {
   readonly approvalKey: string;
   readonly approvalName: string;
@@ -293,7 +389,7 @@ export interface NoticeTableProps {
     UseQueryResult<ApprovalDesignerOptions>,
     'data' | 'isError' | 'refetch'
   >;
-  /** A step's own notices, in its panel; the approval's otherwise. */
+  /** Kept optional for backwards compatibility; approval notifications are edited in one unified tab. */
   readonly node?: { readonly key: string; readonly type: string };
   /** The events listed, when not every built-in one is sent. */
   readonly events?: readonly string[];
@@ -308,19 +404,56 @@ export interface NoticeTableProps {
   readonly builtins?: RegisteredNoticeDefaults;
   /** Extension translation namespace (such as Approvals Pro) for extension events and seat variables. */
   readonly extraNamespace?: string;
-  /** Where a package file opens, linked from a locale that cannot be read. */
+  /** Where a package file opens, linked from a locale or config that cannot be read. */
   readonly fileLink?: (file: string) => string;
-  /** Where a step's own notices of an event open, linked from the approval's row. */
-  readonly nodeLink?: (node: string, event: string) => string;
+  /** Link to global notification templates in system settings. */
+  readonly globalTemplatesPath?: string;
   readonly editor?: NoticeTableEditor;
 }
 
 /**
- * The notices of an approval or a step, as the Approvals Pro designer's Notifications tab shows them: who is told of
- * which event through which channels, and, opened, each channel's title and body with a preview. The community version
- * page shows it as it is; the designer passes an `editor` to change it.
+ * The refactored approval notifications configuration view:
+ * 1) Delivery channels policy card (default / custom / mute + consistent channel bar + active events pill strip)
+ * 2) Custom rules flat overview table (event x scope, decoupled channels & copy, inline enable switch)
+ * 3) Right-hand Sheet drawer for quick default preview or decoupled custom rule editing with dynamic channel tabs.
+ *
+ * Without `editor` nothing can be changed and no text says how to. Without `rules` either, as on the community version
+ * page, only the application's default channels and the events are shown, without a form control.
  */
-export function NoticeTable({
+export function NoticeTable(props: NoticeTableProps): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const catalog = useNoticeChannelCatalog();
+  // What a version inherits and what a saved rule changes both depend on the channels, so nothing shows or can be
+  // edited on a guess before they are known. A failed refresh keeps the last ones.
+  if (!catalog.data)
+    return catalog.isError ? (
+      <ListLoadFailed
+        title={t('admin.notice.loadFailed')}
+        error={catalog.error}
+        retry={() => void catalog.refetch()}
+        retrying={catalog.isFetching}
+      />
+    ) : (
+      <div
+        data-slot='approval-notifications-loading'
+        aria-busy='true'
+        className='grid gap-2.5'
+      >
+        <Skeleton className='h-5 w-32' />
+        <Skeleton className='h-36 w-full rounded-lg' />
+      </div>
+    );
+  // Drawers, rows kept after switching on and remembered channels belong to one version of one approval.
+  return (
+    <NoticeTableView
+      key={`${props.approvalKey}/${props.versionNo}`}
+      {...props}
+      readyChannelTypes={catalog.data}
+    />
+  );
+}
+
+function NoticeTableView({
   approvalKey,
   approvalName,
   versionNo,
@@ -330,124 +463,184 @@ export function NoticeTable({
   text,
   permissions,
   options: optionsQuery,
-  node: panelNode,
   events: shownEvents,
   rules,
   seatFields = noSeatFields,
   builtins,
   extraNamespace,
   fileLink,
-  nodeLink,
+  globalTemplatesPath = '/settings/notifications?tab=kinds',
   editor,
-}: NoticeTableProps): ReactElement {
-  // Applicant result notifications belong to the flow, including when edited from its start panel.
-  const node = panelNode?.type === 'start' ? undefined : panelNode;
+  readyChannelTypes,
+}: NoticeTableProps & {
+  /** The enabled channel types that reach people. */
+  readonly readyChannelTypes: readonly string[];
+}): ReactElement {
   const canDesign = Boolean(editor);
+  // Without rules of its own, as in the community engine, a version only follows the application's defaults.
+  const defaultsOnly = !rules && !editor;
   const options = optionsQuery?.data;
   const resolveRule = rules ?? defaultRule;
-  const api = useApiClient();
   const runtime = useOptionalI18nRuntime();
-  const { services } = useClientApplication();
-  const catalog = useQuery({
-    queryKey: ['approvalFlows', 'noticeChannelCatalog'],
-    queryFn: async () => {
-      try {
-        const { data } = await api.request<{
-          data: { channelTypes: string[] };
-        }>({
-          path: 'notifications/preferences',
-        });
-        const displays: { type: string; title: NoticeLabel }[] = [];
-        if (
-          runtime?.registry.hasNamespace('@nocobase/app-plugin-notification')
-        ) {
-          const { notificationChannelTypesToken } =
-            await import('@nocobase/app-plugin-notification/client');
-          if (services.has(notificationChannelTypesToken)) {
-            for (const display of services
-              .resolve(notificationChannelTypesToken)
-              .list())
-              displays.push({ type: display.type, title: display.title });
-          }
-        }
-        return { types: data.channelTypes, displays };
-      } catch (error) {
-        if (errorStatus(error) === 404) return { types: [], displays: [] };
-        throw error;
-      }
-    },
-  });
+  const toaster = useToaster();
   const { t } = useApprovalFlowsTranslation();
-  const mobile = useIsMobile();
-  const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
-  const { key: locationKey } = useLocation();
-  const targetPart = search.get('part');
-  const token = search.get('token');
-  const fieldRefs = useRef<Partial<Record<TemplatePart, FieldElement | null>>>(
-    {},
-  );
-  const selectionRef = useRef<
-    Partial<Record<TemplatePart, { start: number; end: number }>>
-  >({});
-  const fallback = runtime?.getDefaultLocale() ?? 'en-US';
-  const messages = new Map(
-    packageLanguages(files).map((lang) => [
-      lang,
-      localeMessages(files[localeFile(lang)]),
-    ]),
-  );
-  const extensions = options?.noticeExtensions ?? [];
-  const languages = [
-    ...new Set([
-      language0,
-      fallback,
-      ...(runtime?.getLocales() ?? []),
-      ...messages.keys(),
-      ...extensions.flatMap((e) => Object.keys(e.defaults)),
-    ]),
-  ];
-  const language =
-    languages.find((lang) => lang === search.get('language')) ?? language0;
-  const languageFile = localeFile(language);
-  // The preview reads as its recipient does: the sample words are in the template's language, not the interface's.
-  // Placeholder data counts as loading, as the application's queries keep the data of the key before: another language's words.
-  const sampleLanguage = noticeLocale(noticeLocales, language, fallback);
-  const {
-    data: sampleWords,
-    isPending,
-    isPlaceholderData,
-  } = useQuery({
-    queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
-    queryFn: () => sampleWordsIn(sampleLanguage),
-    enabled: sampleLanguage !== language0,
-    staleTime: Infinity,
-  });
-  const sampleLoading =
-    sampleLanguage !== language0 && (isPending || isPlaceholderData);
-  // A word the language lacks, or whose load failed, is in the interface's language.
-  const sampleText = (key: SampleWord): string =>
-    (sampleLanguage !== language0 && sampleWords?.[key]) ||
-    t(`admin.notice.${key}`);
-  const invalidLocale = !readLocaleObject(files[languageFile]);
-  const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
-  // Without its own rules the engine reads neither the version's file nor the steps' settings.
-  const config = rules ? (parsed ?? {}) : {};
-  const noticeVariableGroups = groups.map((group) =>
-    group.key === 'people'
-      ? { ...group, items: [...group.items, ...seatFields('todo')] }
-      : group,
-  );
-  const KNOWN_VARIABLES = new Set(noticeVariableGroups.flatMap((g) => g.items));
-  const nodes = [...placedNodes(flow?.nodes ?? [])].map((p) => p.node);
-  const overrides: EventOverrides | undefined =
-    node && rules
-      ? nodes.find((n) => n.key === node.key)?.notifications
-      : undefined;
 
-  const events = availableEvents(extensions, panelNode?.type).filter(
-    (event) => !shownEvents || shownEvents.includes(event),
+  const fallback = runtime?.getDefaultLocale() ?? 'en-US';
+  const messages = useMemo(
+    () =>
+      new Map(
+        packageLanguages(files).map((lang) => [
+          lang,
+          localeMessages(files[localeFile(lang)]),
+        ]),
+      ),
+    [files],
   );
+  const extensions = useMemo(
+    () => options?.noticeExtensions ?? [],
+    [options?.noticeExtensions],
+  );
+  const languages = useMemo(
+    () => [
+      ...new Set([
+        language0,
+        fallback,
+        ...(runtime?.getLocales() ?? []),
+        ...messages.keys(),
+        ...extensions.flatMap((e) => Object.keys(e.defaults)),
+      ]),
+    ],
+    [language0, fallback, runtime, messages, extensions],
+  );
+
+  const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
+  const invalidConfig = files[NOTIFICATIONS_FILE] !== undefined && !parsed;
+  const config = useMemo(() => (rules ? (parsed ?? {}) : {}), [rules, parsed]);
+  const mode = approvalChannelMode(config);
+  const isMuted = mode === 'mute';
+  const isCustomChannels = mode === 'custom';
+
+  const events = useMemo(
+    () =>
+      availableEvents(extensions).filter(
+        (event) => !shownEvents || shownEvents.includes(event),
+      ),
+    [extensions, shownEvents],
+  );
+
+  const nodes = useMemo(
+    () => [...placedNodes(flow?.nodes ?? [])].map((entry) => entry.node),
+    [flow],
+  );
+
+  const persistedRows = useMemo(
+    () =>
+      rules
+        ? extractCustomRules(
+            config,
+            flow,
+            events,
+            extensions,
+            messages,
+            resolveRule,
+            readyChannelTypes,
+          )
+        : [],
+    [
+      rules,
+      config,
+      flow,
+      events,
+      extensions,
+      messages,
+      resolveRule,
+      readyChannelTypes,
+    ],
+  );
+
+  // When a disabled (`off`) rule is toggled back on via the inline switch and becomes identical to defaults,
+  // keep a local UI placeholder row so it doesn't vanish abruptly and guides the admin to customize or remove it.
+  const [redundantKeys, setRedundantKeys] = useState<readonly string[]>([]);
+  // Remember previous delivery mode when toggling a rule off via the inline switch for quick undo.
+  const previousDeliveryRef = useRef<
+    Map<string, { deliveryMode: RuleDeliveryMode; channels: readonly string[] }>
+  >(new Map());
+
+  const persistedKeySet = useMemo(
+    () => new Set(persistedRows.map((row) => row.key)),
+    [persistedRows],
+  );
+
+  const allRows: readonly NoticeRuleRow[] = useMemo(() => {
+    const extras: NoticeRuleRow[] = [];
+    for (const key of redundantKeys) {
+      if (persistedKeySet.has(key)) continue;
+      const [ev, sc] = key.split('\0') as [string, CustomRuleScope];
+      if (!ev || !sc || !events.includes(ev)) continue;
+      const basis = eventContext(ev, extensions);
+      const nodeKey = scopeNodeKey(sc);
+      extras.push({
+        key,
+        event: ev,
+        scope: sc,
+        ...(nodeKey ? { nodeKey } : {}),
+        deliveryMode: 'inherit',
+        channels: inheritedEventChannels(
+          config,
+          ev,
+          sc,
+          basis,
+          resolveRule,
+          readyChannelTypes,
+        ),
+        customCopy: false,
+        defaultCopy: {},
+        channelCopy: {},
+        overrideChannels: [],
+        rule: resolveRule(config, ev, undefined, basis, readyChannelTypes),
+        redundant: true,
+      });
+    }
+    const order = new Map(events.map((ev, idx) => [ev, idx]));
+    const rank = (ev: string) => order.get(ev) ?? Number.MAX_SAFE_INTEGER;
+    return [...persistedRows, ...extras].sort((a, b) => {
+      const byEvent = rank(a.event) - rank(b.event);
+      if (byEvent !== 0) return byEvent;
+      if (a.scope === 'flow' && b.scope !== 'flow') return -1;
+      if (b.scope === 'flow' && a.scope !== 'flow') return 1;
+      return a.scope.localeCompare(b.scope);
+    });
+  }, [
+    redundantKeys,
+    persistedKeySet,
+    persistedRows,
+    events,
+    extensions,
+    config,
+    resolveRule,
+    readyChannelTypes,
+  ]);
+
+  const allChannelTypes = useMemo(() => {
+    const fromRules = allRows.flatMap((row) => [
+      ...row.channels,
+      ...row.overrideChannels,
+    ]);
+    return sortNoticeChannels([
+      ...readyChannelTypes,
+      ...(config.channels ?? []),
+      ...fromRules,
+    ]).filter((type) => type !== DEFAULT_TEMPLATE_CHANNEL);
+  }, [readyChannelTypes, config.channels, allRows]);
+  /** What a rule of its own starts with when nothing is inherited. */
+  const selectableChannels = readyChannelTypes.length
+    ? sortNoticeChannels(readyChannelTypes)
+    : allChannelTypes;
+  /** The text is previewed as shared by every channel when there is none to preview it on. */
+  const fallbackPreviewChannel =
+    selectableChannels[0] ?? DEFAULT_TEMPLATE_CHANNEL;
+
   const label = (value: NoticeLabel) =>
     typeof value === 'string'
       ? value
@@ -458,6 +651,7 @@ export function NoticeTable({
     runtime?.i18n.exists(key, { ns: extraNamespace })
       ? t(key, { ns: extraNamespace })
       : t(key);
+
   const eventLabel = (
     event: string,
     part: 'name' | 'trigger' | 'recipients',
@@ -474,192 +668,340 @@ export function NoticeTable({
             event,
         );
   };
-  const selected = events.find((e) => e === search.get('event'));
-  const types = catalog.data?.types ?? [];
-  const requested = search.get('channel');
-  const channel =
-    types.find((type) => type === requested) ?? types[0] ?? 'in-app';
-  const setChannel = (type: string) =>
-    setSearch(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('channel', type);
-        next.delete('part');
-        next.delete('token');
-        return next;
-      },
-      { replace: true },
-    );
+
+  const offHintFor = (event: string): string => {
+    const key = `admin.notice.offHints.${event}`;
+    if (runtime?.i18n.exists(key, { ns: PACKAGE_NAME })) return t(key);
+    return t('admin.notice.offHints.default');
+  };
+
   const channelLabel = (type: string) => {
     const provider = options?.noticeChannelDisplays?.[type];
-    const title = catalog.data?.displays.find(
-      (display) => display.type === (provider?.type ?? type),
-    )?.title;
-    if (title) return label(title);
     const systemKey = 'channelTypes.' + type;
     const ns = '@nocobase/app-plugin-notification';
     return runtime?.i18n.exists(systemKey, { ns })
       ? t(systemKey, { ns })
       : provider?.label
         ? label(provider.label)
-        : // A type nobody names reads as a phrase rather than a key: `fax-relay` becomes "Fax relay".
-          type.charAt(0).toUpperCase() + type.slice(1).replaceAll('-', ' ');
+        : type.charAt(0).toUpperCase() + type.slice(1).replaceAll('-', ' ');
   };
-  const [templateDraft, setTemplateDraft] = useState<Record<string, string>>(
+
+  const formatChannels = (ids: readonly string[]) =>
+    ids.map((id) => channelLabel(id)).join(', ');
+
+  const scopeTitle = (scope: CustomRuleScope): string => {
+    const nodeKey = scopeNodeKey(scope);
+    if (!nodeKey) return t('admin.notice.scopeFlow');
+    const found = nodes.find((n) => n.key === nodeKey);
+    return t('admin.notice.scopeNode', {
+      name: found ? nodeName(t, found, text) : nodeKey,
+    });
+  };
+
+  const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  // What to do once the administrator agrees to lose the changes in the rule drawer.
+  const [pendingDiscard, setPendingDiscard] = useState<{
+    readonly proceed: () => void;
+  } | null>(null);
+  const fieldRefs = useRef<Partial<Record<TemplatePart, FieldElement | null>>>(
     {},
   );
-  const activeRow = useRef<HTMLTableRowElement>(null);
-  const activeItem = useRef<HTMLLIElement>(null);
-  const draftKey = (part: TemplatePart) =>
-    `${versionNo}:${node?.key ?? ''}:${selected ?? ''}:${channel}:${language}:${part}`;
+  const selectionRef = useRef<
+    Partial<Record<TemplatePart, { start: number; end: number }>>
+  >({});
 
-  useEffect(() => {
-    if (selected)
-      (activeRow.current ?? activeItem.current)?.scrollIntoView?.({
-        block: 'nearest',
-      });
-    selectionRef.current = {};
-  }, [selected, channel, language, versionNo, node?.key, catalog.data]);
-
-  useEffect(() => {
-    if (targetPart !== 'title' && targetPart !== 'body') return;
-    const input = fieldRefs.current[targetPart];
-    if (!input) return;
-    input.focus();
-    const start = token ? input.value.indexOf(token) : -1;
-    if (start >= 0 && token)
-      input.setSelectionRange(start, start + token.length);
-  }, [
-    targetPart,
-    token,
-    language,
-    selected,
-    versionNo,
-    node?.key,
-    locationKey,
-    options,
-    catalog.data,
-  ]);
-
-  const setEvent = (event: string) =>
+  const clearUrlParams = () => {
+    if (
+      !search.has('event') &&
+      !search.has('node') &&
+      !search.has('action') &&
+      !search.has('channel') &&
+      !search.has('part') &&
+      !search.has('token')
+    )
+      return;
     setSearch(
       (current) => {
         const next = new URLSearchParams(current);
-        next.delete('part');
-        next.delete('token');
-        if (event === selected) next.delete('event');
-        else next.set('event', event);
+        for (const param of [
+          'event',
+          'node',
+          'action',
+          'channel',
+          'part',
+          'token',
+          'language',
+        ])
+          next.delete(param);
         return next;
       },
       { replace: true },
     );
-
-  const model = parseDocumentModel(files[MODEL_FILE]);
-
-  const edit = (
-    event: string,
-    part: NoticePart,
-    value: boolean | string | undefined,
-    type = channel,
-  ) => {
-    if (!canDesign) return;
-    editor?.change({ event, part, value, language, channel: type });
   };
 
-  const recordSelection = (part: TemplatePart, el: FieldElement) => {
-    if (el.selectionStart === null || el.selectionEnd === null) return;
-    selectionRef.current[part] = {
-      start: el.selectionStart,
-      end: el.selectionEnd,
+  const closeDrawer = () => {
+    setDrawer(null);
+    clearUrlParams();
+  };
+
+  const drawerDirty =
+    canDesign &&
+    drawer?.kind === 'rule' &&
+    ruleDraftChanged(drawer.draft, drawer.initial);
+  const leaveDrawer = (proceed: () => void) => {
+    if (drawerDirty) setPendingDiscard({ proceed });
+    else proceed();
+  };
+  // Back closes the drawer on a phone. It would leave the page on a wide screen, or once Keep editing has used up the
+  // drawer's own history entry, so it asks about the drawer instead.
+  useNavigationGuard(({ action }) => {
+    if (action !== 'pop' || !drawerDirty) return true;
+    leaveDrawer(closeDrawer);
+    return false;
+  });
+
+  const openPreviewDrawer = (event: string, lang = language0) => {
+    const chs = approvalBaseChannels(config, readyChannelTypes);
+    setDrawer({
+      kind: 'preview-event',
+      event,
+      language: lang,
+      previewChannel: chs[0] ?? fallbackPreviewChannel,
+    });
+  };
+
+  const openEditRuleDrawer = (
+    row: NoticeRuleRow,
+    opts?: { language?: string; copyTab?: string },
+  ) => {
+    const basis = eventContext(row.event, extensions);
+    const inheritedChs = inheritedEventChannels(
+      config,
+      row.event,
+      row.scope,
+      basis,
+      resolveRule,
+      readyChannelTypes,
+    );
+    const chs = row.deliveryMode === 'custom' ? row.channels : inheritedChs;
+    const defaultTab =
+      opts?.copyTab ??
+      (Object.keys(row.defaultCopy).length === 0 &&
+      row.overrideChannels.length > 0
+        ? row.overrideChannels[0]
+        : DEFAULT_TEMPLATE_CHANNEL);
+    const draft: CustomRuleDraft = {
+      event: row.event,
+      scope: row.scope,
+      deliveryMode: row.deliveryMode,
+      channels: [...(chs.length ? chs : selectableChannels)],
+      customCopy: row.customCopy,
+      defaultCopy: row.defaultCopy,
+      channelCopy: row.channelCopy,
     };
-  };
-
-  const clearTemplateDraft = (part: TemplatePart) => {
-    const key = draftKey(part);
-    setTemplateDraft((current) => {
-      if (current[key] === undefined) return current;
-      const copy = { ...current };
-      delete copy[key];
-      return copy;
+    setDrawer({
+      kind: 'rule',
+      mode: 'edit',
+      original: { event: row.event, scope: row.scope },
+      draft,
+      initial: draft,
+      language: opts?.language ?? language0,
+      copyTab: defaultTab,
+      previewChannel: chs[0] ?? fallbackPreviewChannel,
     });
   };
 
-  const handleTextChange = (
-    part: TemplatePart,
-    next: string,
-    hasOwn: boolean,
-  ) => {
-    const key = draftKey(part);
-    if (!next.trim()) {
-      setTemplateDraft((current) => ({ ...current, [key]: next }));
-      if (hasOwn && selected) edit(selected, part, '');
-      return;
+  const openAddRuleDrawer = (preset?: {
+    event?: string;
+    scope?: CustomRuleScope;
+    language?: string;
+  }) => {
+    let defaultEv = preset?.event;
+    let defaultScope: CustomRuleScope = preset?.scope ?? 'flow';
+    if (!defaultEv) {
+      const availFlow = events.find(
+        (ev) => !allRows.some((r) => r.event === ev && r.scope === 'flow'),
+      );
+      defaultEv = availFlow ?? events[0] ?? 'todo';
+      if (!availFlow) {
+        const firstNode = nodes.find((n) =>
+          nodeEvents(n.type).includes(eventContext(defaultEv!, extensions)),
+        );
+        if (firstNode) defaultScope = `node:${firstNode.key}`;
+      }
     }
-    clearTemplateDraft(part);
-    if (selected) edit(selected, part, next);
-  };
-
-  const insertVariable = (
-    part: TemplatePart,
-    currentValue: string,
-    variable: string,
-    hasOwn: boolean,
-  ) => {
-    const snippet = `{{${variable}}}`;
-    const saved = selectionRef.current[part];
-    const start = saved
-      ? Math.min(saved.start, currentValue.length)
-      : currentValue.length;
-    const end = saved
-      ? Math.min(saved.end, currentValue.length)
-      : currentValue.length;
-    const next =
-      currentValue.slice(0, start) + snippet + currentValue.slice(end);
-    const caret = start + snippet.length;
-    selectionRef.current[part] = { start: caret, end: caret };
-    handleTextChange(part, next, hasOwn);
-    queueMicrotask(() => {
-      const el = fieldRefs.current[part];
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(caret, caret);
+    const basis = eventContext(defaultEv, extensions);
+    if (!isNodeEvent(basis)) defaultScope = 'flow';
+    const baseCh = inheritedEventChannels(
+      config,
+      defaultEv,
+      defaultScope,
+      basis,
+      resolveRule,
+      readyChannelTypes,
+    );
+    const draft: CustomRuleDraft = {
+      event: defaultEv,
+      scope: defaultScope,
+      deliveryMode: 'inherit',
+      channels: [...(baseCh.length ? baseCh : selectableChannels)],
+      customCopy: false,
+      defaultCopy: {},
+      channelCopy: {},
+    };
+    setDrawer({
+      kind: 'rule',
+      mode: 'add',
+      draft,
+      initial: draft,
+      language: preset?.language ?? language0,
+      copyTab: DEFAULT_TEMPLATE_CHANNEL,
+      previewChannel: baseCh[0] ?? fallbackPreviewChannel,
     });
   };
 
-  function details(
-    event: string,
-    effectiveRule: NoticeRule,
-    overrides: NoticeOverride,
-  ) {
-    const own = channelOptions(overrides, channel);
-    const rule = effectiveRule.byChannel[channel] ?? {};
-    const extension = extensions.find((e) => e.event === event);
-    const basis = eventContext(event, extensions);
-    // A muted channel still needs a representative step for its sample placeholders.
+  // Handle URL deep-linking (from Flow Node Panel shortcuts or validation diagnostics).
+  const urlEvent = search.get('event');
+  const urlNode = search.get('node');
+  const urlAction = search.get('action');
+  const urlChannel = search.get('channel');
+  const urlPart = search.get('part');
+  const urlToken = search.get('token');
+  const urlLanguage = search.get('language');
+  const urlSignature =
+    urlEvent && events.includes(urlEvent)
+      ? `${versionNo}:${urlEvent}:${urlNode ?? ''}:${urlAction ?? ''}:${urlChannel ?? ''}:${urlPart ?? ''}:${urlLanguage ?? ''}:${urlToken ?? ''}`
+      : '';
+  const [handledUrlSignature, setHandledUrlSignature] = useState<string>('');
+
+  if (urlSignature !== handledUrlSignature) {
+    setHandledUrlSignature(urlSignature);
+    if (urlSignature && urlEvent) {
+      const targetScope: CustomRuleScope = urlNode ? `node:${urlNode}` : 'flow';
+      const existing = allRows.find(
+        (r) => r.event === urlEvent && r.scope === targetScope,
+      );
+      const lang =
+        urlLanguage && languages.includes(urlLanguage)
+          ? urlLanguage
+          : language0;
+      if (existing) {
+        const targetTab =
+          urlChannel &&
+          urlChannel !== DEFAULT_TEMPLATE_CHANNEL &&
+          existing.overrideChannels.includes(urlChannel)
+            ? urlChannel
+            : DEFAULT_TEMPLATE_CHANNEL;
+        openEditRuleDrawer(existing, { language: lang, copyTab: targetTab });
+      } else if (canDesign && (urlAction === 'add' || urlNode)) {
+        openAddRuleDrawer({
+          event: urlEvent,
+          scope: targetScope,
+          language: lang,
+        });
+      } else {
+        openPreviewDrawer(urlEvent, lang);
+      }
+    }
+  }
+
+  const selectedTokenSigRef = useRef<string>('');
+  const focusDiagnosedField = (part: TemplatePart, el: FieldElement | null) => {
+    fieldRefs.current[part] = el;
+    if (!el || !drawer || drawer.kind !== 'rule') return;
+    if (urlPart !== part) return;
+    const sig = `${urlSignature}:${part}:${urlToken ?? ''}`;
+    if (selectedTokenSigRef.current === sig) return;
+    const start = urlToken ? el.value.indexOf(urlToken) : -1;
+    if (urlToken && start < 0) return;
+    selectedTokenSigRef.current = sig;
+    const apply = () => {
+      if (fieldRefs.current[part] !== el) return;
+      el.focus();
+      if (start >= 0 && urlToken) {
+        el.setSelectionRange(start, start + urlToken.length);
+      }
+    };
+    apply();
+    // Base UI Sheet moves initial focus after portal mount; re-apply once.
+    setTimeout(apply, 0);
+  };
+
+  useEffect(() => {
+    if (!urlEvent) selectedTokenSigRef.current = '';
+  }, [urlEvent]);
+
+  useEffect(() => {
+    if (!drawer || drawer.kind !== 'rule') return;
+    if (urlPart !== 'title' && urlPart !== 'body') return;
+    focusDiagnosedField(urlPart, fieldRefs.current[urlPart] ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawer, urlPart, urlToken]);
+
+  // Sample words in the drawer's active language for realistic preview rendering.
+  const activeDrawerLanguage = drawer?.language ?? language0;
+  const sampleLanguage = noticeLocale(
+    noticeLocales,
+    activeDrawerLanguage,
+    fallback,
+  );
+  const {
+    data: sampleWords,
+    isPending: samplePending,
+    isPlaceholderData: samplePlaceholder,
+  } = useQuery({
+    queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
+    queryFn: () => sampleWordsIn(sampleLanguage),
+    enabled: sampleLanguage !== language0,
+    staleTime: Infinity,
+  });
+  const sampleLoading =
+    sampleLanguage !== language0 && (samplePending || samplePlaceholder);
+  const sampleText = (key: SampleWord): string =>
+    (sampleLanguage !== language0 && sampleWords?.[key]) ||
+    t(`admin.notice.${key}`);
+
+  const model = useMemo(() => parseDocumentModel(files[MODEL_FILE]), [files]);
+
+  const renderTemplatePreview = (opts: {
+    event: string;
+    scope: CustomRuleScope;
+    channel: string;
+    language: string;
+    overrideText?: TemplateParts;
+    sharedFallbackText?: TemplateParts;
+    isSharedText?: boolean;
+  }): {
+    preview: { title: string; body: string };
+    inherited: { title: string; body: string };
+    sampleNodeName?: string;
+    visibleFields: readonly { name: string; title: string }[];
+  } => {
+    const extension = extensions.find((e) => e.event === opts.event);
+    const basis = eventContext(opts.event, extensions);
+    const scopeNode = scopeNodeKey(opts.scope);
     const eligible = nodes.filter((n) => nodeEvents(n.type).includes(basis));
-    const previewNode = node
-      ? nodes.find((n) => n.key === node.key)
-      : (eligible.find((n) =>
-          resolveRule(config, event, n.notifications, basis).channels.includes(
-            channel,
-          ),
-        ) ?? eligible[0]);
-    const scopes = (part: TemplatePart) =>
-      node
-        ? [node.key]
+    const previewNode = scopeNode
+      ? nodes.find((n) => n.key === scopeNode)
+      : eligible[0];
+
+    const scopesFor = (part: TemplatePart) =>
+      scopeNode
+        ? [scopeNode]
         : noticeScopes(
             config,
-            event,
+            opts.event,
             part,
-            channel,
+            opts.channel,
             undefined,
             nodes,
             basis,
             resolveRule,
+            readyChannelTypes,
           );
-    const columns = (part: TemplatePart) =>
-      scopes(part).map((key) => noticeColumns(basis, key, nodes));
-    const access = { title: columns('title'), body: columns('body') };
+    const colsFor = (part: TemplatePart) =>
+      scopesFor(part).map((key) => noticeColumns(basis, key, nodes));
+    const access = { title: colsFor('title'), body: colsFor('body') };
     const visible = (field: string, part: TemplatePart) =>
       access[part].length > 0 &&
       access[part].every((group) =>
@@ -668,15 +1010,23 @@ export function NoticeTable({
             (permissions?.fields[field]?.[column] ?? 'hide') !== 'hide',
         ),
       );
+
     const fields = modelFields(model).filter(({ name }) => {
       const type = model?.properties[name]?.type;
       if (type === undefined) return true;
       const types = typeof type === 'string' ? [type] : type;
-      return types.some((t) =>
-        ['string', 'integer', 'number', 'boolean'].includes(t),
+      return types.some((tp) =>
+        ['string', 'integer', 'number', 'boolean'].includes(tp),
       );
     });
-    const sample = Object.fromEntries(
+    const visibleFields = fields
+      .filter((f) => visible(f.name, 'title') || visible(f.name, 'body'))
+      .map((f) => ({
+        name: f.name,
+        title: editor?.fieldTitle?.(f.name) ?? text(f.title) ?? f.name,
+      }));
+
+    const sampleValues = Object.fromEntries(
       fields
         .filter((f) => visible(f.name, 'title') || visible(f.name, 'body'))
         .map((f) => [
@@ -695,862 +1045,2208 @@ export function NoticeTable({
       nickname: sampleText('samplePerson'),
       username: 'alex',
     };
-    const templates = options?.noticeTemplates;
-    const source = (part: TemplatePart) =>
-      noticeTemplate(
-        basis,
-        part,
-        rule[part],
-        messages,
-        language,
-        fallback,
-        templates,
-        extension,
-        channel,
-        builtins,
-      );
-    const preview =
-      model &&
-      createMessageRenderer(
-        basis,
-        {
-          document: {
-            id: '123',
-            url:
-              options?.noticeDocumentUrl ??
-              'https://app.example.test/approvals/123',
-            refKey: 'A-123',
-            title: sampleText('sample'),
-            status: isNodeEvent(basis) ? 'running' : basis,
-          },
-          approval: {
-            key: approvalKey,
-            name: approvalName,
-          },
-          node: previewNode
-            ? {
-                key: previewNode.key,
-                name: previewNode.name ?? 'node.' + previewNode.key,
-              }
-            : undefined,
-          applicant: isNodeEvent(basis)
-            ? { nickname: person.nickname }
-            : { ...person, email: 'alex@example.test' },
-          actor: { nickname: person.nickname },
-          action: {
-            type: extension?.event ?? sampleNoticeAction[basis],
-            comment: sampleText('sampleComment'),
-          },
-          values: sample,
-        },
-        model,
-        visible,
-        messages,
-        language,
-        fallback,
-        templates,
-        extension,
-        extension
-          ? extension.samples[
-              noticeLocale(Object.keys(extension.defaults), language, fallback)
-            ]
-          : Object.fromEntries(
-              seatFields(basis)
-                .filter((field) =>
-                  (['title', 'body'] as const).some((part) =>
-                    source(part).includes(field),
-                  ),
-                )
-                .map((field) => [field, person.nickname]),
-            ),
-        undefined,
-        builtins,
-      )(rule, channel);
-    const application =
-      templates?.[event]?.[channel]?.[
-        noticeLocale(
-          extension ? Object.keys(extension.defaults) : noticeLocales,
-          language,
-          fallback,
-        )
-      ];
-    const sampleNodeName =
-      isNodeEvent(basis) && previewNode
-        ? nodeName(t, previewNode, text)
-        : undefined;
-    return (
-      <div
-        className={cn(
-          'grid gap-4',
-          !panelNode &&
-            !mobile &&
-            'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:items-start lg:gap-6',
-        )}
-      >
-        <div className='col-span-full flex flex-wrap items-center justify-between gap-2'>
-          {types.length > 0 && (
-            <Tabs
-              value={channel}
-              onValueChange={(next: unknown) => {
-                if (typeof next === 'string') setChannel(next);
-              }}
-              className='gap-0'
-            >
-              <TabsList
-                aria-label={t('admin.notice.channels')}
-                className='h-auto flex-wrap group-data-horizontal/tabs:h-auto'
-              >
-                {types.map((type) => (
-                  <TabsTrigger
-                    key={type}
-                    value={type}
-                    className='px-2.5 text-xs'
-                  >
-                    {type === 'email' ? (
-                      <Mail aria-hidden className='size-3.5' />
-                    ) : (
-                      <Bell aria-hidden className='size-3.5' />
-                    )}
-                    {channelLabel(type)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          )}
-          {canDesign &&
-            !invalidLocale &&
-            types.length > 1 &&
-            (own.title || own.body) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button type='button' variant='outline' size='xs' />}
-                >
-                  {t('admin.notice.copyTo')}
-                  <ChevronDown aria-hidden />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  {types
-                    .filter((type) => type !== channel)
-                    .map((type) => (
-                      <DropdownMenuItem
-                        key={type}
-                        onClick={() => {
-                          editor?.copy({
-                            event,
-                            language,
-                            channel: type,
-                            own,
-                          });
-                          setChannel(type);
-                        }}
-                      >
-                        {channelLabel(type)}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-        </div>
-        <div className='grid min-w-0 gap-3.5'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <h3 className='text-sm font-medium'>
-              {t('admin.notice.template')}
-            </h3>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='xs'
-                    className='gap-1.5 text-muted-foreground hover:text-foreground'
-                    aria-label={t('admin.notice.language')}
-                    title={`${t('admin.notice.language')}: ${language}`}
-                  />
-                }
-              >
-                <Languages aria-hidden />
-                <span>{language}</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                <DropdownMenuRadioGroup
-                  value={language}
-                  onValueChange={(lang: string) =>
-                    setSearch(
-                      (current) => {
-                        const next = new URLSearchParams(current);
-                        next.set('language', lang);
-                        next.delete('part');
-                        next.delete('token');
-                        return next;
-                      },
-                      { replace: true },
-                    )
-                  }
-                >
-                  {languages.map((lang) => (
-                    <DropdownMenuRadioItem key={lang} value={lang}>
-                      {lang}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {invalidLocale && (
-            <p role='alert' className='text-sm'>
-              {fileLink ? (
-                <Link
-                  className='text-primary underline'
-                  to={fileLink(languageFile)}
-                >
-                  {t('admin.notice.invalid', { file: languageFile })}
-                </Link>
-              ) : (
-                t('admin.notice.invalid', { file: languageFile })
-              )}
-            </p>
-          )}
-          {(['title', 'body'] as const).map((part) => {
-            const inheritedKey = node
-              ? channelOptions(config.events?.[event], channel)[part]
-              : undefined;
-            const inherited = noticeTemplate(
-              basis,
-              part,
-              inheritedKey,
-              messages,
-              language,
-              fallback,
-              options?.noticeTemplates,
-              extension,
-              channel,
-              builtins,
-            );
-            const effective = source(part);
-            const hasOwn = Boolean(own[part]);
-            // A custom text written in another language reaches this language's readers as it is (`translation`),
-            // whether this level wrote it or inherits it from the approval.
-            const key = rule[part];
-            const textIn = (lang: string) => {
-              const text = key ? messages.get(lang)?.[key] : '';
-              return typeof text === 'string' && text.trim() !== '';
-            };
-            const translatedFrom =
-              key && !textIn(language)
-                ? [fallback, ...[...messages.keys()].sort()].find(textIn)
-                : undefined;
-            const resolved = own[part]
-              ? messages.get(language)?.[own[part]] || effective
-              : effective;
-            const value = templateDraft[draftKey(part)] ?? resolved;
-            const id = 'approval-notice-' + event + '-' + part;
-            const customizing =
-              hasOwn || templateDraft[draftKey(part)] !== undefined;
-            const editable = canDesign && !invalidLocale && customizing;
-            const invalid =
-              part === targetPart && token && value.includes(token)
-                ? true
-                : undefined;
-            const variables = editable
-              ? [
-                  ...seatFields(basis),
-                  ...noticeVariables(
-                    basis,
-                    fields
-                      .filter((f) => visible(f.name, part))
-                      .map((f) => f.name),
-                  ),
-                ]
-              : [];
-            const variableSet = new Set(variables);
-            const fieldTitle = (name: string) => {
-              const fromDesigner = editor?.fieldTitle?.(name);
-              if (fromDesigner) return text(fromDesigner);
-              const fromModel = fields.find((f) => f.name === name)?.title;
-              return fromModel ? text(fromModel) : name;
-            };
-            const variableLabel = (v: string) => {
-              if (v.startsWith('values.')) return fieldTitle(v.slice(7));
-              return KNOWN_VARIABLES.has(v)
-                ? noticeText(`admin.notice.variables.${v}`)
-                : label(
-                    extension?.variables.find((item) => item.name === v)
-                      ?.description ?? v,
-                  );
-            };
-            const extensionVariables =
-              extension?.variables.filter(
-                (v) => !KNOWN_VARIABLES.has(v.name),
-              ) ?? [];
-            const groupedVariables = [
-              {
-                key: 'extension',
-                label: eventLabel(event, 'name'),
-                items: extensionVariables.map((v) => v.name),
-              },
-              ...noticeVariableGroups.map((group) => ({
-                key: group.key,
-                label: t(`admin.notice.variableGroups.${group.key}`),
-                items: group.items.filter((v) => variableSet.has(v)),
-              })),
-              {
-                key: 'fields',
-                label: t('admin.notice.variableGroups.fields'),
-                items: variables.filter((v) => v.startsWith('values.')),
-              },
-            ].filter((group) => group.items.length > 0);
+    const appTemplates = options?.noticeTemplates;
 
-            return (
-              <div key={part} data-notice-part={part} className='grid gap-1.5'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <div className='flex items-center gap-2'>
-                    <Label htmlFor={id}>{t('admin.notice.' + part)}</Label>
-                    <Badge
-                      variant='secondary'
+    // Resolve inherited copy for placeholders/fallbacks
+    const flowRule =
+      opts.scope !== 'flow'
+        ? resolveRule(config, opts.event, undefined, basis, readyChannelTypes)
+        : undefined;
+    const upperTitle = noticeTemplate(
+      basis,
+      'title',
+      flowRule?.byChannel[opts.channel]?.title,
+      messages,
+      opts.language,
+      fallback,
+      appTemplates,
+      extension,
+      opts.channel,
+      builtins,
+    );
+    const upperBody = noticeTemplate(
+      basis,
+      'body',
+      flowRule?.byChannel[opts.channel]?.body,
+      messages,
+      opts.language,
+      fallback,
+      appTemplates,
+      extension,
+      opts.channel,
+      builtins,
+    );
+    const sharedFallbackTitle = opts.sharedFallbackText?.title?.trim()
+      ? opts.sharedFallbackText.title
+      : undefined;
+    const sharedFallbackBody = opts.sharedFallbackText?.body?.trim()
+      ? opts.sharedFallbackText.body
+      : undefined;
+    const inheritedTitle = sharedFallbackTitle ?? upperTitle;
+    const inheritedBody = sharedFallbackBody ?? upperBody;
+
+    const previewMessages = new Map(messages);
+    const syntheticKeyTitle = '__preview_title__';
+    const syntheticKeyBody = '__preview_body__';
+    const ownTitle = opts.overrideText?.title?.trim()
+      ? opts.overrideText.title
+      : undefined;
+    const ownBody = opts.overrideText?.body?.trim()
+      ? opts.overrideText.body
+      : undefined;
+    const effectiveTitle = ownTitle ?? sharedFallbackTitle;
+    const effectiveBody = ownBody ?? sharedFallbackBody;
+    const bodyIsShared = ownBody
+      ? Boolean(opts.isSharedText)
+      : Boolean(sharedFallbackBody);
+    if (effectiveTitle || effectiveBody) {
+      previewMessages.set(opts.language, {
+        ...(previewMessages.get(opts.language) ?? {}),
+        ...(effectiveTitle ? { [syntheticKeyTitle]: effectiveTitle } : {}),
+        ...(effectiveBody ? { [syntheticKeyBody]: effectiveBody } : {}),
+      });
+    }
+
+    const preview = model
+      ? createMessageRenderer(
+          basis,
+          {
+            document: {
+              id: '123',
+              url:
+                options?.noticeDocumentUrl ??
+                'https://app.example.test/approvals/123',
+              refKey: 'A-123',
+              documentNo: 'A-0001',
+              title: sampleText('sample'),
+              status: isNodeEvent(basis) ? 'running' : basis,
+            },
+            approval: { key: approvalKey, name: approvalName },
+            node: previewNode
+              ? {
+                  key: previewNode.key,
+                  name: previewNode.name ?? 'node.' + previewNode.key,
+                }
+              : undefined,
+            applicant: isNodeEvent(basis)
+              ? { nickname: person.nickname }
+              : { ...person, email: 'alex@example.test' },
+            actor: { nickname: person.nickname },
+            action: {
+              type: extension?.event ?? sampleNoticeAction[basis],
+              comment: sampleText('sampleComment'),
+            },
+            values: sampleValues,
+          },
+          model,
+          visible,
+          previewMessages,
+          opts.language,
+          fallback,
+          appTemplates,
+          extension,
+          extension
+            ? extension.samples[
+                noticeLocale(
+                  Object.keys(extension.defaults),
+                  opts.language,
+                  fallback,
+                )
+              ]
+            : Object.fromEntries(
+                seatFields(basis).map((field) => [field, person.nickname]),
+              ),
+          undefined,
+          builtins,
+        )(
+          {
+            title: effectiveTitle
+              ? syntheticKeyTitle
+              : flowRule?.byChannel[opts.channel]?.title,
+            body: effectiveBody
+              ? syntheticKeyBody
+              : flowRule?.byChannel[opts.channel]?.body,
+            ...(bodyIsShared
+              ? { sharedBody: true }
+              : !effectiveBody && flowRule?.byChannel[opts.channel]?.sharedBody
+                ? { sharedBody: true }
+                : {}),
+          },
+          opts.channel,
+        )
+      : { title: inheritedTitle, body: inheritedBody };
+
+    return {
+      preview,
+      inherited: { title: inheritedTitle, body: inheritedBody },
+      sampleNodeName:
+        isNodeEvent(basis) && previewNode
+          ? nodeName(t, previewNode, text)
+          : undefined,
+      visibleFields,
+    };
+  };
+
+  // ==================== POLICY HANDLERS ====================
+  const appDefaultChannelsForBar = useMemo(
+    () => defaultNoticeChannels(readyChannelTypes),
+    [readyChannelTypes],
+  );
+
+  const handleModeChange = (nextMode: ApprovalChannelMode) => {
+    if (!canDesign || nextMode === mode) return;
+    if (nextMode === 'default') {
+      editor?.setPolicy({ mode: 'default' });
+    } else if (nextMode === 'custom') {
+      const initial =
+        config.channels && config.channels.length > 0
+          ? config.channels
+          : selectableChannels;
+      // At least one channel is kept, so without any there is nothing to choose.
+      if (!initial.length) return;
+      editor?.setPolicy({ mode: 'custom', channels: initial });
+    } else {
+      editor?.setPolicy({ mode: 'mute' });
+    }
+  };
+
+  const currentCustomChannels =
+    config.channels && config.channels.length > 0
+      ? config.channels
+      : appDefaultChannelsForBar;
+
+  const handleCustomChannelToggle = (channel: string, checked: boolean) => {
+    if (!canDesign || !isCustomChannels) return;
+    if (checked) {
+      const next = sortNoticeChannels([...currentCustomChannels, channel]);
+      editor?.setPolicy({ mode: 'custom', channels: next });
+    } else if (currentCustomChannels.length > 1) {
+      const next = currentCustomChannels.filter((c) => c !== channel);
+      editor?.setPolicy({ mode: 'custom', channels: next });
+    }
+  };
+
+  // ==================== TABLE SWITCH & REMOVE HANDLERS ====================
+  const handleRemoveRedundant = (row: NoticeRuleRow) => {
+    setRedundantKeys((prev) => prev.filter((k) => k !== row.key));
+    if (persistedKeySet.has(row.key)) {
+      editor?.deleteRule({ event: row.event, scope: row.scope });
+    }
+    toaster.show({
+      type: 'info',
+      title: t('admin.notice.ruleRemoved'),
+    });
+  };
+
+  const handleToggleRuleSwitch = (row: NoticeRuleRow, nextEnabled: boolean) => {
+    if (!canDesign) return;
+    const evName = eventLabel(row.event, 'name');
+    const scLabel = scopeTitle(row.scope);
+    if (!nextEnabled) {
+      previousDeliveryRef.current.set(row.key, {
+        deliveryMode: row.deliveryMode,
+        channels: row.channels,
+      });
+      setRedundantKeys((prev) => prev.filter((k) => k !== row.key));
+      editor?.saveRule(
+        {
+          event: row.event,
+          scope: row.scope,
+          deliveryMode: 'off',
+          channels: [],
+          customCopy: row.customCopy,
+          defaultCopy: row.defaultCopy,
+          channelCopy: row.channelCopy,
+        },
+        { event: row.event, scope: row.scope },
+      );
+      toaster.show({
+        type: 'info',
+        title: t('admin.notice.ruleDisabledToast', {
+          name: evName,
+          scope: scLabel,
+        }),
+      });
+      return;
+    }
+
+    const prev = previousDeliveryRef.current.get(row.key);
+    const basis = eventContext(row.event, extensions);
+    const inheritedCh = inheritedEventChannels(
+      config,
+      row.event,
+      row.scope,
+      basis,
+      resolveRule,
+      readyChannelTypes,
+    );
+    const restoredMode: RuleDeliveryMode =
+      prev && prev.deliveryMode !== 'off' ? prev.deliveryMode : 'inherit';
+    const restoredChannels =
+      prev && prev.channels.length ? prev.channels : inheritedCh;
+    const becomesRedundant =
+      restoredMode === 'inherit' && !hasCustomCopyContent(row);
+
+    if (becomesRedundant) {
+      // Remove `false` from JSON (keeps files sparse) and show in-table redundant guidance row.
+      editor?.deleteRule({ event: row.event, scope: row.scope });
+      setRedundantKeys((keys) =>
+        keys.includes(row.key) ? keys : [...keys, row.key],
+      );
+      toaster.show({
+        type: 'warning',
+        title: t('admin.notice.ruleEnabledRedundantToast', { name: evName }),
+      });
+    } else {
+      setRedundantKeys((keys) => keys.filter((k) => k !== row.key));
+      editor?.saveRule(
+        {
+          event: row.event,
+          scope: row.scope,
+          deliveryMode: restoredMode,
+          channels: restoredChannels,
+          customCopy: row.customCopy,
+          defaultCopy: row.defaultCopy,
+          channelCopy: row.channelCopy,
+        },
+        { event: row.event, scope: row.scope },
+      );
+      toaster.show({
+        type: 'info',
+        title: t('admin.notice.ruleEnabledToast', {
+          name: evName,
+          scope: scLabel,
+        }),
+      });
+    }
+  };
+
+  // ==================== VARIABLE INSERTION HELPER ====================
+  const recordSelection = (part: TemplatePart, el: FieldElement) => {
+    if (el.selectionStart === null || el.selectionEnd === null) return;
+    selectionRef.current[part] = {
+      start: el.selectionStart,
+      end: el.selectionEnd,
+    };
+  };
+
+  const insertVariableIntoDraft = (
+    part: TemplatePart,
+    currentValue: string,
+    variable: string,
+    onUpdate: (nextValue: string) => void,
+  ) => {
+    const snippet = `{{${variable}}}`;
+    const saved = selectionRef.current[part];
+    const start = saved
+      ? Math.min(saved.start, currentValue.length)
+      : currentValue.length;
+    const end = saved
+      ? Math.min(saved.end, currentValue.length)
+      : currentValue.length;
+    const next =
+      currentValue.slice(0, start) + snippet + currentValue.slice(end);
+    const caret = start + snippet.length;
+    selectionRef.current[part] = { start: caret, end: caret };
+    onUpdate(next);
+    queueMicrotask(() => {
+      const el = fieldRefs.current[part];
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
+  };
+
+  // ==================== RENDER ====================
+  const isChannelReady = (ch: string) => readyChannelTypes.includes(ch);
+  // Read-only pages state what applies; only the designer says how to change it.
+  const channelsHint = !isCustomChannels
+    ? canDesign
+      ? t('admin.notice.defaultChannelsHint')
+      : t('admin.notice.defaultChannelsReadOnlyHint')
+    : canDesign && currentCustomChannels.length === 1
+      ? t('admin.notice.customChannelsLastHint')
+      : t('admin.notice.customChannelsHint');
+
+  return (
+    <div data-slot='approval-notifications' className='grid min-w-0 gap-6'>
+      {invalidConfig ? (
+        <div
+          role='alert'
+          className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive'
+        >
+          <span>{t('admin.notice.invalid', { file: NOTIFICATIONS_FILE })}</span>
+          {fileLink ? (
+            <Link
+              to={fileLink(NOTIFICATIONS_FILE)}
+              className='font-medium underline'
+            >
+              {NOTIFICATIONS_FILE}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* SECTION 1: Delivery Channels */}
+      <section
+        aria-labelledby='approval-notice-policy-heading'
+        className='grid min-w-0 gap-2.5'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <h2
+            id='approval-notice-policy-heading'
+            className='text-sm font-semibold tracking-tight'
+          >
+            {t('admin.notice.policySection')}
+          </h2>
+          {globalTemplatesPath ? (
+            <Link
+              to={globalTemplatesPath}
+              className='inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline'
+            >
+              {t('admin.notice.manageGlobalTemplates')}
+              <ArrowUpRight aria-hidden className='size-3.5' />
+            </Link>
+          ) : null}
+        </div>
+
+        <div className='overflow-hidden rounded-lg border bg-card'>
+          <div className='grid gap-3 p-4'>
+            {/* 3-choice radio cards, which only a version with rules can choose between */}
+            {!defaultsOnly ? (
+              <RadioGroup
+                aria-label={t('admin.notice.policySection')}
+                value={mode}
+                disabled={!canDesign}
+                onValueChange={(value) =>
+                  handleModeChange(value as ApprovalChannelMode)
+                }
+                className='grid-cols-1 sm:grid-cols-3'
+              >
+                {(
+                  [
+                    {
+                      value: 'default' as const,
+                      title: t('admin.notice.modeDefaultTitle'),
+                      desc: t('admin.notice.modeDefaultDesc'),
+                      danger: false,
+                    },
+                    {
+                      value: 'custom' as const,
+                      title: t('admin.notice.modeCustomTitle'),
+                      desc: t('admin.notice.modeCustomDesc'),
+                      danger: false,
+                    },
+                    {
+                      value: 'mute' as const,
+                      title: t('admin.notice.modeMuteTitle'),
+                      desc: t('admin.notice.modeMuteDesc'),
+                      danger: true,
+                    },
+                  ] as const
+                ).map((option) => {
+                  const checked = mode === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      data-ch-mode={option.value}
+                      data-checked={String(checked)}
                       className={cn(
-                        'text-xs',
-                        hasOwn
-                          ? 'font-medium text-foreground/80'
-                          : 'text-muted-foreground',
+                        'flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
+                        canDesign
+                          ? 'cursor-pointer hover:bg-muted/50'
+                          : 'cursor-default opacity-80',
+                        checked &&
+                          !option.danger &&
+                          'border-primary bg-primary/5',
+                        checked &&
+                          option.danger &&
+                          'border-(--status-warning)/60 bg-(--status-warning-background)',
                       )}
                     >
-                      {t(
-                        customizing
-                          ? 'admin.notice.customTemplate'
-                          : inheritedKey
-                            ? 'admin.notice.approvalTemplate'
-                            : application?.[part]
-                              ? 'admin.notice.pluginTemplate'
-                              : 'admin.notice.builtin',
-                      )}
-                    </Badge>
-                  </div>
-                  {canDesign && !invalidLocale && (
-                    <div className='flex items-center gap-1'>
-                      {customizing ? (
-                        <Button
-                          size='xs'
-                          variant='ghost'
-                          type='button'
-                          className='text-muted-foreground hover:text-foreground'
-                          onClick={() => {
-                            clearTemplateDraft(part);
-                            delete selectionRef.current[part];
-                            if (hasOwn) edit(event, part, undefined);
-                          }}
-                        >
-                          <RotateCcw aria-hidden className='size-3' />
-                          {t('admin.notice.restoreDefault')}
-                        </Button>
-                      ) : (
-                        <Button
-                          size='xs'
-                          variant='outline'
-                          type='button'
-                          onClick={() => {
-                            setTemplateDraft((current) => ({
-                              ...current,
-                              [draftKey(part)]: resolved,
-                            }));
-                            fieldRefs.current[part]?.focus();
-                          }}
-                        >
-                          {t('admin.notice.customize')}
-                        </Button>
-                      )}
-                      {variables.length > 0 && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                size='xs'
-                                variant='outline'
-                                type='button'
-                              />
-                            }
-                          >
-                            <Plus aria-hidden />
-                            {t('admin.notice.variable')}
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align='end'
-                            className='max-h-72 w-auto min-w-64'
-                          >
-                            {groupedVariables.map((group, index) => (
-                              <Fragment key={group.key}>
-                                {index > 0 && <DropdownMenuSeparator />}
-                                <DropdownMenuGroup>
-                                  <DropdownMenuLabel>
-                                    {group.label}
-                                  </DropdownMenuLabel>
-                                  {group.items.map((v) => (
-                                    <DropdownMenuItem
-                                      key={v}
-                                      className='justify-between gap-4'
-                                      onClick={() =>
-                                        insertVariable(part, value, v, hasOwn)
-                                      }
-                                    >
-                                      <span className='truncate'>
-                                        {variableLabel(v)}
-                                      </span>
-                                      <span className='shrink-0 font-mono text-xs text-muted-foreground'>
-                                        {v}
-                                      </span>
-                                    </DropdownMenuItem>
-                                  ))}
-                                </DropdownMenuGroup>
-                              </Fragment>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {part === 'title' ? (
-                  <Input
-                    id={id}
-                    ref={(el) => {
-                      fieldRefs.current.title = el;
-                    }}
-                    aria-invalid={invalid}
-                    placeholder={inherited}
-                    className={cn(
-                      !editable && 'bg-muted/40 text-muted-foreground',
-                    )}
-                    value={value}
-                    readOnly={!editable}
-                    onSelect={(e) => recordSelection('title', e.currentTarget)}
-                    onKeyUp={(e) => recordSelection('title', e.currentTarget)}
-                    onBlur={(e) => {
-                      recordSelection('title', e.currentTarget);
-                    }}
-                    onChange={(e) => {
-                      recordSelection('title', e.currentTarget);
-                      handleTextChange('title', e.target.value, hasOwn);
-                    }}
-                  />
+                      <RadioGroupItem
+                        value={option.value}
+                        disabled={
+                          option.value === 'custom' &&
+                          !checked &&
+                          !config.channels?.length &&
+                          !selectableChannels.length
+                        }
+                        className='mt-0.5'
+                      />
+                      <span className='grid gap-0.5'>
+                        <span className='text-sm leading-5 font-semibold text-foreground'>
+                          {option.title}
+                        </span>
+                        {canDesign ? (
+                          <span className='text-xs leading-4 text-muted-foreground'>
+                            {option.desc}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  );
+                })}
+              </RadioGroup>
+            ) : null}
+
+            {/* Layer 2: Channel tags, Consistent Channel Checkbox Bar or Mute Banner */}
+            {defaultsOnly ? (
+              <div className='grid gap-2.5'>
+                {appDefaultChannelsForBar.length > 0 ? (
+                  <ul
+                    aria-label={t('admin.notice.channels')}
+                    className='flex flex-wrap items-center gap-1.5'
+                  >
+                    {appDefaultChannelsForBar.map((ch) => (
+                      <li key={ch} className='inline-flex'>
+                        <Badge variant='secondary'>{channelLabel(ch)}</Badge>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
-                  <Textarea
-                    id={id}
-                    ref={(el) => {
-                      fieldRefs.current.body = el;
-                    }}
-                    aria-invalid={invalid}
-                    placeholder={inherited}
-                    className={cn(
-                      !editable && 'bg-muted/40 text-muted-foreground',
-                    )}
-                    rows={3}
-                    value={value}
-                    readOnly={!editable}
-                    onSelect={(e) => recordSelection('body', e.currentTarget)}
-                    onKeyUp={(e) => recordSelection('body', e.currentTarget)}
-                    onBlur={(e) => {
-                      recordSelection('body', e.currentTarget);
-                    }}
-                    onChange={(e) => {
-                      recordSelection('body', e.currentTarget);
-                      handleTextChange('body', e.target.value, hasOwn);
-                    }}
-                  />
-                )}
-                {translatedFrom && (
-                  <p className='text-xs text-(--status-warning)'>
-                    {t('admin.notice.missingTranslation', {
-                      language,
-                      source: translatedFrom,
-                    })}
+                  <p className='text-sm text-muted-foreground'>
+                    {t('admin.notice.noChannels')}
                   </p>
                 )}
+                <p className='text-xs text-muted-foreground'>{channelsHint}</p>
               </div>
-            );
-          })}
-        </div>
-
-        {preview && (
-          <div className={cn('min-w-0', !panelNode && 'lg:sticky lg:top-4')}>
-            <NoticePreview
-              eventName={eventLabel(event, 'name')}
-              recipientRole={eventLabel(event, 'recipients')}
-              channel={channel}
-              language={language}
-              preview={preview}
-              samplePerson={person.nickname}
-              loading={sampleLoading}
-              sampleNodeName={sampleNodeName}
-            />
-            {channel === 'email' && !options?.noticeDocumentUrl && (
-              <p className='mt-2 text-xs text-muted-foreground'>
-                {t('admin.notice.originHint')}
-              </p>
+            ) : !isMuted ? (
+              <div className='grid gap-2 rounded-lg bg-muted/60 px-3.5 py-2.5'>
+                {allChannelTypes.length > 0 ? (
+                  <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+                    {allChannelTypes.map((ch) => {
+                      const checked = isCustomChannels
+                        ? currentCustomChannels.includes(ch)
+                        : appDefaultChannelsForBar.includes(ch);
+                      const isReady = isChannelReady(ch);
+                      const lockLast =
+                        isCustomChannels &&
+                        checked &&
+                        currentCustomChannels.length === 1;
+                      const disabled =
+                        !canDesign || !isCustomChannels || lockLast;
+                      return (
+                        <div
+                          key={ch}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 text-sm select-none',
+                            !isCustomChannels && !checked && 'opacity-50',
+                            !isCustomChannels && checked && 'opacity-80',
+                          )}
+                        >
+                          <label
+                            className={cn(
+                              'inline-flex items-center gap-2',
+                              disabled ? 'cursor-default' : 'cursor-pointer',
+                            )}
+                          >
+                            <Checkbox
+                              checked={checked}
+                              disabled={disabled}
+                              onCheckedChange={(value) =>
+                                handleCustomChannelToggle(ch, Boolean(value))
+                              }
+                            />
+                            <span>{channelLabel(ch)}</span>
+                          </label>
+                          {!isReady ? (
+                            <span className='text-xs text-muted-foreground'>
+                              ({t('admin.notice.channelNotConfigured')})
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('admin.notice.noChannels')}
+                  </p>
+                )}
+                <p className='text-xs text-muted-foreground'>{channelsHint}</p>
+              </div>
+            ) : (
+              <div
+                role='status'
+                className='flex items-start gap-2.5 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3.5 py-2.5 text-sm text-(--status-warning)'
+              >
+                <Ban
+                  aria-hidden
+                  className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
+                />
+                <div className='grid gap-0.5'>
+                  <span>{t('admin.notice.muteBanner')}</span>
+                  {persistedRows.length > 0 ? (
+                    <span className='text-xs opacity-85'>
+                      {t(
+                        canDesign
+                          ? 'admin.notice.muteSavedRulesHint'
+                          : 'admin.notice.muteSavedRulesReadOnlyHint',
+                        { count: persistedRows.length },
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
             )}
           </div>
-        )}
-      </div>
-    );
-  }
 
-  if (optionsQuery?.isError || catalog.isError)
-    return (
-      <div role='alert'>
-        {t('admin.notice.loadFailed')}{' '}
-        <Button
-          variant='outline'
-          onClick={() => {
-            if (optionsQuery?.isError) void optionsQuery.refetch();
-            if (catalog.isError) void catalog.refetch();
-          }}
-        >
-          {t('center.list.retry')}
-        </Button>
-      </div>
-    );
-  if ((optionsQuery && !optionsQuery.data) || !catalog.data)
-    return (
-      <div
-        role='status'
-        className='flex items-center gap-2 py-6 text-sm text-muted-foreground'
-      >
-        <Spinner aria-hidden />
-        <span>{t('status.loading')}</span>
-      </div>
-    );
-  if (
-    (rules && !parsed) ||
-    (overrides !== undefined && !validNoticeEvents(overrides))
-  )
-    return (
-      <p>
-        {t('admin.notice.invalid', {
-          file: parsed ? 'flow.json' : NOTIFICATIONS_FILE,
-        })}
-      </p>
-    );
-  // Base UI marks a disabled checkbox with data-disabled rather than :disabled.
-  const frozenBox = 'data-disabled:cursor-not-allowed data-disabled:opacity-50';
-  const rows = events.map((event) => {
-    const basis = eventContext(event, extensions);
-    const rule = resolveRule(config, event, overrides, basis);
-    const own = (node ? overrides?.[event] : config.events?.[event]) ?? {};
-    const channels = deliveryChannels(rule, types);
-    return {
-      event,
-      basis,
-      rule,
-      own,
-      channels,
-      name: eventLabel(event, 'name'),
-      recipient: eventLabel(event, 'recipients'),
-      open: selected === event,
-      custom:
-        Boolean(node) &&
-        (own === false ||
-          Object.keys(own).some(
-            (type) => channelOptions(own, type).enabled !== undefined,
-          )),
-      // Nodes that change this event, linked from the approval-wide row.
-      customized: node
-        ? []
-        : nodes.filter((n) => {
-            const entries: EventOverrides | undefined = n.notifications;
-            return (
-              nodeEvents(n.type).includes(basis) &&
-              entries?.[event] !== undefined
-            );
-          }),
-    };
-  });
-  type Row = (typeof rows)[number];
-
-  const toggle = (row: Row, type: string, checked: boolean) =>
-    edit(row.event, 'enabled', checked, type);
-  const expand = (row: Row) => ({
-    onClick: ({ target }: { target: EventTarget }) => {
-      if (
-        target instanceof Element &&
-        !target.closest(
-          'button, input, label, a[href], [role="radio"], [role="checkbox"], [role="menu"]',
-        )
-      )
-        setEvent(row.event);
-    },
-  });
-  const eventButton = (row: Row) => (
-    <Button
-      type='button'
-      variant='ghost'
-      size='sm'
-      className='-ms-1.5 h-auto px-1.5 py-0.5 text-start whitespace-normal aria-expanded:bg-transparent hover:bg-muted'
-      aria-expanded={row.open}
-      aria-controls={row.open ? 'notice-details-' + row.event : undefined}
-      onClick={() => setEvent(row.event)}
-    >
-      {row.name}
-    </Button>
-  );
-  /** The event's name and what follows it, beside the expand chevron so every line starts at the same edge. */
-  const eventSummary = (row: Row, children: ReactElement) => (
-    <div className='flex items-start gap-1'>
-      <ChevronDown
-        aria-hidden
-        className={cn(
-          'mt-1.5 size-3.5 shrink-0 text-muted-foreground transition-transform',
-          !row.open && '-rotate-90',
-        )}
-      />
-      <div className='grid min-w-0 flex-1 gap-1'>{children}</div>
-    </div>
-  );
-  const customizedLink = (row: Row) => {
-    if (!row.customized.length || !nodeLink) return null;
-    const linkText = t('admin.notice.nodeOverrides', {
-      count: row.customized.length,
-    });
-    const target = (n: { key: string }) => nodeLink(n.key, row.event);
-    const className =
-      'inline-flex items-center gap-0.5 text-xs font-medium text-primary underline-offset-2 hover:underline';
-    const [only] = row.customized;
-    return only && row.customized.length === 1 ? (
-      <Link className={className} to={target(only)}>
-        {linkText}
-        <ArrowUpRight aria-hidden className='size-3' />
-      </Link>
-    ) : (
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<button type='button' className={className} />}
-        >
-          {linkText}
-          <ChevronDown aria-hidden className='size-3' />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='start'>
-          {row.customized.map((n) => (
-            <DropdownMenuItem
-              key={n.key}
-              onClick={() => void navigate(target(n))}
-            >
-              {nodeName(t, n, text)}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
-  };
-  const source = (row: Row) =>
-    t(
-      Object.values(row.own || {}).some(
-        (v) => typeof v === 'object' && (v.title || v.body),
-      )
-        ? node
-          ? 'admin.notice.sourceNode'
-          : 'admin.notice.sourceApproval'
-        : node &&
-            Object.values(row.rule.byChannel).some((v) => v.title || v.body)
-          ? 'admin.notice.sourceApproval'
-          : 'admin.notice.sourceApplication',
-    );
-  /** Channels as a row of toggles for cards and node panels; unavailable types stay stored but are not shown. */
-  const channelTags = (row: Row) =>
-    types.length ? (
-      <div
-        role='group'
-        aria-label={
-          row.name + t('center.flow.separator') + t('admin.notice.channels')
-        }
-        className='flex flex-wrap gap-x-4 gap-y-2'
-      >
-        {types.map((type) => (
-          <Label
-            key={type}
-            className={cn('gap-1.5 font-normal', canDesign && 'cursor-pointer')}
-          >
-            <Checkbox
-              className={frozenBox}
-              checked={row.rule.channels.includes(type)}
-              disabled={!canDesign}
-              onCheckedChange={(checked) => toggle(row, type, checked)}
-            />
-            {channelLabel(type)}
-          </Label>
-        ))}
-      </div>
-    ) : (
-      <span className='text-xs text-muted-foreground'>
-        {t('admin.notice.noChannels')}
-      </span>
-    );
-  /** A node's channels; a note appears only when they differ from what the approval would send. */
-  const nodeDelivery = (row: Row) => (
-    <div className='grid gap-1.5'>
-      {channelTags(row)}
-      {row.custom && (
-        <p className='flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
-          <span>{t('admin.notice.nodeChannels')}</span>
-          {canDesign && (
-            <Button
-              type='button'
-              variant='link'
-              size='xs'
-              className='h-auto px-0'
-              onClick={() => edit(row.event, 'enabled', undefined)}
-            >
-              <RotateCcw aria-hidden className='size-3' />
-              {t('admin.notice.useApprovalChannels')}
-            </Button>
-          )}
-        </p>
-      )}
-    </div>
-  );
-  const detailsOf = (row: Row) => details(row.event, row.rule, row.own);
-
-  if (mobile || panelNode)
-    return (
-      <ul aria-label={t('admin.notice.heading')} className='grid gap-2.5'>
-        {rows.map((row) => (
-          <li
-            key={row.event}
-            ref={row.open ? activeItem : undefined}
-            data-notice-event={row.event}
-            data-sent={row.channels.length > 0}
-            className='grid gap-2.5 rounded-lg border p-3'
-          >
-            {/* Only the summary toggles the card, so clicks in the expanded editor keep it open. */}
-            <div className='cursor-pointer' {...expand(row)}>
-              {eventSummary(
-                row,
-                <>
-                  <div
-                    className={cn(
-                      'grid gap-1',
-                      !row.channels.length && 'opacity-60',
-                    )}
-                  >
-                    {/* The title bar names the event and whom it goes to; the line below says when it is sent. */}
-                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                      {eventButton(row)}
-                      <Badge
-                        variant='secondary'
-                        className='font-normal'
-                        title={t('admin.notice.recipientLabel', {
-                          role: row.recipient,
-                        })}
-                      >
-                        {row.recipient}
-                      </Badge>
-                      {customizedLink(row)}
-                    </div>
-                    <p className='text-xs text-muted-foreground'>
-                      {eventLabel(row.event, 'trigger')}
-                    </p>
-                  </div>
-                  <div className='pt-1.5'>
-                    {node ? nodeDelivery(row) : channelTags(row)}
-                  </div>
-                </>,
-              )}
+          {/* Compact Default Events Pill Strip */}
+          {!isMuted ? (
+            <div className='grid gap-2 border-t px-4 py-3'>
+              <p className='text-xs text-muted-foreground'>
+                {canDesign
+                  ? t('admin.notice.activeEventsHint')
+                  : t('admin.notice.activeEventsReadOnlyHint')}
+              </p>
+              <div className='flex flex-wrap items-center gap-1.5'>
+                {events.map((ev) => {
+                  const flowRule = allRows.find(
+                    (r) => r.event === ev && r.scope === 'flow',
+                  );
+                  const nodeRules = allRows.filter(
+                    (r) => r.event === ev && r.scope !== 'flow',
+                  );
+                  const isOff = flowRule?.deliveryMode === 'off';
+                  const hasAny = Boolean(flowRule || nodeRules.length > 0);
+                  return (
+                    <button
+                      key={ev}
+                      type='button'
+                      title={eventLabel(ev, 'trigger')}
+                      onClick={() => {
+                        if (flowRule) openEditRuleDrawer(flowRule);
+                        else openPreviewDrawer(ev);
+                      }}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors hover:border-primary/60 hover:bg-primary/5',
+                        isOff
+                          ? 'border-border text-muted-foreground line-through opacity-75'
+                          : hasAny
+                            ? 'border-primary/35 bg-primary/5 font-medium text-primary'
+                            : 'border-border bg-background text-foreground',
+                      )}
+                    >
+                      {hasAny && !isOff ? (
+                        <span
+                          aria-hidden
+                          className='size-1.5 shrink-0 rounded-full bg-primary'
+                        />
+                      ) : null}
+                      <span>{eventLabel(ev, 'name')}</span>
+                      {nodeRules.length > 0 ? (
+                        <span className='text-xs font-normal text-muted-foreground'>
+                          {t('admin.notice.nodeRuleCount', {
+                            count: nodeRules.length,
+                          })}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            {row.open && (
-              <div id={'notice-details-' + row.event} className='border-t pt-3'>
-                {detailsOf(row)}
+          ) : null}
+        </div>
+      </section>
+
+      {/* SECTION 2: Custom Rules (hidden when muted, and where a version cannot have any) */}
+      {!isMuted && !defaultsOnly ? (
+        <section
+          aria-labelledby='approval-notice-rules-heading'
+          className='grid min-w-0 gap-2.5'
+        >
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <h2
+              id='approval-notice-rules-heading'
+              className='text-sm font-semibold tracking-tight'
+            >
+              {t('admin.notice.customRulesSection')}
+            </h2>
+            {canDesign ? (
+              <Button
+                type='button'
+                size='sm'
+                onClick={() => openAddRuleDrawer()}
+              >
+                <Plus aria-hidden className='size-3.5' />
+                {t('admin.notice.addCustomRule')}
+              </Button>
+            ) : null}
+          </div>
+
+          <div className='overflow-hidden rounded-lg border bg-card'>
+            {allRows.length > 0 ? (
+              <div className='overflow-x-auto'>
+                <Table>
+                  <TableHeader className='bg-muted/40'>
+                    <TableRow className='hover:bg-transparent'>
+                      <TableHead className='w-[20%]'>
+                        {t('admin.notice.event')}
+                      </TableHead>
+                      <TableHead className='w-[20%]'>
+                        {t('admin.notice.scopeColumn')}
+                      </TableHead>
+                      <TableHead className='w-[32%]'>
+                        {t('admin.notice.channels')}
+                      </TableHead>
+                      <TableHead className='w-[18%]'>
+                        {t('admin.notice.copyColumn')}
+                      </TableHead>
+                      <TableHead className='w-[10%] text-right'>
+                        {t('admin.notice.enabledColumn')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allRows.map((row, idx) => {
+                      const sameAsPrev =
+                        idx > 0 && allRows[idx - 1].event === row.event;
+                      const sameAsNext =
+                        idx < allRows.length - 1 &&
+                        allRows[idx + 1].event === row.event;
+                      const isNodeScope = row.scope !== 'flow';
+                      const isEnabled = row.deliveryMode !== 'off';
+                      const isRedundant =
+                        row.redundant ||
+                        (row.deliveryMode === 'inherit' && !row.customCopy);
+                      const basis = eventContext(row.event, extensions);
+                      const baseCh = inheritedEventChannels(
+                        config,
+                        row.event,
+                        row.scope,
+                        basis,
+                        resolveRule,
+                        readyChannelTypes,
+                      );
+                      const evName = eventLabel(row.event, 'name');
+
+                      return (
+                        <TableRow
+                          key={row.key}
+                          onClick={() => openEditRuleDrawer(row)}
+                          className='cursor-pointer'
+                        >
+                          <TableCell
+                            className={cn(
+                              'whitespace-normal',
+                              !isEnabled && 'opacity-60',
+                              sameAsNext && 'border-b-transparent',
+                            )}
+                          >
+                            {sameAsPrev ? null : (
+                              <div className='flex flex-wrap items-center gap-1.5 font-medium'>
+                                <span>{evName}</span>
+                                <Badge
+                                  variant='secondary'
+                                  className='font-normal text-muted-foreground'
+                                >
+                                  {eventLabel(row.event, 'recipients')}
+                                </Badge>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              'whitespace-nowrap',
+                              !isEnabled && 'opacity-60',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+                                isNodeScope
+                                  ? 'border-primary/30 bg-primary/5 text-primary'
+                                  : 'border-border bg-background text-muted-foreground',
+                              )}
+                            >
+                              {scopeTitle(row.scope)}
+                            </span>
+                          </TableCell>
+                          {isRedundant ? (
+                            <TableCell
+                              colSpan={2}
+                              className='whitespace-normal'
+                            >
+                              <div className='flex flex-wrap items-center gap-2 text-xs'>
+                                <Badge
+                                  variant='outline'
+                                  className='border-(--status-warning)/40 bg-(--status-warning-background) text-(--status-warning)'
+                                >
+                                  {t('admin.notice.redundantBadge')}
+                                </Badge>
+                                <span className='text-muted-foreground'>
+                                  {canDesign
+                                    ? t('admin.notice.redundantHint')
+                                    : t('admin.notice.redundantReadOnlyHint')}
+                                </span>
+                                {canDesign ? (
+                                  <Button
+                                    type='button'
+                                    variant='link'
+                                    size='xs'
+                                    className='h-auto p-0'
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveRedundant(row);
+                                    }}
+                                  >
+                                    {t('admin.notice.removeRule')}
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </TableCell>
+                          ) : (
+                            <>
+                              <TableCell
+                                className={cn(
+                                  'whitespace-normal',
+                                  !isEnabled && 'opacity-60',
+                                )}
+                              >
+                                {!isEnabled ? (
+                                  <span className='text-sm font-medium text-(--status-warning)'>
+                                    {t('admin.notice.deliveryOff')}
+                                  </span>
+                                ) : row.deliveryMode === 'custom' ? (
+                                  <span className='inline-flex flex-wrap items-center gap-1.5 text-sm'>
+                                    <span>{formatChannels(row.channels)}</span>
+                                    <Badge
+                                      variant='secondary'
+                                      className='bg-primary/10 text-primary'
+                                    >
+                                      {t('admin.notice.deliveryOverrideBadge')}
+                                    </Badge>
+                                  </span>
+                                ) : (
+                                  <span className='text-sm text-muted-foreground'>
+                                    {t('admin.notice.deliveryFollowApproval', {
+                                      channels: baseCh.length
+                                        ? formatChannels(baseCh)
+                                        : t('admin.notice.deliveryOff'),
+                                    })}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'whitespace-normal',
+                                  !isEnabled && 'opacity-60',
+                                )}
+                              >
+                                {row.customCopy ? (
+                                  <div className='flex flex-wrap items-center gap-1'>
+                                    <Badge
+                                      variant='secondary'
+                                      className='bg-primary/10 text-primary'
+                                    >
+                                      {t('admin.notice.copyCustomBadge')}
+                                    </Badge>
+                                    {row.overrideChannels.length > 0 ? (
+                                      <Badge
+                                        variant='secondary'
+                                        className='font-normal text-muted-foreground'
+                                      >
+                                        +{formatChannels(row.overrideChannels)}
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                ) : !isEnabled ? (
+                                  <span className='text-sm text-muted-foreground'>
+                                    —
+                                  </span>
+                                ) : (
+                                  <span className='text-sm text-muted-foreground'>
+                                    {isNodeScope
+                                      ? t('admin.notice.copyFollowApproval')
+                                      : t('admin.notice.copyGlobalDefault')}
+                                  </span>
+                                )}
+                              </TableCell>
+                            </>
+                          )}
+                          <TableCell
+                            className='text-right'
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Switch
+                              checked={isEnabled}
+                              disabled={!canDesign}
+                              aria-label={t('admin.notice.enableRuleAria', {
+                                name: evName,
+                              })}
+                              onCheckedChange={(checked) =>
+                                handleToggleRuleSwitch(row, checked)
+                              }
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className='grid justify-items-center gap-1 px-4 py-7 text-center'>
+                <p className='text-sm font-medium'>
+                  {t('admin.notice.emptyRulesTitle')}
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  {t('admin.notice.emptyRulesDesc')}
+                </p>
               </div>
             )}
-          </li>
-        ))}
-      </ul>
-    );
-  return (
-    <Table aria-label={t('admin.notice.heading')}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('admin.notice.event')}</TableHead>
-          <TableHead>{t('admin.notice.recipientColumn')}</TableHead>
-          {types.map((type) => (
-            <TableHead key={type} className='text-center'>
-              {channelLabel(type)}
-            </TableHead>
-          ))}
-          <TableHead>{t('admin.notice.source')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <Fragment key={row.event}>
-            <TableRow
-              ref={row.open ? activeRow : undefined}
-              data-notice-event={row.event}
-              data-sent={row.channels.length > 0}
-              className={cn(
-                'cursor-pointer',
-                row.open && 'border-b-0 bg-muted/30',
-              )}
-              {...expand(row)}
-            >
-              <TableCell
-                className={cn(
-                  'whitespace-normal',
-                  !row.channels.length && 'opacity-60',
-                )}
-              >
-                {eventSummary(
-                  row,
+          </div>
+        </section>
+      ) : null}
+
+      {/* RIGHT-HAND SHEET DRAWER */}
+      <Sheet
+        open={drawer !== null}
+        onOpenChange={(open) => {
+          if (!open) leaveDrawer(closeDrawer);
+        }}
+      >
+        <SheetContent
+          showCloseButton={false}
+          className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
+        >
+          {drawer?.kind === 'preview-event'
+            ? (() => {
+                const chs = approvalBaseChannels(config, readyChannelTypes);
+                const activeCh = chs.includes(drawer.previewChannel)
+                  ? drawer.previewChannel
+                  : (chs[0] ?? fallbackPreviewChannel);
+                const rendered = renderTemplatePreview({
+                  event: drawer.event,
+                  scope: 'flow',
+                  channel: activeCh,
+                  language: drawer.language,
+                });
+                const evName = eventLabel(drawer.event, 'name');
+                const recipient = eventLabel(drawer.event, 'recipients');
+                return (
                   <>
-                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                      {eventButton(row)}
-                      {customizedLink(row)}
+                    <SheetHeader className='border-b pr-12'>
+                      <SheetTitle className='flex flex-wrap items-center gap-2'>
+                        <span>{evName}</span>
+                        <Badge
+                          variant='secondary'
+                          className='font-normal text-muted-foreground'
+                        >
+                          {recipient}
+                        </Badge>
+                      </SheetTitle>
+                      <SheetDescription>
+                        {eventLabel(drawer.event, 'trigger')}
+                      </SheetDescription>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        className='absolute top-3 right-3'
+                        aria-label={t('admin.notice.closeDrawer')}
+                        onClick={closeDrawer}
+                      >
+                        <X className='size-4' />
+                      </Button>
+                    </SheetHeader>
+                    <div className='flex-1 space-y-4 overflow-y-auto p-4 sm:p-5'>
+                      <div className='rounded-lg border bg-muted/50 px-3 py-2.5 text-xs leading-5 text-foreground'>
+                        {chs.length
+                          ? t(
+                              canDesign
+                                ? 'admin.notice.previewBanner'
+                                : 'admin.notice.previewReadOnlyBanner',
+                              { channels: formatChannels(chs) },
+                            )
+                          : t('admin.notice.noChannels')}
+                      </div>
+                      <div className='space-y-3'>
+                        <div className='flex flex-wrap items-center justify-between gap-2'>
+                          <h3 className='text-sm font-medium text-foreground'>
+                            {t('admin.notice.previewDefaultHeading')}
+                          </h3>
+                          <Select
+                            value={drawer.language}
+                            onValueChange={(next) => {
+                              if (next)
+                                setDrawer({ ...drawer, language: next });
+                            }}
+                          >
+                            <SelectTrigger
+                              size='sm'
+                              aria-label={t('admin.notice.language')}
+                              className='w-auto'
+                            >
+                              <SelectValue>
+                                {getLocaleDisplayName(
+                                  drawer.language,
+                                  language0,
+                                )}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {languages.map((lang) => (
+                                <SelectItem key={lang} value={lang}>
+                                  {getLocaleDisplayName(lang, language0)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <NoticePreviewCard
+                          eventName={evName}
+                          recipientRole={recipient}
+                          channel={activeCh}
+                          channelLabel={channelLabel}
+                          availableChannels={chs}
+                          onSelectChannel={(next) =>
+                            setDrawer({ ...drawer, previewChannel: next })
+                          }
+                          language={drawer.language}
+                          preview={rendered.preview}
+                          samplePerson={sampleText('samplePerson')}
+                          sampleNodeName={rendered.sampleNodeName}
+                          loading={sampleLoading}
+                        />
+                      </div>
                     </div>
-                    <p className='text-xs text-muted-foreground'>
-                      {eventLabel(row.event, 'trigger')}
-                    </p>
-                  </>,
-                )}
-              </TableCell>
-              <TableCell
-                className={cn(
-                  'whitespace-normal',
-                  !row.channels.length && 'opacity-60',
-                )}
-              >
-                {row.recipient}
-              </TableCell>
-              {types.map((type) => (
-                <TableCell key={type} className='text-center'>
-                  <Checkbox
-                    aria-label={channelLabel(type)}
-                    className={cn('mx-auto', frozenBox)}
-                    checked={row.rule.channels.includes(type)}
-                    disabled={!canDesign}
-                    onCheckedChange={(checked) => toggle(row, type, checked)}
-                  />
-                </TableCell>
-              ))}
-              <TableCell
-                className={cn(
-                  'text-xs text-muted-foreground',
-                  !row.channels.length && 'opacity-60',
-                )}
-              >
-                {source(row)}
-              </TableCell>
-            </TableRow>
-            {row.open && (
-              <TableRow
-                id={'notice-details-' + row.event}
-                className='bg-muted/30 hover:bg-muted/30'
-              >
-                <TableCell
-                  colSpan={types.length + 3}
-                  className='px-3 pt-1 pb-4 whitespace-normal'
-                >
-                  {detailsOf(row)}
-                </TableCell>
-              </TableRow>
-            )}
-          </Fragment>
-        ))}
-      </TableBody>
-    </Table>
+                    <div className='flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-5'>
+                      {globalTemplatesPath ? (
+                        <Link
+                          to={globalTemplateLink(
+                            globalTemplatesPath,
+                            drawer.event,
+                          )}
+                          className='inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline'
+                        >
+                          {t('admin.notice.editGlobalDefault')}
+                          <ArrowUpRight aria-hidden className='size-3.5' />
+                        </Link>
+                      ) : (
+                        <span />
+                      )}
+                      <div className='flex items-center gap-2'>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          onClick={closeDrawer}
+                        >
+                          {t('admin.notice.closeDrawer')}
+                        </Button>
+                        {canDesign ? (
+                          <Button
+                            type='button'
+                            onClick={() =>
+                              openAddRuleDrawer({
+                                event: drawer.event,
+                                scope: 'flow',
+                                language: drawer.language,
+                              })
+                            }
+                          >
+                            {t('admin.notice.addRuleForEvent')}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()
+            : drawer?.kind === 'rule'
+              ? (() => {
+                  const {
+                    mode: dMode,
+                    original,
+                    draft,
+                    language,
+                    copyTab,
+                  } = drawer;
+                  const basis = eventContext(draft.event, extensions);
+                  const nodeScoped = isNodeEvent(basis);
+                  const isNodeScope = draft.scope !== 'flow';
+                  const baseCh = inheritedEventChannels(
+                    config,
+                    draft.event,
+                    draft.scope,
+                    basis,
+                    resolveRule,
+                    readyChannelTypes,
+                  );
+                  const effCh =
+                    draft.deliveryMode === 'off'
+                      ? []
+                      : draft.deliveryMode === 'custom'
+                        ? draft.channels
+                        : baseCh;
+                  const eligibleNodes = nodeScoped
+                    ? nodes.filter((n) => nodeEvents(n.type).includes(basis))
+                    : [];
+                  const scopeOptions: {
+                    value: CustomRuleScope;
+                    label: string;
+                  }[] = [
+                    { value: 'flow', label: t('admin.notice.scopeFlow') },
+                    ...eligibleNodes.map((n) => ({
+                      value: `node:${n.key}` as CustomRuleScope,
+                      label: t('admin.notice.scopeNode', {
+                        name: nodeName(t, n, text),
+                      }),
+                    })),
+                  ];
+
+                  const duplicateRow = allRows.find(
+                    (r) =>
+                      r.event === draft.event &&
+                      r.scope === draft.scope &&
+                      !(
+                        original &&
+                        r.event === original.event &&
+                        r.scope === original.scope
+                      ),
+                  );
+
+                  const hasCopy = hasCustomCopyContent(draft);
+                  // An event that is not sent has no use for its text, unless a reported problem in it is being fixed.
+                  const showsCopy =
+                    draft.deliveryMode !== 'off' || Boolean(urlPart);
+                  const sortedDraftChannels = sortNoticeChannels(
+                    draft.channels,
+                  );
+                  const hasChannelDiff =
+                    draft.deliveryMode === 'off' ||
+                    (draft.deliveryMode === 'custom' &&
+                      (sortedDraftChannels.length !== baseCh.length ||
+                        sortedDraftChannels.some(
+                          (ch, idx) => ch !== baseCh[idx],
+                        )));
+                  const isAllDefault =
+                    draft.deliveryMode === 'inherit' && !draft.customCopy;
+                  const invalidLocale = !readLocaleObject(
+                    files[localeFile(language)],
+                  );
+                  const isNoOp = !hasChannelDiff && !hasCopy && !invalidLocale;
+                  // Saving it would send nothing without saying so, which “Do not send” is for.
+                  const lacksChannels =
+                    draft.deliveryMode === 'custom' &&
+                    draft.channels.length === 0;
+
+                  const updateDraft = (
+                    patch: Partial<CustomRuleDraft>,
+                    extra?: Partial<
+                      Pick<
+                        Extract<DrawerState, { kind: 'rule' }>,
+                        'language' | 'copyTab' | 'previewChannel'
+                      >
+                    >,
+                  ) => {
+                    setDrawer({
+                      ...drawer,
+                      ...extra,
+                      draft: { ...draft, ...patch },
+                    });
+                  };
+
+                  const channelTabs = sortNoticeChannels(
+                    Object.keys(draft.channelCopy),
+                  );
+                  const activeCopyTab =
+                    copyTab === DEFAULT_TEMPLATE_CHANNEL ||
+                    channelTabs.includes(copyTab)
+                      ? copyTab
+                      : DEFAULT_TEMPLATE_CHANNEL;
+                  const remainingCopyChannels = allChannelTypes.filter(
+                    (ch) => !channelTabs.includes(ch),
+                  );
+                  const availPrevChannels = effCh.length
+                    ? effCh
+                    : selectableChannels.length
+                      ? selectableChannels
+                      : [DEFAULT_TEMPLATE_CHANNEL];
+                  const previewCh =
+                    activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                      ? availPrevChannels.includes(drawer.previewChannel)
+                        ? drawer.previewChannel
+                        : availPrevChannels[0]
+                      : activeCopyTab;
+
+                  const sharedSlotParts: TemplateParts =
+                    draft.defaultCopy[language] ?? {};
+                  const sharedOtherLocale = languages.find((lang) => {
+                    if (lang === language) return false;
+                    const parts = draft.defaultCopy[lang];
+                    return Boolean(parts?.title?.trim() || parts?.body?.trim());
+                  });
+                  const effectiveSharedParts: TemplateParts | undefined =
+                    sharedSlotParts.title?.trim() ||
+                    sharedSlotParts.body?.trim()
+                      ? sharedSlotParts
+                      : sharedOtherLocale
+                        ? draft.defaultCopy[sharedOtherLocale]
+                        : undefined;
+
+                  const currentSlotParts: TemplateParts =
+                    activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                      ? sharedSlotParts
+                      : (draft.channelCopy[activeCopyTab]?.[language] ?? {});
+
+                  const otherLocaleWithText = languages.find((lang) => {
+                    if (lang === language) return false;
+                    const parts =
+                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                        ? draft.defaultCopy[lang]
+                        : draft.channelCopy[activeCopyTab]?.[lang];
+                    return Boolean(parts?.title?.trim() || parts?.body?.trim());
+                  });
+                  const missingCurrentLocale =
+                    draft.customCopy &&
+                    !currentSlotParts.title?.trim() &&
+                    !currentSlotParts.body?.trim() &&
+                    Boolean(otherLocaleWithText);
+
+                  const activeOverrideText: TemplateParts | undefined =
+                    !draft.customCopy
+                      ? undefined
+                      : activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                        ? effectiveSharedParts
+                        : currentSlotParts.title?.trim() ||
+                            currentSlotParts.body?.trim()
+                          ? currentSlotParts
+                          : otherLocaleWithText
+                            ? draft.channelCopy[activeCopyTab]?.[
+                                otherLocaleWithText
+                              ]
+                            : undefined;
+
+                  const rendered = renderTemplatePreview({
+                    event: draft.event,
+                    scope: draft.scope,
+                    channel: previewCh,
+                    language,
+                    overrideText: activeOverrideText,
+                    sharedFallbackText:
+                      draft.customCopy &&
+                      activeCopyTab !== DEFAULT_TEMPLATE_CHANNEL
+                        ? effectiveSharedParts
+                        : undefined,
+                    isSharedText:
+                      draft.customCopy &&
+                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL,
+                  });
+
+                  const evName = eventLabel(draft.event, 'name');
+                  const recipient = eventLabel(draft.event, 'recipients');
+
+                  const allowedVariables = new Set([
+                    ...noticeVariables(basis, []),
+                    ...seatFields(basis),
+                    ...(extensions
+                      .find((e) => e.event === draft.event)
+                      ?.variables.map((v) => v.name) ?? []),
+                  ]);
+                  const variableGroups = groups
+                    .map((g) => ({
+                      key: g.key,
+                      label: t(`admin.notice.variableGroups.${g.key}`),
+                      items: (g.key === 'people'
+                        ? [...g.items, ...seatFields(basis)]
+                        : g.items
+                      ).filter((v) => allowedVariables.has(v)),
+                    }))
+                    .filter((g) => g.items.length > 0);
+                  const extVars =
+                    extensions.find((e) => e.event === draft.event)
+                      ?.variables ?? [];
+
+                  const handleCopyInput = (part: TemplatePart, val: string) => {
+                    if (activeCopyTab === DEFAULT_TEMPLATE_CHANNEL) {
+                      const prevLang = draft.defaultCopy[language] ?? {};
+                      const nextLang: TemplateParts = {
+                        ...prevLang,
+                        [part]: val,
+                      };
+                      updateDraft({
+                        defaultCopy: {
+                          ...draft.defaultCopy,
+                          [language]: nextLang,
+                        },
+                      });
+                    } else {
+                      const prevCh = draft.channelCopy[activeCopyTab] ?? {};
+                      const prevLang = prevCh[language] ?? {};
+                      updateDraft({
+                        channelCopy: {
+                          ...draft.channelCopy,
+                          [activeCopyTab]: {
+                            ...prevCh,
+                            [language]: { ...prevLang, [part]: val },
+                          },
+                        },
+                      });
+                    }
+                  };
+
+                  const renderVariableMenu = (
+                    part: TemplatePart,
+                    currentVal: string,
+                  ) => (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button type='button' variant='outline' size='xs' />
+                        }
+                      >
+                        <Plus aria-hidden className='size-3' />
+                        {t('admin.notice.variable')}
+                        <ChevronDown aria-hidden className='size-3' />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align='end'
+                        className='max-h-72 w-60 overflow-y-auto'
+                      >
+                        {variableGroups.map((group, gi) => (
+                          <DropdownMenuGroup key={group.key}>
+                            {gi > 0 ? <DropdownMenuSeparator /> : null}
+                            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                            {group.items.map((varName) => (
+                              <DropdownMenuItem
+                                key={varName}
+                                onClick={() =>
+                                  insertVariableIntoDraft(
+                                    part,
+                                    currentVal,
+                                    varName,
+                                    (nextVal) => handleCopyInput(part, nextVal),
+                                  )
+                                }
+                              >
+                                <span className='truncate'>
+                                  {noticeText(
+                                    `admin.notice.variables.${varName}`,
+                                  )}
+                                </span>
+                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
+                                  {varName}
+                                </span>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuGroup>
+                        ))}
+                        {extVars.length > 0 ? (
+                          <DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            {extVars.map((v) => (
+                              <DropdownMenuItem
+                                key={v.name}
+                                onClick={() =>
+                                  insertVariableIntoDraft(
+                                    part,
+                                    currentVal,
+                                    v.name,
+                                    (nextVal) => handleCopyInput(part, nextVal),
+                                  )
+                                }
+                              >
+                                <span className='truncate'>
+                                  {label(v.description)}
+                                </span>
+                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
+                                  {v.name}
+                                </span>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuGroup>
+                        ) : null}
+                        {rendered.visibleFields.length > 0 ? (
+                          <DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel>
+                              {t('admin.notice.variableGroups.fields')}
+                            </DropdownMenuLabel>
+                            {rendered.visibleFields.map((f) => (
+                              <DropdownMenuItem
+                                key={f.name}
+                                onClick={() =>
+                                  insertVariableIntoDraft(
+                                    part,
+                                    currentVal,
+                                    `values.${f.name}`,
+                                    (nextVal) => handleCopyInput(part, nextVal),
+                                  )
+                                }
+                              >
+                                <span className='truncate'>{f.title}</span>
+                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
+                                  values.{f.name}
+                                </span>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuGroup>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  );
+
+                  const handleDeleteCurrentRule = () => {
+                    if (!original) return;
+                    const key = ruleKey(original.event, original.scope);
+                    setRedundantKeys((prev) => prev.filter((k) => k !== key));
+                    if (persistedKeySet.has(key)) {
+                      editor?.deleteRule(original);
+                    }
+                    closeDrawer();
+                    toaster.show({
+                      type: 'info',
+                      title: t('admin.notice.ruleRemoved'),
+                    });
+                  };
+
+                  const handleSaveCurrentRule = () => {
+                    if (!canDesign || duplicateRow || isNoOp || lacksChannels)
+                      return;
+                    const off = draft.deliveryMode === 'off';
+                    // While the text is hidden, keep what was saved before rather than edits nobody sees.
+                    const copy = showsCopy ? draft : drawer.initial;
+                    const keepCopy = hasCustomCopyContent(copy);
+                    const cleaned: CustomRuleDraft = {
+                      ...draft,
+                      channels: off ? [] : draft.channels,
+                      customCopy: keepCopy,
+                      defaultCopy: keepCopy ? copy.defaultCopy : {},
+                      channelCopy: keepCopy ? copy.channelCopy : {},
+                    };
+                    const newKey = ruleKey(cleaned.event, cleaned.scope);
+                    setRedundantKeys((prev) =>
+                      prev.filter(
+                        (k) =>
+                          k !== newKey &&
+                          (!original ||
+                            k !== ruleKey(original.event, original.scope)),
+                      ),
+                    );
+                    editor?.saveRule(cleaned, original);
+                    closeDrawer();
+                    toaster.show({
+                      type: 'success',
+                      title:
+                        dMode === 'add'
+                          ? t('admin.notice.ruleAddedToast', {
+                              event: eventLabel(cleaned.event, 'name'),
+                              scope: scopeTitle(cleaned.scope),
+                            })
+                          : t('admin.notice.ruleSavedToast'),
+                    });
+                  };
+
+                  return (
+                    <>
+                      <SheetHeader className='border-b pr-12'>
+                        <SheetTitle className='flex flex-wrap items-center gap-2'>
+                          <span>
+                            {!canDesign
+                              ? t('admin.notice.viewRuleTitle')
+                              : dMode === 'add'
+                                ? t('admin.notice.addRuleTitle')
+                                : t('admin.notice.editRuleTitle')}
+                          </span>
+                          {dMode === 'edit' ? (
+                            <span
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+                                isNodeScope
+                                  ? 'border-primary/30 bg-primary/5 text-primary'
+                                  : 'border-border bg-background text-muted-foreground',
+                              )}
+                            >
+                              {scopeTitle(draft.scope)}
+                            </span>
+                          ) : null}
+                        </SheetTitle>
+                        <SheetDescription>
+                          {canDesign
+                            ? t('admin.notice.ruleDrawerDesc')
+                            : eventLabel(draft.event, 'trigger')}
+                        </SheetDescription>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon-sm'
+                          className='absolute top-3 right-3'
+                          aria-label={t('admin.notice.closeDrawer')}
+                          onClick={() => leaveDrawer(closeDrawer)}
+                        >
+                          <X className='size-4' />
+                        </Button>
+                      </SheetHeader>
+
+                      <div className='flex-1 space-y-5 overflow-y-auto p-4 sm:p-5'>
+                        {/* 1. Target Event & Scope */}
+                        <div className='grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'>
+                          <div className='flex min-w-0 flex-col gap-1.5'>
+                            <Label htmlFor='rule-event-select'>
+                              {t('admin.notice.event')}
+                            </Label>
+                            <Select
+                              value={draft.event}
+                              disabled={!canDesign}
+                              onValueChange={(nextEv) => {
+                                if (!nextEv) return;
+                                const nextBasis = eventContext(
+                                  nextEv,
+                                  extensions,
+                                );
+                                const scopedNode = nodes.find(
+                                  (n) => n.key === scopeNodeKey(draft.scope),
+                                );
+                                updateDraft({
+                                  event: nextEv,
+                                  scope:
+                                    scopedNode &&
+                                    nodeEvents(scopedNode.type).includes(
+                                      nextBasis,
+                                    )
+                                      ? draft.scope
+                                      : 'flow',
+                                });
+                              }}
+                            >
+                              <SelectTrigger
+                                id='rule-event-select'
+                                className='w-full min-w-0'
+                              >
+                                <SelectValue className='min-w-0 overflow-hidden'>
+                                  <span className='truncate'>
+                                    {`${evName} (${recipient})`}
+                                  </span>
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {events.map((ev) => (
+                                  <SelectItem key={ev} value={ev}>
+                                    {`${eventLabel(ev, 'name')} (${eventLabel(ev, 'recipients')})`}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className='flex min-w-0 flex-col gap-1.5'>
+                            <Label htmlFor='rule-scope-select'>
+                              {t('admin.notice.scopeColumn')}
+                            </Label>
+                            <Select
+                              value={draft.scope}
+                              disabled={!canDesign || !nodeScoped}
+                              onValueChange={(nextScope) => {
+                                if (nextScope)
+                                  updateDraft({
+                                    scope: nextScope,
+                                  });
+                              }}
+                            >
+                              <SelectTrigger
+                                id='rule-scope-select'
+                                className='w-full min-w-0'
+                              >
+                                <SelectValue className='min-w-0 overflow-hidden'>
+                                  <span className='truncate'>
+                                    {scopeTitle(draft.scope)}
+                                  </span>
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {scopeOptions.map((opt) => {
+                                  const taken = allRows.some(
+                                    (r) =>
+                                      r.event === draft.event &&
+                                      r.scope === opt.value &&
+                                      !(
+                                        original &&
+                                        r.event === original.event &&
+                                        r.scope === original.scope
+                                      ),
+                                  );
+                                  return (
+                                    <SelectItem
+                                      key={opt.value}
+                                      value={opt.value}
+                                    >
+                                      {opt.label}
+                                      {taken
+                                        ? t('admin.notice.scopeTaken')
+                                        : ''}
+                                    </SelectItem>
+                                  );
+                                })}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {duplicateRow ? (
+                          <div
+                            role='alert'
+                            className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'
+                          >
+                            <span>
+                              {t('admin.notice.duplicateRuleWarning', {
+                                event: evName,
+                                scope: scopeTitle(draft.scope),
+                              })}
+                            </span>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='xs'
+                              onClick={() =>
+                                leaveDrawer(() =>
+                                  openEditRuleDrawer(duplicateRow),
+                                )
+                              }
+                            >
+                              {t('admin.notice.openExistingRule')}
+                            </Button>
+                          </div>
+                        ) : null}
+
+                        {/* 2. Decoupled Delivery Channels */}
+                        <div className='space-y-3 border-t pt-4'>
+                          <h3 className='text-sm font-medium text-foreground'>
+                            {t('admin.notice.channels')}
+                          </h3>
+                          <RadioGroup
+                            aria-label={t('admin.notice.channels')}
+                            value={draft.deliveryMode}
+                            disabled={!canDesign}
+                            onValueChange={(value) => {
+                              const deliveryMode = value as RuleDeliveryMode;
+                              updateDraft({
+                                deliveryMode,
+                                channels:
+                                  deliveryMode === 'custom' &&
+                                  draft.channels.length === 0
+                                    ? [
+                                        ...(baseCh.length
+                                          ? baseCh
+                                          : selectableChannels),
+                                      ]
+                                    : draft.channels,
+                              });
+                            }}
+                            className='grid-cols-1 sm:grid-cols-3'
+                          >
+                            {(
+                              [
+                                {
+                                  value: 'inherit' as const,
+                                  title: t('admin.notice.ruleDeliveryInherit'),
+                                  desc: baseCh.length
+                                    ? formatChannels(baseCh)
+                                    : readyChannelTypes.length
+                                      ? t('admin.notice.ruleDeliveryPaused')
+                                      : t('admin.notice.noChannels'),
+                                  danger: false,
+                                },
+                                {
+                                  value: 'custom' as const,
+                                  title: t('admin.notice.ruleDeliveryCustom'),
+                                  desc: t(
+                                    'admin.notice.ruleDeliveryCustomDesc',
+                                  ),
+                                  danger: false,
+                                },
+                                {
+                                  value: 'off' as const,
+                                  title: t('admin.notice.ruleDeliveryOff'),
+                                  desc: t('admin.notice.ruleDeliveryOffDesc'),
+                                  danger: true,
+                                },
+                              ] as const
+                            ).map((option) => {
+                              const checked =
+                                draft.deliveryMode === option.value;
+                              return (
+                                <label
+                                  key={option.value}
+                                  data-checked={String(checked)}
+                                  className={cn(
+                                    'flex min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 transition-colors',
+                                    canDesign
+                                      ? 'cursor-pointer hover:bg-muted/50'
+                                      : 'cursor-default opacity-80',
+                                    checked &&
+                                      !option.danger &&
+                                      'border-primary bg-primary/5',
+                                    checked &&
+                                      option.danger &&
+                                      'border-(--status-warning)/60 bg-(--status-warning-background)',
+                                  )}
+                                >
+                                  <RadioGroupItem
+                                    value={option.value}
+                                    className='mt-0.5'
+                                  />
+                                  <span className='grid min-w-0 gap-0.5'>
+                                    <span className='text-sm leading-5 font-medium text-foreground'>
+                                      {option.title}
+                                    </span>
+                                    <span className='truncate text-xs text-muted-foreground'>
+                                      {option.desc}
+                                    </span>
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </RadioGroup>
+
+                          {draft.deliveryMode === 'custom' ? (
+                            <div className='rounded-lg bg-muted/60 px-3 py-2.5'>
+                              {allChannelTypes.length > 0 ? (
+                                <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+                                  {allChannelTypes.map((ch) => {
+                                    const checked = draft.channels.includes(ch);
+                                    const lockLast =
+                                      checked && draft.channels.length === 1;
+                                    const isReady = isChannelReady(ch);
+                                    return (
+                                      <div
+                                        key={ch}
+                                        className='inline-flex items-center gap-1.5 text-sm select-none'
+                                      >
+                                        <label className='inline-flex cursor-pointer items-center gap-2'>
+                                          <Checkbox
+                                            checked={checked}
+                                            disabled={!canDesign || lockLast}
+                                            onCheckedChange={(val) => {
+                                              if (val) {
+                                                updateDraft({
+                                                  channels: sortNoticeChannels([
+                                                    ...draft.channels,
+                                                    ch,
+                                                  ]),
+                                                });
+                                              } else if (
+                                                draft.channels.length > 1
+                                              ) {
+                                                updateDraft({
+                                                  channels:
+                                                    draft.channels.filter(
+                                                      (x) => x !== ch,
+                                                    ),
+                                                });
+                                              }
+                                            }}
+                                          />
+                                          <span>{channelLabel(ch)}</span>
+                                        </label>
+                                        {!isReady ? (
+                                          <span className='text-xs text-muted-foreground'>
+                                            (
+                                            {t(
+                                              'admin.notice.channelNotConfigured',
+                                            )}
+                                            )
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <p className='text-sm text-muted-foreground'>
+                                  {t('admin.notice.noChannels')}
+                                </p>
+                              )}
+                            </div>
+                          ) : draft.deliveryMode === 'off' ? (
+                            <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'>
+                              {offHintFor(draft.event)}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {invalidLocale ? (
+                          <div
+                            role='alert'
+                            className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive'
+                          >
+                            <span>
+                              {t('admin.notice.invalid', {
+                                file: localeFile(language),
+                              })}
+                            </span>
+                            {fileLink ? (
+                              <Link
+                                to={fileLink(localeFile(language))}
+                                className='font-medium underline'
+                              >
+                                {localeFile(language)}
+                              </Link>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {/* 3. Decoupled Message Text */}
+                        {showsCopy ? (
+                          <div className='space-y-3 border-t pt-4'>
+                            <div className='flex flex-wrap items-center justify-between gap-2'>
+                              <div className='flex flex-wrap items-center gap-1.5'>
+                                <label className='inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground select-none'>
+                                  <Checkbox
+                                    checked={draft.customCopy}
+                                    disabled={!canDesign}
+                                    onCheckedChange={(val) => {
+                                      updateDraft(
+                                        { customCopy: Boolean(val) },
+                                        { copyTab: DEFAULT_TEMPLATE_CHANNEL },
+                                      );
+                                    }}
+                                  />
+                                  <span>
+                                    {t('admin.notice.customCopyToggle')}
+                                  </span>
+                                </label>
+                                {canDesign ? (
+                                  <span className='text-xs font-normal text-muted-foreground'>
+                                    (
+                                    {isNodeScope
+                                      ? t(
+                                          'admin.notice.customCopyFollowApproval',
+                                        )
+                                      : t(
+                                          'admin.notice.customCopyFollowGlobal',
+                                        )}
+                                    )
+                                  </span>
+                                ) : null}
+                              </div>
+                              <Select
+                                value={language}
+                                onValueChange={(next) => {
+                                  if (next)
+                                    setDrawer({ ...drawer, language: next });
+                                }}
+                              >
+                                <SelectTrigger
+                                  size='sm'
+                                  aria-label={t('admin.notice.language')}
+                                  className='w-auto'
+                                >
+                                  <SelectValue>
+                                    {getLocaleDisplayName(language, language0)}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {languages.map((lang) => (
+                                    <SelectItem key={lang} value={lang}>
+                                      {getLocaleDisplayName(lang, language0)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            {!draft.customCopy ? (
+                              <NoticePreviewCard
+                                eventName={evName}
+                                recipientRole={recipient}
+                                channel={previewCh}
+                                channelLabel={channelLabel}
+                                availableChannels={availPrevChannels}
+                                onSelectChannel={(next) =>
+                                  setDrawer({ ...drawer, previewChannel: next })
+                                }
+                                language={language}
+                                preview={rendered.preview}
+                                samplePerson={sampleText('samplePerson')}
+                                sampleNodeName={rendered.sampleNodeName}
+                                loading={sampleLoading}
+                              />
+                            ) : (
+                              <Tabs
+                                value={activeCopyTab}
+                                onValueChange={(value) =>
+                                  setDrawer({
+                                    ...drawer,
+                                    copyTab: String(value),
+                                  })
+                                }
+                                className='gap-3'
+                              >
+                                {/* Dynamic Channel Tabs */}
+                                <div className='flex items-center gap-3'>
+                                  <div className='-mx-1 min-w-0 flex-1 overflow-x-auto px-1'>
+                                    <TabsList
+                                      variant='line'
+                                      aria-label={t('admin.notice.copyColumn')}
+                                    >
+                                      {[
+                                        DEFAULT_TEMPLATE_CHANNEL,
+                                        ...channelTabs,
+                                      ].map((ch) => (
+                                        <TabsTrigger
+                                          key={ch}
+                                          value={ch}
+                                          className='flex-none'
+                                        >
+                                          {ch === DEFAULT_TEMPLATE_CHANNEL
+                                            ? t('admin.notice.sharedCopyTab')
+                                            : channelLabel(ch)}
+                                        </TabsTrigger>
+                                      ))}
+                                    </TabsList>
+                                  </div>
+                                  {canDesign &&
+                                  remainingCopyChannels.length > 0 ? (
+                                    <div className='shrink-0'>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                          render={
+                                            <Button
+                                              type='button'
+                                              variant='outline'
+                                              size='xs'
+                                              className='border-dashed text-muted-foreground'
+                                            />
+                                          }
+                                        >
+                                          <Plus
+                                            aria-hidden
+                                            className='size-3'
+                                          />
+                                          {t('admin.notice.addChannelCopy')}
+                                          <ChevronDown
+                                            aria-hidden
+                                            className='size-3'
+                                          />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align='end'>
+                                          {remainingCopyChannels.map((ch) => (
+                                            <DropdownMenuItem
+                                              key={ch}
+                                              onClick={() => {
+                                                updateDraft(
+                                                  {
+                                                    channelCopy: {
+                                                      ...draft.channelCopy,
+                                                      [ch]: {},
+                                                    },
+                                                  },
+                                                  { copyTab: ch },
+                                                );
+                                              }}
+                                            >
+                                              {channelLabel(ch)}
+                                            </DropdownMenuItem>
+                                          ))}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <TabsContent
+                                  value={activeCopyTab}
+                                  className='space-y-3'
+                                >
+                                  {activeCopyTab !==
+                                  DEFAULT_TEMPLATE_CHANNEL ? (
+                                    <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                                      <span>
+                                        {t(
+                                          canDesign
+                                            ? 'admin.notice.channelCopyHint'
+                                            : 'admin.notice.channelCopyPreviewNote',
+                                          {
+                                            channel:
+                                              channelLabel(activeCopyTab),
+                                          },
+                                        )}
+                                      </span>
+                                      {canDesign ? (
+                                        <Button
+                                          type='button'
+                                          variant='link'
+                                          size='xs'
+                                          className='h-auto p-0 text-destructive'
+                                          onClick={() => {
+                                            const nextCopy = {
+                                              ...draft.channelCopy,
+                                            };
+                                            delete nextCopy[activeCopyTab];
+                                            updateDraft(
+                                              { channelCopy: nextCopy },
+                                              {
+                                                copyTab:
+                                                  DEFAULT_TEMPLATE_CHANNEL,
+                                              },
+                                            );
+                                          }}
+                                        >
+                                          {t('admin.notice.removeChannelCopy')}
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+
+                                  <div className='grid gap-1.5'>
+                                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                                      <Label htmlFor='rule-copy-title'>
+                                        {t('admin.notice.title')}
+                                      </Label>
+                                      {canDesign
+                                        ? renderVariableMenu(
+                                            'title',
+                                            currentSlotParts.title ?? '',
+                                          )
+                                        : null}
+                                    </div>
+                                    <Input
+                                      id='rule-copy-title'
+                                      ref={(el) =>
+                                        focusDiagnosedField('title', el)
+                                      }
+                                      value={currentSlotParts.title ?? ''}
+                                      disabled={!canDesign || invalidLocale}
+                                      placeholder={rendered.inherited.title}
+                                      onSelect={(e) =>
+                                        recordSelection(
+                                          'title',
+                                          e.currentTarget,
+                                        )
+                                      }
+                                      onKeyUp={(e) =>
+                                        recordSelection(
+                                          'title',
+                                          e.currentTarget,
+                                        )
+                                      }
+                                      onChange={(e) =>
+                                        handleCopyInput('title', e.target.value)
+                                      }
+                                    />
+                                  </div>
+
+                                  <div className='grid gap-1.5'>
+                                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                                      <Label htmlFor='rule-copy-body'>
+                                        {t('admin.notice.body')}
+                                      </Label>
+                                      {canDesign
+                                        ? renderVariableMenu(
+                                            'body',
+                                            currentSlotParts.body ?? '',
+                                          )
+                                        : null}
+                                    </div>
+                                    <Textarea
+                                      id='rule-copy-body'
+                                      ref={(el) =>
+                                        focusDiagnosedField('body', el)
+                                      }
+                                      rows={4}
+                                      value={currentSlotParts.body ?? ''}
+                                      disabled={!canDesign || invalidLocale}
+                                      placeholder={rendered.inherited.body}
+                                      onSelect={(e) =>
+                                        recordSelection('body', e.currentTarget)
+                                      }
+                                      onKeyUp={(e) =>
+                                        recordSelection('body', e.currentTarget)
+                                      }
+                                      onChange={(e) =>
+                                        handleCopyInput('body', e.target.value)
+                                      }
+                                    />
+                                  </div>
+
+                                  {missingCurrentLocale &&
+                                  otherLocaleWithText ? (
+                                    <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2 text-xs text-(--status-warning)'>
+                                      {t(
+                                        canDesign
+                                          ? 'admin.notice.missingTranslation'
+                                          : 'admin.notice.missingTranslationReadOnly',
+                                        {
+                                          language: getLocaleDisplayName(
+                                            language,
+                                            language0,
+                                          ),
+                                          source: getLocaleDisplayName(
+                                            otherLocaleWithText,
+                                            language0,
+                                          ),
+                                        },
+                                      )}
+                                    </div>
+                                  ) : null}
+
+                                  <NoticePreviewCard
+                                    eventName={evName}
+                                    recipientRole={recipient}
+                                    channel={previewCh}
+                                    channelLabel={channelLabel}
+                                    availableChannels={
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                        ? availPrevChannels
+                                        : undefined
+                                    }
+                                    onSelectChannel={
+                                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                                        ? (next) =>
+                                            setDrawer({
+                                              ...drawer,
+                                              previewChannel: next,
+                                            })
+                                        : undefined
+                                    }
+                                    language={language}
+                                    preview={rendered.preview}
+                                    samplePerson={sampleText('samplePerson')}
+                                    sampleNodeName={rendered.sampleNodeName}
+                                    loading={sampleLoading}
+                                    noteText={
+                                      activeCopyTab ===
+                                        DEFAULT_TEMPLATE_CHANNEL &&
+                                      channelTabs.includes(previewCh)
+                                        ? t(
+                                            'admin.notice.channelCopyPreviewNote',
+                                            {
+                                              channel: channelLabel(previewCh),
+                                            },
+                                          )
+                                        : undefined
+                                    }
+                                    showEmailAutoLink={
+                                      activeCopyTab ===
+                                        DEFAULT_TEMPLATE_CHANNEL &&
+                                      previewCh === 'email' &&
+                                      !channelTabs.includes('email') &&
+                                      Boolean(
+                                        effectiveSharedParts?.body?.trim(),
+                                      ) &&
+                                      !effectiveSharedParts!.body!.includes(
+                                        '{{document.url}}',
+                                      )
+                                    }
+                                  />
+                                </TabsContent>
+                              </Tabs>
+                            )}
+                          </div>
+                        ) : null}
+
+                        {/* No-op Warning Banner (shown only when all dimensions are still at default) */}
+                        {isAllDefault && !duplicateRow && !invalidLocale ? (
+                          <div
+                            role='alert'
+                            className='flex flex-wrap items-start justify-between gap-2.5 rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'
+                          >
+                            <div className='flex min-w-0 flex-1 items-start gap-2'>
+                              <TriangleAlert
+                                aria-hidden
+                                className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
+                              />
+                              <span>
+                                {!canDesign
+                                  ? t('admin.notice.redundantReadOnlyHint')
+                                  : dMode === 'edit'
+                                    ? t('admin.notice.noOpEditWarning')
+                                    : t('admin.notice.noOpAddWarning')}
+                              </span>
+                            </div>
+                            {dMode === 'edit' && canDesign ? (
+                              <Button
+                                type='button'
+                                variant='outline'
+                                size='xs'
+                                onClick={handleDeleteCurrentRule}
+                              >
+                                {t('admin.notice.deleteAndRestore')}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className='flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-5'>
+                        {dMode === 'edit' && canDesign ? (
+                          <Button
+                            type='button'
+                            variant='link'
+                            className='px-0 text-destructive'
+                            onClick={handleDeleteCurrentRule}
+                          >
+                            {t('admin.notice.deleteRule')}
+                          </Button>
+                        ) : (
+                          <span />
+                        )}
+                        <div className='flex items-center gap-2'>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            onClick={() => leaveDrawer(closeDrawer)}
+                          >
+                            {canDesign
+                              ? t('admin.notice.cancel')
+                              : t('admin.notice.closeDrawer')}
+                          </Button>
+                          {canDesign ? (
+                            <Button
+                              type='button'
+                              disabled={
+                                Boolean(duplicateRow) ||
+                                isNoOp ||
+                                invalidLocale ||
+                                lacksChannels
+                              }
+                              onClick={handleSaveCurrentRule}
+                            >
+                              {t('admin.notice.saveRule')}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()
+              : null}
+        </SheetContent>
+      </Sheet>
+      <AlertDialog
+        open={pendingDiscard !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDiscard(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('admin.notice.discardTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('admin.notice.discardHint')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('admin.fields.keepEditing')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                setPendingDiscard(null);
+                pendingDiscard?.proceed();
+              }}
+            >
+              {t('admin.environmentPeople.discard')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }

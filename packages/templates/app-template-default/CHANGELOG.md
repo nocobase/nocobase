@@ -1,5 +1,31 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.18
+
+### Patch Changes
+
+- 4f2f7ed: Simplify the home page purchase order example prompt to focus on suppliers, purchase orders, line items, and summary cards without approval or notification workflows.
+- 0e2d7ef: The Default template preinstalls the passkey plugin without registering it: System settings › Authentication offers Passkey with the command that registers the plugin. A button of the sign-in page can bring its own text in place of "Continue with …". The upgrade guide says what an existing application changes, and what replaces the former guide pages.
+- 42e0f18: Mirror the application shell in right-to-left languages such as Persian and Arabic. The sidebar, its collapse button and the phone's navigation drawer sit on the right, the Agent panel docks or floats on the left, and borders, arrows, swipes and the panel's resize handle follow. Left-to-right languages look and behave as before.
+- Updated dependencies [454b686]
+- Updated dependencies [019d249]
+- Updated dependencies [253b6c6]
+- Updated dependencies [da7db27]
+- Updated dependencies [9b8f3a4]
+- Updated dependencies [0e2d7ef]
+- Updated dependencies [0e2d7ef]
+- Updated dependencies [42e0f18]
+- Updated dependencies [acb9823]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/app-plugin-users@3.0.0-beta.7
+  - @nocobase/app-plugin-department@3.0.0-beta.6
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+  - @nocobase/app-plugin-agents@3.0.0-beta.9
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.4
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.7
+
 ## 3.0.0-beta.17
 
 ### Patch Changes

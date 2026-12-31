@@ -47,6 +47,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     providerUnavailable: '無法存取郵件服務。稍後再試。',
     reauthorizationRequired: '該郵件帳號必須重新連線才能使用。',
     syncRunNotFound: '未找到郵件同步執行。',
+    forwardAttachmentUnavailable: '無法下載原附件，請檢查原郵件後重試。',
+    attachmentsTooLarge: '附件總大小不能超過 25 MB。',
     messageNotFound: '未找到郵件訊息。',
     authorizationStateRequired: '需要郵件授權狀態。',
     settingsChanged: '設定剛被其他人修改過，請重新整理後再試。',

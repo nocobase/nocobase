@@ -229,7 +229,7 @@ export function DepartmentActions({
   readonly department: TreeDepartment;
   readonly index: DepartmentIndex;
   readonly canManage: boolean;
-  /** Called when an action opens its panel, such as to close the phone's department switcher around the tree. */
+  /** Called when an action opens its panel, such as to close the department switcher around the tree. */
   readonly onOpen?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
@@ -264,8 +264,8 @@ export function DepartmentActions({
         <DropdownMenuTrigger
           render={
             <Button
-              variant='ghost'
-              size='icon-sm'
+              variant='outline'
+              size='icon'
               className='shrink-0 text-muted-foreground'
               aria-label={label}
             />

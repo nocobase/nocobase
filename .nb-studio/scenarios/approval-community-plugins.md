@@ -5,6 +5,12 @@ function: Community approval plugin steps
 ```json
 [
   {
+    "key": "approvals.visible-roles",
+    "title": "A flow designer chooses an approval role",
+    "expected": "The list offers ordinary roles and excludes hidden system key roles.",
+    "permission": true
+  },
+  {
     "key": "approvals.container-preview",
     "title": "An applicant checks the expected route for a group with conditional steps",
     "expected": "The route includes matching steps and steps whose conditions cannot be evaluated. Later steps reflect the resulting group outcome and count, including when no steps match."
@@ -23,6 +29,11 @@ function: Community approval plugin steps
     "key": "approvals.plugin-hook-submit",
     "title": "An applicant submits a request that a plugin completes immediately",
     "expected": "The record written by the completion hook names the applicant and includes both the submitted changes and the fields saved by the plugin. For a field changed twice, it shows the original and final values and omits the field if the plugin restored its original value."
+  },
+  {
+    "key": "approvals.plugin-notice-actor",
+    "title": "An applicant learns whose decision ended a request at a plugin step",
+    "expected": "A rejection or return notice whose template includes the operator shows the person the plugin named. When the plugin names nobody, the notice shows no person."
   },
   {
     "key": "approvals.plugin-hook-terminate",

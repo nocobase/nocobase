@@ -5,6 +5,18 @@ function: Notification delivery log
 ```json
 [
   {
+    "key": "notifications.skipped",
+    "title": "An administrator investigates recipients skipped in a dispatch",
+    "expected": "The Skipped filter of the delivery log lists the sends that left people out, with the reasons and counts, even if nobody received the message. Opening one shows what each reason means and who was skipped on which channel; a delivery of the same send leads there and back. Email addresses and phone numbers are masked and the message text is not shown.",
+    "permission": true
+  },
+  {
+    "key": "notifications.retention",
+    "title": "An administrator sets how long notification history is kept",
+    "expected": "Under Delivery log in Runtime settings, a one-day retention period displays “1 day” and the saved period and batch size survive a reload without a restart notice. Zero keeps records forever. A negative number is reported as out of range and a fraction as not a whole number, and the previous value stays.",
+    "permission": true
+  },
+  {
     "key": "notifications.retry-delivery",
     "title": "An administrator retries a failed notification delivery",
     "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failed delivery leaves the Failed filter of the delivery log.",

@@ -175,8 +175,8 @@ export function selectsMailSender(
 }
 
 /**
- * Whether the sender password reset selects can send, in its precedence: `auth.passwordReset.mailer`, `auth.email`,
- * `auth.passwordReset.emailChannel`, `mailers.default`, then the `system-email` channel.
+ * Whether the sender password reset selects can send, in its precedence: `auth.passwordReset.mailer`, `auth.passwordReset.emailChannel`,
+ * `auth.email`, `mailers.default`, then the `system-email` channel.
  */
 export function hasMailSender(
   auth: Pick<AuthConfig, 'email' | 'passwordReset'>,
@@ -204,8 +204,8 @@ export function hasMailSender(
   };
   const reset = auth.passwordReset;
   if (reset?.mailer !== undefined) return mailer(reset.mailer);
-  if (auth.email) return true;
   if (reset?.emailChannel !== undefined) return channel(reset.emailChannel);
+  if (auth.email) return true;
   if (mailers.default !== undefined) return mailer(mailers.default);
   return channel('system-email');
 }
@@ -234,6 +234,14 @@ export const validateAuthConfig: ConfigValidator<AuthConfig> = (
   auth,
   context,
 ) => {
+  if (
+    auth.passwordReset?.mailer !== undefined &&
+    auth.passwordReset.emailChannel !== undefined
+  )
+    context.error(
+      'passwordReset.mailer',
+      'mailer and emailChannel are mutually exclusive.',
+    );
   if (auth.passwordReset?.mailer !== undefined) {
     try {
       assertMailerReference(

@@ -2,6 +2,10 @@ import {
   notificationExtensionRegistryToken,
   createNotificationRegistry,
 } from '@nocobase/app-plugin-notification';
+import {
+  notificationServiceToken,
+  type NotificationService,
+} from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import { Hono } from 'hono';
@@ -15,6 +19,9 @@ describe('in-app message handler for legacy Providers', () => {
       const registry = createNotificationRegistry();
       const container = new ServiceContainer();
       container.instance(notificationExtensionRegistryToken, registry);
+      container.instance(notificationServiceToken, {
+        channels: registry,
+      } as NotificationService);
       const provider = new InAppNotificationProvider({
         appName: 'main',
         publicBasePath: '/',

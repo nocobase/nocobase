@@ -49,7 +49,10 @@ const esES: NotificationServerResource = {
     settingsRejected: 'No se pudo guardar la configuración.',
   },
   audit: {
+    previewTemplate: 'Previsualizar una plantilla de notificación',
     updateKindTemplate: 'Actualizar el texto de una plantilla de notificación',
+    resetTemplate:
+      'Restaurar el texto integrado de una plantilla de notificación',
   },
   test: {
     title: 'Notificación de prueba',
@@ -79,6 +82,7 @@ const esES: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Envío',
+        logs: 'Registro de envíos',
         rateLimits: 'Límites de frecuencia',
       },
       maxAttempts: 'Intentos por envío',
@@ -86,6 +90,13 @@ const esES: NotificationServerResource = {
       retryInterval: 'Tiempo entre intentos',
       secondsUnit: 'segundos',
       jobs: 'Cola de trabajos',
+      retentionDays: 'Conservar los registros durante',
+      retentionDaysHint:
+        'Las notificaciones finalizadas más antiguas se eliminan automáticamente. Escriba 0 para conservarlas siempre.',
+      daysUnit: 'días',
+      pruneBatchSize: 'Notificaciones eliminadas por lote',
+      pruneBatchSizeHint:
+        'Reduzca este valor si la limpieza ralentiza la base de datos.',
       rateLimits: {
         channelTest: 'Pruebas de canal',
         deliveryRetry: 'Reintentos de envío',

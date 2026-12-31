@@ -13,7 +13,7 @@ import type { Context, ErrorHandler } from 'hono';
 
 import { NotificationTemplateChannelError } from './templates.js';
 import enUS from './locales/en-US.js';
-import { NOTIFICATION_NAMESPACE } from './types.js';
+import { NOTIFICATION_NAMESPACE } from '@nocobase/notification';
 
 /** The error domain of every notification route: the plugin's URL namespace. */
 export const NOTIFICATION_ERROR_DOMAIN = 'notifications';
