@@ -124,6 +124,50 @@ describe('saved SQL request context', () => {
     });
   });
 
+  it.each([false, true])(
+    'keeps the opener on its own menu when its popup is already in the stack = %s',
+    async (opened) => {
+      const parents = ['page', 'outer'];
+      const stack = opened ? [...parents, 'opener'] : parents;
+      const { model, request } = setup({
+        inputArgs: { viewUid: 'opener' },
+        navigation: { viewStack: stack.map((viewUid) => ({ viewUid })) },
+      });
+      const opener = model.context.engine.createModel({ use: 'FlowModel', uid: 'opener' });
+      await opener.context.sql.runById(opener.uid);
+      await model.context.sql.runById(model.uid);
+      for (const [index, path] of [parents, [...parents, 'opener']].entries()) {
+        const views = path.map((uid) => ({ uid }));
+        expect(JSON.parse(request.mock.calls[index * 2][0].params.sqlContext).views).toEqual(views);
+        expect(request.mock.calls[index * 2 + 1][0].data).toMatchObject({ sqlContext: { views } });
+      }
+    },
+  );
+
+  it('keeps each pending SQL lookup paired with its own UID, filter and data source', async () => {
+    const { model, request } = setup({});
+    const resource = model.context.createResource(SQLResource);
+    let finish: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    request.mockImplementationOnce(async () => {
+      await pending;
+      return { data: { data: { bind: { id: 1 } } } };
+    });
+    const query = (uid: string) =>
+      resource.setFilterByTk(uid).setDataSourceKey(uid).setFilter({ label: uid }).runById();
+    const first = query('alpha');
+    await query('beta');
+    finish();
+    await first;
+    const calls = request.mock.calls.map(([call]) => call).filter(({ url }) => url === 'flowSql:runById');
+    expect(calls.map(({ data }) => data)).toMatchObject([
+      { uid: 'beta', dataSourceKey: 'beta', filter: { label: 'beta' } },
+      { uid: 'alpha', dataSourceKey: 'alpha', filter: { label: 'alpha' }, bind: { id: 1 } },
+    ]);
+  });
+
   it('sends the mounted grid reference for template fields and delegated form rules only', async () => {
     const { model: host, request } = setup({ inputArgs: { viewUid: 'page' } });
     const engine = host.context.engine;
