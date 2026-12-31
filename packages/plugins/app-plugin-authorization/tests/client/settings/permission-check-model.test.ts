@@ -16,6 +16,7 @@ import {
   unexposedResources,
   unlimitedReach,
 } from '../../../client/settings/permission-check-model.js';
+import type { PermissionValue } from '../../../client/components/permission-editor-model.js';
 import type { PermissionWorkspace } from '../../../client/settings/permissions-model.js';
 
 it('reads a data scope in one line and leaves out the operand of an operator that takes none', () => {
@@ -217,6 +218,31 @@ it('reads decisions as the editor’s value and points out both kinds of contrad
       target: { resource: { type: 'resource', id: 'users' }, action: 'view' },
     },
   ]);
+});
+
+it('reports a page of several objects once, and only while none of them can be viewed', () => {
+  const desk: PermissionWorkspace = {
+    ...workspace,
+    menus: [
+      {
+        id: 'menu:desk',
+        label: 'Service desk',
+        uses: { primary: ['resource:orders', 'resource:invoices'] },
+      },
+    ],
+  };
+  const issues = (grants: PermissionValue['grants']) =>
+    consistencyIssues(desk, { menus: ['menu:desk'], grants });
+  expect(issues({})).toEqual([
+    {
+      kind: 'empty-page',
+      page: 'Service desk',
+      object: 'Orders',
+      action: 'View',
+      target: { resource: { type: 'resource', id: 'orders' }, action: 'view' },
+    },
+  ]);
+  expect(issues({ 'invoices.view': {} })).toEqual([]);
 });
 
 it('shows an object without scope selects, and keeps a person’s actions off for a credential', () => {

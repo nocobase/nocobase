@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   higherRisk,
+  menuWarnings,
   applyQuickSetMany,
   enableDefaults,
   quickSelection,
@@ -324,6 +325,46 @@ describe('permission editor rules', () => {
         owner: 'Roles & permissions',
       },
     ]);
+  });
+});
+
+describe('pages that would open empty', () => {
+  // Mail: Mailboxes has no View action, so any of its actions counts; Team mailboxes has one.
+  const mailboxes: PermissionObject = {
+    id: 'mail.workspace',
+    label: 'Mailboxes',
+    actions: [
+      { id: 'mailbox.use', label: 'Use mailbox' },
+      { id: 'mailbox.send', label: 'Send mail', risk: 'sensitive' },
+    ],
+  };
+  const team: PermissionObject = {
+    id: 'mail.team',
+    label: 'Team mailboxes',
+    actions: [
+      { id: 'team.view', label: 'View', view: true },
+      { id: 'team.process', label: 'Process' },
+    ],
+  };
+  const warned = (primary: readonly string[], ...on: readonly string[]) =>
+    menuWarnings(
+      [{ id: 'mail', label: 'Mail', uses: { primary } }],
+      [mailboxes, team],
+      { menus: ['mail'], grants: Object.fromEntries(on.map((id) => [id, {}])) },
+    ).map((warning) => warning.action.id);
+
+  it('warns about a page of several objects only while none can be viewed, its first object first', () => {
+    const both = ['mail.workspace', 'mail.team'];
+    expect(warned(both)).toEqual(['mailbox.use', 'team.view']);
+    expect(warned(both, 'mailbox.use', 'mailbox.send')).toEqual([]);
+    expect(warned(both, 'team.view')).toEqual([]);
+    // Process alone does not show the team's mail.
+    expect(warned(both, 'team.process')).toEqual(['mailbox.use', 'team.view']);
+  });
+
+  it('warns about a page of one object while that one cannot be viewed', () => {
+    expect(warned(['mail.team'], 'mailbox.use')).toEqual(['team.view']);
+    expect(warned(['mail.team'], 'team.view')).toEqual([]);
   });
 });
 
