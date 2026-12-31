@@ -161,17 +161,28 @@ export const nodeEvents = (type: string): readonly NoticeEvent[] =>
       ? ['todo', 'unassigned']
       : [];
 
-/** The channel types sent by default, in the order lists are stored. Copies are not sent by email by default. */
+/** Preferred display and storage order for common channel types; others sort alphabetically after them. */
 export const NOTICE_CHANNEL_ORDER: readonly string[] = [
   'in-app',
   'email',
   'web-push',
 ];
 
-export function defaultNoticeChannels(context: string): string[] {
-  return NOTICE_CHANNEL_ORDER.filter(
-    (type) => context !== 'cc' || type !== 'email',
-  );
+/**
+ * Default delivery channels when an approval does not set `channels`:
+ * follows the system's enabled channels (`available`) when provided; falls back to
+ * `['in-app']` only when no runtime channel catalog is supplied (e.g. offline static checks).
+ */
+export function defaultNoticeChannels(available?: readonly string[]): string[] {
+  if (available !== undefined) {
+    return sortNoticeChannels(
+      available.filter(
+        (type) =>
+          type !== DEFAULT_TEMPLATE_CHANNEL && type !== EVENT_ENABLED_KEY,
+      ),
+    );
+  }
+  return ['in-app'];
 }
 
 /** Removes duplicates and sorts known channel types first, then the others alphabetically, so files diff stably. */
@@ -190,17 +201,18 @@ export type NoticeResolver = (
   event: string,
   overrides?: EventOverrides,
   context?: string,
+  availableChannels?: readonly string[],
 ) => NoticeRule;
 
-export function defaultNoticeRule(context: string): NoticeRule {
-  const channels = defaultNoticeChannels(context);
+export function defaultNoticeRule(
+  _context?: string,
+  availableChannels?: readonly string[],
+): NoticeRule {
+  const channels = defaultNoticeChannels(availableChannels);
   return {
     channels,
     byChannel: Object.fromEntries(
-      NOTICE_CHANNEL_ORDER.map((type) => [
-        type,
-        { enabled: channels.includes(type) },
-      ]),
+      channels.map((type) => [type, { enabled: true }]),
     ),
   };
 }
@@ -227,10 +239,12 @@ export function noticeScopes(
   }[],
   context: string,
   resolve?: NoticeResolver,
+  availableChannels?: readonly string[],
 ): (string | undefined)[] {
   const delivers = (overrides?: EventOverrides) =>
     (
-      resolve?.(config, event, overrides, context) ?? defaultNoticeRule(context)
+      resolve?.(config, event, overrides, context, availableChannels) ??
+      defaultNoticeRule(context, availableChannels)
     ).channels.includes(channel);
   if (owner) return delivers(owner.notifications) ? [owner.key] : [];
   if (!isNodeEvent(context)) return delivers() ? [undefined] : [];

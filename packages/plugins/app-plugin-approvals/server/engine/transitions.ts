@@ -577,8 +577,10 @@ export class Transitions {
     task?: Pick<TaskRow, 'id' | 'nodeKey' | 'seat'>,
     extension?: NoticeExtension,
   ): Promise<void> {
+    if (!op.notify || (type !== 'unassigned' && !userIds.length)) return;
     const nodeKey = task?.nodeKey ?? (extension ? op.run.currentNodeKey : null);
     const resolve = this.ctx.options.extensions?.noticeResolver;
+    const available = op.notify.channelTypes;
     const rule = resolve
       ? resolve(
           op.model.notifications ?? {},
@@ -587,10 +589,10 @@ export class Transitions {
             ? op.model.places.get(nodeKey)?.node.notifications
             : undefined,
           type,
+          available,
         )
-      : defaultNoticeRule(type);
-    if (!op.notify || (type !== 'unassigned' && !userIds.length)) return;
-    const channels = deliveryChannels(rule, op.notify.channelTypes);
+      : defaultNoticeRule(type, available);
+    const channels = deliveryChannels(rule, available);
     if (!channels.length) return;
     // A live application template can reference either person, even when the version has no overrides.
     const person = async (id: string | null | undefined) => {

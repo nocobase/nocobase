@@ -630,9 +630,9 @@ const adminZhTW: LocaleResource<typeof admin> = {
     modeMuteDesc: '暫停所有事件提醒',
     channelNotConfigured: '未設定',
     defaultChannelsHint:
-      '以上為應用預設管道（不可直接修改，副本預設不發郵件）；如需調整請切換為「指定本審批管道」。',
+      '以上為應用目前啟用的管道（不可直接修改）；如需調整請切換為「指定本審批管道」。',
     defaultChannelsReadOnlyHint:
-      '沿用應用預設管道與全域範本，副本預設不發郵件；如需修改預設文案，可前往「管理全域範本」。',
+      '沿用應用預設管道與全域範本；如需修改預設文案，可前往「管理全域範本」。',
     customChannelsLastHint:
       '至少保留一個管道；如不需要任何提醒，請選擇「關閉本審批全部通知」。',
     customChannelsHint:

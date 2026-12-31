@@ -1060,7 +1060,7 @@ describe('community version page', () => {
         within(channels)
           .getAllByRole('listitem')
           .map((item) => item.textContent),
-      ).toEqual(['In app', 'Email', 'Web push(Not configured)']),
+      ).toEqual(['In app', 'Email']),
     );
     for (const role of ['radio', 'checkbox', 'switch'])
       expect(screen.queryByRole(role)).toBeNull();
