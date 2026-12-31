@@ -25,6 +25,7 @@ type Location = {
 };
 type Node = {
   use: string;
+  subKey?: string;
   stepParams?: {
     chartSettings?: { configure?: { query?: { mode: string; sql: string; sqlDatasource?: string } } };
     referenceSettings?: {
@@ -139,7 +140,7 @@ async function loadPaths(
     ), menus AS (
       SELECT r.id, r.${route('parentId')} AS pid, r.${route('schemaUid')} AS schema_uid,
              r.type, a.uid AS anchor, 0 AS lvl
-      FROM ancestors a JOIN ${routes} r ON r.${route('schemaUid')} = a.uid WHERE r.type = 'tabs'
+      FROM ancestors a JOIN ${routes} r ON r.${route('schemaUid')} = a.uid WHERE r.type IN ('tabs', 'flowPage')
       UNION ALL
       SELECT r.id, r.${route('parentId')}, r.${route('schemaUid')}, r.type, m.anchor, m.lvl + 1
       FROM menus m JOIN ${routes} r ON r.id = m.pid WHERE m.lvl < 64
@@ -167,11 +168,16 @@ async function loadPaths(
   return rows as Row[];
 }
 
-function checkMenu(ctx: Context, routes: Row[], views: View[]) {
+function checkMenu(ctx: Context, routes: Row[], views: View[], owner: Row) {
   routes.sort((a, b) => a.level - b.level);
-  if (routes.length < 2 || routes[1].routeType !== 'flowPage' || routes.at(-1).parentId != null) fail(ctx, 404);
+  // A page event belongs to the page's own model. Blocks still need their actual tab.
+  const pageEvent =
+    owner.options.use === 'RootPageModel' && owner.options.subKey === 'page' && owner.parent === routes[0].schemaUid;
+  if (!pageEvent && routes[0].routeType !== 'tabs') fail(ctx, 404);
+  const page = routes[pageEvent ? 0 : 1];
+  if (page?.routeType !== 'flowPage' || routes.at(-1).parentId != null) fail(ctx, 404);
   if (routes.some((row, index) => !row.allowed || row.level !== index)) fail(ctx, 404);
-  if (views.length > 1 || (views.length && views[0].uid !== routes[1].schemaUid)) fail(ctx, 404);
+  if (views.length > 1 || (views.length && views[0].uid !== page.schemaUid)) fail(ctx, 404);
 }
 
 function matchesBinding(node: Node, owner: string, saved: SavedSql) {
@@ -228,7 +234,7 @@ async function resolvePage(
     }
     if (menus.has(node.uid)) {
       if (references.length) fail(ctx, 404);
-      checkMenu(ctx, menus.get(node.uid), views);
+      checkMenu(ctx, menus.get(node.uid), views, owner);
       break;
     }
     if (node.options.use !== 'ChildPageModel') {

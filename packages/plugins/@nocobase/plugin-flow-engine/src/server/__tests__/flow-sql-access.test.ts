@@ -989,6 +989,51 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     }
   });
 
+  it('authorizes a root page event by its page and group without treating ordinary blocks as page events', async () => {
+    const group = await app.db.getRepository('desktopRoutes').create({
+      values: { type: 'group', title: 'Reports', schemaUid: 'events-group', uiLayouts: [layout] },
+    });
+    const pageUid = 'events-page';
+    const { page: route } = await page(pageUid, group.id);
+    const modelUid = 'events-root';
+    const code = "await ctx.sql.runById(ctx.model.uid); await ctx.sql.runById('events-custom');";
+    const sqlContext = { modelUid, views: [{ uid: pageUid }], layout };
+    await models.upsertModel({
+      uid: modelUid,
+      parentId: pageUid,
+      subKey: 'page',
+      subType: 'object',
+      use: 'RootPageModel',
+      flowRegistry: {
+        report: {
+          on: { eventName: 'beforeRender' },
+          steps: { load: { use: 'runjs', defaultParams: { code, version: 'v2' } } },
+        },
+      },
+    });
+    await save(modelUid, 'select 1 as n');
+    await save('events-custom', 'select 2 as n');
+    expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
+    expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 1 }]);
+    expect((await autoBind(root, 'events-custom', sqlContext, code)).status).toBe(200);
+    expect((await run(member, 'events-custom', { sqlContext })).body.data).toEqual([{ n: 2 }]);
+    expect((await getBind(member, modelUid, { ...sqlContext, views: [{ uid: 'dashboard' }] })).status).toBe(404);
+    expect((await getBind(member, modelUid, { ...sqlContext, layout: 'other' })).status).toBe(404);
+
+    await mount(pageUid, jsBlock('outside-tab', code));
+    await save('outside-tab', 'select 3 as n');
+    expect((await getBind(member, 'outside-tab', { ...sqlContext, modelUid: 'outside-tab' })).status).toBe(404);
+    const permissions = app.db.getRepository('rolesDesktopRoutes');
+    for (const desktopRouteId of [group.id, route.id]) {
+      const grant = { roleName: 'member', desktopRouteId };
+      await permissions.destroy({ filter: grant });
+      expect((await getBind(member, modelUid, sqlContext)).status).toBe(404);
+      expect((await run(member, 'events-custom', { sqlContext })).status).toBe(404);
+      await permissions.create({ values: grant });
+      expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
+    }
+  });
+
   it('requires the actual tab and every menu ancestor for the active role', async () => {
     const group = await app.db.getRepository('desktopRoutes').create({
       values: { type: 'group', schemaUid: 'group', title: 'group', uiLayouts: [layout] },
