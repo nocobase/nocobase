@@ -84,6 +84,7 @@ export default class ServiceInstall extends RunnerCommand {
     const missing = passEnv.filter((name) => !plan.captured.includes(name));
     const answer = { ...plan, content: shown.content };
     if (flags['dry-run']) {
+      this.dryRun = true;
       this.log(`# ${plan.file}`);
       this.log(shown.content);
       for (const command of plan.install) this.log(`$ ${command.join(' ')}`);

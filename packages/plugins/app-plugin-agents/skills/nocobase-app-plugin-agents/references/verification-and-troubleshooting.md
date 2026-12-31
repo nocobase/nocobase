@@ -2,12 +2,19 @@
 
 ## What to test
 
-Test what the App builds on the plugin, not the plugin itself. `@nocobase/app-plugin-agents/testing` assembles the services against a test database (`createAgents`, `AGENTS_MIGRATIONS`), and mounts the run and runner routes on a test server; use it with `createAppTest()` from `@nocobase/app-testing/server`.
+Use `createAppTest()` from `@nocobase/app-testing/server` to test what the App builds on Agents. The `@nocobase/app-plugin-agents/testing` entry provides `createAgents` and `AGENTS_MIGRATIONS` for a test database, plus the production `routes` array. To mount the routes in a standalone test, supply the test application and mount each contribution with `router.route('/', await contribution.createRouter(app))` in array order.
 
 - Each subject kind: `assemble` returns the task, context and working directories for a sample subject, reads only the database, and `sink.onRunFinished` does what the App expects for completed and failed runs.
 - The gate: a person holds exactly their actions; a run holds only the waking person's actions its agent is configured with; an API key's scope narrows a person.
 - Routes a run may call: `findUndeclaredApiRoutes(app)` lists none, each route lists `runToken` in its `security`, and the command manifest for a run shows the command only when the gate allows its `action`.
 - Contributed actions and scopes appear in `GET /api/agents/actions` and `GET /api/agents/vocabulary`, and the App's own agents (`ensureSystem`) in `GET /api/agents`.
+- Tool permissions, with ordinary users rather than an unrestricted administrator:
+  - A user without permission who names the Scope directly when creating a conversation (`POST /api/agents/conversations` with `config.scope`) has every tool call refused. When the Scope limits who may select it, that request already answers 403, so also call the tool itself as that user.
+  - A user creates a conversation while permitted; after the permission is revoked, calling the tool again in that same conversation is refused.
+  - For a user who may see only part of the data, the tool returns the same rows and fields as the page's API.
+  - A user without permission can neither create a conversation with a Scope that limits its selection nor switch to it (`PATCH /api/agents/conversations/:conversationId/config` with `config.scope`); both answer 403.
+
+To call a tool in a test without a model, use `onlineAgent.configurator.toolDefinition(name, resolver)` and run its `execute(input, { context })` with an `OnlineAgentToolContext` for the test user. Build `authorization` anew with `authz.for(identity)` after each permission change, as a new request does. Cover the revocation case through a real conversation as well, with a mocked model service that calls the tool.
 
 ## Health checks on a running App
 
@@ -17,9 +24,23 @@ Test what the App builds on the plugin, not the plugin itself. `@nocobase/app-pl
 | Agents that can take work | `GET /api/agents` (`agent list-all`): every agent, its state and why it cannot take the caller's work (`unusable`); `GET /api/agents/available` (`agent list`): the enabled ones and whether each can take work now |
 | Why a run waits           | The run's detail and `runs.workload()`: `RUN_WAIT_REASONS` (`noRunnerOnline`, `toolQuota`, `toolUnavailable`, `noSharedRunner`, `missingFeatures`, `secretsNotAllowed`, `concurrencyFull`, `runnersBusy`, …)        |
 | A run's history           | `GET /api/agents/runs/:runId` and its events (`run get`, `run events`); `failureReason` and `failureDetail`                                                                                                         |
+| Chat Agents               | `GET /api/agents`: a Chat Agent (`source: 'service'`) per chat model people should chat with, each with `unusable` null; see the table below                                                                        |
 | Model services            | `GET /api/agents/models` (what the App's own model calls may use), `POST /api/agents/checkModel` (`model check`)                                                                                                    |
 | Tarballs served           | `GET /api/agents/dist/manifest` signed in; `GET /api/agents/dist/products/<product>/targets/linux-x64?format=env`                                                                                                   |
 | The runner itself         | `nocobase-runner status`, `nocobase-runner logs -f [--run <id>]`, `~/.nocobase-runner/policy.json`                                                                                                                  |
+
+## "Unavailable now" on the Agent page
+
+An enabled agent that cannot take the caller's work shows "Unavailable now" beside its state (a disabled one shows only "Disabled"). The tag opens a tooltip (hover, keyboard focus or tap) with the reason and where to fix it; the Source column gives the same reason in short. The API gives it as `unusable` (and `serviceProblem` for a Chat Agent's service) on `GET /api/agents`.
+
+| Kind   | `unusable` (`serviceProblem`)  | What the tooltip says and where to fix it                                                                                                    |
+| ------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat   | `modelUnavailable`             | The service does not have the model checked as a chat model: check it, as a chat model, in Model services.                                   |
+| Chat   | `serviceUnavailable` (`off`)   | The model service is turned off: turn it on in Model services.                                                                               |
+| Chat   | `serviceUnavailable` (`noKey`) | The model service has no API key yet: set it in Model services.                                                                              |
+| Chat   | `serviceUnavailable` (`gone`)  | The model service was deleted: delete the agent, or add one with another model; a Chat Agent's model cannot be changed.                      |
+| Coding | `noRunner`, `unreported`       | No runtime that has the tool signed in with the model is online now (or none reported it for 14 days): start or connect one (Runtimes page). |
+| Coding | `othersPersonal`               | Only other people's personal runtimes have it, and they take only their owners' work: connect a team runtime or your own.                    |
 
 ## Filtering a run transcript
 
@@ -39,8 +60,10 @@ Test what the App builds on the plugin, not the plugin itself. `@nocobase/app-pl
 | Run fails `cliUnavailable`                                              | The run's CLI could not be installed: no served tarball for the runner's platform (`PLATFORM_UNSUPPORTED`), or `agents.cli.name` differs from the App's `nocobase.cli.bin`. Build and mount the CLI tarballs.                                                                                                                             |
 | Run fails `setupFailed`                                                 | `assemble`, a brief section or a mount threw three times; read the server log for the throw.                                                                                                                                                                                                                                              |
 | Run fails `queuedExpired`                                               | Waited longer than the subject's `queuedExpiryMs`; see why it waited.                                                                                                                                                                                                                                                                     |
+| Chat panel: `NO_CHAT_AGENT`                                             | The services have chat models but no usable Chat Agent the person may chat with. Add Chat Agents (Add agent, `POST /api/agents/chatAgents`, or `addChatAgents` when saving the service), enable them, or open their `chatRoles`. See [Agents](agents.md#chat-agents).                                                                     |
+| Chat panel: `CHAT_AGENT_UNAVAILABLE`                                    | The conversation's or selected Chat Agent was deleted or cannot answer now (see "Unavailable now" above). Its conversations stay readable; start a new one with another agent, or fix the reason.                                                                                                                                         |
 | `SECRETS_KEY_MISSING` (503)                                             | `secrets.keys` is not configured; set it before storing variables or model service keys.                                                                                                                                                                                                                                                  |
-| `SCOPED_KEY_FORBIDDEN`                                                  | A scoped API key called a route outside the settings-only ones; use a session or an unscoped key.                                                                                                                                                                                                                                         |
+| `SCOPED_KEY_FORBIDDEN`                                                  | A scoped API key called a route no permission covers, such as a person's own agent settings; use a session.                                                                                                                                                                                                                               |
 | `PLATFORM_UNSUPPORTED` / `PRODUCT_NOT_FOUND` from the install script    | The product or the platform is not in `agents.dist.dir/<channel>/`; check the mount and the `--targets` the build used.                                                                                                                                                                                                                   |
 | `REGISTRATION_TOKEN_INVALID` / `DOWNLOAD_TOKEN_INVALID`                 | The token expired (10 minutes for registration, 30 for downloads), was used up, or is of the other kind; mint a new one.                                                                                                                                                                                                                  |
 | `VARIABLES_MISSING`                                                     | Not this plugin: a deployment refused because a required deployment variable is unset. Set it where the deploying plugin keeps variables; agent variables never cause it.                                                                                                                                                                 |

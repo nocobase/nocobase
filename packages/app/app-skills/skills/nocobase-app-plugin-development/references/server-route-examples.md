@@ -249,9 +249,8 @@ export const OrderSchema: z.ZodType<OrderRecord> = z
 // server/routes/orders.ts
 import type { Auth } from '@nocobase/app-plugin-authentication';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
-import { type AuthorizationEnv } from '@nocobase/authorization/core';
+import { actionAccess, type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
-  ApiError,
   apiErrorHandler,
   apiErrorResponses,
   apiValidator,
@@ -259,9 +258,7 @@ import {
   describeRoute,
   listResponse,
 } from '@nocobase/app-server/router';
-import type { RepositoryPolicy } from '@nocobase/db';
-import { Hono, type Context } from 'hono';
-import { createMiddleware } from 'hono/factory';
+import { Hono } from 'hono';
 
 import type { OrderService } from '../tokens.js';
 import { CreateOrderInput, OrderSchema } from './schemas.js';
@@ -281,48 +278,21 @@ export function createOrderRoutes(
   // the standard body when this router is tested on its own.
   routes.onError(apiErrorHandler);
   routes.use('*', options.authentication.required());
-  routes.use('*', options.authorization.middleware());
-
-  // The feature gate: a registered settings item, whose check never depends on records. It runs as middleware ahead
-  // of the validators, so a caller without it learns nothing about the input a route expects.
-  const gate = (action: string) =>
-    createMiddleware<AuthorizationEnv>(async (context, next) => {
-      await context.get('authz').require({
-        resource: { type: 'settings', id: 'orders-admin' },
-        action,
-      });
-      await next();
-    });
-  // Data access: the collection's CRUD decisions folded into one Repository policy.
-  const policy = async (
-    context: Context<AuthorizationEnv>,
-    action: 'read' | 'create',
-  ): Promise<RepositoryPolicy> => {
-    const orders = await options.authorization.database.policyFor(
-      'orders',
-      context.get('authz'),
-    );
-    if (orders[action] === false)
-      throw new ApiError({
-        status: 'PERMISSION_DENIED',
-        reason: 'ORDER_ACCESS_DENIED',
-        domain: 'orders',
-        message: `The caller may not ${action} orders.`,
-      });
-    return orders;
-  };
+  const view = actionAccess('orders', 'view');
+  const create = actionAccess('orders', 'create');
 
   routes.get(
     '/',
-    gate('read'),
+    options.authorization.guard(view),
     describeRoute({
       tags: ['Orders'],
       summary: 'List orders',
+      description: 'Requires orders/view.',
       operationId: 'ordersListOrders',
       responses: { '200': listResponse(OrderSchema), ...apiErrorResponses },
     }),
     async (context) => {
-      const orders = await policy(context, 'read');
+      const orders = await context.var.authz.policy(view);
       const rows = await options.orders.list(orders);
       return context.json({ data: rows, meta: { total: rows.length } });
     },
@@ -330,16 +300,17 @@ export function createOrderRoutes(
 
   routes.post(
     '/',
-    gate('create'),
+    options.authorization.guard(create),
     describeRoute({
       tags: ['Orders'],
       summary: 'Create an order',
+      description: 'Requires orders/create.',
       operationId: 'ordersCreateOrder',
       responses: { '201': dataResponse(OrderSchema), ...apiErrorResponses },
     }),
     apiValidator('json', CreateOrderInput),
     async (context) => {
-      const orders = await policy(context, 'create');
+      const orders = await context.var.authz.policy(create);
       const input = context.req.valid('json');
       return context.json(
         { data: await options.orders.create(input, orders) },
@@ -352,7 +323,7 @@ export function createOrderRoutes(
 }
 ```
 
-The current authorization middleware reads the session set by `Auth.required()`, establishes the request identity, and stores an `AuthorizationContext` in `context.get('authz')`. Install middleware in that order. `require()` throws `AuthorizationDeniedError` for a denied or conditional decision; the application answers it `403` with reason `AUTHORIZATION_DENIED` and domain `authorization`, and the router above renders it the same way when tested alone. Use it only for the feature gate: the owning provider registers `authz.settings.add({ id: 'orders-admin', title, actions: [{ name: 'read' }, { name: 'create' }] })` and `authz.database.collections.add({ name: 'orders', title })`, where a collection id is the collection name. Never call `require` on a `database.collection` check: a grant with record access makes it conditional, so it is denied even when some rows are allowed. Bind the policy from `authz.database.policyFor` to the Repository instead, or, for a business operation, `authorize` the business action and bind `decision.conditions.database[collection]`, as `packages/app/app-skills/skills/nocobase-app-development/references/server-routes.md` describes.
+Register `orders` with `authz.resources.define`, `collection: 'orders'` and localized `view` and `create` actions. The guard initializes `context.var.authz` after authentication and rejects unauthorized requests before validation. Both service methods must bind `db.repository('orders').withPolicy(orders)` using the received policy. Apply the same policy to any count. See [authorization](authorization.md).
 
 The child router is still plugin-owned code, not a new framework contribution API. The framework contribution resolves the owner-exported Tokens and mounts the returned `Hono`.
 
@@ -511,7 +482,7 @@ Add focused tests for authenticated success, `403` with `error.reason` `AUTHORIZ
 - Production `createRouter()` contribution tests and middleware-leak check (`packages/examples/app-plugin-routes-example/tests/routes.test.ts`)
 - Typed real-`Auth` test fixture on the selected test dialect (`packages/examples/app-plugin-repository-example/tests/helpers.ts`)
 - Authentication middleware and `AuthEnv` (`packages/plugins/app-plugin-authentication/server/auth.ts`)
-- Authorization middleware, error mapping, and protected handlers (`packages/plugins/app-plugin-authorization/server/routes/authorization.ts`)
+- Authorization middleware, error mapping, and protected handlers (`packages/plugins/app-plugin-authorization/server/route-kit.ts` and `packages/plugins/app-plugin-authorization/server/routes/permission-sets/list-permission-sets.ts`)
 - Route contribution contracts (`packages/app/app-server/src/router/routes.ts`)
 - Route declarations, response helpers and the document generator (`packages/app/app-server/src/router/openapi/`)
 

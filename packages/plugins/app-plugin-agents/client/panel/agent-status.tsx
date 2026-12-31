@@ -74,32 +74,36 @@ export function AgentLine({
 
 export interface AgentNoticeProps {
   readonly conversation: ConversationDetail;
+  /**
+   * A chat-panel conversation whose Chat Agent the caller can no longer use (deleted, turned off, its model or
+   * service gone, or no longer open to them): it stays readable, but the server refuses to continue it.
+   */
+  readonly chatAgentGone?: boolean;
 }
 
-/** Chat never silently switches to a Runner or another profile. */
+/**
+ * What keeps the person from writing here: a historical conversation is read-only, or its agent cannot answer now.
+ * How a reply ended is said by its own card in the conversation, never here. Chat never silently switches to a Runner
+ * or another profile.
+ */
 export function AgentNotice({
   conversation,
+  chatAgentGone = false,
 }: AgentNoticeProps): ReactElement | null {
   const { t } = useChatTranslation();
   const name = useAgentText().name(conversation.agent) ?? t('chat.agentGone');
+  if (chatAgentGone)
+    return (
+      <Alert data-testid='chat-agent-gone'>
+        <UnplugIcon />
+        <AlertTitle>{t('chat.chatAgentGone')}</AlertTitle>
+      </Alert>
+    );
   if (!conversation.execution)
     return (
       <Alert>
         <UnplugIcon />
         <AlertTitle>{t('chat.historicalReadOnly')}</AlertTitle>
-      </Alert>
-    );
-  if (conversation.execution.outcome === 'failed')
-    return (
-      <Alert>
-        <UnplugIcon />
-        <AlertTitle>{t('chat.executionFailed')}</AlertTitle>
-      </Alert>
-    );
-  if (conversation.execution.requiresEffectReview)
-    return (
-      <Alert>
-        <AlertTitle>{t('chat.feedback.effectReview')}</AlertTitle>
       </Alert>
     );
   if (conversation.availability.online) return null;

@@ -110,16 +110,7 @@ const MARKER =
  * Files that do not carry the marker themselves. A template's tests ship inside the template a user scaffolds, so
  * a note about this repository's checks has no place in them.
  */
-export const EXEMPT = new Map([
-  [
-    'packages/templates/app-template-examples/tests/server/config.test.ts',
-    'the application configuration under test names SQLite connections',
-  ],
-  [
-    'packages/templates/app-template-examples/tests/server/external-crm.test.ts',
-    'the external CRM stand-in under test is a SQLite file by design; server/providers/external-crm-sample.ts creates it on SQLite only',
-  ],
-]);
+export const EXEMPT = new Map();
 
 /**
  * Where an application's or a plugin's tests take their test fixtures from. `@nocobase/app-testing` carries
@@ -234,7 +225,10 @@ async function checkedPackageDirectories(repositoryRoot) {
  * Every problem in the repository: files breaking a rule without an exemption, markers without a reason, and
  * listed files that no longer need their entry.
  */
-export async function checkDbTestPortability({ repositoryRoot }) {
+export async function checkDbTestPortability({
+  repositoryRoot,
+  exempt = EXEMPT,
+}) {
   const problems = [];
   const seen = new Set();
   for (const directory of await checkedPackageDirectories(repositoryRoot)) {
@@ -253,7 +247,7 @@ export async function checkDbTestPortability({ repositoryRoot }) {
       }
       const violations = findViolations(source);
       const marker = readMarker(source);
-      const listed = EXEMPT.has(relativePath);
+      const listed = exempt.has(relativePath);
       if (listed) seen.add(relativePath);
       if (marker && !marker.reason) {
         problems.push({
@@ -302,7 +296,7 @@ export async function checkDbTestPortability({ repositoryRoot }) {
       }
     }
   }
-  for (const listedPath of EXEMPT.keys()) {
+  for (const listedPath of exempt.keys()) {
     if (!seen.has(listedPath)) {
       problems.push({
         file: listedPath,

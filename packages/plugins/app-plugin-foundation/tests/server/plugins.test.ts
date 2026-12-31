@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FoundationPluginCatalog } from '../../server/plugins.js';
@@ -18,9 +22,11 @@ const EXPLORER = '@nocobase/app-plugin-database-explorer';
 async function catalog(
   fixture: Parameters<typeof createApplicationFixture>[0],
   serverPlugins: readonly string[],
+  prepare?: (rootDir: string) => Promise<void>,
 ) {
   const app = await createApplicationFixture(fixture);
   cleanups.push(app.cleanup);
+  await prepare?.(app.rootDir);
   return new FoundationPluginCatalog({
     rootDir: app.rootDir,
     serverPlugins: () =>
@@ -54,7 +60,11 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: false });
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: false,
+      packageManager: 'pnpm',
+    });
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
     expect(byName.mail).toMatchObject({
       packageName: MAIL,
@@ -122,7 +132,7 @@ describe('FoundationPluginCatalog', () => {
     });
   });
 
-  it('asks to enable an optional requirement first, but does not flag an enabled plugin without it', async () => {
+  it('never counts an optional requirement as missing, enabled or not', async () => {
     const USERS = '@nocobase/app-plugin-users';
     const NOTIFICATION = '@nocobase/app-plugin-notification';
     const plugins = await catalog(
@@ -144,7 +154,8 @@ describe('FoundationPluginCatalog', () => {
     expect(byName.knowledge).toMatchObject({
       enabled: false,
       requires: [AGENTS],
-      missingRequires: [AGENTS],
+      optionalRequires: [AGENTS],
+      missingRequires: [],
     });
     expect(byName.users).toMatchObject({
       enabled: true,
@@ -182,8 +193,12 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: true });
-    expect(data.map(({ packageName }) => packageName)).toEqual([MAIL]);
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: true,
+      packageManager: 'pnpm',
+    });
+    expect(data).toMatchObject([{ packageName: MAIL, source: 'unknown' }]);
   });
 
   it('lists development plugins from the build without installing them, including transitive production packages', async () => {
@@ -202,6 +217,7 @@ describe('FoundationPluginCatalog', () => {
           },
           [portal]: { version: '1.0.0', exports: {} },
         },
+        pluginSources: { [MAIL]: 'official', [PUSH]: 'custom' },
         cli: { deployed: true },
       },
       [MAIL],
@@ -211,6 +227,7 @@ describe('FoundationPluginCatalog', () => {
     expect(data.filter((plugin) => !plugin.enabled)).toMatchObject([
       {
         packageName: portal,
+        source: 'unknown',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         skillsOnly: true,
@@ -218,6 +235,7 @@ describe('FoundationPluginCatalog', () => {
       },
       {
         packageName: PUSH,
+        source: 'custom',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         version: '2.0.0',
@@ -235,6 +253,8 @@ describe('FoundationPluginCatalog', () => {
         dependencies: [MAIL],
         // Installed but not declared: only a request names it.
         installed: [{ name: MAIL }, { name: stray }],
+        // A deployment, whose manifests are cached.
+        builtAt: '2026-11-22T00:00:00.000Z',
       },
       [MAIL],
     );
@@ -422,6 +442,46 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     );
   });
 
+  it('tells the application’s own plugins from installed ones, enabled or not', async () => {
+    const acme = '@acme/app-plugin-reports';
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL, AGENTS],
+        devDependencies: [PUSH, acme],
+        installed: [{ name: MAIL }, { name: acme }],
+      },
+      [MAIL, AGENTS],
+      async (rootDir) => {
+        for (const name of [AGENTS, PUSH]) {
+          const directory = path.join(rootDir, 'packages', path.basename(name));
+          await mkdir(directory, { recursive: true });
+          await writeFile(
+            path.join(directory, 'package.json'),
+            JSON.stringify({ name, version: '1.0.0' }),
+          );
+          await symlink(
+            directory,
+            path.join(rootDir, 'node_modules', name),
+            'dir',
+          );
+        }
+      },
+    );
+
+    const { data } = await plugins.list();
+
+    expect(
+      Object.fromEntries(
+        data.map(({ packageName, source }) => [packageName, source]),
+      ),
+    ).toEqual({
+      [MAIL]: 'official',
+      [AGENTS]: 'custom',
+      [PUSH]: 'custom',
+      [acme]: 'third-party',
+    });
+  });
+
   it('lists a third-party plugin with the name and description it declares', async () => {
     const plugin = '@acme/app-plugin-orders';
     const plugins = await catalog(
@@ -450,6 +510,327 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
         description: { 'en-US': 'Sales orders' },
         state: 'registered',
       },
+    ]);
+  });
+
+  it('requires the plugins a plugin depends on directly, and its non-optional peers', async () => {
+    const plugins = await catalog(
+      {
+        dependencies: [KNOWLEDGE, AGENTS, MAIL],
+        installed: [
+          { name: KNOWLEDGE, dependencies: [AGENTS], optionalPeers: [MAIL] },
+          { name: AGENTS },
+          { name: MAIL },
+        ],
+      },
+      [],
+    );
+
+    const { data } = await plugins.list([]);
+
+    expect(data.find(({ name }) => name === 'knowledge')).toMatchObject({
+      requires: [AGENTS, MAIL],
+      optionalRequires: [MAIL],
+      missingRequires: [AGENTS],
+    });
+  });
+
+  it('passes on the edition and installation policy, and only web addresses for documentation', async () => {
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL, AGENTS],
+        installed: [
+          {
+            name: MAIL,
+            nocobase: {
+              edition: 'enterprise',
+              pluginPolicy: 'preinstall-only',
+              docs: {
+                'en-US': 'https://docs.example.com/mail',
+                'zh-CN': 'javascript:alert(1)',
+              },
+            },
+          },
+          {
+            name: AGENTS,
+            nocobase: { edition: 'platinum', docs: 'file:///etc/passwd' },
+          },
+        ],
+      },
+      [],
+    );
+
+    const { data } = await plugins.list([]);
+    const byName = Object.fromEntries(data.map((item) => [item.name, item]));
+
+    expect(byName.mail).toMatchObject({
+      edition: 'enterprise',
+      pluginPolicy: 'preinstall-only',
+      docs: { 'en-US': 'https://docs.example.com/mail' },
+    });
+    expect(byName.agents).not.toHaveProperty('edition');
+    expect(byName.agents).not.toHaveProperty('docs');
+  });
+
+  it('does not count an entry its exports exclude with null', async () => {
+    const plugins = await catalog(
+      {
+        dependencies: [EXPLORER],
+        installed: [
+          {
+            name: EXPLORER,
+            exports: { './client': null, './server': './server/index.js' },
+          },
+        ],
+      },
+      [EXPLORER],
+    );
+
+    expect((await plugins.list([]))?.data).toMatchObject([
+      { packageName: EXPLORER, state: 'registered', issues: [] },
+    ]);
+  });
+
+  it('reports a plugin whose commands are not registered as only partly registered, unless the deployment cannot tell', async () => {
+    const tools = '@acme/app-plugin-tools';
+    const fixture = {
+      dependencies: [tools],
+      installed: [
+        { name: tools, entries: ['client', 'server', 'cli'] as const },
+      ],
+    };
+
+    const source = await catalog({ ...fixture, cli: { plugins: [] } }, [tools]);
+    expect((await source.list([tools])).data).toMatchObject([
+      {
+        state: 'inconsistent',
+        issues: ['PARTIALLY_REGISTERED'],
+        unregisteredEntries: ['cli'],
+      },
+    ]);
+
+    const legacy = await catalog(
+      { ...fixture, cli: { legacyBuild: true, plugins: [tools] } },
+      [tools],
+    );
+    expect((await legacy.list([tools])).data).toMatchObject([
+      { state: 'registered', issues: [], unregisteredEntries: [] },
+    ]);
+  });
+
+  it('does not require an entry the plugin declares deprecated, whether or not the application still registers it', async () => {
+    const scheduler = '@nocobase/app-plugin-scheduler';
+    const installed = [
+      {
+        name: scheduler,
+        entries: ['client', 'server', 'cli'] as const,
+        nocobase: { deprecatedEntries: ['cli'] },
+      },
+    ];
+    for (const cli of [
+      { plugins: [] },
+      { plugins: [scheduler] },
+      { deployed: true, plugins: [] },
+    ]) {
+      const plugins = await catalog(
+        { dependencies: [scheduler], installed, cli },
+        [scheduler],
+      );
+      expect((await plugins.list([scheduler])).data).toMatchObject([
+        {
+          enabled: true,
+          state: 'registered',
+          issues: [],
+          unregisteredEntries: [],
+        },
+      ]);
+    }
+  });
+
+  it('lists the application files that would still import a plugin once its registration is removed', async () => {
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL, AGENTS],
+        installed: [{ name: MAIL }, { name: AGENTS }],
+      },
+      [MAIL, AGENTS],
+      async (rootDir) => {
+        await mkdir(path.join(rootDir, 'client', 'pages'), { recursive: true });
+        // The registrations, and one more import from the Agents entry, which unregistering it would leave behind.
+        await writeFile(
+          path.join(rootDir, 'client', 'plugins.ts'),
+          `import mail from '${MAIL}/client';\nimport agents from '${AGENTS}/client';\nimport { agentsOptions } from '${AGENTS}/client';\nexport default defineClientPlugins([mail(), agents(agentsOptions)]);\n`,
+        );
+        await writeFile(
+          path.join(rootDir, 'client', 'pages', 'inbox.tsx'),
+          `import { useMail } from '${MAIL}/client';\nimport type { Agent } from '${AGENTS}/client';\n`,
+        );
+      },
+    );
+
+    const { data } = await plugins.list([MAIL, AGENTS]);
+    const byName = Object.fromEntries(data.map((item) => [item.name, item]));
+
+    expect(byName.mail.referencedBy).toEqual([
+      path.join('client', 'pages', 'inbox.tsx'),
+    ]);
+    // A type-only import disappears from the built code; the extra import in the composition root does not.
+    expect(byName.agents.referencedBy).toEqual([
+      path.join('client', 'plugins.ts'),
+    ]);
+  });
+
+  it('leaves the plugin imports of a deployment to the command line', async () => {
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL],
+        installed: [{ name: MAIL }],
+        builtAt: '2026-11-22T00:00:00.000Z',
+      },
+      [MAIL],
+      async (rootDir) => {
+        await mkdir(path.join(rootDir, 'client'), { recursive: true });
+        await writeFile(
+          path.join(rootDir, 'client', 'inbox.tsx'),
+          `import { useMail } from '${MAIL}/client';\n`,
+        );
+      },
+    );
+
+    const { data } = await plugins.list([MAIL]);
+
+    expect(data[0].referencedBy).toEqual([]);
+  });
+
+  it.each([
+    ['its packageManager field', { packageManager: 'yarn@4.1.0' }, 'yarn'],
+    ['its lockfile', { lockfile: 'package-lock.json' }, 'npm'],
+  ] as const)(
+    "tells the application's package manager from %s",
+    async (_, setup, expected) => {
+      const plugins = await catalog({ installed: [] }, [], async (rootDir) => {
+        const file = path.join(rootDir, 'package.json');
+        if ('packageManager' in setup)
+          await writeFile(
+            file,
+            JSON.stringify({
+              name: 'app',
+              packageManager: setup.packageManager,
+            }),
+          );
+        else await writeFile(path.join(rootDir, setup.lockfile), '{}');
+      });
+
+      expect((await plugins.list([])).meta.packageManager).toBe(expected);
+    },
+  );
+
+  it('reads a source checkout again on every call, so a plugin added under pnpm dev shows', async () => {
+    let root = '';
+    const plugins = await catalog(
+      { dependencies: [MAIL], installed: [{ name: MAIL }, { name: AGENTS }] },
+      [],
+      async (rootDir) => {
+        root = rootDir;
+      },
+    );
+    expect((await plugins.list([])).data).toHaveLength(1);
+
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        dependencies: { [MAIL]: '*', [AGENTS]: '*' },
+      }),
+    );
+
+    expect((await plugins.list([])).data).toHaveLength(2);
+  });
+
+  it('fails a call on a manifest it cannot read, and reads it again on the next instead of caching the failure', async () => {
+    let manifest = '';
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL],
+        installed: [{ name: MAIL }],
+        builtAt: '2026-11-22T00:00:00.000Z',
+      },
+      [MAIL],
+      async (rootDir) => {
+        manifest = path.join(rootDir, 'node_modules', MAIL, 'package.json');
+        await writeFile(manifest, '{ "name": ');
+      },
+    );
+
+    await expect(plugins.list([MAIL])).rejects.toThrow(SyntaxError);
+
+    await writeFile(manifest, JSON.stringify({ name: MAIL, version: '2.0.0' }));
+    expect((await plugins.list([MAIL])).data).toMatchObject([
+      { packageName: MAIL, version: '2.0.0' },
+    ]);
+  });
+
+  it('looks for installed plugins no further up than the application', async () => {
+    const outer = await mkdtemp(path.join(os.tmpdir(), 'foundation-host-'));
+    cleanups.push(() => rm(outer, { recursive: true, force: true }));
+    // A host-level node_modules above the application, as on a machine that hosts several of them.
+    await mkdir(path.join(outer, 'node_modules', MAIL), { recursive: true });
+    await writeFile(
+      path.join(outer, 'node_modules', MAIL, 'package.json'),
+      JSON.stringify({ name: MAIL, version: '9.9.9' }),
+    );
+    const rootDir = path.join(outer, 'app');
+    await mkdir(rootDir);
+    await writeFile(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'app', dependencies: { [MAIL]: '*' } }),
+    );
+
+    const { data } = await new FoundationPluginCatalog({
+      rootDir,
+      serverPlugins: () => [],
+    }).list([]);
+
+    expect(data).toMatchObject([
+      { packageName: MAIL, issues: ['PLUGIN_NOT_INSTALLED'] },
+    ]);
+    expect(data[0]).not.toHaveProperty('version');
+  });
+
+  it('looks for the workspace root again after a failed lookup, instead of keeping the failure', async () => {
+    const outer = await mkdtemp(
+      path.join(os.tmpdir(), 'foundation-workspace-'),
+    );
+    cleanups.push(() => rm(outer, { recursive: true, force: true }));
+    // The workspace manifest above the application cannot be read for now.
+    await writeFile(path.join(outer, 'package.json'), '{ "workspaces": ');
+    const rootDir = path.join(outer, 'app');
+    await mkdir(path.join(rootDir, 'node_modules', MAIL), { recursive: true });
+    await writeFile(
+      path.join(rootDir, 'node_modules', MAIL, 'package.json'),
+      JSON.stringify({ name: MAIL, version: '1.0.0' }),
+    );
+    await writeFile(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        nocobase: { builtAt: '2026-11-22T00:00:00.000Z' },
+        dependencies: { [MAIL]: '*' },
+      }),
+    );
+    const plugins = new FoundationPluginCatalog({
+      rootDir,
+      serverPlugins: () => [{ packageName: MAIL }],
+    });
+
+    await expect(plugins.list([MAIL])).rejects.toThrow(SyntaxError);
+
+    await writeFile(
+      path.join(outer, 'package.json'),
+      JSON.stringify({ workspaces: ['app'] }),
+    );
+    expect((await plugins.list([MAIL])).data).toMatchObject([
+      { packageName: MAIL, version: '1.0.0' },
     ]);
   });
 });

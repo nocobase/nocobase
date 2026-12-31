@@ -31,7 +31,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 
 import { apiKey } from '../server/api-keys.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
 import { connectOwnKeyPolicy, ScopedApiKeys } from '../server/scoped-keys.js';
 import { createApiKeyScopes, type ApiKeyScopes } from '../server/scopes.js';
 import { scopedApiKeysToken } from '../server/tokens.js';
@@ -132,15 +132,16 @@ let quoteScopes: Record<string, unknown> | undefined = {
 /** The person holds orders, accounts and the orders page, never billing. */
 function personGrants(): AuthorizationGrantService {
   const all = [
-    ...['read', 'update', 'create'].map((action) => ({
+    ...['read', 'update', 'create', 'purge'].map((action) => ({
       resource: orders,
       action,
     })),
     { resource: accounts, action: 'read' },
     { resource: accounts, action: 'manage' },
     { resource: ordersPage, action: 'access' },
+    { resource: { type: 'user', id: '*' }, action: 'read' },
     { resource: invoices, action: 'view' },
-    { resource: { type: 'settings', id: 'personalApiKeys' }, action: 'create' },
+    { resource: { type: 'resource', id: 'personalApiKeys' }, action: 'create' },
   ].map((grant) => ({ ...grant, source: { plugin: 'test', id: 'person' } }));
   const grants = () => [
     ...all.filter(
@@ -205,7 +206,6 @@ describe('API key permissions in the shape of a permission set', () => {
   let users: ReturnType<typeof createUserAdministrationService>;
   let cookie = '';
   let app: Hono;
-  let settingsItems: ResourceItems;
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -231,7 +231,7 @@ describe('API key permissions in the shape of a permission set', () => {
       connection: database.connection(),
       baseURL: BASE_URL,
       secret: 'development-secret-at-least-32-characters',
-      plugins: [apiKey()],
+      plugins: [apiKey({ apiKeyHeaders: ['x-api-key', 'x-app-key'] })],
       emailAndPassword: { enabled: true },
       session: { storeSessionInDatabase: true },
     });
@@ -254,11 +254,16 @@ describe('API key permissions in the shape of a permission set', () => {
           grants: personGrants(),
           setup(setup) {
             const settings = new ResourceItems();
-            settingsItems = settings;
+
             settings.add({
               id: 'orders',
               title: 'Orders',
-              actions: ['read', 'update', 'create'],
+              actions: [
+                'read',
+                'update',
+                'create',
+                { name: 'purge', risk: 'high' },
+              ],
             });
             settings.add({
               id: 'accounts',
@@ -277,6 +282,18 @@ describe('API key permissions in the shape of a permission set', () => {
               type: 'settings',
               items: settings,
               authorize: grantBacked(),
+            });
+            setup.resources.define({
+              id: 'users',
+              surface: 'settings',
+              title: 'Users',
+              actions: {
+                view: { risk: 'sensitive' },
+                edit: { humanOnly: 'People only' },
+              },
+              legacyAliases: [
+                { type: 'user', id: '*', actions: { read: 'view' } },
+              ],
             });
             const pages = new ResourceItems();
             pages.add({ id: 'orders', title: 'Orders', actions: ['access'] });
@@ -369,8 +386,16 @@ describe('API key permissions in the shape of a permission set', () => {
       title: 'CI',
       expiresInDays: 30,
       grants: [
-        { resource: orders, actions: ['read', 'update'], objects: 'pick' },
+        {
+          resource: orders,
+          actions: ['read', 'update', 'purge'],
+          objects: 'pick',
+        },
         { resource: accounts, actions: ['manage'] },
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: ['view', 'edit'],
+        },
       ],
     });
     scopes = createApiKeyScopes();
@@ -393,6 +418,22 @@ describe('API key permissions in the shape of a permission set', () => {
       id: 'orders-writer',
       title: 'Orders writer',
       groups: { 'shop.orders': { level: 'write' } },
+    });
+    scopes.groups.add({
+      id: 'shop.cleanup',
+      category: 'business',
+      title: 'Cleanup',
+      levels: {
+        write: [
+          { kind: 'settings', id: 'orders', action: 'update' },
+          { kind: 'settings', id: 'orders', action: 'purge' },
+        ],
+      },
+    });
+    scopes.presets.add({
+      id: 'orders-cleanup',
+      title: 'Orders cleanup',
+      groups: { 'shop.cleanup': { level: 'write' } },
     });
     keys = new ScopedApiKeys({
       auth,
@@ -672,6 +713,14 @@ describe('API key permissions in the shape of a permission set', () => {
         (await app.request('/settings/accounts/read', asKey(secret))).status,
       ]).toEqual([label, readsAccounts ? 200 : 403]);
     }
+    // Alternative headers must preserve the credential identity and its scope.
+    expect(
+      (await manage({ headers: { 'x-app-key': full.secret } })).status,
+    ).toBe(403);
+    expect(
+      (await app.request('/plain', { headers: { 'x-app-key': custom.secret } }))
+        .status,
+    ).toBe(403);
     // Routes that do not take scoped keys still take a person's key without permissions, as before.
     expect((await app.request('/plain', asKey(full.secret))).status).toBe(200);
   });
@@ -689,10 +738,7 @@ describe('API key permissions in the shape of a permission set', () => {
     ).toEqual({
       version: '2',
       permissions: {
-        grants: [
-          { resource: ordersPage, actions: [{ action: 'access' }] },
-          { resource: orders, actions: [{ action: 'read' }] },
-        ],
+        grants: [{ resource: orders, actions: [{ action: 'read' }] }],
       },
       legacy: scope,
     });
@@ -758,7 +804,6 @@ describe('API key permissions in the shape of a permission set', () => {
         permissions: {
           grants: [
             { resource: accounts, actions: [] },
-            { resource: ordersPage, actions: [{ action: 'access' }] },
             {
               resource: orders,
               actions: [{ action: 'read' }, { action: 'update' }],
@@ -1005,64 +1050,66 @@ describe('API key permissions in the shape of a permission set', () => {
     }
   });
 
-  it('takes the permissions of a type another plugin’s tab edits, only those its maker holds, and enforces them', async () => {
-    // `page` stands for a resource type a plugin registers and edits in its own role tab, declared for keys too.
-    const reportsPage = { type: 'page', id: 'reports' } as const;
-    const grantable = await keys.grantable(personId);
-    const pages = grantable.grants.filter(
-      (grant) => grant.resource.type === 'page',
-    );
-    expect(pages.map((grant) => grant.resource.id)).toEqual(['orders']);
+  it('rejects page grants even when the maker has access', async () => {
+    expect(
+      (await keys.grantable(personId)).grants.some(
+        (grant) => grant.resource.type === 'page',
+      ),
+    ).toBe(false);
     await expect(
-      keys.create(
-        personId,
+      keys.checkPermissions(
+        { grants: [{ resource: ordersPage, actions: [{ action: 'access' }] }] },
+        await identity(),
+      ),
+    ).rejects.toMatchObject({ code: 'KEY_ACTION_HUMAN_ONLY' });
+  });
+
+  it('offers sensitive directory reads explicitly and normalizes old imported grants', async () => {
+    const inherited = scopes.unbounded('same-as-me');
+    expect(inherited.allows({ type: 'resource', id: 'users' }, 'view')).toBe(
+      true,
+    );
+    expect(inherited.allows({ type: 'user', id: '*' }, 'read')).toBe(true);
+    expect(inherited.allows(ordersPage, 'access')).toBe(false);
+    const offered = await keys.grantable(personId);
+    expect(
+      offered.grants.find((grant) => grant.resource.id === 'users')?.actions,
+    ).toEqual([
+      expect.objectContaining({
+        action: 'view',
+        risk: 'sensitive',
+        humanOnly: null,
+      }),
+      expect.objectContaining({ action: 'edit', humanOnly: 'People only' }),
+    ]);
+    const readOnly = offered.templates.find(
+      (template) => template.id === 'read-only',
+    );
+    expect(
+      readOnly?.permissions.grants.some(
+        (g) => g.resource.id === 'users' || g.resource.type === 'user',
+      ),
+    ).toBe(false);
+    expect(
+      await keys.checkPermissions(
         {
-          name: 'reports',
-          expiresInDays: 7,
-          permissions: {
-            grants: [
-              { resource: reportsPage, actions: [{ action: 'access' }] },
-            ],
-          },
+          grants: [
+            {
+              resource: { type: 'user', id: '*' },
+              actions: [{ action: 'read' }],
+            },
+          ],
         },
         await identity(),
       ),
-    ).rejects.toMatchObject({ status: 403, code: 'KEY_SCOPE_EXCEEDS_YOURS' });
-    const created = await keys.create(
-      personId,
-      {
-        name: 'pages',
-        expiresInDays: 7,
-        permissions: {
-          grants: [{ resource: ordersPage, actions: [{ action: 'access' }] }],
+    ).toEqual({
+      grants: [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
         },
-      },
-      await identity(),
-    );
-    for (const [path, status] of [
-      ['/resource/page/orders/access', 200],
-      ['/resource/page/reports/access', 403],
-      // Nothing outside the tab's grants: the key holds no settings.
-      ['/resource/settings/orders/read', 403],
-    ] as const)
-      expect({
-        path,
-        status: (await app.request(path, asKey(created.secret))).status,
-      }).toEqual({ path, status });
-    // Taking the page from its maker takes it from the key at once.
-    revoked.add('orders/access');
-    try {
-      expect(
-        (
-          await app.request(
-            '/resource/page/orders/access',
-            asKey(created.secret),
-          )
-        ).status,
-      ).toBe(403);
-    } finally {
-      revoked.delete('orders/access');
-    }
+      ],
+    });
   });
 
   it('offers what the person holds, human-only actions marked, and the templates resolved to it', async () => {
@@ -1085,11 +1132,10 @@ describe('API key permissions in the shape of a permission set', () => {
     expect(template('read-only')?.permissions.grants).toEqual([
       { resource: invoices, actions: [{ action: 'view' }] },
       { resource: quotes, actions: [{ action: 'view' }] },
-      { resource: ordersPage, actions: [{ action: 'access' }] },
       { resource: orders, actions: [{ action: 'read' }] },
       { resource: accounts, actions: [{ action: 'read' }] },
     ]);
-    // The human-only action the template names is left out.
+    // The sensitive, high-risk and human-only actions the template names are left for the person to select.
     expect(template('shop.ci')).toEqual({
       id: 'shop.ci',
       title: 'CI',
@@ -1110,9 +1156,13 @@ describe('API key permissions in the shape of a permission set', () => {
       resource: orders,
       actions: [{ action: 'read' }, { action: 'update' }],
     });
+    // A deprecated preset leaves them out as well.
+    expect(template('orders-cleanup')?.permissions.grants).toEqual([
+      { resource: orders, actions: [{ action: 'update' }] },
+    ]);
   });
 
-  it('makes the same permissions from a template in code as the editor starts with', async () => {
+  it('makes the permissions of a template in code, risky actions included', async () => {
     const permissions = await keys.templatePermissions(
       'shop.ci',
       await identity(),
@@ -1122,7 +1172,15 @@ describe('API key permissions in the shape of a permission set', () => {
       grants: [
         {
           resource: orders,
-          actions: [{ action: 'read' }, { action: 'update' }],
+          actions: [
+            { action: 'read' },
+            { action: 'update' },
+            { action: 'purge' },
+          ],
+        },
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
         },
       ],
       objects: { orders: ['o-1'] },
@@ -1143,7 +1201,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [authenticationToken, auth],
       [scopedApiKeysToken, keys],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),
@@ -1286,13 +1344,14 @@ describe('API key permissions in the shape of a permission set', () => {
     }
   });
 
-  it('lets a person create keys of their own while a role grants settings:personalApiKeys/create, and no longer once the last grant goes', async () => {
+  it('lets a person create keys of their own while a role grants personalApiKeys/create, and no longer once the last grant goes', async () => {
     // Not registered, as in an application without the permission: everyone may, as before.
     expect(await keys.mayCreateOwn(personId)).toBe(true);
-    settingsItems.add({
+    authz.resources.define({
+      surface: 'settings',
       id: 'personalApiKeys',
       title: 'Personal API keys',
-      actions: [{ name: 'create', humanOnly: 'Keys never make keys' }],
+      actions: { create: { humanOnly: 'Keys never make keys' } },
     });
     // Registered, a role decides: the person's role grants it.
     expect(await keys.mayCreateOwn(personId)).toBe(true);
@@ -1300,7 +1359,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [authenticationToken, auth],
       [scopedApiKeysToken, keys],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),
@@ -1654,7 +1713,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [scopedApiKeysToken, keys],
       [authorizationToken, authz],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),

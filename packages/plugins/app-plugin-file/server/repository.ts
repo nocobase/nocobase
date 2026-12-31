@@ -13,6 +13,10 @@ import {
   type ScopedRepository,
 } from '@nocobase/db';
 import type { driveManagerToken } from '@nocobase/app-server/drive';
+import {
+  signedUrlsForceDisposition,
+  type NocoBaseDriveDisk,
+} from '@nocobase/drive';
 import type { ServiceToken } from '@nocobase/service-provider';
 import type {
   FileRecord,
@@ -21,12 +25,15 @@ import type {
   UploadOneResult,
   UploadManyResult,
 } from '../shared/types.js';
+import type {
+  FileUsageDescription,
+  FileUsageStats,
+} from '../shared/storage.js';
 import { listCollectionMetadata } from './collection-metadata.js';
 import {
   FileUsageRegistry,
   type FileUsageConfig,
   type FileUsageDefinition,
-  type FileUsageDescription,
 } from './usages.js';
 
 // Resolve the Drive type through the application peer that owns the service.
@@ -52,13 +59,35 @@ export interface FileOperations {
   uploadOne(input: UploadOneInput): Promise<UploadOneResult>;
   uploadMany(input: UploadManyInput): Promise<UploadManyResult>;
   getUrl(record: Pick<FileRecord, 'id' | 'ext'>): string;
-  getStorageUrl(record: Pick<FileRecord, 'disk' | 'key'>): Promise<string>;
+  /**
+   * A public URL for a public object, else a five-minute signed URL that asks the storage to download the file under
+   * its `filename` (the key's last segment when the record carries none). Only S3 and OSS honor that request; a public
+   * URL serves whatever headers the object was stored with.
+   */
+  getStorageUrl(
+    record: Pick<FileRecord, 'disk' | 'key'> &
+      Partial<Pick<FileRecord, 'filename'>>,
+  ): Promise<string>;
+  /**
+   * A five-minute signed URL whose response the storage itself sends as `Content-Disposition: attachment`, or `null`
+   * when the record's disk cannot guarantee that, such as a local disk, a custom driver or a public URL. The content
+   * route redirects only to such a URL and streams everything else itself.
+   */
+  getDownloadUrl(
+    record: Pick<FileRecord, 'disk' | 'key' | 'filename'>,
+  ): Promise<string | null>;
+  /** Whether a disk is object storage (S3 or OSS), where opening a missing object fails at once and costs a request. */
+  isRemoteDisk(disk: string): boolean;
 }
 export type ServerFileRepository = Repository<FileRecord> & FileOperations;
 
 /**
  * The columns a file Collection must provide, which are also the columns
  * `store()` composes for every upload.
+ *
+ * A migration should index `disk`, and `(disk, key)` once the Collection is
+ * large: the file storage page groups records by disk, and an upload that
+ * cannot confirm its commit looks objects up by both.
  *
  * Exported so application code that selects or validates file records can
  * reference the contract instead of repeating it. A migration must still spell
@@ -181,12 +210,6 @@ export interface FileDriveConfig {
   readonly disks: Readonly<Record<string, unknown>>;
 }
 
-/** What a file Collection holds: how many records, and the sum of their `size`. */
-export interface FileUsageStats {
-  readonly files: number;
-  readonly bytes: number;
-}
-
 /** The part of the database configuration that names its connections. */
 interface DatabaseConnectionsConfig {
   readonly default?: unknown;
@@ -300,16 +323,59 @@ export class ServerFileRepositoryManager {
     return this.usages.describe(this.config);
   }
 
-  /** Counts a declared feature's file records and sums their sizes, in one aggregate query. */
+  /**
+   * Counts a declared feature's file records and sums their sizes per disk, in one grouped query, from its Collection's
+   * `disk` and `size` columns. Records without a disk are left out. `files` and `bytes` cover `usage.disk` when it is given and the whole Collection otherwise.
+   */
   async usageStats(
-    usage: Pick<FileUsageDefinition, 'collection' | 'connection'>,
+    usage: Pick<FileUsageDefinition, 'collection' | 'connection'> & {
+      readonly disk?: string;
+    },
   ): Promise<FileUsageStats> {
-    const result = (await this.database
-      .repository(usage.collection, usage.connection)
-      .aggregate({
+    const groups = await this.database
+      .repository<FileRecord>(usage.collection, usage.connection)
+      .groupBy({
+        by: ['disk'],
         aggregate: (a) => ({ files: a.count(), bytes: a.sum('size') }),
-      })) as { files?: unknown; bytes?: unknown };
-    return { files: toCount(result.files), bytes: toCount(result.bytes) };
+      });
+    const disks = groups
+      .filter((group) => group.disk !== null)
+      .map((group) => ({
+        disk: String(group.disk),
+        files: toCount(group.files),
+        bytes: toCount(group.bytes),
+      }))
+      .sort((a, b) => a.disk.localeCompare(b.disk));
+    const counted = disks.filter(
+      (item) => usage.disk === undefined || item.disk === usage.disk,
+    );
+    return {
+      files: counted.reduce((sum, item) => sum + item.files, 0),
+      bytes: counted.reduce((sum, item) => sum + item.bytes, 0),
+      disks,
+    };
+  }
+
+  /** The object keys of up to `limit` files a declared feature keeps on a disk. */
+  async sampleKeys(
+    usageId: string,
+    disk: string,
+    limit: number,
+  ): Promise<string[]> {
+    const usage = this.usages.list().find((item) => item.id === usageId);
+    if (!usage) return [];
+    const { field, prefix = '' } = usage.objectKey ?? { field: 'key' };
+    const records = await this.database
+      .repository<Record<string, unknown>>(usage.collection, usage.connection)
+      .findMany({
+        filter: (f) => f.string('disk').eq(disk),
+        select: (s) => s.fields(field),
+        limit,
+      });
+    return records.flatMap((record) => {
+      const key = record[field];
+      return typeof key === 'string' && key ? [prefix + key] : [];
+    });
   }
 
   /**
@@ -434,30 +500,33 @@ export class ServerFileRepositoryManager {
     };
     const getUrl = (record: Pick<FileRecord, 'id' | 'ext'>): string =>
       `${accessPath}/${encodeURIComponent(record.id)}${record.ext ? `.${encodeURIComponent(record.ext)}` : ''}`;
-    const store = async (file: File, owned: string[]): Promise<FileRecord> => {
-      const disk = this.drive.use(options.disk);
+    // An upload keeps the disk it started with, so a configuration change meanwhile neither cuts it off nor sends its
+    // cleanup to another storage.
+    const store = async (
+      disk: NocoBaseDriveDisk,
+      file: File,
+      owned: string[],
+    ): Promise<FileRecord> => {
       const id = randomUUID();
-      // Strip client paths, controls and malformed Unicode before generating any headers.
-
-      const filename =
-        (Buffer.from(file.name).toString('utf8').split(/[\\/]/).pop() ?? '')
-          .normalize('NFC')
-          // eslint-disable-next-line no-control-regex -- Strip controls from an untrusted filename.
-          .replace(/[\u0000-\u001f\u007f]/g, '')
-          .trim() || 'file';
+      const filename = sanitizeFilename(file.name);
       const suffix =
         filename.lastIndexOf('.') > 0
           ? filename.slice(filename.lastIndexOf('.') + 1).toLowerCase()
           : '';
       const ext = /^[a-z0-9]{1,32}$/.test(suffix) ? suffix : '';
-      const basename = `${id}${ext ? `.${ext}` : ''}`;
-      const key = storagePrefix ? `${storagePrefix}/${basename}` : basename;
+      const key = objectKey(storagePrefix, { id, ext });
       const mimeType = validMime(file.type);
       owned.push(key); // A failed put may have left a partial object.
+      // Stored with the object, so a storage URL that serves it directly, public or signed, downloads it as the
+      // content route does instead of rendering it on the storage's origin.
       await disk.putStream(
         key,
         Readable.fromWeb(file.stream() as NodeReadableStream<Uint8Array>),
-        { contentType: mimeType, contentLength: file.size },
+        {
+          contentType: mimeType,
+          contentLength: file.size,
+          contentDisposition: attachmentDisposition(filename),
+        },
       );
       const metadata = await disk.getMetaData(key);
       if (
@@ -489,6 +558,7 @@ export class ServerFileRepositoryManager {
       };
     };
     const compensate = async (
+      disk: NocoBaseDriveDisk | undefined,
       keys: string[],
       cause: unknown,
       databaseAttempted: boolean,
@@ -513,7 +583,7 @@ export class ServerFileRepositoryManager {
         }
       }
       const results = await Promise.allSettled(
-        keys.map((key) => this.drive.use(options.disk).delete(key)),
+        keys.map((key) => disk!.delete(key)),
       );
       const failures = results.filter((result) => result.status === 'rejected');
       if (failures.length)
@@ -530,6 +600,7 @@ export class ServerFileRepositoryManager {
       throw cause;
     };
     const cleanAfterRollback = async (
+      disk: NocoBaseDriveDisk | undefined,
       owned: readonly string[],
     ): Promise<void> => {
       // Verify through the root connection: a lost commit acknowledgement must retain committed objects.
@@ -537,35 +608,48 @@ export class ServerFileRepositoryManager {
         collection,
         connection.name,
       );
-      for (const key of owned) {
-        if (!(await committed.exists({ filter: { key, disk: options.disk } })))
-          await this.drive.use(options.disk).delete(key);
-      }
+      // Every key is tried even when one fails, so a single storage error never leaves the rest behind.
+      const results = await Promise.allSettled(
+        owned.map(async (key) => {
+          if (
+            !(await committed.exists({ filter: { key, disk: options.disk } }))
+          )
+            await disk!.delete(key);
+        }),
+      );
+      const failures = results.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason as unknown] : [],
+      );
+      if (failures.length)
+        throw new FileRepositoryError(
+          'FILE_CLEANUP_FAILED',
+          'Some objects of a rolled back upload could not be removed.',
+          { cause: new AggregateError(failures) },
+        );
     };
     const operations: FileOperations = {
       validateCollection,
       getUrl,
       getStorageUrl: async (record) => {
-        const disk = this.drive.use(record.disk);
-        try {
-          const url =
-            (await disk.getVisibility(record.key)) === 'public'
-              ? await disk.getUrl(record.key)
-              : await disk.getSignedUrl(record.key, { expiresIn: '5 mins' });
-          if (
-            !url ||
-            (!url.startsWith('/') && !/^https?:\/\//i.test(url)) ||
-            url.startsWith('//')
-          )
-            throw new Error('Unsupported storage URL.');
-          return url;
-        } catch (cause) {
-          throw new FileRepositoryError(
-            'STORAGE_URL_UNAVAILABLE',
-            'The file disk cannot generate a storage URL.',
-            { cause },
-          );
-        }
+        const disk = await this.drive.useRecorded(record.disk);
+        return storageUrl(async () =>
+          (await disk.getVisibility(record.key)) === 'public'
+            ? disk.getUrl(record.key)
+            : disk.getSignedUrl(record.key, signedDownload(record)),
+        );
+      },
+      getDownloadUrl: async (record) => {
+        const disk = await this.drive.useRecorded(record.disk);
+        if (!signedUrlsForceDisposition(disk.driver)) return null;
+        // A signed request works whatever the object's ACL, so no visibility lookup is needed, and objects stored
+        // before their disposition was, or by another writer, still download.
+        return storageUrl(() =>
+          disk.getSignedUrl(record.key, signedDownload(record)),
+        );
+      },
+      isRemoteDisk: (name) => {
+        const driver = this.drive.use(name).driver;
+        return signedUrlsForceDisposition(driver);
       },
       uploadOne: async ({ file }) => {
         await validateCollection();
@@ -575,17 +659,19 @@ export class ServerFileRepositoryManager {
             'Exactly one File is required.',
           );
         const owned: string[] = [];
+        let disk: NocoBaseDriveDisk | undefined;
         options.transaction?.afterRollback(async () => {
-          await cleanAfterRollback(owned);
+          await cleanAfterRollback(disk, owned);
         });
         let result: UploadOneResult;
         let databaseAttempted = false;
         try {
-          const values = await store(file, owned);
+          disk = this.drive.use(options.disk);
+          const values = await store(disk, file, owned);
           databaseAttempted = true;
           result = await writable.createOne({ values });
         } catch (cause) {
-          return compensate(owned, cause, databaseAttempted);
+          return compensate(disk, owned, cause, databaseAttempted);
         }
         return {
           ...result,
@@ -607,21 +693,23 @@ export class ServerFileRepositoryManager {
             'At least one File is required.',
           );
         const owned: string[] = [];
+        let disk: NocoBaseDriveDisk | undefined;
         options.transaction?.afterRollback(async () => {
-          await cleanAfterRollback(owned);
+          await cleanAfterRollback(disk, owned);
         });
         let result: UploadManyResult;
         let databaseAttempted = false;
         try {
+          disk = this.drive.use(options.disk);
           const values: FileRecord[] = [];
-          for (const file of files) values.push(await store(file, owned));
+          for (const file of files) values.push(await store(disk, file, owned));
           databaseAttempted = true;
           result = await writable.createMany({
             values: values as [FileRecord, ...FileRecord[]],
             select: (s) => s.fields(...FILE_COLUMNS),
           });
         } catch (cause) {
-          return compensate(owned, cause, databaseAttempted);
+          return compensate(disk, owned, cause, databaseAttempted);
         }
         return {
           ...result,
@@ -703,6 +791,87 @@ function normalizeFileResult(
   if (mutationResult && 'records' in value)
     return { ...value, records: normalizeFileResult(value.records) };
   return normalizeFileRecord(value);
+}
+
+/** The key an upload stores a record's object under: `<storagePrefix>/<id>.<ext>`, or `<id>.<ext>` at the root. */
+export function objectKey(
+  storagePrefix: string,
+  record: Pick<FileRecord, 'id' | 'ext'>,
+): string {
+  const basename = `${record.id}${record.ext ? `.${record.ext}` : ''}`;
+  return storagePrefix ? `${storagePrefix}/${basename}` : basename;
+}
+
+/** The longest stored filename, in characters; longer names keep their extension and lose the end of their stem. */
+export const MAX_FILENAME_LENGTH = 255;
+
+/**
+ * An untrusted client filename made safe to store and to put in a header: no client path, no control characters
+ * (C0, DEL and C1), no bidirectional overrides that make `evil\u202Efdp.exe` read as `evilexe.pdf`, NFC, and at most
+ * {@link MAX_FILENAME_LENGTH} characters so a `Content-Disposition` header stays well under proxy header limits.
+ */
+export function sanitizeFilename(name: string): string {
+  const cleaned = (
+    Buffer.from(name).toString('utf8').split(/[\\/]/).pop() ?? ''
+  )
+    .normalize('NFC')
+    .replace(
+      // eslint-disable-next-line no-control-regex -- Strip controls and bidirectional formatting from an untrusted filename.
+      /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+      '',
+    )
+    .trim();
+  const characters = [...cleaned];
+  if (characters.length <= MAX_FILENAME_LENGTH) return cleaned || 'file';
+  const dot = cleaned.lastIndexOf('.');
+  const extension =
+    dot > 0 && cleaned.length - dot <= 33 ? [...cleaned.slice(dot)] : [];
+  return (
+    characters
+      .slice(0, characters.length - extension.length)
+      .slice(0, MAX_FILENAME_LENGTH - extension.length)
+      .join('')
+      .trimEnd() + extension.join('')
+  );
+}
+
+/** `attachment` with the RFC 5987 encoded filename, the same header every download of a stored file carries. */
+export function attachmentDisposition(filename: string): string {
+  return `attachment; filename*=UTF-8''${encodeURIComponent(sanitizeFilename(filename)).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+}
+
+/** The signed URL options that make the storage answer as an attachment under the record's name. */
+function signedDownload(
+  record: Pick<FileRecord, 'key'> & Partial<Pick<FileRecord, 'filename'>>,
+): { expiresIn: string; contentDisposition: string } {
+  return {
+    expiresIn: '5 mins',
+    contentDisposition: attachmentDisposition(
+      typeof record.filename === 'string' && record.filename
+        ? record.filename
+        : (record.key.split('/').pop() ?? 'file'),
+    ),
+  };
+}
+
+/** A storage URL the content route may redirect to: absolute HTTP(S) or root-relative, never protocol-relative. */
+async function storageUrl(create: () => Promise<string>): Promise<string> {
+  try {
+    const url = await create();
+    if (
+      !url ||
+      (!url.startsWith('/') && !/^https?:\/\//i.test(url)) ||
+      url.startsWith('//')
+    )
+      throw new Error('Unsupported storage URL.');
+    return url;
+  } catch (cause) {
+    throw new FileRepositoryError(
+      'STORAGE_URL_UNAVAILABLE',
+      'The file disk cannot generate a storage URL.',
+      { cause },
+    );
+  }
 }
 
 export function validMime(value: string): string {

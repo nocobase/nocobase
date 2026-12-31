@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { extract } from 'tar';
+import { extractArchive } from '@nocobase/tar';
 import { EXIT_INVALID, InstallerError, isInstallerError } from './errors.ts';
 import {
   RELEASE_APP_DIR,
@@ -10,7 +10,11 @@ import {
   stagingDir,
   type Layout,
 } from './layout.ts';
-import { currentNodeMajor, rebuildCommandLine } from './prechecks.ts';
+import {
+  currentLibc,
+  currentNodeMajor,
+  rebuildCommandLine,
+} from './prechecks.ts';
 import { CommandFailedError, tail } from './run-command.ts';
 import type { BuildTarget } from './state.ts';
 
@@ -30,21 +34,25 @@ export type Dialect = (typeof DIALECTS)[number];
 
 export function verifyBuildTarget(
   target: BuildTarget | undefined,
-  expected: { platform: string; arch: string; nodeMajor: number } = {
+  expected: BuildTarget = {
     platform: process.platform,
     arch: process.arch,
     nodeMajor: currentNodeMajor(),
+    libc: currentLibc(),
   },
 ): BuildTarget {
   if (
     !target ||
     target.platform !== expected.platform ||
     target.arch !== expected.arch ||
-    target.nodeMajor !== expected.nodeMajor
+    target.nodeMajor !== expected.nodeMajor ||
+    (expected.platform === 'linux' &&
+      target.libc &&
+      target.libc !== expected.libc)
   ) {
     throw new InstallerError(
       'BUILD_TARGET_MISMATCH',
-      `The build targets ${target ? `${target.platform}-${target.arch} on Node ${target.nodeMajor}` : 'an unknown platform'}, but this machine is ${expected.platform}-${expected.arch} on Node ${expected.nodeMajor}.`,
+      `The build targets ${target ? `${target.platform}-${target.arch}${target.libc ? ` (${target.libc})` : ''} on Node ${target.nodeMajor}` : 'an unknown platform'}, but this machine is ${expected.platform}-${expected.arch}${expected.libc ? ` (${expected.libc})` : ''} on Node ${expected.nodeMajor}.`,
     );
   }
   return target;
@@ -126,14 +134,7 @@ export async function unpackRelease(
   try {
     await mkdir(stagedApp, { recursive: true });
     try {
-      // The library `pnpm build --tar` packs with, so a deployment needs no `tar` of its own. Synchronous for the same
-      // reason the packing is: on a tree this size the promise form can leave the event loop with nothing pending.
-      extract({
-        file: options.archive,
-        cwd: stagedApp,
-        strict: true,
-        sync: true,
-      });
+      await extractArchive(options.archive, stagedApp);
     } catch (error) {
       throw stepFailure(
         'UNPACK_FAILED',

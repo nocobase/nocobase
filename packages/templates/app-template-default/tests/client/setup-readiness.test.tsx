@@ -213,7 +213,8 @@ it('checks real API-client results, links to scoped management and rechecks on r
       fetch: answerApi(calls),
     },
   );
-  const action = await screen.findByRole('link', {
+  // A link styled as a button (`nativeButton={false}`) keeps the button role.
+  const action = await screen.findByRole('button', {
     name: 'Manage Finance reviewer members',
   });
   expect(action).toHaveAttribute(
@@ -236,7 +237,9 @@ it('checks real API-client results, links to scoped management and rechecks on r
   });
   total = 0;
   fireEvent(window, new Event('focus'));
-  await screen.findByRole('link', { name: 'Manage Finance reviewer members' });
+  await screen.findByRole('button', {
+    name: 'Manage Finance reviewer members',
+  });
   total = 1;
   const refresh = screen.getByRole('button', { name: 'Check again' });
   await userEvent.click(refresh);
@@ -301,7 +304,10 @@ it('allows read-only inspection without offering role assignment', async () => {
             data: {
               unrestricted: false,
               permissions: [
-                { resource: { type: 'user', id: '*' }, actions: ['read'] },
+                {
+                  resource: { type: 'resource', id: 'users' },
+                  actions: ['view'],
+                },
               ],
             },
           }
@@ -350,7 +356,8 @@ it('uses short action copy for long role labels and rechecks the mounted feature
           : { data: [], meta: { total } },
     ),
   });
-  const link = await screen.findByRole('link');
+  // A link styled as a button (`nativeButton={false}`) keeps the button role.
+  const link = (await screen.findByText('Manage members')).closest('a')!;
   expect(link.textContent).toBe('Manage members');
   expect(link).toHaveAttribute(
     'aria-label',

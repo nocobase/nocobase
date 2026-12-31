@@ -23,9 +23,20 @@ export interface AuthenticationClientOptions {
   /**
    * The single sign-on or social providers the application's sign-in page shows a button for, by provider id, such as
    * `['github']`. The Authentication page lists only these as sign-in page entries; a provider configured
-   * on the server without a button here is shown as configured but not on the sign-in page.
+   * on the server without a button here is shown as configured but not on the sign-in page. Leave it out when the page
+   * uses `useAuthenticatorSignInButtons()`, which shows every authenticator in use: those then count as shown, and
+   * only a provider configured in code without a button is marked.
    */
   readonly signInButtons?: readonly string[];
+  /**
+   * The sign-in methods other plugins add whose entry the application's sign-in page renders, by the `id` each plugin
+   * registers its method under with `signInMethodsToken.add()`, such as `['ldap']` for the LDAP tab of
+   * `useLdapSignInMethod()`; the Authentication page shows that id beside an entry it marks as not shown. Once
+   * declared, the Authentication page lists only these as sign-in page entries and marks any other enabled method
+   * with a sign-in entry as not shown; `[]` declares that the page renders none. Left out, every enabled method with a
+   * sign-in entry counts as shown, as on a page that uses `useAuthenticatorSignInMethods()`.
+   */
+  readonly signInMethods?: readonly string[];
 }
 
 /**

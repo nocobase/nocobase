@@ -11,9 +11,10 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runLogPath, runnerPaths } from '../src/lib/home.ts';
+import { spoolPaths } from '../src/core/events.ts';
 import ConfigSet from '../src/commands/config/set.ts';
 import { localCommand } from './command-fixture.ts';
 import { readRecords } from '../src/core/supervisor.ts';
@@ -30,6 +31,7 @@ import {
   git,
   groupAlive,
   makeRemote,
+  makeRemoteTemplate,
   registerRunner,
   removeDir,
   startDaemon,
@@ -78,6 +80,18 @@ describe('runner end to end', () => {
     removeDir(home);
     removeDir(workRootOf(home));
     removeDir(scratch);
+  });
+
+  let remoteTemplate: string | undefined;
+  function createRemote() {
+    if (!remoteTemplate) {
+      remoteTemplate = tempDir('runner-e2e-template-');
+      makeRemoteTemplate(remoteTemplate);
+    }
+    return makeRemote(scratch, 'origin-repo', remoteTemplate);
+  }
+  afterAll(() => {
+    if (remoteTemplate) removeDir(remoteTemplate);
   });
 
   const seedRunner = () => server.seedRunner(home, { appcli: fakeCli });
@@ -295,7 +309,7 @@ describe('runner end to end', () => {
   });
 
   it('runs a read-only step in the fixed directory without publishing or discarding its state', async () => {
-    const remote = makeRemote(scratch);
+    const remote = createRemote();
     // The run writing the subject's code holds its work directory.
     const held = `${workDirOf('PM-8')}.lock`;
     mkdirSync(held, { recursive: true });
@@ -346,7 +360,7 @@ describe('runner end to end', () => {
   });
 
   it('claims, streams events and observes an explicit agent push', async () => {
-    const remote = makeRemote(scratch);
+    const remote = createRemote();
     await daemon();
     // The production server dispatches only after the runner reports an authenticated tool.
     await waitFor(
@@ -590,6 +604,65 @@ describe('runner end to end', () => {
     await waitFor(() => !existsSync(file), 5_000, 'credentials removal');
   });
 
+  it.each(['worker', 'supervisor'] as const)(
+    'cleans up blocked conversation uploads after %s cancellation',
+    async (mode) => {
+      const run = server.enqueue({
+        outputBlocks: true,
+        prompt: {
+          system: '',
+          session: 'fresh',
+          turn: 'say ready\nwait-input\nusage demo 12 7\nsay received\nwait-input',
+        },
+      });
+      const id = run.payload.run.id;
+      const files = spoolPaths(runnerPaths(home).runsDir, id);
+      await daemon();
+      const pid = await waitFor(
+        () =>
+          server.events(id).some((event) => event.content === 'ready') &&
+          existsSync(files.ack)
+            ? server.workerPid(id)
+            : undefined,
+        15_000,
+        'first acknowledgement',
+      );
+      server.eventsDown = true;
+      const input = server.addInput(id, 'continue');
+      await waitFor(
+        () =>
+          server.eventsFailures > 0 &&
+          readFileSync(files.spool, 'utf8').includes('received'),
+        5000,
+        'blocked upload',
+      );
+      if (mode === 'supervisor') process.kill(pid, 'SIGSTOP');
+      try {
+        server.cancel(id);
+        await waitFor(
+          () => run.status === 'cancelled',
+          FAST_TIMINGS.cancelGraceMs + 4000,
+          'cancel ack',
+        );
+        if (mode === 'worker')
+          expect(run.cancelAck).toMatchObject({
+            sessionId: expect.stringMatching(/^echo-/),
+            handledInputIds: [input.id],
+            usage: [{ model: 'demo', inputTokens: 12, outputTokens: 7 }],
+          });
+        else expect(run.cancelAck).toEqual({});
+        await waitFor(
+          () => !existsSync(files.ack) && !existsSync(files.spool),
+          2000,
+          'spool cleanup',
+        );
+      } finally {
+        if (mode === 'supervisor' && groupAlive(pid))
+          process.kill(pid, 'SIGCONT');
+      }
+    },
+  );
+
   it('delivers an input that arrives mid-run and covers it on complete', async () => {
     const run = server.enqueue({
       prompt: {
@@ -735,7 +808,7 @@ describe('runner end to end', () => {
   it.each(['normal', 'forced'] as const)(
     'stops the process group within 15 s and retains shared work before the %s cancel acknowledgement',
     async (mode) => {
-      const remote = makeRemote(scratch);
+      const remote = createRemote();
       const run = server.enqueue({
         workspace: {
           dirs: [
@@ -904,6 +977,42 @@ describe('runner end to end', () => {
       5_000,
       'credentials removal',
     );
+  });
+
+  it('stops a running tool and reports why the server rejected its events', async () => {
+    const run = server.enqueue({
+      prompt: {
+        system: '',
+        session: 'fresh',
+        turn: 'say reject this batch\nhang',
+      },
+    });
+    let rejected = false;
+    server.eventRejection = (events) => {
+      if (!events.some((event) => event.content === 'reject this batch'))
+        return undefined;
+      rejected = true;
+      return 'events.0.tool: Invalid tool title';
+    };
+    await daemon();
+    const id = run.payload.run.id;
+    const pid = await waitFor(() => server.workerPid(id), 15_000, 'worker pid');
+    await waitFor(() => rejected, 10_000, 'server to reject the batch');
+    await waitFor(() => run.status === 'failed', 5_000, 'failure report');
+    expect(run.fail).toMatchObject({
+      reason: 'unknown',
+      detail: expect.stringContaining(
+        'INVALID_INPUT: events.0.tool: Invalid tool title',
+      ),
+    });
+    await waitFor(
+      () => !groupAlive(pid),
+      5_000,
+      'the process group to disappear',
+    );
+    const files = spoolPaths(runnerPaths(home).runsDir, id);
+    expect(existsSync(files.spool)).toBe(false);
+    expect(existsSync(files.ack)).toBe(false);
   });
 
   it('recovers an orphaned run after the daemon is killed with SIGKILL', async () => {

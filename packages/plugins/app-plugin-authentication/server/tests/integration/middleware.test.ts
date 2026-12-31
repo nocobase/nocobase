@@ -73,6 +73,18 @@ describe('Auth middleware', () => {
       router.get('/optional', auth.optional(), (context) =>
         context.json({ ok: true }),
       );
+      for (const mode of ['required', 'optional'] as const) {
+        const path = '/skip-' + mode;
+        router.get(path, auth[mode]({ skip: () => true }), (context) =>
+          context.json({ hasAuth: context.get('auth') !== undefined }),
+        );
+      }
+      for (const path of ['/skip-required', '/skip-optional']) {
+        const skipped = await router.request(path, {
+          headers: { 'x-test-credential': 'expired' },
+        });
+        expect(await skipped.json()).toEqual({ hasAuth: false });
+      }
       for (const path of ['/required', '/optional']) {
         const response = await router.request(path, {
           headers: { 'x-test-credential': 'expired' },

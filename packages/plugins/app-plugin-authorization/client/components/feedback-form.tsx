@@ -7,6 +7,7 @@ import {
   type FormFeedbackState,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import {
   createContext,
   useContext,
@@ -44,7 +45,7 @@ export interface FeedbackFormProps extends Omit<
   /**
    * The form's current values, read when the user tries to leave: React Hook Form's `form.getValues`. With
    * `savedValues`, an enclosing route overlay asks "Discard changes?" whenever they differ, whatever changed them:
-   * typing, a Select, a date or relation picker, an upload, or a restored draft (mobile.md M7.4).
+   * typing, a Select, a date or relation picker, an upload, or a restored draft (ui-rules.md T3.9).
    */
   readonly values?: () => unknown;
   /**
@@ -124,7 +125,7 @@ export function FeedbackForm({
   ref,
   ...props
 }: FeedbackFormProps): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const unsavedValues = useContext(UnsavedValuesContext);
   const valuesRef = useRef(values);
   const savedValuesRef = useRef(savedValues);
@@ -465,7 +466,13 @@ export function FeedbackForm({
           feedback.invalid(
             invalid.map((control) => ({
               field: control.dataset.fieldPath ?? control.name,
-              message: control.validationMessage,
+              message: control.validity.valueMissing
+                ? t('formFeedback.required', {
+                    defaultValue: 'Fill in this field.',
+                  })
+                : t('formFeedback.invalidValue', {
+                    defaultValue: 'Check this value.',
+                  }),
             })),
             current,
           );
@@ -537,22 +544,44 @@ export function FeedbackForm({
       {children}
       {errors.map((entry) => {
         const control = feedback.field(entry.id)?.control();
-        return control?.parentElement && !existingFieldError(control)
-          ? createPortal(
-              <p
-                id={`${entry.id}-error`}
-                data-form-feedback-error
-                className='text-sm text-destructive'
-              >
-                {entry.message}
-              </p>,
-              control.parentElement,
-              entry.id,
-            )
-          : null;
+        if (!control?.parentElement || existingFieldError(control)) return null;
+        const message = (
+          <p
+            id={`${entry.id}-error`}
+            data-form-feedback-error
+            className='text-sm text-destructive'
+          >
+            {entry.message}
+          </p>
+        );
+        const group = control.closest<HTMLElement>('[data-slot="input-group"]');
+        return group ? (
+          <AfterInputGroup key={entry.id} group={group}>
+            {message}
+          </AfterInputGroup>
+        ) : (
+          createPortal(message, control.parentElement, entry.id)
+        );
       })}
     </form>
   );
+}
+
+/** Renders directly below an input group: its border encloses the control's own parent, and what follows it, such as a link, stays below the message. */
+function AfterInputGroup({
+  group,
+  children,
+}: {
+  readonly group: HTMLElement;
+  readonly children: ReactNode;
+}): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- One host element for this mount.
+  const [host] = useState(() => document.createElement('div'));
+  useLayoutEffect(() => {
+    group.after(host);
+    return () => host.remove();
+  }, [group, host]);
+  return createPortal(children, host);
 }
 
 function ancestors(control: HTMLElement): HTMLElement[] {

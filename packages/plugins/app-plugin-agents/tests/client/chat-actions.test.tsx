@@ -7,7 +7,7 @@ import {
   cleanup,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ChatClientProvider } from '../../client/chat/controller.js';
+import { ChatClientProvider } from '../../client/chat/controller-host.js';
 import { useConversationActions } from '../../client/chat/use-chat.js';
 import { agentsQueryClient } from '../../client/query.js';
 import { chatKeys } from '../../client/chat/keys.js';

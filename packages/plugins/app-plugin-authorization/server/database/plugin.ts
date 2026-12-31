@@ -50,7 +50,19 @@ export function databasePlugin(database?: DatabaseManager): DatabasePlugin {
         authorizeUnrestricted: (request) =>
           authorizer.authorizeUnrestricted(request),
       });
+      authz.resources.onDefine((def) => {
+        for (const name of def.collection
+          ? [def.collection]
+          : Object.values(def.collections ?? {})) {
+          if (!api.collections.has(name))
+            api.collections.add({
+              name,
+              title: def.collection ? def.title : name,
+            });
+        }
+      });
       api.attach({
+        resources: authz.resources,
         compositeResources: authz.compositeResources,
         middleware: () => authz.middleware(),
         ...(connection ? { connection } : {}),

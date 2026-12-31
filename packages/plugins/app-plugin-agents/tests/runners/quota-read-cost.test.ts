@@ -10,14 +10,14 @@ it.each([1, 10, 50])(
   async (n) => {
     const counts = new Map<string, number>([
       // The Agent page no longer reads the retired discovery preferences.
-      ['/agents', 5],
+      ['/settings/agents', 5],
       ['/agents/available', 5],
       // Native chat also reads model services and the configured default once per catalog.
       ['/agents/chatAgents', 8],
-      ['/agents/runners', 4],
-      ['/agents/runners/:id', 5],
+      ['/settings/agents/runners', 4],
+      ['/settings/agents/runners/:id', 5],
       // Empty history probes dated and never-started ranges, reads runner visibility, and counts all runs once.
-      ['/agents/runners/:id/runs', 4],
+      ['/settings/agents/runners/:id/runs', 4],
     ]);
     h = await createHarness();
     const models = Array.from({ length: n }, (_, index) => ({
@@ -42,12 +42,12 @@ it.each([1, 10, 50])(
       );
     const client = await h.database.connection().client<Knex>();
     for (const endpoint of [
-      '/agents',
+      '/settings/agents',
       '/agents/available',
       '/agents/chatAgents',
-      '/agents/runners',
-      `/agents/runners/${runnerId}`,
-      `/agents/runners/${runnerId}/runs`,
+      '/settings/agents/runners',
+      `/settings/agents/runners/${runnerId}`,
+      `/settings/agents/runners/${runnerId}/runs`,
     ]) {
       const request = () =>
         h.request('GET', endpoint, {
@@ -69,7 +69,7 @@ it.each([1, 10, 50])(
         ).length;
         expect(writes).toBe(0);
         expect(reads).toBe(counts.get(name));
-        if (name === '/agents/runners/:id/runs') {
+        if (name === '/settings/agents/runners/:id/runs') {
           expect(result.body.meta.total).toBe(0);
           expect(
             sql.filter((query) => /count\(\*\)/i.test(query)),
@@ -102,12 +102,16 @@ it('bounds directory rows to one page and excludes private detail fields from th
     })
     .where('id', '=', runner.runnerId)
     .execute();
-  const detail = await h.request('GET', `/agents/runners/${runner.runnerId}`, {
-    user: 'alice',
-  });
+  const detail = await h.request(
+    'GET',
+    `/me/agents/runners/${runner.runnerId}`,
+    {
+      user: 'alice',
+    },
+  );
   expect(detail.body.data.workspaceUsage.count).toBe(1000);
   expect(detail.body.data.workspaceUsage.workspaces).toEqual([]);
-  const list = await h.request('GET', '/agents/runners', { user: 'alice' });
+  const list = await h.request('GET', '/me/agents/runners', { user: 'alice' });
   for (const field of ['policy', 'variables', 'load', 'quotaRevision'])
     expect(list.body.data[0]).not.toHaveProperty(field);
   // Quota is listed per tool: only current tool quota, never other unavailable models.
@@ -118,7 +122,7 @@ it('bounds directory rows to one page and excludes private detail fields from th
   });
   const page = await h.request(
     'GET',
-    `/agents/runners/${runner.runnerId}/workspaces?page=2&pageSize=25&unknown=ignored`,
+    `/me/agents/runners/${runner.runnerId}/workspaces?page=2&pageSize=25&unknown=ignored`,
     { user: 'alice' },
   );
   expect(page.status).toBe(200);
@@ -129,7 +133,7 @@ it('bounds directory rows to one page and excludes private detail fields from th
     (
       await h.request(
         'GET',
-        `/agents/runners/${runner.runnerId}/workspaces?pageSize=101`,
+        `/me/agents/runners/${runner.runnerId}/workspaces?pageSize=101`,
         { user: 'alice' },
       )
     ).status,

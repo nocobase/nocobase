@@ -10,10 +10,48 @@ import skillsEnUS from './skills.en-US.js';
 import servicesEnUS from './services.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
+import mcpEnUS from './mcp.en-US.js';
+import cliSettingsEnUS from './cli-settings.en-US.js';
 
 const pages = {
+  actionEditor: {
+    title: 'Action permissions',
+    scopeTitle: 'Permission scope',
+    hint: 'An agent can only perform actions within this scope that the active user also has permission to run.',
+    scopes: {
+      callerBusiness: {
+        title: 'Follow current user (business operations only)',
+        description:
+          'Dynamically follows the active user’s business permissions (excludes System settings and high-risk operations). New business modules work automatically.',
+      },
+      custom: {
+        title: 'Custom scope',
+        description:
+          'Choose the exact actions this agent may perform, still intersected with the active user’s permissions. Enable System settings actions here when needed.',
+      },
+    },
+    templates: {
+      businessReadOnly: 'Read-only business operations',
+      opsReadOnly: 'Read-only troubleshooting (System settings)',
+    },
+    app: 'Business actions',
+    portals: 'Multi-portal',
+    settings: 'System settings (Ops)',
+    optIn:
+      'System access is off by default. The preset replaces this tab’s selection with read-only checks.',
+    preset: 'Preset: Read-only troubleshooting',
+    clear: 'Clear selection',
+    all: 'All',
+    granted: 'Granted',
+    risk: 'Risk',
+    search: 'Search actions',
+    default: 'Default',
+    empty: 'No matching actions',
+    hidden: 'Hidden human-only actions',
+  },
   myConversations: 'My conversations',
   fileUsage: 'Chat attachments',
+  skillFileUsage: 'Skill files',
   modelSuggestions: {
     design:
       'Strongest reasoning: proposals, architecture, hard investigations and reviews of important changes; also routine implementation, cross-package changes and writing proposals.',
@@ -43,11 +81,13 @@ const pages = {
     back: 'Back',
     cancel: 'Cancel',
     close: 'Close',
+    done: 'Done',
     delete: 'Delete',
     edit: 'Edit',
     save: 'Save',
   },
   common: {
+    filters: 'Filters',
     refresh: 'Refresh',
     cancel: 'Cancel',
     copy: 'Copy',
@@ -90,6 +130,46 @@ const pages = {
     INVALID_INPUT: 'Some values are not valid.',
     SECRETS_KEY_MISSING:
       'Variables cannot be saved or shown: the server has no secrets key. Ask an administrator to set secrets.keys in the application configuration.',
+    details: {
+      AGENT_EXISTS: 'This model already has an agent.',
+      AGENT_CHAT_LIMITED:
+        'The team default Agent must be one everyone may chat with.',
+      AGENT_MANAGED: 'This action is not available for this agent.',
+      CHAT_AGENT_UNAVAILABLE: 'This Chat Agent is not available.',
+      EFFORT_UNSUPPORTED:
+        'This agent does not support the chosen reasoning effort. Choose another one.',
+      MODEL_KEY_REQUIRED:
+        'Enter the API key again after changing the provider, protocol, host, or port.',
+      MODEL_UNAVAILABLE: 'This model is not available.',
+      NO_CHAT_AGENT: 'There is no Chat Agent you may use.',
+      SERVICE_UNAVAILABLE:
+        'This model service does not exist or is turned off.',
+      NO_CHAT_MODEL: 'No enabled chat model is configured.',
+      SKILL_ARCHIVE_INVALID: 'This file is not a zip archive that can be read.',
+      SKILL_FILE_MISSING:
+        'The archive has no SKILL.md at its root or in its only top folder.',
+      SKILL_TOO_LARGE: 'The skill is over the total size limit.',
+      SKILL_TOO_MANY_FILES: 'The skill has too many files.',
+      tooLarge: 'A file in the skill is over the size limit.',
+    },
+    AGENT_TEAM_DEFAULT:
+      'This agent is the team default Agent. Choose another team default above first.',
+  },
+  modelChecks: {
+    timeout: 'the request timed out',
+    unreachable: 'the provider could not be reached',
+    httpStatus: 'the provider answered HTTP {{status}}',
+    noApiKey: 'the service has no API key',
+    baseUrlRequired: 'the provider needs a base URL',
+    invalidModelList: 'the provider’s model list is not valid JSON',
+    badResponse: 'the provider’s answer could not be read',
+    noVector: 'the model returned no vector',
+    wrongDimensions:
+      'the model returned vectors of {{size}} dimensions, not {{dimensions}}',
+    providerUnavailable:
+      'the provider “{{provider}}” is not available: its plugin is not installed or enabled',
+    kindUnsupported: '{{provider}} does not offer this kind of model',
+    unexpected: 'unknown reason',
   },
   command: {
     copy: 'Copy',
@@ -102,6 +182,8 @@ const pages = {
     opencode: 'OpenCode',
     pi: 'Pi',
     antigravity: 'Antigravity CLI',
+    'command-code': 'Command Code',
+    trae: 'TRAE CLI',
     gemini: 'Gemini CLI',
     copilot: 'GitHub Copilot',
     cursor: 'Cursor',
@@ -121,9 +203,6 @@ const pages = {
   agents: {
     unavailableNow: 'Unavailable now',
     title: 'Agents',
-    description:
-      'Add agents from the models runtimes report. The Lead Agent hands each step of an issue to the agent whose description fits it.',
-    fromRunners: 'Agents from runtimes',
     display: {
       search: 'Search models or providers',
       select: 'Select {{name}}',
@@ -139,12 +218,9 @@ const pages = {
     loadFailed: 'Could not load the agents',
     loadMore: 'Load more',
     emptyTitle: 'No agents yet',
-    emptyDescription:
-      'Connect a runtime with a coding tool signed in, then add an agent from Available models.',
-    noneInFilter: 'No agent here.',
-    howToAdd:
-      'To add an agent, install a coding tool on a runtime and sign in to a model you may use: once the runtime reports it, add it from Available models by writing what it is good at. An agent only personal runtimes have works only on issues their owners start.',
-    goodAtMissing: 'Not written yet',
+    noneEnabled: 'No enabled agents',
+    noneEnabledHint:
+      'Every agent is disabled. Switch the state filter to see them.',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',
@@ -172,6 +248,7 @@ const pages = {
     effort: {
       default: "Tool's default",
       off: 'Off',
+      none: 'Off',
       minimal: 'Minimal',
       low: 'Low',
       medium: 'Medium',
@@ -184,16 +261,11 @@ const pages = {
       reportedBy_one: 'Reported by {{count}} runtime online: {{names}}.',
       reportedBy_other: 'Reported by {{count}} runtimes online: {{names}}.',
       noRunnerNow: 'No runtime that has it is online now.',
-      goodAtHint:
-        'The Lead Agent decides what to hand this agent by these words. Say what it suits and what it does not.',
-      goodAtRequired: 'Write what it is good at before enabling it.',
-      effortHint: 'The Lead Agent cannot change it when it hands work over.',
+      effortHint: 'The level the agent runs work at.',
       personalOnly:
-        'Only personal runtimes have it: the Lead Agent hands it work only on issues their owners start.',
+        'Only personal runtimes have it: it takes only work their owners start.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Edit {{name}}',
       title: 'Edit {{name}}',
       enabled: 'Enabled',
       done: '{{name}} saved',
@@ -201,65 +273,26 @@ const pages = {
     },
     available: {
       open: 'Add agent',
-      title: 'Available models',
-      description:
-        'Only the tools a runtime has checked are ever detected and listed here. The application’s recommended combinations create and enable themselves as soon as a runtime reports them; add an agent from any other one.',
-      recommended: 'Enabled automatically when reported',
-      added: 'Added',
-      add: 'Add',
       status: {
         available: 'Available',
         needsSetup: 'Needs setup',
         versionTooOld: 'Version too low',
         failed: 'Detection failed',
       },
-      details: 'Tool details',
-      setupCommand: 'Needs setup: run {{command}} on the runtime.',
       setupUnknown:
         'This tool needs setting up, but we don’t know the command for it.',
       upgradeAdvice:
         'Upgrade the tool and its ACP adapter to the latest releases on the runtime, then refresh detection.',
-      minimumVersionUnknown:
-        'Minimum supported tool release: unknown. Consult the tool’s compatibility documentation.',
       noDetail: 'The tool gave no further detail.',
-      showMore: 'Show more',
-      showLess: 'Show less',
-      groupSearchPlaceholder: 'Search this tool’s models',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} models · {{runners}}',
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
-      noModels: 'No model here.',
-      selectedCount_one: '{{count}} selected',
-      selectedCount_other: '{{count}} selected',
-      addSelected: 'Add {{count}}',
-      confirmTitle_one: 'Add {{count}} agent',
-      confirmTitle_other: 'Add {{count}} agents',
-      confirmAction_one: 'Add {{count}}',
-      confirmAction_other: 'Add {{count}}',
-      goodAtNeeded: 'What is it good at?',
-      addedCount_one: 'Added {{count}} agent.',
-      addedCount_other: 'Added {{count}} agents.',
-      addedPartial:
-        'Added {{succeeded}}, {{failed}} could not be added. See the reason under each.',
-      addFailed:
-        '{{failed}} could not be added. See the reason under each; try again.',
     },
-  },
-  agentTypes: {
-    label: 'Agent type',
-    question: 'What kind of agent?',
-    online: 'Online',
-    runner: 'Runtime',
-    onlineHint:
-      'Answers in seconds on the server through a model service. No runtime needed; it cannot touch code.',
-    runnerHint:
-      'Drives a coding tool on a runtime and works in a working directory: code, files, commands.',
-    immutable:
-      'An agent keeps its type; create another agent for the other kind.',
-    onServer: 'On the server',
-    filterAll: 'All types',
-    noneOfType: 'No agent of this type.',
+    clearFilters: 'Clear filters',
+    emptyDescription:
+      'Add a Chat Agent from a model service, or a Coding Agent from a coding tool a runtime reports.',
+    emptyReadOnly:
+      'No agent has been added yet. Ask an administrator to add one.',
+    noMatch: 'No agent matches the search or filters.',
   },
   agentSkills: {
     title: 'Skills',
@@ -374,10 +407,53 @@ const pages = {
   scopes: { workdir: 'Working directory' },
   subjects: { conversation: 'Conversation', consultation: 'Consultation' },
   usage: {
+    refreshFailed:
+      'Could not refresh the usage. The figures below are from the last successful load.',
+    legacyChat: {
+      title: 'Chat conversations before the upgrade',
+      description:
+        'Recorded before Chat Agent conversations were counted with the runs above, so they are read by date and model only, without agent, person or conversation.',
+      turns: 'Turns',
+      origins: {
+        panel: 'Chat panel',
+        scope: 'Application assistant',
+        entry: 'Other entry',
+      },
+    },
+    export: {
+      label: 'Export',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Duration (ms)',
+      reasoning: 'Reasoning',
+    },
+    kpi: {
+      label: 'Key figures',
+      cost: 'Estimated cost',
+      coverage: '{{priced}} of {{total}} runs priced',
+      runs: 'Runs and turns',
+      duration: 'Working time {{duration}}',
+      tokens: 'Tokens',
+      cacheHit: 'Cache hit rate {{rate}}',
+      other: 'Other model use',
+      calls: 'Calls: {{count}}',
+    },
+    agentDeleted: 'Deleted',
+    builtinChat: 'Chat without an agent',
     otherUse: {
+      refreshFailed:
+        'Could not refresh the other model use. The figures below are from the last successful load.',
+      sources: {
+        knowledgeIndexing: 'Knowledge base indexing',
+        knowledgeSearch: 'Knowledge base search',
+        webSearch: 'Web search',
+      },
+      unpricedNote:
+        'Some of these models have no price yet, so their cost reads “—”.',
+      loadFailed: 'Could not load the other model use',
       title: 'Other model use',
       description:
-        'Model calls outside agent runs, such as indexing and searching the knowledge base.',
+        "The application's own model calls outside agents, such as indexing and searching the knowledge base.",
       purpose: 'Use',
       source: 'Asked by',
       model: 'Model',
@@ -391,18 +467,21 @@ const pages = {
     },
     title: 'Usage',
     description:
-      'What agent runs used and what they cost at the current model prices.',
+      'What Chat Agent conversations and Coding Agent runs used, and what they cost at the current model prices.',
     loadFailed: 'Could not load the usage',
     groupBy: 'Group by',
     groupByValue: 'Group by {{group}}',
-    empty: 'No runs in this period.',
+    empty: 'No usage in this period',
+    emptyHint: 'Choose a longer period to see earlier use.',
+    noMatch: 'No usage matches the filters in this period.',
     total: 'Total',
     noGroup: 'None',
     unknown: 'Unknown',
-    onlineTool: 'Online (model services)',
+    onlineTool: 'Chat Agent (model service)',
     setPrices: 'Set prices',
     chart: {
       title: 'Daily trend',
+      loadFailed: 'Unable to load the chart',
       metric: 'Show',
       cost: 'Cost',
       tokens: 'Tokens',
@@ -412,6 +491,9 @@ const pages = {
     pricedNote:
       'Cost covers {{priced}} of {{total}} runs; these models have no price yet: {{models}}.',
     filters: {
+      reset: 'Reset filters',
+      allTypes: 'All agent types',
+      agentType: 'Agent type',
       allGroups: 'All: {{group}}',
       agent: 'Agent',
       allAgents: 'All agents',
@@ -434,7 +516,7 @@ const pages = {
       subject: 'Subject',
       day: 'Day',
       model: 'Model',
-      tool: 'Coding tool',
+      tool: 'Source',
       type: 'Agent type',
     },
     columns: {
@@ -590,6 +672,21 @@ const pages = {
       'The application will not issue a credential for one of the run’s repositories.',
     unknown: 'The run failed.',
   },
+  format: {
+    accountWindow: 'Account',
+    days: '{{count}}d',
+    hours: '{{count}}h',
+    minutes: '{{count}}m',
+    seconds: '{{count}}s',
+    hoursMinutes: '{{hours}}h {{minutes}}m',
+    minutesSeconds: '{{minutes}}m {{seconds}}s',
+  },
+  pagination: {
+    previous: 'Previous',
+    next: 'Next',
+    page: 'Page {{page}} of {{pages}}',
+    total: '{{count}} in total',
+  },
 };
 
 /** The pages' texts with the permission titles the server registers (`shared/locales`). */
@@ -601,7 +698,9 @@ const enUS: typeof pages &
   typeof servicesEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
-  typeof runWaitEnUS = {
+  typeof runWaitEnUS &
+  typeof mcpEnUS &
+  typeof cliSettingsEnUS = {
   ...pages,
   openAgentSettings: panelEnUS.openAgentSettings,
   ...runtimesEnUS,
@@ -611,6 +710,8 @@ const enUS: typeof pages &
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,
+  ...mcpEnUS,
+  ...cliSettingsEnUS,
   access: accessEnUS.access,
 };
 
@@ -622,6 +723,7 @@ const withShell: typeof enUS & typeof shellEnUS = {
   agents: mergeLocale(enUS.agents, shellEnUS.agents),
   usage: mergeLocale(enUS.usage, shellEnUS.usage),
   me: shellEnUS.me,
+  cli: shellEnUS.cli,
 };
 
 export default withShell;

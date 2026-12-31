@@ -21,6 +21,7 @@ export type AppLocationKind = 'source' | 'deployment' | 'none';
  * `package.json` dependencies to edit, and none of the development tooling these commands spawn.
  */
 export const DEVELOPMENT_TOPICS: readonly string[] = Object.freeze([
+  'authorization',
   'build',
   'cli',
   'dev',
@@ -44,6 +45,7 @@ export const APPLICATION_TOPICS: readonly string[] = Object.freeze([
   'dist',
   'info',
   'locales',
+  'openapi',
   'screenshot',
   'secrets',
   'start',
@@ -57,6 +59,7 @@ export const TREE_COMMANDS: readonly string[] = Object.freeze(['commands']);
 
 export const builtinTopics: Readonly<Record<string, { description: string }>> =
   Object.freeze({
+    authorization: { description: 'Check authorization declarations.' },
     backup: {
       description: 'Create, verify, inspect and restore application backups.',
     },
@@ -71,6 +74,9 @@ export const builtinTopics: Readonly<Record<string, { description: string }>> =
     db: { description: 'Manage database migrations, seeds and locks.' },
     dist: { description: 'Retarget or check the built dist/.' },
     locales: { description: 'Check application localization.' },
+    openapi: {
+      description: 'Check and export the application’s OpenAPI document.',
+    },
     secrets: {
       description: 'Report and rotate the keys stored secrets are sealed with.',
     },

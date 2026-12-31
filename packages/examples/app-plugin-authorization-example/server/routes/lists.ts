@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization';
 import {
   apiErrorResponses,
@@ -12,6 +13,7 @@ import { PROJECTS, QUOTES, ORDERS } from '../sales-authorization.js';
 import {
   AUTHORIZATION_EXAMPLE_TAGS as tags,
   authorizeSalesAction,
+  optionalPolicies,
   forbiddenResponse,
   writableRepository,
   type SalesActionEnv,
@@ -26,7 +28,7 @@ import {
 
 /**
  * The sales lists page by page number. Each answers `{ data, meta }`, where `meta` carries the paging fields and the
- * page links the caller may follow (`navigation`), since those describe the list rather than any one record.
+ * lists the caller may read (`navigation`), since those describe the list rather than any one record.
  */
 export function createSalesListRoutes(
   database: DatabaseManager,
@@ -43,7 +45,7 @@ export function createSalesListRoutes(
       summary: 'List sales projects',
       operationId: 'authorizationExampleListProjects',
       description:
-        "The projects the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may edit it, and `meta.navigation` which sales pages it may open. Requires `composite:example.sales.projects` `view`.",
+        "The projects the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may edit it, and `meta.navigation` which lists it may read. Requires `resource:example.sales.projects` `view`.",
       responses: {
         200: listResponse(SalesProjectRow, SalesListMeta),
         ...apiErrorResponses,
@@ -91,7 +93,7 @@ export function createSalesListRoutes(
       summary: 'List sales quotes',
       operationId: 'authorizationExampleListQuotes',
       description:
-        "The quotes the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may edit or submit it, and `meta.navigation` which sales pages it may open. Requires `composite:example.sales.quotes` `view`.",
+        "The quotes the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may edit or submit it, and `meta.navigation` which lists it may read. Requires `resource:example.sales.quotes` `view`.",
       responses: {
         200: listResponse(SalesQuoteRow, SalesListMeta),
         ...apiErrorResponses,
@@ -103,7 +105,7 @@ export function createSalesListRoutes(
       const scope = c.var.authz;
       const page = await viewRecords(
         database,
-        c.var.salesPolicies[QUOTES],
+        c.var.salesPolicies.quotes,
         QUOTES,
         c.req.valid('query'),
       );
@@ -126,7 +128,7 @@ export function createSalesListRoutes(
         ['status'],
       );
 
-      const projectPolicy = submit.policies?.[PROJECTS];
+      const projectPolicy = submit.policies?.projects;
       const submittableProjects = projectPolicy?.read
         ? await database
             .repository(PROJECTS)
@@ -174,7 +176,7 @@ export function createSalesListRoutes(
       summary: 'List sales orders',
       operationId: 'authorizationExampleListOrders',
       description:
-        "The orders the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may deliver it, and `meta.navigation` which sales pages it may open. Requires `composite:example.sales.orders` `view`.",
+        "The orders the caller's `view` Policy shows, in id order, paged by `page` and `pageSize`. Each row says whether the caller may deliver it, and `meta.navigation` which lists it may read. Requires `resource:example.sales.orders` `view`.",
       responses: {
         200: listResponse(SalesOrderRow, SalesListMeta),
         ...apiErrorResponses,
@@ -186,7 +188,7 @@ export function createSalesListRoutes(
       const scope = c.var.authz;
       const page = await viewRecords(
         database,
-        c.var.salesPolicies[ORDERS],
+        c.var.salesPolicies.orders,
         ORDERS,
         c.req.valid('query'),
       );
@@ -251,18 +253,9 @@ async function pageNavigation(
   scope: AuthorizationContext,
 ): Promise<Record<string, boolean>> {
   return {
-    projects: await scope.can({
-      resource: { type: 'page', id: 'example.sales.projects' },
-      action: 'access',
-    }),
-    quotes: await scope.can({
-      resource: { type: 'page', id: 'example.sales.quotes' },
-      action: 'access',
-    }),
-    orders: await scope.can({
-      resource: { type: 'page', id: 'example.sales.orders' },
-      action: 'access',
-    }),
+    projects: await scope.can(actionAccess('example.sales.projects', 'view')),
+    quotes: await scope.can(actionAccess('example.sales.quotes', 'view')),
+    orders: await scope.can(actionAccess('example.sales.orders', 'view')),
   };
 }
 
@@ -274,16 +267,17 @@ async function operationAccess(
   action: string,
   fields: string[],
 ) {
-  const decision = await scope.authorize({
-    resource: { type: 'composite', id: resource },
-    action,
-  });
-
-  const policies =
-    decision.effect !== 'deny' ? decision.conditions?.database : undefined;
+  const policies = await optionalPolicies(scope, resource, action);
+  const policy =
+    policies?.[
+      collection === QUOTES
+        ? 'quotes'
+        : collection === ORDERS
+          ? 'orders'
+          : PROJECTS
+    ];
   const repository =
-    policies?.[collection] &&
-    writableRepository(database, collection, policies[collection], fields);
+    policy && writableRepository(database, collection, policy, fields);
 
   return {
     policies,
@@ -295,14 +289,9 @@ async function projectSummaries(
   database: DatabaseManager,
   scope: AuthorizationContext,
 ): Promise<Record<string, { title: string; region: string }>> {
-  const decision = await scope.authorize({
-    resource: { type: 'composite', id: 'example.sales.projects' },
-    action: 'view',
-  });
-  const policy =
-    decision.effect !== 'deny'
-      ? decision.conditions?.database?.[PROJECTS]
-      : undefined;
+  const policy = (
+    await optionalPolicies(scope, 'example.sales.projects', 'view')
+  )?.[PROJECTS];
   if (!policy?.read) return {};
 
   const rows = await database

@@ -13,7 +13,6 @@
 '@nocobase/app-plugin-scheduler': patch
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Pass `locales` the same way on the client and the server

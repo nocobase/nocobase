@@ -12,8 +12,8 @@ The implementation is split into query correctness, subscription/read recovery, 
 | Bounded delivery            | Core tests hold one topic while another proceeds, preserve same-topic order, bound a 100-event backlog, retain capacity for cancellation-ignoring callbacks and coalesce only opt-in latest snapshots.                                                             |
 | Redis                       | Implementation-specific Redis tests are owned by @nocobase/app-plugin-realtime-redis. Core fake-broker tests retain recovery/control contracts; same-process, real multi-process, authenticated browser and external artifact checks are distinct evidence levels. |
 | Business examples           | Real client/service fixtures exercise tasks, inbox and exports; snapshot retry, write denial, accepted writes followed by failed refresh, CSV ownership, persistence, quoting, row cap and retention remain covered.                                               |
-| Integration guidance        | Skill frontmatter validation, reference resolution, tarball contents and identical synchronization into both templates are checked.                                                                                                                                |
-| Packaging                   | Scoped lint, type checks, tests and builds cover modified implementation packages and affected consumers. Both template configurations and type checks are checked; production builds verify their deployable server dependencies.                                 |
+| Integration guidance        | Skill frontmatter validation, reference resolution, tarball contents and synchronization into the Default template are checked.                                                                                                                                    |
+| Packaging                   | Scoped lint, type checks, tests and builds cover modified implementation packages and affected consumers. The Default template's configuration and type checks are checked; production builds verify their deployable server dependencies.                         |
 
 ## Local verification commands
 

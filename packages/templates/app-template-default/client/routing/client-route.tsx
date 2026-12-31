@@ -38,7 +38,8 @@ export interface ClientRouteProps {
 type ClientRouteRegion = 'page' | 'child-page' | 'overlay';
 
 const REGION_CLASS_NAMES: Record<ClientRouteRegion, string> = {
-  page: 'min-h-[calc(100svh-4rem)]',
+  // The content area's height (`AppLayout`), whatever the header's and any banner's.
+  page: 'min-h-full',
   'child-page': 'min-h-full',
   overlay: 'min-h-40',
 };
@@ -209,6 +210,14 @@ function ClientPageDenied({
   region,
 }: ClientRouteStateProps): ReactElement {
   const { t } = useTranslation();
+  const declared = route.navigation?.title ?? route.breadcrumb?.title;
+  const title = declared ?? route.presentation?.title;
+  const ns = declared
+    ? route.packageName
+    : (route.presentation?.namespace ?? route.packageName);
+  // The route's name is an identifier for developers, so a page without a title, or without its translation, is not
+  // named at all.
+  const label = title ? t(title, { ns, defaultValue: '' }) : '';
 
   return (
     <section
@@ -219,10 +228,14 @@ function ClientPageDenied({
           {t('status.denied', { defaultValue: 'Access denied' })}
         </h1>
         <p className='text-sm text-muted-foreground'>
-          {t('status.deniedDescription', {
-            label: route.name,
-            defaultValue: `You do not have permission to access ${route.name}.`,
-          })}
+          {label
+            ? t('status.deniedDescription', {
+                label,
+                defaultValue: `You do not have permission to access ${label}.`,
+              })
+            : t('status.deniedPage', {
+                defaultValue: 'You do not have permission to access this page.',
+              })}
         </p>
       </section>
     </section>

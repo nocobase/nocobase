@@ -1,6 +1,6 @@
 /**
  * What this plugin offers to be granted: its page and the business actions of its spaces, with the levels each offers.
- * The plugin registers the actions with the authorization plugin from here (the `kb` resource type, each level its own
+ * The plugin registers the actions with the authorization plugin from here (a unified resource, each level its own
  * action: `read.related`, `read.all`; `server/providers/authorization.ts`). The application that assembles it keeps
  * the roles and stores the grants; the plugin never decides who may do what on its own: it asks the application's
  * access resolver (`knowledgeAccessToken`, `server/tokens.ts`) what a reader may do in each space, and an application
@@ -32,7 +32,7 @@ export const SETTINGS_ACTIONS = {} as const;
  *
  * Folders and articles may narrow or widen a space's access with entries of their own (`docs/permissions.md`); whoever
  * may `manage` a space keeps managing every node in it. An actor that is not a person (an agent acting for someone)
- * holds at most `read` and `propose`: it never edits.
+ * holds at most `read` and `propose` unless it was given `edit` or `manage` by name.
  */
 export const BUSINESS_ACTIONS = {
   'kb.knowledge': ['read', 'propose', 'edit', 'manage'],
@@ -75,7 +75,7 @@ export const RELATIONS: Readonly<Record<BusinessKey, Relation | null>> = {
   'kb.knowledge/manage': 'related',
 };
 
-/** The actions an actor that is not a person may hold at most. */
+/** The actions an actor that is not a person may hold without being given more by name. */
 export const ACTOR_ACTIONS: readonly BusinessKey[] = [
   'kb.knowledge/read',
   'kb.knowledge/propose',
@@ -103,7 +103,7 @@ export function accessText(key: string): {
 }
 
 /** The authorization resource type the businesses are registered under; every business id starts with it. */
-export const RESOURCE_TYPE = 'kb';
+export const RESOURCE_TYPE = 'resource';
 
 /** The permission workspace subsection (under business) that lists the businesses. */
 export const BUSINESS_SECTION = 'kb';
@@ -145,7 +145,13 @@ export function businessText(
  */
 export function actionText(
   key: BusinessKey,
-  part: 'title' | 'description' | ActionLevel | 'relatedLabel' | 'relatedHint',
+  part:
+    | 'title'
+    | 'description'
+    | 'allDescription'
+    | ActionLevel
+    | 'relatedLabel'
+    | 'relatedHint',
 ): { readonly key: string; readonly ns: string } {
   const [business = '', action = ''] = key.split('/');
   return accessText(

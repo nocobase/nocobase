@@ -64,11 +64,11 @@ describe('team default skills', () => {
     const skill = await h.services.skills.create('alice', {
       content: skillMd('team-default', 'Team rules.'),
     });
-    const path = '/agents/skillAttachments/global/default';
+    const path = '/settings/agents/skillAttachments/global/default';
     expect((await h.request('GET', path)).status).toBe(401);
     expect(
       (await h.request('GET', path, { user: 'alice', can: [] })).status,
-    ).toBe(404);
+    ).toBe(403);
     expect(
       (
         await h.request('PUT', path, {
@@ -86,7 +86,7 @@ describe('team default skills', () => {
           body: { skillIds: [skill.id] },
         })
       ).status,
-    ).toBe(404);
+    ).toBe(403);
     expect(
       (
         await h.request('PUT', path, {
@@ -118,17 +118,21 @@ describe('team default skills', () => {
     ).toEqual([skill.id]);
     expect(
       (
-        await h.request('GET', '/agents/skillAttachments/global/other', {
-          user: 'alice',
-          can: ADMIN,
-        })
+        await h.request(
+          'GET',
+          '/settings/agents/skillAttachments/global/other',
+          {
+            user: 'alice',
+            can: ADMIN,
+          },
+        )
       ).status,
     ).toBe(404);
     expect(
       (
-        await h.request('GET', '/agents/variables/global/default', {
+        await h.request('GET', '/settings/agents/variables/global/default', {
           user: 'alice',
-          can: ADMIN,
+          can: ['agents.agents/read'],
         })
       ).status,
     ).toBe(404);

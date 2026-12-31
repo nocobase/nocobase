@@ -128,6 +128,14 @@ const CliCommandSchema = z
     examples: z.array(z.string()).optional(),
     identities: z.array(Identity),
     action: z.string().optional(),
+    requiresAll: z.array(z.string()).optional().meta({
+      description:
+        'The caller must hold every listed action in addition to any primary and alternative action requirements.',
+    }),
+    requiresAny: z.array(z.string()).optional().meta({
+      description:
+        'The caller must hold at least one of these actions in addition to the primary action, if any.',
+    }),
   })
   .meta({ ref: 'CliCommand' });
 
@@ -222,7 +230,7 @@ export function createCliRouter(cli: CliService, docs: ApiDocsService): Hono {
         domain: appErrorDomain,
         message: 'Sign in, or present an API key or a run token.',
       });
-    return cli.manifestFor(await docs.getDocument(), caller);
+    return cli.manifestForRequest(context, await docs.getDocument(), caller);
   };
   router.get(
     '/cli/manifest',

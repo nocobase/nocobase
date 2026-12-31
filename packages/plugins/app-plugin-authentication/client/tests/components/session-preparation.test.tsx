@@ -15,11 +15,11 @@ import { authenticationClientToken } from '../../tokens.js';
 
 afterEach(() => vi.useRealTimers());
 
-async function setup(active: boolean | 'uncreated' | 'absent' = true) {
-  let session: unknown = {
-    user: { id: 'alice' },
-    session: { id: 'session-1' },
-  };
+async function setup(
+  active: boolean | 'uncreated' | 'absent' = true,
+  initial: unknown = { user: { id: 'alice' }, session: { id: 'session-1' } },
+) {
+  let session: unknown = initial;
   const getSession = vi.fn(async () => ({ data: session }));
   const listeners = new Set<() => void>();
   const realtime = {
@@ -61,9 +61,6 @@ async function setup(active: boolean | 'uncreated' | 'absent' = true) {
     getSession,
     createRealtime,
     auth: () => auth,
-    open: () => {
-      for (const listener of listeners) listener();
-    },
     change: async (next: unknown) => {
       session = next;
       await act(async () => auth.refresh());
@@ -71,79 +68,65 @@ async function setup(active: boolean | 'uncreated' | 'absent' = true) {
   };
 }
 
-it('waits for all synchronous open listeners and prepares cookie startup once', async () => {
-  const probe = await setup();
-  expect(screen.getByText('preparing')).toBeInTheDocument();
-  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
-  const invalidated = vi.fn(() =>
-    expect(probe.auth().preparation).toBe('preparing'),
-  );
-  probe.listeners.add(invalidated);
-  await act(async () => probe.open());
-  expect(invalidated).toHaveBeenCalledOnce();
-  probe.listeners.delete(invalidated);
-  expect(probe.auth().preparation).toBe('ready');
-  await act(async () => probe.auth().refresh());
-  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
-  await act(async () => probe.open());
-  expect(probe.auth().preparation).toBe('ready');
-});
-
-it('fails closed on timeout, ignores a late open, and retries with a fresh handshake', async () => {
+it('enters at once on cookie startup and reconnects as the session in the background', async () => {
   vi.useFakeTimers();
   const probe = await setup();
-  await act(async () => vi.advanceTimersByTime(10_000));
-  expect(probe.auth().preparation).toBe('failed');
-  await act(async () => probe.open());
-  expect(probe.auth().preparation).toBe('failed');
-  act(() => probe.auth().retryPreparation());
-  expect(probe.auth().preparation).toBe('preparing');
-  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
-  await act(async () => probe.open());
+  // The realtime connection never opens here: signed-in pages must not wait for it.
+  expect(screen.getByText('ready')).toBeInTheDocument();
+  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
+  await act(async () => vi.advanceTimersByTime(30_000));
   expect(probe.auth().preparation).toBe('ready');
+  // Refreshing the same session does not drop a working connection.
+  await act(async () => probe.auth().refresh());
+  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
   expect(probe.listeners.size).toBe(0);
 });
 
-it('cancels stale attempts on logout and isolates the same user in a new session', async () => {
+it('reconnects on logout, a new session of the same user and an account switch', async () => {
   const probe = await setup();
-  const oldOpen = [...probe.listeners][0]!;
   await probe.change(null);
-  expect(probe.listeners.size).toBe(0);
   expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
-  await probe.change({ user: { id: 'alice' }, session: { id: 'session-2' } });
-  await act(async () => oldOpen());
-  expect(probe.auth().preparation).toBe('preparing');
-  await act(async () => probe.open());
   expect(probe.auth().preparation).toBe('ready');
+  await probe.change({ user: { id: 'alice' }, session: { id: 'session-2' } });
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(3);
   await probe.change({ user: { id: 'bob' }, session: { id: 'session-3' } });
-  expect(probe.auth().preparation).toBe('preparing');
-  probe.unmount();
-  expect(probe.listeners.size).toBe(0);
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(4);
+  expect(probe.auth().preparation).toBe('ready');
 });
 
-it.each([false, 'uncreated', 'absent'] as const)(
-  'does not create connections for inactive realtime (%s)',
+it('reconnects exactly once when the same user directly gets a new session', async () => {
+  const probe = await setup();
+  expect(probe.realtime.reconnect).toHaveBeenCalledOnce();
+  // No sign-out in between: only the session ID tells the old connection's identity apart.
+  await probe.change({ user: { id: 'alice' }, session: { id: 'session-2' } });
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
+  await act(async () => probe.auth().refresh());
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
+  expect(probe.auth().preparation).toBe('ready');
+});
+
+it('reconnects at once when asked to retry', async () => {
+  const probe = await setup();
+  act(() => probe.auth().retryPreparation());
+  expect(probe.realtime.reconnect).toHaveBeenCalledTimes(2);
+  expect(probe.auth().preparation).toBe('ready');
+});
+
+it.each(['uncreated', 'absent'] as const)(
+  'does not create a connection that does not exist yet (%s)',
   async (active) => {
     const probe = await setup(active);
     expect(probe.auth().preparation).toBe('ready');
+    act(() => probe.auth().retryPreparation());
     expect(probe.realtime.reconnect).not.toHaveBeenCalled();
-    expect(probe.listeners.size).toBe(0);
     expect(probe.createRealtime).not.toHaveBeenCalled();
   },
 );
 
-it('cancels a previous session timer before preparing the next session', async () => {
-  vi.useFakeTimers();
-  const probe = await setup();
-  await act(async () => vi.advanceTimersByTime(5_000));
-  await probe.change({ user: { id: 'bob' }, session: { id: 'session-2' } });
-  await act(async () => vi.advanceTimersByTime(5_000));
-  expect(probe.auth().preparation).toBe('preparing');
-  await probe.open();
-  await act(async () => {});
-  expect(probe.auth().preparation).toBe('ready');
-  await act(async () => vi.advanceTimersByTime(10_000));
-  expect(probe.auth().preparation).toBe('ready');
+it('does not reconnect a guest whose startup finds no session', async () => {
+  const probe = await setup(true, null);
+  expect(probe.auth().session).toBeNull();
+  expect(probe.realtime.reconnect).not.toHaveBeenCalled();
 });
 
 it('ignores a session response superseded by a newer refresh', async () => {

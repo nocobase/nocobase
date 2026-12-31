@@ -6,6 +6,10 @@ const ptBR: AuditLocaleResource = {
       createOne: 'Criar um registro',
       updateOne: 'Atualizar um registro',
       deleteOne: 'Excluir um registro',
+      config: {
+        update: 'Atualizar a configuração',
+        restart: 'Reiniciar para aplicar a configuração',
+      },
     },
   },
 };

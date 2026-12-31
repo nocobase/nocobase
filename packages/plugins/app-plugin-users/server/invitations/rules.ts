@@ -1,12 +1,23 @@
 /** Tokens, input validation and the derived status of invitations. */
 import { createHash, randomBytes } from 'node:crypto';
 
+import { UserAdministrationError } from '@nocobase/app-plugin-authentication';
 import { UserManagementError, type UserInvitationStatus } from '../tokens.js';
 import type { InvitationRecord } from './store.js';
 
 /** A link stays valid for seven days; sending it again starts a new period. */
 export const INVITATION_TTL_MS: number = 7 * 24 * 60 * 60 * 1000;
 export const MAX_INVITATION_EMAILS = 50;
+
+/** Only reference the submitted position, never disclose the account or its state. */
+export class InvitationEmailConflict extends UserAdministrationError {
+  constructor(readonly index: number) {
+    super(
+      'USER_IDENTITY_CONFLICT',
+      'An account already uses this email address.',
+    );
+  }
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 

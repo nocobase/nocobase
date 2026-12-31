@@ -10,7 +10,7 @@ const skillsZhCN: typeof skillsEnUS = {
     unavailableTarget: '不可用的挂载位置',
     noAttachments: '尚未挂载。',
     title: '技能',
-    description: '可复用的说明与配套文件，可挂为全局、项目或工作目录默认技能。',
+    description: '管理技能，设置全局、项目或工作目录的默认技能。',
     new: '新建技能',
     newTitle: '新建技能',
     newDescription:
@@ -142,6 +142,32 @@ const skillsZhCN: typeof skillsEnUS = {
       version: '版本',
       agents: 'Agent',
       updated: '更新时间',
+      global: '全局挂载',
+    },
+    shipped: {
+      tag: '应用自带',
+      available: '有新版本可用',
+      follows: '由 {{app}} {{version}} 自带，随应用自动更新。',
+      changed: '由 {{app}} 自带。已在这里改过，不再自动更新。',
+      offerTitle: '{{app}} {{version}} 带来了此技能的新版本',
+      offerDescription:
+        '此技能在这里改过，所以没有自动更新。对比后可以更新，也可以保留自己的版本。',
+      offerRestored:
+        '此技能已恢复为 {{app}} 自带的版本，{{app}} 下次启动时会自动更新。也可以对比后立即更新。',
+      nameTaken:
+        '更新会恢复名称 {{name}}，但另一个技能已经在用这个名称。请先重命名或删除那个技能再更新，或者保留你的版本。',
+      compare: '对比',
+      keep: '保留我的版本',
+      update: '更新到 {{version}}',
+      compareTitle: '当前版本 → {{app}} {{version}}',
+      compareDescription:
+        '红色是更新后删除的行，绿色是新增的行。当前版本会保留在版本记录里。',
+      updated: '已更新为 {{app}} {{version}} 自带的版本。',
+      kept: '已保留你的版本。{{app}} 再有新版本时会在这里提示。',
+      stale: '技能或它的新版本刚刚有变化，请重新对比。',
+      added: '随 {{app}} {{version}} 添加',
+      updatedNote: '随 {{app}} {{version}} 更新',
+      deleteHint: '它由 {{app}} 自带，删除后应用更新也不会再添加。',
     },
     versions: {
       title: '版本',
@@ -156,7 +182,25 @@ const skillsZhCN: typeof skillsEnUS = {
       restoreDescription:
         '它会作为最新版本重新保存，Agent 下次运行时使用。不会丢失任何内容：当前版本保留在历史中。',
       restored: '已把第 {{version}} 版回滚为第 {{current}} 版。',
+      binaryFile: '[二进制文件 · {{size}} · {{hash}}]',
+      executableFile: '[可执行]',
+      loadFailed: '无法加载版本',
+      compareFailed: '无法加载要对比的版本',
     },
+    filters: {
+      all: '全部技能',
+      global: '已全局挂载',
+      notGlobal: '未全局挂载',
+      label: '全局挂载',
+      clear: '清除筛选',
+    },
+    globalMounted: '全局',
+    newForbidden: '你不能新建技能',
+    newForbiddenHint: '新建技能需要技能管理权限，请联系管理员。',
+    noMatch: '没有符合搜索或筛选条件的技能。',
+    search: '搜索名称或描述',
+    globalLoadFailed: '无法加载技能的全局挂载状态',
+    globalUnknown: '未知',
   },
 };
 

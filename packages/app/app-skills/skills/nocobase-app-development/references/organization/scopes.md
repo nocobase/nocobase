@@ -117,6 +117,7 @@ export function registerDepartmentScopes(
     defineRecordAccess('org.myDepartments', (access) =>
       access
         .title(label('scopes.mine'))
+        .personal()
         .collections('projects', 'quotes', 'orders')
         .resolver(viewer(false)),
     ),
@@ -125,6 +126,7 @@ export function registerDepartmentScopes(
     defineRecordAccess('org.myDepartmentsAndBelow', (access) =>
       access
         .title(label('scopes.mineAndBelow'))
+        .personal()
         .collections('projects', 'quotes', 'orders')
         .resolver(viewer(true)),
     ),

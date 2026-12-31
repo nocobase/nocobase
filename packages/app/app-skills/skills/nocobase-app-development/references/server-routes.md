@@ -82,12 +82,12 @@ Never depend on middleware installed by another route, or on the order contribut
 Authentication answers who is calling. Authorization answers whether they may perform this action. Sensitive operations need both:
 
 ```ts
+import { actionAccess } from '@nocobase/authorization/core';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
-  ApiError,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -99,11 +99,14 @@ export const orderAdminRoutes: AppApiRouteContribution<Application> =
     const routes = new Hono<AuthorizationEnv>();
     const auth = app.container.resolve(authenticationToken);
     const authorization = app.container.resolve(authorizationToken);
+    const view = actionAccess('ordersAdmin', 'view');
 
-    routes.use('*', auth.required(), authorization.middleware());
     routes.get(
       '/',
+      auth.required(),
+      authorization.guard(view),
       describeRoute({
+        description: 'Requires ordersAdmin/view.',
         tags: ['Orders'],
         summary: 'List orders for administration',
         operationId: 'listAdministeredOrders',
@@ -114,20 +117,8 @@ export const orderAdminRoutes: AppApiRouteContribution<Application> =
         },
       }),
       async (context) => {
-        const allowed = await context.get('authz').can({
-          resource: { type: 'settings', id: 'orders-admin' },
-          action: 'read',
-        });
-        if (!allowed) {
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ORDERS_ADMIN_DENIED',
-            domain: 'orders',
-            message: 'Reading the order administration is not allowed.',
-          });
-        }
-
-        const { rows, total } = await listOrders();
+        const policy = await context.var.authz.policy(view);
+        const { rows, total } = await listOrders(policy);
         return context.json({ data: rows, meta: { total } });
       },
     );
@@ -137,32 +128,11 @@ export const orderAdminRoutes: AppApiRouteContribution<Application> =
   });
 ```
 
-Use a stable `resource`/`action` pair per operation — `read` and `create` are distinct decisions. The pair must be registered: `settings`, `composite` and `database.collection` deny an item or action nobody added, so this route's owner calls `authz.settings.add({ id: 'orders-admin', title, actions: [{ name: 'read' }] })` in its provider's `boot` and may list it in an administration subsection with `authz.ui.place({ type: 'settings', id: 'orders-admin' }, { section })`; an unplaced item is listed under Administration's "Other". `can` is true only for an unconditional permit; a check that depends on records, such as a `database.collection` grant with record access, is conditional and needs the policy flow below.
+Register `ordersAdmin` in provider boot with `authz.resources.define`, `surface: 'settings'`, `collection: 'orders'` and a localized `view` action. Keep its API and response schema separate from business orders.
 
 ### Enforce record, field and relation policies
 
-Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill before building data access. Register each governed collection explicitly in the owning provider with `authz.database.collections.add({ name, title, actions? })`; the database supplies field/relation metadata. Unregistered collections are denied even to unrestricted users.
-
-For ordinary collection CRUD, resolve and bind the policy:
-
-```ts
-const policy = await authz.database.policyFor(
-  'customers',
-  context.get('authz'),
-);
-if (policy.read === false) {
-  throw new ApiError({
-    status: 'PERMISSION_DENIED',
-    reason: 'CUSTOMERS_READ_DENIED',
-    domain: 'customers',
-    message: 'Reading customers is not allowed.',
-  });
-}
-const customers = database.repository('customers').withPolicy(policy);
-return context.json({ data: await customers.findMany() });
-```
-
-For a business operation, call the request context's `authorize({ resource: { type: 'composite', id }, action })` once, reject denied or missing policies, and bind each table's `decision.conditions.database[collection]` policy. Do not replace it with aggregate collection authorization: grants from another business operation could widen the result. `require` rejects conditional decisions; `can` reports feature visibility rather than access to a specific record.
+Use [application permissions](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill. The list service must apply `db.repository('orders').withPolicy(policy)` for both the query and count. Bind the corresponding action policy again for writes. For multiple tables use `await context.var.authz.policies(check)` and bind each slot to its matching transaction repository. For an unbound switch use `await context.var.authz.require(check)`. Page checks never authorize an API.
 
 Bound repositories enforce rows, fields and relations together. Keep multi-table writes transactional and business-state predicates in the update. Map out-of-scope `RECORD_NOT_FOUND` errors consistently without exposing hidden records. Never fetch unrestricted rows and filter them in the browser.
 
@@ -279,6 +249,10 @@ export default routes;
 ```
 
 Declaration modules must not connect to the database, start workers, or execute route factories at import time.
+
+## Replace a route the application does not own
+
+Never register a plugin's or the framework's endpoint again in `server/routes/`: start fails with `Duplicate API route`. Eject it, or write the replacement under `server/overrides/_app/`, as [plugin overrides](plugin-overrides.md) describes. An override takes the place of the route with the same method and path, so matching order does not change and the plugin's other routes stay its own; under a catch-all route such as `/auth/*` it takes that one path. The API document and `app.overriddenApiRoutes` describe the override.
 
 ## Calling from the browser
 

@@ -29,7 +29,7 @@ import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { distributionRouter } from './http.js';
-import type { DistService } from './artifacts.js';
+import type { DistFile, DistService } from './artifacts.js';
 import type { DownloadTokenService } from './download-tokens.js';
 
 import {
@@ -97,6 +97,23 @@ export function resolutionEnv(resolution: DistResolution): string {
     : artifactEnv(resolution);
 }
 
+// Admission also serves hosts with their own handlers. Reuse its lookups in the bundled routes.
+const admittedFiles = new WeakMap<Context, DistFile>();
+const admittedResolutions = new WeakMap<Context, DistResolution>();
+
+async function resolveTarget(
+  artifacts: DistService,
+  product: string,
+  target: string,
+  accept?: string,
+): Promise<DistResolution> {
+  const npm =
+    distAccepts(accept, DIST_ACCEPT_NPM) && DIST_TARGET_PATTERN.test(target)
+      ? await artifacts.npmPackage(product)
+      : null;
+  return npm ?? artifacts.resolve(product, target);
+}
+
 /** A token authorizes before file lookup, then binds/counts the actual artifact's platform. */
 export function downloadTokenAdmission(
   tokens: DownloadTokenService,
@@ -109,33 +126,54 @@ export function downloadTokenAdmission(
     const { product, target, version, file } = context.req.param() as Partial<
       Record<'product' | 'target' | 'version' | 'file', string>
     >;
-    if (version !== undefined && file !== undefined && product !== undefined) {
-      // Checked before the file is looked up, so an invalid token learns nothing about which files there are.
-      await tokens.admit(token, { product });
+    // Reject invalid credentials before looking up products, platforms or files.
+    await tokens.admit(token, product === undefined ? {} : { product });
+    if (product === undefined) return true;
+    if (version !== undefined && file !== undefined) {
       const found = await artifacts.file(product, version, file);
-      // The universal tarball serves every platform, so it downloads under whichever one the token is bound to.
       await tokens.admit(token, {
         product,
         ...(found.target === UNIVERSAL_TARGET ? {} : { target: found.target }),
         download: true,
       });
-      return true;
+      admittedFiles.set(context, found);
+    } else if (target !== undefined) {
+      // Leave validation errors to the route's validators without claiming a platform.
+      const query = DistTargetQuery.safeParse(context.req.query());
+      if (
+        !DistTargetParams.safeParse({ product, target }).success ||
+        !query.success
+      )
+        return true;
+      const resolution = await resolveTarget(
+        artifacts,
+        product,
+        target,
+        query.data.accept,
+      );
+      if (!isDistNpmPackage(resolution)) {
+        // A manifest entry may outlive the file on disk.
+        await artifacts.file(
+          product,
+          resolution.version,
+          decodeURIComponent(resolution.url.split('/').at(-1)!),
+        );
+        // A universal archive is available even for a misspelled platform.
+        if (!resolution.universal)
+          await tokens.admit(token, { product, target });
+      }
+      admittedResolutions.set(context, resolution);
     }
-    await tokens.admit(token, {
-      ...(product === undefined ? {} : { product }),
-      ...(target === undefined ? {} : { target }),
-    });
     return true;
   };
 }
 
-export function createDistributionRoutes(
+function distributionAccess(
   options: DistributionRoutesOptions,
-): Hono {
+): [MiddlewareHandler, MiddlewareHandler] {
   const products = options.products;
   if (products !== 'all' && !Array.isArray(products))
     throw new Error("products must explicitly be an array or 'all'.");
-  const router = distributionRouter();
   const artifacts = options.artifacts;
   const allowed: MiddlewareHandler = async (context, next) => {
     for (const admission of options.admissions ?? []) {
@@ -161,43 +199,26 @@ export function createDistributionRoutes(
       );
     return next();
   };
-  const downloadErrors = {
-    401: apiErrorResponse(
-      401,
-      'A required download credential or signed-in identity is missing or invalid.',
-    ),
-    500: apiErrorResponse(500),
-  };
-  if (options.mint !== undefined) {
-    const mint = options.mint;
-    router.post(
-      '/downloadTokens',
-      mint.guard,
-      describeRoute(
-        options.openapi?.mint ?? {
-          tags: ['CliDistribution'],
-          summary: 'Create a CLI download token',
-          operationId: 'cliDistributionMint',
-          ...cliRoute(false),
-          responses: {
-            201: dataResponse(DownloadTokenSchema),
-            ...apiErrorResponses,
-          },
-        },
-      ),
-      async (context) => {
-        return context.json(
-          { data: await mint.tokens.create(mint.createdBy(context)) },
-          201,
-        );
-      },
-    );
-  }
+  return [allowed, productAllowed];
+}
 
-  router.get(
-    '/manifest',
-    allowed,
-    productAllowed,
+const downloadErrors = {
+  401: apiErrorResponse(
+    401,
+    'A required download credential or signed-in identity is missing or invalid.',
+  ),
+  500: apiErrorResponse(500),
+};
+
+/** Creates the manifest endpoint with the configured admissions and product list. */
+export function createDistributionManifestRoute(
+  options: DistributionRoutesOptions,
+  path = '/manifest',
+): Hono {
+  const { artifacts, products } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.manifest ?? {
         tags: ['CliDistribution'],
@@ -224,11 +245,17 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  router.get(
-    '/products/:product/targets/:target',
-    allowed,
-    productAllowed,
+/** Creates the platform resolution endpoint, including JSON and shell formats. */
+export function createDistributionResolveRoute(
+  options: DistributionRoutesOptions,
+  path = '/products/:product/targets/:target',
+): Hono {
+  const { artifacts } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.resolve ?? {
         tags: ['CliDistribution'],
@@ -255,14 +282,9 @@ export function createDistributionRoutes(
     async (context) => {
       const { product, target } = context.req.valid('param');
       const query = context.req.valid('query');
-      // An npm answer only to a caller that asked for it: everyone else is answered exactly as before it existed.
-      const npm =
-        distAccepts(query.accept, DIST_ACCEPT_NPM) &&
-        DIST_TARGET_PATTERN.test(target)
-          ? await artifacts.npmPackage(product)
-          : null;
-      const resolution: DistResolution =
-        npm ?? (await artifacts.resolve(product, target));
+      const resolution =
+        admittedResolutions.get(context) ??
+        (await resolveTarget(artifacts, product, target, query.accept));
       if (query.format === 'env')
         return context.text(resolutionEnv(resolution), 200, {
           'cache-control': 'no-store',
@@ -272,11 +294,17 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  router.get(
-    '/products/:product/versions/:version/files/:file',
-    allowed,
-    productAllowed,
+/** Creates the download endpoint, including its checksum and streaming response. */
+export function createDistributionFileRoute(
+  options: DistributionRoutesOptions,
+  path = '/products/:product/versions/:version/files/:file',
+): Hono {
+  const { artifacts } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.file ?? {
         tags: ['CliDistribution'],
@@ -306,7 +334,9 @@ export function createDistributionRoutes(
     apiValidator('param', DistFileParams),
     async (context) => {
       const { product, version, file: name } = context.req.valid('param');
-      const file = await artifacts.file(product, version, name);
+      const file =
+        admittedFiles.get(context) ??
+        (await artifacts.file(product, version, name));
       const stream = Readable.toWeb(file.open()) as ReadableStream<Uint8Array>;
       return context.body(stream, 200, {
         'content-type': 'application/gzip',
@@ -316,6 +346,40 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  return router;
+export function createDistributionRoutes(
+  options: DistributionRoutesOptions,
+): Hono {
+  const router = distributionRouter();
+  if (options.mint !== undefined) {
+    const mint = options.mint;
+    router.post(
+      '/downloadTokens',
+      mint.guard,
+      describeRoute(
+        options.openapi?.mint ?? {
+          tags: ['CliDistribution'],
+          summary: 'Create a CLI download token',
+          operationId: 'cliDistributionMint',
+          ...cliRoute(false),
+          responses: {
+            201: dataResponse(DownloadTokenSchema),
+            ...apiErrorResponses,
+          },
+        },
+      ),
+      async (context) => {
+        return context.json(
+          { data: await mint.tokens.create(mint.createdBy(context)) },
+          201,
+        );
+      },
+    );
+  }
+
+  return router
+    .route('/', createDistributionManifestRoute(options))
+    .route('/', createDistributionResolveRoute(options))
+    .route('/', createDistributionFileRoute(options));
 }

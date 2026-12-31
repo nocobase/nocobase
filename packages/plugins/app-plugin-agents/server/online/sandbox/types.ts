@@ -1,4 +1,5 @@
 import type { Auth } from '@nocobase/app-plugin-authentication';
+import type { Agent } from '../../../shared/agents.js';
 import type { OnlineAgentCredentials } from '../../cli/online-credential.js';
 import type { CallerIdentity } from '../../core/callers/index.js';
 import type { OnlineAgentToolContext } from '../agent/types.js';
@@ -8,6 +9,7 @@ import type { CliCommand } from '@nocobase/app-cli-client/parse';
 export interface OnlineAgentSandboxOptions {
   builtinSkills?: OnlineAgentSandboxSkillCatalog;
   bin?: () => string | undefined;
+  findAgent?: (id: string) => Promise<Agent | null | undefined>;
   cli?: () => {
     auth: Auth;
     credentials: OnlineAgentCredentials;
@@ -36,6 +38,7 @@ export type OnlineAgentSandboxSkillCatalog = ReadonlyMap<
 export type OnlineAgentSandboxInput = {
   sessionId: string;
   executionId?: string;
+  agentId?: string;
   context: Omit<OnlineAgentToolContext, 'execution'>;
   skill: readonly string[];
 };

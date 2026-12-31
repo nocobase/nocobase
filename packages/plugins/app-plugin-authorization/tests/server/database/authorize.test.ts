@@ -550,14 +550,7 @@ describe('database resource authorization', () => {
       conditions: {
         scope: ast(
           and([
-            {
-              kind: 'group',
-              logic: 'or',
-              items: [
-                condition('id', '$eq', 'order-1'),
-                condition('id', '$eq', 'order-2'),
-              ],
-            },
+            condition('id', '$in', ['order-1', 'order-2']),
             condition('ownerId', '$eq', 'alice'),
           ]),
         ),
@@ -706,8 +699,48 @@ describe('database resource authorization', () => {
           code: 'UNRESTRICTED_ACCESS',
           message: 'Unrestricted access allows orders.read',
           plugin: 'database',
+          details: { resource, action: 'read' },
         },
       ],
     });
   });
+});
+
+it('aligns read fields with the union of matching grants', async () => {
+  const keys = ['id', 'amount'];
+  const store = new MockPermissionSetStore({
+    permissionSets: keys.map((key) => ({
+      key,
+      grants: [
+        {
+          resource,
+          actions: [
+            {
+              action: 'read',
+              policy: {
+                type: 'database',
+                fields: [key],
+                recordAccess: ['allRecords'],
+              },
+            },
+          ],
+        },
+      ],
+    })),
+    assignments: keys.map((key) => ({
+      id: key,
+      subject: request.principal,
+      permissionSet: key,
+    })),
+  });
+  const authorization = createAuthorization({
+    connection,
+    plugins: [permissionSetsPlugin({ store }), databasePlugin()],
+  });
+  expect(
+    await authorizeAs(authorization, {
+      ...request,
+      params: { alignRead: true },
+    }),
+  ).toMatchObject({ conditions: { readFields: expect.arrayContaining(keys) } });
 });

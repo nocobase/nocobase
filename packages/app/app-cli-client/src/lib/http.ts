@@ -3,7 +3,11 @@
 // `HTTP_<status>` otherwise.
 import type { z } from 'zod';
 
-import { readErrorBody, type ExitCode } from '@nocobase/agent-protocol';
+import {
+  readErrorBody,
+  type ErrorPayload,
+  type ExitCode,
+} from '@nocobase/agent-protocol';
 
 import { apiExitCode } from '../parse/exit.ts';
 
@@ -15,6 +19,18 @@ export class AppApiError extends Error {
   /** The error body's canonical `status`, when it carried one. */
   readonly apiStatus: string | undefined;
   readonly metadata: unknown;
+  readonly fieldViolations: ErrorPayload['fieldViolations'];
+
+  static fromResponse(status: number, error: ErrorPayload): AppApiError {
+    return new AppApiError(
+      status,
+      error.reason,
+      error.message,
+      error.metadata,
+      error.status,
+      error.fieldViolations,
+    );
+  }
 
   constructor(
     status: number,
@@ -22,6 +38,7 @@ export class AppApiError extends Error {
     message: string,
     metadata?: unknown,
     apiStatus?: string,
+    fieldViolations?: ErrorPayload['fieldViolations'],
   ) {
     super(message);
     this.name = 'AppApiError';
@@ -29,6 +46,7 @@ export class AppApiError extends Error {
     this.reason = reason;
     this.metadata = metadata;
     this.apiStatus = apiStatus;
+    this.fieldViolations = fieldViolations;
   }
 
   /** No response, or a server-side failure worth retrying. */
@@ -44,6 +62,46 @@ export class AppApiError extends Error {
   get exitCode(): ExitCode {
     return apiExitCode(this.status, this.reason, this.apiStatus);
   }
+}
+
+export async function readJsonResponse(
+  response: Response,
+  strict = false,
+): Promise<unknown> {
+  const text = await response.text().catch(() => {
+    if (!strict) return '';
+    throw new AppApiError(
+      response.status,
+      'RESPONSE_READ_FAILED',
+      'Could not read the server response; the request outcome is unknown.',
+    );
+  });
+  try {
+    return text === '' ? undefined : JSON.parse(text);
+  } catch {
+    if (response.ok && strict)
+      throw new AppApiError(
+        response.status,
+        'UNEXPECTED_RESPONSE',
+        'The server returned invalid JSON; the request outcome is unknown.',
+      );
+    return undefined;
+  }
+}
+
+export function throwApiError(
+  status: number,
+  body: unknown,
+  method: string,
+  url: URL,
+): never {
+  const error = readErrorBody(body);
+  if (error) throw AppApiError.fromResponse(status, error);
+  throw new AppApiError(
+    status,
+    `HTTP_${status}`,
+    `${method} ${url.pathname} answered ${status}`,
+  );
 }
 
 /** The `data` of a `{ data }` answer; anything else as it is. */
@@ -134,26 +192,11 @@ export class ApiClient {
       );
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = undefined;
-      }
-      const error = readErrorBody(parsed);
-      if (error)
-        throw new AppApiError(
-          response.status,
-          error.reason,
-          error.message,
-          error.metadata,
-          error.status,
-        );
-      throw new AppApiError(
+      throwApiError(
         response.status,
-        `HTTP_${response.status}`,
-        `GET ${url.pathname} answered ${response.status}`,
+        await readJsonResponse(response),
+        'GET',
+        url,
       );
     }
     return new Uint8Array(await response.arrayBuffer());
@@ -207,31 +250,8 @@ export class ApiClient {
         `Could not reach ${url.origin}: ${reason}`,
       );
     }
-    const text = await response.text().catch(() => '');
-    let parsed: unknown = undefined;
-    if (text !== '') {
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = undefined;
-      }
-    }
-    if (!response.ok) {
-      const error = readErrorBody(parsed);
-      if (error)
-        throw new AppApiError(
-          response.status,
-          error.reason,
-          error.message,
-          error.metadata,
-          error.status,
-        );
-      throw new AppApiError(
-        response.status,
-        `HTTP_${response.status}`,
-        `${method} ${url.pathname} answered ${response.status}`,
-      );
-    }
+    const parsed = await readJsonResponse(response);
+    if (!response.ok) throwApiError(response.status, parsed, method, url);
     return parsed;
   }
 }

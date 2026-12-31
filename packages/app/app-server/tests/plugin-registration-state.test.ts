@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   classifyPluginRegistration,
+  deprecatedPluginEntries,
   type PluginRegistrationFacts,
 } from '../src/plugins/index.js';
 
@@ -62,6 +63,54 @@ describe('classifyPluginRegistration', () => {
       ['PARTIALLY_REGISTERED'],
     ],
     [
+      'registered for its page and API but not its commands',
+      facts({
+        entries: { client: true, server: true, cli: true },
+        registered: { client: true, server: true, cli: false },
+      }),
+      'inconsistent',
+      ['PARTIALLY_REGISTERED'],
+    ],
+    [
+      'registered for its commands only',
+      facts({
+        entries: { client: false, server: true, cli: true },
+        registered: { client: false, server: false, cli: true },
+      }),
+      'inconsistent',
+      ['PARTIALLY_REGISTERED'],
+    ],
+    [
+      'registered for its page and API, with a deprecated CLI entry left out',
+      facts({
+        entries: { client: true, server: true, cli: true },
+        registered: both,
+        deprecatedEntries: ['cli'],
+      }),
+      'registered',
+      [],
+    ],
+    [
+      'registered everywhere, its deprecated CLI entry included',
+      facts({
+        entries: { client: true, server: true, cli: true },
+        registered: { client: true, server: true, cli: true },
+        deprecatedEntries: ['cli'],
+      }),
+      'registered',
+      [],
+    ],
+    [
+      'missing a server entry that is not deprecated, beside a deprecated CLI entry',
+      facts({
+        entries: { client: true, server: true, cli: true },
+        registered: { client: true, server: false, cli: false },
+        deprecatedEntries: ['cli'],
+      }),
+      'inconsistent',
+      ['PARTIALLY_REGISTERED'],
+    ],
+    [
       'a client-only plugin',
       facts({
         entries: { client: true, server: false, cli: false },
@@ -96,6 +145,37 @@ describe('classifyPluginRegistration', () => {
     expect(result.state).toBe(state);
     expect(result.issues.map(({ code }) => code)).toEqual(codes);
     expect(result.skillsOnly).toBe(false);
+  });
+
+  it.each([
+    [{ client: false, server: true, cli: false }, ['client', 'cli']],
+    [{ client: true, server: false, cli: true }, ['server']],
+    [{ client: true, server: true, cli: false }, ['cli']],
+    [{ client: false, server: false, cli: false }, []],
+  ] as const)(
+    'names the entries a partial registration leaves out: %o',
+    (registered, missing) => {
+      const result = classifyPluginRegistration(
+        facts({
+          entries: { client: true, server: true, cli: true },
+          registered,
+        }),
+      );
+      expect(result.unregisteredEntries).toEqual(missing);
+    },
+  );
+
+  it('reads the deprecated entries a plugin manifest declares', () => {
+    expect(
+      deprecatedPluginEntries({
+        nocobase: { deprecatedEntries: ['cli', 'unknown', 'client'] },
+      }),
+    ).toEqual(['client', 'cli']);
+    expect(deprecatedPluginEntries({ nocobase: {} })).toEqual([]);
+    expect(
+      deprecatedPluginEntries({ nocobase: { deprecatedEntries: 'cli' } }),
+    ).toEqual([]);
+    expect(deprecatedPluginEntries(undefined)).toEqual([]);
   });
 
   it('treats a Skills-only plugin in dependencies as registered', () => {

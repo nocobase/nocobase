@@ -19,6 +19,30 @@ import { validateCollectionMetadataDocument } from './validation.js';
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 1000;
 
+// Each read-only store builds a fresh snapshot and publishes it only after every document loads.
+export class CollectionMetadataSnapshot {
+  private readonly documents = new Map<string, StoredCollectionMetadata>();
+
+  add(document: CollectionMetadataDocument): boolean {
+    if (this.documents.has(document.name)) return false;
+    this.documents.set(document.name, {
+      document,
+      revision: contentRevision(document),
+    });
+    return true;
+  }
+
+  get(name: string): StoredCollectionMetadata | undefined {
+    validateCollectionMetadataStoreName(name);
+    const stored = this.documents.get(name);
+    return stored ? cloneStoredCollectionMetadata(stored) : undefined;
+  }
+
+  list(options: ListCollectionMetadataOptions): CollectionMetadataPage {
+    return paginateCollectionMetadata([...this.documents.values()], options);
+  }
+}
+
 export function cloneStoredCollectionMetadata(
   stored: StoredCollectionMetadata,
 ): StoredCollectionMetadata {

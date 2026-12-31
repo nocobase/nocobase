@@ -30,7 +30,7 @@ export function GoodAtTemplates({
   readonly onChange: (value: string) => void;
   readonly disabled?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [previous, setPrevious] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (

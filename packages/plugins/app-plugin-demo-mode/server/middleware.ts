@@ -39,6 +39,13 @@ export function createDemoModeMiddleware(
 ): MiddlewareHandler {
   const { guard, attachConnections, logger } = options;
   return async (context, next) => {
+    // Better Auth lists the bearer tokens of every session sharing the account.
+    // A public demo must never return another visitor's or operator's token.
+    if (/\/auth\/+list-sessions\/*$/iu.test(context.req.path))
+      return context.json(
+        { message: 'Session listing is disabled in Demo Mode.' },
+        403,
+      );
     await attachConnections();
     let state!: DemoRequestState;
     const invoke = async () => {
@@ -47,7 +54,12 @@ export function createDemoModeMiddleware(
         path: context.req.path,
         blocked: [],
         allowed: await options.allowed?.(),
-        strict: SESSION_MANAGEMENT_PATH.test(context.req.path),
+        // A writable collection exception must not allow issuing a new API key.
+        strict:
+          SESSION_MANAGEMENT_PATH.test(context.req.path) ||
+          /\/(?:auth\/+api-key\/+create|(?:system)?apiKeys(?:\/[^/]+\/rotate)?)\/*$/iu.test(
+            context.req.path,
+          ),
       };
       await guard.run(state, () => next());
     };

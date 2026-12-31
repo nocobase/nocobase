@@ -1,4 +1,5 @@
 // The exit code of a failed request: what the CLI on a machine and an online run's shell both exit with.
+import { z } from 'zod';
 import {
   ERROR_API_STATUS,
   EXIT_CODES,
@@ -24,4 +25,20 @@ export function apiExitCode(
   if (httpStatus === 409) return EXIT_CODES.conflict;
   if (httpStatus >= 500) return EXIT_CODES.network;
   return EXIT_CODES.general;
+}
+
+const validationDetails = z.object({
+  fieldViolations: z.array(
+    z.object({ field: z.string(), description: z.string() }),
+  ),
+});
+
+/** Render field errors only for terminal output, independently of suggested next steps. */
+export function fieldViolationLines(details: unknown): string[] {
+  const result = validationDetails.safeParse(details);
+  return result.success
+    ? result.data.fieldViolations.map(
+        ({ field, description }) => `${field}: ${description}`,
+      )
+    : [];
 }

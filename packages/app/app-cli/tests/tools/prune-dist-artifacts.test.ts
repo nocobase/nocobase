@@ -49,7 +49,7 @@ function prune(root: string) {
 }
 
 describe('deployment tree pruning', () => {
-  it('removes declarations everywhere and third-party maps and docs only', () => {
+  it('keeps compiler inputs while pruning declarations and third-party maps and docs', () => {
     const root = createRoot();
     const removed = [
       'dist/node_modules/openai/index.d.ts',
@@ -58,6 +58,7 @@ describe('deployment tree pruning', () => {
       'dist/node_modules/openai/index.js.map',
       'dist/node_modules/openai/README.md',
       'dist/node_modules/openai/CHANGELOG.markdown',
+      'dist/node_modules/typescript6/lib-extra/index.d.ts',
       'dist/node_modules/@nocobase/app-server/dist/index.d.ts',
       'dist/vendor/@nocobase/app-plugin-demo/dist/index.d.ts',
     ].map((file) => write(root, file));
@@ -74,6 +75,8 @@ describe('deployment tree pruning', () => {
       // Compiler inputs rather than declarations describing the compiler.
       'dist/node_modules/typescript/lib/lib.es2024.d.ts',
       'dist/node_modules/typescript/lib/typescript.js',
+      'dist/node_modules/typescript6/lib/lib.es2022.d.ts',
+      'dist/vendor/typescript6/lib/lib.es5.d.ts',
       // Outside the pruned trees entirely.
       'dist/server/standalone.js.map',
       'dist/server/types.d.ts',
@@ -84,7 +87,7 @@ describe('deployment tree pruning', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(
-      /^Removed 8 declaration, source map, and documentation files from the deployment tree \(.* MB\)\.\n$/,
+      /^Removed 9 declaration, source map, and documentation files from the deployment tree \(.* MB\)\.\n$/,
     );
     for (const file of removed) expect(existsSync(file)).toBe(false);
     for (const file of kept) expect(existsSync(file)).toBe(true);

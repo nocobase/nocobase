@@ -8,18 +8,28 @@ export default class ConversationSharingProvider extends ServiceProvider<Applica
   public override async boot(): Promise<void> {
     // A composition without the agents plugin has no directory to provide.
     if (!this.app.container.has(agentsToken)) return;
+    const list = async (
+      conn: import('@nocobase/db').DatabaseConnection,
+      query?: { id?: string; q?: string; offset: number; limit: number },
+    ) =>
+      conn.repository<{ id: string; name: string }>('user').findMany({
+        filter: (f) =>
+          f.and([
+            ...(query?.id ? [f.string('id').eq(query.id)] : []),
+            ...(query?.q
+              ? [f.string('name').includes(query.q, { mode: 'insensitive' })]
+              : []),
+            f.string('kind').eq('person'),
+            f.date('disabledAt').empty(),
+            f.date('deletedAt').empty(),
+          ]),
+        select: (s) => s.fields('id', 'name'),
+        sort: (s) => [s.field('name').asc(), s.field('id').asc()],
+        ...(query ? { offset: query.offset, limit: query.limit } : {}),
+      });
     this.app.container.resolve(agentsToken).people.provide({
-      list: async (conn) =>
-        conn.repository<{ id: string; name: string }>('user').findMany({
-          filter: (f) =>
-            f.and([
-              f.string('kind').eq('person'),
-              f.date('disabledAt').empty(),
-              f.date('deletedAt').empty(),
-            ]),
-          select: (s) => s.fields('id', 'name'),
-          sort: (s) => s.field('name').asc(),
-        }),
+      list,
+      search: list,
       names: async (conn, ids) =>
         new Map(
           (

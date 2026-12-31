@@ -8,7 +8,7 @@ import type {
   MailUploadAttachmentInput,
 } from '../shared/mail.js';
 import type { MailStore } from './contracts/persistence.js';
-import { mailInvalidArgument } from './services/errors.js';
+import { mailInvalidArgument, mailNotFound } from './services/errors.js';
 
 const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
 
@@ -24,13 +24,16 @@ interface MailAttachmentDisk {
 
 interface MailAttachmentDriveManager {
   use(diskName: string): MailAttachmentDisk;
+  /** The disk a stored attachment's record names, which another instance may have added moments ago. */
+  useRecorded(diskName: string): Promise<MailAttachmentDisk>;
 }
 
 export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmentStorage {
   public constructor(
     private readonly store: MailStore,
     private readonly drive: MailAttachmentDriveManager,
-    private readonly diskName: string,
+    /** The disk new attachments go to, asked on each upload. */
+    private readonly diskName: () => string,
   ) {}
 
   public async create(
@@ -46,7 +49,8 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
     const id = randomUUID();
     const fileName = safeFileName(input.fileName);
     const key = `mail/outbound/${id}`;
-    const disk = this.drive.use(this.diskName);
+    const diskName = this.diskName();
+    const disk = this.drive.use(diskName);
     await disk.putStream(
       key,
       Readable.fromWeb(
@@ -61,7 +65,7 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
     const attachment = {
       id,
       userId,
-      disk: this.diskName,
+      disk: diskName,
       key,
       fileName,
       contentType: input.contentType || 'application/octet-stream',
@@ -89,10 +93,15 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
       userId,
       attachmentId,
     );
-    if (!attachment) throw new Error('Mail outbound attachment was not found.');
-    const stream = await this.drive
-      .use(attachment.disk)
-      .getStream(attachment.key);
+    // Missing, another member's and expired uploads all answer 404.
+    if (!attachment)
+      throw mailNotFound(
+        'MAIL_ATTACHMENT_NOT_FOUND',
+        'Mail outbound attachment was not found.',
+        'attachmentId',
+      );
+    const disk = await this.drive.useRecorded(attachment.disk);
+    const stream = await disk.getStream(attachment.key);
     return {
       attachment,
       stream: Readable.toWeb(stream) as ReadableStream<Uint8Array>,
@@ -110,12 +119,19 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
       );
       for (const attachment of attachments) {
         try {
-          await this.drive.use(attachment.disk).delete(attachment.key);
+          if (
+            await this.store.deleteOutboundAttachment(
+              attachment.id,
+              now,
+              async () => {
+                await this.drive.use(attachment.disk).delete(attachment.key);
+              },
+            )
+          )
+            deleted++;
         } catch {
           continue;
         }
-        if (await this.store.deleteOutboundAttachment(attachment.id))
-          deleted += 1;
       }
       const last = attachments.at(-1);
       if (!last || attachments.length < 100) break;

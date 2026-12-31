@@ -61,14 +61,15 @@ export function SentContext({
   return (
     <>
       <ul
-        className='mt-1.5 flex flex-wrap justify-end gap-1'
+        // Bounded by the message column, so a long tag truncates inside it instead of overflowing its start.
+        className='mt-1.5 flex max-w-full min-w-0 flex-wrap justify-end gap-1'
         aria-label={t('chat.context.sent')}
       >
         {tags.map((tag) => (
-          <li key={tag.key} className='max-w-full'>
+          <li key={tag.key} className='flex max-w-full min-w-0'>
             <ChatTag
               tone='grey'
-              className='max-w-60'
+              className='max-w-full min-w-0'
               title={tag.title ?? tag.label}
             >
               <button

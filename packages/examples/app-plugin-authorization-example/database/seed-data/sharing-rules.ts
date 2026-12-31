@@ -1,3 +1,4 @@
+import { PROJECTS } from '../../catalog.js';
 import { defineSharingRule } from '@nocobase/authorization/sharing-rules';
 import {
   encodeAuthorizationTitle,
@@ -5,13 +6,13 @@ import {
 } from '@nocobase/authorization/core';
 import {
   projectReference,
-  quoteResource,
-  orderResource,
+  quoteReference,
+  orderReference,
 } from '../../server/sales-resources.js';
 import { label } from '../../catalog.js';
 import { timestamps, type SalesSeedContext } from './context.js';
 export const sharingRules = [
-  defineSharingRule('example-delivery-orders', orderResource.reference())
+  defineSharingRule('example-delivery-orders', orderReference)
     .title(label('rules.delivery'))
     .scope('view', 'orders', selection.recordAccess('example.sales.region'))
     .scope('deliver', 'orders', selection.recordAccess('example.sales.region'))
@@ -25,11 +26,11 @@ export const sharingRules = [
     .title(label('rules.projects'))
     .scope(
       'view',
-      'projects',
+      PROJECTS,
       selection.records(['project-2', 'project-3', 'project-4']),
     )
     .build(),
-  defineSharingRule('example-proposal-handover', quoteResource.reference())
+  defineSharingRule('example-proposal-handover', quoteReference)
     .title(label('rules.handover'))
     .scope('edit', 'quotes', selection.records(['quote-7']))
     .scope('submit', 'quotes', selection.records(['quote-7']))

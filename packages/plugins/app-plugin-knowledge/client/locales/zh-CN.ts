@@ -153,37 +153,43 @@ const zhCN: KnowledgeClientResource = {
           read: {
             title: '阅读知识',
             description: '阅读系统知识，以及与自己相关的空间的知识',
-            related: '阅读知识（与自己相关的空间）',
+            related: '阅读（相关空间）',
+            allDescription: '阅读所有空间的知识，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
-            all: '阅读知识（全部）',
+            all: '阅读（全部）',
           },
           propose: {
             title: '提议知识',
             description:
               '提出修改，由有编辑权限的人决定；Agent 最多只能被授予这一项',
-            related: '提议知识（与自己相关的空间）',
+            related: '提议（相关空间）',
+            allDescription: '在所有空间提出修改，由有编辑权限的人审核。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
-            all: '提议知识（全部）',
+            all: '提议（全部）',
           },
           edit: {
             title: '编辑知识',
             description:
               '编辑、归档、标记已核对，并决定提议；系统知识需要“全部”',
-            related: '编辑知识（与自己相关的空间）',
+            related: '编辑（相关空间）',
+            allDescription:
+              '在所有空间编辑、归档、标记已核对并处理提议，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
-            all: '编辑知识（全部）',
+            all: '编辑（全部）',
           },
           manage: {
             title: '管理知识权限',
             description:
               '修改每个文件夹和文章的访问权限，并始终可以访问全部内容；系统知识需要“全部”',
-            related: '管理知识权限（与自己相关的空间）',
+            related: '管理权限（相关空间）',
+            allDescription:
+              '管理所有空间的文件夹和文章的访问权限，包括系统知识。',
             relatedLabel: '与我相关的空间',
             relatedHint: '由系统决定哪些空间与我相关',
-            all: '管理知识权限（全部）',
+            all: '管理权限（全部）',
           },
         },
       },
@@ -355,7 +361,7 @@ const zhCN: KnowledgeClientResource = {
       archivedBadge: '已归档',
       pending: '{{count}} 条待决',
       back: '全部文档',
-      restricted: '受限：仅列出的人可以访问',
+      restricted: '受限：仅列出的人和空间管理者可以访问',
     },
     doc: {
       permissions: '权限',
@@ -511,7 +517,8 @@ const zhCN: KnowledgeClientResource = {
         manager: '你是{{space}}的管理者',
         entry: '授予{{subject}}，设置在「{{title}}」上',
       },
-      restrictedAt: '在「{{title}}」处受限：仅那里列出的人可以访问。',
+      restrictedAt:
+        '在「{{title}}」处受限：仅那里列出的人和空间管理者可以访问。',
       viewOnly: '只有管理者可以修改谁能访问。',
       mine: '（你的）',
       howTitle: '这里的权限规则',
@@ -628,8 +635,14 @@ const zhCN: KnowledgeClientResource = {
       open: '打开',
       readOnly: '由有编辑权限的人决定。',
     },
+    breadcrumb: '文档位置',
   },
   errors: {
+    DOC_NOT_FOUND: '找不到文档。',
+    VERSION_NOT_FOUND: '找不到版本。',
+    PROPOSAL_NOT_FOUND: '找不到提议。',
+    FILE_NOT_FOUND: '找不到文件。',
+    SPACE_NOT_FOUND: '找不到空间。',
     KNOWLEDGE_PROPOSAL_PENDING:
       '你之前对这篇文档的提议还在等待决定，需先处理它。',
     KNOWLEDGE_PROPOSAL_REJECTED: '同样的修改之前被拒绝过，请提出不同的修改。',
@@ -650,6 +663,17 @@ const zhCN: KnowledgeClientResource = {
     INVALID_FILE: '请发送一个文件。',
     INVALID_PARENT: '文件下面不能再放内容。',
     KNOWLEDGE_NOT_FAILED: '只有提取失败的文件才能重新提取。',
+    INVALID_CONTENT: '正文过长（最多 200,000 字）。',
+    INVALID_SUMMARY: '摘要过长（最多 300 字）。',
+    INVALID_NOTE: '修改说明过长（最多 500 字）。',
+    INVALID_COMMENT: '意见过长（最多 1,000 字）。',
+    INVALID_CHUNKING:
+      '标题层级须为 1 到 3，长度须为 200 到 8,000 字，且目标长度不能超过上限。',
+    UNSUPPORTED_CONTENT_TYPE: '无法读取该文件，请重新选择后再试。',
+    SEMANTIC_SEARCH_UNAVAILABLE: '语义检索不可用，请检查索引设置。',
+    INDEXING_DISABLED: '索引已关闭。',
+    INDEXING_UNAVAILABLE: '索引不可用，请检查索引设置。',
+    INDEXING_JOBS_UNAVAILABLE: '后台任务不可用，无法建立索引。',
   },
   ui: { nav: { knowledge: '知识库' } },
   common: {

@@ -106,6 +106,8 @@ export interface CliCommand {
   readonly examples?: readonly string[] | undefined;
   readonly identities: readonly ('person' | 'run')[];
   readonly action?: string | undefined;
+  readonly requiresAll?: readonly string[] | undefined;
+  readonly requiresAny?: readonly string[] | undefined;
 }
 
 /** A command the caller is not offered, and why. */

@@ -82,7 +82,7 @@ function Form(props: IndexingFormProps) {
   );
 }
 async function fixture({
-  actions = ['read', 'configure', 'rebuild'],
+  actions = ['read', 'manage', 'rebuild'],
   open = true,
   page = false,
   knowledgeView = false,
@@ -105,7 +105,7 @@ async function fixture({
     revision: '4',
     config,
     capabilities: {
-      configure: actions.includes('configure'),
+      configure: actions.includes('manage'),
       rebuild: actions.includes('rebuild'),
     },
     updatedAt: '2026-10-22T00:00:00Z',
@@ -149,7 +149,7 @@ async function fixture({
           data: {
             unrestricted: false,
             permissions: [
-              { resource: { type: 'settings', id: 'kb.indexing' }, actions },
+              { resource: { type: 'resource', id: 'kb.indexing' }, actions },
             ],
           },
         };
@@ -405,7 +405,7 @@ it.each([false, true])(
     ).toBe(false);
   },
 );
-it('keeps the enable switch read-only without configure permission', async () => {
+it('keeps the enable switch read-only without manage permission', async () => {
   await fixture({ actions: ['read'] });
   const toggle = await screen.findByRole('switch', { name: 'Enable indexing' });
   expect(toggle.getAttribute('aria-disabled')).toBe('true');

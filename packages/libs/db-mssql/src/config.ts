@@ -1,4 +1,7 @@
-import type { BaseConnectionConfig } from '@nocobase/db';
+import {
+  databaseConnectionConfigFields,
+  type BaseConnectionConfig,
+} from '@nocobase/db';
 
 export type MssqlConnectionConfig = BaseConnectionConfig & {
   dialect: 'mssql';
@@ -10,3 +13,6 @@ export type MssqlConnectionConfig = BaseConnectionConfig & {
   encrypt?: boolean;
   trustServerCertificate?: boolean;
 };
+
+export const connectionConfigFields: typeof databaseConnectionConfigFields.mssql =
+  databaseConnectionConfigFields.mssql;

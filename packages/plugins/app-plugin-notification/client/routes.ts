@@ -1,13 +1,12 @@
 import {
   definePersonalSettingsRoutes,
+  pageAccess,
   defineSystemSettingsRoutes,
   PERSONAL_SETTINGS_CATEGORIES,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { BellIcon } from 'lucide-react';
-
-import { NOTIFICATION_SETTINGS_RESOURCE } from '../shared/access.js';
 
 export interface NotificationRouteOptions {
   /** `false` leaves System settings › Messages › Notifications unregistered. Defaults to `true`. */
@@ -40,11 +39,12 @@ export function createNotificationRoutes(
           parent: SYSTEM_SETTINGS_CATEGORIES.messages,
           name: 'notificationSettings',
           path: '/notifications',
-          authz: { resource: NOTIFICATION_SETTINGS_RESOURCE, action: 'read' },
+          authz: pageAccess('settings.notifications'),
           navigation: {
             title: 'nav.notifications',
             description: 'nav.notificationsDescription',
             icon: BellIcon,
+            order: 100,
           },
           breadcrumb: { title: 'nav.notifications' },
           componentLoader: () =>

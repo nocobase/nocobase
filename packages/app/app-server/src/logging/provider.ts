@@ -12,12 +12,38 @@ import { loggingToken } from './token.js';
 export class LoggingProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-server/logging';
 
+  private unsubscribe?: () => void;
+  private createdLevel?: string;
+
   public override register(): void {
     this.app.container.singleton(loggingToken, () => {
-      const logging = createLogging(this.createLoggingConfig());
+      const config = this.createLoggingConfig();
+      this.createdLevel = config.level;
+      const logging = createLogging(config);
       this.app.config.setLogger?.(logging.getLogger('config'));
       return logging;
     });
+  }
+
+  public override async boot(): Promise<void> {
+    this.unsubscribe = this.app.config.subscribe<AppLoggingConfig>(
+      'logging',
+      ({ previous, current }) => {
+        if (
+          !this.app.runtimeLogging?.level &&
+          current?.level !== previous?.level
+        ) {
+          this.app.container
+            .resolve(loggingToken)
+            .setLevel(current?.level ?? 'info');
+        }
+      },
+    );
+    const logging = this.app.container.resolveIfCreated(loggingToken);
+    if (logging && !this.app.runtimeLogging?.level) {
+      const level = this.app.config.get<AppLoggingConfig>('logging')?.level;
+      if (level !== this.createdLevel) logging.setLevel(level ?? 'info');
+    }
   }
 
   private createLoggingConfig(): LoggingConfig {
@@ -114,6 +140,7 @@ export class LoggingProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async shutdown(): Promise<void> {
+    this.unsubscribe?.();
     await this.app.container.resolveIfCreated(loggingToken)?.close();
   }
 }

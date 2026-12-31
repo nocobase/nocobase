@@ -2,10 +2,11 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthFixture } from './support.js';
+import { accountEmail } from '../../account-email.js';
 import { MailExecutions } from '@nocobase/mailer';
 import type { betterAuth } from 'better-auth';
 import * as mailer from '@nocobase/mailer';
-import { defaultPasswordResetEmail } from '../../password-reset.js';
+import { PasswordResetPolicy } from '../../password-reset.js';
 import { createAuthMiddleware } from 'better-auth/api';
 
 type Fixture = Awaited<ReturnType<typeof createAuthFixture>>;
@@ -31,6 +32,85 @@ const setup = async (options: Parameters<typeof createAuthFixture>[0] = {}) => {
 };
 
 describe('password reset policy', () => {
+  it('limits one email address however many client addresses ask for it', async () => {
+    const fixture = await setup({
+      emailAndPassword: { enabled: true, sendResetPassword: vi.fn() },
+    });
+    const ask = (email: string, peer: string) =>
+      fixture.auth.handler(
+        new Request(
+          'http://localhost/api/auth/request-password-reset',
+          json({ email }),
+        ),
+        { clientAddress: peer },
+      );
+    for (let i = 0; i < 4; i++)
+      expect(
+        (await ask('Alice@Example.com', `198.51.100.${i + 1}`)).status,
+      ).toBe(i < 3 ? 200 : 429);
+    expect((await ask('bob@example.com', '198.51.100.9')).status).toBe(200);
+  });
+
+  it('makes room for new client addresses instead of refusing them once its memory is full', async () => {
+    const policy = new PasswordResetPolicy(
+      {},
+      { emailAndPassword: { enabled: true, sendResetPassword: vi.fn() } },
+      {} as never,
+      {},
+    );
+    const increment = (key: string): Promise<number> =>
+      Reflect.apply(Reflect.get(policy, 'increment') as never, policy, [key]);
+    for (let i = 0; i < 10_000; i++) await increment(`client-${i}`);
+    expect(await increment('client-1')).toBe(2);
+    expect(await increment('newcomer')).toBe(1);
+    // The least recently used address made room; a recently used one kept its count.
+    expect(await increment('client-0')).toBe(1);
+    expect(await increment('client-1')).toBe(3);
+    expect((Reflect.get(policy, 'buckets') as Map<string, unknown>).size).toBe(
+      10_000,
+    );
+  });
+
+  it.each(['app?.example.com', '*.example.com'])(
+    'does not build automatic links for the wildcard host %s',
+    (host) => {
+      const policy = new PasswordResetPolicy(
+        { enabled: true },
+        { baseURL: { allowedHosts: [host] } },
+        {} as never,
+        { sender: { send: vi.fn() } as never },
+      );
+      expect(policy.diagnosis).toMatchObject({
+        available: false,
+        publicOrigin: false,
+      });
+    },
+  );
+
+  it('warns that a custom sender receives links built from the Host header without a fixed origin', () => {
+    const warning = vi.fn();
+    new PasswordResetPolicy(
+      {},
+      { emailAndPassword: { enabled: true, sendResetPassword: vi.fn() } },
+      {} as never,
+      { warning },
+    );
+    expect(warning).toHaveBeenCalledWith(
+      expect.stringContaining('built from the request Host header'),
+    );
+    warning.mockClear();
+    new PasswordResetPolicy(
+      {},
+      {
+        baseURL: 'https://app.example.com',
+        emailAndPassword: { enabled: true, sendResetPassword: vi.fn() },
+      },
+      {} as never,
+      { warning },
+    );
+    expect(warning).not.toHaveBeenCalled();
+  });
+
   it('does not install automatic recovery from an inferred Host header', async () => {
     const send = vi.fn();
     const fixture = await setup({
@@ -207,7 +287,7 @@ describe('password reset policy', () => {
     }
     const other = new Request(
       'http://localhost/api/auth/request-password-reset',
-      json({ email: 'absent@example.test' }),
+      json({ email: 'other@example.test' }),
     );
     expect(
       (await fixture.auth.handler(other, { clientAddress: '198.51.100.2' }))
@@ -359,8 +439,9 @@ describe('password reset policy', () => {
     },
   );
 
-  it('escapes dynamic HTML while keeping the public non-root reset URL and bilingual text', () => {
-    const message = defaultPasswordResetEmail(
+  it('escapes dynamic HTML while keeping the public non-root reset URL, in the requested language or English', async () => {
+    const message = await accountEmail(
+      'passwordResetEmail',
       {
         user: {
           id: 'synthetic',
@@ -374,12 +455,55 @@ describe('password reset policy', () => {
         url: 'https://public.example.test/main/api/auth/reset-password/synthetic?callbackURL=%2Fmain%2Freset-password&x="test"',
       },
       '<img src=x onerror=alert(1)>',
+      'zh-CN',
     );
     expect(message.html).not.toContain('<img');
     expect(message.html).toContain('&lt;img');
     expect(message.html).toContain('&amp;x=&quot;test&quot;');
-    expect(message.text).toContain('重置密码');
+    expect(message.subject).toContain('重置密码');
+    expect(message.subject).not.toContain('Reset');
     expect(message.text).toContain('https://public.example.test/main/');
+    const fallback = await accountEmail(
+      'passwordResetEmail',
+      { user: { email: 'synthetic@example.test' }, url: 'https://x.test/' },
+      'App',
+      'xx-XX',
+    );
+    expect(fallback.subject).toBe('App — Reset your password');
+  });
+
+  it('writes the built-in emails in the language of the request that caused them', async () => {
+    const send = vi.fn((_message: { subject: string }) =>
+      Promise.resolve({ status: 'accepted' as const, id: 'sent' }),
+    );
+    const fixture = await setup({
+      baseURL: 'https://public.example.test/api/auth',
+      emailAndPassword: { enabled: true, requireEmailVerification: true },
+      passwordReset: { enabled: true },
+      passwordResetServices: { sender: { send } },
+    });
+    const post = (path: string, body: unknown, locale: string) =>
+      fixture.auth.handler(
+        new Request(`https://public.example.test/api/auth/${path}`, {
+          ...json(body),
+          headers: {
+            'content-type': 'application/json',
+            origin: 'https://public.example.test',
+          },
+        }),
+        { locale },
+      );
+    const email = 'alice@example.com';
+    await post(
+      'sign-up/email',
+      { email, name: 'Alice', password: 'original-password' },
+      'ja-JP',
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![0].subject).toContain('メールアドレスの確認');
+    await post('request-password-reset', { email }, 'ru-RU');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1]![0].subject).toContain('сброс пароля');
   });
 
   it('does not exceed four custom callbacks when they ignore cancellation', async () => {
@@ -533,10 +657,12 @@ describe('password reset policy', () => {
     expect(await reset.json()).toMatchObject({ code: 'INVALID_TOKEN' });
   });
 
-  it('preserves a custom sender without opt-in and consumes a token only once', async () => {
+  it('preserves a custom sender without opt-in, consumes a token only once and ends earlier sessions', async () => {
     const sender = vi.fn();
+    const disconnectUser = vi.fn();
     const fixture = await setup({
       emailAndPassword: { enabled: true, sendResetPassword: sender },
+      passwordResetServices: { disconnectUser },
     });
     const { response, cookie } = await fixture.signUp();
     expect(response.status).toBe(200);
@@ -559,9 +685,11 @@ describe('password reset policy', () => {
       json({ token, newPassword: 'another-password' }),
     );
     expect(duplicate.status).toBe(400);
-    expect(
-      await fixture.auth.getSession(new Headers({ cookie })),
-    ).not.toBeNull();
+    // Whoever sends the link, the sessions the old password opened end with the reset, live connections included.
+    expect(await fixture.auth.getSession(new Headers({ cookie }))).toBeNull();
+    expect(disconnectUser).toHaveBeenCalledExactlyOnceWith(
+      (await response.clone().json()).user.id,
+    );
   });
 
   it.each([

@@ -9,17 +9,25 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, ReactElement, RefObject } from 'react';
 import { cn } from 'cn';
+import { CHAT_MOBILE_QUERY } from '../chat.js';
 import { Button } from '../components/ui/button.js';
+import { Drawer, DrawerContent } from '../components/ui/drawer.js';
 import { useChatTranslation } from './chat-i18n.js';
+import { useMediaQuery } from './use-media-query.js';
 
 export function PaneSheet({
   modal = 'trap-focus',
   ...props
-}: SheetPrimitive.Root.Props): ReactElement {
+}: Pick<SheetPrimitive.Root.Props, 'open' | 'modal' | 'children'> & {
+  onOpenChange?: (open: boolean) => void;
+}): ReactElement {
+  // On a phone the details follow the finger: a swipe back to the side they came from closes them, and the system back gesture does too.
+  if (useMediaQuery(CHAT_MOBILE_QUERY))
+    return <Drawer swipeDirection='right' {...props} />;
   return <SheetPrimitive.Root data-slot='sheet' modal={modal} {...props} />;
 }
 
-export interface PaneSheetContentProps extends SheetPrimitive.Popup.Props {
+export interface PaneSheetContentProps extends ComponentProps<'div'> {
   /** The `relative` element the sheet opens within. */
   readonly container: HTMLElement | RefObject<HTMLElement | null> | null;
   readonly showCloseButton?: boolean;
@@ -33,9 +41,21 @@ export function PaneSheetContent({
   ...props
 }: PaneSheetContentProps): ReactElement {
   const { t } = useChatTranslation();
+  if (useMediaQuery(CHAT_MOBILE_QUERY))
+    return (
+      <DrawerContent
+        container={container}
+        side='right'
+        className={className}
+        showCloseButton={showCloseButton}
+        {...props}
+      >
+        {children}
+      </DrawerContent>
+    );
   return (
     <SheetPrimitive.Portal data-slot='sheet-portal' container={container}>
-      {/* The popup starts translated past the pane's right edge. Without this clip that overhang made an
+      {/* The popup starts translated past the pane's end edge. Without this clip that overhang made an
           `overflow: hidden` ancestor scrollable, and focusing the popup scrolled it, shifting the conversation behind
           the overlay sideways for the length of the slide (WebKit). `overflow: clip` cannot be scrolled at all. */}
       <div
@@ -51,7 +71,7 @@ export function PaneSheetContent({
           data-slot='sheet-content'
           data-side='right'
           className={cn(
-            'absolute inset-y-0 right-0 z-50 flex h-full w-3/4 flex-col gap-4 border-l bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:translate-x-[2.5rem] data-ending-style:opacity-0 data-starting-style:translate-x-[2.5rem] data-starting-style:opacity-0 sm:max-w-sm',
+            'absolute inset-y-0 end-0 z-50 flex h-full w-3/4 flex-col gap-4 border-s bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:translate-x-[2.5rem] data-ending-style:opacity-0 data-starting-style:translate-x-[2.5rem] data-starting-style:opacity-0 rtl:data-ending-style:-translate-x-[2.5rem] rtl:data-starting-style:-translate-x-[2.5rem] sm:max-w-sm',
             className,
           )}
           {...props}
@@ -63,7 +83,7 @@ export function PaneSheetContent({
               render={
                 <Button
                   variant='ghost'
-                  className='absolute top-3 right-3'
+                  className='absolute top-3 end-3'
                   size='icon-sm'
                 />
               }

@@ -1,38 +1,30 @@
-# Sending Notifications
+# Send a notification
 
-Resolve `notificationServiceToken` from the shared application container. Select configured Channel names through `messages`; each value is the complete message for its Provider.
+Follow [Template registration](template-directory.md) first. Authorize the business action and derive recipients on the server. The example assumes the registered order template and a committed order.
 
 ```ts
-const notification = app.container.resolve(notificationServiceToken);
-await notification.send({
-  idempotencyKey: 'approval-123',
-  source: { type: 'approval', referenceId: '123' },
-  messages: {
-    'system-email': {
-      to: ['customer@example.com', 'reviewer@example.com'],
-      subject: 'Approval result',
-      html: '<p>Approved</p>',
-    },
-    'ops-feishu': {
-      text: 'Approved',
-      target: { type: 'url', url: 'https://example.com/main/approvals/123' },
-    },
-    inbox: {
-      to: '123',
-      title: 'Approval result',
-      body: 'Approved',
-      target: { type: 'route', path: '/approvals/123' },
-    },
-  },
+import { notificationServiceToken } from '@nocobase/notification';
+
+const notifications = app.container.resolve(notificationServiceToken);
+const result = await notifications.send({
+  to: { users: [order.buyerId] },
+  template: 'orders.ready',
+  data: { number: order.number },
+  idempotencyKey: 'orders.ready:' + order.id,
+  target: { type: 'route', path: '/orders/' + encodeURIComponent(order.id) },
 });
 ```
 
-Email requires a native email address or a non-empty readonly array of addresses, a subject, and text or HTML. Each address receives a separate email and retries independently. In-app messages require application user IDs in the same string/array shape, title, and body; final delivery checks that each user still exists. Webhook messages forbid `to`. An SMS message takes E.164 numbers and a configured `template`; its channel settings are in the `nocobase-app-plugin-notification-providers` Skill. The service does not resolve application users into email addresses or phone numbers and never defaults to the current user.
+Inspect `result.skipped` even when no deliveries exist. Use a stable key per business event and never reuse it with different input. A template uses recipient policies unless registered for sender selection. For ad hoc user content supply `to: { users, channelTypes }` and `content: { title, body }`. For a native provider message use `to: { channel }` with `message` containing its own recipients. Supply exactly one payload.
 
-IM targets accept complete HTTP(S) URLs only. In-app targets accept a route without a deployment prefix or a complete HTTP(S) URL. React Router supplies the basename once for routes; URL targets use native links. Email links belong in text/HTML. Legacy `actionUrl` is ignored.
+For external email or SMS use a configured channel name with separate addresses or E.164 numbers. Keep account mail under the existing mailer setting. Send secrets only with a direct-only template and an authorized recipient.
 
-Unknown or disabled Channels and invalid messages or recipient formats reject the entire request before persistence or queue dispatch. Delivery-time failures are recorded independently. Reuse one stable `idempotencyKey` only for the same logical request; changing messages with that key is a conflict. Optional `source` adds business correlation. Use `getByIdempotencyKey`, `getNotification`, and `onStatusChanged` to observe results. A `retrying` Delivery is waiting for automatic execution; a terminal `failed` Delivery may be passed to `retryDelivery({ deliveryId, reason })`. An `unknown` Delivery must be checked externally before creating a new logical send.
+```ts
+const { results } = await notifications.sendDirect({
+  to: { channel: 'system-email', recipients: [address], locale: 'en-US' },
+  template: 'accounts.confirm',
+  data: { link },
+});
+```
 
-For typed custom hosts, pass a literal Channel map to `createNotificationManager`. `ConfiguredNotificationChannels<typeof channels>` maps each key through its Provider identifier to the registered message contract. Import the relevant Provider package so its declaration merging is loaded.
-
-There is no legacy sending API, shared content, per-Channel override, Provider routing, grouping, condition selection, or cross-Channel fallback. Intentional multi-send uses multiple `messages` entries.
+Register the matching template and variable first. Inspect each result without printing the address, link or provider response. Direct sends accept neither source nor idempotency key. An unknown outcome may already have reached the recipient. Use the Verification plugin for one-time code issuance and consumption.

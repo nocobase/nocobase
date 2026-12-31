@@ -86,10 +86,10 @@ describe('the records a system key reaches', () => {
     await database
       .connection()
       .builder.createCollection('quotes', (collection) => {
-        collection.string('id', { length: 64 }).notNull();
+        collection.string('quoteKey', { length: 64 }).notNull();
         collection.string('title', { length: 120 }).nullable();
         collection.string('ownerId', { length: 64 }).nullable();
-        collection.primary('id', { name: 'pk_quotes' });
+        collection.primary('quoteKey', { name: 'pk_quotes' });
       });
 
     const auth = new Auth({
@@ -165,7 +165,7 @@ describe('the records a system key reaches', () => {
                   scopeKey: 'quote',
                   policy: {
                     type: 'database',
-                    fields: ['id', 'title', 'ownerId'],
+                    fields: ['quoteKey', 'title', 'ownerId'],
                   },
                 },
               ],
@@ -202,9 +202,9 @@ describe('the records a system key reaches', () => {
       .connection()
       .query.insertInto('quotes')
       .values([
-        { id: 'q1', title: 'Maria one', ownerId: mariaId },
-        { id: 'q2', title: 'Maria two', ownerId: mariaId },
-        { id: 'q3', title: 'Someone else', ownerId: 'someone' },
+        { quoteKey: 'q1', title: 'Maria one', ownerId: mariaId },
+        { quoteKey: 'q2', title: 'Maria two', ownerId: mariaId },
+        { quoteKey: 'q3', title: 'Someone else', ownerId: 'someone' },
       ])
       .execute();
   });
@@ -268,7 +268,7 @@ describe('the records a system key reaches', () => {
     await database
       .connection()
       .query.insertInto('quotes')
-      .values({ id: 'q4', title: 'The robot’s', ownerId: robot.id })
+      .values({ quoteKey: 'q4', title: 'The robot’s', ownerId: robot.id })
       .execute();
     await authz.permissionSets.create({
       key: 'robot',
@@ -390,7 +390,7 @@ describe('the records a system key reaches', () => {
       .query.insertInto('quotes')
       .values(
         Array.from({ length: 60 }, (_, index) => ({
-          id: `p-${String(index + 1).padStart(3, '0')}`,
+          quoteKey: `p-${String(index + 1).padStart(3, '0')}`,
           title: `Page ${String(index + 1).padStart(3, '0')}`,
           ownerId: null,
         })),

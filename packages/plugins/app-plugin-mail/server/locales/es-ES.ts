@@ -26,6 +26,8 @@ const esES: LocaleResource<typeof enUS> = {
       'Falló la negociación TLS de {{protocol}}. Compruebe SSL/STARTTLS y el puerto.',
     connectionConnectionFailed:
       'Falló la conexión {{protocol}}. Compruebe el servidor y la red.',
+    connectionHostNotAllowed:
+      'La dirección del servidor {{protocol}} no está permitida. Use la dirección pública del servidor del proveedor de correo.',
     connectionConnectionLost:
       'Se perdió la conexión {{protocol}}. Inténtelo de nuevo.',
 
@@ -57,8 +59,25 @@ const esES: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Esta cuenta de correo debe volver a conectarse antes de poder usarse.',
     syncRunNotFound: 'No se encontró la ejecución de sincronización de correo.',
+    forwardAttachmentUnavailable:
+      'No se pudo descargar un archivo adjunto. Revise el mensaje original e inténtelo de nuevo.',
+    attachmentsTooLarge:
+      'Los archivos adjuntos no deben superar los 25 MB en total.',
     messageNotFound: 'No se encontró el mensaje de correo.',
     authorizationStateRequired: 'Se requiere estado de autorización de correo.',
+    settingsChanged:
+      'Otra persona acaba de cambiar la configuración. Actualiza e inténtalo de nuevo.',
+    settingsStoreDisabled:
+      'Esta aplicación no tiene almacén de configuración, por lo que sus ajustes solo se pueden cambiar en config.yml.',
+    settingsSecretKeys:
+      'Define secrets.keys en config.yml antes de guardar un secreto aquí.',
+    settingsRejected:
+      'La configuración no aceptó estos ajustes. Revisa los valores e inténtalo de nuevo.',
+    providerNameTaken: 'Este nombre ya está en uso.',
+    providerInUse: 'Todavía hay cuentas conectadas a través de este proveedor.',
+    providerNotDeletable:
+      'Este proveedor forma parte del despliegue y solo se puede desactivar.',
+    providerNotFound: 'Este proveedor ya no existe.',
   },
 };
 

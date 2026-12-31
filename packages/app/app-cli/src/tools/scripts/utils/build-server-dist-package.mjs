@@ -17,11 +17,9 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { resolvePluginSource } from '@nocobase/app-server/plugins/plugin-source';
 import { parse, stringify } from 'yaml';
-import {
-  findWorkspaceRoot,
-  listWorkspacePackages,
-} from './workspace-packages.mjs';
+import { resolveBuildWorkspace } from './workspace-packages.mjs';
 
 const rootDir = path.resolve(process.env.NOCOBASE_TOOL_ROOT || process.cwd());
 const distDir = path.join(rootDir, 'dist');
@@ -106,6 +104,16 @@ const pluginPeerDependencies = (packageJson) => {
           ),
         }),
   };
+};
+
+/** The plugins a plugin depends on directly, which it requires just as its non-optional plugin peers. */
+const pluginDependencies = (packageJson) => {
+  const names = Object.keys(packageJson.dependencies ?? {})
+    .filter(isPluginPackageName)
+    .sort();
+  return names.length === 0
+    ? {}
+    : { dependencies: Object.fromEntries(names.map((name) => [name, '*'])) };
 };
 
 const createRuntimePackageJson = (packageJson) => ({
@@ -213,7 +221,6 @@ const writeDistWorkspace = () => {
       '  better-sqlite3: false',
       '  oracledb: true',
       '  esbuild: true',
-      '  tesseract.js: false',
       '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
       "  '@mongodb-js/zstd': false",
       '  node-liblzma: false',
@@ -230,12 +237,17 @@ const writeDistWorkspace = () => {
     ].join('\n'),
   );
   // Runtime resolution rules must survive the fresh deployment install, including their catalog references.
-  const patchRoot = findWorkspaceRoot(rootDir) ?? rootDir;
+  const patchRoot = workspace.root;
   const workspacePath = path.join(patchRoot, 'pnpm-workspace.yaml');
   const workspaceSettings = fs.existsSync(workspacePath)
     ? (parse(fs.readFileSync(workspacePath, 'utf8')) ?? {})
     : {};
-  if (Object.keys(workspaceSettings.overrides ?? {}).length)
+  const overrides = Object.fromEntries(
+    Object.entries(workspaceSettings.overrides ?? {}).filter(
+      ([, value]) => !/^(?:link|workspace):/.test(String(value)),
+    ),
+  );
+  if (Object.keys(overrides).length)
     fs.appendFileSync(
       distWorkspacePath,
       stringify({
@@ -245,7 +257,7 @@ const writeDistWorkspace = () => {
         ...(workspaceSettings.catalogs
           ? { catalogs: workspaceSettings.catalogs }
           : {}),
-        overrides: workspaceSettings.overrides,
+        overrides,
       }),
     );
   // Runtime patches are part of the deployable dependency contract, not just the development install.
@@ -308,7 +320,8 @@ if (!fs.existsSync(path.join(distDir, 'server'))) {
 }
 
 const rootPackage = readJson(rootPackagePath);
-const workspacePackages = listWorkspacePackages(rootDir);
+const workspace = resolveBuildWorkspace(rootDir);
+const workspacePackages = workspace.packages;
 const workspacePackageNames = new Set();
 const externalPackageNames = new Map();
 
@@ -322,9 +335,10 @@ const addExternalPackage = (
   const declared =
     getDeclaredVersion(sourcePackage, packageName) ??
     getDeclaredVersion(rootPackage, packageName);
-  // A tarball may contain a version unavailable on npm (for example, the official SheetJS releases).
+  // A bare version loses the package name of an npm alias and can resolve
+  // an unrelated package. Tarball URLs likewise identify their own source.
   const version =
-    declared && /^https?:\/\//u.test(declared)
+    declared && /^(?:npm:|https?:\/\/)/u.test(declared)
       ? declared
       : (getInstalledVersion(packageName, sourcePackageDir) ??
         getInstalledVersion(packageName) ??
@@ -342,6 +356,10 @@ const addExternalPackage = (
 const addPackage = (packageName) => {
   const packageDir = workspacePackages.get(packageName);
   if (!packageDir) {
+    if (workspace.isLocalApp)
+      throw new Error(
+        `Cannot find workspace package ${packageName} in ${workspace.root}`,
+      );
     addExternalPackage(packageName);
     return;
   }
@@ -392,8 +410,15 @@ const addDeclaredDatabaseDrivers = () => {
 
 // Start from what the application declares. `addPackage` follows workspace packages into `dist/vendor` and
 // records everything else for pnpm to install.
-for (const packageName of Object.keys(rootPackage.dependencies ?? {})) {
-  addPackage(packageName);
+for (const [name, version] of Object.entries(rootPackage.dependencies ?? {})) {
+  // A registry dependency added to the local app can share a name with an unrelated repository package.
+  if (
+    workspace.isLocalApp &&
+    !isWorkspaceVersion(version) &&
+    !version.startsWith('link:')
+  )
+    addExternalPackage(name);
+  else addPackage(name);
 }
 
 addDeclaredDatabaseDrivers();
@@ -434,18 +459,51 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
     continue;
   }
   const manifest = readJson(manifestPath);
-  const { title, description, docs } = manifest.nocobase ?? {};
+  const { title, description, docs, edition, pluginPolicy, deprecatedEntries } =
+    manifest.nocobase ?? {};
   const entries = manifest.publishConfig?.exports ?? manifest.exports ?? {};
   developmentPlugins[name] = {
     version: manifest.version,
-    nocobase: { title, description, docs },
+    nocobase: {
+      title,
+      description,
+      docs,
+      edition,
+      pluginPolicy,
+      deprecatedEntries,
+    },
     exports: Object.fromEntries(
       ['./client', './server', './cli']
-        .filter((entry) => Object.hasOwn(entries, entry))
+        // `null` excludes a subpath, so `{ './client': null }` has no client entry.
+        .filter(
+          (entry) => Object.hasOwn(entries, entry) && entries[entry] != null,
+        )
         .map((entry) => [entry, true]),
     ),
     ...pluginPeerDependencies(manifest),
+    ...pluginDependencies(manifest),
   };
+}
+
+// The deployment vendors every workspace package, so where a plugin comes from can only be told, and recorded, here.
+const pluginSources = {};
+for (const packageName of [
+  ...new Set([
+    ...Object.keys(dependencies),
+    ...Object.keys(rootPackage.devDependencies ?? {}),
+  ]),
+]
+  .filter(isPluginPackageName)
+  .sort()) {
+  pluginSources[packageName] = await resolvePluginSource({
+    appRoot: rootDir,
+    manifest: rootPackage,
+    packageName,
+    // A vendored package another one depends on may not be linked into the application's own node_modules.
+    ...(workspacePackageNames.has(packageName)
+      ? { packageDirectory: workspacePackages.get(packageName) }
+      : {}),
+  });
 }
 
 const distPackage = {
@@ -455,7 +513,11 @@ const distPackage = {
   version: rootPackage.version ?? '0.0.0',
   private: true,
   type: 'module',
-  nocobase: { ...rootPackage.nocobase, developmentPlugins },
+  nocobase: {
+    ...rootPackage.nocobase,
+    developmentPlugins,
+    pluginSources,
+  },
   main: './server/embedded.js',
   exports: {
     '.': './server/embedded.js',

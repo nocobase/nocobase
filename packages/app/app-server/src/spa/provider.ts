@@ -37,17 +37,10 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
     const spa = app.config.get<SpaConfig>('spa')!;
     const apiUrl = joinBasePath(app.publicBasePath, '/api');
     const appPackage = await readAppPackage(app.paths.rootDir);
-    const drive = app.config.get<AppDriveConfig>('drive');
-    const manager = drive
-      ? app.container.resolve(driveManagerToken)
-      : undefined;
-    const uploadLimits =
-      drive && manager
-        ? { default: drive.default, disks: manager.limits }
-        : undefined;
     registerSpaRoutes(router, {
       basePath: identity.internalBasePath,
       publicBasePath: app.publicBasePath,
+      publicOrigin: identity.publicOrigin,
       handler:
         app.mode === 'standalone' && spa.viteDevUrl
           ? createMountedOriginProxyHandler(new URL(spa.viteDevUrl), {
@@ -56,10 +49,11 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
             })
           : undefined,
       indexPath: spa.indexPath,
-      clientConfig: createClientConfig(
-        app.config.get<SpaClientConfigMap>('client') ?? {},
-        { appBasePath: app.publicBasePath, apiUrl },
-      ),
+      clientConfig: () =>
+        createClientConfig(app.config.get<SpaClientConfigMap>('client') ?? {}, {
+          appBasePath: app.publicBasePath,
+          apiUrl,
+        }),
       // Computed per page so a configuration reload reaches the next page load.
       publicConfig: () =>
         createPublicConfig(
@@ -68,11 +62,33 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
           // without the i18n config registered. The browser falls back to its own default when nothing is published.
           app.config.get<string>('i18n.defaultLocale'),
           appPackage,
-          uploadLimits,
+          uploadLimitsOf(app),
         ),
     });
     return router;
   });
+
+/**
+ * The upload limits published to the page, read when a page is served. While the default disk cannot be used, such as an
+ * S3 disk without a bucket, no limits are published and the page still loads, so an administrator can open the file
+ * storage settings to see why.
+ */
+function uploadLimitsOf(
+  app: SpaRoutesApplication,
+):
+  | { default: string; disks: Readonly<Record<string, DriveUploadLimit>> }
+  | undefined {
+  const drive = app.config.get<AppDriveConfig>('drive');
+  if (!drive) return undefined;
+  try {
+    const disks = app.container.resolve(driveManagerToken).limits;
+    return Object.hasOwn(disks, drive.default)
+      ? { default: drive.default, disks }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function createClientConfig(
   configured: SpaClientConfigMap,
@@ -124,7 +140,13 @@ function createPublicConfig(
           ...withDrive,
           i18n: { ...readConfigSection(published.i18n), defaultLocale },
         };
-  if (!appPackage.displayName && !appPackage.version) return withLocale;
+  if (
+    !appPackage.displayName &&
+    !appPackage.version &&
+    !appPackage.edition &&
+    !appPackage.templateVersion
+  )
+    return withLocale;
   return {
     ...withLocale,
     app: {
@@ -133,6 +155,10 @@ function createPublicConfig(
         ? { displayName: appPackage.displayName }
         : {}),
       ...(appPackage.version ? { version: appPackage.version } : {}),
+      ...(appPackage.edition ? { edition: appPackage.edition } : {}),
+      ...(appPackage.templateVersion
+        ? { templateVersion: appPackage.templateVersion }
+        : {}),
     },
   };
 }

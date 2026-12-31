@@ -8,7 +8,18 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { UserRef } from '../../shared/agents.js';
 
+export interface PeopleQuery {
+  readonly id?: string;
+  readonly q?: string;
+  readonly offset: number;
+  readonly limit: number;
+}
+
 export interface PeopleSource {
+  search?(
+    conn: DatabaseConnection,
+    query: PeopleQuery,
+  ): Promise<readonly UserRef[]>;
   names(
     conn: DatabaseConnection,
     ids: readonly string[],
@@ -25,6 +36,10 @@ export interface PeopleSource {
 }
 
 export interface People {
+  search(
+    conn: DatabaseConnection,
+    query: PeopleQuery,
+  ): Promise<readonly UserRef[]>;
   /** Sets the directory; returns what removes it. */
   provide(source: PeopleSource): () => void;
   /** The names of `ids` that the directory knows. */
@@ -55,6 +70,20 @@ export function createPeople(): People {
       ];
       if (!source || wanted.length === 0) return new Map();
       return source.names(conn, wanted);
+    },
+    async search(conn, query) {
+      if (!source) return [];
+      if (source.search) return source.search(conn, query);
+      // Older directories only expose the active list. Never resolve an
+      // arbitrary ID through names(), which can include disabled accounts.
+      const q = query.q?.toLowerCase();
+      return (await source.list(conn))
+        .filter(
+          (user) =>
+            (!query.id || user.id === query.id) &&
+            (!q || user.name.toLowerCase().includes(q)),
+        )
+        .slice(query.offset, query.offset + query.limit);
     },
     list: async (conn) => (source ? source.list(conn) : []),
     async inactive(conn, ids) {

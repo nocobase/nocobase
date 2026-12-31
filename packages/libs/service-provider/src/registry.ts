@@ -58,9 +58,36 @@ export class ServiceProviderRegistry {
     this.phase = 'registered';
   }
 
-  public async bootAll(): Promise<void> {
+  public async bootAll(options?: {
+    readonly first: string;
+    readonly afterFirst: () => Promise<void>;
+  }): Promise<void> {
     this.assertPhase('registered');
-    await this.runPhase('booting', 'booted', (provider) => provider.boot());
+    if (options) {
+      const first = this.providers.find(
+        ({ provider }) => provider.name === options.first,
+      );
+      if (first)
+        await this.runPhase(
+          'booting',
+          'booted',
+          (provider) => provider.boot(),
+          [first],
+        );
+      try {
+        await options.afterFirst();
+      } catch (error) {
+        this.phase = 'failed';
+        await this.shutdownAfterFailure(error);
+        throw error;
+      }
+    }
+    await this.runPhase(
+      'booting',
+      'booted',
+      (provider) => provider.boot(),
+      this.providers.filter((entry) => entry.state === 'registered'),
+    );
     this.phase = 'booted';
   }
 
@@ -85,8 +112,9 @@ export class ServiceProviderRegistry {
     runningState: ProviderState,
     completedState: ProviderState,
     run: (provider: ServiceProviderLifecycle) => Promise<void>,
+    entries = this.providers,
   ): Promise<void> {
-    for (const entry of this.providers) {
+    for (const entry of entries) {
       if (entry.state === 'shutdown') {
         continue;
       }

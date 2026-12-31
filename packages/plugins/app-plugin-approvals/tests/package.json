@@ -1,0 +1,15 @@
+{
+  "name": "@nocobase/approvals-testkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client/center-fixtures": "./client/center-fixtures.ts",
+    "./fixtures/approval-package": "./fixtures/approval-package.ts",
+    "./fixtures/expense-package": "./fixtures/expense-package.ts",
+    "./helpers/http": "./helpers/http.ts",
+    "./support/archive": "./support/archive.ts",
+    "./support/database": "./support/database.ts",
+    "./support/engine": "./support/engine.ts"
+  }
+}

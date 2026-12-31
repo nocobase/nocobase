@@ -2,7 +2,7 @@
  * Where each message is sent. Paths are relative to the application's origin (including any base path the
  * application is served under). `:runId`, `:jobId` and the like are path parameters; fill them with `routePath`.
  *
- * Every endpoint is the agents plugin's (`@nocobase/app-plugin-agents`), under its namespace `/api/agents`: the runner
+ * The agents plugin's endpoints are under its namespace `/api/agents`: the runner
  * protocol under `/api/agents/runners` (a run's own endpoints, skills and mounts there too, served under the runner's
  * key), the distribution under `/api/agents/dist`, the run's own under `/api/agents/runs/current`, and the CLI's custom
  * commands under `/api/agents/cli`; the CLI's manifest is the application's, `GET /api/cli/manifest`.
@@ -94,21 +94,49 @@ export const RUNNER_ROUTES = {
  */
 export const DIST_BASE = '/api/agents/dist';
 
-export const DIST_ROUTES = {
-  /** `GET` → the shell script behind "Add runner"'s one-line install (`text/x-shellscript`); no credential. */
-  installScript: '/api/agents/dist/installScript',
+export interface DistRoutes<Base extends string = string> {
+  /** `GET` → the installer (`text/x-shellscript`); no credential. */
+  readonly installScript: `${Base}/installScript`;
   /** `GET` → `DistManifest`. */
-  manifest: '/api/agents/dist/manifest',
+  readonly manifest: `${Base}/manifest`;
   /**
    * `GET` → `DistArtifact`: the current version of `:product` for `:target`, or 404 `PLATFORM_UNSUPPORTED`.
    * `?format=env` answers `key=value` lines (`version`, `url`, `sha256`, `size`) for a shell to read.
    */
-  resolve: '/api/agents/dist/products/:product/targets/:target',
+  readonly resolve: `${Base}/products/:product/targets/:target`;
   /** `GET` → the tarball bytes, with `x-checksum-sha256`. An artifact's `url` names it. */
-  file: '/api/agents/dist/products/:product/versions/:version/files/:file',
-  /** `POST` → a short-lived download token a signed-in person hands to the install script (`HEADERS.downloadToken`). */
-  downloadTokens: '/api/agents/dist/downloadTokens',
-} as const;
+  readonly file: `${Base}/products/:product/versions/:version/files/:file`;
+  /** `POST` → a short-lived token a signed-in person hands to the installer (`HEADERS.downloadToken`). */
+  readonly downloadTokens: `${Base}/downloadTokens`;
+}
+
+function distRoutesAt<Base extends string>(prefix: Base): DistRoutes<Base> {
+  return {
+    installScript: `${prefix}/installScript`,
+    manifest: `${prefix}/manifest`,
+    resolve: `${prefix}/products/:product/targets/:target`,
+    file: `${prefix}/products/:product/versions/:version/files/:file`,
+    downloadTokens: `${prefix}/downloadTokens`,
+  };
+}
+
+export const DIST_ROUTES: DistRoutes<typeof DIST_BASE> =
+  distRoutesAt(DIST_BASE);
+
+/** Distribution paths relative to the application URL. The base excludes the application's own mount path. */
+export function distRoutes(base: string = DIST_BASE): DistRoutes {
+  if (base === DIST_BASE) return DIST_ROUTES;
+  const prefix = base.replace(/\/+$/u, '');
+  if (
+    !/^(?:\/[A-Za-z0-9._~-]+)+$/u.test(prefix) ||
+    prefix.split('/').some((segment) => segment === '.' || segment === '..')
+  )
+    throw new Error(
+      'The distribution base must be an application-relative path such as /api/agents/dist.',
+    );
+
+  return distRoutesAt(prefix);
+}
 
 export const RUN_ROUTES = {
   /** `GET` → `RunSelf`: the run the token belongs to, with its pending input. */

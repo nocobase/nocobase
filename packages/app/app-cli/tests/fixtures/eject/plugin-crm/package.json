@@ -1,0 +1,28 @@
+{
+  "name": "@acme/app-plugin-crm",
+  "version": "1.2.0",
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./client/index.ts"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "nocobase": {
+    "ejectable": {
+      "client": {
+        "contacts": "client/pages/contacts/contacts.tsx",
+        "contactCreate": "client/pages/contacts/contact-form.tsx",
+        "contactEdit": "client/pages/contacts/contact-form.tsx"
+      },
+      "server": {
+        "contactsListContacts": "server/routes/contacts/list.ts"
+      }
+    }
+  }
+}

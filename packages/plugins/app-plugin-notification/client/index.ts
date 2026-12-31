@@ -13,6 +13,11 @@ export {
 
 export * from './extensions.js';
 export {
+  useNotificationChannelTypePresentation,
+  type NotificationChannelTypePresentation,
+} from './preferences/channel-types.js';
+export { NotificationMethodStatus } from './preferences/method-status.js';
+export {
   createNotificationRoutes,
   NOTIFICATION_ROUTE_IDS,
   type NotificationRouteOptions,
@@ -28,8 +33,12 @@ export {
   type NotificationDeliveryPage,
   type NotificationDeliverySettings,
   type NotificationDeliveryView,
+  type NotificationDispatchDetails,
+  type NotificationDispatchLogEntry,
+  type NotificationDispatchPage,
   type NotificationKindListItem,
   type NotificationSettingsApi,
+  type NotificationSkippedRecipient,
 } from './settings/api.js';
 export { NotificationSettingsPage } from './settings/notification-settings-page.js';
 export { NotificationPreferencesPage } from './preferences/notification-preferences-page.js';

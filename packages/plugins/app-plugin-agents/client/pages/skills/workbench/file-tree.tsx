@@ -111,7 +111,7 @@ export function FileTree({
   /** SKILL.md has front matter problems. */
   readonly skillProblems: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -300,7 +300,7 @@ function Node({
   readonly onSelect: (path: string) => void;
   readonly actions: FileTreeActions | null;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const drop = useDropTarget(
     node.path,
     node.kind === 'folder' ? actions : null,

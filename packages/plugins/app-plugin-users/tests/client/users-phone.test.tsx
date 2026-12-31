@@ -36,6 +36,8 @@ const options = {
 const row = {
   id: 'alice',
   name: 'Alice',
+  username: 'alice',
+  createdAt: '2026-10-01T08:00:00.000Z',
   email: 'alice@example.test',
   disabledAt: null,
   roleScopes: { app: ['sales'] },
@@ -51,7 +53,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it('shows users as cards with their actions and puts search, filters and sort on one row on a phone', async () => {
+it('shows users as cards on a phone, with Sort and the filters on the search row', async () => {
   const user = userEvent.setup();
   const calls = vi.fn(({ path }: { path: string }) =>
     path === 'authorization/permissions'
@@ -68,16 +70,16 @@ it('shows users as cards with their actions and puts search, filters and sort on
     fetch: answerApi(calls),
   });
 
+  const card = await screen.findByRole('article', { name: 'Alice' });
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  const card = (await screen.findByRole('link', { name: 'Alice' })).closest(
-    'li',
-  )!;
   const scope = within(card);
+  expect(await scope.findByRole('link', { name: 'Alice' })).toBeVisible();
   expect(scope.getByText(enUS.management.enabled)).toBeVisible();
+  expect(scope.getByText('alice')).toBeVisible();
   expect(scope.getByText('alice@example.test')).toBeVisible();
   expect(scope.getByText('Sales team')).toBeVisible();
   expect(
-    scope.getByRole('button', { name: 'Actions for Alice' }),
+    await scope.findByRole('button', { name: 'Actions for Alice' }),
   ).toBeVisible();
 
   const toolbar = screen
@@ -87,17 +89,91 @@ it('shows users as cards with their actions and puts search, filters and sort on
   expect(
     bar.queryByRole('combobox', { name: enUS.management.status }),
   ).not.toBeInTheDocument();
-  expect(bar.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  expect(
+    bar.queryByRole('button', { name: enUS.management.refresh }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: enUS.management.refresh }),
+  ).toBeVisible();
   await user.click(bar.getByRole('button', { name: 'Sort' }));
+  expect(
+    (await screen.findAllByRole('menuitemradio')).map(
+      (item) => item.textContent,
+    ),
+  ).toEqual([
+    'Name · Asc',
+    'Name · Desc',
+    'Email · Asc',
+    'Email · Desc',
+    'Created · Asc',
+    'Created · Desc',
+  ]);
+  await user.click(screen.getByRole('menuitemradio', { name: 'Email · Asc' }));
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'users',
+        query: expect.objectContaining({ sort: 'email', order: 'asc' }),
+      }),
+    ),
+  );
+  await user.click(bar.getByRole('button', { name: 'Filters (1)' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filters' });
   await user.click(
-    await screen.findByRole('menuitemradio', { name: /Name.*Desc/ }),
+    within(sheet).getByRole('combobox', {
+      name: enUS.management.status,
+      expanded: false,
+    }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: enUS.management.disabled }),
   );
   await waitFor(() =>
     expect(calls).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'users',
-        query: expect.objectContaining({ sort: 'name', order: 'desc' }),
+        query: expect.objectContaining({ status: 'disabled' }),
       }),
     ),
   );
+  await user.click(
+    within(sheet).getByRole('button', { name: enUS.actions.done }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Filters' }),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it('clears only the search text from the inline clear search button without colliding with Clear filters', async () => {
+  const user = userEvent.setup();
+  const calls = vi.fn(({ path }: { path: string }) =>
+    path === 'authorization/permissions'
+      ? { data: { unrestricted: true, permissions: [] } }
+      : path === 'users/options'
+        ? options
+        : { data: [row], meta: { total: 1 } },
+  );
+  await renderWithApp(<UsersPage />, {
+    namespace: settingsNamespace,
+    namespaces,
+    services,
+    route: '/?status=enabled',
+    fetch: answerApi(calls),
+  });
+
+  await screen.findByRole('article', { name: 'Alice' });
+  const input = screen.getByRole('textbox', {
+    name: enUS.management.userSearch,
+  });
+  await user.type(input, 'ali');
+  const clearSearch = screen.getByRole('button', {
+    name: enUS.management.clearSearch,
+  });
+  expect(clearSearch).toBeVisible();
+  expect(clearSearch).not.toHaveAccessibleName(enUS.listFeedback.clear);
+  await user.click(clearSearch);
+  expect(input).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
 });

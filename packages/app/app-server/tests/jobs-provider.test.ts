@@ -14,6 +14,7 @@ import { loggingToken } from '../src/logging/index.js';
 import type { AppPluginApplication } from '../src/plugins/index.js';
 import {
   JobExecutorServiceProvider,
+  managedJobExecutorServiceToken,
   jobExecutorServiceToken,
   type AppJobsConfig,
 } from '../src/jobs/index.js';
@@ -83,6 +84,16 @@ async function job(executorScope = SCOPE) {
 }
 
 describe('JobExecutorServiceProvider', () => {
+  it('shares one lazy instance with the managed schedule token', async () => {
+    const { app, container } = await application();
+    const provider = new JobExecutorServiceProvider(app);
+    provider.register();
+    const managed = container.resolve(managedJobExecutorServiceToken);
+    expect(container.resolve(jobExecutorServiceToken)).toBe(managed);
+    expect(managed.listRegisteredSchedules()).toEqual([]);
+    await provider.shutdown();
+  });
+
   it('runs ordinary jobs through the existing provider and service token', async () => {
     const { app, container } = await application();
     const provider = new JobExecutorServiceProvider(app);

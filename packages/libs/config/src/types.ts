@@ -3,6 +3,10 @@ export type ConfigPrimitive = string | number | boolean | null;
 export type ConfigValue =
   ConfigPrimitive | undefined | object | ((...args: never[]) => unknown);
 
+export type ConfigChange =
+  | { readonly op: 'set'; readonly path: string; readonly value: ConfigValue }
+  | { readonly op: 'unset'; readonly path: string };
+
 export interface ConfigMap {
   readonly [key: string]: ConfigValue;
 }
@@ -24,6 +28,7 @@ export interface ConfigProviderMetadata {
   readonly revision?: string;
   readonly etag?: string;
   readonly lastModified?: Date;
+  readonly environmentVariables?: Readonly<Record<string, string>>;
 }
 
 export type ConfigProviderResult =
@@ -39,6 +44,7 @@ export type ConfigProviderResult =
     };
 
 export interface ConfigProvider {
+  readonly kind?: 'environment';
   readonly name: string;
   read(context: ConfigProviderContext): Promise<ConfigProviderResult>;
 }

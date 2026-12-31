@@ -14,6 +14,7 @@ import {
   apiExitCode,
   CliParseError,
   commandWords,
+  fieldViolationLines,
   helpColumns,
   needsLocalFiles,
   parseCommandLine,
@@ -92,6 +93,12 @@ function commandDocs(bin: string, command: CliCommand): string {
     'REQUEST',
     `  ${command.method} ${command.path}`,
     ...(command.action ? ['', 'ACTION', `  ${command.action}`] : []),
+    ...(command.requiresAll?.length
+      ? ['', 'REQUIRES ALL OF', `  ${command.requiresAll.join(', ')}`]
+      : []),
+    ...(command.requiresAny?.length
+      ? ['', 'REQUIRES ONE OF', `  ${command.requiresAny.join(', ')}`]
+      : []),
     ...(needsLocalFiles(command)
       ? [
           '',
@@ -318,12 +325,16 @@ async function call(
   if (!response.ok) {
     const error = readErrorBody(answer);
     const reason = error?.reason ?? `HTTP_${response.status}`;
+    const message =
+      reason === 'CREDENTIAL_NOT_ACCEPTED'
+        ? 'This endpoint is not open to the built-in agent. It refused the agent credential before returning any data.'
+        : (error?.message ??
+          `${filled.method} ${filled.path.split('?')[0]} answered ${response.status}`);
     throw new Failure(
       {
         code: reason,
         message:
-          (error?.message ??
-            `${filled.method} ${filled.path.split('?')[0]} answered ${response.status}`) +
+          message +
           (filled.method !== 'GET' && response.status >= 500
             ? ' The write result may be unknown; query the record before retrying. Cancellation does not imply rollback.'
             : ''),
@@ -331,6 +342,9 @@ async function call(
         details: {
           httpStatus: response.status,
           ...(error?.status ? { status: error.status } : {}),
+          ...(error?.fieldViolations?.length
+            ? { fieldViolations: error.fieldViolations }
+            : {}),
           ...(error?.metadata === undefined
             ? {}
             : { metadata: error.metadata }),
@@ -377,9 +391,16 @@ export function cliCommand(
           }
         : {
             stdout: '',
-            stderr: `Error: ${failure.error.message} (${failure.error.code})\n${failure.error.suggestions
-              .map((suggestion) => `  ${suggestion.message}\n`)
-              .join('')}`,
+            stderr: [
+              `Error: ${failure.error.message} (${failure.error.code})`,
+              ...fieldViolationLines(failure.error.details).map(
+                (line) => `  ${line}`,
+              ),
+              ...failure.error.suggestions.map(
+                (suggestion) => `  ${suggestion.message}`,
+              ),
+              '',
+            ].join('\n'),
             exitCode: failure.exit,
           };
     const plain = args.filter((arg) => arg !== '--json');

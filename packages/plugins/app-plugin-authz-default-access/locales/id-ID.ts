@@ -3,9 +3,9 @@ import type { AuditLocaleResource } from './en-US.js';
 const idID: AuditLocaleResource = {
   audit: {
     operations: {
-      createRule: 'Buat aturan akses default',
-      updateRule: 'Edit aturan akses default',
-      deleteRule: 'Hapus aturan akses default',
+      createRule: 'Buat aturan akses bawaan',
+      updateRule: 'Edit aturan akses bawaan',
+      deleteRule: 'Hapus aturan akses bawaan',
     },
   },
 };

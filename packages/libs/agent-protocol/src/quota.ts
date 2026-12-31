@@ -25,3 +25,14 @@ export const QuotaReportSchema: z.ZodType<QuotaReport> = z.object({
   replacesUsage: z.literal(true).optional(),
   windows: z.array(QuotaWindowSchema).min(1).max(20),
 });
+
+/** Antigravity shares each allowance across a family of models. Keep unrecognized ids and the default isolated. */
+export function antigravityQuotaTarget(
+  model: string,
+): Pick<QuotaWindow, 'scope' | 'target'> {
+  if (/^gemini(?:[-_ ]|$)/i.test(model))
+    return { scope: 'provider', target: 'gemini' };
+  if (/^(?:claude|gpt)(?:[-_ ]|$)/i.test(model))
+    return { scope: 'provider', target: '3p' };
+  return { scope: 'model', target: model };
+}

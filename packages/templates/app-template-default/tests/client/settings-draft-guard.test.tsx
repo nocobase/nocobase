@@ -38,7 +38,7 @@ const { routes } = resolveAppClientContributions([
     routes: [shellRoutes],
   },
   registeredPluginRoutes('@nocobase/app-plugin-users'),
-  authorizationPages(),
+  ...authorizationPages(),
 ]);
 
 /** The shell's route tree and permission check, as `AppLayout` provides them. */
@@ -248,8 +248,8 @@ const nestedRoute = {
   path: '/settings/users/test/edit',
   auth: 'required',
   authz: {
-    resource: { type: 'user', id: '*' },
-    action: 'read',
+    resource: { type: 'page', id: 'settings.users' },
+    action: 'access',
   },
   packageName: packageMetadata.name,
   source: 'application',
@@ -426,8 +426,8 @@ it('drops a hidden draft and its shell guard when the final permission result de
     member: true,
     grants: [
       {
-        resource: { type: 'user', id: '*' },
-        actions: [{ action: 'read' }],
+        resource: { type: 'page', id: 'settings.users' },
+        actions: [{ action: 'access' }],
       },
     ],
     beforeRequest: (request) =>

@@ -7,11 +7,7 @@ import {
   type ModelsDetectionError,
   type ToolInfo,
 } from '@nocobase/agent-protocol';
-import {
-  toolState,
-  type RunnerSummary,
-  type UnavailableModel,
-} from '../../../shared/runners.js';
+import { toolState, type RunnerSummary } from '../../../shared/runners.js';
 import { quotaTargetLabel } from '../../../shared/model-catalog.js';
 import type { QuotaMarkTarget } from '../../../shared/quota.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -57,7 +53,7 @@ function ModelDetectionWarning({
 }: {
   readonly info?: ToolInfo;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (info?.modelsDetectionStatus !== 'failed') return null;
   const title = t(
     `runtimes.modelDetection.${
@@ -112,20 +108,32 @@ export function ToolTable({
   readonly onLimits: (draft: ToolSlotsDraft) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const query = useQueryClient();
   const notify = useNotify();
   const phone = useMediaQuery('(max-width: 639px)');
-  const [selected, setSelected] = useState<UnavailableModel | null>(null);
+  const [selected, setSelected] = useState<{
+    readonly name: string;
+    readonly targets: readonly QuotaMarkTarget[];
+  } | null>(null);
   const clear = useMutation({
-    mutationFn: (target: QuotaMarkTarget) => api.clearQuota(runner.id, target),
-    onSuccess: () => {
-      setSelected(null);
-      void query.invalidateQueries({ queryKey: agentsKeys.runners });
-      void query.invalidateQueries({ queryKey: agentsKeys.agents });
+    mutationFn: async (targets: readonly QuotaMarkTarget[]) => {
+      // One after another: each clear checks the runtime's quota revision.
+      for (const target of targets) await api.clearQuota(runner.id, target);
     },
+    onSuccess: () => setSelected(null),
     onError: (error) => notify.error(error),
+    onSettled: () => {
+      for (const queryKey of [
+        agentsKeys.runner(runner.id),
+        agentsKeys.runners,
+        agentsKeys.agents,
+        agentsKeys.available,
+        agentsKeys.chatAgents,
+      ])
+        void query.invalidateQueries({ queryKey });
+    },
   });
   const enabledTools = AGENT_TOOLS.filter((tool) => switched.has(tool));
   const nameOf = (tool: AgentTool, target: string) =>
@@ -136,20 +144,13 @@ export function ToolTable({
           target,
         )
       : t(`tools.${tool}`);
-  const confirm = () => {
-    if (selected)
-      clear.mutate({
-        tool: selected.tool,
-        scope: selected.scope ?? 'model',
-        target: selected.model,
-        window: selected.window ?? 'account',
-      });
-  };
   const dialog = (
     <QuotaClearDialog
-      name={selected ? nameOf(selected.tool, selected.model) : null}
+      name={selected?.name ?? null}
       pending={clear.isPending}
-      onClear={confirm}
+      onClear={() => {
+        if (selected) clear.mutate(selected.targets);
+      }}
       onCancel={() => setSelected(null)}
     />
   );
@@ -159,7 +160,9 @@ export function ToolTable({
       tool={tool}
       target={target}
       now={now}
-      onClear={setSelected}
+      onClear={(targets) =>
+        setSelected({ name: nameOf(tool, target), targets })
+      }
     />
   );
   const limit = (tool: AgentTool) => (
@@ -255,7 +258,7 @@ export function ToolTable({
           <col className='w-14' />
           <col className='w-36' />
           <col />
-          <col className='w-28' />
+          <col className='w-40' />
           <col className='w-20' />
         </colgroup>
         <TableHeader>
@@ -270,7 +273,7 @@ export function ToolTable({
             ))}
             <TableHead>{t('runtimes.quota.title')}</TableHead>
             <TableHead>{t('runtimes.toolTable.limit')}</TableHead>
-            <TableHead className='text-right'>
+            <TableHead className='text-right whitespace-normal'>
               {t('runtimes.toolTable.active')}
             </TableHead>
           </TableRow>

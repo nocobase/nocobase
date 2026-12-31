@@ -2,7 +2,6 @@
 '@nocobase/app-client': patch
 '@nocobase/app-plugin-agents': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-skills': patch
 ---
 

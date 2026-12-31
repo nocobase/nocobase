@@ -10,30 +10,27 @@ import { JOBS_EXAMPLE_SCOPE } from './scope.js';
  */
 export const JOBS_EXAMPLE_SETTINGS = 'jobsExample.schedules';
 
-/** Registers `settings:jobsExample.schedules`, with its one action `update`, in a subsection of Administration. */
 export class JobsExampleAuthorizationProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = `${JOBS_EXAMPLE_SCOPE}/authorization`;
 
   public override async boot(): Promise<void> {
     const authz = this.app.container.resolve(authorizationToken);
-    authz.ui.sections.add({
-      name: 'jobsExample',
-      title: { key: 'authorization.title', ns: JOBS_EXAMPLE_SCOPE },
-      parent: 'administration',
-    });
-    authz.settings.add({
+    authz.resources.define({
       id: JOBS_EXAMPLE_SETTINGS,
+      surface: 'settings',
       title: { key: 'authorization.title', ns: JOBS_EXAMPLE_SCOPE },
-      actions: [
+      legacyAliases: [
         {
-          name: 'update',
-          title: { key: 'authorization.update', ns: JOBS_EXAMPLE_SCOPE },
+          type: 'settings',
+          id: JOBS_EXAMPLE_SETTINGS,
+          actions: { update: 'manage' },
         },
       ],
+      actions: {
+        manage: {
+          title: { key: 'authorization.update', ns: JOBS_EXAMPLE_SCOPE },
+        },
+      },
     });
-    authz.ui.place(
-      { type: 'settings', id: JOBS_EXAMPLE_SETTINGS },
-      { section: 'jobsExample' },
-    );
   }
 }

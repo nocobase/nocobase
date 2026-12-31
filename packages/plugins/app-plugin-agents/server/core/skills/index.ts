@@ -1,5 +1,7 @@
 export {
   createSkillService,
+  SkillApplyUpdateSchema,
+  SkillDismissUpdateSchema,
   SkillIdsSchema,
   SkillImportSchema,
   SkillInputSchema,
@@ -19,9 +21,15 @@ export {
 export {
   blobKey,
   createSkillBlobs,
+  recordSkillBlobDisk,
   directoryDisk,
   memoryDisk,
   type SkillBlobs,
   type SkillDisk,
 } from './blobs.js';
 export { readZip, writeZip, ZipError, type ZipEntry } from './zip.js';
+export type {
+  ShippedSkillOutcome,
+  ShippedSkillResult,
+  ShippedSkillsDeclaration,
+} from './shipped.js';

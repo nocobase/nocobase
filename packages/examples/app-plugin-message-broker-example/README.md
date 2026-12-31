@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-message-broker-example
 
-Message broker app plugin example: a business event published in the business transaction and consumed by independent subscriptions that update business tables through the inbox, plus a message received from an external system. It uses the application's `MessageBrokerService`, resolved from `messageBrokerServiceToken` in `@nocobase/app-server/message-broker`, and the outbox and inbox of `@nocobase/app-plugin-message-broker`. The examples template registers both plugins on the in-memory backend.
+Message broker app plugin example: a business event published in the business transaction and consumed by independent subscriptions that update business tables through the inbox, plus a message received from an external system. It uses the application's `MessageBrokerService`, resolved from `messageBrokerServiceToken` in `@nocobase/app-server/message-broker`, and the outbox and inbox of `@nocobase/app-plugin-message-broker`.
 
 ## The scenario
 
@@ -12,7 +12,7 @@ Each subscription validates bodies with a zod schema; a malformed message is dea
 
 ## Configuration
 
-The subscriptions read the topic the publisher writes, which the application maps in its `messageBroker` section; the examples template's `server/config/message-broker.ts` has:
+The subscriptions read the topic the publisher writes, which the application maps in its `messageBroker` section, in `server/config/message-broker.ts`:
 
 ```ts
 {
@@ -33,7 +33,7 @@ Moving to a real middleware changes this section only: map `orderEvents` to an e
 
 ## Tests
 
-`tests/message-broker-example.test.ts` runs on a real database with the outbox plugin's and this plugin's migrations, composing the outbox plugin's provider with this plugin's provider on an in-memory backend. It covers a committed order reaching both subscriptions, a rolled-back transaction publishing nothing, a handler that fails after writing being rolled back and retried while the other subscription runs once, a redelivered event not counting twice, and the external payment's duplicate, unknown-order and malformed cases. The examples template's `tests/server/message-broker.test.ts` repeats the committed-order path in the started application.
+`tests/message-broker-example.test.ts` runs on a real database with the outbox plugin's and this plugin's migrations, composing the outbox plugin's provider with this plugin's provider on an in-memory backend. It covers a committed order reaching both subscriptions, a rolled-back transaction publishing nothing, a handler that fails after writing being rolled back and retried while the other subscription runs once, a redelivered event not counting twice, and the external payment's duplicate, unknown-order and malformed cases.
 
 ## Verification
 

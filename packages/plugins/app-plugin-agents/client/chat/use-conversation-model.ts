@@ -11,7 +11,7 @@ import type { ModelRef, ReasoningLevel } from '../../shared/models.js';
 import { agentsQueryClient } from '../query.js';
 import { useChatController } from './controller.js';
 import { chatKeys } from './keys.js';
-import { useChatApi } from './use-chat.js';
+import { useChatApi } from './use-chat-api.js';
 
 /**
  * One explicit change: a model alone, or any of the model, web search and thinking level together, so a model switch

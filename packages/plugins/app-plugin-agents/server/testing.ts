@@ -13,22 +13,8 @@ export {
   type CliSurface,
   type CliSurfaceOptions,
 } from './cli/surface.js';
-export { createRunRoutes, type RunEnv } from './routes/run.js';
-export { createRosterRoutes } from './routes/roster.js';
-export {
-  createAdminRoutes as createRunnersAdminRoutes,
-  type AdminCaller as RunnersAdminCaller,
-  type AdminEnv as RunnersAdminEnv,
-} from './routes/runners/admin.js';
-export {
-  createDistRoutes,
-  type DistRoutesOptions,
-} from './routes/runners/dist.js';
-export { createInstallRoutes } from './routes/runners/install.js';
-export {
-  createRunnerRoutes,
-  type RunnerRoutesOptions,
-} from './routes/runners/runner.js';
+/** The production API contributions, in mounting order. */
+export { default as routes } from './routes/index.js';
 
 /** This plugin's migrations, for `createMigrator({ directory, packageName: AGENTS_PACKAGE })`. */
 export const AGENTS_MIGRATIONS: string = path.resolve(

@@ -242,11 +242,15 @@ export class I18nRegistry {
    * Loads a locale across every registered namespace in parallel.
    *
    * Loading is per locale rather than per namespace: the navigation renders labels owned by every plugin, so their
-   * namespaces have to be present from the first frame anyway.
+   * namespaces have to be present from the first frame anyway. Name `namespaces` to load a language for some of them,
+   * such as the ones that need it as a fallback.
    */
-  public async loadLocale(locale: Locale): Promise<LoadLocaleResult> {
+  public async loadLocale(
+    locale: Locale,
+    namespaces: readonly Namespace[] = this.getNamespaces(),
+  ): Promise<LoadLocaleResult> {
     const entries = await Promise.all(
-      [...this.namespaces.keys()].map(async (namespace) => {
+      namespaces.map(async (namespace) => {
         const module = await this.loadNamespace(namespace, locale);
         return module ? { namespace, module } : undefined;
       }),

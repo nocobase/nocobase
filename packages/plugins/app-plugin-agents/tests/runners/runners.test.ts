@@ -250,8 +250,8 @@ describe('runners', () => {
       );
       const read = await h.request(
         'GET',
-        `/agents/runners/${runner.runnerId}`,
-        { user: 'reader', can: ['agents.agents/read'] },
+        `/settings/agents/runners/${runner.runnerId}`,
+        { user: 'reader', can: ['agents.runners/read'] },
       );
       expect(read.status).toBe(200);
       expect(read.body.data.tools).toEqual(
@@ -401,10 +401,14 @@ describe('runners', () => {
       modelsDetectedAt: reported.modelsDetectedAt,
     });
     expect(JSON.stringify(stored.tools)).not.toContain('must-be-stripped');
-    const reader = await h.request('GET', `/agents/runners/${first.runnerId}`, {
-      user: 'reader',
-      can: ['agents.agents/read'],
-    });
+    const reader = await h.request(
+      'GET',
+      `/settings/agents/runners/${first.runnerId}`,
+      {
+        user: 'reader',
+        can: ['agents.runners/read'],
+      },
+    );
     expect(reader.status).toBe(200);
     expect(reader.body.data.tools).toEqual([
       {
@@ -422,9 +426,13 @@ describe('runners', () => {
     ]);
     expect(reader.body.data.hostname).toBeNull();
     expect(JSON.stringify(reader.body.data)).not.toContain('/private');
-    const denied = await h.request('GET', `/agents/runners/${first.runnerId}`, {
-      user: 'stranger',
-    });
+    const denied = await h.request(
+      'GET',
+      `/me/agents/runners/${first.runnerId}`,
+      {
+        user: 'stranger',
+      },
+    );
     expect(denied.status).toBe(404);
     expect(
       (await h.services.runners.get(other.runnerId)).tools[0]?.models,
@@ -451,9 +459,13 @@ describe('runners', () => {
     expect(
       (await h.services.runners.get(first.runnerId)).tools[0]?.models,
     ).toBeUndefined();
-    const failed = await h.request('GET', `/agents/runners/${first.runnerId}`, {
-      user: 'owner',
-    });
+    const failed = await h.request(
+      'GET',
+      `/me/agents/runners/${first.runnerId}`,
+      {
+        user: 'owner',
+      },
+    );
     expect(failed.body.data.tools).toMatchObject([
       {
         kind: 'pi',
@@ -649,7 +661,7 @@ describe('runners', () => {
 
     const created = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/me/agents/runners/registrationTokens',
       { user: 'alice', body: { slots: 5 } },
     );
     expect(created.status).toBe(201);
@@ -657,7 +669,7 @@ describe('runners', () => {
     for (const slots of [0, 65, 1.5])
       expect(
         (
-          await h.request('POST', '/agents/runners/registrationTokens', {
+          await h.request('POST', '/me/agents/runners/registrationTokens', {
             user: 'alice',
             body: { slots },
           })
@@ -720,7 +732,7 @@ describe('runners', () => {
     // A runner from before they were reported leaves them out: unknown.
     await beat();
     expect((await h.services.runners.get(runnerId)).variables).toBeNull();
-    const page = await h.request('GET', `/agents/runners/${runnerId}`, {
+    const page = await h.request('GET', `/me/agents/runners/${runnerId}`, {
       user: 'alice',
     });
     expect(page.body.data.variables).toBeNull();
@@ -732,13 +744,13 @@ describe('runners', () => {
     const agentId = await h.createAgent();
     const runId = await h.enqueue(agentId);
     await claim(h, runner);
-    const list = await h.request('GET', '/agents/runners', {
+    const list = await h.request('GET', '/me/agents/runners', {
       user: 'owner',
     });
     expect(list.body.data[0].takes).toEqual([{ id: agentId, name: 'Coder' }]);
     const work = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/work`,
+      `/me/agents/runners/${runner.runnerId}/work`,
       { user: 'owner' },
     );
     expect(work.body.data).toEqual([
@@ -750,7 +762,7 @@ describe('runners', () => {
     ]);
     expect(
       (
-        await h.request('GET', `/agents/runners/${runner.runnerId}/work`, {
+        await h.request('GET', `/me/agents/runners/${runner.runnerId}/work`, {
           user: 'stranger',
         })
       ).status,
@@ -772,10 +784,14 @@ describe('runners', () => {
     });
     const view = async (user: string, can: readonly string[] = []) =>
       (
-        await h.request('GET', `/agents/runners/${runner.runnerId}`, {
-          user,
-          can,
-        })
+        await h.request(
+          'GET',
+          `/${can.length ? 'settings' : 'me'}/agents/runners/${runner.runnerId}`,
+          {
+            user,
+            can,
+          },
+        )
       ).body.data;
 
     for (const manager of [
@@ -787,14 +803,14 @@ describe('runners', () => {
         expect.objectContaining({ path: '/Users/alice/.local/bin/claude' }),
       ]);
     }
-    const reader = await view('reader', ['agents.agents/read']);
+    const reader = await view('reader', ['agents.runners/read']);
     expect(reader).toMatchObject({ name: 'runner', canManage: false });
     expect(reader.hostname).toBeNull();
     expect(reader.tools).toEqual([
       { kind: 'claude', version: '2.1.0', authenticated: true },
     ]);
     expect(JSON.stringify(reader)).not.toContain('/Users/alice');
-    const list = await h.request('GET', '/agents/runners', {
+    const list = await h.request('GET', '/settings/agents/runners', {
       user: 'reader',
       can: ['agents.runners/read'],
     });
@@ -802,7 +818,7 @@ describe('runners', () => {
     expect(JSON.stringify(list.body.data)).not.toContain('/Users/alice');
     // Once an agent may be given work, everyone signed in may use it, and sees where it runs.
     await h.enableAgent(agentId);
-    const usersList = await h.request('GET', '/agents/runners', {
+    const usersList = await h.request('GET', '/settings/agents/runners', {
       user: 'user',
       can: ['agents.runners/read'],
     });
@@ -817,7 +833,7 @@ describe('runners', () => {
     await claim(h, runner);
     const runs = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/runs`,
+      `/me/agents/runners/${runner.runnerId}/runs`,
       { user: 'owner' },
     );
     expect(runs.status).toBe(200);
@@ -831,7 +847,7 @@ describe('runners', () => {
     ]);
     expect(
       (
-        await h.request('GET', `/agents/runners/${runner.runnerId}/runs`, {
+        await h.request('GET', `/me/agents/runners/${runner.runnerId}/runs`, {
           user: 'stranger',
         })
       ).status,
@@ -842,8 +858,8 @@ describe('runners', () => {
     h = await createHarness();
     const { runnerId: id } = await h.registerRunner();
     const offers = async () =>
-      (await h.request('GET', `/agents/runners/${id}`, { user: 'owner' })).body
-        .data.offersJobs;
+      (await h.request('GET', `/me/agents/runners/${id}`, { user: 'owner' }))
+        .body.data.offersJobs;
     expect(await offers()).toBe(false);
     h.services.jobs.register('preview.build', { executor: 'build' });
     expect(await offers()).toBe(true);
@@ -939,7 +955,7 @@ describe('runners', () => {
       expect(report.status).toBe(400);
       expect(report.body.error.reason).toBe('PROTOCOL_UNSUPPORTED');
       // The runtimes page says what it needs.
-      const listed = await h.request('GET', `/agents/runners/${id}`, {
+      const listed = await h.request('GET', `/me/agents/runners/${id}`, {
         user: 'alice',
       });
       expect(listed.body.data).toMatchObject({

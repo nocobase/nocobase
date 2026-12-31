@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { cn } from 'cn';
@@ -5,9 +6,19 @@ import { cn } from 'cn';
 import { Button } from './button.js';
 
 function AlertDialog({
+  backDismiss,
   ...props
-}: AlertDialogPrimitive.Root.Props): React.JSX.Element {
-  return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
+}: AlertDialogPrimitive.Root.Props & {
+  backDismiss?: boolean;
+}): React.JSX.Element {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot='alert-dialog'
+      {...props}
+      {...dismiss}
+    />
+  );
 }
 
 function AlertDialogTrigger({
@@ -34,7 +45,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Backdrop
       data-slot='alert-dialog-overlay'
       className={cn(
-        'fixed inset-0 isolate z-50 bg-foreground/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
         className,
       )}
       {...props}
@@ -52,7 +63,7 @@ function AlertDialogContent({
   return (
     <AlertDialogPortal>
       {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
-          takes no taps or clicks while this one is open (mobile.md M7.2). */}
+          takes no taps or clicks while this one is open. */}
       <AlertDialogOverlay forceRender />
       <AlertDialogPrimitive.Popup
         data-slot='alert-dialog-content'

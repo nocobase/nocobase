@@ -239,3 +239,14 @@ describe('runInstaller', () => {
     expect(result.stderr).toContain('Error:');
   });
 });
+
+it.each(['--help', 'install'])('wraps JSON help for %s', async (command) => {
+  const result = await run(
+    command === 'install' ? [command, '--help', '--json'] : [command, '--json'],
+  );
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    ok: true,
+    command,
+    result: { help: expect.stringContaining('install DIRECTORY') },
+  });
+});

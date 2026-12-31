@@ -9,10 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { inboxKeys } from '../inbox/keys.js';
-import {
-  useInboxReadiness,
-  useInboxUnreadByCategory,
-} from '../inbox/use-inbox.js';
+import { useInboxReadiness, useInboxUnreadByCategory } from '../inbox/index.js';
 
 /** A registrant's text: plain, or a translation key with its namespace and default. */
 type KindText =
@@ -23,12 +20,15 @@ type KindText =
       readonly defaultValue: string;
     };
 
+interface KindCategory {
+  readonly category: KindText;
+  readonly categoryKey: string;
+}
+
 interface PreferenceKinds {
   readonly data: {
-    readonly kinds: readonly {
-      readonly category: KindText;
-      readonly categoryKey: string;
-    }[];
+    readonly categories?: readonly KindCategory[];
+    readonly kinds: readonly KindCategory[];
   };
 }
 
@@ -72,7 +72,8 @@ export function useInboxCategories(): readonly InboxCategoryOption[] {
       (unread.data ?? []).map((entry) => [entry.category ?? '', entry.count]),
     );
     const seen = new Map<string, InboxCategoryOption>();
-    for (const kind of kinds.data?.data.kinds ?? [])
+    const directory = kinds.data?.data;
+    for (const kind of directory?.categories ?? directory?.kinds ?? [])
       if (!seen.has(kind.categoryKey))
         seen.set(kind.categoryKey, {
           key: kind.categoryKey,

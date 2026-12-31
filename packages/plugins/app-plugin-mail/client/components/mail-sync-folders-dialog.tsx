@@ -13,7 +13,8 @@ import {
 } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
-import { cn } from '../lib/utils.js';
+import { MailConfirmDialog } from './mail-confirm-dialog.js';
+import { MailFormError } from './mail-form-error.js';
 import { Button } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import {
@@ -24,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog.js';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group.js';
 
 export interface MailSyncFoldersSaved {
   readonly account: MailAccountView;
@@ -71,7 +73,7 @@ export function MailSyncFoldersDialog({
       }}
     >
       <DialogContent
-        className='sm:max-w-lg'
+        className='flex flex-col'
         closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
       >
         {account ? (
@@ -307,55 +309,6 @@ function SyncFoldersForm({
       .finally(() => setRetrying(false));
   };
 
-  const errorMessage = error ? (
-    <p role='alert' className='text-sm text-destructive'>
-      {error}
-    </p>
-  ) : null;
-
-  if (removal !== undefined)
-    return (
-      <>
-        <DialogHeader>
-          <DialogTitle>
-            {t('settings.syncFolders.removeTitle', {
-              defaultValue: 'Delete local messages outside the scope?',
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('settings.syncFolders.removeDescription', {
-              count: removal.count,
-              defaultValue:
-                'This change deletes {{count}} local messages and their local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='mt-4'>{errorMessage}</div>
-        <DialogFooter>
-          <Button
-            disabled={saving}
-            onClick={() => setRemoval(undefined)}
-            type='button'
-            variant='outline'
-          >
-            {t('settings.syncFolders.back', { defaultValue: 'Back' })}
-          </Button>
-          <Button
-            disabled={saving}
-            onClick={() => confirmRemoval(removal.syncFolderIds)}
-            type='button'
-            variant='destructive'
-          >
-            {saving
-              ? t('settings.syncFolders.saving', { defaultValue: 'Saving…' })
-              : t('settings.syncFolders.confirm', {
-                  defaultValue: 'Delete local messages and sync',
-                })}
-          </Button>
-        </DialogFooter>
-      </>
-    );
-
   const date = receivedAfter?.slice(0, 10);
   const outcome = !changed
     ? initialSyncCompleted
@@ -385,23 +338,11 @@ function SyncFoldersForm({
     label: string,
     description: string,
   ): ReactElement => (
-    <label
-      className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors',
-        scope === value ? 'border-primary bg-primary/5' : 'hover:bg-muted/40',
-      )}
-    >
-      <input
-        checked={scope === value}
-        className='mt-0.5 size-4 accent-primary'
-        name={`mail-sync-scope-${account.id}`}
-        onChange={() => setScope(value)}
-        type='radio'
-        value={value}
-      />
+    <label className='flex min-w-0 items-start gap-2 rounded-lg border px-3 py-2 text-sm transition-colors hover:bg-muted has-data-checked:border-primary has-data-checked:bg-primary/5'>
+      <RadioGroupItem className='mt-0.5' value={value} />
       <span className='min-w-0'>
         <span className='block font-medium'>{label}</span>
-        <span className='mt-1 block text-xs text-muted-foreground'>
+        <span className='block text-xs text-muted-foreground'>
           {description}
         </span>
       </span>
@@ -428,23 +369,29 @@ function SyncFoldersForm({
               })}
         </DialogDescription>
       </DialogHeader>
-      <div className='mt-4 flex min-w-0 items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2 text-sm'>
+      <div className='flex min-w-0 items-center gap-2 text-sm'>
         <Mail
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground'
         />
-        <span className='min-w-0 truncate font-medium'>{account.address}</span>
+        <span className='min-w-0 truncate font-medium' title={account.address}>
+          {account.address}
+        </span>
         {providerLabel ? (
-          <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
+          <span className='shrink-0 text-xs text-muted-foreground'>
             {providerLabel}
           </span>
         ) : null}
       </div>
-      <div className='mt-4 space-y-3'>
-        <fieldset className='grid gap-2 sm:grid-cols-2'>
-          <legend className='sr-only'>
-            {t('settings.syncFolders.scope', { defaultValue: 'Sync scope' })}
-          </legend>
+      <div className='-mx-6 -mb-5 min-h-0 space-y-3 overflow-y-auto px-6 pb-5'>
+        <RadioGroup
+          aria-label={t('settings.syncFolders.scope', {
+            defaultValue: 'Sync scope',
+          })}
+          className='sm:grid-cols-2'
+          onValueChange={(value) => setScope(value as Scope)}
+          value={scope}
+        >
           {scopeOption(
             'all',
             t('settings.syncFolders.allFolders', {
@@ -465,30 +412,32 @@ function SyncFoldersForm({
                 'Syncs only the checked folders; add new folders yourself.',
             }),
           )}
-        </fieldset>
+        </RadioGroup>
         {!listed ? (
-          <p
-            className='rounded-lg border border-dashed bg-muted/20 p-4 text-sm text-muted-foreground'
+          <div
+            className='flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm text-muted-foreground'
             role='status'
           >
-            {folders === undefined
-              ? t('settings.syncFolders.loading', {
-                  defaultValue: 'Loading folders…',
-                })
-              : listingFailed
-                ? t('settings.syncFolders.listingFailed', {
-                    defaultValue:
-                      'The folder list could not be read from the mail server.',
+            <span className='min-w-0'>
+              {folders === undefined
+                ? t('settings.syncFolders.loading', {
+                    defaultValue: 'Loading folders…',
                   })
-                : t('settings.syncFolders.waiting', {
-                    defaultValue:
-                      'Getting the folder list from the mail server…',
-                  })}
+                : listingFailed
+                  ? t('settings.syncFolders.listingFailed', {
+                      defaultValue:
+                        'The folder list could not be read from the mail server.',
+                    })
+                  : t('settings.syncFolders.waiting', {
+                      defaultValue:
+                        'Getting the folder list from the mail server…',
+                    })}
+            </span>
             {folders !== undefined && listingFailed ? (
               <Button
-                className='ml-3'
                 disabled={retrying}
                 onClick={retryListing}
+                size='sm'
                 type='button'
                 variant='outline'
               >
@@ -497,9 +446,9 @@ function SyncFoldersForm({
                 })}
               </Button>
             ) : null}
-          </p>
+          </div>
         ) : scope === 'some' ? (
-          <div className='rounded-lg border'>
+          <div className='min-w-0 rounded-lg border'>
             <div className='flex items-center justify-between gap-3 border-b px-3 py-2 text-xs text-muted-foreground'>
               <span aria-live='polite'>
                 {t('settings.syncFolders.selectedCount', {
@@ -509,7 +458,7 @@ function SyncFoldersForm({
                 })}
               </span>
               <Button
-                className='h-7 px-2 text-xs'
+                size='xs'
                 onClick={() =>
                   setSelected(
                     allSelected
@@ -531,10 +480,10 @@ function SyncFoldersForm({
                     })}
               </Button>
             </div>
-            <ul className='max-h-64 space-y-1 overflow-y-auto p-2'>
+            <ul className='max-h-64 space-y-0.5 overflow-y-auto p-1'>
               {folders.map((folder) => (
                 <li key={folder.providerFolderId}>
-                  <label className='flex items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted/40'>
+                  <label className='flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent'>
                     <Checkbox
                       checked={selected.has(folder.providerFolderId)}
                       onCheckedChange={(checked) =>
@@ -547,7 +496,9 @@ function SyncFoldersForm({
                         })
                       }
                     />
-                    <span className='min-w-0 truncate'>{folder.name}</span>
+                    <span className='min-w-0 truncate' title={folder.name}>
+                      {folder.name}
+                    </span>
                   </label>
                 </li>
               ))}
@@ -562,14 +513,14 @@ function SyncFoldersForm({
           </p>
         ) : null}
         {listed && sentUnselected ? (
-          <p className='rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'>
+          <p className='rounded-lg bg-(--status-warning-background) px-3 py-2 text-xs text-(--status-warning)'>
             {t('settings.syncFolders.sentHint', {
               defaultValue:
                 'Sent is not selected, so your own replies may be missing from conversations. Sending mail still works.',
             })}
           </p>
         ) : null}
-        {errorMessage}
+        <MailFormError message={removal === undefined ? error : undefined} />
         {outcome ? (
           <p className='text-xs text-muted-foreground'>{outcome}</p>
         ) : null}
@@ -591,6 +542,34 @@ function SyncFoldersForm({
               })}
         </Button>
       </DialogFooter>
+      <MailConfirmDialog
+        busy={saving}
+        busyLabel={t('settings.syncFolders.saving', {
+          defaultValue: 'Saving…',
+        })}
+        cancelLabel={t('settings.syncFolders.back', { defaultValue: 'Back' })}
+        confirmLabel={t('settings.syncFolders.confirm', {
+          defaultValue: 'Delete local messages and sync',
+        })}
+        description={t('settings.syncFolders.removeDescription', {
+          count: removal?.count ?? 0,
+          defaultValue:
+            'This change deletes {{count}} local messages and their local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
+        })}
+        destructive
+        error={error}
+        onCancel={() => {
+          setRemoval(undefined);
+          setError(undefined);
+        }}
+        onConfirm={() => {
+          if (removal) confirmRemoval(removal.syncFolderIds);
+        }}
+        open={removal !== undefined}
+        title={t('settings.syncFolders.removeTitle', {
+          defaultValue: 'Delete local messages outside the scope?',
+        })}
+      />
     </>
   );
 }

@@ -3,7 +3,6 @@
 "@nocobase/app-plugin-api-keys": patch
 "@nocobase/app-plugin-authorization-example": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-notification-in-app": patch
 ---
 

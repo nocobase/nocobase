@@ -6,7 +6,6 @@
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-server': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-client': minor
 ---
 

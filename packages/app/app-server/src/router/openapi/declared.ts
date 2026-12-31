@@ -3,6 +3,7 @@ import type { DescribeRouteOptions } from 'hono-openapi';
 import { matchedRoutes } from 'hono/route';
 import type { OpenAPIV3_1 } from 'openapi-types';
 
+import type { CliRouteOptions } from '../cli/types.js';
 import { describeSpecOf } from './document.js';
 
 /**
@@ -36,16 +37,23 @@ export function routeAcceptsScheme(context: Context, scheme: string): boolean {
   return security.some((requirement) => scheme in requirement);
 }
 
-/**
- * The business action the route answering `context` declares in its `x-cli` extension (`cliRoute({ action })`);
- * undefined when it declares none. A route that accepts an agent's run names the action it performs, and the
- * application checks the run holds it before the route runs.
- */
-export function declaredRouteActionOf(context: Context): string | undefined {
+/** Read all action requirements from the same matched route, including routes without a primary action. */
+export function declaredRouteActionsOf(
+  context: Context,
+): Pick<CliRouteOptions, 'action' | 'requiresAll' | 'requiresAny'> {
   const declared: Readonly<Record<string, unknown>> | undefined =
     declaredRouteOf(context);
-  const cli: unknown = declared?.['x-cli'];
-  if (!cli || typeof cli !== 'object') return undefined;
-  const { action } = cli as { readonly action?: unknown };
-  return typeof action === 'string' ? action : undefined;
+  const cli = declared?.['x-cli'];
+  if (!cli || typeof cli !== 'object') return {};
+  const { action, requiresAll, requiresAny } = cli as CliRouteOptions;
+  return {
+    ...(typeof action === 'string' ? { action } : {}),
+    ...(requiresAll !== undefined ? { requiresAll } : {}),
+    ...(requiresAny !== undefined ? { requiresAny } : {}),
+  };
+}
+
+/** The primary business action of the answering route, if declared. */
+export function declaredRouteActionOf(context: Context): string | undefined {
+  return declaredRouteActionsOf(context).action;
 }

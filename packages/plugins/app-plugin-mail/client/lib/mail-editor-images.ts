@@ -5,6 +5,7 @@ import type {
 } from '../mail-client.js';
 import { uploadedImageContentId } from '../../shared/inline-images.js';
 import { sanitizeMailHtml } from './mail-template.js';
+import { parseInertHtml } from './mail-html-safety.js';
 
 /** Preview URLs stay in the editor DOM; persisted HTML keeps portable CID references. */
 export function editorImageHtml(
@@ -75,7 +76,7 @@ export function removeEditorImage(
   contentId: string | undefined,
 ): string {
   if (!contentId) return html;
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   for (const image of document.querySelectorAll('img')) {
     if (image.getAttribute('src') === `cid:${contentId.replace(/^<|>$/gu, '')}`)
       image.remove();
@@ -85,7 +86,7 @@ export function removeEditorImage(
 
 /** Match actual body images, including quoted content, rather than text containing a CID. */
 export function referencedImageIds(html: string): ReadonlySet<string> {
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   return new Set(
     [...document.querySelectorAll('img[src]')].flatMap((image) => {
       const source = image.getAttribute('src') ?? '';
@@ -102,4 +103,113 @@ export function normalizeImageId(value: string): string {
     /* Preserve malformed provider IDs. */
   }
   return id.replace(/^<|>$/gu, '').trim().toLowerCase();
+}
+
+/** The largest local image a signature or a template keeps in its body, which travels with every message using it. */
+export const MAIL_EMBEDDED_IMAGE_MAX_BYTES: number = 512 * 1024;
+
+/** The image types a body may embed, as `sanitizeMailHtml` keeps them. */
+const EMBEDDED_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  'image/gif',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+/**
+ * A local image a signature or template keeps in its body as a `data:` address, for an editor that has no message to
+ * attach it to. Rejects an image of another type or larger than `MAIL_EMBEDDED_IMAGE_MAX_BYTES` with
+ * `MailEmbeddedImageError`.
+ */
+export function embedEditorImage(
+  file: File,
+): Promise<{ readonly src: string }> {
+  if (!EMBEDDED_IMAGE_TYPES.has(file.type))
+    return Promise.reject(new MailEmbeddedImageError('type'));
+  if (file.size > MAIL_EMBEDDED_IMAGE_MAX_BYTES)
+    return Promise.reject(new MailEmbeddedImageError('size'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result === 'string') resolve({ src: reader.result });
+      else reject(new MailEmbeddedImageError('read'));
+    });
+    reader.addEventListener('error', () =>
+      reject(new MailEmbeddedImageError('read')),
+    );
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Why `embedEditorImage` refused a file. */
+export class MailEmbeddedImageError extends Error {
+  public readonly reason: 'type' | 'size' | 'read';
+
+  public constructor(reason: 'type' | 'size' | 'read') {
+    super(`The image could not be embedded (${reason}).`);
+    this.name = 'MailEmbeddedImageError';
+    this.reason = reason;
+  }
+}
+
+/** Whether `html` has an image kept in the body as a `data:` address, as a signature's or a template's local image. */
+export function hasDataImages(html: string): boolean {
+  return /<img\b[^>]*\bsrc\s*=\s*["']?\s*data:/iu.test(html);
+}
+
+/**
+ * Uploads each `data:` image of `html` with `upload` and points it at the `cid:` the upload answers, so mail apps that
+ * do not show `data:` images, such as Gmail on the web, show it as an inline attachment. The same image appearing twice
+ * is uploaded once. An image that cannot be read or uploaded keeps its `data:` source and is counted in `failed`.
+ */
+export async function inlineDataImages(
+  html: string,
+  upload: (file: File) => Promise<{ readonly cid?: string }>,
+): Promise<{ readonly html: string; readonly failed: number }> {
+  if (!hasDataImages(html)) return { html, failed: 0 };
+  const document = parseInertHtml(html);
+  const uploads = new Map<string, Promise<string | undefined>>();
+  const images = [...document.querySelectorAll('img')].filter((image) =>
+    /^\s*data:/iu.test(image.getAttribute('src') ?? ''),
+  );
+  let failed = 0;
+  // One upload at a time: the composer marks itself busy for each, and a body rarely holds more than a few images.
+  for (const image of images) {
+    const source = (image.getAttribute('src') ?? '').trim();
+    let cid = uploads.get(source);
+    if (!cid) {
+      const file = dataImageFile(source, uploads.size + 1);
+      cid = file
+        ? upload(file).then(
+            (result) => result.cid,
+            () => undefined,
+          )
+        : Promise.resolve(undefined);
+      uploads.set(source, cid);
+    }
+    const reference = await cid;
+    if (reference) image.setAttribute('src', reference);
+    else failed += 1;
+  }
+  return { html: document.body.innerHTML, failed };
+}
+
+/** The file a `data:image/…` address holds, or `undefined` when it is not one or cannot be decoded. */
+function dataImageFile(source: string, index: number): File | undefined {
+  const match =
+    /^data:(image\/[\w.+-]+)((?:;[^,;]*)*?)(;base64)?,(.*)$/isu.exec(source);
+  if (!match) return undefined;
+  const [, type = '', , base64, data = ''] = match;
+  try {
+    const bytes = base64
+      ? Uint8Array.from(atob(data.replace(/\s/gu, '')), (character) =>
+          character.charCodeAt(0),
+        )
+      : new TextEncoder().encode(decodeURIComponent(data));
+    const mime = type.toLowerCase();
+    const extension = mime.slice('image/'.length).replace(/\+.*$/u, '');
+    return new File([bytes], `image-${index}.${extension}`, { type: mime });
+  } catch {
+    return undefined;
+  }
 }

@@ -3,6 +3,10 @@ import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
 } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import { rawRows } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { preserveNestedTransaction } from './transactions.js';
@@ -10,7 +14,10 @@ import { preciseIntegerClient } from './precise-integers.js';
 import { OracleSchemaInspector } from './inspectors/oracle.js';
 
 import type { OracleConnectionConfig } from './config.js';
-export type { OracleConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type OracleConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Oracledb: unknown = require('oracledb') as unknown;
@@ -18,9 +25,6 @@ export type OracleOptions = Omit<
   OracleConnectionConfig,
   'dialect' | 'driver' | 'databaseDriver'
 >;
-
-const SPACE_DATETIME_PATTERN =
-  /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
 
 export const oracleDriver: DatabaseDriverDefinition<
   'oracle',
@@ -160,6 +164,28 @@ export const oracleDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) =>
         client.raw('utl_raw.cast_to_raw(??)', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (node.operator === '$in') {
+          // Older Oracle versions allow at most 1,000 expressions per IN list.
+          const values = node.value as (string | number)[];
+          const wrap =
+            field?.type === 'char'
+              ? 'rtrim'
+              : field?.type === 'enum'
+                ? 'utl_raw.cast_to_raw'
+                : '';
+          const column = wrap ? `${wrap}(??)` : '??';
+          const operand = wrap ? `${wrap}(?)` : '?';
+          query[boolean === 'or' ? 'orWhere' : 'where'](function () {
+            for (let i = 0; i < values.length; i += 1000) {
+              const chunk = values.slice(i, i + 1000);
+              this.orWhereRaw(
+                `${column} in (${chunk.map(() => operand).join(', ')})`,
+                [name, ...chunk],
+              );
+            }
+          });
+          return { handled: true };
+        }
         if (
           (field?.type === 'text' || field?.type === 'string') &&
           node.operator === '$empty'
@@ -174,13 +200,15 @@ export const oracleDriver: DatabaseDriverDefinition<
           query[boolean === 'or' ? 'orWhereNotNull' : 'whereNotNull'](name);
           return { handled: true };
         }
+        const fold = (sql: string) =>
+          node.mode === 'insensitive' ? `lower(${sql})` : sql;
         if (
           field?.type === 'text' &&
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
         ) {
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
-            `dbms_lob.compare(??, to_clob(?)) ${node.operator === '$eq' ? '=' : '<>'} 0`,
+            `dbms_lob.compare(${fold('??')}, ${fold('to_clob(?)')}) ${node.operator === '$eq' ? '=' : '<>'} 0`,
             [name, node.value],
           );
           return { handled: true };
@@ -192,7 +220,7 @@ export const oracleDriver: DatabaseDriverDefinition<
         ) {
           const expression =
             field.type === 'char'
-              ? `rtrim(??) ${node.operator === '$eq' ? '=' : '<>'} rtrim(?)`
+              ? `${fold('rtrim(??)')} ${node.operator === '$eq' ? '=' : '<>'} ${fold('rtrim(?)')}`
               : `utl_raw.cast_to_raw(??) ${node.operator === '$eq' ? '=' : '<>'} utl_raw.cast_to_raw(?)`;
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](expression, [
             name,
@@ -339,17 +367,6 @@ export const oracleDriver: DatabaseDriverDefinition<
       ): Knex.Transaction {
         const transaction = super.transaction(container, config, outerTx);
         return outerTx ? preserveNestedTransaction(transaction) : transaction;
-      }
-
-      prepBindings(bindings: readonly unknown[]): unknown[] {
-        const prepared = super.prepBindings(
-          bindings as Parameters<Knex.Client['prepBindings']>[0],
-        ) as unknown[];
-        return prepared.map((value) =>
-          typeof value === 'string' && SPACE_DATETIME_PATTERN.test(value)
-            ? new Date(value.replace(' ', 'T'))
-            : value,
-        );
       }
     }
     return NocobaseOracleClient;
@@ -503,29 +520,6 @@ export default oracle;
 
 function quoteOracle(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
-}
-
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 function escapeOracleLiteral(value: string): string {

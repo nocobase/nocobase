@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { z } from 'zod';
-import { RunListQuery } from '../server/routes/schemas.js';
+import { RunListQuery } from '../server/route-support/schemas.js';
 import { RUN_STATUSES } from '@nocobase/agent-protocol';
 
 it('documents every allowed run status while accepting a single status or a combined filter', () => {

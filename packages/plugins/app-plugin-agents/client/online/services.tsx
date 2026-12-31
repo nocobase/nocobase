@@ -1,14 +1,21 @@
+import { actionAccess } from '@nocobase/authorization/core';
 /**
- * `ModelServicesPage`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
+ * `ModelServicesContent`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
  * the model services the application calls models of (a knowledge base's embeddings, reranking and context), one row
  * per service with its name, base URL host, provider type with how many chat, embedding and rerank models it offers,
- * and status.
+ * and status. The services are read whole, then searched (name, host, provider), filtered by provider and status and
+ * paged in the browser.
  * Several services of one provider are normal (two OpenAI-compatible endpoints, two keys of one provider). Clicking a
  * row, or Edit in its menu, opens its editor in a dialog (`service-editor.tsx`); "Add service" opens the same dialog
  * empty. The menu also turns a service on or off or deletes it. It reads and manages behind `agents.services`: who
  * only reads sees the same rows and forms, unchangeable.
  */
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,6 +24,7 @@ import {
   PencilIcon,
   PlusIcon,
   PowerIcon,
+  SearchIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -27,13 +35,10 @@ import type {
 } from '../../shared/models.js';
 import { useModelProviders } from './use-model-providers.js';
 import { agentsKeys } from '../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../components/ag-states.js';
-import { PageContainer } from '../components/page-container.js';
-import { PageHeader } from '../components/page-header.js';
+import { AgListError, AgListSkeleton } from '../components/ag-states.js';
+import { AgTag, type Tone } from '../components/ag-tag.js';
+import { ListPagination } from '../components/list-pagination.js';
+import { useClientPage } from '../hooks/use-client-page.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,7 +49,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../components/ui/alert-dialog.js';
-import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import {
   DropdownMenu,
@@ -54,6 +58,18 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../components/ui/input-group.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select.js';
+import {
   Table,
   TableBody,
   TableCell,
@@ -61,6 +77,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.js';
+import { Spinner } from '../components/ui/spinner.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { useNotify } from '../hooks/use-notify.js';
 import {
@@ -72,23 +89,35 @@ import {
 } from './model.js';
 import { ServiceDialog } from './service-editor.js';
 
-const STATUS_BADGE: Record<
-  ServiceStatus,
-  'secondary' | 'outline' | 'destructive'
-> = {
-  on: 'secondary',
-  off: 'outline',
-  noKey: 'destructive',
-  noModels: 'destructive',
+const STATUS_TONE: Readonly<Record<ServiceStatus, Tone>> = {
+  on: 'green',
+  off: 'grey',
+  noKey: 'red',
+  noModels: 'amber',
 };
+const STATUSES: readonly ServiceStatus[] = ['on', 'off', 'noKey', 'noModels'];
+const ALL = '__all';
+const PHONE_ICON =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 
-export function ModelServicesPage(): ReactElement {
-  const { t } = useTranslation();
+import type { PageLayoutComponent } from '../pages/page-layout.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../components/refresh-button.js';
+import { useIsPhone } from '../hooks/use-is-phone.js';
+
+/** Load and manage the models displayed in the route layout. */
+export function ModelServicesContent({
+  layout: Layout,
+}: {
+  readonly layout: PageLayoutComponent;
+}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
-  const canManage = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
-    action: 'manage',
-  }).can;
+  const isPhone = useIsPhone();
+  const canManage = useCan(actionAccess('agents.services', 'manage')).can;
   const services = useQuery({
     queryKey: agentsKeys.services,
     queryFn: () => api.services(),
@@ -100,26 +129,60 @@ export function ModelServicesPage(): ReactElement {
     readonly name: string | null;
   }>({ open: false, name: null });
   const openEditor = (name: string | null) => setEditor({ open: true, name });
-  const addButton = canManage ? (
-    <Button onClick={() => openEditor(null)}>
-      <PlusIcon data-icon='inline-start' />
-      {t('services.add.open')}
-    </Button>
-  ) : null;
+  const [search, setSearch] = useState('');
+  const [providerFilter, setProviderFilter] = useState(ALL);
+  const [statusFilter, setStatusFilter] = useState(ALL);
+  const needle = search.trim().toLowerCase();
+  const filterCount =
+    (providerFilter !== ALL ? 1 : 0) + (statusFilter !== ALL ? 1 : 0);
+  const matching = sortServices(services.data ?? [], providers).filter(
+    (service) =>
+      (providerFilter === ALL || service.provider === providerFilter) &&
+      (statusFilter === ALL ||
+        serviceStatus(service, providers) === statusFilter) &&
+      (!needle ||
+        [
+          service.title,
+          service.name,
+          hostOf(service, providers) ?? '',
+          providerTitle(service, providers),
+        ]
+          .join('\n')
+          .toLowerCase()
+          .includes(needle)),
+  );
+  const page = useClientPage(
+    matching,
+    `${needle}\u0000${providerFilter}\u0000${statusFilter}`,
+  );
+  const providerItems = [
+    { value: ALL, label: t('services.filters.allProviders') },
+    ...[
+      ...new Set((services.data ?? []).map((service) => service.provider)),
+    ].map((name) => ({
+      value: name,
+      label:
+        providers.find((provider) => provider.name === name)?.title ?? name,
+    })),
+  ];
+  const statusItems = [
+    { value: ALL, label: t('services.filters.allStatuses') },
+    ...STATUSES.map((status) => ({
+      value: status,
+      label: t(`services.status.${status}`),
+    })),
+  ];
 
+  const failure = useFirstLoadFailure(services);
   let content: ReactElement;
-  if (services.isError && !services.data)
+  if (failure)
     content = (
-      <AgLoadError
-        title={t('services.loadFailed')}
-        error={services.error}
-        onRetry={() => void services.refetch()}
-      />
+      <AgListError title={t('services.loadFailed')} failure={failure} />
     );
   else if (!services.data) content = <AgListSkeleton rows={2} />;
   else if (services.data.length === 0)
     content = (
-      <AgEmpty
+      <ListEmpty
         icon={<BrainCircuitIcon />}
         title={t('services.empty.title')}
         description={
@@ -127,47 +190,207 @@ export function ModelServicesPage(): ReactElement {
             ? t('services.empty.description')
             : t('services.empty.readOnly')
         }
-        action={addButton}
       />
     );
   else
     content = (
-      <div className='rounded-lg border'>
-        <Table aria-label={t('services.list')}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('services.columns.name')}</TableHead>
-              <TableHead className='w-48'>
-                {t('services.columns.provider')}
-              </TableHead>
-              <TableHead className='w-32'>
-                {t('services.columns.status')}
-              </TableHead>
-              <TableHead className='w-12' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sortServices(services.data, providers).map((service) => (
-              <ServiceRow
-                key={service.name}
-                service={service}
-                providers={providers}
-                canManage={canManage}
-                onEdit={() => openEditor(service.name)}
+      <div className='flex min-w-0 flex-col gap-3'>
+        {isPhone ? (
+          <div className='flex items-center gap-2'>
+            <InputGroup className='h-9 min-w-0 flex-1'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('services.search')}
+                aria-label={t('services.search')}
+                data-testid='services-search'
               />
-            ))}
-          </TableBody>
-        </Table>
+            </InputGroup>
+            <MobileFilterSheet
+              title={t('common.filters')}
+              count={filterCount}
+              clearLabel={t('services.filters.clear')}
+              onClear={() => {
+                setProviderFilter(ALL);
+                setStatusFilter(ALL);
+              }}
+            >
+              <MobileFilterField label={t('services.filters.provider')}>
+                <Select
+                  items={providerItems}
+                  value={providerFilter}
+                  onValueChange={(value: string | null) =>
+                    setProviderFilter(value ?? ALL)
+                  }
+                >
+                  <SelectTrigger
+                    className='h-9 w-full'
+                    aria-label={t('services.filters.provider')}
+                    data-testid='services-provider-filter'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providerItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </MobileFilterField>
+              <MobileFilterField label={t('services.filters.status')}>
+                <Select
+                  items={statusItems}
+                  value={statusFilter}
+                  onValueChange={(value: string | null) =>
+                    setStatusFilter(value ?? ALL)
+                  }
+                >
+                  <SelectTrigger
+                    className='h-9 w-full'
+                    aria-label={t('services.filters.status')}
+                    data-testid='services-status-filter'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </MobileFilterField>
+            </MobileFilterSheet>
+          </div>
+        ) : (
+          <div className='flex flex-wrap items-center gap-2'>
+            <InputGroup className='h-9 w-full sm:w-80'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('services.search')}
+                aria-label={t('services.search')}
+                data-testid='services-search'
+              />
+            </InputGroup>
+            <Select
+              items={providerItems}
+              value={providerFilter}
+              onValueChange={(value: string | null) =>
+                setProviderFilter(value ?? ALL)
+              }
+            >
+              <SelectTrigger
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-48 sm:flex-none'
+                aria-label={t('services.filters.provider')}
+                data-testid='services-provider-filter'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {providerItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={statusItems}
+              value={statusFilter}
+              onValueChange={(value: string | null) =>
+                setStatusFilter(value ?? ALL)
+              }
+            >
+              <SelectTrigger
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-40 sm:flex-none'
+                aria-label={t('services.filters.status')}
+                data-testid='services-status-filter'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {matching.length === 0 ? (
+          <ListNoResults
+            description={t('services.noMatch')}
+            onClear={() => {
+              setSearch('');
+              setProviderFilter(ALL);
+              setStatusFilter(ALL);
+            }}
+          />
+        ) : (
+          <div className='min-w-0 overflow-x-auto rounded-lg border'>
+            <Table aria-label={t('services.list')}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('services.columns.name')}</TableHead>
+                  <TableHead className='w-48'>
+                    {t('services.columns.provider')}
+                  </TableHead>
+                  <TableHead className='w-32'>
+                    {t('services.columns.status')}
+                  </TableHead>
+                  <TableHead className='w-12' />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.rows.map((service) => (
+                  <ServiceRow
+                    key={service.name}
+                    service={service}
+                    providers={providers}
+                    canManage={canManage}
+                    onEdit={() => openEditor(service.name)}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        <ListPagination page={page} label={t('services.list')} />
       </div>
     );
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('models.title')}
-        description={t('models.description')}
-        actions={services.data && services.data.length > 0 ? addButton : null}
-      />
+    <Layout
+      actions={
+        <>
+          {services.data && canManage ? (
+            <Button
+              className={PHONE_ICON}
+              aria-label={t('services.add.open')}
+              onClick={() => openEditor(null)}
+            >
+              <PlusIcon data-icon='inline-start' />
+              <span className='max-sm:sr-only'>{t('services.add.open')}</span>
+            </Button>
+          ) : null}
+          <RefreshButton
+            refreshing={services.isFetching}
+            onRefresh={() => services.refetch()}
+          />
+        </>
+      }
+    >
       {content}
       {services.data ? (
         <ServiceDialog
@@ -183,7 +406,7 @@ export function ModelServicesPage(): ReactElement {
           }
         />
       ) : null}
-    </PageContainer>
+    </Layout>
   );
 }
 
@@ -199,7 +422,7 @@ function ServiceRow({
   readonly canManage: boolean;
   readonly onEdit: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -229,6 +452,7 @@ function ServiceRow({
     mutationFn: () => api.deleteService(service.name),
     onSuccess: async () => {
       await refresh();
+      setDeleting(false);
       notify.success(t('services.service.deleted', { title: service.title }));
     },
     onError: (error) => notify.error(error),
@@ -269,9 +493,9 @@ function ServiceRow({
         </div>
       </TableCell>
       <TableCell>
-        <Badge variant={STATUS_BADGE[status]}>
+        <AgTag tone={STATUS_TONE[status]} dot data-testid='service-status'>
           {t(`services.status.${status}`)}
-        </Badge>
+        </AgTag>
       </TableCell>
       {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
       <TableCell
@@ -318,7 +542,13 @@ function ServiceRow({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        <AlertDialog open={deleting} onOpenChange={setDeleting}>
+        <AlertDialog
+          open={deleting}
+          onOpenChange={(open) => {
+            // While deleting, the question stays until the answer arrives.
+            if (!remove.isPending) setDeleting(open);
+          }}
+        >
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
@@ -329,12 +559,15 @@ function ServiceRow({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+              <AlertDialogCancel disabled={remove.isPending}>
+                {t('actions.cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
                 variant='destructive'
                 disabled={remove.isPending}
                 onClick={() => remove.mutate()}
               >
+                {remove.isPending ? <Spinner data-icon='inline-start' /> : null}
                 {t('services.service.delete')}
               </AlertDialogAction>
             </AlertDialogFooter>

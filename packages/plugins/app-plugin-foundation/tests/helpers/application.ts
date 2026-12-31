@@ -11,7 +11,11 @@ export interface FixturePlugin {
   readonly entries?: readonly ('client' | 'server' | 'cli')[];
   readonly peers?: readonly string[];
   readonly optionalPeers?: readonly string[];
+  /** Plugins it lists in `dependencies`. */
+  readonly dependencies?: readonly string[];
   readonly nocobase?: Record<string, unknown>;
+  /** Written as `exports` instead of the entries. */
+  readonly exports?: Record<string, unknown>;
 }
 
 /**
@@ -24,6 +28,7 @@ export async function createApplicationFixture(options: {
   readonly installed: readonly FixturePlugin[];
   readonly builtAt?: string;
   readonly developmentPlugins?: Record<string, unknown>;
+  readonly pluginSources?: Record<string, string>;
   /**
    * The CLI registrations to write: a source checkout's `cli/plugins.ts`, parsed with the TypeScript this package
    * resolves, or, `deployed`, the `cli/plugins.json` a build writes in its place.
@@ -53,6 +58,7 @@ export async function createApplicationFixture(options: {
             nocobase: {
               builtAt: options.builtAt,
               developmentPlugins: options.developmentPlugins,
+              pluginSources: options.pluginSources,
             },
           }
         : {}),
@@ -111,11 +117,16 @@ export async function createApplicationFixture(options: {
       JSON.stringify({
         name: plugin.name,
         version: plugin.version ?? '1.0.0',
-        exports: Object.fromEntries(
-          (plugin.entries ?? ['client', 'server']).map((entry) => [
-            `./${entry}`,
-            `./${entry}/index.js`,
-          ]),
+        exports:
+          plugin.exports ??
+          Object.fromEntries(
+            (plugin.entries ?? ['client', 'server']).map((entry) => [
+              `./${entry}`,
+              `./${entry}/index.js`,
+            ]),
+          ),
+        dependencies: Object.fromEntries(
+          (plugin.dependencies ?? []).map((name) => [name, '*']),
         ),
         peerDependencies: Object.fromEntries(
           [...(plugin.peers ?? []), ...(plugin.optionalPeers ?? [])].map(

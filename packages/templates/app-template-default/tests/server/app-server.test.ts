@@ -1,4 +1,8 @@
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
+import { assertPostgresTarget } from '../../server/test-data/provider.js';
+import { dates } from '../../server/test-data/fixtures.js';
 import authConfig from '../../server/config/auth.js';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +11,10 @@ import {
   type TestAppConfig,
 } from '@nocobase/app-testing/server';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -36,6 +42,10 @@ import {
   SessionProvider,
   sessionHttpMiddleware,
 } from '@nocobase/app-server/session';
+import {
+  runAppDatabaseTasks,
+  type AppDatabaseConfig,
+} from '@nocobase/app-server/database';
 import { createAppPaths } from '@nocobase/app-server/config';
 import {
   type AppIdentityConfig,
@@ -89,11 +99,23 @@ import {
   type ResolvedAppServerPlugins,
 } from '@nocobase/app-server/plugins';
 import authenticationServerPlugin from '@nocobase/app-plugin-authentication/server';
-import authorizationServerPlugin from '@nocobase/app-plugin-authorization/server';
+import authorizationServerPlugin, {
+  authorizationToken,
+} from '@nocobase/app-plugin-authorization/server';
+import {
+  requireAuthorization,
+  requireSettings,
+  settingsGuard,
+} from '@nocobase/app-plugin-authorization/server/route-kit';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import { DEFAULT_ACCESS_SETTINGS } from '@nocobase/app-plugin-authz-default-access/server/route-kit';
+import { SHARING_RULES_SETTINGS } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
+import { RESTRICTION_RULES_SETTINGS } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 
 import { createServer as createEmbeddedServer } from '../../server/embedded.ts';
 import { createStandaloneRuntimeScope } from '@nocobase/app-server/node';
 import appRuntime from '../../server/runtime.ts';
+import { runtimeWithoutPlugins } from '../helpers/reduced-runtime.js';
 import serverPlugins from '../../server/plugins.ts';
 import {
   createStandaloneServer,
@@ -116,6 +138,8 @@ type TestApp = Application<AppConfig> & CloseableResource;
 
 type TestStandaloneServerOptions = StandaloneServerOptions & {
   readonly clientDir?: string;
+  /** Configuration merged into the runtime test configuration file. */
+  readonly config?: Record<string, unknown>;
 };
 
 interface RegisteredTestDisposer {
@@ -139,6 +163,59 @@ function requestApp(
   const request =
     input instanceof Request ? input : new Request(input, requestInit);
   return app.fetch(request);
+}
+
+const ruleSettings = [
+  DEFAULT_ACCESS_SETTINGS,
+  SHARING_RULES_SETTINGS,
+  RESTRICTION_RULES_SETTINGS,
+];
+
+// Ejected routes import the installed plugin's current constants but still use settings guards.
+async function checkEjectedRuleAccess(
+  container: ServiceContainer,
+  headers: { cookie: string } | { 'x-api-key': string },
+  // Whether a key follows its owner. One that does not holds none of these actions.
+  follows = false,
+) {
+  const isKey = 'x-api-key' in headers;
+  for (const id of ruleSettings) {
+    for (const [method, action] of [
+      ['GET', 'read'],
+      ['POST', 'create'],
+      ['PATCH', 'update'],
+      ['DELETE', 'delete'],
+    ]) {
+      const router = new Hono()
+        .onError((error, ctx) => {
+          // An unknown settings ID can also return 403. Check the actual denial reason.
+          if (!(error instanceof AuthorizationDeniedError)) throw error;
+          return ctx.json(
+            error.decision.reasons.map(({ code }) => code),
+            error.status,
+          );
+        })
+        .on(
+          method,
+          '/',
+          requireAuthorization(container),
+          settingsGuard(id, action),
+          async (ctx) => {
+            await requireSettings(ctx.var.authz, id, action);
+            return ctx.body(null, 204);
+          },
+        );
+      const response = await router.request('/', {
+        method,
+        headers: { origin: 'http://localhost', ...headers },
+      });
+      // The editor has View and Edit only. A key following its administrator takes every action.
+      const allowed = isKey ? follows : method === 'GET' || method === 'PATCH';
+      expect(response.status).toBe(allowed ? 204 : 403);
+      if (isKey && !allowed)
+        expect(await response.json()).toContain('KEY_SCOPE');
+    }
+  }
 }
 
 afterEach(async () => {
@@ -166,6 +243,29 @@ afterEach(async () => {
     ),
   );
 });
+
+async function signIn(
+  app: Parameters<typeof requestApp>[0] & {
+    application: { publicBasePath: string };
+  },
+  username: string,
+  password: string,
+): Promise<string> {
+  const response = await requestApp(
+    app,
+    `http://localhost${app.application.publicBasePath}/api/auth/sign-in/username`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    },
+  );
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(';')[0])
+    .join('; ');
+}
 
 describe('app server', () => {
   it('encrypts stored OAuth tokens', () => {
@@ -254,6 +354,7 @@ describe('app server', () => {
 
       await createEmbeddedServer(
         await createEmbeddedTestScope({
+          reuseSchema: true,
           id: 'provider-lifecycle-app',
           basePath: '/provider-lifecycle-app',
         }),
@@ -278,6 +379,7 @@ describe('app server', () => {
   it('creates embedded apps from a scope', async () => {
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope({
+        reuseSchema: true,
         id: 'app-template-default',
         basePath: '/embedded-app-template-default',
       }),
@@ -331,9 +433,7 @@ describe('app server', () => {
       basePath: '/embedded-app-template-default',
     });
     const resolvedRuntime = await resolveAppRuntime(
-      {
-        ...appRuntime,
-        plugins: defineServerPlugins<AppConfig>([]),
+      runtimeWithoutPlugins({
         routes: [
           defineApiRoutes(() =>
             new Hono().get('/test-runtime', (c) => c.json({ ok: true })),
@@ -343,7 +443,7 @@ describe('app server', () => {
           ...appRuntime.serviceProviders,
           TestRuntimeApplicationProvider,
         ],
-      },
+      }),
       scope,
     );
     const application = createApp({
@@ -481,6 +581,7 @@ describe('app server', () => {
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope(
         {
+          reuseSchema: true,
           id: 'app-template-default',
           basePath: '/embedded-app-template-default',
         },
@@ -511,6 +612,7 @@ describe('app server', () => {
 
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope({
+        reuseSchema: true,
         id: 'app-template-default',
         basePath: '/app-template-default',
         clientDir: root,
@@ -684,28 +786,54 @@ describe('app server', () => {
     }
   });
 
+  it('starts and serves its pages when the default disk is an S3 disk without a bucket', async () => {
+    const clientDir = mkdtempSync(
+      path.join(tmpdir(), 'nocobase-default-no-bucket-client-'),
+    );
+    tempDirs.push(clientDir);
+    writeFileSync(path.join(clientDir, 'index.html'), '<main>No bucket</main>');
+    // Every plugin that reads Drive while booting must leave it to first use, so an administrator can still sign in
+    // and open the file storage page to see why uploads fail.
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({
+        viteDevUrl: false,
+        clientDir,
+        config: {
+          drive: {
+            default: 's3',
+            disks: {
+              s3: {
+                driver: 's3',
+                bucket: '',
+                region: 'us-east-1',
+                visibility: 'private',
+              },
+            },
+          },
+        },
+      }),
+    );
+    const response = await requestApp(
+      app,
+      `http://localhost${app.application.publicBasePath}/settings/file-storage`,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('No bucket');
+  });
+
   it('serves Users and API Keys with the application authentication and permissions', async () => {
     const app = trackCloseable(
-      await createInstalledStandaloneServer({ viteDevUrl: false }),
+      await createInstalledStandaloneServer({
+        viteDevUrl: false,
+        // The key below follows its administrator, which the key rules refuse by default.
+        config: { apiKeys: { allowSameAsMe: true } },
+      }),
     );
     const baseUrl = `http://localhost${app.application.publicBasePath}`;
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);
     expect(anonymous.status).toBe(401);
 
-    const signIn = await requestApp(
-      app,
-      `${baseUrl}/api/auth/sign-in/username`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'nocobase', password: 'admin123' }),
-      },
-    );
-    expect(signIn.status).toBe(200);
-    const cookie = signIn.headers
-      .getSetCookie()
-      .map((header) => header.split(';')[0])
-      .join('; ');
+    const cookie = await signIn(app, 'nocobase', 'admin123');
     const users = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { cookie },
     });
@@ -727,11 +855,244 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(authenticated.status).toBe(200);
-    // Managing accounts is a person's only: the session lists users, no key does.
+    const { container } = app.application;
+    const checkRuleAccess = async (secret: string, follows = false) => {
+      await checkEjectedRuleAccess(container, { 'x-api-key': secret }, follows);
+      for (const kind of [
+        'defaultAccess',
+        'sharingRules',
+        'restrictionRules',
+      ]) {
+        for (const [method, suffix] of [
+          ['GET', ''],
+          ['POST', ''],
+          ['PATCH', '/test'],
+          ['DELETE', '/test'],
+          ['GET', '/options'],
+          ['GET', '/records/user'],
+          ['GET', '/subjects/user'],
+          ['POST', '/subjects/user/resolve'],
+        ]) {
+          const url = baseUrl + '/api/authorization/' + kind + suffix;
+          const response = await requestApp(app, url, {
+            method,
+            headers: { 'x-api-key': secret },
+          });
+          const removed =
+            kind === 'defaultAccess' && suffix.startsWith('/subjects');
+          if (removed) expect(response.status).toBe(404);
+          else if (follows) expect(response.status).not.toBe(403);
+          else expect(response.status).toBe(403);
+        }
+      }
+    };
+    await checkRuleAccess(key.key, true);
+    // Following the administrator grants no session-only operation.
+    for (const [method, path] of [
+      ['POST', 'webPush/subscriptions'],
+      ['PATCH', 'webPush/subscriptions/missing'],
+      ['POST', 'webPush/subscriptions/missing/test'],
+      ['DELETE', 'webPush/subscriptions/missing'],
+    ]) {
+      const denied = await requestApp(app, baseUrl + '/api/' + path, {
+        method,
+        headers: { 'x-api-key': key.key },
+      });
+      expect({ path, status: denied.status }).toEqual({ path, status: 403 });
+    }
+    // A key that follows its administrator reads the directory as they do.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
     });
-    expect(keyUsers.status).toBe(403);
+    expect(keyUsers.status).toBe(200);
+
+    const {
+      data: [admin],
+    } = (await users.json()) as { data: { id: string }[] };
+    const peer = await requestApp(app, `${baseUrl}/api/users`, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+      }),
+    });
+    expect(peer.status).toBe(201);
+    const peerId = ((await peer.json()) as { data: { id: string } }).data.id;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({
+      key: 'rule-editor',
+      grants: ruleSettings.map((id) => ({
+        resource: { type: 'resource', id },
+        actions: [{ action: 'view' }, { action: 'edit' }],
+      })),
+    });
+    await sets.assign({
+      subject: { type: 'user', id: peerId },
+      permissionSet: 'rule-editor',
+    });
+    await checkEjectedRuleAccess(container, {
+      cookie: await signIn(app, 'directorypeer', 'Directory-test-123!'),
+    });
+
+    const requestKey = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: `directory-${path}`,
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      return response;
+    };
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestKey(path, grants);
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    const withoutRead = await issue('systemApiKeys', []);
+    expect(
+      (
+        await requestApp(app, `${baseUrl}/api/users`, {
+          headers: { 'x-api-key': withoutRead },
+        })
+      ).status,
+    ).toBe(403);
+    for (const path of ['systemApiKeys', 'apiKeys']) {
+      const directory = { type: 'resource', id: 'users' };
+      expect(
+        (
+          await requestKey(path, [
+            {
+              resource: { type: 'page', id: 'settings.users' },
+              actions: [{ action: 'access' }],
+            },
+          ])
+        ).status,
+      ).toBe(400);
+      const selected = await issue(path, [
+        {
+          resource: directory,
+          actions: [
+            {
+              action: 'view',
+              policy: {
+                type: 'composite',
+                scopes: { user: { type: 'records', ids: [admin.id] } },
+              },
+            },
+          ],
+        },
+      ]);
+      await checkRuleAccess(selected);
+      const limited = await requestApp(app, baseUrl + '/api/users', {
+        headers: { 'x-api-key': selected },
+      });
+      expect(await limited.json()).toMatchObject({
+        data: [{ id: admin.id }],
+        meta: { total: 1 },
+      });
+      const legacy = await issue(path, [
+        { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      ]);
+      expect(
+        (
+          await requestApp(app, baseUrl + '/api/users', {
+            headers: { 'x-api-key': legacy },
+          })
+        ).status,
+      ).toBe(200);
+      const secret = await issue(path, [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
+        },
+      ]);
+      const call = async (suffix: string, method = 'GET', body?: unknown) =>
+        requestApp(app, `${baseUrl}/api/users${suffix}`, {
+          method,
+          headers: { 'x-api-key': secret, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const list = await call('');
+      expect(list.status).toBe(200);
+      const { data } = (await list.json()) as {
+        data: Record<string, unknown>[];
+      };
+      const account = data.find((item) => item.id === admin.id)!;
+      expect(account).toMatchObject({
+        id: admin.id,
+        roleScopes: expect.any(Object),
+      });
+      expect(Object.keys(account).sort()).toEqual([
+        'createdAt',
+        'disabledAt',
+        'email',
+        'emailVerified',
+        'id',
+        'name',
+        'roleScopes',
+        'updatedAt',
+        'username',
+      ]);
+      const profile = await call(`/${admin.id}`);
+      expect(profile.status).toBe(200);
+      expect(await profile.json()).toEqual({ data: account });
+      for (const suffix of ['/options', '/scopes/types', '/scopes/candidates'])
+        expect((await call(suffix)).status).toBe(200);
+      const conditions = [{ type: 'users', params: { userIds: [admin.id] } }];
+      const resolved = await call('/scopes/resolve', 'POST', { conditions });
+      expect(resolved.status).toBe(200);
+      expect(await resolved.json()).toMatchObject({
+        data: { userIds: [admin.id] },
+      });
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: peerId,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: randomUUID(),
+          })
+        ).status,
+      ).toBe(404);
+      for (const [method, suffix] of [
+        ['POST', ''],
+        ['POST', '/invitations'],
+        ['PATCH', '/' + admin.id],
+        ['DELETE', '/' + admin.id],
+        ['PUT', '/' + admin.id + '/roleScopes/app'],
+        ...['disable', 'enable', 'resetPassword', 'revokeSessions'].map(
+          (action) => ['POST', '/' + admin.id + '/' + action],
+        ),
+        ['GET', '/me/preferences'],
+        ['PATCH', '/me/preferences'],
+        ['PUT', '/me/preferences/theme'],
+        ['DELETE', '/me/preferences/theme'],
+      ]) {
+        expect((await call(suffix, method)).status).toBe(403);
+      }
+    }
     const revoked = await requestApp(
       app,
       `${baseUrl}/api/auth/api-key/delete`,
@@ -748,6 +1109,188 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(rejected.status).toBe(401);
+  });
+
+  it('limits the roles a scoped key or a role manager hands out in the application', async () => {
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({ viteDevUrl: false }),
+    );
+    const baseUrl = `http://localhost${app.application.publicBasePath}`;
+    const cookie = await signIn(app, 'nocobase', 'admin123');
+    const { container } = app.application;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({ key: 'rule-editor', grants: [] });
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'delegation',
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    // A scoped key hands out only roles it could grant itself, whichever users endpoint assigns them.
+    const directory = {
+      resource: { type: 'resource', id: 'users' },
+      actions: ['view', 'create', 'edit', 'assignRole', 'invite'].map(
+        (action) => ({ action }),
+      ),
+    };
+    const roleEditor = {
+      resource: { type: 'resource', id: 'authorization.roles' },
+      actions: [{ action: 'view' }, { action: 'edit' }],
+    };
+    await sets.create({ key: 'role-editor', grants: [roleEditor] });
+    const roleScopes = { app: ['role-editor'] };
+    const change = async (
+      headers: Record<string, string>,
+      method: string,
+      suffix: string,
+      body: unknown,
+    ) => {
+      const response = await requestApp(app, baseUrl + '/api/users' + suffix, {
+        method,
+        headers: {
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+          'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+    const invited = async (email: string) => {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/users/invitations`,
+        {
+          method: 'POST',
+          headers: {
+            cookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ emails: [email], roleScopes }),
+        },
+      );
+      const { data } = (await response.json()) as {
+        data: { invitationId: string }[];
+      };
+      return data[0].invitationId;
+    };
+    expect(
+      await change({ cookie }, 'POST', '', {
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+        roleScopes: { app: ['rule-editor'] },
+      }),
+    ).toBe(201);
+    const { data: found } = (await (
+      await requestApp(app, `${baseUrl}/api/users?q=directorypeer`, {
+        headers: { cookie },
+      })
+    ).json()) as { data: { id: string }[] };
+    const peerId = found[0].id;
+    const pending = await invited('pending@example.test');
+    const assignments = (name: string) =>
+      [
+        [
+          'POST',
+          '',
+          {
+            name,
+            username: name,
+            email: `${name}@example.test`,
+            password: 'Directory-test-123!',
+            roleScopes,
+          },
+          201,
+        ],
+        ['PATCH', `/${peerId}`, { roleScopes }, 200],
+        [
+          'PUT',
+          `/${peerId}/roleScopes/app`,
+          { value: ['rule-editor', 'role-editor'] },
+          200,
+        ],
+        [
+          'POST',
+          '/invitations',
+          { emails: [`${name}.invited@example.test`], roleScopes },
+          201,
+        ],
+        ['POST', `/invitations/${pending}/resend`, undefined, 200],
+      ] as const;
+    const limitedKey = {
+      'x-api-key': await issue('apiKeys', [directory]),
+    };
+    for (const [method, suffix, body] of assignments('limited'))
+      expect
+        .soft(
+          await change(limitedKey, method, suffix, body),
+          `${method} /users${suffix}`,
+        )
+        .toBe(403);
+    // Roles the account already has may stay, and may be removed.
+    for (const value of [['rule-editor'], []])
+      expect(
+        await change(limitedKey, 'PUT', `/${peerId}/roleScopes/app`, { value }),
+      ).toBe(200);
+    const equalKey = {
+      'x-api-key': await issue('apiKeys', [directory, roleEditor]),
+    };
+    for (const [headers, name] of [
+      [equalKey, 'equal'],
+      [{ cookie }, 'session'],
+    ] as const)
+      for (const [method, suffix, body, status] of assignments(name).filter(
+        ([, , value]) => !(value && 'value' in value),
+      ))
+        expect
+          .soft(
+            await change(headers, method, suffix, body),
+            `${name}: ${method} /users${suffix}`,
+          )
+          .toBe(status);
+    // The peer now holds the role editor role, and edits a role inside a receipt transaction.
+    await sets.create({ key: 'edited', grants: [] });
+    const peerCookie = await signIn(
+      app,
+      'directorypeer',
+      'Directory-test-123!',
+    );
+    for (const [grants, status] of [
+      [[directory], 403],
+      [[roleEditor], 200],
+    ] as const) {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/authorization/permissionSets/edited`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: peerCookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+            'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          },
+          body: JSON.stringify({ grants }),
+        },
+      );
+      expect(response.status).toBe(status);
+    }
   });
 
   it('mounts standalone app-local routes behind the public base path', async () => {
@@ -1344,7 +1887,10 @@ function createTestConfig(
 }
 
 async function createEmbeddedTestScope(
-  options: Omit<AppScope, 'registerDisposer'>,
+  {
+    reuseSchema,
+    ...options
+  }: Omit<AppScope, 'registerDisposer'> & { reuseSchema?: boolean },
   registeredDisposers: RegisteredTestDisposer[] = [],
 ): Promise<AppScope> {
   const lifecycle = createAppDisposerRegistry();
@@ -1364,7 +1910,12 @@ async function createEmbeddedTestScope(
       ...options.env,
       APP_CONFIG_FILE: options.rootDir
         ? undefined
-        : await writeRuntimeTestConfig(databaseDir, options.env),
+        : await writeRuntimeTestConfig(
+            databaseDir,
+            options.env,
+            {},
+            reuseSchema,
+          ),
     },
     paths:
       options.paths ??
@@ -1399,7 +1950,12 @@ async function createIsolatedStandaloneServer(
     env: {
       DB_MIGRATIONS_AUTO_RUN: 'true',
       ...options.env,
-      APP_CONFIG_FILE: await writeRuntimeTestConfig(databaseDir, options.env),
+      APP_CONFIG_FILE: await writeRuntimeTestConfig(
+        databaseDir,
+        options.env,
+        options.config,
+        !options.env && !options.config,
+      ),
     },
     paths: {
       rootDir: sourceRoot,
@@ -1545,6 +2101,8 @@ function createMockQuery(
 async function writeRuntimeTestConfig(
   directory: string,
   env: Readonly<Record<string, string | undefined>> = {},
+  extra: Record<string, unknown> = {},
+  reuseSchema = false,
 ): Promise<string> {
   const config = await createTestAppConfig({
     connections: ['main'],
@@ -1574,13 +2132,64 @@ async function writeRuntimeTestConfig(
       },
       database: {
         connections: {
-          main: { seeds: { autoRun: env.DB_SEEDS_AUTO_RUN === 'true' } },
+          main: {
+            seeds: { autoRun: reuseSchema || env.DB_SEEDS_AUTO_RUN === 'true' },
+          },
         },
       },
+      ...extra,
     },
   });
   testConfigs.push(config);
+  if (reuseSchema) await prepareDefaultSchema(config);
   return config.path;
+}
+
+// Routing and WebSocket cases share an installation snapshot. Apply migrations
+// and seeds together so portal lifecycle hooks see the same plan as db apply.
+// Server-backed databases and custom installation cases keep normal startup.
+let defaultSchema: Buffer | undefined;
+async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
+  const connection = config.testDatabases.connectionConfig();
+  if (!('filename' in connection) || typeof connection.filename !== 'string')
+    return;
+  if (defaultSchema) {
+    writeFileSync(connection.filename, defaultSchema, { flag: 'wx' });
+    return;
+  }
+  const scope = createStandaloneRuntimeScope({
+    rootDir: path.resolve(import.meta.dirname, '../..'),
+    configPath: config.path,
+  });
+  try {
+    const app = createApp(await resolveAppRuntime(appRuntime, scope));
+    try {
+      app.registerProviders();
+      const database = app.config.get<AppDatabaseConfig>('database')!;
+      const main = database.connections.main;
+      if (
+        !main ||
+        !('filename' in main) ||
+        main.filename !== connection.filename
+      )
+        throw new Error('Expected the isolated test database.');
+      const result = await runAppDatabaseTasks(database, {
+        kind: ['migrations', 'seeds'],
+        connection: 'main',
+        paths: app.paths,
+        contributions: app.databaseTaskContributions,
+        runtimeConfig: app.config,
+        container: app.container,
+        database: () => app.container.resolve(databaseManagerToken),
+      });
+      if (!result.ok) throw new Error('Failed to prepare the test database.');
+    } finally {
+      await app.shutdown();
+    }
+  } finally {
+    await scope.destroy();
+  }
+  defaultSchema = readFileSync(connection.filename);
 }
 
 function readRuntimeConfig(html: string): {
@@ -1597,3 +2206,470 @@ function readRuntimeConfig(html: string): {
     public?: Record<string, unknown>;
   };
 }
+
+describe('isolated application test data', () => {
+  const password = randomUUID();
+  const start = (
+    storage: string,
+    mode?: string,
+    origin = 'http://127.0.0.1:18275',
+    database: Record<string, string> = {},
+  ) =>
+    createStandaloneServer({
+      viteDevUrl: false,
+      env: {
+        ...database,
+        APP_STORAGE_DIR: storage,
+        APP_PUBLIC_ORIGIN: origin,
+        APP_SERVER_PORT: '18275',
+        INITIAL_ADMIN_EMAIL: 'admin@example.test',
+        INITIAL_ADMIN_PASSWORD: password,
+        AUTH_SECRET: randomUUID(),
+        DB_MIGRATIONS_AUTO_RUN: 'true',
+        ...(mode ? { APP_TEST_DATA: mode } : {}),
+      },
+    });
+  it('leaves ordinary startup alone and rejects a nonlocal origin before seeding', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-fixtures-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const server = await start(storage);
+    await server.close();
+    await expect(
+      start(storage, 'quality', 'https://example.test'),
+    ).rejects.toThrow(/loopback/);
+    expect(existsSync(path.join(storage, 'quality', 'manifest.json'))).toBe(
+      false,
+    );
+    const db = new DatabaseSync(path.join(storage, 'database.sqlite'), {
+      readOnly: true,
+    });
+    try {
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  it.each(['quality', 'perf'])(
+    'requires a dedicated local PostgreSQL target for %s',
+    (mode) => {
+      const name = 'test_' + mode;
+      const local = '127.0.0.1';
+      expect(() => assertPostgresTarget(mode, local, name)).not.toThrow();
+      for (const [host, database, schema] of [
+        ['example.test', name, 'public'],
+        [local, mode === 'perf' ? 'test_quality' : 'test_perf', 'public'],
+        [local, name, 'other'],
+      ])
+        expect(() =>
+          assertPostgresTarget(mode, host, database, schema),
+        ).toThrow(/dedicated loopback PostgreSQL/);
+    },
+  );
+
+  async function client(server: StandaloneServer) {
+    return server.application.container
+      .resolve(databaseManagerToken)
+      .connection('main')
+      .client<Knex>();
+  }
+
+  async function installSkill(
+    storage: string,
+    database?: Record<string, string>,
+  ) {
+    const server = await start(storage, undefined, undefined, database);
+    try {
+      const db = await client(server);
+      const id = 'plugin-skill';
+      if (await db('ag_skills').where({ id }).first()) return;
+      const admin = await db('user')
+        .where({ email: 'admin@example.test' })
+        .first('id');
+      const fields = {
+        id,
+        name: id,
+        description: id,
+        created_by_id: admin.id,
+        created_at: dates.created_at,
+      };
+      await db('ag_skills').insert({
+        ...fields,
+        slug: id,
+        updated_at: dates.updated_at,
+      });
+      await db('ag_skill_versions').insert({
+        ...fields,
+        skill_id: id,
+        version: 1,
+        content: id,
+        manifest: '[]',
+        content_hash: '0'.repeat(64),
+      });
+    } finally {
+      await server.close();
+    }
+  }
+
+  it('rejects existing departments before importing any fixture users', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-occupied-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const server = await start(storage);
+    try {
+      const db = await client(server);
+      await db('departments').insert({
+        id: '810001',
+        name: 'Existing',
+        sort: 1,
+        ...dates,
+      });
+    } finally {
+      await server.close();
+    }
+    await expect(start(storage, 'quality')).rejects.toThrow(
+      /empty business tables: departments/,
+    );
+    expect(existsSync(path.join(storage, 'quality', 'manifest.json'))).toBe(
+      false,
+    );
+    const check = await start(storage);
+    try {
+      const db = await client(check);
+      expect(await db('user').pluck('email')).toEqual(['admin@example.test']);
+      expect(await db('departments').pluck('name')).toEqual(['Existing']);
+    } finally {
+      await check.close();
+    }
+  });
+
+  // Opt in only on a disposable local cluster with test_quality and test_perf.
+  const port = process.env.TEST_DATA_POSTGRES_PORT;
+  it.runIf(port).each(['quality', 'perf'])(
+    'starts %s on dedicated PostgreSQL storage',
+    async (mode) => {
+      const root = mkdtempSync(path.join(tmpdir(), 'template-postgres-'));
+      tempDirs.push(root);
+      const storage = path.join(root, 'test-' + mode);
+      const database = {
+        DB_DIALECT: 'postgres',
+        DB_HOST: '127.0.0.1',
+        DB_PORT: port!,
+        DB_DATABASE: 'test_' + mode,
+        DB_USERNAME: process.env.POSTGRES_USER ?? 'postgres',
+        DB_PASSWORD: process.env.POSTGRES_PASSWORD ?? '',
+      };
+      const directory = path.join(
+        storage,
+        mode === 'quality' ? 'quality' : 'performance',
+      );
+      await installSkill(storage, database);
+      const seeded = await start(storage, mode, undefined, database);
+      try {
+        const db = await client(seeded);
+        expect(
+          await db('ag_skill_versions')
+            .where({ skill_id: 'plugin-skill' })
+            .first(),
+        ).toBeTruthy();
+      } finally {
+        await seeded.close();
+      }
+      const file = path.join(directory, 'manifest.json');
+      const original = readFileSync(file, 'utf8');
+      const { bindings, missing } = JSON.parse(original);
+      checkRoutes(bindings.values, missing);
+      if (mode === 'perf')
+        expect(
+          JSON.parse(readFileSync(path.join(directory, 'params.json'), 'utf8')),
+        ).toEqual({ params: bindings.values, paths: bindings.paths, missing });
+      await (await start(storage, mode, undefined, database)).close();
+      expect(readFileSync(file, 'utf8')).toBe(original);
+      const other = mode === 'quality' ? 'perf' : 'quality';
+      await expect(
+        start(path.join(root, 'test-' + other), other, undefined, database),
+      ).rejects.toThrow(/dedicated loopback PostgreSQL/);
+    },
+  );
+
+  async function fixtureLogin(server: StandaloneServer) {
+    const base =
+      'http://127.0.0.1:18275' + server.application.publicBasePath + '/api';
+    const login = await requestApp(server, base + '/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@example.test', password }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    return { base, cookie };
+  }
+  async function verifyPages(
+    server: StandaloneServer,
+    v: Record<string, string>,
+    base: string,
+    cookie: string,
+  ) {
+    const prefix = 'approvalFlows/' + v.approvalKey;
+    const routes = [
+      'agents/conversations/' + v.conversationId + '/messages',
+      'agents/services',
+      'settings/agents',
+      'apiKeys/' + v.keyId,
+      'systemApiKeys/' + v.identityId,
+      'settings/agents/' + v.agentId,
+      'agents/skills/' + v.skillId,
+    ];
+    if (v.documentId)
+      routes.push(
+        prefix + '/versions',
+        prefix + '/deliveries',
+        prefix + '/settings',
+        prefix + '/initiators',
+        'approvalFlows',
+        prefix + '/overview',
+        prefix + '/fields',
+        prefix + '/versions/1',
+        prefix + '/startForm',
+        prefix + '/relationOptions?field=owner',
+        'approvalFlows/documents/' + v.documentId,
+      );
+    if (v.fileId)
+      routes.push(
+        'approvalFlows/documents/' + v.documentId + '/files/' + v.fileId,
+      );
+    if (v.file)
+      routes.push(
+        'notifications/logs/' + v.logId,
+        'notifications/kinds/' + v.kindId,
+        'notifications/deliveries/' + v.deliveryId,
+        'databaseExplorer/connections/' +
+          v.connection +
+          '/collections/' +
+          v.collection,
+        'config/appearance/assets/' + v.file,
+        'agents/chatAttachments/' + v.attachmentId + '/content',
+        'agents/skills/' + v.skillId + '/versions/1/file?path=' + v.path,
+        'scheduler/schedules/' + v.scheduleId,
+      );
+    else {
+      routes.push(
+        'authorization/restrictionRules',
+        'authorization/sharingRules',
+        'settings/agents/usage',
+      );
+      if (v.accountId) routes.push('mail/messages?accountId=' + v.accountId);
+      if (v.documentId)
+        routes.push(
+          'approvalFlows/tasks?box=pending',
+          'approvalFlows/tasks?box=cc',
+          'approvalFlows/tasks?box=done',
+          'approvalFlows/documents/' + (Number(v.documentId) + 121),
+        );
+    }
+    if (v.docId) routes.push('knowledge/docs/' + v.docId);
+    for (const route of routes) {
+      const response = await requestApp(server, base + '/' + route, {
+        headers: { cookie },
+      });
+      if (
+        route === 'settings/agents' ||
+        route.endsWith('/messages') ||
+        route.startsWith('approvalFlows/tasks?') ||
+        route.startsWith('mail/messages?')
+      ) {
+        expect(await response.json()).toHaveProperty('data.0');
+      }
+      expect({ route, status: response.status }).toEqual({
+        route,
+        status: 200,
+      });
+    }
+  }
+  function checkRoutes(
+    values: Record<string, string>,
+    missing: Record<string, string>,
+  ) {
+    expect(values).toMatchObject({
+      key: 'root',
+      page: 1,
+      departmentId: expect.any(String),
+      userId: expect.any(String),
+    });
+    expect(values.jobTitleId).toBeTruthy();
+    expect(missing.token).toBeTruthy();
+    expect(missing.actionKey).toBeTruthy();
+    if (values.userId === 'perf-1') {
+      expect(values).toMatchObject({
+        keyId: 'perf-personal-1',
+        identityId: 'perf-service-1',
+        conversationId: 'perf-chat-1',
+        agentId: 'perf-agent-1',
+        skillId: 'perf-skill-1',
+      });
+      for (const name of [
+        ...Object.keys(values),
+        '/settings/default-access/:key/edit',
+      ])
+        expect(missing[name]).toBeUndefined();
+    }
+  }
+
+  it('resolves the performance user through both direct and descendant department membership', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-directory-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-perf');
+    await installSkill(storage);
+    const server = trackCloseable(await start(storage, 'perf'));
+    const db = await client(server);
+    expect(
+      await db('ag_skill_versions').where({ skill_id: 'plugin-skill' }).first(),
+    ).toBeTruthy();
+    const read = (name: string) =>
+      JSON.parse(readFileSync(path.join(storage, 'performance', name), 'utf8'));
+    const { params, missing } = read('params.json');
+    checkRoutes(params, missing);
+    const manifest = read('manifest.json');
+    expect(manifest.bindings.values).toEqual(params);
+    expect(manifest.missing).toEqual(missing);
+    expect(manifest.counts).toMatchObject({
+      department_assignments: 10000,
+      department_scope_entries: 100,
+      department_job_titles: 30,
+      ag_runs: 5000,
+      ag_run_usage: 10000,
+      authorization_permission_set_assignments: 10020,
+      authorization_sharing_rules: 20,
+      authorization_restriction_rules: 20,
+      ag_agents: 21,
+      ag_conversations: 50,
+      ag_skill_versions: 30,
+      apikey: 40,
+      api_key_system_keys: 20,
+      notification_in_app_items: 50000,
+    });
+    const { departmentId, userId } = params;
+    expect(manifest.entities.department_assignments[0]).toMatchObject({
+      departmentId,
+      userId,
+    });
+    const { base, cookie } = await fixtureLogin(server);
+    await verifyPages(server, params, base, cookie);
+    const defaults = await requestApp(
+      server,
+      base + '/authorization/defaultAccess',
+      { headers: { cookie } },
+    );
+    expect(await defaults.json()).toMatchObject({
+      data: [{ key: params.key }],
+    });
+    for (const includeDescendants of [false, true]) {
+      const query = new URLSearchParams({
+        departmentId,
+        userId,
+        includeDescendants: String(includeDescendants),
+      });
+      const response = await requestApp(
+        server,
+        base + '/departments/members?' + query,
+        { headers: { cookie } },
+      );
+      expect(await response.json()).toMatchObject({
+        meta: { total: 1 },
+        data: [
+          {
+            user: { id: userId },
+            assignments: [
+              { departmentId, jobTitleId: params.jobTitleId, isPrimary: true },
+            ],
+          },
+        ],
+      });
+    }
+  });
+
+  it('reopens the quality dataset without duplicating users or exposing credentials', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-fixtures-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const manifest = path.join(storage, 'quality', 'manifest.json');
+    const server = trackCloseable(await start(storage, 'quality'));
+    const { base, cookie } = await fixtureLogin(server);
+    const {
+      bindings,
+      identities,
+      declarations,
+      protected: records,
+      missing,
+    } = JSON.parse(readFileSync(manifest, 'utf8'));
+    expect(bindings.paths['/settings/department/:page']).toEqual({
+      page: 'members',
+    });
+    const admin = identities.find(
+      (identity: { key: string }) => identity.key === 'admin',
+    );
+    const resources = server.application.container
+      .resolve(authorizationToken)
+      .resources.list();
+    expect(admin.grants).toEqual(
+      resources
+        .flatMap(({ id, actions }) =>
+          Object.keys(actions).map((action) => id + '/' + action),
+        )
+        .sort(),
+    );
+    for (const action of ['notification/read', 'notification/manage']) {
+      expect(declarations).toContainEqual(expect.objectContaining({ action }));
+      expect(admin.grants).toContain(action);
+    }
+    for (const record of records) {
+      for (const marker of record.markers) {
+        expect(JSON.stringify(bindings)).not.toContain(marker);
+      }
+      if (record.boundary !== 'personal' || !record.read.includes('admin'))
+        continue;
+      const response = await requestApp(
+        server,
+        base + record.readBack.slice('/api'.length),
+        { headers: { cookie } },
+      );
+      expect(response.status).toBe(200);
+      const content = await response.text();
+      for (const marker of record.markers) expect(content).toContain(marker);
+    }
+    const list = await requestApp(
+      server,
+      base + '/users?page=' + bindings.values.page,
+      { headers: { cookie } },
+    );
+    expect(list.status).toBe(200);
+    await verifyPages(server, bindings.values, base, cookie);
+    await server.close();
+    const original = readFileSync(manifest, 'utf8');
+    expect(original).not.toContain(password);
+    checkRoutes(bindings.values, missing);
+    // Each comes from a plugin the application may have enabled; without it the manifest says what is missing.
+    for (const name of ['accountId', 'docId', 'documentId'])
+      expect(bindings.values[name] ?? missing[name]).toBeTruthy();
+    expect(JSON.parse(original)).toMatchObject({
+      counts: { user: 5 },
+      authentication: { password: { secretEnv: 'INITIAL_ADMIN_PASSWORD' } },
+    });
+    await (await start(storage, 'quality')).close();
+    expect(readFileSync(manifest, 'utf8')).toBe(original);
+    const db = new DatabaseSync(path.join(storage, 'database.sqlite'));
+    try {
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(6);
+      db.exec("UPDATE user SET id='other' WHERE id='quality-record'");
+    } finally {
+      db.close();
+    }
+    await expect(start(storage, 'quality')).rejects.toThrow(
+      /empty business tables/,
+    );
+  });
+});

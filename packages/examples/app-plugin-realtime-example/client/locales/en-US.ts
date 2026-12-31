@@ -23,6 +23,8 @@ const enUS = {
     close: 'Close',
     cancel: 'Cancel',
     create: 'Create',
+    createdWithoutNotification:
+      'Task created, but the notification could not be sent.',
     created: 'Created task "{{title}}"',
     status: {
       open: 'To do',
@@ -33,6 +35,12 @@ const enUS = {
       'in-progress': 'Start',
       done: 'Complete',
       open: 'Reopen',
+    },
+    discard: {
+      title: 'Discard changes?',
+      description: 'What you entered has not been saved and will be lost.',
+      keep: 'Keep editing',
+      confirm: 'Discard changes',
     },
     form: {
       help: 'Describe the work and choose who should handle it.',

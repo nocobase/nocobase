@@ -26,20 +26,20 @@ describe('parseInput', () => {
     await expect(parseInput(['crm', '--dialect=postgres'])).rejects.toThrow();
   });
   /**
-   * `pnpm create @nocobase/app crm --template=examples` forwards everything after the package name verbatim, so this is the
+   * `pnpm create @nocobase/app crm --template=pro` forwards everything after the package name verbatim, so this is the
    * exact argv the command receives in the documented invocation.
    */
   it('parses the directory argument and the template flag', async () => {
-    const input = await parseInput(['crm', '--template=examples']);
+    const input = await parseInput(['crm', '--template=pro']);
 
     expect(input.directory).toBe('crm');
-    expect(input.flags.template).toBe('examples');
+    expect(input.flags.template).toBe('pro');
   });
 
   it('accepts the space-separated flag form', async () => {
-    const input = await parseInput(['crm', '--template', 'examples']);
+    const input = await parseInput(['crm', '--template', 'pro']);
 
-    expect(input.flags.template).toBe('examples');
+    expect(input.flags.template).toBe('pro');
   });
 
   it('accepts multi-portal with an explicit registry and beta channel', async () => {

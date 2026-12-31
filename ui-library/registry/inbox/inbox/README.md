@@ -2,12 +2,12 @@
 
 The `/inbox` page of `@nocobase/app-plugin-notification-in-app`, generated from the plugin's own source (`packages/plugins/app-plugin-notification-in-app/client/inbox-page/`). **You do not need it to have an inbox:** register the plugin on the server and the client, and it provides this page at `/inbox` (route `inbox`) and the header's inbox button with its badge. Customize the plugin's page first, in this order: its options (`notificationInApp({ headerButton: false, inboxPath: '/messages' })`), its extension points (entry renderers registered with `inboxRenderersToken`, pending sources with `inboxSourcesToken`, both from `@nocobase/app-plugin-notification-in-app/client`), and only then replace the page. Install this block when you want to own the page entirely: it copies the page into `client/extensions/nocobase-inbox/` for you to edit, and the copy no longer follows the plugin's upgrades.
 
-The page is a master–detail inbox: a rail with All, Unread, Pending (what waits on the viewer, counted in amber) and the notification categories with their unread counts; a list grouped as Pending, Today and Earlier; a detail pane with read, unread, delete and the title linking to the item's page; "Mark all as read", `j` / `k` and Enter, and a refresh whenever the plugin's realtime signal, a reconnection or the window's focus says the inbox changed. The messages, their read state and their deletion are always the plugin's, through its React Query hooks in `@nocobase/app-plugin-notification-in-app/client/inbox`; the categories come from the notification plugin's kinds (`GET /notifications/preferences`).
+The page is a two-column workspace: a header with "Mark all as read"; a list column with Pending (what waits on the viewer, counted like the header badge), Unread and All as tabs, one type filter listing the types and then the notification categories with their unread counts, and the items grouped as Pending, Today and Earlier; a detail pane with read, unread, delete and the title linking to the item's page; `j` / `k` and Enter, and a refresh whenever the plugin's realtime signal, a reconnection or the window's focus says the inbox changed. The messages, their read state and their deletion are always the plugin's, through its React Query hooks in `@nocobase/app-plugin-notification-in-app/client/inbox`; the categories come from the notification plugin's kinds (`GET /notifications/preferences`).
 
 | File                       | Exports                                                                                                                                                  |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `inbox-page.tsx`           | `InboxPage`, the route's page, and `InboxNotify`                                                                                                         |
-| `inbox-rail.tsx`           | `InboxRail`, the views and categories                                                                                                                    |
+| `inbox-rail.tsx`           | `InboxRail`, deprecated: the former rail of views and categories, which `InboxLayout` no longer renders                                                  |
 | `inbox-list.tsx`           | `InboxList`, the list column                                                                                                                             |
 | `inbox-detail.tsx`         | `InboxDetail`, the detail pane, `InboxDetailHeader`, the header every kind shares, and `InboxDetailToolbarInput`                                         |
 | `inbox-item.tsx`           | `InboxItemCard` and `InboxTypeIcon`                                                                                                                      |
@@ -37,7 +37,7 @@ export const routeComponentOverrides: readonly AppClientRouteComponentOverrideDe
   defineClientRouteComponentOverrides([
     {
       routeId: '@nocobase/app-plugin-notification-in-app:inbox',
-      componentEntry: './client/pages/inbox',
+      componentEntry: './pages/inbox.js',
       componentLoader: () => import('./pages/inbox.js'),
     },
   ]);
@@ -53,7 +53,7 @@ export default function Inbox(): ReactElement {
 }
 ```
 
-Give the page the height of the layout's content area: the columns scroll on their own. Without a `source` or `registry` prop the page uses what is registered with the plugin's `inboxSourcesToken` and `inboxRenderersToken`, so renderers and sources other plugins register keep working in the copy.
+Give the page the height of the layout's content area: the columns scroll on their own. They sit side by side on a large screen (Tailwind's `lg` breakpoint, the viewport's width); a smaller screen shows the list, then the selected item with a way back to the list. Register the route with `layout: 'fullWidth'` so a wide screen is not cut to the content width. Without a `source` or `registry` prop the page uses what is registered with the plugin's `inboxSourcesToken` and `inboxRenderersToken`, so renderers and sources other plugins register keep working in the copy.
 
 ## An InboxSource
 
@@ -71,6 +71,8 @@ export const approvalsSource: InboxSource = {
   waiting: async (subject, { api, signal }) => …,
   // How many wait per category id, for the Pending count and the header badge.
   pending: async ({ api, signal }) => ({ decision: … }),
+  // The notice kinds it may give; the type filter leaves Decisions out while no source gives `decision`. Any kind when left out.
+  noticeKinds: ['decision'],
   // Realtime topics of the application's own that refresh the inbox.
   refreshTopics: ['approvals:inbox'],
 };
@@ -100,11 +102,13 @@ const registry: InboxRegistry = {
 <InboxPage source={approvalsSource} registry={registry} />;
 ```
 
-`useWording` words the card and the detail pane (`label`, `text`, and optionally `outcome` and `open`, the hint on the title that opens the message's page); `useModel` loads what the detail pane shares once; `useCanAct` answers whether the viewer may act, and `Actions` and `Body` render in the detail pane, where `onDecided` marks the message read. `Actions` sits right under the title: render real buttons at the default size, the main decision primary and first, the others outline, and the destructive style only for an action that destroys something; `DecisionActionsBar` does this for approve and reject. Leave out a button that opens what the message is about, since the title already does. A renderer with a `namespace` renders in that i18n namespace and may bring its `resources`; the inbox's own words stay in the page's. `InboxRegistryProvider` provides a registry to other pages that render cards with `InboxTypeIcon` and `useRendererOf`.
+`useWording` words the card and the detail pane (`label`, `text`, and optionally `outcome` and `open`, the hint on the link that opens the message's page); `useModel` loads what the detail pane shares once; `useCanAct` answers whether the viewer may act, and `Actions` and `Body` render in the detail pane, where `onDecided` marks the message read. `Actions` sits right under the title: render real buttons at the default size, the main decision primary and first, the others outline, and the destructive style only for an action that destroys something; `DecisionActionsBar` does this for approve and reject. Leave out a button that opens what the message is about, since the title already does. A renderer with a `namespace` renders in that i18n namespace and may bring its `resources`; the inbox's own words stay in the page's. `InboxRegistryProvider` provides a registry to other pages that render cards with `InboxTypeIcon` and `useRendererOf`.
+
+`text` answers the `title` (what happened), the `sentence` under it and, for a message about a record, `subject`, the record's name: the detail pane shows it under the title as the link, with the title as plain text, and a card shows it when there is no `sentence`; without `subject` the title is the link.
 
 ## Views and categories
 
-The rail's views are All, Unread (`?view=unread`, asked of the server with `unreadOnly`) and Pending (`?view=todo`: the unsettled messages of the categories that wait); a notification category is `?category=<key>`, asked of the server with `category`. Within them the list groups the messages by the registry's `categories`, `defaultInboxCategories` when left out: `decisionCategory` (notices of kind `decision`, which wait until settled), `todayCategory` (today's other messages) and `infoCategory` (Earlier). A registry with collection categories adds a type filter, `?kind=<id>`. The selection is `?item=<id>`.
+The list's tabs are Pending (`?view=todo`: the unsettled messages of the categories that wait), Unread (`?view=unread`, asked of the server with `unreadOnly`) and All; a notification category, chosen in the type filter, is `?category=<key>`, asked of the server with `category`. Within them the list groups the messages by the registry's `categories`, `defaultInboxCategories` when left out: `decisionCategory` (notices of kind `decision`, which wait until settled), `todayCategory` (today's other messages) and `infoCategory` (Earlier). The type filter also lists the registry's categories as `?kind=<id>`, and is left out while it would offer every type alone. The selection is `?item=<id>`.
 
 A category is either a group of messages (`type: 'entries'`, with `match`, `title`, `empty` and `waits`) or a collection whose records live in another API (`type: 'collection'`). A collection's `useCollection` hook runs on every render of the page and answers its `group`, shown after the category named by `after` while every kind shows, its `list`, shown in place of the messages while the filter selects it, its `count` and whether it has `loaded`; `Detail` shows the record its `param` selects, under an `InboxDetailHeader` so it reads like every other kind: its kind line, its title linking to the record's page, its facts as `meta` and its actions under the title, with no second header of its own in the body. Its `params` are dropped with the selection when the filter changes. The categories are fixed for the page, since their hooks run in their order.
 

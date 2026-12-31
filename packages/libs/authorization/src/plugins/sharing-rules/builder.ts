@@ -1,3 +1,4 @@
+import type { ResourceReference } from '../../core/resources.js';
 import {
   COMPOSITE_RESOURCE_TYPE,
   type CompositeResourceActions,
@@ -11,7 +12,8 @@ import type { SharingRule } from './model.js';
 
 export class SharingRuleBuilder<A extends CompositeResourceActions> {
   constructor(
-    private readonly resource: CompositeResourceReference<A>,
+    private readonly resource:
+      CompositeResourceReference<A> | ResourceReference,
     private readonly definition: SharingRule,
   ) {}
 
@@ -22,7 +24,9 @@ export class SharingRuleBuilder<A extends CompositeResourceActions> {
   ): SharingRuleBuilder<A> {
     if (selection.type === 'all')
       throw new TypeError('A sharing rule cannot select all records');
-    this.resource.scope(action, scopeKey);
+    if ('scope' in this.resource) this.resource.scope(action, scopeKey);
+    else if (!action || !scopeKey)
+      throw new TypeError('A rule needs an action and a scope key');
     return new SharingRuleBuilder(this.resource, {
       ...this.definition,
       actions: appendRuleAction(this.definition.actions, {
@@ -60,12 +64,15 @@ export class SharingRuleBuilder<A extends CompositeResourceActions> {
 
 export function defineSharingRule<A extends CompositeResourceActions>(
   key: string,
-  resource: CompositeResourceReference<A>,
+  resource: CompositeResourceReference<A> | ResourceReference,
 ): SharingRuleBuilder<A> {
   if (!key) throw new TypeError('A rule needs a key');
   return new SharingRuleBuilder(resource, {
     key,
-    resource: { type: COMPOSITE_RESOURCE_TYPE, id: resource.name },
+    resource:
+      'name' in resource
+        ? { type: COMPOSITE_RESOURCE_TYPE, id: resource.name }
+        : { type: 'resource', id: resource.id },
     actions: [],
     subjects: [],
   });

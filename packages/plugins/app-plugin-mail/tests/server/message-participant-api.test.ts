@@ -1,3 +1,4 @@
+import { testMailAuthorization } from '../helpers/api-routes.js';
 import { randomUUID } from 'node:crypto';
 import {
   authenticationToken,
@@ -21,7 +22,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import type { Context, Next } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';
 import { mailServiceToken } from '../../server/tokens.js';
@@ -35,7 +36,7 @@ import {
 type FixtureEnv = {
   Variables: {
     auth: { user: { id: string }; session: object };
-    authz: { can: (request: { resource: { id: string } }) => Promise<boolean> };
+    authz: ReturnType<typeof testMailAuthorization>;
   };
 };
 
@@ -154,12 +155,15 @@ describe('Mail participant HTTP API in an Application', () => {
     } as unknown as Auth);
     app.container.instance(authorizationToken, {
       middleware: () => async (context: Context<FixtureEnv>, next: Next) => {
-        context.set('authz', {
-          can: async ({ resource }) =>
-            context.req.header('x-test-user') === 'admin' ||
-            (context.req.header('x-test-user') !== 'denied' &&
-              resource.id === 'mail.workspace'),
-        });
+        context.set(
+          'authz',
+          testMailAuthorization(
+            async ({ resource }) =>
+              context.req.header('x-test-user') === 'admin' ||
+              (context.req.header('x-test-user') !== 'denied' &&
+                resource.id === 'mail.workspace'),
+          ),
+        );
         await next();
       },
     } as unknown as AppAuthorization);
@@ -210,7 +214,7 @@ describe('Mail participant HTTP API in an Application', () => {
       pageToken: first.meta.nextPageToken!,
     });
     expect(second.data).toHaveLength(1);
-    expect(second.meta).toEqual({ total: 3 });
+    expect(second.meta).toEqual({});
     expect(
       new Set([...first.data, ...second.data].map((item) => item.id)).size,
     ).toBe(3);
@@ -219,6 +223,10 @@ describe('Mail participant HTTP API in an Application', () => {
         (item) => item.accountId === accountId,
       ),
     ).toBe(true);
+    const count = await request('/api/mail/messages/count', {
+      participant: input.participant,
+    });
+    expect(await count.json()).toEqual({ data: 3 });
     expect(
       (
         await list('/api/mail/messages', {

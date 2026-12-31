@@ -285,6 +285,133 @@ Rules live in the backend; handlers live in the process that registered them.
 
 The implementation is owned by `@nocobase/app-plugin-jobs-redis`, not this package. Its namespace remains the BullMQ prefix and its scope remains the queue name; registration and connection requirements are documented with the commercial plugin. Recovery can replay effects, so handlers still need idempotency.
 
+## Running CPU-heavy work in worker threads
+
+A handler runs on the main thread, so a long synchronous computation there delays every request until it ends. `createWorker` on the jobs service runs such work in a Node.js worker thread and returns what the existing interfaces already accept: a `JobClass` for `registerJob` and `addJob`, or a `ScheduleJob` for `ScheduleExecutor.addJob`. Each execution — every task attempt and every firing — starts one new worker with `runWorker` from `@nocobase/worker-thread` and settles only after that thread has exited. Creating the adapter starts nothing. Queueing, concurrency, retries, persistence and recovery stay with the executor and its backend, on Memory and Redis alike; there is no thread pool, no second queue and no extra retry, so `concurrency` also bounds the threads one executor runs at once.
+
+### Declaring the work
+
+Declare the work in its own module, imported from `@nocobase/jobs/worker`. An ordinary job extends `WorkerJob<TPayload, THost>` instead of `Job`: it keeps only its payload, declares its own `static readonly jobName`, and its `execute`, a method or a class field, receives the usual `JobExecutionContext` and a `WorkerContext<THost>` whose `host` calls methods on the main thread. The class is recognized by extending `WorkerJob`, not by its shape.
+
+```ts
+// report.worker.ts
+import type { JobExecutionContext } from '@nocobase/jobs';
+import { WorkerJob, type WorkerContext } from '@nocobase/jobs/worker';
+
+import { calculate, type ReportHost, type ReportInput } from './report-host.ts';
+
+export default class ReportJob extends WorkerJob<ReportInput, ReportHost> {
+  static readonly jobName = 'reports.build';
+
+  override async execute(
+    context: JobExecutionContext,
+    { host }: WorkerContext<ReportHost>,
+  ): Promise<void> {
+    const rows = await host.loadRows(this.payload.projectId);
+    context.signal.throwIfAborted();
+    await host.saveResult(this.payload.projectId, calculate(rows));
+    await context.reportProgress(100);
+  }
+}
+```
+
+A schedule job stays an object with `name`, `options` and `payload`; `WorkerScheduleJob<TPayload, THost>` only adds the second `execute` parameter. Use a type annotation or `satisfies`.
+
+```ts
+// report.schedule.worker.ts
+import type { WorkerScheduleJob } from '@nocobase/jobs/worker';
+
+import { calculate, type ReportHost, type ReportInput } from './report-host.ts';
+
+const schedule: WorkerScheduleJob<ReportInput, ReportHost> = {
+  name: 'daily-report',
+  options: { cron: '0 2 * * *' },
+  payload: { projectId: 'p1' },
+  async execute(context, { host }) {
+    const rows = await host.loadRows(this.payload.projectId);
+    context.signal.throwIfAborted();
+    await host.saveResult(this.payload.projectId, calculate(rows));
+  },
+};
+
+export default schedule;
+```
+
+A job that calls no host methods omits the type parameter and the second parameter. The original `Job`, `ScheduleJob` and their contexts are unchanged; a `WorkerJob` is not a `Job` and is never registered directly.
+
+### Registering it
+
+Pass the module's file URL or path to `createWorker` with the type of its export. The call imports the module on the main thread, checks the export and reads its `jobName`, or its `name`, `options` and `payload`, without running `execute` or starting a worker. It infers the payload and the return type from the export, so there is nothing to repeat at registration.
+
+```ts
+import { createWorkerRpc, type JobExecutorService } from '@nocobase/jobs';
+
+import { createReportHost, type ReportServices } from './report-host.ts';
+import type reportSchedule from './report.schedule.worker.ts';
+import type ReportWorker from './report.worker.ts';
+
+export async function registerReports(
+  jobs: JobExecutorService,
+  services: ReportServices,
+) {
+  const rpc = createWorkerRpc(createReportHost(services));
+
+  const ReportJob = await jobs.createWorker<typeof ReportWorker>(
+    new URL('./report.worker.ts', import.meta.url),
+    { rpc },
+  );
+  const executor = jobs.getJobExecutor('@acme/app-plugin-reports');
+  executor.registerJob(ReportJob);
+  await executor.setup();
+
+  const schedule = await jobs.createWorker<typeof reportSchedule>(
+    new URL('./report.schedule.worker.ts', import.meta.url),
+    { rpc },
+  );
+  const scheduler = jobs.getScheduleExecutor('@acme/app-plugin-reports');
+  await scheduler.addJob(schedule);
+  await scheduler.setup();
+
+  return {
+    build: (projectId: string) => executor.addJob(new ReportJob({ projectId })),
+  };
+}
+```
+
+The [examples](./examples) hold these files and the host they call; a test runs them. In compiled code, point the URL at the emitted `.js` file.
+
+- **Options.** `rpc` comes from `createWorkerRpc`, re-exported here from `@nocobase/worker-thread`. The consumer builds it from whichever services it combines, so a plugin needs no contract of its own; see that package's README for its rules. The type requires `rpc` when the export declares host methods and makes it optional otherwise; the configuration must then expose every method the export calls with compatible parameters and awaited results, and may expose more for other workers. The check is `WorkerRpc<THost>` from `@nocobase/worker-thread`, with `THost` taken from the export, so a missing method or an incompatible signature fails to compile at the `createWorker` call. `exportName` selects a named export instead of `default`. `abortTimeout` is described under shutdown below.
+- **Ordinary jobs.** The returned class extends `Job`, takes only its payload and has its own read-only `static jobName`. Create it once and use that class for both `registerJob` and `addJob`: every `createWorker` call returns a new class, and an executor rejects a second class under a registered name. In the worker, `new ReportJob(payload)` runs with the attempt's `jobId`, `jobName`, `enqueuedAt`, `runAt` and `attempt`, a `signal`, and `reportProgress`, which resolves once the executor has stored the value and emitted `JobProgress`. Reports are stored in the order they were sent, and those sent before the result are stored before the execution settles; an abort ends that wait.
+- **Schedule jobs.** The returned object holds the declared `name`, `options` and `payload`, so `addJob(job, registerOnly)` and rule comparison behave as for any schedule job. A firing calls the declared `execute` with `this` set to the declared object, whose `name` and `payload` are those of the job that fired; a copy such as `{ ...schedule, name, payload }` runs with its own. The context is the usual `ScheduleExecutionContext`, without progress or attempts.
+- **Loading twice.** The module is imported on the main thread and again in every worker, so the two never share classes, singletons or static state, and module state starts fresh for every execution. Keep the top level to declarations: no connections, timers, `defineWorker` calls or computation. Its imports also load in both places, so import host-side services with `import type` only. The payload and host-method arguments and results are structured clones.
+- **Results.** The execution succeeds when `execute` resolves. A thrown error fails it with the error's name, message, stack and any cloneable `code` and `cause`, as do a startup error, a payload that cannot be cloned, an uncaught exception, an exit without a result and a failed host call; `attempts` retries the job and events report `execute-failed`.
+- **Shutdown and cancellation.** When the execution's signal aborts — `shutdown()` aborts every running one — the worker's `signal` aborts, and the thread is terminated if it has not finished `abortTimeout` milliseconds later (default `5000`, `0` terminates at once). A CPU-bound loop cannot see the abort, so it is terminated. An ordinary job that is terminated this way, stops with the signal's reason or a Node.js `AbortError` caused by it, throws `JobInterruptedError`, or exits without a result after the abort rejects with `JobInterruptedError`, so it is kept with its job ID for recovery without spending an attempt, as for any job. A job that still finishes completes, and any other failure after an abort stays a failure, including an `AbortError` from the work's own timeout; an exit without a result before any abort fails as well. A schedule firing stopped this way fails with the signal's reason and follows the backend's own shutdown behavior; the rule stays.
+
+### Native entries
+
+`mode: 'native'` adapts an entry in any form `new Worker` accepts — an absolute path, a path relative to the working directory, a `file:` or `data:` URL, or code with `workerOptions: { eval: true }` — and returns the job at once rather than a promise. Because nothing is imported, it takes the registration details itself: `type: 'job'` with `name`, or `type: 'schedule'` with `name`, `options` and `payload`. `workerOptions` is passed to `new Worker` unchanged; values in a `transferList` are detached after one execution, so pass a function that creates `workerData` and `transferList` for each execution, retry and firing. `rpc` and `abortTimeout` work as above.
+
+```ts
+const SumJob = jobs.createWorker<number[]>(
+  new URL('./sum-worker.js', import.meta.url),
+  { mode: 'native', type: 'job', name: 'numbers.sum' },
+);
+```
+
+```js
+// sum-worker.js
+import { defineWorker } from '@nocobase/worker-thread/worker';
+
+defineWorker(async (task, { signal, reportProgress }) => {
+  // task: { kind: 'job', payload, jobId, jobName, enqueuedAt, runAt, attempt }
+  signal.throwIfAborted();
+  task.payload.reduce((sum, value) => sum + value, 0);
+  await reportProgress(100);
+});
+```
+
+The entry calls `defineWorker` once and receives the task input: `kind`, `payload` and the context fields, with `scheduledAt`, `runAt` and `nextRunAt` for a firing. Its result is ignored, `reportProgress` takes a percentage and rejects for a schedule job, and the shutdown rules above apply. The messages are `@nocobase/worker-thread`'s own protocol; Jobs adds no messages of its own.
+
 ## Testing
 
 Create a service directly in tests, on the memory adapter with a temporary directory, and shut it down afterwards:

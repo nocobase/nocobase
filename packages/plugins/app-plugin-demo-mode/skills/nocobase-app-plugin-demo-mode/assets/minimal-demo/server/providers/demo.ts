@@ -1,3 +1,4 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -13,6 +14,12 @@ export class DemoProvider extends ServiceProvider<AppPluginApplication> {
   public override async boot(): Promise<void> {
     const container = this.app.container;
     if (!container.resolve(demoModeServiceToken).enabled) return;
+    container.resolve(authorizationToken).resources.define({
+      id: 'demoProjects',
+      title: 'Demo projects',
+      usedOn: ['demoProjects'],
+      actions: { read: { title: 'View assigned tasks' } },
+    });
     container
       .resolve(demoDataToken)
       .register(

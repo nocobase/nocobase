@@ -1,5 +1,5 @@
 ---
-'@nocobase/app-plugin-agents': patch
+'@nocobase/agent-runner': patch
 ---
 
-Read run status without a transaction when no new input needs delivery, while preserving cancellation, lease ownership checks, and input redelivery.
+Retry isolated empty long polls immediately on single-app runners and include inactive pages in available memory on macOS.

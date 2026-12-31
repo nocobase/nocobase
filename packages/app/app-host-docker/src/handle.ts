@@ -9,6 +9,7 @@
  * next Host.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import { createDiagnosticLogger, type Logger } from '@nocobase/logging';
 import type { Duplex } from 'node:stream';
 
 import type {
@@ -26,6 +27,7 @@ export interface ContainerEndpoint {
 }
 
 export interface DockerAppHandleOptions {
+  readonly logger?: Logger;
   readonly definition: AppDefinition;
   readonly version: number;
   readonly containerId: string;
@@ -63,6 +65,7 @@ export class DockerAppHandle implements ActiveAppHandle {
   private readonly createdAt = new Date();
   private updatedAt = new Date();
   private lastAccessedAt: Date | null = null;
+  private readonly diagnostic: ReturnType<typeof createDiagnosticLogger>;
   private lastError: string | null = null;
   private current: AppState = 'active';
   private endpoint: ContainerEndpoint;
@@ -71,6 +74,7 @@ export class DockerAppHandle implements ActiveAppHandle {
   private readonly sockets = new Set<Duplex>();
 
   constructor(private readonly options: DockerAppHandleOptions) {
+    this.diagnostic = createDiagnosticLogger(options.logger);
     this.id = options.definition.id;
     this.version = options.version;
     this.basePath = options.definition.basePath;
@@ -174,6 +178,10 @@ export class DockerAppHandle implements ActiveAppHandle {
   }
 
   private unreachable(res: ServerResponse, error: Error): void {
+    this.diagnostic.error('Container HTTP request failed', {
+      appId: this.id,
+      err: error,
+    });
     if (res.headersSent) {
       res.destroy(error);
       return;
@@ -181,7 +189,7 @@ export class DockerAppHandle implements ActiveAppHandle {
     res.writeHead(502, { 'content-type': 'application/json' });
     res.end(
       JSON.stringify({
-        error: `The App's container did not answer: ${error.message}`,
+        error: "The App's container did not answer.",
         code: 'APP_UNREACHABLE',
       }),
     );
@@ -236,6 +244,10 @@ export class DockerAppHandle implements ActiveAppHandle {
       });
       upstream.once('error', (error) => {
         this.lastError = error.message;
+        this.diagnostic.error('Container WebSocket upgrade failed', {
+          appId: this.id,
+          err: error,
+        });
         socket.end(
           'HTTP/1.1 502 Bad Gateway\r\nconnection: close\r\ncontent-length: 0\r\n\r\n',
         );

@@ -14,6 +14,8 @@ import type { AuthorizationRouteRegistry } from './routes.js';
 import type { AuthorizationSubjectRegistry } from './subjects.js';
 
 export interface AuthorizationPluginSetup<TConnection = unknown> {
+  readonly resources: import('./resources.js').ResourceRegistry;
+  readonly surfaces: import('./resources.js').SurfaceRegistry;
   /** The handle the host passed to `createAuthorization`, never inspected here. */
   readonly connection?: TConnection;
   /** The Grant Provider; reading it without one installed throws. */
@@ -27,6 +29,7 @@ export interface AuthorizationPluginSetup<TConnection = unknown> {
   readonly routes: AuthorizationRouteRegistry;
   use(middleware: AuthorizationMiddleware): void;
   middleware(): MiddlewareHandler<AuthorizationEnv>;
+  guard: import('./authorization.js').Authorization['guard'];
 }
 
 export interface AuthorizationPlugin<

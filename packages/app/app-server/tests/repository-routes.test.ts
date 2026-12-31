@@ -205,19 +205,35 @@ describe('Repository API routes', () => {
         ],
       }).createRouter({ container }),
     );
-    const request = (constrained: boolean) =>
+    const request = (constrained: boolean, options: unknown = {}) =>
       guarded.request('/orders/findMany', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           ...(constrained ? { 'x-constrained': 'yes' } : {}),
         },
-        body: '{}',
+        body: JSON.stringify(options),
       });
     expect(await (await request(true)).json()).toEqual({
       data: [{ id: 'one' }],
     });
-    expect((await (await request(false)).json()).data).toHaveLength(2);
+    const selected = buildFindManyOptions<Order>({
+      filter: (f) => f.string('id').in(['one', 'two', 'two']),
+    });
+    expect(await (await request(true, selected)).json()).toEqual({
+      data: [{ id: 'one' }],
+    });
+    const forbidden = await request(
+      true,
+      buildFindManyOptions<Order>({ filter: (f) => f.string('status').in([]) }),
+    );
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toMatchObject({
+      error: { reason: 'FIELD_READ_FORBIDDEN' },
+    });
+    expect((await (await request(false, selected)).json()).data).toHaveLength(
+      2,
+    );
   });
 
   it.each([
@@ -325,6 +341,17 @@ describe('Repository API routes', () => {
       body: JSON.stringify(input),
     });
   }
+
+  it('rejects options belonging to another action before validating their values', async () => {
+    const response = await request('count', { sort: false });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        reason: 'UNSUPPORTED_REPOSITORY_OPTION',
+        message: 'Unsupported Repository option: sort.',
+      },
+    });
+  });
 
   it('executes all remote actions with builders and accepts options helpers over raw HTTP', async () => {
     const api = client();

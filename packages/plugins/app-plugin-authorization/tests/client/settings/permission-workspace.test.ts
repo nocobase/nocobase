@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { appClientLocales } from '@nocobase/app-client';
+import {
+  appClientLocales,
+  item,
+  resolveSettingsMenu,
+  submenu,
+} from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 import {
   defineAppRoutes,
@@ -13,19 +18,28 @@ import type {
   PermissionGrant,
 } from '../../../client/index.js';
 import { authorizationSettingsRoutes } from '../../../client/routes.js';
-import { defaultPermissionPageCatalog } from '../../../client/settings/page-catalog.js';
+import {
+  defaultPermissionPageCatalog,
+  permissionSettingsMenu,
+} from '../../../client/settings/page-catalog.js';
 import { permissionWorkspace } from '../../../client/settings/permission-workspace.js';
+import {
+  settingsMenuCatalog,
+  settingsMenuSlots,
+} from '../../../client/settings/settings-menu-slots.js';
 import type { PermissionWorkspaceSelection } from '../../../client/settings/workspace-selection.js';
 import {
   CUSTOM_FILTER,
   NO_SCOPE,
   applyFilter,
+  copyFollowed,
   draftFromGrants,
   filterKey,
   grantsFromDraft,
   permissionRowId,
   sameGrants,
   unconfiguredFilter,
+  withConfiguredFilters,
 } from '../../../client/settings/permissions-model.js';
 import {
   applyQuickSet,
@@ -33,12 +47,17 @@ import {
   menusUsing,
   dependentsOf,
   narrowerOptions,
+  permissionChanges,
   setActionEnabled,
   setScopeValue,
   type PermissionGrants,
   type PermissionValue,
 } from '../../../client/components/permission-editor-model.js';
 import pluginEnUS from '../../../client/locales/en-US.js';
+import {
+  lapsedGrants,
+  withoutLapsed,
+} from '../../../client/settings/lapsed-grants.js';
 import { appWords, settingsRoutes } from '../../helpers/settings-fixture.js';
 
 // The words of this plugin's pages and of the application's own routes, as one lookup.
@@ -71,10 +90,7 @@ const guide = defineSystemSettingsRoutes([
     path: '/guide',
     auth: 'required',
     authz: GUIDE_ACCESS,
-    navigation: {
-      title: 'Fixture guide',
-      relatedSettings: ['fixture-personal', 'uninstalled-plugin'],
-    },
+    navigation: { title: 'Fixture guide' },
     componentLoader: async () => ({ default: () => null }),
   },
 ]);
@@ -133,7 +149,14 @@ const source = {
                 { name: 'view', title: 'View' },
                 { name: 'update', title: 'Edit' },
                 { name: 'approve', title: 'Approve' },
-                { name: 'refund', title: 'Refund' },
+                {
+                  name: 'refund',
+                  title: 'Refund',
+                  description: {
+                    key: 'refund.help',
+                    defaultValue: 'Returns funds to the customer.',
+                  },
+                },
                 { name: 'sign', title: 'Sign' },
               ],
               dataScopes: {
@@ -181,16 +204,64 @@ const source = {
               id: 'fixture-personal',
               title: 'Personal tools',
               actions: [
-                { name: 'create', title: 'Create personal tool', risk: 'high' },
+                {
+                  name: 'create',
+                  title: 'Create personal tool',
+                  risk: 'high',
+                  description: 'Allows running custom tools.',
+                },
+              ],
+            },
+            {
+              type: 'resource',
+              id: 'authorization.roles',
+              surface: 'settings',
+              pageLinks: ['settings.roles'],
+              title: 'Roles',
+              actions: [
+                { name: 'view', title: 'View', defaultFor: ['settings.roles'] },
+                {
+                  name: 'edit',
+                  title: 'Edit',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
             {
               type: 'settings',
-              id: 'authorization.permission-sets',
-              title: 'Permission sets',
+              id: 'authorization.default-access',
+              title: 'Default access',
               actions: [
                 { name: 'read', title: 'Read' },
-                { name: 'update', title: 'Update' },
+                { name: 'create', title: 'Create' },
+              ],
+            },
+            {
+              type: 'resource',
+              id: 'users',
+              surface: 'settings',
+              pageLinks: ['settings.users'],
+              title: 'Users',
+              actions: [
+                {
+                  name: 'view',
+                  title: 'View users',
+                  risk: 'sensitive',
+                  description: 'Lists user accounts.',
+                },
+                {
+                  name: 'assignRole',
+                  title: 'Assign roles',
+                  risk: 'high',
+                  requires: ['view'],
+                },
+                {
+                  name: 'delete',
+                  title: 'Delete',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
           ],
@@ -229,6 +300,10 @@ const business = defineAppRoutes([
         children: [
           {
             name: 'fixtureContractDetails',
+            authz: {
+              resource: { type: 'page', id: 'contract-detail' },
+              action: 'access',
+            },
             path: ':id',
             componentLoader: async () => ({ default: () => null }),
           },
@@ -279,6 +354,75 @@ const selection: PermissionWorkspaceSelection = {
     fixtureReports: { related: ['contracts'] },
   },
 };
+
+/** A page of the built-in AI category, which the settings menu shows as a submenu. */
+const providers = defineSystemSettingsRoutes([
+  {
+    parent: SYSTEM_SETTINGS_CATEGORIES.ai,
+    name: 'fixtureProviders',
+    path: '/providers',
+    auth: 'required',
+    authz: {
+      resource: { type: 'page', id: 'fixture-providers' },
+      action: 'access',
+    },
+    navigation: { title: 'Fixture providers' },
+    componentLoader: async () => ({ default: () => null }),
+  },
+]);
+
+/** A submenu a plugin declares at the root with `kind: 'submenu'`, with a page guarded by a page grant. */
+const WEBHOOKS_ACCESS = {
+  resource: { type: 'page', id: 'fixture-webhooks' },
+  action: 'access',
+} as const;
+const integrations = defineSystemSettingsRoutes([
+  {
+    name: 'fixtureIntegrations',
+    kind: 'submenu',
+    navigation: { title: 'Integrations', order: 100000 },
+    children: [
+      {
+        name: 'fixtureWebhooks',
+        path: '/integrations/webhooks',
+        auth: 'required',
+        authz: WEBHOOKS_ACCESS,
+        navigation: { title: 'Fixture webhooks' },
+        componentLoader: async () => ({ default: () => null }),
+      },
+    ],
+  },
+]);
+
+/** The workspace of an application that adds an AI page, with the System settings menu it arranges, if any. */
+function menuWorkspace(
+  arrange?: (
+    catalog: ReturnType<typeof defaultPermissionPageCatalog>,
+  ) => Parameters<typeof permissionWorkspace>[1],
+  extra: readonly (typeof integrations)[] = [],
+  options: AuthorizationOptionsResponse = source,
+) {
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: '@nocobase/app-testing',
+      source: 'application',
+      routes: [home, ...settingsRoutes, business, providers, ...extra],
+    },
+    {
+      packageName: '@nocobase/app-plugin-authorization',
+      source: 'plugin',
+      routes: [authorizationSettingsRoutes(), guide],
+    },
+  ]);
+  const catalog = defaultPermissionPageCatalog(routes);
+  return permissionWorkspace(
+    options,
+    arrange ? arrange(catalog) : catalog,
+    {},
+    words,
+    selection,
+  );
+}
 
 async function workspace(
   chosen: PermissionWorkspaceSelection = selection,
@@ -331,7 +475,73 @@ const value = (
   menus: readonly string[] = [],
 ): PermissionValue => ({ menus, grants });
 
+/** What the review lists between two drafts: object, action, and the records before and after. */
+const review = (
+  ws: Workspace,
+  before: PermissionGrants,
+  after: PermissionGrants,
+) =>
+  permissionChanges(value(before), value(after), [], ws.objects, []).flatMap(
+    (change) =>
+      (change.scopes ?? []).map((item) => [
+        change.owner,
+        change.label,
+        item.before,
+        item.after,
+      ]),
+  );
+
 describe('role permission workspace', () => {
+  it('keeps page access separate from linked settings actions and their scopes', async () => {
+    const directory = {
+      type: 'resource',
+      id: 'directory',
+      surface: 'settings',
+      pageLinks: ['fixture-guide'],
+      title: 'Directory',
+      actions: [
+        {
+          name: 'create',
+          title: 'Create',
+          requires: ['view'],
+          humanOnly: 'Only people',
+        },
+        { name: 'view', title: 'View', risk: 'sensitive' as const },
+      ],
+      dataScopes: { view: [scope('user', 'user')] },
+    };
+    const { workspace: ws } = await workspace(selection, {
+      ...source,
+      sections: source.sections.map((section) => ({
+        ...section,
+        subsections: section.subsections.map((sub) =>
+          sub.name === 'authorization'
+            ? { ...sub, resources: [...sub.resources, directory] }
+            : sub,
+        ),
+      })),
+    });
+    const objects = ws.settings.find(
+      (item) => item.label === 'Fixture guide',
+    )!.objects;
+    expect(
+      objects.find((object) => object.label === 'Directory')?.actions,
+    ).toMatchObject([
+      { view: true, risk: 'sensitive', scopes: [{ id: 'user' }] },
+      {
+        requires: [permissionRowId(directory, 'view')],
+        humanOnly: 'Only people',
+      },
+    ]);
+    expect(
+      objects.some((object) =>
+        object.actions.some(
+          (action) =>
+            action.id === permissionRowId(GUIDE_ACCESS.resource, 'access'),
+        ),
+      ),
+    ).toBe(true);
+  });
   it('sets each business object once, with View first and the other scopes following it', async () => {
     const { workspace: ws } = await workspace();
     const contracts = objectOf(ws, 'Contracts')!;
@@ -364,7 +574,12 @@ describe('role permission workspace', () => {
         ['departments', undefined],
       ],
     );
-    expect(refund).toMatchObject({ risk: 'high', business: true });
+    expect(refund).toMatchObject({
+      risk: 'high',
+      business: true,
+      description: 'Returns funds to the customer.',
+      warning: 'Returns funds to the customer.',
+    });
     // A second object on the same page is an object of its own, never flattened into the first.
     expect(
       objectOf(ws, 'Contacts')?.actions.map((action) => action.label),
@@ -402,7 +617,7 @@ describe('role permission workspace', () => {
                     },
                   ],
                 },
-                // A composite the application does not select stays out: it selects its own with their scopes.
+                // A composite the application does not select is listed too: the server declares what there is.
                 {
                   type: 'composite',
                   id: 'unselected',
@@ -428,30 +643,12 @@ describe('role permission workspace', () => {
       risk: 'sensitive',
       humanOnly: 'Publishing is a person’s decision.',
     });
-    expect(objectOf(ws, 'Unselected')).toBeUndefined();
-    // Selecting it still decides: the application's entry is used, not the plugin's full list.
-    const { workspace: selected } = await workspace(
-      {
-        ...selection,
-        business: [
-          ...selection.business,
-          {
-            type: 'fixtureApprovals',
-            id: 'fixtureApprovals.flows',
-            actions: ['view'],
-          },
-        ],
-      },
-      withPlugin,
-    );
-    expect(
-      objectOf(selected, 'Approval flows')?.actions.map(
-        (action) => action.label,
-      ),
-    ).toEqual(['View flows']);
-    // An entry without an action it shows hides the business rather than listing all of it.
-    for (const actions of [[], ['unregistered']]) {
-      const { workspace: hidden } = await workspace(
+    expect(objectOf(ws, 'Unselected')?.actions.map((a) => a.label)).toEqual([
+      'View',
+    ]);
+    // A deprecated selection naming fewer actions no longer hides the ones the server declares.
+    for (const actions of [['view'], [], ['unregistered']]) {
+      const { workspace: chosen } = await workspace(
         {
           ...selection,
           business: [
@@ -461,18 +658,27 @@ describe('role permission workspace', () => {
         },
         withPlugin,
       );
-      expect(objectOf(hidden, 'Approval flows')).toBeUndefined();
+      expect(
+        objectOf(chosen, 'Approval flows')?.actions.map(
+          (action) => action.label,
+        ),
+      ).toEqual(['View flows', 'Design drafts', 'Publish']);
     }
   });
 
   it('lists every menu with the objects its page uses, for reference only', async () => {
     const { workspace: ws } = await workspace();
-    // Top-level pages sit at the top of the tree, with no Main menu group around them.
-    expect(ws.menus.some((node) => node.id === 'group:main')).toBe(false);
+    // Two groups: the sidebar's pages, as it shows them, under Menu pages, then the pages no menu reaches.
+    expect(ws.menus.map((node) => node.label)).toEqual([
+      enUS.settings.menuPages,
+      enUS.settings.otherPages,
+    ]);
+    const navigation = ws.menus[0]?.children ?? [];
+    expect(navigation.some((node) => node.id === 'group:main')).toBe(false);
     expect(
-      ws.menus.find((node) => node.label === enUS.navigation.home),
+      navigation.find((node) => node.label === enUS.navigation.home),
     ).toMatchObject({ public: true });
-    const sales = ws.menus.find((node) => node.label === 'Fixture sales');
+    const sales = navigation.find((node) => node.label === 'Fixture sales');
     expect(sales?.children?.map((menu) => menu.label)).toEqual([
       'Fixture contracts',
       'Fixture reports',
@@ -488,6 +694,12 @@ describe('role permission workspace', () => {
       related: ['composite:contracts'],
     });
     expect(ws.menuPages.get(contracts.id)).toEqual(['contracts']);
+    expect(ws.menus.at(-1)).toMatchObject({
+      id: 'group:outside-navigation',
+      children: expect.arrayContaining([
+        expect.objectContaining({ id: 'page:contract-detail' }),
+      ]),
+    });
     expect(menuOf(ws, 'Fixture help')).toMatchObject({ public: true });
     // One object, used by two menus.
     expect(
@@ -527,13 +739,157 @@ describe('role permission workspace', () => {
     },
   );
 
+  it('lists system settings in the order of the settings menu, a submenu page under its submenu', () => {
+    const ws = menuWorkspace();
+    const pages = ws.settings.filter((page) => !page.standalone);
+    // Accounts first, then the AI submenu, then System, as the default settings menu lists them.
+    expect(pages.map((page) => page.label)).toEqual([
+      enUS.settings.users,
+      enUS.settings.roles,
+      'Fixture providers',
+      'Fixture guide',
+    ]);
+    expect(pages.map((page) => page.parentPath)).toEqual([
+      undefined,
+      [enUS.settings.permissionManagement],
+      ['AI'],
+      undefined,
+    ]);
+    // Capabilities without a page of their own follow every page.
+    expect(
+      ws.settings.slice(pages.length).every((page) => page.standalone),
+    ).toBe(true);
+    // Editors that list settings by resource, such as an agent's, read the same rows.
+    expect(
+      settingsMenuSlots(ws).map(({ label, parentPath, resources }) => [
+        label,
+        parentPath,
+        resources,
+      ]),
+    ).toEqual([
+      [enUS.settings.users, undefined, ['users']],
+      [
+        enUS.settings.roles,
+        [enUS.settings.permissionManagement],
+        ['authorization.roles'],
+      ],
+      ['Fixture providers', ['AI'], []],
+      ['Fixture guide', undefined, []],
+    ]);
+  });
+
+  it('places an editor’s own settings catalog by the menu, whatever the signed-in person may grant', () => {
+    // An agent's catalog lists every settings action, including those of pages its editor may not open, such as a
+    // provider page linked only through `usedOn`: the rows come from the routes and the links, never from grants.
+    const ws = menuWorkspace(
+      undefined,
+      [],
+      settingsMenuCatalog([
+        { id: 'users', actions: ['view'], pages: ['settings.users'] },
+        {
+          id: 'fixture.providers',
+          actions: ['view', 'manage'],
+          pages: ['fixture-providers'],
+        },
+        { id: 'fixture.unplaced', actions: ['read'] },
+      ]),
+    );
+    expect(
+      settingsMenuSlots(ws).flatMap(({ label, parentPath, resources }) =>
+        resources.length ? [[label, parentPath, resources]] : [],
+      ),
+    ).toEqual([
+      [enUS.settings.users, undefined, ['users']],
+      ['Fixture providers', ['AI'], ['fixture.providers']],
+    ]);
+  });
+
+  it('lists the pages of a root submenu group under it, each with its own Enter page', () => {
+    const ws = menuWorkspace(undefined, [integrations]);
+    const pages = ws.settings.filter((page) => !page.standalone);
+    const webhooks = pages.find((page) => page.label === 'Fixture webhooks');
+    // The submenu follows the categories in the menu's order, its page under its title.
+    expect(pages.at(-1)).toBe(webhooks);
+    expect(webhooks?.parentPath).toEqual(['Integrations']);
+    const open = webhooks!.objects[0]!.actions[0]!;
+    expect(open).toMatchObject({ label: enUS.settings.openPage, view: true });
+    expect(
+      grantsFromDraft({ menus: [], grants: { [open.id]: {} } }, {}, [], ws),
+    ).toEqual([
+      {
+        resource: WEBHOOKS_ACCESS.resource,
+        actions: [{ action: 'access' }],
+      },
+    ]);
+  });
+
+  it('follows the order and nested submenus of an application-arranged settings menu', () => {
+    const ws = menuWorkspace((catalog) => ({
+      ...catalog,
+      settingsMenu: permissionSettingsMenu(
+        resolveSettingsMenu(
+          catalog.settings.map((category) => ({
+            route: category.route,
+            children: category.modules.map(({ route }) => ({
+              route,
+              children: [],
+            })),
+          })),
+          [
+            item('fixtureGuide'),
+            submenu({
+              id: 'access',
+              title: 'Access',
+              children: [
+                submenu({
+                  id: 'people',
+                  title: { 'en-US': 'People', 'zh-CN': '人员' },
+                  children: [item('settingsUsers')],
+                }),
+              ],
+            }),
+            item('fixtureProviders'),
+          ],
+        ),
+      ),
+    }));
+    const pages = ws.settings.filter((page) => !page.standalone);
+    // Roles & permissions, which the menu leaves out, still follows, so it can be granted.
+    expect(
+      pages.map((page) => [page.label, page.parentPath?.join(' › ')]),
+    ).toEqual([
+      ['Fixture guide', undefined],
+      [enUS.settings.users, 'Access › People'],
+      ['Fixture providers', undefined],
+      [enUS.settings.roles, enUS.settings.permissionManagement],
+    ]);
+  });
+
   it('sets system settings in their own tab, one page per settings module', async () => {
     const { workspace: ws } = await workspace();
     const page = (label: string) =>
       ws.settings.find((item) => item.label === label);
-    const roles = page(enUS.settings.permissionManagement)!;
+    // Roles & permissions has pages of its own: Roles is its own card, apart from Data rules.
+    const roles = page(enUS.settings.roles)!;
+    expect(page(enUS.settings.permissionManagement)).toBeUndefined();
+    expect(roles.objects.map((object) => object.id)).toEqual([
+      'page:settings.roles',
+      'resource:authorization.roles',
+    ]);
+    // Opening Roles turns on viewing roles, as its resource declares.
+    expect(roles.defaults).toEqual([
+      permissionRowId({ type: 'resource', id: 'authorization.roles' }, 'view'),
+    ]);
+    // Data rules never joins Roles, so granting it never asks to open Roles. Its page belongs to its rule plugin, which
+    // this fixture does not register, so it is listed with the capabilities that have no page here.
+    expect(
+      ws.settings.find(
+        (item) =>
+          item.id === 'standalone:settings:authorization.default-access',
+      ),
+    ).toMatchObject({ standalone: true });
     const sets = roles.objects.find(
-      (object) => object.id === 'settings:authorization.permission-sets',
+      (object) => object.id === 'resource:authorization.roles',
     )!;
     // Settings menus and objects appear only here, never among the business menus and objects.
     expect(
@@ -543,12 +899,13 @@ describe('role permission workspace', () => {
         ),
       ),
     ).toBe(false);
-    expect(ws.objects.some((object) => object.id.startsWith('settings:'))).toBe(
+    expect(ws.objects.some((object) => object.id.startsWith('resource:'))).toBe(
       false,
     );
-    expect(ws.objects.some((object) => object.id === 'user:*')).toBe(false);
-    // Grouped by the settings home's categories; no data scopes.
-    expect(roles.group).toBe('Accounts & permissions');
+    // Listed flat, without the settings home's categories; a tab names the module it belongs to. No data scopes.
+    expect(roles).not.toHaveProperty('group');
+    expect(roles.parentPath).toEqual([enUS.settings.permissionManagement]);
+    expect(page(enUS.settings.users)).not.toHaveProperty('parentPath');
     expect(
       ws.settings.flatMap((item) =>
         item.objects.flatMap((object) =>
@@ -556,10 +913,12 @@ describe('role permission workspace', () => {
         ),
       ),
     ).toEqual([]);
+    // The page opens Roles; the resource its `usedOn` names joins it, with the server's risks and requirements.
+    expect(roles.objects[0]?.id).toBe('page:settings.roles');
     expect(sets.actions[0]).toMatchObject({
       id: permissionRowId(
-        { type: 'settings', id: 'authorization.permission-sets' },
-        'read',
+        { type: 'resource', id: 'authorization.roles' },
+        'view',
       ),
       view: true,
     });
@@ -568,20 +927,31 @@ describe('role permission workspace', () => {
         (action) =>
           action.id ===
           permissionRowId(
-            { type: 'settings', id: 'authorization.permission-sets' },
-            'update',
+            { type: 'resource', id: 'authorization.roles' },
+            'edit',
           ),
       ),
     ).toMatchObject({ risk: 'high' });
     expect(sets.notice).toBe(enUS.settings.escalation.roles);
-    const users = page(enUS.settings.users)!.objects[0]!;
+    const users = page(enUS.settings.users)!.objects[1]!;
     expect(users.actions[0]).toMatchObject({
-      label: enUS.settings.readUsers,
+      label: 'View users',
+      risk: 'sensitive',
+      description: 'Lists user accounts.',
       view: true,
     });
+    expect(users.actions[0]).not.toHaveProperty('warning');
+    // The risk of assigning roles belongs to that action, never to Users as a whole.
+    expect(users).not.toHaveProperty('notice');
     expect(
-      users.actions.find((action) => action.label === enUS.settings.assignRole),
-    ).toMatchObject({ risk: 'high' });
+      users.actions.find((action) => action.label === 'Assign roles'),
+    ).toMatchObject({ risk: 'high', warning: enUS.settings.escalation.users });
+    expect(
+      users.actions.find((action) => action.label === 'Delete'),
+    ).toMatchObject({
+      risk: 'high',
+      warning: enUS.settings.escalation.deleteUsers,
+    });
     // A page guarded by a page grant opens with one action, stored as that page's access and not as a menu.
     const guide = ws.settings.find((item) =>
       item.objects.some((object) =>
@@ -595,14 +965,28 @@ describe('role permission workspace', () => {
         ),
       ),
     )!;
-    const personalAction = guide.objects[1]!.actions[0]!;
-    expect(guide.objects).toHaveLength(2);
+    expect(guide.objects).toHaveLength(1);
+    // A capability no settings page uses is listed last, with its actions only.
+    const personal = ws.settings.find(
+      (item) => item.id === 'standalone:settings:fixture-personal',
+    )!;
+    expect(personal).toMatchObject({ standalone: true });
+    expect(personal).not.toHaveProperty('group');
+    const firstStandalone = ws.settings.findIndex((item) => item.standalone);
+    expect(
+      ws.settings.slice(firstStandalone).every((item) => item.standalone),
+    ).toBe(true);
+    expect(ws.settings.indexOf(personal)).toBeGreaterThanOrEqual(
+      firstStandalone,
+    );
+    const personalAction = personal.objects[0]!.actions[0]!;
     expect(personalAction).toMatchObject({
       label: 'Create personal tool',
       risk: 'high',
+      warning: 'Allows running custom tools.',
     });
     const personalOnly = setActionEnabled(
-      guide.objects,
+      personal.objects,
       {},
       personalAction.id,
       true,
@@ -638,7 +1022,7 @@ describe('role permission workspace', () => {
       menus: [],
       grants: { [open.id]: {} },
     });
-    // Enable all for a page leaves the risky actions off.
+    // Enable all for a page includes all configurable actions, including risky ones.
     const enabled = applyQuickSet(
       [...ws.objects, ...ws.settings.flatMap((item) => item.objects)],
       {},
@@ -648,9 +1032,139 @@ describe('role permission workspace', () => {
     expect(Object.keys(enabled)).toContain(sets.actions[0]!.id);
     expect(
       sets.actions
+        .filter((action) => !action.managed)
+        .every((action) => Boolean(enabled[action.id])),
+    ).toBe(true);
+    // Opting into excludeRisky still leaves risky actions off (used by API key quick templates).
+    const safeEnabled = applyQuickSet(
+      [...ws.objects, ...ws.settings.flatMap((item) => item.objects)],
+      {},
+      settingsPageObject(roles),
+      'all',
+      { excludeRisky: true },
+    ).grants;
+    expect(
+      sets.actions
         .filter((action) => action.risk)
-        .some((action) => enabled[action.id]),
+        .some((action) => safeEnabled[action.id]),
     ).toBe(false);
+  });
+
+  it('groups multi-page settings submenus while keeping parentPath intact', () => {
+    const ws = menuWorkspace((catalog) => ({
+      ...catalog,
+      settingsMenu: permissionSettingsMenu(
+        resolveSettingsMenu(
+          catalog.settings.map((category) => ({
+            route: category.route,
+            children: category.modules.map(({ route }) => ({
+              route,
+              children: [],
+            })),
+          })),
+          [
+            item('settingsUsers'),
+            submenu({
+              id: 'platform',
+              title: 'Platform',
+              children: [item('fixtureProviders'), item('fixtureGuide')],
+            }),
+          ],
+        ),
+      ),
+    }));
+    const users = ws.settings.find(
+      (page) => page.label === enUS.settings.users,
+    );
+    const providers = ws.settings.find(
+      (page) => page.label === 'Fixture providers',
+    );
+    const guide = ws.settings.find((page) => page.label === 'Fixture guide');
+    expect(users?.group).toBeUndefined();
+    expect(providers).toMatchObject({
+      group: 'Platform',
+      parentPath: ['Platform'],
+    });
+    expect(guide).toMatchObject({
+      group: 'Platform',
+      parentPath: ['Platform'],
+    });
+  });
+
+  it('marks resources shown with a page only for reference, so they need not open it', async () => {
+    const { workspace: ws } = await workspace(selection, {
+      ...source,
+      sections: source.sections.map((section) =>
+        section.name !== 'administration'
+          ? section
+          : {
+              ...section,
+              subsections: section.subsections.map((sub) => ({
+                ...sub,
+                resources: [
+                  ...sub.resources,
+                  {
+                    type: 'resource',
+                    id: 'fixture.personalKeys',
+                    surface: 'settings',
+                    pageLinks: [{ page: 'settings.users', linkPage: false }],
+                    title: 'Personal keys',
+                    actions: [
+                      { name: 'create', title: 'Create a personal key' },
+                    ],
+                  },
+                ],
+              })),
+            },
+      ),
+    } as AuthorizationOptionsResponse);
+    const users = ws.settings.find(
+      (item) => item.label === enUS.settings.users,
+    )!;
+    expect(users.objects.map((object) => object.id)).toEqual([
+      'page:settings.users',
+      'resource:users',
+      'resource:fixture.personalKeys',
+    ]);
+    expect(users.unlinked).toEqual(['resource:fixture.personalKeys']);
+  });
+
+  it('lists a business object under Business operations only, even when a settings page checks it', () => {
+    const contracts = {
+      resource: { type: 'composite', id: 'contracts' },
+      action: 'view',
+    };
+    const archive = defineSystemSettingsRoutes([
+      {
+        parent: SYSTEM_SETTINGS_CATEGORIES.system,
+        name: 'fixtureArchive',
+        path: '/archive',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'fixture-archive' },
+          action: 'access',
+        },
+        navigation: { title: 'Fixture archive' },
+        componentLoader: async () => ({ default: () => null }),
+        children: [
+          {
+            name: 'fixtureArchiveList',
+            path: 'list',
+            authz: contracts,
+            componentLoader: async () => ({ default: () => null }),
+          },
+        ],
+      },
+    ]);
+    const ws = menuWorkspace(undefined, [archive]);
+    expect(ws.objects.map((object) => object.id)).toContain(
+      'composite:contracts',
+    );
+    expect(
+      ws.settings
+        .find((item) => item.label === 'Fixture archive')
+        ?.objects.map((object) => object.id),
+    ).toEqual(['page:fixture-archive']);
   });
 
   it('stores what the editor shows and keeps what it does not', async () => {
@@ -668,7 +1182,7 @@ describe('role permission workspace', () => {
             action: 'view',
             policy: { type: 'composite', scopes: { records: 'department' } },
           },
-          // Stored with View's own value: it follows View.
+          // Stored with View's own value: it reads as that value, not as following View.
           {
             action: 'update',
             policy: { type: 'composite', scopes: { records: 'department' } },
@@ -695,7 +1209,7 @@ describe('role permission workspace', () => {
       menus: [menuOf(ws, 'Fixture contracts')!.id],
       grants: {
         [contract('view')]: { scopes: { records: 'department' } },
-        [contract('update')]: {},
+        [contract('update')]: { scopes: { records: 'department' } },
         [contract('approve')]: {
           scopes: { records: 'own', departments: '__preserved__' },
         },
@@ -705,13 +1219,14 @@ describe('role permission workspace', () => {
       sameGrants(grantsFromDraft(draft, filters, original, ws), original),
     ).toBe(true);
 
-    // Narrowing View narrows its followers with it.
+    // Narrowing View narrows what follows it.
     const narrowed = grantsFromDraft(
       {
         ...draft,
         grants: {
           ...draft.grants,
           [contract('view')]: { scopes: { records: 'own' } },
+          [contract('update')]: {},
         },
       },
       filters,
@@ -915,7 +1430,7 @@ describe('role permission workspace', () => {
         offered: narrowerOptions(contracts, grants, edit.scopes![0]!).map(
           (option) => option.value,
         ),
-        // Picking an unrelated scope keeps Edit on Same as view.
+        // An unrelated scope cannot be picked: Edit stays on Same as view.
         picked: setScopeValue(
           ws.objects,
           grants,
@@ -928,7 +1443,7 @@ describe('role permission workspace', () => {
     // Their department and Their own filter different fields: neither is known to hold the other.
     expect(await values(selection)).toEqual({
       offered: [NO_SCOPE],
-      picked: {},
+      picked: undefined,
     });
     const nested: PermissionWorkspaceSelection = {
       business: [
@@ -947,7 +1462,7 @@ describe('role permission workspace', () => {
       (action) => action.id === contact('update'),
     )!;
     expect(edit.scopes?.[0]?.followsView).toBe(true);
-    // Contacts View narrowed to Their own sends a wider contacts Edit back to it, whatever the contracts View is.
+    // Contacts View narrowed to Their own sets a wider contacts Edit to it, whatever the contracts View is.
     const change = setScopeValue(
       ws.objects,
       {
@@ -959,7 +1474,9 @@ describe('role permission workspace', () => {
       'records',
       'own',
     );
-    expect(change.grants[contact('update')]?.scopes).toEqual({});
+    expect(change.grants[contact('update')]?.scopes).toEqual({
+      records: 'own',
+    });
     expect(change.notices).toHaveLength(1);
     // Saved, the contacts Edit stores the contacts View's value.
     const stored = grantsFromDraft(value(change.grants), {}, [], ws);
@@ -991,17 +1508,17 @@ describe('role permission workspace', () => {
         (option) => option.value,
       ),
     ).toEqual([NO_SCOPE]);
-    // Saved, signing stores the contacts View's value; reloaded, it follows that View again.
+    // Saved, signing stores the contacts View's value; reloaded, it keeps that value as its own.
     const stored = grantsFromDraft(value(grants), {}, [], ws);
     expect(
       stored
         .find((grant) => grant.resource.id === 'contracts')
         ?.actions.find((entry) => entry.action === 'sign')?.policy?.scopes,
     ).toEqual({ records: 'allRecords', signers: 'department' });
-    expect(draftFromGrants(stored, ws).draft.grants[contract('sign')]).toEqual(
-      {},
-    );
-    // Narrowing the contacts View sends a wider signer scope back to following it.
+    expect(
+      draftFromGrants(stored, ws).draft.grants[contract('sign')]?.scopes,
+    ).toEqual({ records: 'allRecords', signers: 'department' });
+    // Narrowing the contacts View sets a wider signer scope to it.
     const change = setScopeValue(
       ws.objects,
       {
@@ -1013,7 +1530,21 @@ describe('role permission workspace', () => {
       'records',
       'own',
     );
-    expect(change.grants[contract('sign')]?.scopes).toEqual({});
+    expect(change.grants[contract('sign')]?.scopes).toEqual({ signers: 'own' });
+    // Widening it again does not bring the signer scope back up, while one that follows it goes along.
+    const widenContacts = (from: PermissionGrants) =>
+      setScopeValue(ws.objects, from, contact('view'), 'records', 'allRecords')
+        .grants;
+    expect(widenContacts(change.grants)[contract('sign')]?.scopes).toEqual({
+      signers: 'own',
+    });
+    expect(review(ws, change.grants, widenContacts(change.grants))).toEqual([
+      ['Contacts', 'View', 'Their own', 'All records'],
+    ]);
+    expect(review(ws, grants, widenContacts(grants))).toEqual([
+      ['Contracts', 'Sign', 'Their department', 'All records'],
+      ['Contacts', 'View', 'Their department', 'All records'],
+    ]);
     // The contacts View is a requirement of signing: turning it off asks first and turns signing off with it.
     expect(
       dependentsOf(ws.objects, grants, [contact('view')]).map(
@@ -1041,7 +1572,7 @@ describe('role permission workspace', () => {
     ).toBe('');
     expect(
       draftFromGrants(alone, ws).draft.grants[contract('sign')]?.scopes,
-    ).toEqual({ signers: NO_SCOPE });
+    ).toEqual({ records: 'own', signers: NO_SCOPE });
     // An explicit signer scope stored while the contacts View is off, by a seed or the API, is read, saved and
     // reloaded exactly as stored: opening the role never rewrites it.
     const existing: PermissionGrant[] = [
@@ -1064,6 +1595,7 @@ describe('role permission workspace', () => {
     ];
     const read = draftFromGrants(existing, ws);
     expect(read.draft.grants[contract('sign')]?.scopes).toEqual({
+      records: 'allRecords',
       signers: 'allRecords',
     });
     const signersOf = (grants: readonly PermissionGrant[]) =>
@@ -1074,7 +1606,7 @@ describe('role permission workspace', () => {
     const saved = grantsFromDraft(read.draft, read.filters, existing, ws);
     expect(saved).toEqual(existing);
     expect(draftFromGrants(saved, ws).draft.grants[contract('sign')]).toEqual({
-      scopes: { signers: 'allRecords' },
+      scopes: { records: 'allRecords', signers: 'allRecords' },
     });
     // A new action has nothing stored to keep: while that View is off it reaches no records.
     const draft = value({
@@ -1238,7 +1770,7 @@ describe('role permission workspace', () => {
       params: { filter },
     });
     const below = (amount: number) => ({ amount: { $lt: amount } });
-    // View and Edit store their own custom filters; Approve follows View; Sign stores No records of its own.
+    // View and Edit store their own custom filters; Approve stores a copy of View's; Sign stores No records of its own.
     const existing: PermissionGrant[] = [
       {
         resource: { type: 'composite', id: 'contracts' },
@@ -1280,6 +1812,7 @@ describe('role permission workspace', () => {
         ?.actions.find((entry) => entry.action === action)?.policy?.scopes;
     const read = draftFromGrants(existing, ws);
     expect(read.draft.grants[contract('approve')]?.scopes).toEqual({
+      records: CUSTOM_FILTER,
       departments: 'own',
     });
     // Saving unchanged, as when only the name changes, stores exactly what was read.
@@ -1297,6 +1830,7 @@ describe('role permission workspace', () => {
       contract('view'),
       'records',
       below(100),
+      ws,
     );
     expect(again.notices).toEqual([]);
     expect(again.value).toBe(read.draft);
@@ -1306,7 +1840,8 @@ describe('role permission workspace', () => {
         existing,
       ),
     ).toBe(true);
-    // New conditions with the same scope key: Edit's own filter cannot be shown to be inside them, so it follows View.
+    // New conditions with the same scope key: Edit's own filter cannot be shown to be inside them, so it takes a copy
+    // of them, as Approve does.
     const narrowed = applyFilter(
       ws.objects,
       read.draft,
@@ -1314,9 +1849,13 @@ describe('role permission workspace', () => {
       contract('view'),
       'records',
       below(10),
+      ws,
     );
     expect(narrowed.notices).toEqual([
-      expect.objectContaining({ kind: 'scope-reset', actions: ['Edit'] }),
+      expect.objectContaining({
+        kind: 'scope-reset',
+        actions: ['Edit', 'Approve'],
+      }),
     ]);
     const saved = grantsFromDraft(
       narrowed.value,
@@ -1347,6 +1886,227 @@ describe('role permission workspace', () => {
         'update',
       ),
     ).toEqual({ records: custom(below(50)) });
+  });
+
+  it('never widens an Edit nobody changed when View narrows and widens again across saves', async () => {
+    const { workspace: ws } = await workspace();
+    const stored = (view: string, update: string): PermissionGrant[] => [
+      {
+        resource: { type: 'composite', id: 'contracts' },
+        actions: Object.entries({ view, update }).map(([action, records]) => ({
+          action,
+          policy: { type: 'composite', scopes: { records } },
+        })),
+      },
+    ];
+    const setView = (saved: readonly PermissionGrant[], to: string) => {
+      const read = draftFromGrants(saved, ws);
+      const change = setScopeValue(
+        ws.objects,
+        read.draft.grants,
+        contract('view'),
+        'records',
+        to,
+      );
+      return {
+        ...change,
+        listed: review(ws, read.draft.grants, change.grants),
+        saved: grantsFromDraft(value(change.grants), read.filters, saved, ws),
+      };
+    };
+    // Equal to the new View: kept, silently, and still its own after the role is opened again.
+    const narrowed = setView(stored('allRecords', 'own'), 'own');
+    expect(narrowed.notices).toEqual([]);
+    expect(narrowed.listed).toEqual([
+      ['Contracts', 'View', 'All records', 'Their own'],
+    ]);
+    expect(narrowed.saved).toEqual(stored('own', 'own'));
+    const widened = setView(narrowed.saved, 'allRecords');
+    expect(widened.notices).toEqual([]);
+    expect(widened.listed).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+    ]);
+    expect(widened.saved).toEqual(stored('allRecords', 'own'));
+    // Narrower than the new View: kept.
+    expect(setView(stored('allRecords', NO_SCOPE), 'own')).toMatchObject({
+      notices: [],
+      grants: { [contract('update')]: { scopes: { records: NO_SCOPE } } },
+    });
+    // Wider: set to the new View and named, and not widened back within the same edit.
+    const capped = setView(stored('allRecords', 'allRecords'), 'own');
+    expect(capped.notices).toEqual([
+      { kind: 'scope-reset', view: 'Their own', actions: ['Edit'] },
+    ]);
+    expect(capped.listed).toEqual([
+      ['Contracts', 'View', 'All records', 'Their own'],
+      ['Contracts', 'Edit', 'All records', 'Their own'],
+    ]);
+    expect(
+      setScopeValue(
+        ws.objects,
+        capped.grants,
+        contract('view'),
+        'records',
+        'allRecords',
+      ).grants[contract('update')]?.scopes,
+    ).toEqual({ records: 'own' });
+    // A scope the catalog no longer lists is inside All records, so it is not raised to it.
+    expect(
+      setView(stored('legacy', 'legacy'), 'allRecords').grants[
+        contract('update')
+      ]?.scopes,
+    ).toEqual({ records: 'legacy' });
+  });
+
+  it('changes Edit with View only while it is on Same as view, and lists both', async () => {
+    const { workspace: ws } = await workspace();
+    const before: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'own' } },
+      [contract('update')]: { scopes: { records: 'own' } },
+    };
+    const set = (grants: PermissionGrants, action: string, to?: string) =>
+      setScopeValue(ws.objects, grants, contract(action), 'records', to).grants;
+    // Choosing Same as view reaches the same records, so by itself it is no change.
+    const following = set(before, 'update');
+    expect(following[contract('update')]?.scopes).toEqual({});
+    expect(review(ws, before, following)).toEqual([]);
+    expect(review(ws, before, set(following, 'view', 'allRecords'))).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+      ['Contracts', 'Edit', 'Their own', 'All records'],
+    ]);
+    // An action turned on now follows View and names the records it gets.
+    const enabled = setActionEnabled(
+      ws.objects,
+      { [contract('view')]: { scopes: { records: 'own' } } },
+      contract('update'),
+      true,
+    ).grants;
+    expect(
+      review(
+        ws,
+        { [contract('view')]: before[contract('view')]! },
+        set(enabled, 'view', 'allRecords'),
+      ),
+    ).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+      ['Contracts', 'Edit', undefined, 'All records'],
+    ]);
+    // View on its narrowest scope: Edit can still hold that scope itself, and nothing wider.
+    const narrowest = set(before, 'view', NO_SCOPE);
+    expect(
+      set(set(narrowest, 'update'), 'update', NO_SCOPE)[contract('update')]
+        ?.scopes,
+    ).toEqual({ records: NO_SCOPE });
+    expect(set(narrowest, 'update', 'own')).toBe(narrowest);
+  });
+
+  it('copies View’s custom filter to what it limits, and lists every action a new condition reaches', async () => {
+    const { workspace: ws } = await workspace();
+    const below = (amount: number) => ({ amount: { $lt: amount } });
+    const viewKey = filterKey(contract('view'), 'records');
+    const editKey = filterKey(contract('update'), 'records');
+    const before: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'allRecords' } },
+      [contract('update')]: { scopes: { records: 'allRecords' } },
+      [contract('approve')]: { scopes: { departments: 'own' } },
+    };
+    // Without conditions yet, the filter limits nothing: Edit waits for them instead of holding an empty copy.
+    const chosen = setScopeValue(
+      withConfiguredFilters(ws.objects, {}),
+      before,
+      contract('view'),
+      'records',
+      CUSTOM_FILTER,
+    );
+    expect(chosen.notices).toEqual([]);
+    expect(chosen.grants[contract('update')]?.scopes).toEqual({
+      records: 'allRecords',
+    });
+    const applied = applyFilter(
+      ws.objects,
+      value(chosen.grants),
+      {},
+      contract('view'),
+      'records',
+      below(100),
+      ws,
+    );
+    expect(applied.notices).toEqual([
+      expect.objectContaining({ kind: 'scope-reset', actions: ['Edit'] }),
+    ]);
+    expect(applied.filters).toEqual({
+      [viewKey]: below(100),
+      [editKey]: below(100),
+    });
+    // New conditions reach Approve, which follows View; Edit keeps a copy of its own only while it is inside them.
+    const next = { ...applied.filters, [viewKey]: below(200) };
+    expect(
+      permissionChanges(
+        applied.value,
+        applied.value,
+        [],
+        ws.objects,
+        [],
+        applied.filters,
+        next,
+      ).map(({ label, scopes }) => [label, scopes?.[0]?.filterChanged]),
+    ).toEqual([
+      ['View', true],
+      ['Approve', true],
+    ]);
+    // A View changed to a filter it already has conditions for hands its own to an Edit holding another filter.
+    const own: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'allRecords' } },
+      [contract('update')]: { scopes: { records: CUSTOM_FILTER } },
+    };
+    const filters = { [viewKey]: below(100), [editKey]: below(50) };
+    const capped = setScopeValue(
+      withConfiguredFilters(ws.objects, filters),
+      own,
+      contract('view'),
+      'records',
+      CUSTOM_FILTER,
+    );
+    expect(capped.notices).toHaveLength(1);
+    expect(
+      copyFollowed(own, capped.grants, filters, ws, CUSTOM_FILTER),
+    ).toEqual({ [viewKey]: below(100), [editKey]: below(100) });
+  });
+
+  it('stores the parameters of View’s scope with an Edit set to the same scope', async () => {
+    const { workspace: ws } = await workspace();
+    const department = {
+      type: 'recordAccess',
+      key: 'department',
+      params: { depth: 2 },
+    };
+    const existing: PermissionGrant[] = [
+      {
+        resource: { type: 'composite', id: 'contracts' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { records: department } },
+          },
+          {
+            action: 'update',
+            policy: { type: 'composite', scopes: { records: '' } },
+          },
+        ],
+      },
+    ];
+    const read = draftFromGrants(existing, ws);
+    const change = setScopeValue(
+      ws.objects,
+      read.draft.grants,
+      contract('update'),
+      'records',
+      'department',
+    );
+    expect(
+      grantsFromDraft(value(change.grants), {}, existing, ws)[0]?.actions[1]
+        ?.policy?.scopes,
+    ).toEqual({ records: department });
   });
 
   it('keeps stored scope keys the catalog does not declare', async () => {
@@ -1419,83 +2179,48 @@ describe('role permission workspace', () => {
   });
 });
 
-it('stores the configured record scope for a new management grant and preserves existing narrower grants', () => {
-  const resource = { type: 'composite', id: 'contracts' };
-  const detailResource = { type: 'composite', id: 'contract-contacts' };
-  const manager = defineSystemSettingsRoutes([
+it('lists stored actions nothing declares any more, and removes only the chosen ones', () => {
+  const grants: PermissionGrant[] = [
     {
-      name: 'contractsAdmin',
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
-      path: '/contracts',
-      navigation: { title: 'Contracts' },
-      authz: { resource, action: 'view' },
-      componentLoader: async () => ({ default: () => null }),
-      children: [
-        {
-          name: 'contractContactsLink',
-          path: ':id/contacts',
-          authz: { resource: detailResource, action: 'view' },
-          componentLoader: async () => ({ default: () => null }),
-        },
-      ],
+      resource: { type: 'composite', id: 'contracts' },
+      actions: [{ action: 'view' }, { action: 'legacyExport' }],
     },
     {
-      name: 'contactsAdmin',
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
-      path: '/contacts',
-      navigation: { title: 'Contacts' },
-      authz: { resource: detailResource, action: 'view' },
-      componentLoader: async () => ({ default: () => null }),
+      resource: { type: 'resource', id: 'gone' },
+      actions: [{ action: 'view' }],
     },
-  ]);
-  const { routes } = resolveAppClientContributions([
-    { source: 'application', packageName: 'fixture', routes: [manager] },
-  ]);
-  const ws = permissionWorkspace(
-    source,
-    defaultPermissionPageCatalog(routes),
-    {},
-    words,
+    // A type the catalog does not list here is not judged.
     {
-      business: [],
-      settingsComposites: {
-        contractsAdmin: [
-          { id: 'contracts', initialRecordAccess: 'allRecords' },
-        ],
-      },
-    },
-  );
-  const initial: PermissionGrant[] = [
-    {
-      resource,
-      actions: [
-        {
-          action: 'view',
-          policy: { type: 'composite', scopes: { records: 'own' } },
-        },
-      ],
+      resource: { type: 'page', id: 'elsewhere' },
+      actions: [{ action: 'access' }],
     },
   ];
-  const { draft, filters } = draftFromGrants(initial, ws);
-  const next = {
-    ...draft,
-    grants: { ...draft.grants, [contract('update')]: { scopes: {} } },
-  };
-  expect(grantsFromDraft(next, filters, initial, ws)).toEqual([
-    {
-      resource,
-      actions: [
-        ...initial[0]!.actions,
-        {
-          action: 'update',
-          policy: { type: 'composite', scopes: { records: 'allRecords' } },
-        },
-      ],
-    },
-  ]);
+  const lapsed = lapsedGrants(
+    grants,
+    source,
+    (resource) => resource.id === 'gone',
+  );
   expect(
-    ws.settings
-      .find((page) => page.label === 'Contracts')
-      ?.objects.map((object) => object.id),
-  ).toEqual(['composite:contracts']);
+    lapsed.map(({ id, label, tabOwned }) => ({ id, label, tabOwned })),
+  ).toEqual([
+    {
+      id: 'composite:contracts/legacyExport',
+      label: 'legacyExport',
+      tabOwned: false,
+    },
+    { id: 'resource:gone/view', label: 'view', tabOwned: true },
+  ]);
+  expect(lapsed[0]?.object).toBe('Contracts');
+  expect(
+    withoutLapsed(
+      grants,
+      new Set(['composite:contracts/legacyExport', 'resource:gone/view']),
+    ),
+  ).toEqual([
+    {
+      resource: { type: 'composite', id: 'contracts' },
+      actions: [{ action: 'view' }],
+    },
+    grants[2],
+  ]);
 });

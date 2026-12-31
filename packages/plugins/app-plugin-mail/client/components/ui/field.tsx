@@ -1,4 +1,5 @@
 // Adapted from shadcn base-nova: retain the field primitives used by Mail filters.
+import { RequiredMark } from '@nocobase/app-client';
 import type { ComponentProps, ReactElement } from 'react';
 import { cn } from 'cn';
 
@@ -38,17 +39,26 @@ export function Field({
 
 export function FieldLabel({
   className,
+  required = false,
+  children,
   ...props
-}: ComponentProps<'label'>): ReactElement {
+}: ComponentProps<'label'> & {
+  /** Shows the required mark after the text; the control says it is required with its own attribute. */
+  readonly required?: boolean;
+}): ReactElement {
   return (
     <label
       data-slot='field-label'
       className={cn(
         'group/field-label peer/field-label flex w-fit items-center gap-2 text-sm font-medium leading-snug select-none group-data-[disabled=true]/field:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50',
         className,
+        required && 'gap-1',
       )}
       {...props}
-    />
+    >
+      {children}
+      {required ? <RequiredMark /> : null}
+    </label>
   );
 }
 

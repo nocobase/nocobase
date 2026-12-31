@@ -1,5 +1,72 @@
 # @nocobase/db
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 8964dc1: Share lifecycle and event forwarding between listener and policy-bound database connections.
+- 4e47726: Reuse select preparation, ordering, batched deletes and nested policy normalization.
+- 4e47726: Keep read-only metadata snapshots and history reads consistent across stores and database tasks.
+- 4f91786: Share driver option validation and connection object filtering across database dialects.
+
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 41becc5: Translate the Roles & permissions, API keys and Notifications pages in full into all twelve languages, including the inbox, browser push and channel setup, and revise the Japanese, Korean and Russian wording. The dialog for rotating a personal key now says that its lifetime starts over and may be shorter, and the hint of the bulk permission buttons says that sensitive and app-managed operations are left as they are. Delivery errors and the reasons in Permission check are shown in the reader's language. The reason a stored grant no longer applies is translated too: the core adds `explainGrant` and a `problem` with a code and the names involved, next to the unchanged English text. So is the reason a stored write grant no longer applies, such as a field that cannot be written: `writePolicyProblems` in `@nocobase/db` returns the same kind of `problem` beside each `message`. The role editor's hint now says that permission changes take effect after saving, and the browser push summary no longer counts a paused device as one that is on. Reminders about idle and expiring API keys now arrive in the recipient's own language. The breadcrumbs of the data rule pages now match the names of their tabs. The plugin development Skill gains a translation guide with a glossary and tone rules for each language.
+
+  Approvals and its task center are translated in full into all twelve languages too, now including Korean and Russian: every page, dialog, error and validation message, the default notification templates, and the sample shown in their preview. A shortened list of people now counts only those it leaves out: "A, B and 2 more" for four people, not "and 4 more". The summary fields of an approval flow name their type exactly as Form fields does, the preview of a notification template shows its sample words in the template's language, and filters and summary cards no longer cut off longer wording.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 3900b4a: Fix type checking of ranked relation queries in downstream applications using TypeScript 7.1.2.
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- 85b372e: Keep authentication filters scoped, match literal text across databases, and guard concurrent account updates.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/repository-input@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.35
+
+### Minor Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+
+### Patch Changes
+
+- fca1cdf: Fix PostgreSQL table creation and alteration when a primary key or unique constraint shares its default index name with a belongsTo or explicit index.
+- Updated dependencies [e7729f6]
+  - @nocobase/repository-input@0.1.0-beta.5
+
+## 1.0.0-beta.34
+
+### Patch Changes
+
+- bfc4951: Route configuration edits automatically, report shadowed writes, and support validated JSON batches. Scripts that relied on the implicit file target for writable settings should pass `--target file`.
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+- Updated dependencies [ff23220]
+  - @nocobase/repository-input@0.1.0-beta.4
+
+## 1.0.0-beta.33
+
+### Minor Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+  - @nocobase/service-provider@0.1.0-beta.3
+
 ## 1.0.0-beta.32
 
 ### Patch Changes

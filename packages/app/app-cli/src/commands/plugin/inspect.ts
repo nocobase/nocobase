@@ -15,12 +15,16 @@ import {
   hasClientPluginEntry,
   hasServerPluginEntry,
   pluginPackageName,
+  readDeprecatedPluginEntries,
 } from '../../lib/plugin-registration.ts';
 import { classifyPluginError } from '../../lib/plugin-json.ts';
 import {
   classifyPluginRegistration,
   listCliPluginRegistrations,
+  resolvePluginSource,
   type PluginRegistrationIssueCode,
+  type PluginRegistrationSurface,
+  type PluginSource,
 } from '@nocobase/app-server/plugins';
 import {
   createServerPluginsEditor,
@@ -67,11 +71,16 @@ export interface PluginInspectResult {
     readonly packageName: string;
     readonly installed: boolean;
     readonly pluginDirectory: string | undefined;
+    /** Where the plugin comes from, as the App Foundation plugins page reports it. */
+    readonly source: PluginSource;
+    readonly pluginPolicy?: string;
     readonly exports: {
       readonly client: boolean;
       readonly serverPlugin: boolean;
       readonly cli: boolean;
     };
+    /** The exported entries the plugin declares deprecated; none of them has to be registered. */
+    readonly deprecatedEntries: readonly PluginRegistrationSurface[];
   };
   readonly dependency: {
     readonly field: 'dependencies' | 'devDependencies' | undefined;
@@ -149,6 +158,11 @@ export default class PluginInspect extends AppCommand {
       throw classifyPluginError(error);
     }
     const { issues, plugin } = result;
+    if (plugin.pluginPolicy === 'deprecated') {
+      this.warn(
+        `${plugin.packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
+      );
+    }
     this.log(
       `${plugin.packageName}: ${issues.length === 0 ? 'registration state is consistent' : `${issues.length} issue(s) found`}`,
     );
@@ -172,6 +186,9 @@ async function inspectPlugin(
     devDependencies?: Record<string, string>;
   };
   const pluginDirectory = await installedPluginDirectory(appRoot, packageName);
+  const pluginPolicy = pluginDirectory
+    ? await readPluginPolicy(pluginDirectory)
+    : undefined;
   const dependencyField = manifest.dependencies?.[packageName]
     ? 'dependencies'
     : manifest.devDependencies?.[packageName]
@@ -189,6 +206,9 @@ async function inspectPlugin(
   const cliExport = pluginDirectory
     ? await hasCliPluginEntry(pluginDirectory)
     : false;
+  const deprecatedEntries = pluginDirectory
+    ? await readDeprecatedPluginEntries(pluginDirectory)
+    : [];
   const client = await inspectComposition(appRoot, packageName, 'client');
   const server = await inspectComposition(appRoot, packageName, 'server');
   const cli = await inspectComposition(appRoot, packageName, 'cli');
@@ -202,13 +222,18 @@ async function inspectPlugin(
       server: server.registered,
       cli: cli.registered,
     },
+    deprecatedEntries,
   });
   const { enabled, skillsOnly } = registration;
   const issues: PluginInspectIssue[] = registration.issues.map(
     ({ code, severity }) => ({
       code,
       severity,
-      message: issueMessage(code, packageName),
+      message: issueMessage(
+        code,
+        packageName,
+        registration.unregisteredEntries,
+      ),
     }),
   );
 
@@ -241,11 +266,14 @@ async function inspectPlugin(
       packageName,
       installed: pluginDirectory !== undefined,
       pluginDirectory,
+      source: await resolvePluginSource({ appRoot, manifest, packageName }),
+      ...(pluginPolicy === undefined ? {} : { pluginPolicy }),
       exports: {
         client: clientExport,
         serverPlugin: serverExport,
         cli: cliExport,
       },
+      deprecatedEntries,
     },
     dependency: { field: dependencyField, range: dependencyRange },
     state:
@@ -262,6 +290,17 @@ async function inspectPlugin(
     issues,
     suggestions: suggestionsFor(issues, packageName, target),
   };
+}
+
+async function readPluginPolicy(
+  pluginDirectory: string,
+): Promise<string | undefined> {
+  const manifest = JSON.parse(
+    await readFile(path.join(pluginDirectory, 'package.json'), 'utf8'),
+  ) as { nocobase?: { pluginPolicy?: unknown } };
+  return typeof manifest.nocobase?.pluginPolicy === 'string'
+    ? manifest.nocobase.pluginPolicy
+    : undefined;
 }
 
 async function inspectComposition(
@@ -365,9 +404,16 @@ async function hashDirectory(directory: string): Promise<string> {
   return hash.digest('hex');
 }
 
+const SURFACE_NAMES = {
+  client: 'Client',
+  server: 'Server',
+  cli: 'CLI',
+} as const;
+
 function issueMessage(
   code: PluginRegistrationIssueCode,
   packageName: string,
+  unregistered: readonly (keyof typeof SURFACE_NAMES)[],
 ): string {
   switch (code) {
     case 'PLUGIN_NOT_INSTALLED':
@@ -377,7 +423,7 @@ function issueMessage(
     case 'REGISTERED_DEV_DEPENDENCY':
       return 'Run plugin register to include this registered plugin in deployment dependencies.';
     case 'PARTIALLY_REGISTERED':
-      return 'Only one of the Client and Server composition roots registers this plugin. Run plugin register to register the other.';
+      return `The ${unregistered.map((surface) => SURFACE_NAMES[surface]).join(' and ')} composition ${unregistered.length === 1 ? 'root does' : 'roots do'} not register this plugin, while another one does. Run plugin register to register the rest.`;
     case 'CLIENT_ENTRY_UNEXPECTED':
       return 'Client registration has no matching package export.';
     case 'SERVER_ENTRY_UNEXPECTED':

@@ -303,6 +303,21 @@ describe('api.rateLimit', () => {
         )
       ).status,
     ).toBe(200);
+    // An App host serving the App in-process passes the address of the connection it accepted.
+    expect(
+      (
+        await app.fetch(new Request('http://localhost/api/ok'), {
+          clientAddress: '203.0.113.1',
+        })
+      ).status,
+    ).toBe(429);
+    expect(
+      (
+        await app.fetch(new Request('http://localhost/api/ok'), {
+          clientAddress: '203.0.113.3',
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it('counts unknown paths and Better Auth routes, but never /api/healthz', async () => {
@@ -371,6 +386,22 @@ describe('api.rateLimit', () => {
 
 describe('api configuration', () => {
   const runtime = {} as AppRuntimeContext;
+
+  it('preserves application write rules', () => {
+    const factory = defineApiConfig({
+      writable: true,
+      readonly: ['rateLimit.**'],
+      apply: { timeout: 'live' },
+      liveMode: 'read-on-use',
+    });
+
+    expect(factory.rules).toMatchObject({
+      writable: ['**'],
+      readonly: ['rateLimit.**'],
+      apply: [{ timeout: 'live' }],
+      liveMode: 'read-on-use',
+    });
+  });
 
   async function validate(api: Record<string, unknown>): Promise<unknown[]> {
     const config = new AppConfig().load({

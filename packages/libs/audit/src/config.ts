@@ -1,5 +1,12 @@
 import path from 'node:path';
 
+import {
+  defineAppConfig,
+  envInteger,
+  type AppConfigFactory,
+  type AppConfigRuleInput,
+  type ConfigValidator,
+} from '@nocobase/app-server/config';
 import { validateAuditRedactRules, type AuditRedactRules } from './redact.js';
 
 export type AuditFileOptions = {
@@ -14,6 +21,8 @@ export interface AuditDestinationConfig {
 }
 
 export interface AuditConfig {
+  /** Global default in days. File destinations resolve it at startup. */
+  readonly retentionDays?: number;
   readonly enabled?: boolean;
   readonly autoDetect?: boolean;
   /** Opt in to bounded JSON snapshots. A route can opt out, and false disables them for every route. */
@@ -24,8 +33,9 @@ export interface AuditConfig {
 }
 
 export const auditDefaults: Required<
-  Pick<AuditConfig, 'enabled' | 'autoDetect'>
+  Pick<AuditConfig, 'enabled' | 'autoDetect' | 'retentionDays'>
 > = {
+  retentionDays: 180,
   enabled: true,
   autoDetect: false,
 };
@@ -80,6 +90,7 @@ export function validateAuditConfig(
   for (const key of Object.keys(value)) {
     if (
       ![
+        'retentionDays',
         'enabled',
         'autoDetect',
         'captureBody',
@@ -93,6 +104,15 @@ export function validateAuditConfig(
     if (value[key] !== undefined && typeof value[key] !== 'boolean')
       error(key, 'must be a boolean.');
   }
+  const days = value.retentionDays;
+  if (
+    days !== undefined &&
+    (typeof days !== 'number' ||
+      !Number.isInteger(days) ||
+      days < 7 ||
+      days > 3650)
+  )
+    error('retentionDays', 'must be an integer between 7 and 3650.');
   if (value.redact !== undefined)
     validateAuditRedactRules(value.redact, (path, message) =>
       error(path ? `redact.${path}` : 'redact', message),
@@ -129,29 +149,68 @@ export function validateAuditConfig(
   }
 }
 
+export interface AuditConfigFactory extends AppConfigFactory<AuditConfig> {
+  (): AuditConfig;
+  readonly rules: AppConfigRuleInput;
+}
+
 export function defineAuditConfig(
   defaults: AuditConfig = {},
+  validate?: ConfigValidator<AuditConfig>,
 ): AuditConfigFactory {
-  const values = { ...auditDefaults, ...defaults };
-  return Object.assign(() => values, {
-    rules: Object.freeze({
-      public: Object.freeze([]),
-      validators: Object.freeze([validateSection]),
-    }),
-  });
-}
-
-export interface AuditConfigFactory {
-  (): AuditConfig;
-  readonly rules: {
-    readonly public: readonly string[];
-    readonly validators: readonly (typeof validateSection)[];
+  const values = {
+    ...auditDefaults,
+    ...defaults,
+    retentionDays: defaults.retentionDays ?? auditDefaults.retentionDays,
   };
+  const description =
+    'Default audit log retention in days (7 to 3650). File destinations read this at startup.';
+  const factory = defineAppConfig<AuditConfig>({
+    defaults: values,
+    writable: ['retentionDays'],
+    apply: { '*': 'restart', retentionDays: 'live' },
+    liveMode: 'read-on-use',
+    fields: {
+      retentionDays: {
+        type: 'number',
+        default: values.retentionDays,
+        description,
+      },
+      enabled: {
+        type: 'boolean',
+        default: values.enabled,
+        description: 'Collect events when audit destinations are configured.',
+      },
+      autoDetect: {
+        type: 'boolean',
+        default: values.autoDetect,
+        description: 'Automatically audit documented mutations.',
+      },
+      captureBody: {
+        type: 'boolean',
+        description: 'Allow bounded request and response body snapshots.',
+      },
+      redact: {
+        type: 'object',
+        description: 'Additional masking rules for audit events.',
+      },
+      transports: {
+        type: 'object',
+        description: 'Named audit destinations and their driver options.',
+      },
+    },
+    env: {
+      AUDIT_RETENTION_DAYS: envInteger('retentionDays', {
+        required: false,
+        description,
+      }),
+    },
+    validate: validate ? [validateSection, validate] : validateSection,
+  });
+  // Static defaults also support the original runtime-free call.
+  return Object.assign(() => values, { rules: factory.rules! });
 }
 
-function validateSection(
-  value: unknown,
-  context: { error(path: string, message: string): void },
-): void {
+const validateSection: ConfigValidator<AuditConfig> = (value, context) => {
   validateAuditConfig(value, (path, message) => context.error(path, message));
-}
+};

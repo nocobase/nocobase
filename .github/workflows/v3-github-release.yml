@@ -83,11 +83,11 @@ jobs:
           case "$TAG" in
             nocobase-v3/*)
               FLAGS=(--latest)
-              TITLE="NocoBase v3 · ${TAG##*/}"
+              TITLE="NocoBase · ${TAG##*/}"
               ;;
             nocobase-v3-beta/*|release-beta/*)
               FLAGS=(--prerelease --latest=false)
-              TITLE="NocoBase v3 Beta · ${TAG##*/}"
+              TITLE="NocoBase · ${TAG##*/}"
               ;;
             release/*) FLAGS=(--latest=false); TITLE="${TAG##*/}" ;;
             *)
@@ -124,8 +124,9 @@ jobs:
   # Commits this release's changelog to nocobase/website-v3 as homepage/content/changelog/<channel>-<version>.md, with
   # .zh-CN.md and .ja-JP.md translations beside it, the entry the website's changelog page reads; a push to website-v3's main runs its site.yml, which builds and publishes
   # www.nocobase.com, so the commit message must never suppress CI. scripts/website-changelog.mjs renders the entry
-  # from the tagged commit's CHANGELOG.md, CHANGELOG.zh-CN.md and CHANGELOG.ja-JP.md; a release without an English
-  # section has none. It runs once the GitHub Release exists, because the entry links to it. A manual dispatch of this
+  # from the tagged commit's CHANGELOG.md, CHANGELOG.zh-CN.md and CHANGELOG.ja-JP.md, without their pull request links; a
+  # release without an English section has none. Pro's changes are separate files, committed by
+  # v3-pro-website-changelog.yml. It runs once the GitHub Release exists, because the entry links to it. A manual dispatch of this
   # workflow resends a tag, which is also how past releases are backfilled: an unchanged entry is not committed again,
   # and a rewritten one keeps its publishedAt. All of an entry's files land in one commit.
   #

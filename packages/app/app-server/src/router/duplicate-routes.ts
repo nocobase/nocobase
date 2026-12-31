@@ -14,7 +14,7 @@ export interface OwnedApiRouter {
   readonly includes?: (path: string) => boolean;
 }
 
-interface RegisteredEndpoint {
+export interface RegisteredEndpoint {
   readonly owner: string;
   readonly method: string;
   readonly path: string;
@@ -24,7 +24,7 @@ interface RegisteredEndpoint {
  * Reduces a Hono path to its pattern: a parameter's name does not change what it matches, so `/a/:x` and `/a/:y` are
  * the same route, while a regular expression or an optional marker after the name does and is kept.
  */
-function normalizeRoutePattern(path: string): string {
+export function normalizeRoutePattern(path: string): string {
   return path
     .split('/')
     .map((segment) =>
@@ -33,7 +33,8 @@ function normalizeRoutePattern(path: string): string {
     .join('/');
 }
 
-function describeEndpoint(
+/** `GET /api/users/:userId from @nocobase/app-plugin-users`, naming an endpoint in a start failure. */
+export function describeApiEndpoint(
   endpoint: RegisteredEndpoint,
   prefix: string,
 ): string {
@@ -74,7 +75,7 @@ export function assertNoDuplicateApiRoutes(
       );
       if (existing) {
         throw new Error(
-          `Duplicate API route: ${describeEndpoint(existing, prefix)} and ${describeEndpoint(endpoint, prefix)} answer the same requests. Only the first would ever run; remove or rename one of them.`,
+          `Duplicate API route: ${describeApiEndpoint(existing, prefix)} and ${describeApiEndpoint(endpoint, prefix)} answer the same requests. Only the first would ever run; remove or rename one of them. To change a plugin's route, take it over with \`nocobase plugin eject <package> <operationId>\` and edit the copy rather than registering the route again.`,
         );
       }
       registered.push(endpoint);

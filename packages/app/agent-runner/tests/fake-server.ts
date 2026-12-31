@@ -27,6 +27,7 @@ import {
   type CompleteRequest,
   type FailRequest,
   type HeartbeatRequest,
+  type FreeSpace,
   type JobEvent,
   type JobFailRequest,
   type JobPayload,
@@ -168,6 +169,8 @@ export class FakeServer {
   ]);
   /** While set, `events` answers 503. */
   eventsDown = false;
+  /** Returns the validation message for a batch the server rejects. */
+  eventRejection?: (events: RunEvent[]) => string | undefined;
   /** Answer events with the run's unhandled input, as the application does once some arrived. */
   inputsOnEvents = false;
   onCancelAck?: (run: FakeRun) => void;
@@ -241,6 +244,7 @@ export class FakeServer {
   uploadStatus: number | undefined;
   /** The slots the registration token carries; registration answers the runner's own, else these, else 1. */
   tokenSlots: number | undefined;
+  minFreeDisk: FreeSpace | null | undefined;
   capacity:
     | { slots: number; toolSlots: Partial<Record<AgentTool, number>> }
     | undefined = { slots: 1, toolSlots: {} };
@@ -692,6 +696,7 @@ export class FakeServer {
         .map(([id]) => id);
       return ok(c, {
         ok: true,
+        minFreeDisk: this.minFreeDisk,
         ...(this.capacity ? { capacity: this.capacity } : {}),
         serverTime: new Date().toISOString(),
         enabledTools: this.enabledTools,
@@ -964,6 +969,9 @@ export class FakeServer {
       if (!active(run)) return error(c, 400, 'RUN_NOT_ACTIVE');
       const body = (await c.req.json()) as { events: RunEvent[] };
       if (body.events.length > 200) return error(c, 400, 'TOO_MANY_EVENTS');
+      const rejection = this.eventRejection?.(body.events);
+      if (rejection !== undefined)
+        return error(c, 400, 'INVALID_INPUT', rejection);
       let accepted = 0;
       for (const event of body.events)
         if (!run.events.has(event.seq)) {

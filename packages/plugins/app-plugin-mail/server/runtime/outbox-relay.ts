@@ -46,7 +46,10 @@ export class MailOutboxRelay {
         } else {
           // The submission lease likewise lets only one delivery send a scheduled message.
           await this.jobs.executor.addJob(
-            new this.jobs.sendScheduledMail(record.payload),
+            new this.jobs.sendScheduledMail({
+              ...record.payload,
+              eventId: record.id,
+            }),
           );
         }
         await this.options.store.markOutboxPublished(

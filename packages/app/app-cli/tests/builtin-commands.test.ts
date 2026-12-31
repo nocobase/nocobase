@@ -1,5 +1,5 @@
 import type { Config } from '@oclif/core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadTestConfig, runCommand } from './helpers.ts';
 
 /**
@@ -8,6 +8,8 @@ import { loadTestConfig, runCommand } from './helpers.ts';
  * `src/commands/` shows up here before it ships.
  */
 const EXPECTED_IDS = [
+  'authorization:check',
+  'backup:capabilities',
   'backup:create',
   'backup:inspect',
   'backup:restore',
@@ -19,9 +21,17 @@ const EXPECTED_IDS = [
   'collections:generate',
   'commands',
   'config:check',
+  'config:manifest',
   'config:env',
+  'config:get',
   'config:init',
+  'config:list',
   'config:set',
+  'config:status',
+  'config:store:clear',
+  'config:store:export',
+  'config:store:import',
+  'config:unset',
   'config:variables',
   'db:apply',
   'db:redo',
@@ -35,7 +45,10 @@ const EXPECTED_IDS = [
   'dist:retarget',
   'info',
   'locales:check',
+  'openapi:check',
+  'openapi:export',
   'package:remove',
+  'plugin:eject',
   'plugin:inspect',
   'plugin:register',
   'plugin:remove',
@@ -51,6 +64,7 @@ const EXPECTED_IDS = [
 /** The commands that manage an application's packages, and take the application from a flag. */
 const PACKAGE_COMMAND_IDS = [
   'package:remove',
+  'plugin:eject',
   'plugin:inspect',
   'plugin:register',
   'plugin:remove',
@@ -68,6 +82,54 @@ beforeAll(async () => {
 describe('command tree', () => {
   it('exposes exactly the documented commands', () => {
     expect([...config.commandIDs].sort()).toEqual([...EXPECTED_IDS].sort());
+  });
+
+  it('reports the installed backup capabilities without opening the application', async () => {
+    const { stdout } = await runCommand(config, 'backup:capabilities', [
+      '--json',
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({
+      command: 'backup capabilities',
+      ok: true,
+      status: 'success',
+      result: {
+        postgres: { schemaBackup: true, schemaRestore: true },
+        kingbase: { schemaBackup: true, schemaRestore: true },
+      },
+    });
+  });
+
+  it('does not infer KingbaseES support from a PostgreSQL-only library', async () => {
+    vi.doMock('@nocobase/backup', () => ({
+      getBackupCapabilities: () => ({
+        postgres: { schemaBackup: true, schemaRestore: true },
+      }),
+    }));
+    try {
+      const { stdout } = await runCommand(config, 'backup:capabilities', [
+        '--json',
+      ]);
+      expect(JSON.parse(stdout).result).toEqual({
+        postgres: { schemaBackup: true, schemaRestore: true },
+        kingbase: { schemaBackup: false, schemaRestore: false },
+      });
+    } finally {
+      vi.doUnmock('@nocobase/backup');
+    }
+  });
+  it('does not claim schema support for an installed library without the query', async () => {
+    vi.doMock('@nocobase/backup', () => ({ getBackupCapabilities: undefined }));
+    try {
+      const { stdout } = await runCommand(config, 'backup:capabilities', [
+        '--json',
+      ]);
+      expect(JSON.parse(stdout).result.postgres).toEqual({
+        schemaBackup: false,
+        schemaRestore: false,
+      });
+    } finally {
+      vi.doUnmock('@nocobase/backup');
+    }
   });
 
   it('groups commands under the package, plugin, and skills topics', () => {
@@ -135,6 +197,7 @@ describe('documented argument contract', () => {
    */
   it.each([
     'package:remove',
+    'plugin:eject',
     'plugin:inspect',
     'plugin:register',
     'plugin:remove',

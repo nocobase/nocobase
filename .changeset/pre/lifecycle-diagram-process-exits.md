@@ -2,7 +2,6 @@
 "@nocobase/app-plugin-lifecycle-example": minor
 "@nocobase/app-skills": minor
 "@nocobase/app-template-default": minor
-"@nocobase/app-template-examples": minor
 ---
 
 Change `LifecycleDiagram` to default to compact `process` presentation (previously `classic`) with inline pill actions, and add explicit `exitStates` support for multi-stage early-termination outcomes.

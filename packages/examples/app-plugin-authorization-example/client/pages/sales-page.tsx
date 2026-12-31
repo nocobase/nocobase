@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
 import { OrderRelations } from './order-relations.js';
@@ -53,6 +55,11 @@ function SalesTable({
   onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation(NS);
+  const canOpen = {
+    projects: useCan(pageAccess('example.sales.projects')).can,
+    quotes: useCan(pageAccess('example.sales.quotes')).can,
+    orders: useCan(pageAccess('example.sales.orders')).can,
+  };
   const api = useService(apiClientToken);
   const [search, setSearch] = useSearchParams();
   // The example's data set is small, so one page of the largest size shows all of it.
@@ -223,7 +230,8 @@ function SalesTable({
                       {row.projectId && (
                         <div>
                           {t('sales.parentProject')}:{' '}
-                          {state.meta?.navigation?.projects ? (
+                          {canOpen.projects &&
+                          state.meta?.navigation?.projects ? (
                             <Link
                               className='text-primary underline underline-offset-4'
                               to={`/authorization-example/projects?record=${encodeURIComponent(row.projectId)}`}
@@ -245,7 +253,7 @@ function SalesTable({
                       {row.quoteId && (
                         <div>
                           {t('sales.sourceQuote')}:{' '}
-                          {state.meta?.navigation?.quotes ? (
+                          {canOpen.quotes && state.meta?.navigation?.quotes ? (
                             <Link
                               className='text-primary underline underline-offset-4'
                               to={`/authorization-example/quotes?record=${encodeURIComponent(row.quoteId)}`}
@@ -266,7 +274,7 @@ function SalesTable({
                       )}
                       {path === 'projects' && (
                         <div className='flex flex-wrap gap-3'>
-                          {state.meta?.navigation?.quotes && (
+                          {canOpen.quotes && state.meta?.navigation?.quotes && (
                             <Link
                               className='text-primary underline underline-offset-4'
                               to={`/authorization-example/quotes?project=${encodeURIComponent(row.id)}`}
@@ -274,7 +282,7 @@ function SalesTable({
                               {t('sales.relatedQuotes')}
                             </Link>
                           )}
-                          {state.meta?.navigation?.orders && (
+                          {canOpen.orders && state.meta?.navigation?.orders && (
                             <Link
                               className='text-primary underline underline-offset-4'
                               to={`/authorization-example/orders?project=${encodeURIComponent(row.id)}`}

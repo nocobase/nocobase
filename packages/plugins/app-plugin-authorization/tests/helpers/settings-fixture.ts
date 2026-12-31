@@ -47,7 +47,10 @@ export const settingsRoutes = [
       name: 'settingsUsers',
       path: '/users',
       auth: 'required',
-      authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+      authz: {
+        resource: { type: 'page', id: 'settings.users' },
+        action: 'access',
+      },
       navigation: {
         title: 'settings.users',
         description: 'settings.usersDescription',

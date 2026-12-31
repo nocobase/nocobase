@@ -116,6 +116,14 @@ test('rejects a compiled package that also publishes its runtime-resolved source
     findShadowedSourceDirectories({ files: ['server', 'database'] }),
     [],
   );
+  // A plugin with ejectable units publishes its server source to be ejected; its database source stays out.
+  assert.deepEqual(
+    findShadowedSourceDirectories({
+      files: ['client', 'server', 'database', 'dist'],
+      nocobase: { ejectable: { client: {} } },
+    }),
+    ['database'],
+  );
   assert.throws(
     () =>
       validatePackageManifest(

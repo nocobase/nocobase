@@ -1,4 +1,3 @@
-import { authorizationReader } from './access.js';
 /**
  * How documents are cut and searched, as the application sets it (`KnowledgeSettingsSource`, the defaults until it
  * binds its own with `Knowledge.bindSettings`), and each space's own chunking (`kbSpaces.settings.chunking`, set by
@@ -22,7 +21,8 @@ import {
 import { forbidden, invalid } from '../errors.js';
 import { createAccessCheck, type KnowledgeReader } from './access.js';
 import { chunkMarkdown } from './chunks.js';
-import type { KnowledgeContext, KnowledgeTx } from './context.js';
+import type { KnowledgeContext } from './context.js';
+import { chunkingFor, settingsOf } from './space-settings.js';
 import {
   chunksRepo,
   docsRepo,
@@ -35,6 +35,8 @@ import {
   spacesRepo,
 } from './store.js';
 import { ensureSpace, writeChunks } from './writes.js';
+
+export { chunkingFor };
 
 /** The application's settings for cutting and searching, read on each use. */
 export interface KnowledgeSettingsSource {
@@ -53,28 +55,11 @@ export const DEFAULT_SETTINGS: KnowledgeSettingsSource = {
   recall: () => Promise.resolve(DEFAULT_RECALL),
 };
 
-interface SpaceSettings {
-  readonly chunking?: unknown;
-  readonly rechunk?: boolean;
-}
-
-const settingsOf = (value: unknown): SpaceSettings =>
-  json<SpaceSettings>(value, {}) ?? {};
-
 /** The application's chunking, or the default when what it answers is not valid. */
 export async function defaultChunking(
   context: Pick<KnowledgeContext, 'settings'>,
 ): Promise<KnowledgeChunking> {
   return chunkingOf(await context.settings().chunking()) ?? DEFAULT_CHUNKING;
-}
-
-/** The chunking of a space now, inside a transaction: its own, else the application's. */
-export async function chunkingFor(
-  tx: Pick<KnowledgeTx, 'conn' | 'defaultChunking'>,
-  spaceId: string,
-): Promise<KnowledgeChunking> {
-  const space = await findSpaceById(tx.conn, spaceId);
-  return chunkingOf(settingsOf(space?.settings).chunking) ?? tx.defaultChunking;
 }
 
 /** The application's recall settings, each bounded. */
@@ -205,16 +190,18 @@ export function createChunkingService(
       const ids = (
         await docsRepo(context.read()).findMany({ filter: { spaceId } })
       ).map((doc) => doc.id);
+      let failed = false;
       for (const id of ids)
         try {
           await rechunkDoc(id);
         } catch (error) {
+          failed = true;
           context.onError(
             `Could not cut the knowledge entry ${id} again.`,
             error,
           );
         }
-      if (!again.has(spaceId)) await mark(spaceId, false);
+      if (!failed && !again.has(spaceId)) await mark(spaceId, false);
     } finally {
       running = null;
       queued.delete(spaceId);
@@ -249,8 +236,7 @@ export function createChunkingService(
       effective: own ?? defaults,
       rechunking:
         record !== null && settingsOf(record.settings).rechunk === true,
-      canManage:
-        rights.manage && !authorizationReader(context.access, viewer).actor,
+      canManage: rights.manage,
     };
   }
 
@@ -260,7 +246,7 @@ export function createChunkingService(
     async set(viewer, space, override) {
       const access = createAccessCheck(context, viewer);
       const rights = await access.requireRead(space);
-      if (!rights.manage || authorizationReader(context.access, viewer).actor)
+      if (!rights.manage)
         throw forbidden(
           'Only someone who manages the space may change how it is cut.',
         );

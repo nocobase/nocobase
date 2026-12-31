@@ -12,7 +12,7 @@
       "zh-CN": "分派任务时，向接收人发送站内信。"
     }
   },
-  "version": "1.0.0-beta.21",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "sideEffects": false,
@@ -72,7 +72,7 @@
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:*",
     "@nocobase/app-plugin-authentication": "workspace:*",
-    "@nocobase/app-plugin-notification": "workspace:*",
+    "@nocobase/notification": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
@@ -101,7 +101,7 @@
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
-    "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",

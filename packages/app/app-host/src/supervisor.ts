@@ -349,6 +349,8 @@ export class AppHostSupervisor {
       return await this.startPromise;
     }
 
+    if (this.managedChild && !this.stopPromise)
+      throw new Error('Previous App host exit has not been confirmed');
     this.startPromise = this.startManagedChild();
     try {
       return await this.startPromise;
@@ -377,7 +379,7 @@ export class AppHostSupervisor {
 
   async restart(
     reason = 'app-host restarted',
-    options: { shutdownTimeoutMs?: number } = {},
+    options: { shutdownTimeoutMs?: number; beforeStart?: () => void } = {},
   ): Promise<URL> {
     if (this.externalUrl || this.driver === 'external') {
       throw new Error(
@@ -389,6 +391,7 @@ export class AppHostSupervisor {
     }
 
     await this.stop(reason, options.shutdownTimeoutMs);
+    options.beforeStart?.();
     return await this.ensureStarted();
   }
 
@@ -542,9 +545,12 @@ export class AppHostSupervisor {
     // of exiting; unhandled, that error would end this process.
     child.once('error', (error) => {
       this.diagnostic.error('app-host child process could not start', error);
-      if (this.managedChild?.child === child) this.managedChild = null;
+      // A failed signal or IPC send does not prove that the process exited.
+      if (this.managedChild?.child === child && child.pid === undefined)
+        this.managedChild = null;
     });
     child.once('exit', (code, signal) => {
+      if (this.managedChild?.child !== child) return;
       const wasStopping = this.status === 'stopping' || this.shuttingDown;
       const wasReady = this.status === 'ready';
       this.managedChild = null;

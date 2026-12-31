@@ -52,6 +52,14 @@ export function defineUsersConfig(
   definition: Partial<AppConfigDefinition<UsersConfig>> = {},
 ): AppConfigFactory<UsersConfig> {
   const validate: ConfigValidator<UsersConfig> = (config, context) => {
+    if (
+      config.invitations?.mailer !== undefined &&
+      config.invitations.emailChannel !== undefined
+    )
+      context.error(
+        'invitations.mailer',
+        'mailer and emailChannel are mutually exclusive.',
+      );
     if (config.invitations?.mailer !== undefined && context.get) {
       try {
         assertMailerReference(
@@ -85,9 +93,22 @@ export function defineUsersConfig(
         ? (definition.validate as readonly ConfigValidator<UsersConfig>[])
         : [definition.validate as ConfigValidator<UsersConfig>];
   return defineAppConfig<UsersConfig>({
+    // System settings › Authentication chooses the invitation mailer; invitations pick their sender at each email, so
+    // a saved choice applies at once. Everything else here waits for a restart.
+    writable: ['invitations.mailer'],
+    apply: { '*': 'restart', 'invitations.mailer': 'live' },
+    liveMode: 'read-on-use',
+    ...definition,
+    fields: {
+      'invitations.mailer': {
+        type: 'string',
+        references: 'mailers',
+        description: 'Name of an application mailer for invitation emails.',
+      },
+      ...definition.fields,
+    },
     defaults: definition.defaults ?? {},
     validate: [validate, ...extra],
-    public: definition.public ?? [],
     env: { ...USERS_ENVIRONMENT, ...definition.env },
   });
 }

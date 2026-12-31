@@ -4,6 +4,7 @@ import type { AppUIMessage } from '../../../shared/online-agent.js';
 import type { ModelRef } from '../../../shared/models.js';
 import type {
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
   NativeApproval,
   NativeHistoryPage,
   NativeHistoryQuery,
@@ -100,7 +101,7 @@ export interface OnlineAgentBackend {
   configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentConfiguration>;
@@ -125,6 +126,7 @@ export interface OnlineAgentSessionManager {
     id: string,
     config: OnlineAgentConfig,
     model: ModelRef,
+    expected?: Pick<OnlineAgentSession, 'config' | 'model'>,
   ): Promise<void>;
   /** Private model projection; public facades expose safe UI messages instead. */
   finish(userId: string, id: string): Promise<void>;

@@ -1,8 +1,8 @@
 /**
  * How a key's stored permissions become the `KeyScope` the authorization core enforces, and the deprecated format-`1`
  * registry: the permission groups and presets an application assembles from its plugins and how each `AccessRef` maps
- * to an authorization resource and action. Plugins now declare templates, record sources and human-only actions with
- * the authorization plugin (`authz.credentials`, `humanOnly`); groups still registered here keep working and convert
+ * to an authorization resource and action. Plugins now declare templates, record sources and the risk of actions with
+ * the authorization plugin (`authz.credentials`, `risk`); groups still registered here keep working and convert
  * to format `2`.
  */
 import type {
@@ -115,7 +115,7 @@ export interface ApiKeyScopes {
   validate(input: unknown): KeyScopeInput;
   /** The `KeyScope` of a stored scope. Groups no longer registered grant nothing, so a removed group only narrows. */
   compile(keyId: string, scope: KeyScopeInput): KeyScope;
-  /** The `KeyScope` of a key bounded only by its owner (a service account's unscoped key): it narrows nothing. */
+  /** A key following its owner's permissions: every action the owner may take, whatever its risk, except page access. */
   unbounded(keyId: string): KeyScope;
   /**
    * A format-`1` scope as format-`2` permissions, exactly what `compile` enforces today; `complete` is false when it
@@ -173,7 +173,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
         if (options.allObjects === false && unscopedOnly.has(refKey(ref)))
           continue;
         const mapped = mapping(ref);
-        if (mapped)
+        if (mapped && mapped.resource.type !== 'page')
           result.push({
             resource: mapped.resource,
             actions: 'actions' in mapped ? mapped.actions : [mapped.action],
@@ -226,6 +226,9 @@ export function createApiKeyScopes(): ApiKeyScopes {
     objects: ReadonlyMap<string, readonly string[]>,
     policies?: ReadonlyMap<string, KeyPermissionPolicy>,
   ): KeyScope {
+    // A directory grant includes individual profiles. Other resource types still match exact ids.
+    const readsDirectory =
+      entries.get(resourceKey({ type: 'user', id: '*' }))?.has('read') === true;
     const resources = new Map<string, ResourceRef>();
     for (const [entry] of entries) {
       const [type, id] = JSON.parse(entry) as [string, string];
@@ -234,7 +237,8 @@ export function createApiKeyScopes(): ApiKeyScopes {
     return {
       keyId,
       allows: (resource, action) =>
-        entries.get(resourceKey(resource))?.has(action) ?? false,
+        (readsDirectory && resource.type === 'user' && action === 'read') ||
+        (entries.get(resourceKey(resource))?.has(action) ?? false),
       objects: (business) => objects.get(business) ?? 'all',
       permissions: [...entries].map(([entry, actions]) => ({
         resource: resources.get(entry)!,
@@ -361,6 +365,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
       const entries = new Map<string, Set<string>>();
       const policies = new Map<string, KeyPermissionPolicy>();
       for (const grant of permissions.grants) {
+        if (grant.resource.type === 'page') continue;
         const key = resourceKey(grant.resource);
         const actions = entries.get(key) ?? new Set<string>();
         for (const { action, policy } of grant.actions) {
@@ -383,7 +388,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
     unbounded(keyId) {
       return {
         keyId,
-        allows: () => true,
+        allows: (resource) => resource.type !== 'page',
         objects: () => 'all',
         permissions: null,
       };

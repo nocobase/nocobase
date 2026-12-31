@@ -330,12 +330,6 @@ describe('agents built from runner reports', () => {
     ).rejects.toMatchObject({ details: { reason: 'AGENT_EXISTS' } });
     await expect(
       h.services.agents.createFromAvailable(
-        { tool: 'claude', model: 'claude-opus-5-5', description: '   ' },
-        'alice',
-      ),
-    ).rejects.toMatchObject({ details: { reason: 'GOOD_AT_REQUIRED' } });
-    await expect(
-      h.services.agents.createFromAvailable(
         {
           tool: 'claude',
           model: 'claude-opus-5-5',
@@ -345,6 +339,13 @@ describe('agents built from runner reports', () => {
         'alice',
       ),
     ).rejects.toMatchObject({ details: { reason: 'EFFORT_UNSUPPORTED' } });
+    // What it is good at is optional: a blank one is stored as none, and the agent is enabled all the same.
+    await expect(
+      h.services.agents.createFromAvailable(
+        { tool: 'claude', model: 'claude-opus-5-5', description: '   ' },
+        'alice',
+      ),
+    ).resolves.toMatchObject({ status: 'enabled', description: null });
   });
 
   it('names two providers’ agents of one OpenCode model apart by the provider when the second is created', async () => {

@@ -22,8 +22,8 @@ export interface DataTableSearchProps {
 
 /**
  * The list's search box for `DataTable`'s `search`: a magnifier inside the field, applied 300ms after typing pauses
- * and at once on Enter, never in the middle of an IME composition. It needs no separate search button (mobile.md
- * M4.1), and it follows the applied value when the URL changes elsewhere, such as Clear filters or browser back.
+ * and at once on Enter, never in the middle of an IME composition. It needs no separate search button (ui-rules.md
+ * I5), and it follows the applied value when the URL changes elsewhere, such as Clear filters or browser back.
  */
 export function DataTableSearch({
   value,

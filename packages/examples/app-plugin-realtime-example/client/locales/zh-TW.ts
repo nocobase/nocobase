@@ -25,6 +25,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     close: '關閉',
     cancel: '取消',
     create: '建立',
+    createdWithoutNotification: '任務已建立，但通知傳送失敗。',
     created: '建立任務“{{title}}”',
     status: {
       open: '待辦事項',
@@ -35,6 +36,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       'in-progress': '開始',
       done: '完整',
       open: '重新開放',
+    },
+    discard: {
+      title: '要捨棄變更嗎？',
+      description: '填寫的內容尚未儲存，離開後將會遺失。',
+      keep: '繼續編輯',
+      confirm: '捨棄變更',
     },
     form: {
       help: '描述工作並選擇由誰來處理。',

@@ -1,4 +1,7 @@
-import { type MailProviderView } from '../../shared/mail.js';
+import {
+  type MailListProvidersOptions,
+  type MailProviderView,
+} from '../../shared/mail.js';
 import { type DefaultMailServiceDependencies } from './dependencies.js';
 
 export class MailProvidersService {
@@ -9,7 +12,9 @@ export class MailProvidersService {
     >,
   ) {}
 
-  public listProviders(): Promise<readonly MailProviderView[]> {
+  public listProviders(
+    options: MailListProvidersOptions = {},
+  ): Promise<readonly MailProviderView[]> {
     const registry = this.dependencies.registry;
     const listConfigs = this.dependencies.listProviderConfigs;
     if (!registry || !listConfigs) return Promise.resolve([]);
@@ -18,12 +23,16 @@ export class MailProvidersService {
       const providers = listConfigs().flatMap((config) => {
         configuredTypes.add(config.type);
         const definition = registry.definition(config.type);
-        if (!definition || config.enabled === false) return [];
+        const disabled = config.enabled === false;
+        if (!definition || (disabled && !options.includeDisabled)) return [];
         try {
           return [
             {
               type: definition.type,
               name: config.name,
+              ...(typeof config.title === 'string' && config.title.trim()
+                ? { title: config.title.trim() }
+                : {}),
               label: definition.label,
               capabilities: definition.capabilities,
               ...(definition.connection
@@ -32,6 +41,7 @@ export class MailProvidersService {
                   ? { connection: 'oauth' as const }
                   : {}),
               configured: true,
+              ...(disabled ? { enabled: false } : {}),
             },
           ];
         } catch {

@@ -31,11 +31,15 @@ import type {
   HostDeploymentSpec,
   HostManagementService,
   HostScope,
+  HostStatus,
 } from '../src/index.ts';
 import { createAppHost } from '../src/index.ts';
 import type { OperationLog } from '../src/management/operation-log.ts';
 import { MemoryOperationLog } from '../src/management/operation-log.ts';
 import { AppHostSupervisor } from '../src/supervisor.ts';
+import { HostBackups, isComplete } from '../src/management/backups.ts';
+import type { ManagedReconciler } from '../src/management/managed-reconciler.ts';
+import type { AppRuntimeRegistry } from '../src/app-registry.ts';
 
 const scope: HostScope = { id: 'backups' };
 
@@ -61,7 +65,7 @@ async function artifact(
   );
   if (cli) {
     // Its server waits while `$DEMO_START_HOLD` exists, having written `$DEMO_START_MARK`: a deployment held there.
-    // It fails to start while `$DEMO_START_FAIL` exists, and it also takes published configuration.
+    // It fails to start while `$DEMO_START_FAIL` exists, and it checks and takes published configuration.
     const server = path.join(source, 'dist', 'server');
     await rename(
       path.join(server, 'embedded.js'),
@@ -82,7 +86,8 @@ async function artifact(
         '  const fail = scope.env?.DEMO_START_FAIL;',
         "  if (fail && existsSync(fail)) throw new Error('The demo App was told not to start');",
         '  const app = await base(scope);',
-        "  return { ...app, config: { reload: async () => ({ status: 'reloaded' }) } };",
+        '  const preview = async () => ({ desired: {}, issues: [], applied: [], pendingRestart: [], pendingRestartAll: [], shadowed: [] });',
+        '  return { ...app, config: { preview, reload: async () => ({ changedNamespaces: [] }) } };',
         '}',
         '',
       ].join('\n'),
@@ -173,6 +178,28 @@ function alive(pid: number): boolean {
   }
 }
 
+it('accepts only complete local disks and remote references for files-only backups', () => {
+  const manifest = {
+    connections: [],
+    disks: [{ mode: 'reference', driver: 'oss' }],
+    limitations: [],
+  };
+  expect(isComplete(manifest)).toBe(false);
+  expect(isComplete(manifest, true)).toBe(true);
+  expect(
+    isComplete(
+      { ...manifest, disks: [{ mode: 'excluded', driver: 'fs' }] },
+      true,
+    ),
+  ).toBe(false);
+  expect(
+    isComplete({ ...manifest, connections: [{ mode: 'dump' }] }, true),
+  ).toBe(false);
+  expect(isComplete({ ...manifest, limitations: ['incomplete'] }, true)).toBe(
+    false,
+  );
+});
+
 describe('backups on a managed Host', () => {
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'app-host-backups-'));
@@ -251,15 +278,113 @@ describe('backups on a managed Host', () => {
     });
   });
 
-  it('backs an App up with the configuration published since it was deployed', async () => {
-    const deployment = spec('config-d', withCli);
+  it('keeps files-only backups separate from full backups across creation, restore and retries', async () => {
+    await host.applyDeployment(
+      spec('files-d', withCli, {
+        BACKUP_CLI_MANIFEST: JSON.stringify({
+          disks: [
+            { name: 'local', mode: 'files' },
+            { name: 'remote', driver: 's3', mode: 'reference' },
+          ],
+        }),
+      }),
+    );
+    await data('original');
+    await commands();
+    const create = { operationId: 'files-b', scope, filesOnly: true };
+    const backup = await host.createBackup!('demo', create);
+    expect(backup).toMatchObject({
+      filesOnly: true,
+      complete: true,
+      manifest: { connections: [] },
+    });
+    await expect(
+      host.createBackup!('demo', { ...create, filesOnly: false }),
+    ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
+    await data('later');
+    const restore = {
+      scope,
+      backupId: backup.backupId,
+      deployment: spec('files-r', withCli),
+      operationId: 'files-r',
+    };
+    await expect(
+      host.restoreBackup!('demo', { ...restore, operationId: 'full-r' }),
+    ).rejects.toMatchObject({ code: 'BACKUP_INCOMPLETE' });
+    expect(await running()).toBe(true);
+    const result = await host.restoreBackup!('demo', {
+      ...restore,
+      filesOnly: true,
+    });
+    expect(result.restore).toMatchObject({ connections: [] });
+    expect(await data()).toBe('original');
+    await expect(host.restoreBackup!('demo', restore)).rejects.toMatchObject({
+      code: 'OPERATION_CONFLICT',
+    });
+    expect(await commands()).toEqual([
+      'backup create --files-only demo: true',
+      'backup verify --files-only demo: true',
+      'backup inspect demo: true',
+      'backup verify --files-only demo: true',
+      'backup restore --files-only demo: true',
+    ]);
+  });
+
+  it('restores only the files of a complete backup, verifying it against the databases first', async () => {
+    await host.applyDeployment(spec('whole-d', withCli));
+    await data('original');
+    const backup = await host.createBackup!('demo', {
+      operationId: 'whole-b',
+      scope,
+    });
+    expect(backup).not.toHaveProperty('filesOnly');
+    await data('later');
+    await commands();
+    const result = await host.restoreBackup!('demo', {
+      scope,
+      backupId: backup.backupId,
+      deployment: spec('whole-r', withCli),
+      operationId: 'whole-r',
+      filesOnly: true,
+    });
+    expect(result.restore).toMatchObject({
+      connections: [{ name: 'main', status: 'skipped' }],
+    });
+    expect(await data()).toBe('original');
+    expect(await commands()).toEqual([
+      'backup verify demo: true',
+      'backup restore --files-only demo: true',
+    ]);
+  });
+
+  it('backs an App up with the configuration published since it was deployed, and restores it only with that one', async () => {
+    const hold = path.join(root, 'config-hold');
+    const deployment = spec('config-d', withCli, {
+      BACKUP_CLI_HOLD: hold,
+      BACKUP_CLI_HOLD_COMMAND: 'create',
+    });
     await host.applyDeployment({
       ...deployment,
       config: { provider: 'file', content: 'demo: A\n', revision: 'config-d' },
     });
-    await host.publishAppConfig('demo', 'demo: B\n');
+    await host.publishAppConfig('demo', 'demo: B\n', { revision: 'config-e' });
     await commands();
-    await host.createBackup!('demo', { operationId: 'config-b', scope });
+
+    // Revision config-f is published while the backup runs: the backup keeps the configuration it started with, and
+    // its record names that configuration's revision, not the deployment's the file is named after.
+    await writeFile(hold, '');
+    const backup = host.createBackup!('demo', {
+      operationId: 'config-b',
+      scope,
+    });
+    await waitFor(async () =>
+      (await readFile(log, 'utf8')).includes('backup create'),
+    );
+    await expect(
+      host.publishAppConfig('demo', 'demo: C\n', { revision: 'config-f' }),
+    ).resolves.toMatchObject({ ok: true });
+    await rm(hold);
+    await expect(backup).resolves.toMatchObject({ configRevision: 'config-e' });
     expect(await commands()).toEqual([
       'backup create demo: B',
       'backup verify demo: B',
@@ -270,7 +395,121 @@ describe('backups on a managed Host', () => {
         path.join(volumesDir, 'demo', 'configs', 'config.config-d.yml'),
         'utf8',
       ),
-    ).resolves.toBe('demo: B\n');
+    ).resolves.toBe('demo: C\n');
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'preflight')),
+    ).resolves.toEqual([]);
+
+    // Restored with other configuration, the data would not match it: refused while the App still runs.
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r',
+        scope,
+        backupId: 'config-b',
+        deployment: {
+          ...spec('config-r', withCli),
+          config: {
+            provider: 'file',
+            content: 'demo: C\n',
+            revision: 'config-f',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
+    expect(await commands()).toEqual(['backup verify demo: C']);
+    expect(await running()).toBe(true);
+
+    // Restored with the same deployment revision and the backup's configuration: config-f, published since under
+    // that revision, is not kept. The check, the restore command and the App deployed afterwards all read B.
+    const file = path.join(
+      volumesDir,
+      'demo',
+      'configs',
+      'config.config-d.yml',
+    );
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r2',
+        scope,
+        backupId: 'config-b',
+        deployment: {
+          ...deployment,
+          config: {
+            provider: 'file',
+            content: 'demo: B\n',
+            revision: 'config-d',
+          },
+        },
+      }),
+    ).resolves.toMatchObject({ status: expect.anything() });
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+    await expect(
+      readFile(path.join(root, 'revisions', 'demo', 'config-published.json')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await running()).toBe(true);
+
+    // A deployment that names a file is checked the same way before the App stops.
+    const named = path.join(root, 'named-config.yml');
+    const restoreHold = path.join(root, 'restore-hold');
+    const byPath = {
+      ...deployment,
+      env: {
+        ...deployment.env,
+        BACKUP_CLI_HOLD: restoreHold,
+        BACKUP_CLI_HOLD_COMMAND: 'restore',
+      },
+      config: { provider: 'file' as const, path: named },
+    };
+    await writeFile(named, 'demo: C\n');
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r3',
+        scope,
+        backupId: 'config-b',
+        deployment: byPath,
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
+    expect(await commands()).toEqual(['backup verify demo: C']);
+    expect(await running()).toBe(true);
+
+    // The file is read once when it is checked: changed to C while the restore command runs, the command and the App
+    // started afterwards still have B.
+    await writeFile(named, 'demo: B\n');
+    await writeFile(restoreHold, '');
+    const pathRestore = host.restoreBackup!('demo', {
+      operationId: 'config-r4',
+      scope,
+      backupId: 'config-b',
+      deployment: byPath,
+    });
+    await waitFor(async () =>
+      (await readFile(log, 'utf8')).includes('backup restore'),
+    );
+    await writeFile(named, 'demo: C\n');
+    await rm(restoreHold);
+    await pathRestore;
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    expect(await running()).toBe(true);
+    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+    const after = await host.createBackup!('demo', {
+      operationId: 'config-b2',
+      scope,
+    });
+    expect(after.configSha256).toBe(
+      createHash('sha256').update('demo: B\n').digest('hex'),
+    );
+    expect(await commands()).toEqual([
+      'backup create demo: B',
+      'backup verify demo: B',
+      'backup inspect demo: B',
+    ]);
   });
 
   it('checks a restore with its own copy of the configuration, so a refusal leaves the published one', async () => {
@@ -700,6 +939,178 @@ describe('backups on a managed Host', () => {
     }
   }, 60_000);
 
+  it('rejects an old PostgreSQL release before first activation and leaves a running release and its configuration intact on upgrade', async () => {
+    await host.removeDeployment('demo', { scope });
+    const code = 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+    const rejected = await host.applyDeployment(
+      spec('pg-old', withoutCli, { DB_DIALECT: 'postgres' }),
+    );
+    expect(rejected.deployments).toMatchObject([
+      {
+        observedState: 'failed',
+        app: null,
+        errorCode: code,
+        error: expect.stringContaining('@nocobase/app-cli'),
+      },
+    ]);
+
+    const current = spec('pg-current', withCli);
+    const previous = await host.applyDeployment(current);
+    const config = path.join(
+      volumesDir,
+      'demo',
+      'configs',
+      'config.pg-current.yml',
+    );
+    const candidate = {
+      ...spec('pg-upgrade', withoutCli),
+      config: {
+        provider: 'file' as const,
+        revision: 'pg-current',
+        content: 'database: { connections: { main: { dialect: postgres } } }',
+      },
+    };
+    const status = await host.applyDeployment(candidate);
+    expect(status.deployments[0]).toMatchObject({
+      observedState: 'failed',
+      errorCode: code,
+      app: { version: previous.deployments[0].app!.version },
+      artifact: withCli.checksum,
+    });
+    expect(await readFile(config, 'utf8')).toBe(current.config!.content);
+    expect(await readdir(path.join(volumesDir, 'demo', 'preflight'))).toEqual(
+      [],
+    );
+  });
+
+  it('requires both dialects before starting a KingbaseES deployment and accepts a rebuilt release on retry', async () => {
+    await host.removeDeployment('demo', { scope });
+    const file = path.join(root, 'capabilities');
+    const deployment = {
+      ...spec('kb-old', withCli, {
+        DB_DIALECT: 'kingbase',
+        BACKUP_CLI_CAPABILITIES: file,
+      }),
+      config: {
+        provider: 'file' as const,
+        revision: 'kb',
+        content: 'database: { connections: { other: { dialect: postgres } } }',
+      },
+    };
+    await writeFile(file, 'postgres-only');
+    expect(
+      (await host.applyDeployment(deployment)).deployments[0],
+    ).toMatchObject({
+      observedState: 'failed',
+      app: null,
+      errorCode: 'KINGBASE_SCHEMA_BACKUP_REQUIRED',
+      error: expect.stringContaining('@nocobase/app-cli'),
+    });
+    await writeFile(file, 'no-restore');
+    expect(
+      (await host.applyDeployment({ ...deployment, operationId: 'pg-old' }))
+        .deployments[0],
+    ).toMatchObject({
+      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+      app: null,
+    });
+    await writeFile(file, 'supported');
+    expect(
+      (await host.applyDeployment({ ...deployment, operationId: 'kb-new' }))
+        .deployments[0].observedState,
+    ).toBe('running');
+  });
+
+  it.each([
+    'missing',
+    'failed',
+    'no-backup',
+    'no-restore',
+    'invalid',
+    'postgres-only',
+    'kb-no-backup',
+    'kb-no-restore',
+  ])(
+    'rechecks schema support before backup and before stopping for restore (%s)',
+    async (mode) => {
+      const file = path.join(root, 'capabilities-' + mode);
+      const kingbase = mode === 'postgres-only' || mode.startsWith('kb-');
+      const dialect = kingbase ? 'kingbase' : 'postgres';
+      const id = dialect + '-' + mode;
+      const deployment = {
+        ...spec(id, withCli, { BACKUP_CLI_CAPABILITIES: file }),
+        config: {
+          provider: 'file' as const,
+          revision: id,
+          content: `database: { connections: { main: { dialect: ${dialect} } } }`,
+        },
+      };
+      await commands();
+      await writeFile(file, 'supported');
+      const initial = await host.applyDeployment(deployment);
+      expect(initial.deployments[0].observedState).toBe('running');
+      await data('original');
+      const saved = await host.createBackup!('demo', {
+        operationId: id + '-saved',
+        scope,
+      });
+      const probe = 'backup capabilities ' + deployment.config.content;
+      expect((await commands()).slice(0, 3)).toEqual([
+        probe,
+        probe,
+        'backup create ' + deployment.config.content,
+      ]);
+      await data('changed');
+      await writeFile(file, mode);
+      const code = kingbase
+        ? 'KINGBASE_SCHEMA_BACKUP_REQUIRED'
+        : 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+      const failure = {
+        code,
+        message: expect.stringContaining('@nocobase/app-cli'),
+      };
+      const backupId = id + '-blocked';
+      await writeFile(archive(backupId), 'existing');
+      await expect(
+        host.createBackup!('demo', { operationId: backupId, scope }),
+      ).rejects.toMatchObject(failure);
+      expect(await readFile(archive(backupId), 'utf8')).toBe('existing');
+      expect(await running()).toBe(true);
+
+      // A newer App is running. Only the backup's own release has lost support.
+      await host.applyDeployment(spec(id + '-new', otherCli));
+      const restoreId = id + '-restore';
+      await expect(
+        host.restoreBackup!('demo', {
+          scope,
+          operationId: restoreId,
+          backupId: saved.backupId,
+          deployment,
+        }),
+      ).rejects.toMatchObject(failure);
+      expect(await commands()).toEqual([probe, probe]);
+      expect(await running()).toBe(true);
+      expect(await data()).toBe('changed');
+      expect(await readdir(path.join(volumesDir, 'demo', 'preflight'))).toEqual(
+        [],
+      );
+      for (const operationId of [backupId, restoreId]) {
+        const operation = await host.getOperation(operationId, { scope });
+        expect(operation).toMatchObject({ state: 'failed', errorCode: code });
+        expect(operation?.error).not.toContain('Private command diagnostic');
+      }
+      const refusal = await host.applyDeployment({
+        ...deployment,
+        operationId: id + '-upgrade',
+      });
+      expect(refusal.deployments[0]).toMatchObject({
+        observedState: 'failed',
+        errorCode: code,
+        artifact: otherCli.checksum,
+      });
+    },
+  );
+
   it('refuses a release without the backup commands', async () => {
     await host.applyDeployment(spec('old-d', withoutCli));
     await expect(
@@ -745,6 +1156,10 @@ describe('backups on a managed Host', () => {
       scope,
       deployments: [deployment],
     });
+    // The copy of the configuration the killed backup ran with is removed once the Host has its App again.
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'preflight')),
+    ).resolves.toEqual([]);
     await commands();
     await expect(
       host.createBackup!('demo', { operationId: 'killed-b', scope }),
@@ -825,6 +1240,69 @@ describe('backups on a managed Host', () => {
     ]);
     expect(await commands()).toEqual([]);
     expect(await data()).toBe('written-after');
+  }, 60_000);
+
+  it('deploys a retry from the restored checkpoint with the configuration checked first, also once the file and the backup changed', async () => {
+    const env = {
+      DEMO_START_HOLD: path.join(root, 'named-start-hold'),
+      DEMO_START_MARK: path.join(root, 'named-start-mark'),
+    };
+    const named = path.join(root, 'named-retry.yml');
+    await writeFile(named, 'demo: B\n');
+    const deployment = (operationId: string): HostDeploymentSpec => ({
+      ...spec(operationId, withCli, env),
+      config: { provider: 'file', path: named },
+    });
+    await host.applyDeployment(deployment('named-d'));
+    await data('backed-up');
+    await host.createBackup!('demo', { operationId: 'named-b', scope });
+    await data('replaced');
+    await commands();
+
+    // The data is back with B and the App holds while it starts; the Host is killed there.
+    await writeFile(env.DEMO_START_HOLD, '');
+    const restore = () =>
+      host.restoreBackup!('demo', {
+        operationId: 'named-r',
+        scope,
+        backupId: 'named-b',
+        deployment: deployment('named-r'),
+      });
+    const pending = restore().catch((error: unknown) => error);
+    await waitFor(
+      async () => (await stat(env.DEMO_START_MARK).catch(() => null)) !== null,
+    );
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    killHost();
+    expect(await pending).toBeInstanceOf(Error);
+    await supervisor.shutdown();
+    await rm(env.DEMO_START_HOLD);
+    await rm(env.DEMO_START_MARK);
+    await startSupervisor();
+
+    // The named file now holds C and the backup is gone: the retry only deploys the App, with B, from the copy the
+    // first run kept of what it checked, and removes that copy.
+    await writeFile(named, 'demo: C\n');
+    await expect(
+      host.deleteBackup!('demo', 'named-b', { scope }),
+    ).resolves.toMatchObject({ deleted: true });
+    await expect(restore()).resolves.toMatchObject({
+      status: { deployments: [{ appId: 'demo', observedState: 'running' }] },
+    });
+    expect(await commands()).toEqual([]);
+    expect(await data()).toBe('backed-up');
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'restores')),
+    ).resolves.toEqual([]);
+    await host.createBackup!('demo', { operationId: 'named-b2', scope });
+    expect(await commands()).toEqual([
+      'backup create demo: B',
+      'backup verify demo: B',
+      'backup inspect demo: B',
+    ]);
   }, 60_000);
 
   it("leaves a configuration file of the App's own alone, also in a directory named preflight", async () => {
@@ -959,3 +1437,78 @@ function killHost(): void {
     : [];
   for (const pid of [...children, launcher]) process.kill(pid, 'SIGKILL');
 }
+
+describe('a restore retried from its restored checkpoint', () => {
+  it('starts the App only with the configuration the first run checked, from its copy', async () => {
+    const volumes = await mkdtemp(
+      path.join(os.tmpdir(), 'app-host-restore-copy-'),
+    );
+    try {
+      const backups = new HostBackups({
+        reconciler: {} as ManagedReconciler,
+        registry: {} as AppRuntimeRegistry,
+        volumesDir: volumes,
+      });
+      const copy = path.join(volumes, 'demo', 'restores', 'copy-r.yml');
+      const checked = {
+        sha256: createHash('sha256').update('demo: B\n').digest('hex'),
+        revision: 'copy-d',
+      };
+      const deployed: HostDeploymentSpec[] = [];
+      const named = {
+        ...spec('copy-r', withCli),
+        config: { provider: 'file' as const, path: '/nowhere/config.yml' },
+      };
+      const retry = (
+        result: Record<string, unknown> = { restore: {}, config: checked },
+        deployment: HostDeploymentSpec = named,
+      ) =>
+        backups.restore('demo', {
+          backupId: 'copy-b',
+          operationId: 'copy-r',
+          deployment,
+          checkpoint: {
+            previous: { name: 'restored', result },
+            save: () => Promise.resolve(),
+          },
+          deploy: (deployment) => {
+            deployed.push(deployment);
+            return Promise.resolve({
+              deployments: [{ appId: 'demo', observedState: 'running' }],
+            } as unknown as HostStatus);
+          },
+        });
+
+      // Without its copy, or with a copy holding something else, the App is not started.
+      await expect(retry()).rejects.toMatchObject({
+        code: 'RESTORE_CONFIG_MISSING',
+      });
+      await mkdir(path.dirname(copy), { recursive: true });
+      await writeFile(copy, 'demo: C\n');
+      await expect(retry()).rejects.toMatchObject({
+        code: 'BACKUP_CONFIG_MISMATCH',
+      });
+      expect(deployed).toEqual([]);
+
+      // With the copy it checked, the App is deployed with that content inline, and the copy is removed.
+      await writeFile(copy, 'demo: B\n');
+      await retry();
+      expect(deployed.map((deployment) => deployment.config)).toEqual([
+        { provider: 'file', content: 'demo: B\n', revision: 'copy-d' },
+      ]);
+      await expect(readdir(path.dirname(copy))).resolves.toEqual([]);
+
+      // A checkpoint written before the configuration was recorded has only the command's result: with a deployment
+      // that names a file, nothing tells whether it still holds what the data was restored with, so the App is not
+      // started; with inline content, the request itself carries it.
+      await expect(retry({ restore: {} })).rejects.toMatchObject({
+        code: 'RESTORE_CONFIG_MISSING',
+      });
+      expect(deployed).toHaveLength(1);
+      await retry({ restore: {} }, spec('copy-r', withCli));
+      expect(deployed.at(-1)?.config).toEqual(spec('copy-r', withCli).config);
+    } finally {
+      await rm(volumes, { recursive: true, force: true });
+    }
+  });
+});

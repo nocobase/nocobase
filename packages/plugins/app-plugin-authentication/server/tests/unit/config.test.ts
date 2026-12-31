@@ -82,6 +82,25 @@ describe('resolveAuthSecrets', () => {
     });
   });
 
+  it.each([
+    [
+      [{ version: 1, value: PLACEHOLDER_SECRET }],
+      'auth.secrets[0].value is still set to the placeholder',
+    ],
+    [
+      [
+        { version: 2, value: 'own' },
+        { version: 1, value: ` ${PLACEHOLDER_SECRET}` },
+      ],
+      'auth.secrets[1].value is still set to the placeholder',
+    ],
+    [[{ version: 1, value: '  ' }], 'auth.secrets[0].value must not be empty'],
+  ])('refuses an unusable key in auth.secrets: %j', (own, message) => {
+    expect(() => resolveAuthSecrets({ secrets: own }, secrets)).toThrow(
+      message,
+    );
+  });
+
   it('falls back to auth.secret without secrets keys', () => {
     expect(
       resolveAuthSecrets(

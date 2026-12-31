@@ -16,7 +16,7 @@ export interface ConsultationIdentity {
 export function useConsultationIdentity(
   notice: ConsultationNotice | undefined,
 ): ConsultationIdentity {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const runId = !notice?.agentId ? notice?.runId : null;
   const run = useQuery(
     {

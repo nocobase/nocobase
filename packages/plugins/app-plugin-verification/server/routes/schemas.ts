@@ -3,11 +3,8 @@ import { z } from 'zod';
 
 import { nameSchema } from '../config.js';
 import type {
-  BindPhoneInput,
   CodeTiming,
-  IssueStepUpTokenInput,
   PhoneView,
-  SendVerificationCodeInput,
   StepUpCredential,
 } from '../../shared/contracts.js';
 
@@ -18,7 +15,11 @@ const otp = z
     description: 'The six-digit code received over the registered channel.',
   });
 
-export const sendInput: z.ZodType<SendVerificationCodeInput> = z.strictObject({
+export const sendInput: z.ZodObject<{
+  scene: z.ZodString;
+  phone: z.ZodOptional<z.ZodString>;
+  purpose: z.ZodOptional<z.ZodString>;
+}> = z.strictObject({
   scene: nameSchema,
   phone: z.string().min(1).max(256).optional().meta({
     description:
@@ -28,11 +29,17 @@ export const sendInput: z.ZodType<SendVerificationCodeInput> = z.strictObject({
     .optional()
     .meta({ description: 'The registered purpose, required for stepUp.' }),
 });
-export const stepUpInput: z.ZodType<IssueStepUpTokenInput> = z.strictObject({
+export const stepUpInput: z.ZodObject<{
+  purpose: z.ZodString;
+  code: z.ZodString;
+}> = z.strictObject({
   purpose: nameSchema,
   code: otp,
 });
-export const phoneInput: z.ZodType<BindPhoneInput> = z.strictObject({
+export const phoneInput: z.ZodObject<{
+  phone: z.ZodString;
+  code: z.ZodString;
+}> = z.strictObject({
   phone: z.string().refine(isE164, 'Expected an E.164 phone number.'),
   code: otp,
 });

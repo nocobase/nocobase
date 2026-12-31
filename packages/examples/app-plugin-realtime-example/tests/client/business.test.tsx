@@ -1,7 +1,15 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Route, Routes, useLocation } from 'react-router';
+import { useEffect } from 'react';
+import { Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -13,6 +21,7 @@ import {
   type AuthClient,
 } from '@nocobase/app-plugin-authentication/client';
 import type { TaskBody } from '@nocobase/app-plugin-notification-example/realtime';
+import { RouteDialog } from '../../client/components/route-dialog.js';
 import plugin from '../../client/index.js';
 import Business from '../../client/pages/business/index.js';
 import Tasks from '../../client/pages/business/tasks.js';
@@ -20,8 +29,14 @@ import TaskCreate from '../../client/pages/business/task-create.js';
 import TaskDetail from '../../client/pages/business/task-detail.js';
 import Exports from '../../client/pages/business/exports.js';
 
+/** The browser's Back button. */
+let goBack: () => void;
 function Location() {
   const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    goBack = () => void navigate(-1);
+  });
   return (
     <output aria-label='location'>
       {location.pathname}
@@ -41,6 +56,7 @@ async function setup(
   let rejectList = false;
   let rejectWrite = 0;
   let rejectCreate = false;
+  let heldCreate: Promise<void> | undefined;
   let denyDetail = false;
   const writes: unknown[] = [];
   const watches = new Set<RealtimeWatchOptions<unknown>>();
@@ -81,7 +97,7 @@ async function setup(
           },
         );
       },
-      fetch: answerApi(({ path, method, json }) => {
+      fetch: answerApi(async ({ path, method, json }) => {
         if (path === 'realtimeExample/exports') {
           if (method === 'POST')
             return Response.json(
@@ -119,6 +135,7 @@ async function setup(
           };
         }
         if (path === 'notificationExample/tasks' && method === 'POST') {
+          if (heldCreate) await heldCreate;
           if (rejectCreate)
             return Response.json(
               { error: { reason: 'UNAVAILABLE' } },
@@ -172,6 +189,14 @@ async function setup(
     denyWrite(status: number) {
       rejectWrite = status;
     },
+    /** Holds the next create until the returned function is called. */
+    holdCreate() {
+      let release!: () => void;
+      heldCreate = new Promise((resolve) => {
+        release = resolve;
+      });
+      return release;
+    },
     failCreate(value: boolean) {
       rejectCreate = value;
     },
@@ -199,18 +224,25 @@ it('validates the routed form, preserves failed input, then updates the board an
   await user.click(
     within(dialog).getByRole('button', { name: 'Create', exact: true }),
   );
-  expect(within(dialog).getByLabelText('Title *')).toHaveFocus();
-  await user.type(within(dialog).getByLabelText('Title *'), 'Review launch');
-  await user.type(
-    within(dialog).getByLabelText('Description *'),
-    'Verify release notes',
-  );
+  const title = within(dialog).getByRole('textbox', { name: 'Title' });
+  const description = within(dialog).getByRole('textbox', {
+    name: 'Description',
+  });
+  for (const control of [
+    title,
+    description,
+    within(dialog).getByRole('combobox', { name: 'Assignee' }),
+  ])
+    expect(control).toHaveAttribute('aria-required', 'true');
+  expect(title).toHaveFocus();
+  await user.type(title, 'Review launch');
+  await user.type(description, 'Verify release notes');
   test.failCreate(true);
   await user.click(
     within(dialog).getByRole('button', { name: 'Create', exact: true }),
   );
   await within(dialog).findByText('The request failed. Please try again.');
-  expect(within(dialog).getByLabelText('Title *')).toHaveValue('Review launch');
+  expect(title).toHaveValue('Review launch');
   test.failCreate(false);
   test.failList(true);
   await user.click(
@@ -253,6 +285,111 @@ it('validates the routed form, preserves failed input, then updates the board an
     within(detail).queryByRole('button', { name: 'Retry' }),
   ).not.toBeInTheDocument();
   await screen.findByText('No tasks yet');
+});
+
+it.each(['Escape', 'Cancel', 'Close'])(
+  'asks before %s discards a new task that has input',
+  async (way) => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'New task' }));
+    const leave = async () => {
+      const dialog = screen.getByRole('dialog', { name: 'New task' });
+      if (way === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(within(dialog).getByRole('button', { name: way }));
+    };
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await user.type(title, 'Review launch');
+    await leave();
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Keep editing',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(title).toHaveValue('Review launch');
+    await leave();
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  },
+);
+
+it('keeps a new task open until its save settles, whichever way it is closed, and then shows why it failed', async () => {
+  const test = await setup();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('link', { name: 'New task' }));
+  const title = await screen.findByRole('textbox', { name: 'Title' });
+  await user.type(title, 'Review launch');
+  await user.type(
+    screen.getByRole('textbox', { name: 'Description' }),
+    'Check the plan',
+  );
+  const dialog = screen.getByRole('dialog', { name: 'New task' });
+  test.failCreate(true);
+  const release = test.holdCreate();
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await user.keyboard('{Escape}');
+  await act(async () => goBack());
+  await waitFor(() =>
+    expect(screen.getByLabelText('location')).toHaveTextContent('/tasks/new'),
+  );
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(dialog).toBeInTheDocument();
+  await act(async () => release());
+  expect(await within(dialog).findByRole('alert')).toBeVisible();
+  expect(title).toHaveValue('Review launch');
+});
+
+it('keeps a dialog open until a form inside reports that its save settled', async () => {
+  const user = userEvent.setup();
+  await renderWithApp(
+    <Routes>
+      <Route path='/orders' element={<Outlet />}>
+        <Route
+          path='edit'
+          element={
+            <RouteDialog title='Edit'>
+              <form aria-label='Edit form' />
+            </RouteDialog>
+          }
+        />
+      </Route>
+    </Routes>,
+    {
+      plugins: [plugin()],
+      namespace: '@nocobase/app-plugin-realtime-example',
+      route: '/orders/edit',
+    },
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Edit' });
+  const close = () => within(dialog).getByRole('button', { name: 'Close' });
+  // What a `FeedbackForm` announces around its save.
+  const announce = (phase: 'start' | 'end') =>
+    fireEvent(
+      within(dialog).getByRole('form', { name: 'Edit form' }),
+      new CustomEvent('nocobase:form-submit', {
+        bubbles: true,
+        detail: { phase },
+      }),
+    );
+  announce('start');
+  await user.click(close());
+  await user.keyboard('{Escape}');
+  expect(dialog).toBeInTheDocument();
+  announce('end');
+  await user.click(close());
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
 });
 
 const initialTask: TaskBody = {

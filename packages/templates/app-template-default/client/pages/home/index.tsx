@@ -1,76 +1,62 @@
+import {
+  CommandDialog,
+  usePluginRows,
+} from '@nocobase/app-plugin-foundation/client/page-kit';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArrowRightIcon,
   CheckIcon,
   CopyIcon,
   MessageSquareTextIcon,
   SparklesIcon,
 } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
+import { Link } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
+import { StatusBadge } from '#components/status-badge';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '#components/ui/card';
+import { Card, CardDescription, CardTitle } from '#components/ui/card';
 
+import {
+  useAllowedPageIds,
+  useRouteAccess,
+  useRouteTree,
+} from '../../routing/route-context.js';
 import { CAPABILITIES, type Capability } from './capabilities.js';
-import { PromptDialog } from './prompt-dialog.js';
+import {
+  capabilityCards,
+  capabilityTargets,
+  unregisteredCapabilities,
+  type CapabilityCardTarget,
+} from './capability-targets.js';
 import { useCopy } from './use-copy.js';
 
 const STEPS = ['describe', 'build', 'review'] as const;
 
+/** Product names, the same in every language. */
+const EDITION_LABELS = { pro: 'Pro', enterprise: 'Enterprise' } as const;
+
+/** System settings › Plugins: who may open it may read which plugins the application has installed. */
+const PLUGINS_PAGE = '@nocobase/app-plugin-foundation:plugins';
+
+/**
+ * How long the installed plugins read for the cards stay current. Plugins change only when the application is
+ * rebuilt or `pnpm dev` restarts, and a source checkout reads every plugin's manifest and its own source to answer.
+ */
+const PLUGINS_STALE_TIME = 5 * 60 * 1000;
+
 export default function HomePage(): ReactElement {
-  const { t } = useTranslation();
-  const [selected, setSelected] = useState<Capability>();
-  const [open, setOpen] = useState(false);
-  // Changes on every opening, so the dialog remounts and drops the edits of the previous one.
-  const [openCount, setOpenCount] = useState(0);
-
-  const openCapability = (capability: Capability): void => {
-    setSelected(capability);
-    setOpenCount((count) => count + 1);
-    setOpen(true);
-  };
-
   return (
     <PageContainer>
       <AgentIntro />
-      <section
-        aria-labelledby='home-capabilities'
-        className='flex flex-col gap-4'
-      >
-        <div className='flex flex-col gap-1'>
-          <h2 id='home-capabilities' className='text-base font-medium'>
-            {t('home.capabilitiesTitle')}
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            {t('home.capabilitiesDescription')}
-          </p>
-        </div>
-        <ul className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          {CAPABILITIES.map((capability) => (
-            <li key={capability.id} className='flex'>
-              <CapabilityCard
-                capability={capability}
-                onOpen={() => openCapability(capability)}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
-      {selected ? (
-        <PromptDialog
-          key={openCount}
-          capability={selected}
-          open={open}
-          onOpenChange={setOpen}
-        />
-      ) : null}
+      <Capabilities />
     </PageContainer>
   );
 }
@@ -82,7 +68,7 @@ function AgentIntro(): ReactElement {
   const example = t('home.example.text');
 
   return (
-    <section className='grid gap-8 rounded-2xl border border-border bg-linear-to-br from-primary/5 via-card to-card p-6 md:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center'>
+    <section className='grid gap-8 rounded-2xl border border-border bg-card p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center'>
       <div className='flex flex-col gap-6'>
         <div className='flex flex-col gap-4'>
           <p className='flex items-center gap-2 text-sm font-medium text-primary'>
@@ -149,48 +135,181 @@ function AgentIntro(): ReactElement {
   );
 }
 
-function CapabilityCard({
-  capability,
-  onOpen,
-}: {
-  readonly capability: Capability;
-  readonly onOpen: () => void;
-}): ReactElement {
+/**
+ * The built-in capabilities the viewer can open, each card leading straight to its page. A viewer who may see
+ * System settings › Plugins also sees, in their place in the list, the capabilities whose plugin the application has
+ * installed without enabling it; such a card opens the command that enables it.
+ */
+function Capabilities(): ReactElement | null {
   const { t } = useTranslation();
-  const prefix = `home.capabilities.${capability.id}`;
-  const Icon = capability.icon;
+  const routes = useRouteTree();
+  const { denied, loading } = useRouteAccess();
+  const allowed = useAllowedPageIds();
+  const targets = useMemo(
+    () => (loading ? [] : capabilityTargets(CAPABILITIES, routes, denied)),
+    [routes, denied, loading],
+  );
+  const unregistered = useMemo(
+    () => unregisteredCapabilities(CAPABILITIES, routes),
+    [routes],
+  );
+  // Only who may read the plugins asks for them: anyone else would get 403 and could not enable one anyway.
+  const { rows, packageManager, deployed } = usePluginRows({
+    enabled: allowed.has(PLUGINS_PAGE) && unregistered.length > 0,
+    staleTime: PLUGINS_STALE_TIME,
+  });
+  const cards = useMemo(() => {
+    const candidates = new Set(
+      unregistered.map(({ packageName }) => packageName),
+    );
+    // The plugins page offers the same command for each of them.
+    const enableable = new Set(
+      rows
+        .filter(
+          ({ enabled, status, plugin }) =>
+            !enabled &&
+            status !== 'unknown' &&
+            candidates.has(plugin.packageName),
+        )
+        .map(({ plugin }) => plugin.packageName),
+    );
+    return capabilityCards(CAPABILITIES, targets, enableable);
+  }, [rows, targets, unregistered]);
+  const [enabling, setEnabling] = useState<string>();
+  if (!cards.length) return null;
+  const notEnabled = cards.some(({ kind }) => kind === 'enable');
 
   return (
+    <section
+      aria-labelledby='home-capabilities'
+      className='flex flex-col gap-4'
+    >
+      <div className='flex flex-col gap-1'>
+        <h2 id='home-capabilities' className='text-base font-medium'>
+          {t('home.capabilitiesTitle')}
+        </h2>
+        <p className='text-sm text-muted-foreground'>
+          {notEnabled
+            ? t('home.capabilitiesDescriptionWithNotEnabled')
+            : t('home.capabilitiesDescription')}
+        </p>
+      </div>
+      <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+        {cards.map((card) => (
+          <li key={card.capability.id} className='flex'>
+            <CapabilityCard card={card} onEnable={setEnabling} />
+          </li>
+        ))}
+      </ul>
+      {notEnabled ? (
+        <CommandDialog
+          open={
+            enabling ? { kind: 'enable', packageName: enabling } : undefined
+          }
+          rows={rows}
+          packageManager={packageManager}
+          deployed={deployed}
+          onClose={() => setEnabling(undefined)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function CapabilityCard({
+  card,
+  onEnable,
+}: {
+  readonly card: CapabilityCardTarget;
+  /** Opens the enable command of the plugin a card that is not enabled names. */
+  readonly onEnable: (packageName: string) => void;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const descriptionId = useId();
+  const { capability } = card;
+  const prefix = `home.capabilities.${capability.id}`;
+  const copy = capability.copy?.[i18n.language] ?? capability.copy?.['en-US'];
+  const title = copy?.title ?? t(`${prefix}.title`);
+  const description = copy?.description ?? t(`${prefix}.description`);
+  const className =
+    'group flex w-full rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+
+  if (card.kind === 'page')
+    return (
+      <Link to={card.path} className={className}>
+        <CardBody
+          capability={capability}
+          title={title}
+          description={description}
+        />
+      </Link>
+    );
+  return (
+    // ui-component-exception: the whole card opens the dialog, like the link of an enabled card; Button's height, padding, centering, border, hover and press offset would all have to be overridden
     <button
       type='button'
-      onClick={onOpen}
-      className='group flex w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+      className={className}
+      aria-haspopup='dialog'
+      aria-label={t('home.notEnabledLabel', { title })}
+      aria-describedby={descriptionId}
+      onClick={() => onEnable(card.packageName)}
     >
-      <Card className='w-full transition-[translate,box-shadow,background-color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:bg-hover group-hover:shadow-md motion-reduce:transition-none motion-reduce:group-hover:translate-y-0'>
-        <CardHeader className='gap-3'>
-          {/* The chip only deepens its tint on hover rather than inverting: swapping a light background and a dark icon
-              passes both through the same color halfway, where the icon vanishes for a moment and reads as a flicker. */}
-          <span className='flex size-9 items-center justify-center rounded-lg bg-primary/5 text-primary ring-1 ring-transparent transition-[background-color,box-shadow] duration-200 ease-out group-hover:bg-primary/10 group-hover:ring-border motion-reduce:transition-none'>
-            <Icon
-              className='size-4 transition-transform duration-200 ease-out group-hover:scale-110 motion-reduce:transition-none'
-              aria-hidden
-            />
-          </span>
-          <div className='flex flex-col gap-1'>
-            <CardTitle>{t(`${prefix}.title`)}</CardTitle>
-            <CardDescription className='leading-6'>
-              {t(`${prefix}.description`)}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardFooter className='mt-auto justify-between text-sm text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground'>
-          {t('home.viewPrompts', { count: capability.prompts.length })}
-          <ArrowRightIcon
-            className='size-4 transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none'
-            aria-hidden
-          />
-        </CardFooter>
-      </Card>
+      <CardBody
+        capability={capability}
+        title={title}
+        description={description}
+        descriptionId={descriptionId}
+        status={
+          <StatusBadge tone='neutral'>{t('home.notEnabled')}</StatusBadge>
+        }
+      />
     </button>
+  );
+}
+
+function CardBody({
+  capability,
+  title,
+  description,
+  descriptionId,
+  status,
+}: {
+  readonly capability: Capability;
+  readonly title: string;
+  readonly description: string;
+  readonly descriptionId?: string;
+  /** Marks a capability whose plugin is not enabled, whose icon is then muted. */
+  readonly status?: ReactNode;
+}): ReactElement {
+  const Icon = capability.icon;
+  return (
+    <Card className='w-full flex-row items-start gap-3 px-4 transition-[box-shadow,background-color] duration-200 ease-out group-hover:bg-hover group-hover:shadow-sm motion-reduce:transition-none'>
+      <span
+        className={
+          status
+            ? 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'
+            : 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary transition-colors duration-200 ease-out group-hover:bg-primary/10 motion-reduce:transition-none'
+        }
+      >
+        <Icon className='size-4' aria-hidden />
+      </span>
+      <div className='flex min-w-0 flex-1 flex-col gap-1'>
+        <div className='flex items-center justify-between gap-2'>
+          <CardTitle className='text-sm font-semibold'>{title}</CardTitle>
+          <div className='flex shrink-0 items-center gap-1.5'>
+            {status}
+            {capability.edition ? (
+              // ui-component-exception: names the commercial edition the capability comes with, not a status
+              <Badge variant='outline' className='text-primary'>
+                {EDITION_LABELS[capability.edition]}
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+        <CardDescription id={descriptionId} className='leading-6'>
+          {description}
+        </CardDescription>
+      </div>
+    </Card>
   );
 }

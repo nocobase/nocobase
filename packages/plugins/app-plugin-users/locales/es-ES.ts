@@ -5,6 +5,7 @@ const esES: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Invitar a personas por correo electrónico',
       resendInvitation: 'Reenviar una invitación',
+      revokeInvitation: 'Revocar una invitación',
       createUser: 'Crear un usuario',
       updateUser: 'Editar un usuario',
       deleteUser: 'Eliminar un usuario',

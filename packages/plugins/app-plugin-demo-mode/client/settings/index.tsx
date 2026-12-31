@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
@@ -24,15 +25,12 @@ export type {
 
 export type { DemoLabelKind, DemoSettingsOptions } from './context.js';
 
-const settings = (id: string, action: string) => ({
-  resource: { type: 'settings', id },
-  action,
-});
-
 /** What the signed-in person may see on the page. */
 function useAccess() {
-  const readData = useCan(settings('demoMode.data', 'read'));
-  const readConfiguration = useCan(settings('demoMode.configuration', 'read'));
+  const readData = useCan(actionAccess('demoMode.data', 'read'));
+  const readConfiguration = useCan(
+    actionAccess('demoMode.configuration', 'read'),
+  );
   return {
     pending: readData.isPending || readConfiguration.isPending,
     readData: readData.can,
@@ -41,7 +39,7 @@ function useAccess() {
 }
 
 /**
- * The demo's read-only overview: its data, how visitors enter, and the daily reset.
+ * The demo overview: its data, how visitors enter, and the daily reset.
  * An application mounts it on a route of its own, passing the names of its dataset counts.
  */
 export function DemoModeSettings(

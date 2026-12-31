@@ -18,6 +18,8 @@ export type DatabaseExplorerErrorCode =
   | 'CONNECTION_UNREACHABLE'
   | 'SCHEMA_READ_DENIED'
   | 'COLLECTION_NOT_FOUND'
+  | 'COLLECTION_UNRESOLVABLE'
+  | 'INSPECTION_TIMEOUT'
   | 'INVALID_LIST_OPTIONS'
   | 'INVALID_CURSOR';
 
@@ -94,6 +96,8 @@ export interface ListCollectionsQuery {
   readonly pageSize?: number;
   /** A `nextPageToken` from the previous page, passed back unchanged. */
   readonly pageToken?: string;
+  /** Drop the connection's cached Collection definitions before reading. */
+  readonly refresh?: boolean;
 }
 
 /**
@@ -102,7 +106,12 @@ export interface ListCollectionsQuery {
  * client can read these types without reaching the server package.
  */
 export type DatabaseExplorerErrorStatus =
-  'INVALID_ARGUMENT' | 'PERMISSION_DENIED' | 'NOT_FOUND' | 'UNAVAILABLE';
+  | 'INVALID_ARGUMENT'
+  | 'FAILED_PRECONDITION'
+  | 'PERMISSION_DENIED'
+  | 'NOT_FOUND'
+  | 'UNAVAILABLE'
+  | 'DEADLINE_EXCEEDED';
 
 /**
  * A failure with a canonical status and a stable reason, thrown by the read
@@ -110,13 +119,19 @@ export type DatabaseExplorerErrorStatus =
  * domain, with `code` as its `reason`.
  */
 export class DatabaseExplorerError extends Error {
+  public readonly metadata: Readonly<Record<string, unknown>> | undefined;
+
   public constructor(
     public readonly code: DatabaseExplorerErrorCode,
     public readonly status: DatabaseExplorerErrorStatus,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & {
+      /** Machine-readable facts the response carries as `error.metadata`. */
+      readonly metadata?: Readonly<Record<string, unknown>>;
+    },
   ) {
     super(message, options);
+    this.metadata = options?.metadata;
     this.name = 'DatabaseExplorerError';
   }
 }

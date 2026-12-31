@@ -8,7 +8,7 @@ export function LayoutHeader({
   return (
     <header
       className={cn(
-        'flex h-16 shrink-0 items-center border-b border-border bg-background/85 px-3 backdrop-blur-xl md:px-4',
+        'flex h-(--app-header-height) shrink-0 items-center border-b border-border bg-background/85 px-3 backdrop-blur-xl md:px-4',
         className,
       )}
       {...props}

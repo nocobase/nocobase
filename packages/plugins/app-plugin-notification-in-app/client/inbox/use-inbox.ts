@@ -3,15 +3,7 @@
  * `QueryClientProvider`, keep every query under `inboxKeys.all`, and apply mutations optimistically before settling
  * with a refetch.
  */
-import {
-  realtimeClientToken,
-  createRealtimeRefresh,
-  refreshRealtimeQueries,
-  useRealtimeReadiness,
-  watchReadiness,
-  useApiClient,
-  useService,
-} from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -24,12 +16,11 @@ import {
   type UseInfiniteQueryResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import {
   fetchInbox,
   fetchUnreadByCategory,
-  fetchUnreadCount,
   markInboxRead,
   mutateInboxItem,
   type InboxItem,
@@ -37,8 +28,8 @@ import {
   type InboxListResponse,
   type InboxMutationAction,
 } from '../api.js';
-import { IN_APP_NOTIFICATION_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { INBOX_PAGE_SIZE, inboxKeys, type InboxListFilters } from './keys.js';
+import { useInboxReadiness } from './use-inbox-unread.js';
 
 /** The pages `useInboxItems` has loaded. */
 export type InboxPages = InfiniteData<InboxListResponse, string | undefined>;
@@ -80,19 +71,8 @@ export function useInboxItems(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextPageToken,
     placeholderData: keepPreviousData,
-  });
-}
-
-/** How many of the viewer's messages are unread. */
-export function useInboxUnreadCount(): UseQueryResult<number> {
-  const client = useApiClient();
-  const ready = useInboxReadiness();
-  return useQuery({
-    enabled: ready,
-    queryKey: inboxKeys.unread,
-    queryFn: ({ signal }) => fetchUnreadCount(client, signal),
-    retry: false,
-    staleTime: 30_000,
+    // `useInboxRefresh` reads every inbox query once when the browser comes back online.
+    refetchOnReconnect: false,
   });
 }
 
@@ -109,6 +89,7 @@ export function useInboxUnreadByCategory(): UseQueryResult<
       (await fetchUnreadByCategory(client, signal)).categories,
     retry: false,
     staleTime: 30_000,
+    refetchOnReconnect: false,
   });
 }
 
@@ -165,6 +146,7 @@ export function useInboxActions(): InboxActions {
     queryClient.invalidateQueries({ queryKey: inboxKeys.all });
 
   const mark = useMutation({
+    mutationKey: inboxKeys.mark,
     mutationFn: ({
       id,
       action,
@@ -235,80 +217,4 @@ export function useInboxActions(): InboxActions {
     }),
     [markAsync, readAllAsync, pending],
   );
-}
-
-/**
- * Refetches every inbox query when the inbox changes: a message arrives, is read or deleted, the realtime connection
- * reopens, or the window regains focus. `extraTopics` are further realtime topics whose events refresh it too, such
- * as an application's own topic for what it adds to each message.
- */
-/** Sources wait for their own topics as well as the native inbox topic. */
-export function useInboxReadiness(
-  extraTopics: readonly string[] = [],
-): boolean {
-  return useRealtimeReadiness([
-    IN_APP_NOTIFICATION_REALTIME_TOPIC,
-    ...extraTopics,
-  ]);
-}
-
-const refreshOwners = new WeakMap<
-  QueryClient,
-  Map<string, { count: number; close: () => void }>
->();
-
-export function useInboxRefresh(extraTopics: readonly string[] = []): void {
-  const realtime = useService(realtimeClientToken);
-  const queryClient = useQueryClient();
-  const topics = [
-    ...new Set([IN_APP_NOTIFICATION_REALTIME_TOPIC, ...extraTopics]),
-  ]
-    .sort()
-    .join('\n');
-  useEffect(() => {
-    let owners = refreshOwners.get(queryClient);
-    if (!owners) {
-      owners = new Map();
-      refreshOwners.set(queryClient, owners);
-    }
-    let shared = owners.get(topics);
-    if (!shared) {
-      const scheduled = createRealtimeRefresh((signal) =>
-        refreshRealtimeQueries(
-          queryClient,
-          { queryKey: inboxKeys.all },
-          signal,
-        ),
-      );
-      const barrier = watchReadiness(realtime, topics.split('\n'), {
-        onRecovery: scheduled.retry,
-        onEvent: (topic, event) => {
-          if (
-            topic !== IN_APP_NOTIFICATION_REALTIME_TOPIC ||
-            (event.payload as { kind?: unknown } | null)?.kind ===
-              'inbox.changed'
-          )
-            scheduled.request();
-        },
-      });
-
-      window.addEventListener('focus', scheduled.request);
-      shared = {
-        count: 0,
-        close: () => {
-          barrier.close();
-          window.removeEventListener('focus', scheduled.request);
-          scheduled.close();
-        },
-      };
-      owners.set(topics, shared);
-    }
-    shared.count++;
-    return () => {
-      if (--shared.count === 0) {
-        shared.close();
-        owners.delete(topics);
-      }
-    };
-  }, [realtime, queryClient, topics]);
 }

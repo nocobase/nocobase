@@ -105,7 +105,7 @@ import {
 } from './git-credentials.ts';
 import { PROCESS_TAG_ENV } from '../core/process-tree.ts';
 import { QuotaReportSchema, type QuotaReport } from '@nocobase/agent-protocol';
-import { EventSpool } from '../core/events.ts';
+import { CANCEL_UPLOAD_MS, EventSpool } from '../core/events.ts';
 import { isDiskFull } from '../lib/disk-full.ts';
 import { LeaseKeeper, LOST_CODES } from '../core/lease.ts';
 import { ensurePnpmStore } from '../core/pnpm-store.ts';
@@ -149,6 +149,7 @@ type Ending =
   | { kind: 'upgrade' }
   | { kind: 'cancel' }
   | { kind: 'lost'; code: string }
+  | { kind: 'rejected'; detail: string }
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
@@ -388,6 +389,9 @@ export class RunWorker {
   private readonly delivered = new Set<string>();
   /** Inputs handed to `steer()` in the current turn and not yet picked up by the agent. */
   private readonly steered = new Set<string>();
+  private uploads = new AbortController();
+  private terminalReported = false;
+  private turnSummaries = '';
   private summaryText: string | undefined;
   private readonly usage: Usage[] = [];
   private ending: Ending | undefined;
@@ -437,18 +441,34 @@ export class RunWorker {
       runId: this.runId,
       client: this.client,
       firstSeq: payload.run.firstSeq,
+      conversation: payload.outputBlocks
+        ? {
+            probe: () => this.pollStatus(this.uploads.signal),
+            signal: () => this.uploads.signal,
+          }
+        : undefined,
       flushIntervalMs: timings.eventFlushMs,
       redactor: this.redactor,
       log: this.deps.log,
       onFatal: (error) => {
         if (LOST_CODES.has(error.reason))
           this.end({ kind: 'lost', code: error.reason });
+        else {
+          const cause = this.redactor.text(`${error.reason}: ${error.message}`);
+          this.end({
+            kind: 'rejected',
+            detail: `The server rejected run events (${cause.slice(0, 1_000)}). The runner stopped the agent.`,
+          });
+        }
       },
       onResponse: (body) => this.answered(body),
     });
     if (payload.outputBlocks === true) {
-      this.preview = new PreviewTransport(this.client, this.runId, (body) =>
-        this.answered(body),
+      this.preview = new PreviewTransport(
+        this.client,
+        this.runId,
+        (body) => this.answered(body),
+        () => this.uploads.signal,
       );
       this.output = new OutputWriter(
         (event) => {
@@ -503,12 +523,12 @@ export class RunWorker {
   }
 
   /** Polls status now; the daemon sends SIGUSR2 when its heartbeat learns of a cancel. */
-  async pollStatus(): Promise<void> {
+  async pollStatus(signal?: AbortSignal): Promise<boolean> {
     try {
       const status = await this.client.get(
         routePath(RUNNER_ROUTES.status, { runId: this.runId }),
         StatusResponseSchema,
-        { timeoutMs: 10_000 },
+        { timeoutMs: 10_000, signal },
       );
       if (
         status.status === 'cancelled' ||
@@ -516,12 +536,14 @@ export class RunWorker {
         status.status === 'completed'
       ) {
         this.end({ kind: 'lost', code: 'RUN_NOT_ACTIVE' });
-        return;
+        return false;
       }
       this.absorb(status.cancelRequested, status.inputs);
+      return this.ending === undefined;
     } catch (error) {
       if (error instanceof ApiError && LOST_CODES.has(error.reason))
         this.end({ kind: 'lost', code: error.reason });
+      return false;
     }
   }
 
@@ -636,11 +658,21 @@ export class RunWorker {
   }
 
   /** POSTs a final report, retrying transient failures. False when the run is no longer this runner's. */
-  private async report(route: string, body: unknown): Promise<boolean> {
+  private async report(route: string, body: object): Promise<boolean> {
+    const complete = this.preview && route.endsWith('/complete');
+    let probeAt = Date.now() + 60_000;
+    let confirmed = false;
+    let fallback = false;
     const deadline = Date.now() + (this.timings.reportTimeoutMs ?? 10 * 60_000);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await this.client.request('POST', route, body);
+        await this.client.request(
+          'POST',
+          route,
+          fallback ? { ...body, summary: 'Run completed.' } : body,
+        );
+        if (this.preview && !route.endsWith('/start'))
+          this.terminalReported = true;
         return true;
       } catch (error) {
         if (
@@ -649,6 +681,30 @@ export class RunWorker {
           Date.now() > deadline
         )
           throw error;
+        // Only an explicit gateway rejection after a healthy read can discard the reply.
+        if (
+          complete &&
+          !fallback &&
+          error.apiStatus === undefined &&
+          error.status >= 500 &&
+          Date.now() >= probeAt
+        ) {
+          if (confirmed) {
+            fallback = true;
+            this.deps.log(
+              `run ${this.runId}: completion rejected after status check; reporting without reply`,
+            );
+            continue;
+          }
+          confirmed = await this.pollStatus();
+          if (confirmed) continue;
+        } else {
+          confirmed = false;
+          if (fallback) {
+            fallback = false;
+            probeAt = Date.now() + 60_000;
+          }
+        }
         const terminal = route.endsWith('/complete') || route.endsWith('/fail');
         const detail =
           terminal && error.apiStatus === undefined
@@ -675,6 +731,7 @@ export class RunWorker {
         `run ${this.runId}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
       );
       if (this.ending?.kind === 'lost') return 'leaseLost';
+      if (this.ending?.kind === 'rejected') await this.stopTool();
       return await this.finishFailed(
         isDiskFull(error) ? 'runnerDiskFull' : 'unknown',
         error instanceof Error ? error.message : String(error),
@@ -688,7 +745,7 @@ export class RunWorker {
           this.runId,
         );
       // A failed stop/save retains the original directory. No separate recovery protocol is maintained.
-      await this.saveLocal(!this.retainWorkspace).catch((error: unknown) =>
+      await this.saveLocal().catch((error: unknown) =>
         log(
           `Directory retained: ${this.prepared?.workspace?.workDir ?? this.record.workDir}: ${String(error)}`,
         ),
@@ -736,8 +793,13 @@ export class RunWorker {
             `run ${this.runId}: release failed: ${error instanceof Error ? error.message : String(error)}`,
           ),
         );
-      // A lost run's events can no longer be delivered; everything else was drained before reporting.
-      if (this.spool.size === 0 || this.ending?.kind === 'lost')
+      // A fatal response or a lost lease makes further delivery impossible.
+      if (
+        this.terminalReported ||
+        this.spool.size === 0 ||
+        this.ending?.kind === 'lost' ||
+        this.spool.failure !== undefined
+      )
         await this.spool.remove();
       await removeRecord(this.deps.paths, this.runId);
     }
@@ -928,6 +990,7 @@ export class RunWorker {
     const hostTools = await writeHostTools({
       binDir,
       helpersDir: path.join(deps.paths.home, 'helpers'),
+      home: deps.paths.home,
       ...(credentialHelper === undefined
         ? {}
         : { helper: credentialHelper.helper, urls: credentialHelper.urls }),
@@ -1033,6 +1096,9 @@ export class RunWorker {
           'sessionUnavailable',
           'The original session id was not reported. Restore the session or explicitly change Agent.',
         );
+      // Antigravity reports a snapshot per prompt. A prior successful turn's depleted window
+      // must not extend the wait on a later turn with a different reset.
+      if (payload.tool.kind === 'antigravity') this.quota = undefined;
       const handle = adapter.start({
         ...(payload.outputBlocks ? { outputBlocks: true } : {}),
         strictSession: payload.session?.strict,
@@ -1084,7 +1150,8 @@ export class RunWorker {
         this.recordEvent(next.value);
       }
       if (this.ending !== undefined) return this.finishEnding();
-      const result = await handle.result;
+      const result = await Promise.race([handle.result, ended]);
+      if (result === 'ended') return this.finishEnding();
       this.handle = undefined;
       // Steered inputs the agent never picked up go into the next turn.
       this.steered.clear();
@@ -1092,6 +1159,14 @@ export class RunWorker {
       this.sessionId = result.sessionId ?? this.sessionId;
       this.confirmedSessionId = result.sessionId ?? this.confirmedSessionId;
       this.summaryText = result.summary ?? this.summaryText;
+      if (this.payload.outputBlocks && result.summary)
+        this.turnSummaries = [
+          this.turnSummaries,
+          this.redactor.text(result.summary),
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(-100_000);
 
       if (this.ending !== undefined) return this.finishEnding();
       if (result.exit === 'error') {
@@ -1210,7 +1285,30 @@ export class RunWorker {
 
   private async drainEvents(): Promise<boolean> {
     this.output?.end();
-    await this.preview?.drain();
+    if (this.preview) {
+      const budget = Math.min(
+        this.ending?.kind === 'cancel' ? CANCEL_UPLOAD_MS : 30_000,
+        this.timings.reportTimeoutMs ?? 30_000,
+      );
+      // A cancellation can arrive while completion is already draining.
+      const interrupt = () => {
+        if (this.ending?.kind === 'cancel') this.uploads.abort();
+      };
+      this.abort.signal.addEventListener('abort', interrupt);
+      // This signal also bounds requests already in flight when the adapter finished.
+      const timer = setTimeout(() => this.uploads.abort(), budget);
+      try {
+        const [delivered] = await Promise.all([
+          this.spool.drain(budget, this.uploads.signal),
+          this.preview.drain(),
+        ]);
+        return delivered;
+      } finally {
+        clearTimeout(timer);
+        this.abort.signal.removeEventListener('abort', interrupt);
+        this.spool.stop();
+      }
+    }
     return this.spool.drain(this.timings.reportTimeoutMs ?? 10 * 60_000);
   }
 
@@ -1255,12 +1353,7 @@ export class RunWorker {
 
   private writerStopFailure?: string;
 
-  private retainWorkspace = false;
-
-  private async saveLocal(
-    remove = false,
-    bestEffortEvents = false,
-  ): Promise<string> {
+  private async saveLocal(): Promise<string> {
     await this.stopTool();
     if (this.writerStopFailure === undefined) {
       try {
@@ -1272,8 +1365,6 @@ export class RunWorker {
     const workDir = this.prepared?.workspace?.workDir;
     if (workDir === undefined) return '';
     // Stopping this run never commits, pushes or removes shared code.
-    void remove;
-    void bestEffortEvents;
     if (this.writerStopFailure !== undefined) {
       const meta = await readWorkspaceMeta(this.deps.paths, workDir);
       if (meta)
@@ -1303,12 +1394,20 @@ export class RunWorker {
     const saved = await this.saveLocal();
     await this.drainEvents();
     if (this.ending !== undefined) return this.finishEnding();
+    const lost = this.spool.undeliveredEvents;
+    const reply =
+      lost && this.turnSummaries
+        ? this.redactor.text(this.turnSummaries)
+        : this.summary();
+    const summary = saved === '' ? reply : reply + '\n\n' + saved;
     try {
       await this.report(
         routePath(RUNNER_ROUTES.complete, { runId: this.runId }),
         {
-          summary:
-            saved === '' ? this.summary() : `${this.summary()}\n\n${saved}`,
+          summary: this.preview
+            ? summary.slice(-100_000).replace(/^[\uDC00-\uDFFF]/u, '')
+            : summary,
+          ...(this.preview ? { undeliveredEvents: lost } : {}),
           handledInputIds: [...this.delivered],
           usage: this.usage,
           ...(this.sessionId === undefined
@@ -1318,8 +1417,14 @@ export class RunWorker {
         },
       );
     } catch (error) {
-      if (error instanceof ApiError && error.reason === 'RUN_INPUT_PENDING')
+      if (error instanceof ApiError && error.reason === 'RUN_INPUT_PENDING') {
+        if (this.preview) {
+          this.uploads = new AbortController();
+          this.preview.resume();
+          this.spool.start();
+        }
         return 'inputPending';
+      }
       if (
         error instanceof ApiError &&
         error.reason === 'RUN_CANCEL_REQUESTED'
@@ -1353,18 +1458,15 @@ export class RunWorker {
   private async finishFailed(
     reason: FailureReason,
     unredacted: string,
-    remove = false,
   ): Promise<WorkerOutcome> {
-    const detail = this.redactor.text(unredacted);
     await this.updateRecord({ phase: 'reporting' }).catch(() => undefined);
     const repos = await this.repoReports(false).catch(() => []);
     let saved: string;
     if (reason === 'runnerDiskFull') {
       this.spool.stop();
       try {
-        saved = await this.saveLocal(false, true);
+        saved = await this.saveLocal();
       } catch (error) {
-        this.retainWorkspace = true;
         saved = `Local preservation did not finish; workspace retained for recovery: ${this.redactor.text(String(error))}`;
         this.deps.log(`run ${this.runId}: ${saved}`);
       }
@@ -1375,14 +1477,18 @@ export class RunWorker {
         ),
       );
     } else {
-      saved = await this.saveLocal(remove);
+      saved = await this.saveLocal();
       await this.drainEvents();
     }
 
+    // A rejection can arrive during the final drain of an already-failing turn.
+    const rejected = this.ending?.kind === 'rejected' ? this.ending : undefined;
+    const failure = rejected === undefined ? reason : 'unknown';
+    const detail = this.redactor.text(rejected?.detail ?? unredacted);
     try {
       await this.report(routePath(RUNNER_ROUTES.fail, { runId: this.runId }), {
-        reason,
-        ...(reason === 'toolQuota' && this.quota ? { quota: this.quota } : {}),
+        reason: failure,
+        ...(failure === 'toolQuota' && this.quota ? { quota: this.quota } : {}),
         detail: saved === '' ? detail : `${detail}\n\n${saved}`,
         handledInputIds: [...this.delivered],
         usage: this.usage,
@@ -1394,27 +1500,29 @@ export class RunWorker {
         return 'leaseLost';
       throw error;
     }
-    this.deps.log(`run ${this.runId}: failed (${reason}): ${detail}`);
+    this.deps.log(`run ${this.runId}: failed (${failure}): ${detail}`);
     return 'failed';
   }
 
   private async finishEnding(): Promise<WorkerOutcome> {
     const ending = this.ending;
     await this.stopTool();
-    if (ending?.kind === 'lost') await this.saveLocal(true);
+    if (ending?.kind === 'lost') await this.saveLocal();
     switch (ending?.kind) {
       case 'lost':
         this.deps.log(
           `run ${this.runId}: lease lost (${ending.code}); tool stopped`,
         );
         return 'leaseLost';
+      case 'rejected':
+        return this.finishFailed('unknown', ending.detail);
       case 'cancel': {
-        const saved = await this.saveLocal(true);
+        if (this.preview && this.uploads.signal.aborted)
+          this.uploads = new AbortController();
+        const saved = await this.saveLocal();
         this.writeEvent({
           type: 'status',
-          content: saved.includes('Recovery required:')
-            ? `Cancelled. ${saved}`
-            : 'Cancelled.',
+          content: saved !== '' ? `Cancelled. ${saved}` : 'Cancelled.',
           meta: { status: 'cancelled' },
         });
         await this.drainEvents();
@@ -1440,7 +1548,6 @@ export class RunWorker {
         await this.finishFailed(
           'runnerUpgrade',
           'The runner interrupted this attempt to install an update.',
-          true,
         );
         return 'stopped';
       }

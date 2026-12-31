@@ -12,8 +12,17 @@ import {
 import { EXIT_CODES, type ExitCode } from '@nocobase/agent-protocol';
 import { z, ZodError } from 'zod';
 
-import { UsageError } from './command.ts';
 import { AppApiError } from './http.ts';
+
+export class UsageError extends Error {
+  readonly exit: ExitCode;
+
+  constructor(message: string, exit: ExitCode = EXIT_CODES.validation) {
+    super(message);
+    this.name = 'UsageError';
+    this.exit = exit;
+  }
+}
 
 export type Envelope = CommandJson;
 
@@ -93,6 +102,9 @@ export function errorJsonOf(
     const details = {
       ...(error.status ? { httpStatus: error.status } : {}),
       ...(error.apiStatus ? { status: error.apiStatus } : {}),
+      ...(error.fieldViolations?.length
+        ? { fieldViolations: error.fieldViolations }
+        : {}),
       ...(error.metadata === undefined ? {} : { metadata: error.metadata }),
     };
     return {

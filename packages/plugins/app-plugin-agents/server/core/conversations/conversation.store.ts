@@ -24,7 +24,7 @@ import {
   attachmentView,
   storedAttachments,
   type StoredAttachment,
-} from './attachments.js';
+} from './stored-attachments.js';
 
 export interface ConversationRecord {
   readonly projectId?: string | null;
@@ -313,6 +313,7 @@ export function metadataOf(record: MessageRecord): MessageMetadata {
   const {
     runnerContext: _private,
     nativeOutcome: _nativeOutcome,
+    modelFailureDetails: _modelFailureDetails,
     ...metadata
   } = jsonObject(record.metadata);
   return metadata;

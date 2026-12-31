@@ -6,7 +6,7 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createKnowledgeRoutes } from '../server/routes/api.js';
+import { createKnowledgeRoutes } from '../server/standalone-routes.js';
 import type { KnowledgeSearchProvider } from '../server/services/search.js';
 import { chunksRepo, docsRepo } from '../server/services/store.js';
 import type { KnowledgeDoc } from '../shared/knowledge.js';

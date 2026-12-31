@@ -50,6 +50,7 @@ export interface DatabaseAuthorizationApi {
 
 /** What the plugin learns during setup; read by the extension routes. */
 export interface DatabaseHost {
+  readonly resources: import('@nocobase/authorization/core').ResourceRegistry;
   readonly compositeResources: CompositeResourceApi;
   middleware(): MiddlewareHandler<AuthorizationEnv>;
   readonly connection?: DatabaseConnection;

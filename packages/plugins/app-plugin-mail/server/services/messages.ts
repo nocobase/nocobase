@@ -6,11 +6,13 @@ import {
   type MailFolderChoices,
   type MailListConversationMessagesInput,
   type MailListMessagesInput,
+  type MailMessageFilter,
   type MailMessage,
   type MailMessageSummary,
   type MailOperationContext,
   type MailPage,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import { requireOwnedAccount, requireOwnedMessage } from './access.js';
 import { type MailServiceDependencies } from './dependencies.js';
 import { assertProviderResult } from './errors.js';
@@ -24,6 +26,7 @@ export class MailMessagesService {
   public constructor(
     private readonly dependencies: MailServiceDependencies<
       | 'countUnreadMessages'
+      | 'countMessages'
       | 'deleteMessage'
       | 'getFolderCatalog'
       | 'getAccount'
@@ -32,6 +35,7 @@ export class MailMessagesService {
       | 'listFolders'
       | 'listLabels'
       | 'listMessages'
+      | 'listConversations'
       | 'moveMessage'
       | 'saveMessageContent'
       | 'updateMessageLabels'
@@ -135,6 +139,20 @@ export class MailMessagesService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.dependencies.store.listMessages(context.actorId, input);
+  }
+
+  public countMessages(
+    context: MailOperationContext,
+    input: MailMessageFilter,
+  ): Promise<number> {
+    return this.dependencies.store.countMessages(context.actorId, input);
+  }
+
+  public listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.dependencies.store.listConversations(context.actorId, input);
   }
 
   public async retryMessageContent(

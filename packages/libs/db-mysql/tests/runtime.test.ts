@@ -1,6 +1,10 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
 import knex from 'knex';
-import { describe, expect, it } from 'vitest';
-import mysql from '../src/index.js';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import mysql, {
+  connectionConfigFields,
+  type MysqlConnectionConfig,
+} from '../src/index.js';
 
 function createRuntime() {
   const client = knex({ client: 'mysql2' });
@@ -175,4 +179,11 @@ it('follows the connection when the driver returns JSON as text', () => {
   expect(form({})).toBe('parsed');
   expect(form({ jsonStrings: false })).toBe('parsed');
   expect(form({ jsonStrings: true })).toBe('text');
+});
+
+it('lists every typed Mysql connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof MysqlConnectionConfig>();
 });

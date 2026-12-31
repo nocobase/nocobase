@@ -114,7 +114,7 @@ export function NotificationLogsView({
                 defaultValue: 'Delivery operations',
               })}
             </div>
-            <h1 className='text-2xl font-semibold tracking-tight'>
+            <h1 className='text-2xl font-semibold tracking-tight max-md:py-0.5 max-md:text-xl'>
               {t('notificationLogs.logs.title', {
                 defaultValue: 'Notification logs',
               })}
@@ -504,16 +504,14 @@ function statusTone(status: NotificationStatus): {
 } {
   if (status === 'completed' || status === 'accepted')
     return {
-      badge:
-        'border-(--status-success)/20 bg-(--status-success-background) text-(--status-success)',
+      badge: 'bg-(--status-success-background) text-(--status-success)',
     };
   if (status === 'failed' || status === 'unknown' || status === 'partial')
     return {
-      badge: 'border-destructive/20 bg-destructive/10 text-destructive',
+      badge: 'bg-destructive/10 text-destructive',
     };
   return {
-    badge:
-      'border-(--status-warning)/20 bg-(--status-warning-background) text-(--status-warning)',
+    badge: 'bg-(--status-warning-background) text-(--status-warning)',
   };
 }
 

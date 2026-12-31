@@ -132,45 +132,48 @@ export function ruleScopes(
   selection?: PermissionWorkspaceSelection,
 ): readonly RuleScope[] {
   if (!resource) return [];
-  return resource.actions.flatMap<RuleScope>((action) =>
-    resource.type === 'database.collection'
-      ? [
-          {
-            id: actionKey({ action: action.name }),
+  const table = catalog.collections.find((entry) => entry.name === resource.id);
+  return resource.actions
+    .filter((action) => action.name !== 'create')
+    .flatMap<RuleScope>((action) =>
+      resource.type === 'database.collection'
+        ? [
+            {
+              id: actionKey({ action: action.name }),
+              action: action.name,
+              actionTitle: action.title,
+              title: resource.title,
+              collection: resource.id,
+              fields: table?.fields ?? [],
+              recordAccess: table?.recordAccess ?? [],
+            },
+          ]
+        : (resource.dataScopes?.[action.name] ?? []).map((scope) => ({
+            id: actionKey({ action: action.name, scopeKey: scope.key }),
             action: action.name,
+            scopeKey: scope.key,
             actionTitle: action.title,
-            title: resource.title,
-            collection: resource.id,
-            fields:
-              catalog.collections.find((entry) => entry.name === resource.id)
-                ?.fields ?? [],
-            recordAccess: catalog.recordAccess
-              .filter(
-                (entry) =>
-                  entry.collections.includes('*') ||
-                  entry.collections.includes(resource.id),
-              )
-              .map((entry) => entry.key),
-          },
-        ]
-      : (resource.dataScopes?.[action.name] ?? []).map((scope) => ({
-          id: actionKey({ action: action.name, scopeKey: scope.key }),
-          action: action.name,
-          scopeKey: scope.key,
-          actionTitle: action.title,
-          title: permissionScopeTitle(
-            resource,
-            scope,
-            selection,
-            action.name,
-            collectionTitles(catalog),
-          ),
-          collection: scope.collection,
-          fields: scope.fields,
-          recordAccess: scope.recordAccess,
-        })),
+            title: permissionScopeTitle(
+              resource,
+              scope,
+              selection,
+              action.name,
+              collectionTitles(catalog),
+            ),
+            collection: scope.collection,
+            fields: scope.fields,
+            recordAccess: scope.recordAccess,
+          })),
+    );
+}
+export function hasWideDefault(rule: DefaultAccessRule): boolean {
+  return rule.actions.some(
+    ({ selection }) =>
+      selection.type === 'all' ||
+      (selection.type === 'recordAccess' && selection.key === 'allRecords'),
   );
 }
+
 export function replaceRuleScope(
   rule: DefaultAccessRule,
   scope: RuleScope,

@@ -1,6 +1,52 @@
 import { expect, it } from 'vitest';
-import { claudeQuota, codexQuota } from '../../src/agent/adapters/quota.ts';
+import {
+  antigravityQuota,
+  claudeQuota,
+  codexQuota,
+} from '../../src/agent/adapters/quota.ts';
 import { classifyCodexFailure } from '../../src/agent/adapters/codex/classify.ts';
+import { classifyClaudeFailure } from '../../src/agent/adapters/classify.ts';
+import { classifyOpencodeFailure } from '../../src/agent/adapters/opencode/classify.ts';
+import { classifyPiFailure } from '../../src/agent/adapters/pi/protocol.ts';
+
+it.each([
+  [
+    'Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.',
+    'toolQuota',
+  ],
+  ['Usage limit reached', 'toolQuota'],
+  ['Subscribe to Pro to keep going', 'toolQuota'],
+  ['HTTP 429', 'toolRateLimit'],
+  ['Too many requests', 'toolRateLimit'],
+])(
+  'distinguishes spent allowance from throttling for %s',
+  (message, reason) => {
+    const expected = { reason, message };
+    expect(classifyOpencodeFailure({ error: message })).toEqual(expected);
+    expect(
+      classifyOpencodeFailure({
+        error: message,
+        status: 429,
+        errorType: 'provider.rate-limit',
+      }),
+    ).toEqual(expected);
+    expect(
+      classifyClaudeFailure({
+        resultErrors: [message],
+        assistantError: 'rate_limit',
+        apiErrorStatus: 429,
+      }),
+    ).toEqual(expected);
+    expect(classifyPiFailure({ message })).toEqual(expected);
+    expect(
+      classifyCodexFailure({
+        message,
+        codexErrorInfo: { rateLimitExceeded: { httpStatusCode: 429 } },
+      }),
+    ).toEqual(expected);
+  },
+);
+
 it('reports allowed/warning usage but blocks rejected quota only, respecting overage', () => {
   for (const status of ['allowed', 'allowed_warning'])
     expect(
@@ -188,4 +234,104 @@ it('identifies only complete Codex account usage as a replacement', () => {
     codexQuota({ ...account, limitId: 'codex_other' })?.replacesUsage,
   ).toBeUndefined();
   expect(codexQuota(undefined)).toBeUndefined();
+});
+
+it('reads only the leased Antigravity group and keeps reset times on their own windows', () => {
+  const data = {
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              {
+                id: 'gemini-weekly',
+                window: 'weekly',
+                remaining_fraction: 0.6020509600639343,
+                reset_time: '2026-12-21T06:18:27Z',
+              },
+              {
+                id: 'gemini-5h',
+                window: '5h',
+                remaining_fraction: 0,
+                reset_time: '2026-12-16T13:18:27Z',
+              },
+            ],
+          },
+          {
+            name: 'Claude and GPT models',
+            buckets: [
+              { id: '3p-weekly', window: 'weekly', remaining_fraction: 1 },
+              {
+                id: '3p-5h',
+                window: '5h',
+                remaining_fraction: 0.5,
+                reset_time: 'bad',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  expect(antigravityQuota(data, 'gemini-4-neon')?.windows).toEqual([
+    {
+      scope: 'provider',
+      target: 'gemini',
+      window: 'seven_day',
+      usedPercent: (1 - 0.6020509600639343) * 100,
+      exhausted: false,
+      resetsAt: '2026-12-21T06:18:27.000Z',
+    },
+    {
+      scope: 'provider',
+      target: 'gemini',
+      window: 'five_hour',
+      usedPercent: 100,
+      exhausted: true,
+      resetsAt: '2026-12-16T13:18:27.000Z',
+    },
+  ]);
+  for (const model of ['claude-sonnet-5-5', 'gpt-5']) {
+    const report = antigravityQuota(data, model, true);
+    expect(report?.windows).toEqual([
+      {
+        scope: 'provider',
+        target: '3p',
+        window: 'seven_day',
+        usedPercent: 0,
+        exhausted: false,
+        resetsAt: null,
+      },
+      {
+        scope: 'provider',
+        target: '3p',
+        window: 'five_hour',
+        usedPercent: 50,
+        exhausted: false,
+        resetsAt: null,
+      },
+      {
+        scope: 'provider',
+        target: '3p',
+        window: 'account',
+        exhausted: true,
+        resetsAt: null,
+      },
+    ]);
+  }
+  expect(antigravityQuota(data, 'other')).toBeUndefined();
+  expect(
+    antigravityQuota({ command: { data: { groups: [null, {}] } } }, 'gemini'),
+  ).toBeUndefined();
+  expect(antigravityQuota(undefined, 'other', true)?.windows).toEqual([
+    {
+      scope: 'model',
+      target: 'other',
+      window: 'account',
+      exhausted: true,
+      resetsAt: null,
+    },
+  ]);
 });

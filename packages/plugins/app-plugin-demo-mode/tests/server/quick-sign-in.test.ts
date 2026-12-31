@@ -17,7 +17,11 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DemoAccountSummary } from '../../shared/data.js';
-import { accountRoutes } from '../../server/routes/accounts.js';
+import { DEMO_VISITOR_SESSION } from '../../shared/accounts.js';
+import { demoSessionHooks } from '../../server/management.js';
+import listAccounts from '../../server/routes/accounts/list.js';
+import signInDefault from '../../server/routes/accounts/sign-in-default.js';
+import signInAccount from '../../server/routes/accounts/sign-in.js';
 import { demoDataToken, demoModeServiceToken } from '../../server/tokens.js';
 
 const require = createRequire(import.meta.url);
@@ -110,7 +114,8 @@ async function routes(): Promise<Hono> {
   api.on(['GET', 'POST'], '/auth/*', (context) =>
     auth.handler(context.req.raw),
   );
-  api.route('/', await accountRoutes.createRouter(app as never));
+  for (const route of [listAccounts, signInDefault, signInAccount])
+    api.route('/', await route.createRouter(app as never));
   return new Hono().route('/api', api);
 }
 
@@ -168,6 +173,7 @@ beforeAll(async () => {
     secret: 'development-secret-at-least-32-characters',
     emailAndPassword: { enabled: true },
     session: { storeSessionInDatabase: true },
+    databaseHooks: demoSessionHooks(undefined),
   });
   ordinaryAuth = auth;
   const users = createUserAdministrationService({
@@ -313,6 +319,31 @@ describe('demo quick sign-in', () => {
       ['eve', false],
       ['owner', false],
     ]);
+  });
+
+  it('marks quick sign-in sessions, but not password sign-ins, as a visitor’s', async () => {
+    const token = async (response: Response) => {
+      const read = await call('GET', '/auth/get-session', {
+        cookie: cookieOf(response),
+      });
+      return ((await read.json()) as { session: { token: string } }).session
+        .token;
+    };
+    for (const route of ['ann/signIn', 'signInDefault'])
+      expect(
+        await token(await call('POST', `/demoMode/accounts/${route}`)),
+      ).toMatch(new RegExp(`^${DEMO_VISITOR_SESSION}`, 'u'));
+    const password = await auth.handler(
+      new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'owner@example.com',
+          password: 'private-admin-password',
+        }),
+      }),
+    );
+    expect(await token(password)).toMatch(/^demo-password_/u);
   });
 
   it('ends the previous session when a visitor switches accounts', async () => {

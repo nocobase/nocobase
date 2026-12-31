@@ -7,9 +7,9 @@ contributed by an application plugin:
   `GET /routes-example/root` with `defineRootRoutes()`;
 - `server/routes/api.ts` contributes authenticated
   `GET /api/routesExample`, answering `{ data }`, with `defineApiRoutes()`;
-- `client/routes.ts` contributes the authenticated `/routes-example` page with
-  `defineAppRoutes()`, the only Client route API: there is no separate settings
-  or dev surface;
+- `client/routes.ts` declares the business page with `defineAppRoutes()` and an independent settings entry with `defineSystemSettingsRoutes()` and `pageAccess('settings.routesExample')`.
+- `client/routes.ts` also declares the request desk at `/routes-workspace`, a module with its own sidebar (`sidebar`): inside it the Default shell replaces the main menu with the desk's pages, Back, the `New request` primary action and a footer shortcut to the settings page; `client/pages/workspace/` holds its pages, and the request detail keeps the box it was opened from selected with `useNavigationSelection`.
+- `client/routes.ts` also declares the document library at `/routes-library`, whose sidebar draws its own content (`sidebar.contentLoader`): `client/pages/library/library-sidebar.tsx` shows a folder tree and colored labels from the library's data in place of the menu of the route's children, follows the desktop icon mode through `collapsed` and closes the phone drawer through `closeMobile`, while Back, the `New document` primary action and the settings shortcut stay the shell's. The shell loads it only once the viewer enters the library.
 - `client/react-providers.ts` contributes a synchronous React Provider with
   `defineClientReactProviders`;
 - `client/components/` contains React Provider component implementations;
@@ -35,12 +35,14 @@ menu entry, as the App page in this example does. Pages with children must place
 Each entry page declares `authz`; nothing is inferred from the route name. Nested pages inherit it, and an entry page that omits it registers with a development warning and a default of `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. The App page checks a page grant:
 
 ```ts
+import { defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
+
 defineAppRoutes([
   {
     name: 'index',
     path: '/routes-example',
     auth: 'required',
-    authz: { resource: { type: 'page', id: 'index' }, action: 'access' },
+    authz: pageAccess('index'),
     componentLoader: () => import('./pages/routes-example-page.js'),
   },
 ]);
@@ -79,8 +81,7 @@ functions with a test container. Complex domains may instead extract a focused
 factory that returns its own `Hono`; do not add a helper that mutates a caller's
 router only to make tests easier.
 
-The Examples template already registers this plugin. To enable it in another
-workspace App, run from the repository root, choosing the target with `--app`:
+To enable this plugin in a workspace App, run from the repository root, choosing the target with `--app`:
 
 ```bash
 pnpm nocobase plugin register @nocobase/app-plugin-routes-example --workspace-root . --app app-template-default --dry-run --json
@@ -96,10 +97,7 @@ The Client entry imports the factory from
 `defineClientPlugins()`. The Server entry imports the definition from
 `@nocobase/app-plugin-routes-example/server` and adds `routesExample` to
 `defineServerPlugins()` without calling it. Keep the App's existing registrations,
-including authentication. See the Examples template's
-[Client registration](../../templates/app-template-examples/client/plugins.ts)
-and [Server registration](../../templates/app-template-examples/server/plugins.ts)
-for complete examples.
+including authentication.
 
 The page URL includes the App's configured basename. For example, with
 `APP_BASE_PATH=/main`, open `/main/routes-example`; its API request is sent to

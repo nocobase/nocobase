@@ -1,12 +1,14 @@
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { clientAuthenticatorTypesToken } from '@nocobase/app-plugin-authentication/client';
 import { authorizationSettingsToken } from '@nocobase/app-plugin-authorization/client/settings';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { apiKeyClient } from './api-keys-client.js';
 import { API_KEYS_NAMESPACE } from './namespace.js';
 
 /**
- * Adds API keys to Roles and permissions › Permission check: a system key or a member's personal key is checked as a
+ * Adds `authClient.apiKey.*` to the application's authentication client, and API keys to Roles and permissions › Permission check: a system key or a member's personal key is checked as a
  * request made with it, its holder's permissions narrowed by the key's.
  */
 export class ApiKeysServiceProvider extends ServiceProvider<ClientApplication> {
@@ -15,6 +17,13 @@ export class ApiKeysServiceProvider extends ServiceProvider<ClientApplication> {
 
   public override boot(): Promise<void> {
     const { container } = this.app;
+    if (container.has(clientAuthenticatorTypesToken))
+      this.releases.push(
+        container.resolve(clientAuthenticatorTypesToken).register({
+          type: 'api-key',
+          clientPlugin: () => apiKeyClient(),
+        }),
+      );
     if (!container.has(authorizationSettingsToken)) return Promise.resolve();
     const settings = container.resolve(authorizationSettingsToken);
     this.releases.push(

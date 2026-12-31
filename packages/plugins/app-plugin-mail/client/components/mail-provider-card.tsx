@@ -1,7 +1,13 @@
 import { PlugZap } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { useTranslation } from '@nocobase/i18n/client';
+
+import { mailProviderKnownName } from '../lib/mail-provider-label.js';
 import type { MailProviderView } from '../mail-client.js';
+import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { StatusBadge } from './status-badge.js';
+import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
 
@@ -24,38 +30,37 @@ export function MailProviderCard({
   connecting = false,
   onConnect,
 }: MailProviderCardProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const knownName = mailProviderKnownName(provider, t);
   const capabilities = Object.entries(provider.capabilities)
     .filter(([, enabled]) => enabled)
     .map(([name]) => name);
 
   return (
-    <Card className='flex h-full flex-col p-5 shadow-sm'>
+    <Card className='flex h-full flex-col p-5'>
       <div className='flex items-start justify-between gap-4'>
         <div className='flex min-w-0 items-center gap-3'>
           <span className='grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
             <PlugZap aria-hidden='true' className='size-5' />
           </span>
           <div className='min-w-0'>
-            <h3 className='truncate font-semibold'>{provider.label}</h3>
+            <h3 className='truncate font-semibold'>
+              {knownName ?? provider.label}
+            </h3>
             <p className='truncate text-xs text-muted-foreground'>
-              {provider.name}
+              {knownName ? provider.label : provider.name}
             </p>
           </div>
         </div>
         {connectedAccounts > 0 ? (
-          <span className='rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary'>
-            {connectedLabel}
-          </span>
+          <StatusBadge tone='info'>{connectedLabel}</StatusBadge>
         ) : null}
       </div>
       <div className='mt-4 flex flex-wrap gap-1.5'>
         {capabilities.map((capability) => (
-          <span
-            className='rounded-md border bg-muted/40 px-2 py-1 text-xs text-muted-foreground'
-            key={capability}
-          >
+          <Badge key={capability} variant='secondary'>
             {capabilityLabel(capability)}
-          </span>
+          </Badge>
         ))}
       </div>
       <Button

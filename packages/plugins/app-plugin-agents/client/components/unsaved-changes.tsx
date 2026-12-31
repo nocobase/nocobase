@@ -32,7 +32,7 @@ export function UnsavedChangesBoundary({
   readonly guard: UnsavedChangesGuard;
   readonly children?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { answer } = guard;
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   // A dialog held in component state keeps its guard while closed: a question still open when its content goes away

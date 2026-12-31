@@ -19,6 +19,9 @@ function exportedNames(file) {
     allowJs: true,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    // Only follow exports from the packed files. Ambient libraries are not package exports.
+    noLib: true,
+    types: [],
     skipLibCheck: true,
     noEmit: true,
   };
@@ -107,6 +110,18 @@ export function checkAvatarInitialsPackage(directory) {
   );
 }
 
+export function checkRequiredMarkPackage(directory) {
+  return checkRuntimePackage(directory, ['RequiredMark'], []);
+}
+
+export function checkListPlaceholderPackage(directory) {
+  return checkRuntimePackage(
+    directory,
+    ['ListEmpty', 'ListError', 'ListNoResults'],
+    ['ListPlaceholderOptions'],
+  );
+}
+
 /** The exports the agents Registry items import from the agents plugin, by the subpath they import them from. */
 const AGENTS_EXPORTS = [
   [
@@ -192,16 +207,29 @@ export function checkRelease(
       'utf8',
     ),
   ),
+  authorizationRegistry = JSON.parse(
+    fs.readFileSync(
+      path.join(repo, 'ui-library/registry/authorization/registry.json'),
+      'utf8',
+    ),
+  ),
 ) {
   const work = fs.mkdtempSync(
     path.join(os.tmpdir(), 'registry-runtime-release-'),
   );
   try {
+    const packages = new Map();
     for (const [itemName, checkPackage, source, packageName] of [
       ['feedback-form', checkFormFeedbackPackage, registry],
       ['property-fields', checkAvatarInitialsPackage, registry],
       ['loading', checkPendingFeedbackPackage, registry],
       ['pending-button', checkPendingFeedbackPackage, registry],
+      ['list-feedback', checkListPlaceholderPackage, registry],
+      [
+        'default-access-editor',
+        checkRequiredMarkPackage,
+        authorizationRegistry,
+      ],
       // The thinking level menu imports these plugin exports.
       [
         'agent-picker',
@@ -216,36 +244,46 @@ export function checkRelease(
         '@nocobase/app-plugin-agents',
       ],
     ].filter(
-      // The components are required; an agents registry without these items has nothing to check.
+      // The components are required; an agents or authorization registry without these items has nothing to check.
       ([itemName, , source]) =>
         source === registry ||
         source.items.some((entry) => entry.name === itemName),
     )) {
       const runtimePackage = packageName ?? '@nocobase/app-client';
       const floor = runtimeFloor(source, itemName, runtimePackage);
-      const itemWork = path.join(work, itemName);
-      fs.mkdirSync(itemWork);
+      const spec = `${runtimePackage}@${floor}`;
       try {
-        const [packed] = JSON.parse(
-          run('npm', [
-            'pack',
-            `${runtimePackage}@${floor}`,
-            `--registry=${registryUrl}`,
-            '--ignore-scripts',
-            '--json',
-            '--pack-destination',
+        // Several items share a floor. Check each against the same immutable tarball for this run.
+        if (!packages.has(spec)) {
+          const itemWork = path.join(work, itemName);
+          fs.mkdirSync(itemWork);
+
+          const [packed] = JSON.parse(
+            run('npm', [
+              'pack',
+              spec,
+              `--registry=${registryUrl}`,
+              '--ignore-scripts',
+              '--json',
+              '--pack-destination',
+              itemWork,
+              '--cache',
+              path.join(work, 'npm-cache'),
+            ]),
+          );
+          run('tar', [
+            '-xzf',
+            path.join(itemWork, packed.filename),
+            '-C',
             itemWork,
-            '--cache',
-            path.join(work, 'npm-cache'),
-          ]),
-        );
-        run('tar', [
-          '-xzf',
-          path.join(itemWork, packed.filename),
-          '-C',
-          itemWork,
-        ]);
-        const directory = path.join(itemWork, 'package');
+          ]);
+
+          packages.set(spec, {
+            directory: path.join(itemWork, 'package'),
+            integrity: packed.integrity,
+          });
+        }
+        const { directory, integrity } = packages.get(spec);
         if (itemName === 'feedback-form') {
           checkFormFeedbackPeer(
             registry,
@@ -260,7 +298,7 @@ export function checkRelease(
             'The downloaded runtime does not match the declared floor.',
           );
         console.log(
-          `${itemName} registry release allowed: ${runtimePackage}@${version} (${packed.integrity}).`,
+          `${itemName} registry release allowed: ${runtimePackage}@${version} (${integrity}).`,
         );
       } catch (error) {
         throw new Error(

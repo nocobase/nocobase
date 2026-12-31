@@ -3,7 +3,11 @@ import * as acp from '@agentclientprotocol/sdk';
 import { z } from 'zod';
 import { AgentProcess, isAuthRequired } from './agent-process.js';
 import type { AgentSpec } from './catalog.js';
-import { normalizeSessionChoices, type SessionChoice } from './protocol.js';
+import {
+  normalizeSessionChoices,
+  type SessionChoice,
+  type TurnUsage,
+} from './protocol.js';
 
 export { AgentProcess, errorMessage, isAuthRequired } from './agent-process.js';
 export type {
@@ -18,6 +22,38 @@ export type {
   RequestPermissionRequest,
   RequestPermissionResponse,
 } from '@agentclientprotocol/sdk';
+
+// Stable ACP no longer declares per-prompt usage. Older agents still send it as an extension.
+const tokens = z.number().int().nonnegative();
+const legacyUsage = z.object({
+  inputTokens: tokens,
+  outputTokens: tokens,
+  cachedReadTokens: tokens.nullish(),
+  cachedWriteTokens: tokens.nullish(),
+  thoughtTokens: tokens.nullish(),
+  totalTokens: tokens.nullish(),
+});
+
+export function promptUsage(response: acp.PromptResponse): TurnUsage | null {
+  if (!('usage' in response)) return null;
+  const parsed = legacyUsage.safeParse(response.usage);
+  if (!parsed.success) return null;
+  const usage = parsed.data;
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    ...(usage.cachedReadTokens == null
+      ? {}
+      : { cachedReadTokens: usage.cachedReadTokens }),
+    ...(usage.cachedWriteTokens == null
+      ? {}
+      : { cachedWriteTokens: usage.cachedWriteTokens }),
+    ...(usage.thoughtTokens == null
+      ? {}
+      : { thoughtTokens: usage.thoughtTokens }),
+    ...(usage.totalTokens == null ? {} : { totalTokens: usage.totalTokens }),
+  };
+}
 
 interface LegacyModels {
   currentModelId?: string;
@@ -59,6 +95,17 @@ export function sessionModels(
     : undefined;
 }
 
+/** Some agents expose modes through session/set_mode alongside model config options. */
+export function configuresMode(
+  options: readonly acp.SessionConfigOption[] | null | undefined,
+): boolean {
+  return (
+    options?.some(
+      (option) => option.type === 'select' && option.category === 'mode',
+    ) ?? false
+  );
+}
+
 export function sessionChoices(
   configOptions: readonly acp.SessionConfigOption[] | null | undefined,
   modes: acp.SessionModeState | null | undefined,
@@ -84,23 +131,25 @@ export function sessionChoices(
         ]
       : [],
   );
-  return normalizeSessionChoices(
-    choices.length || !modes
-      ? choices
-      : [
-          {
-            id: 'mode',
-            name: 'Mode',
-            category: 'mode',
-            currentValue: modes.currentModeId,
-            options: modes.availableModes.map((mode) => ({
-              value: mode.id,
-              name: mode.name,
-              ...(mode.description ? { description: mode.description } : {}),
-            })),
-          },
-        ],
-  );
+  if (
+    modes &&
+    !choices.some(
+      (choice) => choice.category === 'mode' || choice.id === 'mode',
+    )
+  ) {
+    choices.push({
+      id: 'mode',
+      name: 'Mode',
+      category: 'mode',
+      currentValue: modes.currentModeId,
+      options: modes.availableModes.map((mode) => ({
+        value: mode.id,
+        name: mode.name,
+        ...(mode.description ? { description: mode.description } : {}),
+      })),
+    });
+  }
+  return normalizeSessionChoices(choices);
 }
 
 /** Only an explicit missing session permits recovery. Authentication and transport errors must reach the caller. */
@@ -159,7 +208,7 @@ export async function configureSession(
     mode?.options.some((item) => item.value === value),
   );
   if (mode && wanted && mode.currentValue !== wanted) {
-    if (state.configOptions?.length) {
+    if (configuresMode(state.configOptions)) {
       const response = await process.agent.request(
         acp.methods.agent.session.setConfigOption,
         { sessionId, configId: mode.id, value: wanted },

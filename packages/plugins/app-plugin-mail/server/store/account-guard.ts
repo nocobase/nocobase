@@ -3,15 +3,22 @@ import type { AccountRow } from './rows.js';
 import { mailAccountRemoving } from '../services/errors.js';
 
 /** Call inside the writing transaction. Serialize writes with account removal. */
-export async function lockWritableAccount(
+export async function tryLockWritableAccount(
   query: QueryAdapter,
   accountId: string,
-): Promise<void> {
+): Promise<boolean> {
   const result = await query
     .updateTable<AccountRow>('mailAccounts')
     .set({ id: accountId })
     .where('id', '=', accountId)
     .where('status', '!=', 'removing')
     .execute();
-  if (result.updatedCount !== 1) throw mailAccountRemoving();
+  return result.updatedCount === 1;
+}
+export async function lockWritableAccount(
+  query: QueryAdapter,
+  accountId: string,
+): Promise<void> {
+  if (!(await tryLockWritableAccount(query, accountId)))
+    throw mailAccountRemoving();
 }

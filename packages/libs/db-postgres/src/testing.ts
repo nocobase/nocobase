@@ -7,9 +7,7 @@ import { postgres, postgresDriver, type PostgresOptions } from './index.js';
 
 /**
  * The server a test connects to, read from the variables the dialect's
- * integration suite also uses. The defaults are those of the PostgreSQL
- * service in the examples application's `docker-compose.yml`, which honours
- * the same `POSTGRES_PORT`.
+ * integration suite also uses.
  */
 export function postgresTestConnection(
   env: TestDatabaseEnvironment,

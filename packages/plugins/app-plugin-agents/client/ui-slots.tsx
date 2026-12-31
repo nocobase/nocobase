@@ -18,15 +18,27 @@ import {
   type AgentSlotProps,
 } from './ui-registry.js';
 
-/** Renders the components registered in `name` with `props`; nothing when there are none. */
+/**
+ * Renders the components registered in `name` with `props`; nothing when there are none. Without `scope`, only the
+ * components registered without one; with it, only those registered for that scope. With `scopes`, the components
+ * registered without one and those registered for any of these scopes.
+ */
 export function AgentSlotOutlet<S extends AgentSlotName>({
   name,
   props,
+  scope,
+  scopes,
 }: {
   readonly name: S;
   readonly props: AgentSlotProps[S];
+  readonly scope?: string;
+  readonly scopes?: readonly string[];
 }): ReactElement | null {
-  const entries = useAgentSlot(name);
+  const entries = useAgentSlot(name).filter((entry) =>
+    scopes && entry.scope !== undefined
+      ? scopes.includes(entry.scope)
+      : entry.scope === scope,
+  );
   if (!entries.length) return null;
   return createElement(
     Fragment,

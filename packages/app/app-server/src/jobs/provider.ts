@@ -12,7 +12,10 @@ import {
 import { loggingToken } from '../logging/index.js';
 import type { AppPluginApplication } from '../plugins/index.js';
 import type { AppJobsConfig } from './config.js';
-import { jobExecutorServiceToken } from './token.js';
+import {
+  jobExecutorServiceToken,
+  managedJobExecutorServiceToken,
+} from './token.js';
 
 export interface JobExecutorServiceProviderOptions {
   /** The application's `NODE_ENV`; the memory fallback is only reported outside development. */
@@ -44,6 +47,9 @@ export class JobExecutorServiceProvider extends ServiceProvider<AppPluginApplica
 
   public override register(): void {
     this.app.container.singleton(jobExecutorServiceToken, (container) =>
+      container.resolve(managedJobExecutorServiceToken),
+    );
+    this.app.container.singleton(managedJobExecutorServiceToken, (container) =>
       this.create(container),
     );
   }

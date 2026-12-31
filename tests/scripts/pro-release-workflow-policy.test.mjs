@@ -12,8 +12,13 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { parse } from 'yaml';
 
 import { treeAnnotationTitle } from '../../scripts/wait-for-pro-checks.mjs';
+import {
+  checkAnnotationTitle,
+  releaseAnnotationTitle,
+} from '../../scripts/wait-for-release-jobs.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const proWorkflows = ['v3-pro-release.yml'];
@@ -23,7 +28,13 @@ async function workflow(name) {
 }
 
 // The jobs of the open-source release that check out and publish Pro.
-const jointProJobs = ['pro-wait', 'pro-check', 'pro-candidate', 'pro-release'];
+const jointProJobs = [
+  'pro-wait',
+  'pro-pin',
+  'pro-check',
+  'pro-candidate',
+  'pro-release',
+];
 
 function workflowJob(source, job) {
   const start = source.indexOf(`\n  ${job}:\n`);
@@ -65,8 +76,12 @@ test('joint Pro release jobs keep the pnpm version declared by the release tooli
 });
 
 test('Pro workflows do not export commercial artifacts or caches', async () => {
-  for (const [name, source] of await proSources()) {
+  for (const [name, source] of [
+    ...(await proSources()),
+    ['v3-pro-compatibility.yml', await workflow('v3-pro-compatibility.yml')],
+  ]) {
     assert.doesNotMatch(source, /actions\/upload-artifact/u, name);
+    assert.doesNotMatch(source, /actions\/cache|upload-logs/u, name);
     assert.doesNotMatch(source, /^\s+cache:/mu, name);
     // The joint release reads the open-source release state and nothing else.
     for (const [download] of source.matchAll(
@@ -90,19 +105,21 @@ test('the open-source beta publishes only after Pro passed with its release cand
     release,
     /\(needs\.pro-candidate\.result == 'success' \|\| \(inputs\.skip_pro && needs\.pro-candidate\.result == 'skipped'\)\)/u,
   );
+  // pro-candidate ends only after the checks, but the release does not rely on that alone.
+  assert.match(release, /needs: \[[^\]]*\bpro-check\b[^\]]*\]/u);
+  assert.match(
+    release,
+    /\(needs\.pro-check\.result == 'success' \|\| \(inputs\.skip_pro && needs\.pro-check\.result == 'skipped'\)\)/u,
+  );
   const check = await jointProJob('pro-check');
   assert.match(check, /if: '!inputs\.skip_pro'/u);
-  assert.match(check, /uses: \.\/\.github\/actions\/verify-create-app/u);
-  assert.match(check, /pnpm release:build\n\s+pnpm release:test/u);
   const candidate = await jointProJob('pro-candidate');
   assert.match(candidate, /if: '!inputs\.skip_pro'/u);
-  assert.match(candidate, /needs: \[prepare, pro-check\]/u);
   const publish = await jointProJob('pro-release');
   for (const condition of [
     '!inputs.dry_run',
     '!inputs.skip_pro',
     "needs.pro-candidate.outputs.release == 'true'",
-    "needs.release.outputs.published == 'true'",
   ]) {
     assert.ok(publish.includes(condition), condition);
   }
@@ -120,8 +137,15 @@ test('the Pro checks wait for a running standalone Pro release before they check
   // It starts at once, so the wait overlaps prepare and the open-source jobs, and it does nothing but hold its place in the group.
   assert.doesNotMatch(wait, /^\s+needs:/mu);
   assert.doesNotMatch(wait, /uses: |git |gh |pnpm /u);
-  const check = await jointProJob('pro-check');
-  assert.match(check, /needs: \[prepare, pro-wait\]/u);
+  // The commit is pinned after the wait, and everything that checks out Pro follows the pin.
+  assert.match(await jointProJob('pro-pin'), /^[ ]{4}needs: pro-wait$/mu);
+  for (const job of ['pro-check', 'pro-candidate']) {
+    assert.match(
+      await jointProJob(job),
+      /^[ ]{4}needs: \[prepare, pro-pin\]$/mu,
+      job,
+    );
+  }
   // Every standalone Pro workflow holds the group the wait joins.
   for (const name of proWorkflows) {
     assert.match(
@@ -167,7 +191,7 @@ test('Pro publishes the pushed candidate commit without regenerating it', async 
     assert.ok(!publish.includes(regeneration), regeneration);
   }
   const publishing = publish.indexOf('publish-commercial-packages');
-  // It builds what pro-check's test leg built, never the root build with the private examples, which nothing checked before the open-source packages were published.
+  // It builds what pro-check's build leg built, never the root build with the private examples, which nothing checked before the open-source packages were published.
   assert.match(
     runBlock(publish, 'Install and build the candidate'),
     /^pnpm release:build$/mu,
@@ -175,6 +199,7 @@ test('Pro publishes the pushed candidate commit without regenerating it', async 
   assert.doesNotMatch(publish, /^\s+pnpm build$/mu);
   for (const check of [
     'test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"',
+    'test "$CHECKED_OUT" = "$GITLINK"',
     'test "$TAG_SHA" = "$GITLINK"',
     'pnpm install --frozen-lockfile',
     'pnpm release:build',
@@ -200,7 +225,9 @@ test('pro-candidate writes the Pro changelog into the tested tree as the standal
   );
   const order = [
     '- name: Version Pro packages',
+    '- name: Wait for the Pro checks\n',
     '- name: Verify the tree the Pro checks tested',
+    '- name: Verify the Pro versions are new',
     '- name: Name the Pro release',
     '- name: Create a Pro pull request read token',
     '- name: Write the changelog',
@@ -294,6 +321,64 @@ test('every job that versions a release versions it the same way, with version-f
     (standalone.match(/version-first-stable\.mjs --root \./gu) ?? []).length,
     2,
   );
+});
+
+// Every package a release publishes is on the NocoBase 3 version line (scripts/check-package-versions.mjs). prepare checks the open-source workspace once it is versioned, before anything is built or published, and every job that versions Pro checks Pro's public packages right after versioning them, whether or not Pro releases. The rule comes from the workflow tooling, so it applies even when the submodule pins an older open-source commit.
+test('every job that versions a release checks the versions it would publish', async () => {
+  const blocks = (job) => job.split(/\n(?=[ ]{6}- name: )/u);
+  const names = (job) =>
+    blocks(job).map((block) => /^[ ]{6}- name: (.+)$/mu.exec(block)?.[1]);
+  const step = (job, name) =>
+    blocks(job).find((block) => block.startsWith(`      - name: ${name}\n`));
+
+  const prepare = workflowJob(await workflow('v3-release.yml'), 'prepare');
+  const prepareSteps = names(prepare);
+  assert.equal(
+    prepareSteps[prepareSteps.indexOf('Sync template version') + 1],
+    'Check package versions',
+  );
+  assert.ok(
+    prepareSteps.indexOf('Check package versions') <
+      prepareSteps.indexOf('Verify versions actually changed'),
+  );
+  assert.ok(
+    step(prepare, 'Check package versions').includes(
+      '        run: node ../scripts/check-package-versions.mjs --root .\n',
+    ),
+  );
+
+  const standalone = await workflow('v3-pro-release.yml');
+  for (const [name, job] of [
+    ['v3-release.yml#pro-check', await jointProJob('pro-check')],
+    ['v3-release.yml#pro-candidate', await jointProJob('pro-candidate')],
+    ['v3-pro-release.yml#check', workflowJob(standalone, 'check')],
+    ['v3-pro-release.yml#release', workflowJob(standalone, 'release')],
+  ]) {
+    const steps = names(job);
+    assert.equal(
+      steps[steps.indexOf('Version Pro packages') + 1],
+      'Check Pro package versions',
+      name,
+    );
+    const check = step(job, 'Check Pro package versions');
+    assert.doesNotMatch(check, /^\s+if:/mu, name);
+    assert.ok(
+      check.includes(
+        '        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private\n',
+      ),
+      name,
+    );
+    assert.match(
+      runBlock(job, 'Copy release tooling outside the checkout'),
+      /^cp (?:\.workflow-tools\/scripts\/[\w.-]+ )*\.workflow-tools\/scripts\/check-package-versions\.mjs (?:\.workflow-tools\/scripts\/[\w.-]+ )*"\$RUNNER_TEMP\/oss-tools\/"$/mu,
+      name,
+    );
+    assert.ok(
+      job.indexOf('- name: Copy release tooling outside the checkout') <
+        job.indexOf('repository: nocobase/nocobase3-pro'),
+      name,
+    );
+  }
 });
 
 // The standalone Pro beta builds Pro in the job that publishes it while two other jobs test and smoke-test the same versioned tree, and writes nothing until both passed on that tree.
@@ -635,161 +720,456 @@ function runStep(job, stepName, cwd, env, extra) {
   return { ...result, outputs };
 }
 
-test('pro-check splits the Pro checks between two legs, and a re-run leg checks all of Pro', async (t) => {
+// The legs of the joint release's Pro checks: Pro's tests/scripts/build-selection.test.mjs and smoke-create-app.test.mjs prove that these commands and selections together run all of release:build, release:test and verify-create-app.
+const proCheckLegs = [
+  { part: 'build', command: 'pnpm release:build' },
+  { part: 'packages', command: 'pnpm release:test:packages' },
+  {
+    part: 'enterprise checks',
+    command: 'pnpm test:enterprise --part=checks',
+  },
+  {
+    part: 'enterprise 1/2',
+    command: 'pnpm test:enterprise --part=main --shard=1/2',
+  },
+  {
+    part: 'enterprise 2/2',
+    command: 'pnpm test:enterprise --part=main --shard=2/2',
+  },
+  {
+    part: 'smoke general test',
+    group: 'organization',
+    phase: 'test',
+  },
+  {
+    part: 'smoke general lifecycle',
+    group: 'organization',
+    phase: 'lifecycle',
+  },
+  { part: 'smoke departments', group: 'departments', phase: 'all' },
+];
+
+test('pro-check splits the Pro checks over eight legs, and a re-run leg checks all of Pro only once Pro develop moved', async (t) => {
   const check = await jointProJob('pro-check');
-  assert.match(
-    check,
-    /fail-fast: false\n\s+matrix:\n\s+part: \[test, smoke\]/u,
+  const { jobs } = parse(await workflow('v3-release.yml'));
+  const { strategy, steps } = jobs['pro-check'];
+  assert.equal(strategy['fail-fast'], false);
+  assert.deepEqual(strategy.matrix, { include: proCheckLegs });
+  const step = (name) => steps.find((candidate) => candidate.name === name);
+  assert.equal(
+    step('Check out the Pro commit').with.ref,
+    '${{ steps.scope.outputs.sha }}',
   );
-  // A matrix job combines its legs' outputs, so every output is named after the leg that writes it.
-  for (const part of ['test', 'smoke']) {
-    for (const output of ['sha', 'tree', 'unmerged_tags', 'complete']) {
-      assert.ok(
-        check.includes(
-          `      ${part}_${output}: \${{ steps.tested.outputs.${part}_${output} }}\n`,
-        ),
-        `${part}_${output}`,
-      );
-    }
-  }
-  const order = [
-    '- name: Version Pro packages',
-    '- name: Verify the Pro versions are new',
-    '- name: Stage the versioned Pro tree',
-    '- name: Choose what this leg checks',
-    '- name: Build and test Pro',
-    '- name: Verify Pro packages in OSS Default',
-    '- name: Record what this leg tested',
-  ].map((step) => check.indexOf(step));
-  assert.ok(
-    order.every((position) => position !== -1),
-    order.join(),
+  // Either its own part, or everything.
+  assert.equal(
+    step('Check this part of Pro').if,
+    "steps.scope.outputs.scope == 'part' && matrix.command",
   );
-  assert.deepEqual(
-    [...order].sort((a, b) => a - b),
-    order,
+  assert.equal(
+    step('Build and test all of Pro').if,
+    "steps.scope.outputs.scope == 'all'",
   );
-  const step = (name) =>
-    check
-      .split(/\n(?=[ ]{6}- name: )/u)
-      .find((block) => block.startsWith(`      - name: ${name}\n`));
-  assert.match(
-    step('Build and test Pro'),
-    /if: contains\(steps\.scope\.outputs\.parts, 'test'\)/u,
+  assert.equal(
+    step('Build and test all of Pro').run,
+    'pnpm release:build\npnpm release:test\n',
   );
-  assert.match(
-    step('Verify Pro packages in OSS Default'),
-    /if: contains\(steps\.scope\.outputs\.parts, 'smoke'\)/u,
-  );
+  const smoke = step('Verify Pro packages in OSS Default');
+  assert.equal(smoke.if, "steps.scope.outputs.scope == 'all' || matrix.group");
+  for (const input of ['group', 'phase'])
+    assert.equal(
+      smoke.with[input],
+      `\${{ steps.scope.outputs.scope == 'all' && 'all' || matrix.${input} }}`,
+    );
+  // A leg announces its result only when nothing before it failed.
+  const last = steps.at(-1);
+  assert.equal(last.name, 'Announce what this leg checked');
+  assert.equal(last.if, undefined);
 
   const directory = mkdtempSync(path.join(tmpdir(), 'pro-check-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const cwd = path.join(directory, 'leg');
   mkdirSync(cwd);
-  const scope = (part, attempt) =>
-    runStep(check, 'Choose what this leg checks', cwd, process.env, {
-      PART: part,
-      ATTEMPT: attempt,
-    });
-  assert.deepEqual(scope('smoke', '1').outputs, { parts: 'smoke' });
-  assert.deepEqual(scope('test', '1').outputs, { parts: 'test' });
-  assert.deepEqual(scope('smoke', '2').outputs, { parts: 'test smoke' });
+  const bin = fakeGh(directory);
+  const pinned = 'a'.repeat(40);
+  const moved = 'b'.repeat(40);
+  const scope = (attempt, current) =>
+    runStep(
+      check,
+      'Choose what this leg checks',
+      cwd,
+      {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      },
+      { ATTEMPT: attempt, PINNED_SHA: pinned, CURRENT_SHA: current },
+    );
+  // The first attempt checks the pinned commit even when develop has moved since.
+  assert.deepEqual(scope('1', moved).outputs, { sha: pinned, scope: 'part' });
+  assert.deepEqual(scope('2', pinned).outputs, { sha: pinned, scope: 'part' });
+  assert.deepEqual(scope('2', moved).outputs, { sha: moved, scope: 'all' });
+  // Not knowing where develop is must not pass for "unchanged".
+  assert.notEqual(scope('2', '').status, 0);
 
-  const recorded = (parts) =>
-    runStep(check, 'Record what this leg tested', cwd, process.env, {
-      PART: 'smoke',
-      PARTS: parts,
-      SHA: 'b'.repeat(40),
-      UNMERGED_TAGS: 'release-beta/2026-11-12.1 ',
+  const { env, git, remote, proSha } = gitFixture(t);
+  const checkout = path.join(directory, 'tags');
+  git(directory, 'clone', '-q', remote, checkout);
+  const newer = git(
+    checkout,
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit-tree',
+    '-m',
+    'standalone release',
+    `${proSha}^{tree}`,
+  );
+  git(checkout, 'tag', 'release-beta/2026-11-12.1', newer);
+  const tags = (value) =>
+    runStep(
+      check,
+      'Record the release tags the Pro commit lacks',
+      checkout,
+      env,
+      {
+        SCOPE: value,
+        PINNED_TAGS: 'release-beta/2026-10-10.1 ',
+      },
+    ).outputs.unmerged_tags;
+  // A release made after the commit was pinned must stay unknown, or pro-release would not refuse to publish over it.
+  assert.equal(tags('part'), 'release-beta/2026-10-10.1 ');
+  assert.equal(tags('all'), 'release-beta/2026-11-12.1 ');
+
+  const announced = runStep(
+    check,
+    'Announce what this leg checked',
+    cwd,
+    process.env,
+    {
+      SCOPE: 'part',
+      SHA: pinned,
       TREE: 'c'.repeat(40),
-    }).outputs;
-  assert.deepEqual(recorded('smoke'), {
-    smoke_sha: 'b'.repeat(40),
-    smoke_tree: 'c'.repeat(40),
-    smoke_unmerged_tags: 'release-beta/2026-11-12.1 ',
-    smoke_complete: 'false',
+      UNMERGED_TAGS: 'release-beta/2026-10-10.1 ',
+    },
+  );
+  const [, title, message] = announced.stdout
+    .trim()
+    .match(/^::notice title=([^:]+)::(.*)$/u);
+  assert.equal(title, checkAnnotationTitle);
+  assert.deepEqual(JSON.parse(message), {
+    scope: 'part',
+    sha: pinned,
+    tree: 'c'.repeat(40),
+    unmerged_tags: 'release-beta/2026-10-10.1 ',
   });
-  assert.equal(recorded('test smoke').smoke_complete, 'true');
 });
 
-test('pro-candidate publishes only the commit and tree the Pro checks tested', async (t) => {
+test('pro-candidate prepares the pinned commit during the checks and writes only once every leg passed on its commit and tree', async (t) => {
   const candidate = await jointProJob('pro-candidate');
-  assert.match(
-    candidate,
-    /- name: Check out the tested Pro commit\n(?:\s+[^\n]+\n)*?\s+ref: \$\{\{ steps\.tested\.outputs\.sha \}\}\n/u,
+  const { jobs } = parse(await workflow('v3-release.yml'));
+  const job = jobs['pro-candidate'];
+  assert.deepEqual(job.permissions, {
+    contents: 'read',
+    actions: 'read',
+    checks: 'read',
+  });
+  const step = (name) => job.steps.find((item) => item.name === name);
+  const index = (name) => job.steps.indexOf(step(name));
+  const legs = proCheckLegs.map(
+    ({ part }) => `Test Pro with this release (${part})`,
   );
-  assert.doesNotMatch(candidate, /ref: develop/u);
-
-  const { directory, env, git, remote, proSha } = gitFixture(t);
-  const choose = (outputs) =>
-    runStep(
-      candidate,
-      'Choose the Pro commit the checks tested',
-      directory,
-      env,
-      outputs,
+  assert.equal(
+    jobs['pro-check'].name,
+    'Test Pro with this release (${{ matrix.part }})',
+  );
+  for (const name of [
+    'Wait for the Pro checks of a re-run',
+    'Wait for the Pro checks',
+  ]) {
+    const { run } = step(name);
+    assert.match(run, /wait-for-release-jobs\.mjs" checks /u);
+    assert.deepEqual(
+      [...run.matchAll(/--job '([^']+)'/gu)].map(([, value]) => value),
+      legs,
+      name,
     );
-  const sha = (letter) => letter.repeat(40);
-  const halves = {
-    TEST_SHA: sha('a'),
-    TEST_TREE: sha('b'),
-    TEST_TAGS: 'release-beta/2026-11-11.1 ',
-    TEST_COMPLETE: 'false',
-    SMOKE_SHA: sha('a'),
-    SMOKE_TREE: sha('b'),
-    SMOKE_TAGS: 'release-beta/2026-11-11.1 ',
-    SMOKE_COMPLETE: 'false',
-  };
-  const same = choose(halves);
-  assert.equal(same.status, 0, same.stderr);
-  assert.deepEqual(same.outputs, {
-    sha: sha('a'),
-    tree: sha('b'),
-    unmerged_tags: 'release-beta/2026-11-11.1 ',
-  });
-
-  // Halves of two different trees publish nothing.
-  for (const changed of [{ SMOKE_SHA: sha('c') }, { TEST_TREE: sha('d') }]) {
-    const mixed = choose({ ...halves, ...changed });
-    assert.notEqual(mixed.status, 0);
-    assert.match(mixed.stdout, /tested different versioned trees/u);
-    assert.deepEqual(mixed.outputs, {});
+    // The scripts run nothing under a Node.js without import.meta.main.
+    assert.ok(index('Set up Node.js') < index(name), name);
   }
-  const missing = choose({ ...halves, TEST_SHA: '', SMOKE_SHA: '' });
-  assert.notEqual(missing.status, 0);
-
-  // A leg that checked all of Pro on a re-run decides alone, whatever the other leg checked earlier.
-  const rerun = choose({
-    ...halves,
-    SMOKE_SHA: sha('e'),
-    SMOKE_TREE: sha('f'),
-    SMOKE_TAGS: '',
-    SMOKE_COMPLETE: 'true',
-  });
-  assert.equal(rerun.status, 0, rerun.stderr);
-  assert.deepEqual(rerun.outputs, {
-    sha: sha('e'),
-    tree: sha('f'),
-    unmerged_tags: '',
-  });
+  assert.equal(
+    step('Wait for the Pro checks of a re-run').if,
+    'github.run_attempt != 1',
+  );
+  assert.equal(step('Wait for the Pro checks').if, undefined);
+  assert.equal(
+    step('Check out the Pro commit').with.ref,
+    '${{ steps.rerun.outputs.sha || needs.pro-pin.outputs.sha }}',
+  );
+  // What pro-release relies on is what the checks tested, never what was merely pinned.
+  assert.equal(job.outputs.pro_sha, '${{ steps.tested.outputs.sha }}');
+  assert.equal(
+    job.outputs.unmerged_tags,
+    '${{ steps.tested.outputs.unmerged_tags }}',
+  );
+  const verified = index('Verify the tree the Pro checks tested');
+  assert.ok(index('Wait for the Pro checks') < verified);
+  for (const [position, { with: inputs, run }] of job.steps.entries()) {
+    if (inputs?.['permission-contents'] === 'write' || /git push/u.test(run))
+      assert.ok(position > verified, job.steps[position].name);
+  }
 
   // Versioning the tested commit again must reproduce the tested tree exactly.
+  const { directory, env, git, remote, proSha } = gitFixture(t);
   const checkout = path.join(directory, 'candidate');
   git(directory, 'clone', '-q', remote, checkout);
   git(checkout, 'checkout', '-q', proSha);
   writeFileSync(path.join(checkout, 'package.json'), '{"version":"1"}\n');
   git(checkout, 'add', '-A');
   const tested = git(checkout, 'write-tree');
-  const verify = (cwd) =>
-    runStep(candidate, 'Verify the tree the Pro checks tested', cwd, env, {
+  const verify = (sha) =>
+    runStep(candidate, 'Verify the tree the Pro checks tested', checkout, env, {
+      TESTED_SHA: sha,
       TESTED_TREE: tested,
     });
-  const reproduced = verify(checkout);
+  const reproduced = verify(proSha);
   assert.equal(reproduced.status, 0, reproduced.stderr);
+  const other = verify('d'.repeat(40));
+  assert.notEqual(other.status, 0);
+  assert.match(other.stdout, /but the Pro checks tested d{40}/u);
   writeFileSync(path.join(checkout, 'pnpm-lock.yaml'), 'changed\n');
-  const drifted = verify(checkout);
+  const drifted = verify(proSha);
   assert.notEqual(drifted.status, 0);
   assert.match(drifted.stdout, /not the tree .* the Pro checks ran against/u);
+});
+
+test('pro-release builds next to release and writes nothing before that job succeeded', async () => {
+  const { jobs } = parse(await workflow('v3-release.yml'));
+  const job = jobs['pro-release'];
+  // Not in needs: a job cannot start before one it needs.
+  assert.deepEqual(job.needs, ['prepare', 'pro-candidate']);
+  // Without a status function GitHub adds success(), so a failed or cancelled candidate never starts it.
+  assert.doesNotMatch(job.if, /always\(\)|cancelled\(\)|failure\(\)/u);
+  assert.deepEqual(job.permissions, {
+    contents: 'read',
+    actions: 'read',
+    checks: 'read',
+  });
+  const wait = job.steps.findIndex(({ id }) => id === 'oss_release');
+  assert.match(job.steps[wait].run, /wait-for-release-jobs\.mjs" release /u);
+  assert.equal(job.steps[wait]['continue-on-error'], undefined);
+  assert.equal(job.steps[wait].env.RELEASE_JOB, jobs.release.name);
+  const remoteAccess =
+    /git push|gh |publish-commercial-packages|npm dist-tag|pro-release-candidates/u;
+  for (const [position, step] of job.steps.entries()) {
+    const writes =
+      step.with?.['permission-contents'] === 'write' ||
+      remoteAccess.test(step.run ?? '');
+    if (writes) assert.ok(position > wait, step.name);
+    // Only the failure notice runs after a failed wait, and it stays silent when release did not succeed.
+    if (position > wait && step.name !== 'Notify Pro failure')
+      assert.doesNotMatch(
+        step.if ?? '',
+        /always\(\)|cancelled\(\)|failure\(\)/u,
+        step.name,
+      );
+  }
+  assert.ok(
+    job.steps.findIndex(
+      ({ name }) => name === 'Install and build the candidate',
+    ) < wait,
+  );
+  assert.equal(
+    job.steps[wait + 1].name,
+    'Verify the published open-source release',
+  );
+  assert.equal(
+    job.steps.at(-1).if,
+    "failure() && !inputs.dry_run && steps.oss_release.outputs.aborted != 'true'",
+  );
+
+  // release announces itself only after the merge back, and any later failure fails the job, which the wait refuses.
+  const { steps } = jobs.release;
+  const announce = steps.find(
+    ({ name }) => name === 'Announce the published release',
+  );
+  assert.equal(
+    announce.if,
+    "!inputs.dry_run && steps.merge.outputs.merged == 'true'",
+  );
+  assert.ok(
+    announce.run.includes(`::notice title=${releaseAnnotationTitle}::`),
+  );
+  assert.ok(
+    steps.findIndex(({ id }) => id === 'merge') < steps.indexOf(announce),
+  );
+});
+
+test('pro-release checks out the release commit from the release state before its tag exists, and by the tag afterwards', async (t) => {
+  const publish = await jointProJob('pro-release');
+  const directory = mkdtempSync(path.join(tmpdir(), 'joint-pro-submodule-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'protocol.file.allow',
+    GIT_CONFIG_VALUE_0: 'always',
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@t',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@t',
+  };
+  const git = (cwd, ...args) =>
+    execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
+  const tag = 'nocobase-v3-beta/2026-11-12.1';
+  const branch = 'release-beta/2026-11-12.1';
+
+  // The release commit exists only in prepare's clone and in the release state it saved.
+  const oss = path.join(directory, 'oss');
+  git(directory, 'init', '-q', '-b', 'v3', oss);
+  writeFileSync(path.join(oss, 'VERSION'), '1\n');
+  git(oss, 'add', '.');
+  git(oss, 'commit', '-qm', 'base');
+  const base = git(oss, 'rev-parse', 'HEAD');
+  const prepared = path.join(directory, 'prepared');
+  git(directory, 'clone', '-q', oss, prepared);
+  git(prepared, 'checkout', '-q', '-b', branch);
+  writeFileSync(path.join(prepared, 'VERSION'), '2\n');
+  const temp = path.join(directory, 'runner-temp');
+  const tools = path.join(temp, 'oss-tools');
+  mkdirSync(tools, { recursive: true });
+  copyFileSync(
+    path.join(root, 'scripts/release-state.mjs'),
+    path.join(tools, 'release-state.mjs'),
+  );
+  const saved = path.join(directory, 'saved.output');
+  execFileSync(
+    process.execPath,
+    [
+      path.join(tools, 'release-state.mjs'),
+      'save',
+      '--directory',
+      path.join(temp, 'release-state'),
+      '--base',
+      base,
+      '--branch',
+      branch,
+      '--message',
+      'chore: release 2026-11-12.1 [skip ci]\n\ncurrent app-template-default version: 1.0.0',
+    ],
+    { cwd: prepared, env: { ...env, GITHUB_OUTPUT: saved }, stdio: 'ignore' },
+  );
+  const source = git(prepared, 'rev-parse', 'HEAD');
+  assert.notEqual(source, base);
+
+  const pro = path.join(directory, 'pro');
+  git(directory, 'init', '-q', '-b', 'develop', pro);
+  git(pro, 'submodule', 'add', '-q', oss, 'vendor/nocobase3');
+  git(pro, 'update-index', '--cacheinfo', `160000,${source},vendor/nocobase3`);
+  git(pro, 'commit', '-qm', 'candidate');
+  const candidateSha = git(pro, 'rev-parse', 'HEAD');
+
+  const checkout = (name, extra = {}) => {
+    const cwd = path.join(directory, name);
+    git(directory, 'clone', '-q', pro, cwd);
+    const inputs = {
+      RUNNER_TEMP: temp,
+      DEFAULT_BRANCH: 'v3',
+      CANDIDATE_SHA: candidateSha,
+      RELEASE_TAG: tag,
+      RELEASE_BRANCH: branch,
+      BASE_SHA: base,
+      SOURCE_SHA: source,
+    };
+    const { pushed } = runStep(
+      publish,
+      'Look for the open-source release tag',
+      cwd,
+      env,
+      inputs,
+    ).outputs;
+    const result = runStep(
+      publish,
+      'Check out the release commit in the submodule',
+      cwd,
+      env,
+      { ...inputs, TAG_PUSHED: pushed, ...extra },
+    );
+    return {
+      pushed,
+      result,
+      head: () => git(path.join(cwd, 'vendor/nocobase3'), 'rev-parse', 'HEAD'),
+      verify: () =>
+        runStep(
+          publish,
+          'Verify the published open-source release',
+          cwd,
+          env,
+          inputs,
+        ),
+    };
+  };
+
+  const early = checkout('early');
+  assert.equal(early.pushed, 'false');
+  assert.equal(
+    early.result.status,
+    0,
+    early.result.stdout + early.result.stderr,
+  );
+  assert.equal(early.head(), source);
+  // Nothing is published until the tag is there and names the commit the candidate pins.
+  assert.notEqual(early.verify().status, 0);
+  git(prepared, 'tag', tag, base);
+  git(prepared, 'push', '-q', 'origin', `refs/tags/${tag}`);
+  const wrong = early.verify();
+  assert.notEqual(wrong.status, 0);
+  assert.match(wrong.stdout, /but the candidate pins/u);
+  git(prepared, 'tag', '-f', tag, source);
+  git(prepared, 'push', '-qf', 'origin', `refs/tags/${tag}`);
+  const verified = early.verify();
+  assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+
+  // A re-run after the artifact expired.
+  rmSync(path.join(temp, 'release-state'), { recursive: true });
+  const rerun = checkout('rerun');
+  assert.equal(rerun.pushed, 'true');
+  assert.equal(
+    rerun.result.status,
+    0,
+    rerun.result.stdout + rerun.result.stderr,
+  );
+  assert.equal(rerun.head(), source);
+
+  const other = checkout('other', { SOURCE_SHA: base });
+  assert.notEqual(other.result.status, 0);
+  assert.match(other.result.stdout, /not the release commit/u);
+});
+
+test('the compatibility check runs the release legs against the latest branches, on a schedule, and writes nothing', async () => {
+  const source = await workflow('v3-pro-compatibility.yml');
+  const { on, permissions, jobs } = parse(source);
+  assert.deepEqual(Object.keys(on).sort(), ['schedule', 'workflow_dispatch']);
+  assert.equal(on.schedule.length, 1);
+  assert.deepEqual(permissions, { contents: 'read' });
+  assert.deepEqual(jobs.check.strategy, {
+    'fail-fast': false,
+    matrix: { include: proCheckLegs },
+  });
+  const step = (name) => jobs.check.steps.find((item) => item.name === name);
+  assert.equal(
+    step('Check out the Pro commit').with.ref,
+    '${{ needs.select.outputs.pro_sha }}',
+  );
+  assert.equal(
+    step('Pin Pro to this v3 commit and install').run,
+    'node ./scripts/sync-release-oss.mjs --branch develop --sha "$GITHUB_SHA"',
+  );
+  assert.doesNotMatch(
+    source,
+    /permission-[\w-]+: write|git push|npm dist-tag|publish-commercial-packages|gh (?:pr|release)|download-artifact|secrets\.NPM_TOKEN\b/u,
+  );
 });
 
 // Name the Pro release, then push the candidate, as pro-candidate does around its changelog, build, and tests.
@@ -1286,7 +1666,7 @@ test('pro-release refuses to publish once another Pro beta was released from a n
   );
 });
 
-test('the pointer returns to the old commit only when the open-source merge back failed, and otherwise waits for release', async (t) => {
+test('the pointer never moves to an unknown commit, and a finished merge back is not repeated', async (t) => {
   const fixture = gitFixture(t);
   const { directory, git, remote, proSha } = fixture;
   const env = {
@@ -1318,16 +1698,13 @@ test('the pointer returns to the old commit only when the open-source merge back
     );
   };
 
-  for (const merged of ['', 'true']) {
-    const waiting = pointer({ MERGED: merged, MERGE_SHA: '' });
-    assert.notEqual(waiting.status, 0, merged);
-    assert.match(
-      waiting.stdout,
-      /::error::The open-source release has not merged back into v3 yet .*Re-run failed jobs/u,
-    );
-  }
+  const unknown = pointer({ MERGE_SHA: '' });
+  assert.notEqual(unknown.status, 0);
+  assert.match(
+    unknown.stdout,
+    /::error::The commit that merged the open-source release back into v3 is unknown/u,
+  );
   const done = pointer({
-    MERGED: '',
     MERGE_SHA: '',
     MERGED_URL: 'https://github.com/nocobase/nocobase3-pro/pull/1',
   });
@@ -1661,7 +2038,6 @@ execFileSync('pnpm', ['install', '--no-frozen-lockfile'], { stdio: 'inherit', en
         NAME: name,
         // The workflow sets it from github.event.repository.default_branch.
         DEFAULT_BRANCH: 'v3',
-        MERGED: 'true',
         MERGE_SHA: target,
         PRO_TOKEN: 'write-token',
         GH_TOKEN: 'write-token',

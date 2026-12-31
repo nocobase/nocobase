@@ -65,7 +65,7 @@ const deny = {
   required: () => (context) => context.json({ code: 'UNAUTHORIZED' }, 401),
 } as unknown as Auth;
 
-/** An authorization whose `require` grants `settings:jobsExample.schedules` `update` only when `permitted`. */
+/** An authorization whose `require` grants `resource:jobsExample.schedules` `manage` only when `permitted`. */
 function authorization(permitted: boolean) {
   const require = vi.fn(async () => {
     // Shaped like the library's `AuthorizationDeniedError`, which the framework answers by its status and reason.
@@ -238,14 +238,14 @@ describe('jobs example routes', () => {
     expect((await router.request('/jobsExample/rules')).status).toBe(200);
   });
 
-  it('checks settings:jobsExample.schedules update when switching a rule', async () => {
+  it('checks resource:jobsExample.schedules manage when switching a rule', async () => {
     const { app, require } = application(allow);
     const router = await apiRoutes.createRouter(app);
 
     await router.request('/jobsExample/rules/cron/stop', { method: 'POST' });
     expect(require).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'jobsExample.schedules' },
-      action: 'update',
+      resource: { type: 'resource', id: 'jobsExample.schedules' },
+      action: 'manage',
     });
   });
 

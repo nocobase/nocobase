@@ -1,5 +1,15 @@
 import type { MailTemplate } from '../mail-client.js';
 import type { MailTemplateVariables } from '../contracts/composer.js';
+import {
+  attributeNames,
+  elementChildren,
+  htmlTagName,
+  isSafeMailImageSource,
+  parseInertHtml,
+  removeAttribute,
+  removeElement,
+  unwrapElement,
+} from './mail-html-safety.js';
 
 export type { MailTemplateVariables } from '../contracts/composer.js';
 
@@ -77,8 +87,8 @@ export function plainTextToMailHtml(text: string): string {
 
 export function htmlToPlainText(html: string): string {
   if (!html) return '';
-  const container = document.createElement('div');
-  container.innerHTML = sanitizeMailHtml(html);
+  // Parse inertly: an active document would fetch images while reading text.
+  const container = parseInertHtml(sanitizeMailHtml(html)).body;
   for (const element of container.querySelectorAll('br')) {
     element.replaceWith('\n');
   }
@@ -90,74 +100,73 @@ export function htmlToPlainText(html: string): string {
 
 export function sanitizeMailHtml(html: string): string {
   if (!html) return '';
-  const container = document.createElement('div');
-  container.innerHTML = html;
-  sanitizeChildren(container);
-  return container.innerHTML;
+  const document = parseInertHtml(html);
+  sanitizeChildren(document.body, document);
+  return document.body.innerHTML;
 }
 
-function sanitizeChildren(parent: Element): void {
-  for (const child of [...parent.children]) {
-    if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') {
-      child.remove();
+function sanitizeChildren(parent: Element, document: Document): void {
+  for (const child of elementChildren(parent)) {
+    const tagName = htmlTagName(child);
+    if (!tagName || tagName === 'STYLE' || tagName === 'TITLE') {
+      removeElement(child);
       continue;
     }
-    if (!ALLOWED_TAGS.has(child.tagName)) {
-      sanitizeChildren(child);
-      child.replaceWith(...child.childNodes);
+    if (!ALLOWED_TAGS.has(tagName)) {
+      sanitizeChildren(child, document);
+      unwrapElement(child);
       continue;
     }
     // Retain only bounded pixel font sizes, never arbitrary pasted CSS.
     const style = document.createElement('span').style;
     style.cssText = child.getAttribute('style') ?? '';
     const pixelFontSize = style.fontSize;
-    child.removeAttribute('style');
-    for (const attribute of [...child.attributes]) {
+    removeAttribute(child, 'style');
+    for (const name of attributeNames(child)) {
+      const value = child.getAttribute(name) ?? '';
       const allowed =
-        child.tagName === 'A' &&
-        ['href', 'rel', 'target', 'title'].includes(attribute.name);
+        tagName === 'A' && ['href', 'rel', 'target', 'title'].includes(name);
       const fontSize =
-        child.tagName === 'FONT' &&
-        attribute.name === 'size' &&
-        /^[1-7]$/u.test(attribute.value);
+        tagName === 'FONT' && name === 'size' && /^[1-7]$/u.test(value);
       const imageAttribute =
-        child.tagName === 'IMG' &&
-        (['alt', 'title', 'src'].includes(attribute.name) ||
-          (['width', 'height'].includes(attribute.name) &&
-            /^[1-9]\d{0,4}$/u.test(attribute.value) &&
-            Number(attribute.value) <= 10000));
+        tagName === 'IMG' &&
+        (['alt', 'title', 'src'].includes(name) ||
+          (['width', 'height'].includes(name) &&
+            /^[1-9]\d{0,4}$/u.test(value) &&
+            Number(value) <= 10000));
       const signatureClass =
-        child.tagName === 'DIV' &&
-        attribute.name === 'class' &&
-        attribute.value === 'nocobase-mail-signature';
+        tagName === 'DIV' &&
+        name === 'class' &&
+        value === 'nocobase-mail-signature';
       if (!allowed && !fontSize && !imageAttribute && !signatureClass)
-        child.removeAttribute(attribute.name);
+        removeAttribute(child, name);
     }
     if (/^(?:10|12|14|16|18|24|32|48)px$/u.test(pixelFontSize)) {
       child.setAttribute('style', `font-size: ${pixelFontSize};`);
     }
     // Keep imported legacy 48px text distinct from the editor's temporary marker.
-    if (child.tagName === 'FONT' && child.getAttribute('size') === '7') {
+    if (tagName === 'FONT' && child.getAttribute('size') === '7') {
       if (!child.hasAttribute('style')) {
         child.setAttribute('style', 'font-size: 48px;');
       }
-      child.removeAttribute('size');
+      removeAttribute(child, 'size');
     }
-    if (child.tagName === 'A') {
+    if (tagName === 'A') {
       const href = child.getAttribute('href');
-      if (href && !isSafeLink(href)) child.removeAttribute('href');
+      if (href && !isSafeLink(href)) removeAttribute(child, 'href');
       if (child.getAttribute('target') === '_blank') {
         child.setAttribute('rel', 'noopener noreferrer');
       } else {
-        child.removeAttribute('target');
-        child.removeAttribute('rel');
+        removeAttribute(child, 'target');
+        removeAttribute(child, 'rel');
       }
     }
-    if (child.tagName === 'IMG') {
+    if (tagName === 'IMG') {
       const src = child.getAttribute('src');
-      if (!src || !isSafeImageSource(src)) child.removeAttribute('src');
+      if (!src || !isSafeMailImageSource(src, true))
+        removeAttribute(child, 'src');
     }
-    sanitizeChildren(child);
+    sanitizeChildren(child, document);
   }
 }
 
@@ -207,12 +216,11 @@ function isSafeLink(href: string): boolean {
   return /^(?:https?:|mailto:|tel:|#)/iu.test(href.trim());
 }
 
-function isSafeImageSource(src: string): boolean {
-  return /^(?:https?:|cid:|\/(?!\/)|data:image\/(?:gif|jpe?g|png|webp);base64,)/iu.test(
-    src.trim(),
-  );
-}
-
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
+}
+
+/** A body as unsaved-change checks compare it: one with neither text nor an image counts as empty. */
+export function comparableMailHtml(html: string): string {
+  return htmlToPlainText(html).trim() || /<img\b/iu.test(html) ? html : '';
 }

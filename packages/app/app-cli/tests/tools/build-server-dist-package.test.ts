@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -120,6 +121,97 @@ function readJson(filePath: string): Record<string, unknown> {
 }
 
 describe('server package generation', () => {
+  it('deploys local workspace and linked code with portable resolution rules from the repository', () => {
+    const { root } = createWorkspace();
+    const repo = path.resolve(root, '../../..');
+    const app = path.join(repo, 'local/default');
+    const linked = '@fixture/app-plugin-private';
+    const plugin = '@fixture/plugin-demo';
+    writeJson(path.join(app, 'package.json'), {
+      name: 'local-app',
+      dependencies: {
+        [plugin]: 'workspace:*',
+        [linked]: 'link:../private',
+        '@fixture/app': '^1.0.0',
+      },
+    });
+    mkdirSync(path.join(app, 'dist/server'), { recursive: true });
+    writeJson(path.join(app, 'node_modules', plugin, 'package.json'), {
+      name: plugin,
+      version: '0.0.1',
+    });
+    writeJson(path.join(repo, 'local/private/package.json'), { name: linked });
+    writeJson(path.join(repo, 'local/private/dist/server/marker.json'), {
+      local: true,
+    });
+    writeFileSync(path.join(repo, 'fix.patch'), 'repository patch');
+    writeFileSync(
+      path.join(repo, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['packages/*/*'],
+        catalog: { hono: '^4.5.0' },
+        overrides: {
+          hono: 'catalog:',
+          undici: '^7.30.1',
+          example: 'link:./dev',
+          '@fixture/driver': 'workspace:*',
+        },
+        patchedDependencies: { hono: 'fix.patch' },
+      }),
+    );
+    writeFileSync(
+      path.join(app, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['.'],
+        overrides: {
+          [`local-app>${plugin}@workspace:*`]:
+            'link:../../packages/templates/app/node_modules/' + plugin,
+        },
+        patchedDependencies: { hono: 'fix.patch' },
+      }),
+    );
+    const result = generate(app);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const dist = path.join(app, 'dist');
+    expect(
+      readJson(path.join(dist, 'package.json')).dependencies,
+    ).toMatchObject({
+      [plugin]: 'file:vendor/' + plugin,
+      [linked]: 'file:vendor/' + linked,
+      '@fixture/lib': 'file:vendor/@fixture/lib',
+      '@fixture/app': '1.0.0',
+    });
+    expect(
+      readJson(path.join(dist, 'vendor', linked, 'dist/server/marker.json')),
+    ).toEqual({ local: true });
+    const settings = readFileSync(
+      path.join(dist, 'pnpm-workspace.yaml'),
+      'utf8',
+    );
+    const workspace = parse(settings);
+    expect(workspace.overrides).toEqual({
+      hono: 'catalog:',
+      undici: '^7.30.1',
+    });
+    expect(workspace).toMatchObject({
+      catalog: { hono: '^4.5.0' },
+      patchedDependencies: { hono: 'patches/0-fix.patch' },
+    });
+    expect(readFileSync(path.join(dist, 'patches/0-fix.patch'), 'utf8')).toBe(
+      'repository patch',
+    );
+
+    // An installed version must not silently replace a missing workspace package.
+    writeFileSync(
+      path.join(repo, 'pnpm-workspace.yaml'),
+      "packages: ['packages/libs/*']\n",
+    );
+    expect(generate(app).stderr).toContain(
+      'Cannot find workspace package ' + plugin,
+    );
+  });
+
   it('records development plugin metadata without adding packages to the deployment install', () => {
     const { root } = createWorkspace();
     const file = path.join(root, 'package.json');
@@ -133,8 +225,18 @@ describe('server package generation', () => {
     writeJson(path.join(root, 'node_modules', portal, 'package.json'), {
       name: portal,
       version: '1.0.0',
-      nocobase: { title: 'Help', privateSetting: 'omit' },
-      exports: { './client': './dist/client.js', './private': './private.js' },
+      nocobase: {
+        title: 'Help',
+        privateSetting: 'omit',
+        edition: 'enterprise',
+        pluginPolicy: 'preinstall-only',
+      },
+      exports: {
+        './client': './dist/client.js',
+        './server': null,
+        './private': './private.js',
+      },
+      dependencies: { '@acme/app-plugin-search': '^1', lodash: '^4' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
@@ -147,16 +249,79 @@ describe('server package generation', () => {
         [portal]: {
           version: '1.0.0',
           exports: { './client': true },
-          nocobase: { title: 'Help' },
+          nocobase: {
+            title: 'Help',
+            edition: 'enterprise',
+            pluginPolicy: 'preinstall-only',
+          },
+          dependencies: { '@acme/app-plugin-search': '*' },
           peerDependencies: { [peer]: '*' },
           peerDependenciesMeta: { [peer]: { optional: true } },
         },
         [peer]: null,
       },
+      pluginSources: { [portal]: 'third-party', [peer]: 'third-party' },
     });
     expect(dist).not.toHaveProperty('devDependencies');
     expect(Object.keys(dist.dependencies as object)).not.toContain(portal);
     expect(existsSync(path.join(root, 'dist/vendor', portal))).toBe(false);
+  });
+
+  it('records where each declared or vendored plugin comes from', () => {
+    const { root } = createWorkspace();
+    const workspace = path.resolve(root, '../../..');
+    writeFileSync(
+      path.join(workspace, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['packages/*/*', 'packages/templates/app/packages/*'],
+      }),
+    );
+    const own = '@nocobase/app-plugin-own';
+    const ownDependency = '@nocobase/app-plugin-own-base';
+    const ownDevelopment = '@acme/app-plugin-own-draft';
+    const official = '@nocobase/app-plugin-official';
+    const directories = {
+      [own]: path.join(root, 'packages/own'),
+      [ownDependency]: path.join(root, 'packages/own-base'),
+      [ownDevelopment]: path.join(root, 'packages/own-draft'),
+      [official]: path.join(workspace, 'packages/plugins/official'),
+    };
+    for (const [name, directory] of Object.entries(directories)) {
+      writeJson(path.join(directory, 'package.json'), {
+        name,
+        version: '1.0.0',
+        dependencies: name === own ? { [ownDependency]: 'workspace:*' } : {},
+      });
+      mkdirSync(path.join(directory, 'dist'), { recursive: true });
+      // The dependency of a plugin is not linked into the application's own node_modules.
+      if (name === ownDependency) continue;
+      const link = path.join(root, 'node_modules', name);
+      mkdirSync(path.dirname(link), { recursive: true });
+      symlinkSync(directory, link, 'dir');
+    }
+    const file = path.join(root, 'package.json');
+    writeJson(file, {
+      ...readJson(file),
+      dependencies: { [own]: 'workspace:*', [official]: 'workspace:*' },
+      devDependencies: { [ownDevelopment]: 'workspace:*' },
+    });
+
+    const result = generate(root);
+
+    expect(result.stderr).toBe('');
+    const dist = readJson(path.join(root, 'dist/package.json'));
+    expect(dist.dependencies).toMatchObject({
+      [own]: `file:vendor/${own}`,
+      [official]: `file:vendor/${official}`,
+    });
+    expect(dist.nocobase).toMatchObject({
+      pluginSources: {
+        [own]: 'custom',
+        [ownDependency]: 'custom',
+        [ownDevelopment]: 'custom',
+        [official]: 'official',
+      },
+    });
   });
 
   it('lists declared dependencies, follows workspace packages into vendor, and skips dev and peer packages', () => {
@@ -323,7 +488,6 @@ describe('server package generation', () => {
     expect(workspace).toContain('autoInstallPeers: false');
     expect(workspace).toContain('verifyDepsBeforeRun: false');
     expect(workspace).toMatch(/allowBuilds:\n(?:.*\n)*? {2}oracledb: true/);
-    expect(workspace).toMatch(/ {2}tesseract\.js: false/);
     expect(workspace).toContain("  '@mongodb-js/zstd': false");
     expect(workspace).toContain('  node-liblzma: false');
     // dockerode's install scripts, skipped rather than failing the install.
@@ -422,6 +586,24 @@ describe('server package generation', () => {
   });
 });
 
+it('preserves the npm package behind a vendored dependency alias', () => {
+  const { root, library } = createWorkspace();
+  const manifestPath = path.join(library, 'package.json');
+  const alias = 'npm:tar@8.1.9';
+  writeJson(manifestPath, {
+    ...readJson(manifestPath),
+    dependencies: { 'node-tar': alias },
+  });
+  writeJson(path.join(library, 'node_modules/node-tar/package.json'), {
+    name: 'tar',
+    version: '8.1.9',
+  });
+  expect(generate(root).status).toBe(0);
+  expect(
+    readJson(path.join(root, 'dist/package.json')).dependencies,
+  ).toMatchObject({ 'node-tar': alias });
+});
+
 it('keeps an official tarball source instead of its unpublished registry version', () => {
   const { root, library } = createWorkspace();
   const manifestPath = path.join(library, 'package.json');
@@ -452,12 +634,23 @@ it('carries security resolution rules and their catalogs into a standalone deplo
   };
   writeFileSync(
     path.resolve(root, '../../../pnpm-workspace.yaml'),
-    stringify({ packages: ['packages/*/*'], ...settings }),
+    stringify({
+      packages: ['packages/*/*'],
+      ...settings,
+      overrides: {
+        ...settings.overrides,
+        driver: 'workspace:^',
+        example: 'link:./dev',
+      },
+    }),
   );
   expect(generate(root).status).toBe(0);
-  expect(
-    parse(readFileSync(path.join(root, 'dist/pnpm-workspace.yaml'), 'utf8')),
-  ).toMatchObject(settings);
+  const deployed = parse(
+    readFileSync(path.join(root, 'dist/pnpm-workspace.yaml'), 'utf8'),
+  );
+  expect(deployed.overrides).toEqual(settings.overrides);
+  expect(deployed.catalog).toEqual(settings.catalog);
+  expect(deployed.catalogs).toEqual(settings.catalogs);
 });
 
 it('carries dependency patches from the enclosing workspace into a standalone deployment', () => {

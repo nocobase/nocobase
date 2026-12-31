@@ -5,19 +5,29 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import {
+  DatabaseIcon,
+  PlusIcon,
+  Share2Icon,
+  ShieldBanIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { DataTable, DataTableColumnHeader } from '#components/data-table';
+import {
+  DataTable,
+  DataTableSearch,
+  DataTableColumnHeader,
+} from '#components/data-table';
 import { RecordLink } from '#components/record-link';
+import { RefreshButton } from '#components/refresh-button';
 import { RowActions } from '#components/row-actions';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
-import { Spinner } from '#components/ui/spinner';
 import { useListLocation } from '#hooks/use-list-location';
 import { useTableUrlState } from '#hooks/use-table-url-state';
 import type {
@@ -26,10 +36,12 @@ import type {
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { useCan } from '../use-can.js';
+import { useAuthorizationPageActions } from './page-actions-context.js';
 import { DataRuleEditor } from './data-rule-editor.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
 import { subjectKey, useSubjectTitles } from './data-rule-subject-titles.js';
 import {
+  hasWideDefault,
   actionKey,
   resourceKey,
   newRuleResources,
@@ -41,6 +53,13 @@ import {
 import { useSettingsData } from './hooks.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+
+/** The icon a kind of rule shows while there is none of it. */
+const EMPTY_ICONS: Record<DataRuleKind['texts'], LucideIcon> = {
+  defaultAccess: DatabaseIcon,
+  sharingRules: Share2Icon,
+  restrictionRules: ShieldBanIcon,
+};
 
 /** The search that opens the editor over the list (`create=1` or `edit=<key>`), keeping the list's own query. */
 function editorSearch(
@@ -65,7 +84,16 @@ export function DataRuleList({
 }: {
   readonly kind: DataRuleKind;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  // The table, feedback and dialog components inherit the enclosing page's namespace after ejection.
+  return (
+    <NamespaceScope ns={AUTHORIZATION_NAMESPACE}>
+      <RuleTable kind={kind} />
+    </NamespaceScope>
+  );
+}
+
+function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const k = (name: string, values?: Record<string, unknown>): string =>
     t(`settings.${kind.texts}.${name}`, values);
   const settings = useAuthorizationSettings();
@@ -74,7 +102,7 @@ export function DataRuleList({
   const toaster = useToaster();
   const { params, setParams, active } = useListLocation();
   const search = params.get('q') ?? '';
-  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const rules = useSettingsData<{ data: readonly DataRule[] }>(
     `authorization/${kind.path}`,
     { active },
@@ -82,7 +110,17 @@ export function DataRuleList({
   const catalog = useSettingsData<{ data: AuthorizationOptionsResponse }>(
     `authorization/${kind.path}/options`,
   );
-  const settingsResource = { type: 'settings', id: kind.settings };
+  const reloadRef = useRef(() => {
+    rules.reload();
+    catalog.reload();
+  });
+  useEffect(() => {
+    reloadRef.current = () => {
+      rules.reload();
+      catalog.reload();
+    };
+  });
+  const settingsResource = { type: 'resource', id: kind.settings };
   const createPermission = useCan({
     resource: settingsResource,
     action: 'create',
@@ -375,30 +413,59 @@ export function DataRuleList({
       settings.workspace,
       kind.onePerResource ? all : [],
     ).length > 0;
-  const create =
-    canCreate && rules.data && catalog.data ? (
-      eligible ? (
-        <Button
-          nativeButton={false}
-          render={
-            <Link to={{ search: editorSearch(params, { create: true }) }} />
-          }
-        >
-          <PlusIcon />
-          {k('new')}
-        </Button>
-      ) : (
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-sm text-muted-foreground'>
-            {t('settings.defaultAccess.noResourcesShort')}
-          </span>
-          <Button disabled>
+  const createLabel = k('new');
+  const createSearch = editorSearch(params, { create: true });
+  const createUnavailable = t('settings.defaultAccess.noResourcesShort');
+  const refreshLabel = t('settings.refresh');
+  const refreshing = rules.loading || catalog.loading;
+  // The page header holds the create button, so an empty list offers it once, in the same place as a filled one.
+  const pageActions = useMemo(
+    () => (
+      <>
+        {!canShowCreate ? null : eligible ? (
+          <Button
+            nativeButton={false}
+            render={<Link to={{ search: createSearch }} />}
+          >
             <PlusIcon />
-            {k('new')}
+            {createLabel}
           </Button>
-        </div>
-      )
-    ) : null;
+        ) : (
+          <>
+            <span className='text-sm text-muted-foreground'>
+              {createUnavailable}
+            </span>
+            <Button disabled>
+              <PlusIcon />
+              {createLabel}
+            </Button>
+          </>
+        )}
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={refreshing}
+          onRefresh={() => reloadRef.current()}
+        />
+      </>
+    ),
+    [
+      canShowCreate,
+      createLabel,
+      createSearch,
+      createUnavailable,
+      eligible,
+      refreshLabel,
+      refreshing,
+    ],
+  );
+  const inHeader = useAuthorizationPageActions(pageActions);
+  // Deleting the last rule takes the search box away, so the focus it held moves to the list itself.
+  const deletedRef = useRef(false);
+  useEffect(() => {
+    if (listState !== 'empty' || !deletedRef.current) return;
+    deletedRef.current = false;
+    listRef.current?.focus();
+  }, [listState]);
   const afterDelete = () => {
     rules.reload();
     if (
@@ -429,7 +496,11 @@ export function DataRuleList({
               rules.reload();
               setRemoving(undefined);
               setConflict(true);
-              requestAnimationFrame(() => searchRef.current?.focus());
+              requestAnimationFrame(() =>
+                listRef.current
+                  ?.querySelector<HTMLInputElement>('input[type=search]')
+                  ?.focus(),
+              );
               return undefined;
             }
           }
@@ -448,8 +519,13 @@ export function DataRuleList({
         title: k('deleted', { name: name(removing) }),
       });
       setRemoving(undefined);
+      deletedRef.current = true;
       afterDelete();
-      requestAnimationFrame(() => searchRef.current?.focus());
+      requestAnimationFrame(() =>
+        listRef.current
+          ?.querySelector<HTMLInputElement>('input[type=search]')
+          ?.focus(),
+      );
     } catch (next) {
       setError(next);
       if (
@@ -483,43 +559,23 @@ export function DataRuleList({
     });
     rules.reload();
   };
+  const EmptyIcon = EMPTY_ICONS[kind.texts];
   return (
-    <div className='space-y-6'>
+    <div ref={listRef} tabIndex={-1} className='space-y-6 outline-none'>
+      {inHeader ? null : (
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          {pageActions}
+        </div>
+      )}
       <p className='text-sm text-muted-foreground'>{k('description')}</p>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Input
-          ref={searchRef}
-          className='sm:max-w-xs'
-          value={search}
-          placeholder={k('search')}
-          aria-label={k('search')}
-          onChange={(event) =>
-            setParams(
-              (old) => {
-                const next = new URLSearchParams(old);
-                next.delete('page');
-                if (event.target.value) next.set('q', event.target.value);
-                else next.delete('q');
-                return next;
-              },
-              { replace: true },
-            )
-          }
-        />
-        {search && listState !== 'no-results' && (
-          <Button variant='ghost' onClick={clearSearch}>
-            {t('settings.clear')}
-          </Button>
-        )}
-        {active &&
-        (rules.loading || catalog.loading) &&
-        (rules.data || catalog.data) ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-        {canShowCreate && create ? (
-          <div className='ms-auto'>{create}</div>
-        ) : null}
-      </div>
+      {kind.onePerResource &&
+        rows.filter(hasWideDefault).map((rule) => (
+          <Alert key={rule.key}>
+            <AlertDescription>
+              {t('settings.wideDefault', { name: resourceName(rule) })}
+            </AlertDescription>
+          </Alert>
+        ))}
       {conflict && (
         <Alert variant='destructive'>
           <AlertDescription>
@@ -531,12 +587,46 @@ export function DataRuleList({
       <DataTable
         {...tableState}
         columns={columns}
+        search={
+          <DataTableSearch
+            label={k('search')}
+            value={search}
+            onSearch={(query) =>
+              setParams(
+                (old) => {
+                  const next = new URLSearchParams(old);
+                  next.delete('page');
+                  if (query) next.set('q', query);
+                  else next.delete('q');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          />
+        }
+        filtered={Boolean(search.trim())}
+        getColumnLabel={(column) =>
+          column.id === nameColumn
+            ? kind.subjects
+              ? k('rule')
+              : t('settings.defaultAccess.resource')
+            : column.id
+        }
         data={rows}
         getRowId={(rule) => rule.key}
         showSelectedCount={false}
         pageSize={20}
         loading={active && (rules.loading || catalog.loading)}
         listState={listState}
+        placeholder={{
+          empty: {
+            icon: <EmptyIcon />,
+            title: k('emptyTitle'),
+            description: k('emptyHint'),
+          },
+          error: { description: <SettingsError error={listError} inline /> },
+        }}
         onRetry={() => {
           rules.reload();
           catalog.reload();
@@ -578,6 +668,7 @@ export function DataRuleList({
           key={editing?.key ?? '\ncreate'}
           kind={kind}
           rule={editing}
+          ruleName={editing ? name(editing) : undefined}
           rules={all}
           catalog={catalog.data.data}
           preview={sentence}

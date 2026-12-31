@@ -1,6 +1,6 @@
 // The plugin's public client surface. The default export is the registration factory an application lists in its
 // client/plugins.ts, with the extension points on it (`agents.toolRenderers`, `agents.slots`, `agents.components`,
-// `agents.preferenceSections`).
+// `agents.associations`, `agents.preferenceSections`).
 export { default, type AgentsClientOptions } from './plugin.js';
 export {
   AskAgentButton,
@@ -24,7 +24,20 @@ export {
   type AgentSlotProps,
   type AgentSlotRegistration,
   type AgentSlots,
+  type AgentAssociations,
+  type AgentToolLabel,
   type AgentToolRendererRegistration,
   type AgentToolRenderers,
   type AgentsUi,
 } from './ui-registry.js';
+export {
+  ConversationAssociationsProvider,
+  type AssociationSectionProps,
+  type ConversationAssociationOptions,
+  type ConversationAssociationSlot,
+} from './chat/associations.js';
+export type {
+  ConversationLink,
+  ConversationLinkTitle,
+  ConversationLinkView,
+} from '../shared/conversations.js';

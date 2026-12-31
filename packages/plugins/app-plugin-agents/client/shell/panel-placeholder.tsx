@@ -10,7 +10,11 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
-import { CHAT_MOBILE_QUERY } from '../chat/panel-state.js';
+import {
+  CHAT_DOCK_QUERY,
+  CHAT_MOBILE_QUERY,
+  readPanelWidth,
+} from '../chat/panel-state.js';
 import {
   CHAT_PANEL_ATTRIBUTE,
   CHAT_PANEL_ID,
@@ -26,6 +30,7 @@ export function ChatPanelPlaceholder({
 }): ReactElement | null {
   const { open, mode, closeChat } = useChatPanel();
   const mobile = useMediaQuery(CHAT_MOBILE_QUERY);
+  const docks = useMediaQuery(CHAT_DOCK_QUERY, true);
   const { t } = useTranslation(ACCESS_NAMESPACE);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -57,9 +62,11 @@ export function ChatPanelPlaceholder({
           ? 'fixed inset-0 z-50 h-dvh'
           : expanded
             ? 'absolute inset-0 z-30'
-            : 'relative max-w-[50vw] shrink-0 border-l',
+            : docks
+              ? 'relative max-w-[50vw] shrink-0 border-l'
+              : 'absolute inset-y-0 right-0 z-30 max-w-[calc(100vw-3rem)] border-l shadow-xl',
       )}
-      style={mobile || expanded ? undefined : { width }}
+      style={mobile || expanded ? undefined : { width: readPanelWidth(width) }}
     >
       <div className='flex h-10 shrink-0 items-center justify-between border-b px-4'>
         <Skeleton className='h-4 w-32' />

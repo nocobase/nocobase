@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 
 import { quotaTargetLabel } from '../../../shared/model-catalog.js';
 import { QuotaLabel } from '../../components/quota-status.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import {
   Tooltip,
   TooltipContent,
@@ -40,7 +40,7 @@ export function ToolQuota({
   readonly tool: AgentTool;
   readonly now: number;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const time = (iso: string) => compactDateTime(iso, i18n.language, now);
   const own = quotaView(runner, tool, '', now);
   const targets = [
@@ -73,7 +73,7 @@ export function ToolQuota({
     return [
       ...view.marks.map(
         (mark) =>
-          `${prefix}${quotaWindowLabel(mark.window ?? 'account')} · ${t('runtimes.quota.reached')} · ${
+          `${prefix}${quotaWindowLabel(mark.window ?? 'account', t)} · ${t('runtimes.quota.reached')} · ${
             mark.resetsAt
               ? t('runtimes.quota.resets', { time: time(mark.resetsAt) })
               : t('runtimes.quota.unknown')
@@ -81,7 +81,7 @@ export function ToolQuota({
       ),
       ...view.usage.map(
         (u) =>
-          `${prefix}${quotaWindowLabel(u.window)} · ${t(
+          `${prefix}${quotaWindowLabel(u.window, t)} · ${t(
             'runtimes.quota.usedPercent',
             {
               percent: Math.round(u.usedPercent ?? 0),
@@ -103,16 +103,26 @@ export function ToolQuota({
   let summary: ReactElement;
   if (own.marks.length)
     summary = <QuotaLabel resetsAt={lastReset(own.marks)} reset />;
+  else if (tool === 'antigravity' && blocked > 0)
+    summary = (
+      <AgTag tone='red'>
+        {parts
+          .filter(({ view }) => view.marks.length)
+          .map(({ label }) => label)
+          .join(', ')}{' '}
+        · {t('runtimes.quota.reached')}
+      </AgTag>
+    );
   else if (blocked > 0)
     summary = (
-      <Badge variant='secondary' className='bg-destructive/10 text-destructive'>
+      <AgTag tone='red'>
         {t(
           providerTool(tool)
             ? 'runtimes.quota.providers'
             : 'runtimes.quota.models',
           { count: blocked },
         )}
-      </Badge>
+      </AgTag>
     );
   else {
     const level =
@@ -124,7 +134,7 @@ export function ToolQuota({
     summary = (
       <span
         data-level={level}
-        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-amber-700 dark:data-[level=warn]:text-amber-300'
+        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-chart-4'
       >
         {t('runtimes.quota.percent', { percent: Math.round(highest) })}
       </span>

@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { tsImport } from 'tsx/esm/api';
 
-import { flattenValues, SUPPORTED_LOCALES } from '../../scripts/i18n-check.mjs';
+import {
+  EXAMPLE_LOCALES,
+  flattenValues,
+  SUPPORTED_LOCALES,
+} from '../../scripts/i18n-check.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const { I18nRuntime } = await tsImport(
@@ -38,8 +42,11 @@ for (const section of ['plugins', 'examples', 'libs']) {
         );
         const locales = Object.keys(loaders);
         assert.deepEqual(
-          locales.slice(0, SUPPORTED_LOCALES.length),
-          SUPPORTED_LOCALES,
+          locales.toSorted(),
+          (section === 'examples'
+            ? EXAMPLE_LOCALES
+            : SUPPORTED_LOCALES
+          ).toSorted(),
         );
         const runtime = new I18nRuntime({
           defaultLocale: 'en-US',

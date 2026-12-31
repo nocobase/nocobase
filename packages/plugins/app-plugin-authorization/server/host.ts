@@ -17,6 +17,7 @@ export interface AuthorizationExtensionHost {
   readonly resourceTypes: ResourceTypeRegistry;
   readonly recordAccess: RecordAccessRegistry;
   readonly subjects: AuthorizationSubjectRegistry;
+  readonly resources?: import('@nocobase/authorization/core').ResourceRegistry;
   readonly compositeResources: CompositeResourceApi;
   readonly database: DatabaseApi;
 }

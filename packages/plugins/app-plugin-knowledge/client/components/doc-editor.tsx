@@ -616,13 +616,14 @@ export function NewDocDialog({
           )}
           {propose ? (
             <Field>
-              <FieldLabel htmlFor='knowledge-new-reason'>
-                {t('knowledge.proposals.reason')} *
+              <FieldLabel htmlFor='knowledge-new-reason' required>
+                {t('knowledge.proposals.reason')}
               </FieldLabel>
               <Input
                 id='knowledge-new-reason'
                 value={reason}
                 required
+                aria-required='true'
                 maxLength={KNOWLEDGE_REASON_MAX}
                 onChange={(event) => setReason(event.target.value)}
               />

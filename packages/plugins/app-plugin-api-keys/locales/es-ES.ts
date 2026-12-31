@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const esES: AuditLocaleResource = {
+  authenticator: {
+    label: 'Clave de API',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Crear una clave de API personal',

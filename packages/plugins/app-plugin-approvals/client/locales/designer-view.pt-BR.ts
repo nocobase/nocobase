@@ -1,0 +1,88 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+import type admin from './admin.en-US.js';
+
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
+  errors: 'Erros',
+  listFilterAll: 'Todos ({{count}})',
+  listFilterMissing: 'Sem pessoas ({{count}})',
+  listModeCol: 'Forma de decisão',
+  listNoMatches: 'Nenhuma etapa corresponde ao filtro atual.',
+  listPeopleCol: 'Pessoas',
+  listSearch: 'Pesquisar etapa, ramo, papel ou pessoa',
+  unreadable:
+    'Não é possível ler o flow.json. Corrija-o na visualização do flow.json.',
+  close: 'Fechar',
+  done: 'Concluir',
+  changed: 'Diferente da versão em uso',
+  access: {
+    hide: 'Oculto',
+    read: 'Leitura',
+    edit: 'Edição',
+    req: 'Obrigatório',
+  },
+  accessHint: {
+    hide: 'Não aparece nesta etapa',
+    read: 'Aparece, não pode ser alterado',
+    edit: 'Pode ser preenchido ou alterado',
+    req: 'Precisa ser preenchido para continuar',
+  },
+  state_missing: 'Sem pessoas',
+  state_roleEmpty: 'O papel não tem membros',
+  versionActive: 'Ativa',
+  versionCurrent: 'Versão atual',
+  versionFrozen: 'Já usada',
+  versionDraft: 'Rascunho',
+  revision: 'Revisão interna {{revision}}',
+  tabSettings: 'Configurações',
+  tabFields: 'Campos',
+  missing: 'Esta etapa não existe mais',
+  missingHint: 'Ela foi removida do rascunho. Escolha outra etapa.',
+  graph: 'Diagrama',
+  list: 'Lista de etapas',
+  listHint: 'Veja juntas as pessoas e as permissões de campo de cada etapa',
+  counts: '{{handling}} etapas de tratamento, {{branches}} condições',
+  systemSteps:
+    'Devolvida ao solicitante, a solicitação entra em “Ajustar” e recomeça do início ao ser reenviada; rejeitada, ela termina imediatamente. As etapas do sistema têm permissões de campos próprias.',
+  settings: {
+    rules: 'Regras da aprovação inteira',
+    withdraw: 'Retirada',
+    withdraw_beforeFirstAction: 'Antes de a primeira etapa agir',
+    withdraw_beforeEnd: 'Antes de o fluxo terminar',
+    withdraw_never: 'Não permitida',
+    onEmpty: 'Quando ninguém é encontrado',
+    onEmpty_fail: 'Parar e informar um erro de configuração',
+    onEmpty_admin: 'Um administrador escolhe',
+    onEmpty_autoApprove: 'Aprovar automaticamente',
+    onApplicant: 'Quando a pessoa designada é o solicitante',
+    onApplicant_normal: 'Tratar normalmente',
+    onApplicant_autoApprove: 'Aprovar automaticamente',
+    mode: 'Método de aprovação',
+    handlingMode: 'Método de tratamento',
+    method_any: 'Qualquer um',
+    method_all: 'Todos',
+    methodHint_any: 'A primeira resposta decide',
+    methodHint_all:
+      'Todos precisam responder; uma rejeição encerra a solicitação',
+    actions: 'O que podem fazer',
+    reject: 'Permitir rejeitar',
+    rejectHint: 'Uma aprovação rejeitada termina.',
+    return: 'Permitir devolver',
+    returnHint: 'Devolver para ajustes',
+    return_applicant: 'Para o solicitante',
+    return_previous: 'Para a etapa de tratamento anterior',
+    return_visited: 'Para qualquer etapa já percorrida',
+    comments: 'Comentários',
+    approveNeedsComment: 'Comentário obrigatório para aprovar',
+    rejectNeedsComment: 'Comentário obrigatório para rejeitar',
+    doneNeedsComment: 'Nota obrigatória para concluir',
+    ccTo: 'Enviar para',
+    ccApplicant: 'Enviar cópia também ao solicitante',
+    ccHint:
+      'As cópias são enviadas quando a solicitação chega a esta etapa: no fim do fluxo, só depois da aprovação; no meio do fluxo, assim que as etapas anteriores terminam, mesmo que a solicitação seja rejeitada depois. Os destinatários podem vê-la e comentar em “Em cópia para mim”, sem influenciar o resultado.',
+    fallbackHint:
+      'As condições são avaliadas por prioridade; o ramo padrão é usado quando nenhuma é atendida. Um ramo pode não ter etapas.',
+  },
+};
+
+export default designerView;

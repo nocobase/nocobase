@@ -4,7 +4,6 @@
 '@nocobase/db': minor
 '@nocobase/app-plugin-repository-example': patch
 '@nocobase/app-plugin-file-example': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/api-client': patch
 ---
 

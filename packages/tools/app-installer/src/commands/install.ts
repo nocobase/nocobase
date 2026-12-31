@@ -347,16 +347,20 @@ export async function install(
       ['config', 'init', '--config', layout.configFile, '--dialect', dialect],
       cli,
     );
+    // Settings given to the installer belong in config.yml. With the configuration store on, `config set` would send the
+    // writable ones to a database whose tables the migrations below have yet to create. The environment variable rather
+    // than `--target file`, which a release built before that flag refuses.
+    const fileCli = { ...cli, env: { ...env, APP_CONFIG_STORE: 'none' } };
     if (sets.length > 0) {
       await runAppCli(
         ['config', 'set', ...sets.map(([key, value]) => `${key}=${value}`)],
-        cli,
+        fileCli,
       );
     }
     for (const [key, variable] of setsFromEnv) {
       await runAppCli(
         ['config', 'set', '--from-env', `${key}=${variable}`],
-        cli,
+        fileCli,
       );
     }
     await runAppCli(['config', 'check'], cli);

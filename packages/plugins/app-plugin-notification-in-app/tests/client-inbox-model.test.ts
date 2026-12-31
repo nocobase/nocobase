@@ -10,6 +10,12 @@ import {
   type InboxEntry,
   type InboxNotice,
 } from '../client/inbox-page/model.js';
+import { combineInboxSources } from '../client/inbox-page/extensions.js';
+import {
+  defaultInboxRegistry,
+  fillableRegistry,
+} from '../client/inbox-page/registry.js';
+import type { InboxSource } from '../client/inbox-page/source.js';
 
 const label = () => 'label';
 
@@ -98,5 +104,41 @@ describe('inbox list model', () => {
         CATEGORIES,
       ).map((entry) => entry.item.id),
     ).toEqual(['approval']);
+  });
+});
+
+describe('the categories sources can fill', () => {
+  const notices = (): Promise<readonly InboxNotice[]> => Promise.resolve([]);
+  const feed = { id: 'plans' } as never;
+  it.each<[string, readonly InboxSource[], boolean, never[]?]>([
+    ['no source', [], false],
+    ['only refresh topics', [{ id: 'a', refreshTopics: ['a'] }], false],
+    ['information only', [{ id: 'a', notices, noticeKinds: ['info'] }], false],
+    ['any kind', [{ id: 'a', notices }], true],
+    [
+      'decisions from one of two',
+      [
+        { id: 'a', notices, noticeKinds: ['info'] },
+        { id: 'b', notices, noticeKinds: ['decision'] },
+      ],
+      true,
+    ],
+    [
+      'any kind from one of two',
+      [
+        { id: 'a', notices, noticeKinds: ['info'] },
+        { id: 'b', notices },
+      ],
+      true,
+    ],
+    ['a feed of decisions', [], true, [feed]],
+  ])('with %s', (_name, sources, offered, feeds = []) => {
+    const { categories } = fillableRegistry(
+      { ...defaultInboxRegistry, feeds },
+      combineInboxSources(sources),
+    );
+    expect(categories?.map(({ id }) => id)).toEqual(
+      offered ? ['decision', 'today', 'info'] : ['today', 'info'],
+    );
   });
 });

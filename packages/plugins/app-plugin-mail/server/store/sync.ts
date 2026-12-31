@@ -66,7 +66,7 @@ import {
   type SyncRunRow,
   type SyncStateRow,
 } from './rows.js';
-import { chunks, jsonOrNull, parseJson } from './serialization.js';
+import { chunks, jsonOrNull, parseJson, toIsoString } from './serialization.js';
 import { insertOutbox, upsertSyncState } from './sync-writes.js';
 
 export class MailSyncStore {
@@ -313,16 +313,19 @@ export class MailSyncStore {
   }
 
   public async countSyncRuns(userId: string): Promise<number> {
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return 0;
     const query = this.database
       .query()
       .selectFrom<SyncRunRow>('mailSyncRuns')
       .select(({ fn }) => [fn.countAll().as('count')])
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       );
     const row = await query.executeTakeFirst<{
       readonly count: number | string;
@@ -336,16 +339,19 @@ export class MailSyncStore {
     limit = 100,
   ): Promise<readonly MailSyncRun[]> {
     validateLogPagination(offset, limit);
-    const accounts = await this.accounts.listAccounts(userId);
-    if (accounts.length === 0) return [];
     const rows = await this.database
       .query()
       .selectFrom<SyncRunRow>('mailSyncRuns')
       .selectAll()
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId),
+        ),
       )
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
@@ -363,7 +369,7 @@ export class MailSyncStore {
     validateLogPagination(0, limit);
     const memberAccountIds = await accountIdsOfMember(this.accounts, filter);
     if (memberAccountIds?.length === 0) return { items: [], total: 0 };
-    const [rows, count] = await Promise.all([
+    const [rows, count, latest] = await Promise.all([
       applyLogCursor(
         applyManagedLogFilter(
           this.database
@@ -388,6 +394,18 @@ export class MailSyncStore {
         filter,
         memberAccountIds,
       ).executeTakeFirst<{ readonly count: number | string }>(),
+      // A plain column read, not max(), so every dialect returns the time as ISO text.
+      applyManagedLogFilter(
+        this.database
+          .query()
+          .selectFrom<SyncRunRow>('mailSyncRuns')
+          .select('updatedAt'),
+        filter,
+        memberAccountIds,
+      )
+        .orderBy('updatedAt', 'desc')
+        .limit(1)
+        .executeTakeFirst<{ readonly updatedAt: string }>(),
     ]);
     const items = rows.slice(0, limit).map(fromSyncRunRow);
     const last = items.at(-1);
@@ -397,6 +415,7 @@ export class MailSyncStore {
       ...(rows.length > limit && last
         ? { nextCursor: encodeLogCursor(last) }
         : {}),
+      ...(latest ? { latestUpdatedAt: toIsoString(latest.updatedAt) } : {}),
     };
   }
 
@@ -416,16 +435,20 @@ export class MailSyncStore {
       .pluck<string>('id');
     if (ids.length === 0) return 0;
     return this.database.transaction(async ({ query }) => {
-      await query
-        .deleteFrom('mailSyncTombstones')
-        .where('runId', 'in', ids)
-        .execute();
-      const result = await query
-        .deleteFrom<SyncRunRow>('mailSyncRuns')
-        .where('id', 'in', ids)
-        .where('status', 'in', [...FINISHED_SYNC_RUN_STATUSES])
-        .execute();
-      return result.deletedCount ?? 0;
+      let total = 0;
+      for (const batch of chunks(ids, 200)) {
+        await query
+          .deleteFrom('mailSyncTombstones')
+          .where('runId', 'in', batch)
+          .execute();
+        const result = await query
+          .deleteFrom<SyncRunRow>('mailSyncRuns')
+          .where('id', 'in', batch)
+          .where('status', 'in', [...FINISHED_SYNC_RUN_STATUSES])
+          .execute();
+        total += result.deletedCount ?? 0;
+      }
+      return total;
     });
   }
 
@@ -647,16 +670,20 @@ export class MailSyncStore {
         );
       let messages = input.messages;
       if (input.historyPage && messages.length > 0) {
-        const removed = await connection.query
-          .selectFrom('mailSyncTombstones')
-          .select('providerMessageId')
-          .where('runId', '=', input.run.id)
-          .where(
-            'providerMessageId',
-            'in',
-            messages.map((message) => message.providerMessageId),
-          )
-          .execute<{ providerMessageId: string }>();
+        const removed: { providerMessageId: string }[] = [];
+        for (const batch of chunks(messages, 200))
+          removed.push(
+            ...(await connection.query
+              .selectFrom('mailSyncTombstones')
+              .select('providerMessageId')
+              .where('runId', '=', input.run.id)
+              .where(
+                'providerMessageId',
+                'in',
+                batch.map((message) => message.providerMessageId),
+              )
+              .execute<{ providerMessageId: string }>()),
+          );
         const deletedIds = new Set(removed.map((row) => row.providerMessageId));
         messages = messages.filter(
           (message) => !deletedIds.has(message.providerMessageId),
@@ -669,6 +696,8 @@ export class MailSyncStore {
         const kept = new Set(
           messages.map((message) => message.providerMessageId),
         );
+        // Decide move protection once for both copy imports and invalidations.
+        const moveCutoff = Date.now() - 300_000;
         await upsertImapMessages(
           connection.query,
           input.run.accountId,
@@ -677,6 +706,8 @@ export class MailSyncStore {
             (copy) => copy.flagsOnly || kept.has(copy.providerMessageId),
           ),
           input.run.id,
+          moveCutoff,
+          imap.changes,
           preserveUpdatedAfter,
         );
         await applyImapLocationChanges(
@@ -684,6 +715,7 @@ export class MailSyncStore {
           input.run.accountId,
           imap.changes,
           input.run.id,
+          moveCutoff,
         );
       } else {
         await upsertMessages(
@@ -790,6 +822,37 @@ export class MailSyncStore {
       // Only the step that finishes the run, after every batch and two
       // matching verification passes, may remove messages without copies.
       if (imap?.cleanup && input.status === 'completed' && !pendingPush) {
+        const obsolete = await connection.query
+          .selectFrom<ImapLocationRow>('mailMessageImapLocations')
+          .select('id')
+          .where('accountId', '=', input.run.accountId)
+          .where('status', '=', 'invalid')
+          .where((builder) =>
+            builder(
+              'messageId',
+              'in',
+              builder
+                .selectFrom('mailMessages')
+                .select('id')
+                .where('accountId', '=', input.run.accountId)
+                .where('imapOrphanRunId', 'is', null),
+            ),
+          )
+          .where(
+            'updatedAt',
+            '<',
+            new Date(Date.now() - 7 * 86400000).toISOString(),
+          )
+          .orderBy('updatedAt', 'asc')
+          .limit(200)
+          .pluck<string>('id');
+        if (obsolete.length)
+          await connection.query
+            .deleteFrom('mailMessageImapLocations')
+            .where('accountId', '=', input.run.accountId)
+            .where('id', 'in', obsolete)
+            .where('status', '=', 'invalid')
+            .execute();
         await deleteImapOrphans(
           connection.query,
           input.run.accountId,
@@ -821,17 +884,15 @@ export class MailSyncStore {
             : pendingPush
               ? 'incremental'
               : input.run.mode,
-          policy: JSON.stringify(
-            input.restart
-              ? {
-                  receivedAfter: input.receivedAfter,
-                  batchSize: input.run.policy.batchSize,
-                  ...(input.run.policy.syncFolderIds
-                    ? { syncFolderIds: input.run.policy.syncFolderIds }
-                    : {}),
-                }
-              : input.run.policy,
-          ),
+          policy: input.restart
+            ? {
+                receivedAfter: input.receivedAfter,
+                batchSize: input.run.policy.batchSize,
+                ...(input.run.policy.syncFolderIds
+                  ? { syncFolderIds: input.run.policy.syncFolderIds }
+                  : {}),
+              }
+            : input.run.policy,
           historyStartedAt: input.restart
             ? now
             : (input.run.historyStartedAt ?? input.run.createdAt),
@@ -928,7 +989,7 @@ export class MailSyncStore {
       .set({
         status: 'failed',
         activeKey: null,
-        error: JSON.stringify(error),
+        error: error,
         leaseToken: null,
         leaseExpiresAt: null,
         updatedAt: now,
@@ -954,7 +1015,7 @@ export class MailSyncStore {
         .set({
           status: 'pending',
           activeKey: run.accountId,
-          error: JSON.stringify(error),
+          error: error,
           retryAttempts: (run.retryAttempts ?? 0) + 1,
           leaseToken: null,
           leaseExpiresAt: null,
@@ -1632,13 +1693,23 @@ export function createImapLocationPersistence(
     },
     async findLocations(tuples) {
       const found: ImapLocationRow[] = [];
+      const groups = new Map<string, number[]>();
       for (const tuple of tuples) {
-        const row = await select(database.query())
-          .where('providerFolderId', '=', tuple.folder)
-          .where('uidValidity', '=', tuple.uidValidity)
-          .where('uid', '=', tuple.uid)
-          .executeTakeFirst<ImapLocationRow>();
-        if (row) found.push(row);
+        const key = JSON.stringify([tuple.folder, tuple.uidValidity]);
+        const group = groups.get(key) ?? [];
+        group.push(tuple.uid);
+        groups.set(key, group);
+      }
+      for (const [key, uids] of groups) {
+        const [folder, validity] = JSON.parse(key) as [string, string];
+        for (const batch of chunks(uids, 200))
+          found.push(
+            ...(await select(database.query())
+              .where('providerFolderId', '=', folder)
+              .where('uidValidity', '=', validity)
+              .where('uid', 'in', batch)
+              .execute<ImapLocationRow>()),
+          );
       }
       return resolve(database.query(), found);
     },
@@ -1695,23 +1766,43 @@ export function createImapLocationPersistence(
         )
         .execute<Pick<MessageRow, 'id'>>();
       if (messages.length === 0) return [];
-      const rows = await select(query)
-        .where(
-          'messageId',
-          'in',
-          messages.map((message) => message.id),
-        )
-        .where('status', '=', 'valid')
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute<ImapLocationRow>();
+      const rows: ImapLocationRow[] = [];
+      for (const batch of chunks(
+        messages.map((message) => message.id),
+        200,
+      ))
+        rows.push(
+          ...(await select(query)
+            .where('messageId', 'in', batch)
+            .where('status', '=', 'valid')
+            .orderBy('createdAt', 'asc')
+            .orderBy('id', 'asc')
+            .execute<ImapLocationRow>()),
+        );
       return (await resolve(query, rows)).filter(
         (location) => location.providerMessageId === providerMessageId,
       );
     },
     async listKnownLocations() {
       const query = database.query();
-      const rows = await select(query).execute<ImapLocationRow>();
+      const rows = await select(query)
+        // An interrupted verification can leave an orphan whose only evidence
+        // is an invalid location. Recheck it before authorizing cleanup.
+        .where((builder) =>
+          builder.or([
+            builder('status', '!=', 'invalid'),
+            builder(
+              'messageId',
+              'in',
+              builder
+                .selectFrom('mailMessages')
+                .select('id')
+                .where('accountId', '=', accountId)
+                .where('imapOrphanRunId', 'is not', null),
+            ),
+          ]),
+        )
+        .execute<ImapLocationRow>();
       return resolve(query, rows);
     },
     async getPushRequestedAt() {

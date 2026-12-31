@@ -37,6 +37,23 @@ const settings = (
   actions: actions.map((action) => ({ action })),
 });
 
+const ROLE_ACTION_NAMES: Readonly<Record<string, string>> = {
+  read: 'view',
+  create: 'create',
+  update: 'edit',
+  delete: 'delete',
+  assign: 'assign',
+};
+/** Role administration, by the former action names the tests were written with. */
+const roles = (
+  actions: readonly string[] = ['read', 'create', 'update', 'delete', 'assign'],
+): PermissionGrant => ({
+  resource: { type: 'resource', id: 'authorization.roles' },
+  actions: actions.map((action) => ({
+    action: ROLE_ACTION_NAMES[action] ?? action,
+  })),
+});
+
 /** Permission Sets in memory behind the mounted routes; the caller comes from `x-test-user`. */
 function authorization(
   options: Parameters<typeof permissionSetsPlugin>[0] = {
@@ -65,7 +82,7 @@ async function holding(
 describe('the Permission Set routes', () => {
   it('checks the scoped authorization and manages Permission Sets', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     const router = await mountedRouter(authz);
 
     expect(
@@ -91,19 +108,60 @@ describe('the Permission Set routes', () => {
         ],
       },
     ];
+    expect(
+      (await router.request(PATH, json('POST', { key: 'excess', grants })))
+        .status,
+    ).toBe(403);
+    await holding(authz, 'delegate', [roles(), ...grants]);
     const created = await router.request(
       PATH,
-      json('POST', { key: 'reader', grants }),
+      json('POST', { key: 'reader', grants }, 'delegate'),
     );
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({
       data: { key: 'reader', grants },
     });
+    const path = `${PATH}/reader/assignments`;
     expect(
       (
         await router.request(
-          `${PATH}/reader/assignments`,
-          json('POST', { subject: { type: 'user', id: 'alice' } }),
+          path,
+          json('POST', { subject: { type: 'user', id: 'bob' } }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          PATH + '/reader',
+          json('PATCH', { grants: [settings('reports')] }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          PATH + '/reader',
+          json(
+            'PATCH',
+            {
+              grants: [
+                {
+                  resource: grants[0]!.resource,
+                  actions: [{ action: 'read' }],
+                },
+              ],
+            },
+            'delegate',
+          ),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          path,
+          json('POST', { subject: { type: 'user', id: 'alice' } }, 'delegate'),
         )
       ).status,
     ).toBe(201);
@@ -121,9 +179,138 @@ describe('the Permission Set routes', () => {
     });
   });
 
+  it('accepts a subset of record grants but refuses a broader record scope', async () => {
+    const authz = authorization();
+    const grant = (recordAccess: string[]) => ({
+      resource: { type: 'database.collection', id: 'orders' },
+      actions: [
+        {
+          action: 'read',
+          policy: { type: 'database', fields: ['id'], recordAccess },
+        },
+      ],
+    });
+    await holding(authz, 'admin', [roles(), grant(['owned', 'shared'])]);
+    const router = await mountedRouter(authz);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'limited', grants: [grant(['owned'])] }),
+        )
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await router.request(
+          PATH + '/limited',
+          json('PATCH', { grants: [grant(['allRecords'])] }),
+        )
+      ).status,
+    ).toBe(403);
+    expect((await authz.permissionSets.get('limited'))?.grants).toEqual([
+      grant(['owned']),
+    ]);
+  });
+
+  it('keeps grant reductions and ordinary revocation available without the removed permissions', async () => {
+    const authz = authorization();
+    await holding(authz, 'admin', [roles()]);
+    const api = authz.permissionSets;
+    await api.create({
+      key: 'target',
+      grants: [settings('reports', ['read', 'update'])],
+    });
+    const assignment = await api.assign({
+      permissionSet: 'target',
+      subject: { type: 'user', id: 'bob' },
+    });
+    const router = await mountedRouter(authz);
+    expect(
+      (
+        await router.request(
+          PATH + '/target',
+          json('PATCH', { grants: [settings('reports', ['read'])] }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await router.request(
+          PATH + '/target/assignments/' + assignment.id,
+          json('DELETE'),
+        )
+      ).status,
+    ).toBe(204);
+  });
+
+  it('enforces the scope of a key even when its holder is root', async () => {
+    const authz = authorization({
+      store: new MockPermissionSetStore(),
+      rootSet: 'root',
+    });
+    await authz.permissionSets.create({ key: 'root', grants: [] });
+    await authz.permissionSets.assign({
+      permissionSet: 'root',
+      subject: { type: 'user', id: 'admin' },
+    });
+    const grants = [settings('reports', ['read'])];
+    await authz.permissionSets.create({ key: 'reports', grants });
+    authz.middleware = () => async (c, next) => {
+      c.set(
+        'authz',
+        authz.for({
+          principal: { type: 'user', id: 'admin' },
+          keyScope: {
+            keyId: 'limited',
+            permissions: [
+              {
+                resource: { type: 'resource', id: 'authorization.roles' },
+                actions: ['create', 'edit', 'assign'],
+              },
+            ],
+            allows: (r) => r.id === 'authorization.roles',
+            objects: () => 'all',
+          },
+        }),
+      );
+      await next();
+    };
+    const router = await mountedRouter(authz);
+    expect(
+      (await router.request(PATH, json('POST', { key: 'empty', grants: [] })))
+        .status,
+    ).toBe(201);
+    expect(
+      (await router.request(PATH, json('POST', { key: 'excess', grants })))
+        .status,
+    ).toBe(403);
+    expect(
+      (await router.request(PATH + '/empty', json('PATCH', { grants }))).status,
+    ).toBe(403);
+    for (const key of ['root', 'reports']) {
+      expect(
+        (
+          await router.request(
+            PATH + '/' + key + '/assignments',
+            json('POST', { subject: { type: 'user', id: 'bob' } }),
+          )
+        ).status,
+      ).toBe(403);
+    }
+    expect(
+      (
+        await router.request(
+          PATH + '/root/assignments/user:admin:root',
+          json('DELETE'),
+        )
+      ).status,
+    ).toBe(403);
+  });
+
   it('answers missing sets, unknown fields and partial updates in the standard shape', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     await authz.permissionSets.create({
       key: 'target',
       title: 'Target',
@@ -173,10 +360,13 @@ describe('the Permission Set routes', () => {
   it('separates editing permission sets from managing assignments', async () => {
     const authz = authorization();
     await authz.permissionSets.create({ key: 'target', grants: [] });
+    // A write needs no View, as it never did, and grants no reading.
     for (const action of ['update', 'assign'])
-      await holding(authz, action, [
-        settings('authorization.permission-sets', [action]),
-      ]);
+      await holding(authz, action, [roles([action])]);
+    // A grant stored under the former settings item keeps its meaning through the alias.
+    await holding(authz, 'legacy', [
+      settings('authorization.permission-sets', ['assign']),
+    ]);
     const router = await mountedRouter(authz);
     const edit = (user: string) =>
       router.request(
@@ -193,6 +383,10 @@ describe('the Permission Set routes', () => {
     expect((await assign('update')).status).toBe(403);
     expect((await edit('assign')).status).toBe(403);
     expect((await assign('assign')).status).toBe(201);
+    expect(
+      (await router.request(`${PATH}/target`, json('GET', undefined, 'update')))
+        .status,
+    ).toBe(403);
     const [created] = await authz.permissionSets.listAssignments('target');
     expect(
       (
@@ -202,6 +396,15 @@ describe('the Permission Set routes', () => {
         )
       ).status,
     ).toBe(204);
+    expect(
+      (
+        await router.request(
+          `${PATH}/target/assignments`,
+          json('POST', { subject: { type: 'user', id: 'bob' } }, 'legacy'),
+        )
+      ).status,
+    ).toBe(201);
+    expect((await edit('legacy')).status).toBe(403);
   });
 
   it('reports protection and unrestricted access from the read endpoints', async () => {
@@ -308,7 +511,7 @@ describe('the Permission Set routes', () => {
 
   it('persists a translated title until it is renamed, and refuses a malformed one', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     const router = await mountedRouter(authz);
     const title = { key: 'roles.assistant', ns: '@nocobase/test' };
 
@@ -370,7 +573,7 @@ describe('protected Permission Sets', () => {
       key: string,
       input: { key: string; title?: string; grants: readonly unknown[] },
     ) => router.request(`${PATH}/${key}`, json('PATCH', input));
-    const grants = [settings('authorization.permission-sets', ['read'])];
+    const grants = [roles(['read'])];
 
     const rootTitle = await router.request(
       `${PATH}/root`,
@@ -526,6 +729,24 @@ describe('protected Permission Sets', () => {
     });
     const router = await mountedRouter(authz);
 
+    await holding(authz, 'manager', [roles()]);
+    const path = PATH + '/admin-set/assignments';
+    expect(
+      (
+        await router.request(
+          path,
+          json('POST', { subject: { type: 'user', id: 'manager' } }, 'manager'),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          path + '/user:admin:admin-set',
+          json('DELETE', undefined, 'manager'),
+        )
+      ).status,
+    ).toBe(403);
     const assigned = await router.request(
       `${PATH}/admin-set/assignments`,
       json('POST', { subject: { type: 'user', id: 'alice' } }),
@@ -740,6 +961,158 @@ describe('database write field grants', () => {
 
   afterEach(async () => {
     await testDatabase.destroy();
+  });
+
+  const viewGrant = (scopes: Record<string, unknown>) => ({
+    resource: { type: 'resource', id: 'metrics' },
+    actions: [{ action: 'view', policy: { type: 'composite', scopes } }],
+  });
+  it('checks restrictions on the table behind a resource action', async () => {
+    authz.resources.define({
+      id: 'metrics',
+      title: 'Metrics',
+      collection: 'counters',
+      actions: { view: {} },
+    });
+    const grant = viewGrant({ counters: 'allRecords' });
+    await holding(authz, 'delegate', [roles(), grant]);
+    authz.constraints.add({
+      id: 'limit',
+      resolve: async ({ resource, action }) =>
+        resource.type === 'database.collection' &&
+        resource.id === 'counters' &&
+        action === 'read'
+          ? [
+              {
+                effect: 'restrict',
+                source: { plugin: 'test', id: 'limit' },
+                selection: { type: 'records', ids: ['1'] },
+              },
+            ]
+          : [],
+    });
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'wide', grants: [grant] }, 'delegate'),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json(
+            'POST',
+            {
+              key: 'one',
+              grants: [
+                viewGrant({ counters: { type: 'records', ids: ['1'] } }),
+              ],
+            },
+            'delegate',
+          ),
+        )
+      ).status,
+    ).toBe(201);
+  });
+  it('compares shorthand and collection scope keys for delegation and reductions', async () => {
+    authz.resources.define({
+      id: 'metrics',
+      title: 'Metrics',
+      collection: 'counters',
+      actions: { view: {} },
+    });
+    await holding(authz, 'delegate', [
+      roles(),
+      viewGrant({ metrics: 'allRecords' }),
+    ]);
+    for (const scope of ['allRecords', 'recordsIOwn']) {
+      expect(
+        (
+          await router.request(
+            PATH,
+            json(
+              'POST',
+              {
+                key: 'role-' + scope,
+                grants: [viewGrant({ counters: scope })],
+              },
+              'delegate',
+            ),
+          )
+        ).status,
+      ).toBe(201);
+    }
+    await holding(authz, 'editor', [roles()]);
+    expect(
+      (
+        await router.request(
+          PATH + '/delegate-set',
+          json(
+            'PATCH',
+            { grants: [viewGrant({ counters: 'recordsIOwn' })] },
+            'editor',
+          ),
+        )
+      ).status,
+    ).toBe(200);
+  });
+  it('allows a narrower table grant under allRecords', async () => {
+    const grant = (access: string) => ({
+      resource: { type: 'database.collection', id: 'counters' },
+      actions: [
+        {
+          action: 'read',
+          policy: { type: 'database', fields: ['id'], recordAccess: [access] },
+        },
+      ],
+    });
+    await holding(authz, 'delegate', [roles(), grant('allRecords')]);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json(
+            'POST',
+            { key: 'own', grants: [grant('recordsIOwn')] },
+            'delegate',
+          ),
+        )
+      ).status,
+    ).toBe(201);
+  });
+  it('uses the declared default when a data scope is omitted', async () => {
+    const action = authz.compositeResources.getAction('test.counters', 'edit')!;
+    authz.compositeResources.define({
+      name: 'defaults',
+      title: 'Defaults',
+      actions: [
+        {
+          ...action,
+          dataScopes: [
+            { key: 'counters', title: 'Counters', defaultValue: 'allRecords' },
+          ],
+        },
+      ],
+    });
+    const grant = (scopes: Record<string, string>) => ({
+      resource: { type: 'composite', id: 'defaults' },
+      actions: [{ action: 'edit', policy: { type: 'composite', scopes } }],
+    });
+    await holding(authz, 'delegate', [
+      roles(),
+      grant({ counters: 'recordsIOwn' }),
+    ]);
+    expect(
+      (
+        await router.request(
+          PATH,
+          json('POST', { key: 'implicit', grants: [grant({})] }, 'delegate'),
+        )
+      ).status,
+    ).toBe(403);
   });
 
   const counters = (

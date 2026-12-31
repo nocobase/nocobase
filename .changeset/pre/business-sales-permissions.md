@@ -6,7 +6,6 @@
 '@nocobase/app-plugin-authz-sharing-rules': patch
 '@nocobase/app-plugin-authz-restriction-rules': patch
 '@nocobase/app-plugin-authorization-example': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Add composed business operations with named data scopes and categorized business and administration groups. Permission and rule editors expose only this catalog; page, collection and custom resource handlers remain internal authorization targets.

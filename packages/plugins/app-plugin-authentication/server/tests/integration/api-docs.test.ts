@@ -134,11 +134,15 @@ describe('API documentation access and the Better Auth fragment', () => {
     }
   });
 
-  it('publishes password-reset availability without exposing authentication configuration', async () => {
+  it('publishes what a password can do without exposing authentication configuration', async () => {
     const response = await request('/api/authentication/capabilities');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { passwordResetAvailable: false },
+      data: {
+        passwordResetAvailable: false,
+        passwordSignInAvailable: true,
+        trustDeviceDays: 0,
+      },
     });
   });
 
@@ -163,6 +167,32 @@ describe('API documentation access and the Better Auth fragment', () => {
     expect(await response.json()).toMatchObject({
       error: { reason: 'API_DOCS_UNAUTHENTICATED' },
     });
+  });
+
+  it('refuses a credential another plugin issues, such as an agent run token', async () => {
+    const remove = app.container
+      .resolve(authenticationToken)
+      .addCredentialResolver(async (headers) =>
+        headers.get('x-test-run-token')
+          ? {
+              type: 'run',
+              id: 'run-1',
+              userId: session.user.id,
+              scheme: 'runToken',
+            }
+          : undefined,
+      );
+    try {
+      const response = await request('/api/swagger', {
+        'x-test-run-token': 'token',
+      });
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'API_DOCS_UNAUTHENTICATED' },
+      });
+    } finally {
+      remove();
+    }
   });
 
   it('serves the document and the Swagger UI page to a signed-in session, without touching its cookies', async () => {

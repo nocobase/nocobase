@@ -8,12 +8,16 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-import { readErrorBody } from '@nocobase/agent-protocol';
 import { z } from 'zod';
 
 import { appCliPaths, type AppCliPaths } from '../config.ts';
 import { readJson, writeJsonAtomic } from '../lib/files.ts';
-import { AppApiError, dataOf } from '../lib/http.ts';
+import {
+  AppApiError,
+  dataOf,
+  readJsonResponse,
+  throwApiError,
+} from '../lib/http.ts';
 import type {
   CliCommand,
   CliManifest,
@@ -131,6 +135,8 @@ export const CliCommandSchema: z.ZodType<CliCommand> = z
     examples: z.array(z.string()).optional(),
     identities: z.array(Identity),
     action: z.string().optional(),
+    requiresAll: z.array(z.string()).optional(),
+    requiresAny: z.array(z.string()).optional(),
   })
   .superRefine((command, ctx) => {
     try {
@@ -234,29 +240,8 @@ export async function loadManifest(
     );
   }
   if (response.status === 304 && usable) return usable.manifest;
-  const text = await response.text().catch(() => '');
-  let body: unknown;
-  try {
-    body = text === '' ? undefined : JSON.parse(text);
-  } catch {
-    body = undefined;
-  }
-  if (!response.ok) {
-    const error = readErrorBody(body);
-    if (error)
-      throw new AppApiError(
-        response.status,
-        error.reason,
-        error.message,
-        error.metadata,
-        error.status,
-      );
-    throw new AppApiError(
-      response.status,
-      `HTTP_${response.status}`,
-      `GET ${url.pathname} answered ${response.status}`,
-    );
-  }
+  const body = await readJsonResponse(response);
+  if (!response.ok) throwApiError(response.status, body, 'GET', url);
   const manifest = CliManifestSchema.parse(dataOf(body));
   await writeJsonAtomic(file, { etag: manifest.etag, manifest }, 0o600).catch(
     () => undefined,

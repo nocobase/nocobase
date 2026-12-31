@@ -1,8 +1,6 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { SchedulerResource } from './en-US.js';
 
-import type enUS from './en-US.js';
-
-const idID: LocaleResource<typeof enUS> = {
+const idID: SchedulerResource = {
   nav: {
     automation: 'Otomatisasi',
   },
@@ -10,6 +8,22 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Jadwal',
     read: 'Baca',
     manage: 'Kelola',
+  },
+  jobs: {
+    pruneOccurrences: {
+      title: 'Bersihkan riwayat jalannya jadwal',
+      description:
+        'Menghapus jalannya jadwal yang lebih lama dari hari retensi dan menjaga setiap jadwal dalam batasnya; jalannya yang gagal disimpan selama seluruh masa retensi.',
+    },
+  },
+  audit: {
+    operations: {
+      enableSchedule: 'Aktifkan jadwal',
+      disableSchedule: 'Nonaktifkan jadwal',
+      runSchedule: 'Jalankan jadwal sekarang',
+      retryOccurrence: 'Ulangi jalannya jadwal',
+      updateConfig: 'Ubah pengaturan penjadwal',
+    },
   },
 };
 

@@ -23,6 +23,7 @@ export interface AuthorizationStateRow extends Row {
   scopes: readonly string[] | string;
   initialSyncReceivedAfter?: string | null;
   syncFolderIds?: readonly string[] | string | null;
+  browserBindingHash?: string | null;
   expiresAt: string;
   consumedAt?: string | null;
   createdAt: string;
@@ -244,6 +245,7 @@ export interface SyncRunRow extends Row {
 }
 
 export interface SubmissionRow extends Row {
+  draftMessageId?: string | null;
   id: string;
   accountId: string;
   idempotencyKey: string;

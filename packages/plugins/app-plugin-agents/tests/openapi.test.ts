@@ -3,6 +3,9 @@
  * `Agents` tag with a unique `agents…` operationId, and the routes that take another credential than a session or an
  * API key name it.
  */
+import { fileURLToPath } from 'node:url';
+
+import { PROTOCOL_VERSION } from '@nocobase/agent-protocol';
 import { Auth, authenticationToken } from '@nocobase/app-plugin-authentication';
 import { parseCommandLine } from '@nocobase/app-cli-client/parse';
 import { fillRequest } from '@nocobase/app-cli-client/request';
@@ -18,16 +21,20 @@ import {
   type ApiDocument,
   type OpenAPIV3_1,
 } from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
-import { agentsSecurityFragment } from '../server/routes/openapi.js';
+import manifest from '../package.json' with { type: 'json' };
+import routes from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
+import { agentsSecurityFragment } from '../server/route-support/openapi.js';
 import { agentsToken } from '../server/tokens.js';
 import { claim, createHarness, type Harness } from './harness.js';
 
 let h: Harness;
+let app: AppPluginApplication;
 let api: Hono;
 let document: ApiDocument;
 
@@ -47,7 +54,7 @@ beforeAll(async () => {
       next(),
   } as never);
   container.instance(agentsToken, h.services);
-  const app: AppPluginApplication = {
+  app = {
     appName: 'main',
     publicBasePath: '',
     config: { app: { name: 'main', publicBasePath: '' } },
@@ -84,6 +91,59 @@ function operation(method: string, path: string): OpenAPIV3_1.OperationObject {
 }
 
 describe('agents API document', () => {
+  it('lists one independently protected endpoint per ejectable route file', async () => {
+    expect(
+      await validateEjectableManifest(
+        fileURLToPath(new URL('..', import.meta.url)),
+      ),
+    ).toEqual([]);
+    const operationIds: string[] = [];
+    for (const contribution of routes) {
+      const router = await contribution.createRouter(app);
+      const declarations = inspectApiRoutes(router);
+      expect(declarations).toHaveLength(1);
+      const endpoint = declarations[0]!;
+      const { method, operationId } = endpoint;
+      expect(operationId).toBeDefined();
+      operationIds.push(operationId!);
+      const path = endpoint.path.replace(/\{[^}]+\}|:[^/]+/gu, '123');
+      const isolated = new Hono().route('/api', router);
+      if (operationId === 'agentsGetRunnerInstallScript') {
+        const response = await isolated.request(path);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toContain(
+          'text/x-shellscript',
+        );
+      } else if (operationId === 'agentsRunnerRegister') {
+        const response = await isolated.request(path, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            registrationToken: 'not-issued',
+            name: 'laptop',
+            hostname: 'laptop.local',
+            os: 'darwin',
+            arch: 'arm64',
+            version: '0.0.1',
+            protocolVersion: PROTOCOL_VERSION,
+            features: [],
+            tools: [],
+          }),
+        });
+        expect(response.status).toBe(401);
+        expect(await response.json()).toMatchObject({
+          error: { reason: 'REGISTRATION_TOKEN_INVALID' },
+        });
+      } else {
+        const { status } = await isolated.request(path, { method });
+        expect({ operationId, status }).toEqual({ operationId, status: 401 });
+      }
+    }
+    expect(operationIds).toEqual(
+      Object.keys(manifest.nocobase.ejectable.server),
+    );
+  });
+
   it('declares destructive native resend as an SDK stream without a generated CLI command', () => {
     const resend = operation(
       'POST',
@@ -137,7 +197,7 @@ describe('agents API document', () => {
     );
     expect(command).toMatchObject({
       method: 'GET',
-      path: '/api/agents/runners/registrationTokens',
+      path: '/api/settings/agents/runners/registrationTokens',
     });
     expect(command?.parameters).toEqual(
       expect.arrayContaining([
@@ -315,6 +375,7 @@ describe('agents API document', () => {
       firstRequest.path.replace(/^\/api/u, ''),
       {
         user: 'bob',
+        can: ['agents.agents/read'],
       },
     );
     expect(first.status).toBe(200);
@@ -334,6 +395,7 @@ describe('agents API document', () => {
       nextRequest.path.replace(/^\/api/u, ''),
       {
         user: 'bob',
+        can: ['agents.agents/read'],
       },
     );
     expect(next.status).toBe(200);
@@ -453,11 +515,12 @@ describe('agents API document', () => {
     expect(
       operation('PATCH', '/api/agents/runs/current/conversation').security,
     ).toEqual([{ runToken: [] }]);
-    // People's routes inherit the document's session and API key requirement, minting a download token too.
     expect(
       operation('POST', '/api/agents/dist/downloadTokens').security,
-    ).toBeUndefined();
-    expect(operation('GET', '/api/agents/runs').security).toBeUndefined();
+    ).toContainEqual({ runToken: [] });
+    expect(
+      operation('GET', '/api/settings/agents/runs').security,
+    ).toContainEqual({ runToken: [] });
   });
 
   it('names the commands, and keeps the runner protocol off the command line', () => {
@@ -474,17 +537,17 @@ describe('agents API document', () => {
       command: 'agent update',
       args: ['agentId'],
     });
-    expect(cli('GET', '/api/agents')).toMatchObject({
+    expect(cli('GET', '/api/settings/agents')).toMatchObject({
       command: 'agent list-all',
     });
-    expect(cli('GET', '/api/agents/agentNames')).toBe(false);
+    expect(cli('GET', '/api/settings/agents/agentNames')).toBe(false);
     for (const [method, path] of [
       ['POST', '/api/agents/runners/claim'],
       ['POST', '/api/agents/runners/runs/{runId}/complete'],
       ['POST', '/api/agents/runners/jobs/{jobId}/lease'],
+      ['GET', '/api/agents/cli/info'],
       ['GET', '/api/agents/dist/manifest'],
       ['GET', '/api/agents/dist/installScript'],
-      ['POST', '/api/agents/dist/downloadTokens'],
     ] as const)
       expect(cli(method, path)).toBe(false);
     for (const path of [
@@ -495,7 +558,7 @@ describe('agents API document', () => {
     expect(
       cli('PATCH', '/api/agents/conversations/{conversationId}'),
     ).toMatchObject({ identities: ['person'], bodyFile: 'file' });
-    // Run-capable commands name an action; OnlineAgent-only owner operations stay person-only in the CLI.
+    // Run-capable commands name an action, or several of which one is enough; OnlineAgent-only owner operations stay person-only in the CLI.
     expect(
       operations().filter(
         (item) =>
@@ -503,7 +566,9 @@ describe('agents API document', () => {
           !(item as { 'x-cli'?: { identities?: string[] } })[
             'x-cli'
           ]?.identities?.every((kind) => kind === 'person') &&
-          !(item as { 'x-cli'?: { action?: string } })['x-cli']?.action,
+          !(item as { 'x-cli'?: { action?: string } })['x-cli']?.action &&
+          !(item as { 'x-cli'?: { requiresAny?: string[] } })['x-cli']
+            ?.requiresAny?.length,
       ),
     ).toEqual([]);
   });

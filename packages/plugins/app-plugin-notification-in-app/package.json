@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification-in-app",
   "displayName": "In-app Notification App Plugin",
   "description": "Provides the authenticated in-app inbox, its notification Channel, the inbox page and the header inbox button.",
-  "version": "2.0.0-beta.11",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,18 +12,56 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "In-app messages",
-      "zh-CN": "站内信"
+      "zh-CN": "站内信",
+      "zh-TW": "站內通知",
+      "ja-JP": "アプリ内通知",
+      "ko-KR": "앱 내 알림",
+      "ru-RU": "Уведомления в приложении",
+      "de-DE": "In-App-Nachrichten",
+      "es-ES": "Mensajes en la aplicación",
+      "fr-FR": "Messages dans l’application",
+      "pt-BR": "Mensagens no aplicativo",
+      "id-ID": "Pesan dalam aplikasi",
+      "vi-VN": "Thông báo trong ứng dụng"
     },
     "description": {
       "en-US": "Messages in the top bar",
-      "zh-CN": "顶栏的站内消息"
+      "zh-CN": "顶栏的站内消息",
+      "zh-TW": "頂端列中的站內通知",
+      "ja-JP": "画面上部のバーに表示される通知",
+      "ko-KR": "상단 표시줄에 표시되는 알림",
+      "ru-RU": "Уведомления на верхней панели",
+      "de-DE": "Nachrichten in der oberen Leiste",
+      "es-ES": "Mensajes en la barra superior",
+      "fr-FR": "Messages dans la barre supérieure",
+      "pt-BR": "Mensagens na barra superior",
+      "id-ID": "Pesan di bilah atas",
+      "vi-VN": "Thông báo trên thanh trên cùng"
+    },
+    "ejectable": {
+      "client": {
+        "inbox": "client/pages/inbox.tsx"
+      },
+      "server": {
+        "notificationInAppListMessages": "server/routes/messages/list.ts",
+        "notificationInAppCountUnreadMessages": "server/routes/messages/count-unread.ts",
+        "notificationInAppMarkAllMessagesRead": "server/routes/messages/mark-all-read.ts",
+        "notificationInAppMarkMessageRead": "server/routes/messages/mark-read.ts",
+        "notificationInAppMarkMessageUnread": "server/routes/messages/mark-unread.ts",
+        "notificationInAppDeleteMessage": "server/routes/messages/delete.ts"
+      }
     }
   },
   "sideEffects": false,
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
@@ -52,7 +90,11 @@
       "types": "./shared/realtime.ts",
       "import": "./shared/realtime.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit/messages": {
+      "types": "./server/route-kit/messages.ts",
+      "import": "./server/route-kit/messages.ts"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -67,21 +109,25 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/inbox": {
         "types": "./dist/client/inbox/index.d.ts",
-        "import": "./dist/client/inbox/index.js"
+        "import": "./client/inbox/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./realtime": {
         "types": "./dist/shared/realtime.d.ts",
         "import": "./dist/shared/realtime.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit/messages": {
+        "types": "./dist/server/route-kit/messages.d.ts",
+        "import": "./dist/server/route-kit/messages.js"
+      }
     }
   },
   "scripts": {
@@ -126,6 +172,7 @@
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",

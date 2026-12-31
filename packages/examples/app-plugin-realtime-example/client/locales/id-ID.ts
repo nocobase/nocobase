@@ -26,6 +26,8 @@ const idID: LocaleResource<typeof enUS> = {
     close: 'Tutup',
     cancel: 'Batal',
     create: 'Buat',
+    createdWithoutNotification:
+      'Tugas dibuat, tetapi notifikasi gagal dikirim.',
     created: 'Membuat tugas "{{title}}"',
     status: {
       open: 'Yang harus dilakukan',
@@ -36,6 +38,12 @@ const idID: LocaleResource<typeof enUS> = {
       'in-progress': 'Mulai',
       done: 'Selesai',
       open: 'Buka kembali',
+    },
+    discard: {
+      title: 'Buang perubahan?',
+      description: 'Isian Anda belum disimpan dan akan hilang.',
+      keep: 'Lanjutkan mengedit',
+      confirm: 'Buang perubahan',
     },
     form: {
       help: 'Jelaskan pekerjaannya dan pilih siapa yang harus menanganinya.',

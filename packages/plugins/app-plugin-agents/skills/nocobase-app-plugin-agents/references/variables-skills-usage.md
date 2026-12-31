@@ -14,6 +14,20 @@ Every run merges global → application scopes → workdir; later targets overri
 
 Skills the App's CLI ships (`nocobase.cli.skills`) reach every run beside the run's own.
 
+## Skills the App ships
+
+Never write skills into the library with `skills.create` at start. Keep them in the App's source, one folder per skill (`ai/skills/<name>/SKILL.md`), have the build copy the directory into `dist/`, and declare it in a provider's `boot()`:
+
+```ts
+await container.resolve(agentsToken).skills.declareShipped({
+  app: { id: 'acme', name: 'Acme' },
+  version: packageMetadata.version,
+  directory: path.resolve(import.meta.dirname, '../../ai/skills'),
+});
+```
+
+New skills are added; one nobody changed takes the shipped content whenever it differs, and its history says "Updated with Acme 1.3.0"; one an administrator changed, renamed or deleted is left alone, and a changed one shows "New version available" on the Skills page, to compare and then take or dismiss. Restoring the shipped version or taking the new one makes a skill follow the App again. `version` is a semantic version and orders the releases: an older release starting beside or after a newer one, as in a rolling upgrade or a rollback, changes nothing, and neither does the process of a `nocobase` command (`skipped`). The call returns `{ name, outcome, skillId }` per skill, throws before writing anything when the declaration, the directory or a skill in it is not usable, and accepts `names` (ship only these folders), `previousIds` (ids by name an App recorded when it wrote skills itself; the only way to take over a skill already in the library, otherwise a name in use is `nameTaken`) and `retired` (names no longer shipped: deleted when unchanged, otherwise left to the administrator; never a name that is shipped too).
+
 ## Chat attachments
 
 A person may send files with a message: each is uploaded first (`POST /api/agents/chatAttachments`, one file, stored through the file plugin), readable only by its uploader until sent, then sent with the message (`attachmentIds`). After that only the conversation's owner and a run of its agent on that conversation read it. The agent downloads a file with the CLI (`conversation attachment download <file-id>`). Uploads never sent are purged. Size and count limits are the `CHAT_ATTACHMENT_*` constants in `@nocobase/app-plugin-agents/shared/conversations`, whose header comment is the contract.

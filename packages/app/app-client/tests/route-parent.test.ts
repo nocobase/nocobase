@@ -179,3 +179,49 @@ it('inherits app auth across plugins and rejects changing it', () => {
     resolveAppClientContributions([owner, child('required')]),
   ).toThrow('cannot change inherited auth');
 });
+
+it('allows extending a layout route that has componentLoader and children', () => {
+  const owner = {
+    packageName: '@example/approvals',
+    routes: defineAppRoutes([
+      {
+        name: 'approvals',
+        path: '/approvals',
+        authz: 'skip',
+        componentLoader: page,
+        children: [
+          {
+            name: 'approvals-pending',
+            path: '/pending',
+            authz: 'skip',
+            componentLoader: page,
+          },
+        ],
+      },
+    ]),
+  };
+  const ext = {
+    packageName: '@example/approvals-pro',
+    routes: defineAppRoutes([
+      {
+        parent: '@example/approvals:approvals',
+        name: 'approvals-delegated',
+        path: '/delegated',
+        authz: 'skip',
+        componentLoader: page,
+      },
+    ]),
+  };
+
+  for (const contributions of [
+    [owner, ext],
+    [ext, owner],
+  ]) {
+    const result = resolveAppClientContributions(contributions);
+    expect(result.routes).toHaveLength(1);
+    expect(result.routes[0]?.children?.map((child) => child.path)).toEqual([
+      '/approvals/pending',
+      '/approvals/delegated',
+    ]);
+  }
+});

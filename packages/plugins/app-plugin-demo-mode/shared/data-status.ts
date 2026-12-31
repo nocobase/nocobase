@@ -13,6 +13,9 @@ export type DemoDataState = 'importing' | 'ready' | 'clearing' | 'failed';
 export type DemoDataOperation = 'import' | 'clear' | 'reset';
 
 export interface DemoDataStatus {
+  /** The current request may manage demo data. Absent on internal status snapshots. */
+  readonly canManage?: boolean;
+  readonly canResetWithPassphrase?: boolean;
   /** Whether an application registered a dataset. */
   readonly available: boolean;
   readonly datasetId: string | null;

@@ -1,6 +1,6 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import {
-  ResourceItems,
+  actionAccess,
   type AuthorizationCheckRequest,
 } from '@nocobase/authorization/core';
 
@@ -16,15 +16,15 @@ const NS = '@nocobase/app-plugin-table-views';
 export const TABLE_VIEWS_RESOURCE: {
   readonly type: string;
   readonly id: string;
-} = { type: 'tableViews', id: 'tableViews' };
+} = { type: 'resource', id: 'tableViews' };
 
 /** "Use table settings" and "Set everyone's table default", as `registerTableViewPermissions` registers them. */
 export const tableViewOperations: {
   readonly customize: TableViewOperation;
   readonly publish: TableViewOperation;
 } = {
-  customize: { resource: TABLE_VIEWS_RESOURCE, action: 'customize' },
-  publish: { resource: TABLE_VIEWS_RESOURCE, action: 'publish' },
+  customize: actionAccess(TABLE_VIEWS_RESOURCE.id, 'customize'),
+  publish: actionAccess(TABLE_VIEWS_RESOURCE.id, 'publish'),
 };
 
 /** The permission workspace subsection, under Business, that lists table settings unless the application names one. */
@@ -32,7 +32,7 @@ export const TABLE_VIEWS_SECTION: string = 'tableViews';
 
 /**
  * Lists "Use table settings" and "Set everyone's table default" in the application's permission workspace ("Roles and
- * permissions"), as the `tableViews` resource type with one item, so an administrator can grant them to roles. Call it
+ * permissions"), as the `tableViews` resource, so an administrator can grant them to roles. Call it
  * once from a provider's `boot()` in an application that turns table settings on without operations of its own; a
  * portal application that grants table settings through its own operations does not. Registration grants nothing.
  */
@@ -47,23 +47,21 @@ export function registerTableViewPermissions(
       title: { key: 'tableViews.permissions.section', ns: NS },
       parent: 'business',
     });
-  const items = new ResourceItems();
-  items.add({
+  authz.resources.define({
+    legacyAliases: [{ type: 'tableViews', id: TABLE_VIEWS_RESOURCE.id }],
     id: TABLE_VIEWS_RESOURCE.id,
     title: { key: 'tableViews.permissions.title', ns: NS },
     description: { key: 'tableViews.permissions.description', ns: NS },
-    actions: [
-      {
-        name: 'customize',
+    actions: {
+      customize: {
         title: { key: 'tableViews.permissions.customize', ns: NS },
       },
-      {
-        name: 'publish',
+      publish: {
+        risk: 'sensitive',
         title: { key: 'tableViews.permissions.publish', ns: NS },
       },
-    ],
+    },
   });
-  authz.resourceTypes.add({ type: TABLE_VIEWS_RESOURCE.type, items });
   authz.ui.place(TABLE_VIEWS_RESOURCE, { section });
 }
 

@@ -368,32 +368,44 @@ describe('BridgeSession', () => {
     );
   });
 
-  it('applies the model first and uses its updated dependent choices before prompting', async () => {
-    const log = path.join(root, 'trace.jsonl');
-    const { session, target, events } = start(
-      { settings: { effort: 'max', model: 'second' } },
-      FAKE,
-      { ...process.env, FAKE_VARIANT: 'dependent', FAKE_LOG: log },
-    );
-    prompt(session, target, 'p1', 'first');
-    expect(await until(events, ended('p1'))).toMatchObject({ error: null });
-    expect(session.state?.choices).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'model', currentValue: 'second' }),
-        expect.objectContaining({ id: 'effort', currentValue: 'max' }),
-      ]),
-    );
-    const lines = (await readFile(log, 'utf8'))
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
-    const sets = lines.filter((line) => line.method === 'set');
-    expect(sets[0].params).toMatchObject({
-      configId: 'model',
-      value: 'second',
-    });
-    expect(lines.at(-1).method).toBe('prompt');
-  });
+  it.each(['dependent', 'mixed-modes'])(
+    'applies the model and mode before prompting (%s)',
+    async (variant) => {
+      const log = path.join(root, 'trace.jsonl');
+      const { session, target, events } = start(
+        { settings: { effort: 'max', model: 'second' } },
+        FAKE,
+        { ...process.env, FAKE_VARIANT: variant, FAKE_LOG: log },
+      );
+      prompt(session, target, 'p1', 'first');
+      expect(await until(events, ended('p1'))).toMatchObject({ error: null });
+      expect(session.state?.choices).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'model', currentValue: 'second' }),
+          expect.objectContaining({ id: 'effort', currentValue: 'max' }),
+          expect.objectContaining({ id: 'mode', currentValue: 'full' }),
+        ]),
+      );
+      const lines = (await readFile(log, 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      const sets = lines.filter((line) => line.method === 'set');
+      expect(sets[0].params).toMatchObject({
+        configId: 'model',
+        value: 'second',
+      });
+      if (variant === 'mixed-modes')
+        expect(lines).toContainEqual(
+          expect.objectContaining({
+            method: 'setMode',
+            params: { sessionId: 's-1', modeId: 'full' },
+          }),
+        );
+      expect(texts(events).join('')).toBe('Hello (full) world');
+      expect(lines.at(-1).method).toBe('prompt');
+    },
+  );
   it.each(['new', 'load', 'resume', 'prompt'])(
     'retries after %s requires authentication, without replaying the failed message',
     async (stage) => {

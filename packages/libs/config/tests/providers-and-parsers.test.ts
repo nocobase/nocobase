@@ -8,6 +8,7 @@ import {
   environmentProvider,
   envBoolean,
   envInteger,
+  envNumber,
   envStrings,
   envString,
   isSecretPath,
@@ -94,6 +95,52 @@ describe('providers and parsers', () => {
     expect(config.integer('server.port')).toBe(80);
   });
 
+  it('parses finite numbers with envNumber and rejects invalid inputs', async () => {
+    const mapping = envNumber('metrics.sampleRate', {
+      description: 'Sampling ratio',
+      required: true,
+    });
+    expect(mapping).toMatchObject({
+      path: 'metrics.sampleRate',
+      type: 'number',
+      description: 'Sampling ratio',
+      required: true,
+    });
+
+    const config = new Config();
+    await config.load(
+      environmentProvider(
+        {
+          SAMPLE_RATE: ' 0.25 ',
+          OFFSET: '-12.5',
+          LIMIT: '42',
+        },
+        {
+          mappings: {
+            SAMPLE_RATE: mapping,
+            OFFSET: envNumber('metrics.offset'),
+            LIMIT: envNumber('metrics.limit'),
+          },
+        },
+      ),
+    );
+
+    expect(config.get('metrics.sampleRate')).toBe(0.25);
+    expect(config.get('metrics.offset')).toBe(-12.5);
+    expect(config.get('metrics.limit')).toBe(42);
+
+    for (const invalid of ['', '   ', 'abc', 'Infinity', 'NaN']) {
+      await expect(
+        new Config().load(
+          environmentProvider(
+            { SAMPLE_RATE: invalid },
+            { mappings: { SAMPLE_RATE: envNumber('metrics.sampleRate') } },
+          ),
+        ),
+      ).rejects.toThrow(/Expected a finite number/u);
+    }
+  });
+
   it('tells secret paths from the rest by their last word', () => {
     for (const path of [
       'auth.secret',
@@ -102,12 +149,27 @@ describe('providers and parsers', () => {
       'ai.apiKeys',
       'oauth.clientSecret',
       'agents.secretsKey',
+      'auth.accessToken',
+      'auth.refreshTokens',
+      'auth.outputToken',
+      'auth.downloadTokens',
+      'auth.privateOutputTokens',
+      'auth.tokens',
     ]) {
       expect([path, isSecretPath(path)]).toEqual([path, true]);
     }
     for (const path of [
       'database.connections.main.host',
       'jwt.publicKey',
+      'ai.maxOutputTokens',
+      'ai.outputTokens',
+      'ai.inputTokens',
+      'ai.promptTokens',
+      'ai.completionTokens',
+      'ai.contextTokens',
+      'ai.max_output_tokens',
+      'ai.reasoningTokens',
+      'ai.cacheReadTokens',
       'collection.primaryKey',
       'users.initialAdmin.username',
       'app.publicOrigin',

@@ -34,12 +34,12 @@ export function ToolLimitInput({
   readonly disabled?: boolean;
   readonly onChange: (draft: ToolSlotsDraft) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <Input
       id={id}
       inputMode='numeric'
-      className='h-8 w-24 max-w-full'
+      className='h-8 w-36 max-w-full'
       placeholder={t('runtimes.toolSlots.none')}
       aria-label={t('runtimes.toolSlots.inputLabel', {
         tool: t(`tools.${tool}`),
@@ -62,7 +62,7 @@ export function OverTotalHint({
   readonly draft: ToolSlotsDraft;
   readonly total: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const over = toolsOverTotal(draft, tools, total);
   if (over.length === 0) return null;
   return (
@@ -95,7 +95,7 @@ export function ToolSlotsFields({
   readonly invalid: boolean;
   readonly onChange: (draft: ToolSlotsDraft) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div className='space-y-2'>
       <p className='text-sm text-muted-foreground'>
@@ -111,7 +111,7 @@ export function ToolSlotsFields({
             <TableHeader>
               <TableRow>
                 <TableHead>{t('runtimes.toolTable.tool')}</TableHead>
-                <TableHead className='w-28'>
+                <TableHead className='w-40'>
                   {t('runtimes.toolTable.limit')}
                 </TableHead>
               </TableRow>

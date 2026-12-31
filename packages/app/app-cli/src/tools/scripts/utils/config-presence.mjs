@@ -1,9 +1,6 @@
 // Refuses to run an application that has nowhere to read its configuration from.
 //
-// Without this the failure is silent in the one place it matters most. `pnpm dev` runs the server under `tsx watch`,
-// which prints the startup error and then waits for a file to change instead of exiting, while Vite carries on and
-// prints a URL. The command looks like it worked, it exits with nothing, and the page it points at cannot reach an
-// API. An agent following the output has no signal at all that something is wrong.
+// Fail early in `pnpm dev` so a missing configuration is reported before Vite and the watcher start.
 //
 // What this checks is that a configuration source exists, not that its contents are valid. Validity is the runtime's
 // job and it already does it well: a placeholder secret copied from the example, a missing `secrets.keys`, a dialect
@@ -11,8 +8,7 @@
 // anything that could legitimately supply configuration passes here.
 //
 // Only `dev` needs it. `start` and a deployment's own `pnpm start` run the server directly, and a server with no
-// secret already exits at once with an error naming `nocobase config init` — the problem is only ever the
-// watcher that keeps that error from ending the command. `build` is left alone too: it compiles, generates
+// secret already exits at once with an error naming `nocobase config init`. `build` compiles, generates
 // `dist/package.json` and installs production dependencies, none of which reads a secret, and requiring one would
 // break a template's own `pnpm check` and any image build that builds before its configuration exists.
 import { existsSync } from 'node:fs';

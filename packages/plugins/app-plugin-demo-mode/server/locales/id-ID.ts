@@ -1,5 +1,12 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: 'Atur ulang data demo',
+      description:
+        'Periksa jadwal harian dan pulihkan data demo pada waktunya.',
+    },
+  },
   authorization: {
     title: 'Data demo',
     read: 'Lihat',

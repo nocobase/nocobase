@@ -1,0 +1,92 @@
+import type { ConfigExampleResource } from './en-US.js';
+
+const zhTW: ConfigExampleResource = {
+  navigation: {
+    title: '設定範例',
+    description: '零範本前後端設定擴充範例',
+  },
+  access: {
+    resourceTitle: '範例設定',
+    resourceDescription: '管理範例分頁大小、伺服端金鑰與命名提供者。',
+    actions: {
+      read: '檢視範例設定',
+      manage: '管理範例設定',
+    },
+  },
+  page: {
+    title: '設定範例',
+    subtitle:
+      '示範零範本外掛設定、即時熱更新、密文儲存、命名提供者與前端格式鉤子。',
+    loading: '正在載入設定…',
+    loadError: '無法載入設定。',
+    refresh: '重新整理',
+    storeBadge: '設定儲存：{{name}}',
+    storeDisabledNotice:
+      '執行期設定儲存已停用（{{name}}）。請改為編輯 config.yml 或環境變數。',
+    tabs: {
+      basic: '基本設定',
+      providers: '命名提供者',
+    },
+  },
+  server: {
+    title: '伺服端設定',
+    revision: '版本 {{rev}}',
+    timeoutLabel: '請求逾時時間（毫秒）',
+    restartRequired: '修改需重啟',
+    enabledLabel: '啟用範例功能',
+    publicLive: '公開且即時',
+    pageSizeLabel: '每頁筆數（1 到 100）',
+    apiSecretLabel: 'API 金鑰',
+    serverSecret: '伺服端密文',
+    apiSecretRedacted: '已設定（[redacted]），輸入新金鑰以輪換',
+    apiSecretPlaceholder: '輸入 API 金鑰',
+    reset: '重設',
+    defaultProviderLabel: '預設提供者',
+    defaultProviderNone: '無（內建記憶體模式）',
+    save: '儲存設定',
+    saving: '儲存中…',
+    sourceBadge: '來源：{{source}}',
+  },
+  client: {
+    title: '前端設定',
+    customFormatter: '已啟用自訂格式',
+    defaultFormatter: '預設格式',
+    publicSection: '伺服端公開設定',
+    clientSection: '前端設定項目',
+    queryLabel: '預覽查詢',
+    previewButton: '預覽',
+    running: '執行中…',
+    minLengthError: '請至少輸入 {{count}} 個字元。',
+    resultSummary: '提供者：{{provider}}，符合 {{total}} 筆，顯示 {{shown}} 筆',
+  },
+  providers: {
+    title: '命名提供者',
+    activeCount: '啟用中：{{count}}',
+    empty: '尚未設定提供者。',
+    secretBadge: '已設金鑰',
+    delete: '刪除',
+    nameLabel: '提供者名稱',
+    typeLabel: '提供者類型',
+    prefixLabel: '鍵值前綴',
+    endpointLabel: '端點網址',
+    apiKeyLabel: 'API 金鑰（選填）',
+    enabledLabel: '啟用',
+    saveProvider: '儲存提供者',
+  },
+  toasts: {
+    saved: '設定已儲存',
+    savedDescription: '已立即生效（{{mode}}）。',
+    secretCleared: '已清除 API 金鑰',
+    invalidPageSize: '每頁筆數必須是 1 到 100 之間的整數。',
+    missingProviderName: '請先輸入提供者名稱。',
+    providerSaved: '已儲存提供者「{{name}}」',
+    providerDeleted: '已刪除提供者「{{name}}」',
+    saveFailed: '儲存設定失敗。',
+    clearFailed: '清除金鑰失敗。',
+    providerSaveFailed: '儲存提供者「{{name}}」失敗。',
+    providerDeleteFailed: '刪除提供者「{{name}}」失敗。',
+    previewFailed: '執行預覽失敗。',
+  },
+};
+
+export default zhTW;

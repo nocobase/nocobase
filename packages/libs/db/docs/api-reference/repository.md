@@ -95,6 +95,12 @@ A Collection's `OptimisticLockDefinition` configures its version field. Supporte
 
 `describeMutation()` reports relation mutation capabilities and plan limits. `validateMutation()` returns `{ valid, errors }` without performing the requested mutation. Validation does not replace execution-time checks. See [mutation validation examples](../zh-CN/repository/methods/mutation-validation.md).
 
+## Membership filters
+
+Use `filter: (f) => f.string('departmentId').in(ids)` or the equivalent AST condition `{ kind: 'condition', path: ['departmentId'], operator: '$in', value: ids }`. The string builder accepts string, UUID, CHAR and enum fields. Use `f.number('id').in([1, 2])` for integer, increments and bigInt fields. Members follow the field's equality rules, including decimal integer strings for bigInt. A variable can supply the array or an individual member. Null members, nested arrays and incompatible types are invalid. Duplicate members have no effect. An empty array matches no rows, and membership never matches a NULL field. Use a separate `eq(null)` condition to include missing values.
+
+In a read policy, `scope: (f) => f.or([f.string('ownerId').eq(userId), f.string('departmentId').in(ids)])` keeps personally owned rows even when the set is empty. The caller's filter still intersects that scope and can only name readable fields. SQL Server uses one bound JSON array per set via `OPENJSON` (compatibility level 130 or higher). Other predicates and pagination still consume their own parameters.
+
 ## Field capability discovery
 
 `filterOperatorsForFieldType()`, `isSortableFieldType()` and `supportsFilterShorthand()` describe supported field operations. `isManagedField()` and `writableFields()` identify scalar fields available to writers; they do not authorize a caller. Their signatures are in [Values and errors](./signatures/values.md).

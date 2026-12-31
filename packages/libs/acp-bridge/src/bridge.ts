@@ -533,7 +533,8 @@ export async function runBridge(options: BridgeOptions): Promise<void> {
     }
   };
   const reporter = new Reporter({
-    send: (request) => post<ReportResponse>(BRIDGE_ROUTES.report, request),
+    send: (request, sendSignal) =>
+      post<ReportResponse>(BRIDGE_ROUTES.report, request, sendSignal),
     computerId,
     startedAt,
     stateOf: (sessionId) => sessions.get(sessionId)?.state ?? null,
@@ -738,13 +739,21 @@ export async function runBridge(options: BridgeOptions): Promise<void> {
     clearInterval(rescan);
     clearTimeout(registrationTimer);
     stopping.abort();
-    await Promise.all(probing.values());
-    await registering;
-    discoveryShutdown.abort();
-    await Promise.all(discoveries);
-    dropWarm();
-    await Promise.all([...sessions.keys()].map(closeSession));
-    await reporter.drain();
+    // A protocol refusal forbids further reporting on this connection.
+    if (refused) reporter.stop();
+    const deadline = setTimeout(() => reporter.stop(), 5000).unref();
+    try {
+      await Promise.all(probing.values());
+      await registering;
+      discoveryShutdown.abort();
+      await Promise.all(discoveries);
+      dropWarm();
+      await Promise.all([...sessions.keys()].map(closeSession));
+      await reporter.drain();
+    } finally {
+      clearTimeout(deadline);
+      reporter.stop();
+    }
   }
   if (refused && !options.signal.aborted) throw refused;
 }
@@ -800,7 +809,10 @@ async function probeAgents(
 }
 
 interface ReporterOptions {
-  readonly send: (request: ReportRequest) => Promise<ReportResponse>;
+  readonly send: (
+    request: ReportRequest,
+    signal: AbortSignal,
+  ) => Promise<ReportResponse>;
   readonly computerId: string;
   readonly startedAt: string;
   readonly stateOf: (sessionId: string) => ReportRequest['state'];
@@ -822,6 +834,8 @@ interface Pending {
  * report that fails is sent again with the same batch number, so the application never stores it twice.
  */
 class Reporter {
+  // Keep the same in-flight batch and its idempotency key alive while polling stops.
+  readonly #delivery = new AbortController();
   readonly #options: ReporterOptions;
   readonly #pending = new Map<string, Pending>();
 
@@ -845,19 +859,20 @@ class Reporter {
     if (!entry) return;
     do {
       await this.#send(sessionId);
-    } while (entry.events.length > 0 || entry.state);
+    } while (
+      !this.#delivery.signal.aborted &&
+      (entry.events.length > 0 || entry.state)
+    );
   }
 
   /** Sends what is left, giving up on a session the application does not answer for. */
   async drain(): Promise<void> {
-    await Promise.all(
-      [...this.#pending.keys()].map((sessionId) =>
-        Promise.race([
-          this.#send(sessionId),
-          new Promise((resolve) => setTimeout(resolve, 5_000).unref()),
-        ]),
-      ),
-    );
+    await Promise.all([...this.#pending.keys()].map((id) => this.flush(id)));
+  }
+
+  stop(): void {
+    this.#delivery.abort();
+    for (const entry of this.#pending.values()) clearTimeout(entry.timer);
   }
 
   #entry(sessionId: string): Pending {
@@ -877,7 +892,7 @@ class Reporter {
 
   #schedule(sessionId: string): void {
     const entry = this.#entry(sessionId);
-    if (entry.timer || entry.sending) return;
+    if (this.#delivery.signal.aborted || entry.timer || entry.sending) return;
     entry.timer = setTimeout(() => void this.#send(sessionId), REPORT_DELAY_MS);
   }
 
@@ -892,7 +907,8 @@ class Reporter {
   }
 
   async #sendAll(sessionId: string, entry: Pending): Promise<void> {
-    while (entry.events.length > 0 || entry.state) {
+    const { signal } = this.#delivery;
+    while (!signal.aborted && (entry.events.length > 0 || entry.state)) {
       const events = coalesce(entry.events.splice(0, MAX_EVENTS_PER_REPORT));
       const touched = entry.state;
       const state = touched ? this.#options.stateOf(sessionId) : null;
@@ -909,7 +925,7 @@ class Reporter {
       };
       for (let attempt = 1; ; attempt += 1) {
         try {
-          const answer = await this.#options.send(request);
+          const answer = await this.#options.send(request, signal);
           if (!answer.open) this.#options.closed(sessionId);
           break;
         } catch (error) {
@@ -924,7 +940,9 @@ class Reporter {
             this.#options.closed(sessionId);
             break;
           }
-          await new Promise((resolve) => setTimeout(resolve, backoff(attempt)));
+          if (signal.aborted) return;
+          await sleep(backoff(attempt), signal, true);
+          if (signal.aborted) return;
         }
       }
     }
@@ -1076,9 +1094,11 @@ function backoff(attempt: number): number {
   return Math.min(1_000 * 2 ** (attempt - 1), MAX_BACKOFF_MS);
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+function sleep(ms: number, signal: AbortSignal, unref = false): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(done, ms);
+    if (unref) timer.unref();
     function done(): void {
       clearTimeout(timer);
       signal.removeEventListener('abort', done);

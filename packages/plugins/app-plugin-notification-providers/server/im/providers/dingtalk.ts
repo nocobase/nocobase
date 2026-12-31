@@ -1,5 +1,11 @@
+import type { NotificationProviderDefinition } from '../../compatibility.js';
+import type { NotificationSettingField } from '@nocobase/notification';
+import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
+  ChannelIssue,
   ChannelContext,
   ChannelInstance,
   NotificationContent,
@@ -7,7 +13,7 @@ import type {
   ChannelSendInput,
   NotificationI18nText,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { createHmac } from 'node:crypto';
 import {
   prepareImMessage,
@@ -16,19 +22,19 @@ import {
   type ImRecipient,
 } from '../channel.js';
 
-import {
-  type NotificationProviderDefinition,
-  type ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+import { type ProviderSendResult } from '@nocobase/notification';
 import { notificationProviderText } from '../../i18n.js';
 
-import { postJson, validateHttpUrl } from '../../http.js';
+import { postJson } from '../../http.js';
 import type { PreparedImMessage } from '../channel.js';
-import { formatImText } from '../channel.js';
+import { formatImMarkdown, formatImText } from '../channel.js';
+import { describeDingTalkError } from '../guidance.js';
 import { evaluateJsonResult } from '../result.js';
+import { validateDingTalkWebhookConfig } from '../config.js';
 import {
-  maskedSecret,
   PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
   webhookOrigin,
 } from '../../summary.js';
 import { composeImMessage } from '../channel.js';
@@ -58,21 +64,15 @@ export function createDingTalkWebhookProviderDefinition(): NotificationProviderD
       'providers.dingtalkWebhook',
       'DingTalk webhook',
     ),
-    validateConfig: validateDingTalkConfig,
+    validateConfig: validateDingTalkWebhookConfig,
     async createProvider(_context, config) {
-      validateDingTalkConfig(config);
+      validateDingTalkWebhookConfig(config);
       return {
         type: 'dingtalk-webhook',
         send: (input) => sendDingTalk(config, input),
       };
     },
   };
-}
-
-function validateDingTalkConfig(config: DingTalkWebhookProviderConfig): void {
-  validateHttpUrl(config.webhookUrl, {
-    allowedHosts: ['oapi.dingtalk.com'],
-  });
 }
 
 function sendDingTalk(
@@ -92,10 +92,7 @@ function sendDingTalk(
   }
   return postJson(
     url.toString(),
-    message.content.payloads?.dingtalk ?? {
-      msgtype: 'text',
-      text: { content: formatImText(message.content) },
-    },
+    message.content.payloads?.dingtalk ?? dingTalkBody(message.content),
     { signal },
     {
       headers: { 'x-nocobase-delivery-id': deliveryId },
@@ -107,6 +104,25 @@ function sendDingTalk(
         }),
     },
   );
+}
+
+/**
+ * A text message, or a Markdown one. DingTalk shows a Markdown message's title only in the conversation list, so the
+ * body repeats it as a heading.
+ */
+function dingTalkBody(content: ImMessage): object {
+  if (content.format !== 'markdown')
+    return { msgtype: 'text', text: { content: formatImText(content) } };
+  const title = content.title?.trim() || content.text.trim().split('\n')[0];
+  return {
+    msgtype: 'markdown',
+    markdown: {
+      title: title.slice(0, 64),
+      text: content.title?.trim()
+        ? `### ${content.title.trim()}\n\n${formatImMarkdown(content)}`
+        : formatImMarkdown(content),
+    },
+  };
 }
 
 export interface DingTalkWebhookChannelConfig extends Omit<
@@ -122,22 +138,29 @@ export class DingTalkWebhookChannel implements ChannelInstance<
   PreparedImMessage
 > {
   static readonly type = 'dingtalk-webhook';
+  static readonly fields: readonly NotificationSettingField[] =
+    webhookChannelFields('https://oapi.dingtalk.com/robot/send?access_token=…');
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   /** The webhook's host only: its path and query carry the token. */
   static summarize(
     config: DingTalkWebhookChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'webhookUrl', value: webhookOrigin(config.webhookUrl) },
-      { label: 'secret', value: maskedSecret(config.secret) },
+      settingItem('webhook', webhookOrigin(config.webhookUrl)),
+      secretItem('signingSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(
     'providers.dingtalkWebhook',
     'DingTalk webhook',
   );
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeDingTalkError(error);
+  }
   static validateConfig(config: DingTalkWebhookChannelConfig): void {
-    validateDingTalkConfig({ ...config, provider: 'dingtalk-webhook' });
+    validateDingTalkWebhookConfig(config);
   }
   constructor(
     _context: ChannelContext,
@@ -154,6 +177,19 @@ export class DingTalkWebhookChannel implements ChannelInstance<
     input: ChannelPreparationInput<ImMessage, ImRecipient>,
   ): Promise<PreparedImMessage> {
     return prepareImMessage(input);
+  }
+  /** DingTalk refuses unsigned messages to a robot that has signing on, the usual security setting. */
+  diagnose(): readonly ChannelIssue[] {
+    return this.config.secret
+      ? []
+      : [
+          {
+            message: notificationProviderText(
+              'issues.dingtalkSecret',
+              "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
+            ),
+          },
+        ];
   }
   /** A group webhook reaches no user; a test send posts the text to its group. */
   compose(content: NotificationContent): ImMessage {

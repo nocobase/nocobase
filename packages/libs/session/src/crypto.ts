@@ -25,10 +25,13 @@ export async function encryptSessionCookie(
 export async function decryptSessionCookie(
   token: string,
   secrets: string[],
+  now: number = Date.now(),
 ): Promise<SessionCookiePayload | null> {
   for (const secret of secrets) {
     try {
-      const result = await jwtDecrypt(token, createSecretKey(secret));
+      const result = await jwtDecrypt(token, createSecretKey(secret), {
+        currentDate: new Date(now),
+      });
       const sid = result.payload.sid;
       if (typeof sid === 'string' && sid) {
         return { ...result.payload, sid };

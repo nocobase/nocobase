@@ -17,6 +17,7 @@ function ordinary(): JobExecutor {
 function schedule(): ScheduleExecutor {
   return {
     addJob: vi.fn(),
+    triggerNow: vi.fn(),
     removeJob: vi.fn(),
     countJob: vi.fn(),
     listJob: vi.fn(),

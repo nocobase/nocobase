@@ -26,6 +26,7 @@ const personalSettingsRoutes: AppClientRouteContribution =
       path: '/preferences',
       navigation: {
         title: 'settings.personal.appearance.title',
+        description: 'settings.personal.appearance.description',
         icon: Palette,
         order: 200,
       },

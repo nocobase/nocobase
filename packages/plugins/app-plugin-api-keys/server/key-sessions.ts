@@ -20,12 +20,13 @@ export function isKeyManagementPath(path: string): boolean {
 
 /**
  * Whether a session was made from an API key: Better Auth's key session carries the key as its token, which a
- * sign-in session never matches.
+ * sign-in session never matches. Looks in `headerNames`, or in every header when left out: the application chooses
+ * which ones carry a key (`apiKeyHeaders`), and a caller that does not know them must not take a key for a sign-in.
  */
 export function isApiKeySession(
   session: { readonly session: { readonly token: string } },
   headers: Headers,
-  headerNames: readonly string[] = [API_KEY_HEADER],
+  headerNames: readonly string[] = [...headers.keys()],
 ): boolean {
   return headerNames.some((name) => {
     const key = headers.get(name);
@@ -49,6 +50,14 @@ export function isDeviceApprovalPath(path: string): boolean {
 }
 
 /**
+ * Whether a Better Auth endpoint path manages or uses passkeys. A passkey signs its owner in for good, so a leaked key
+ * must not add one.
+ */
+export function isPasskeyPath(path: string): boolean {
+  return path.startsWith('/passkey/');
+}
+
+/**
  * Refuses a request whose session came from an API key with 403 `API_KEY_SESSION_FORBIDDEN`. Install after
  * `auth.required()` on every route that manages keys, a service account's included.
  */
@@ -61,7 +70,7 @@ export function requireSignInSession(): MiddlewareHandler<AuthEnv> {
           status: 'PERMISSION_DENIED',
           reason: 'API_KEY_SESSION_FORBIDDEN',
           domain: 'apiKeys',
-          message: 'API keys are managed only from a signed-in session.',
+          message: 'This operation requires a signed-in session.',
         }),
         context,
       );

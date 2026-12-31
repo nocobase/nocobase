@@ -237,6 +237,46 @@ describe('on-demand Apps on a managed Host', () => {
     expect(state.dormant).toBe(true);
   });
 
+  it('keeps a dormant release and its same-revision configuration when a PostgreSQL start is refused', async () => {
+    const fixture = await createFixture();
+    const host = await startHost(fixture);
+    const deployment = spec(fixture.artifact, {
+      operationId: 'original',
+      dormantAfterMs: 2_000,
+      config: { provider: 'file', content: 'app: {}\n', revision: 'one' },
+    });
+    await host.management.applyDeployment(deployment);
+    await host.registry.sweep(Date.now() + 3_000);
+    const original = host.registry.definition('customer')!;
+    expect(host.registry.isDormant('customer')).toBe(true);
+
+    const code = 'POSTGRES_SCHEMA_BACKUP_REQUIRED';
+    await expect(
+      host.management.startDeployment({
+        ...deployment,
+        operationId: 'rejected',
+        env: { MODE: 'candidate' },
+        config: {
+          provider: 'file',
+          revision: 'one',
+          content: 'database: { connections: { main: { dialect: postgres } } }',
+        },
+      }),
+    ).rejects.toMatchObject({ code });
+    expect(await readFile(original.configPath!, 'utf8')).toBe('app: {}\n');
+    expect(host.registry.definition('customer')).toEqual(original);
+    expect(existsSync(fixture.revisionDir())).toBe(false);
+    expect((await host.management.getStatus()).deployments[0]).toMatchObject({
+      operationId: 'original',
+      errorCode: code,
+      lifecycle: { state: 'dormant' },
+    });
+    // A normal request must still be able to wake the original release.
+    expect((await fetch(`${baseUrl(host)}/customer/api/info`)).status).toBe(
+      200,
+    );
+  });
+
   it('prepares a dormant App again on its next request, assets included', async () => {
     const fixture = await createFixture();
     const host = await startHost(fixture);

@@ -21,7 +21,7 @@ pnpm nocobase config check --json                        # verify, database conn
 
 Default preinstalls SQLite, PostgreSQL, MySQL, SQL Server and Oracle in `devDependencies`. First-time source initialization promotes the selected preinstalled driver with its existing range and updates the lockfile. For an absent driver, follow the compatible install command in `error.suggestions`, then retry initialization. Each additional official driver used by a connection must also be a direct production dependency. Run `pnpm nocobase config check --no-connect --json` to check the effective connections, including environment overrides. Driver findings list connection names, the package, its dependency state, the fix and the command to retry. `db apply` checks every connection before running migrations.
 
-`config set` sets `key=value` assignments in the file the application reads, keeping comments. It refuses a section the application does not know, with the nearest known name, and reports a key an environment variable overrides. Pass a password with `--from-env` and the name of a variable the user has set; never put a secret on the command line or in the conversation. Lists, such as notification channels, are edited in the file itself.
+`config set` routes database bootstrap settings to the deployment YAML by default and keeps comments. It refuses a section the application does not know, with the nearest known name, and reports a key an environment variable overrides. Pass a password with `--from-env` and the name of a variable the user has set; never put a secret on the command line or in the conversation. Use `--json-value` for a list or map, or `--from-file` to apply a JSON batch.
 
 `config check` exits non-zero with `error.code` `CONFIG_INVALID` and a finding per problem in `error.details.findings` — a missing driver, missing, weak or placeholder `secrets.keys`, a placeholder secret, a failed connection — each with `key` and, where there is one, a `fix` command to run; a passing check lists its warnings in `result.findings`. It also warns about a section nothing reads, a `${NAME}` that is used as literal text, and a session key that is regenerated at every start because neither `secrets.keys` nor `session.secret` is set. Treat a passing check as the confirmation that the application can start; do not treat successful scaffolding or `config init` as verified connectivity.
 
@@ -176,6 +176,14 @@ Start the application with `pnpm dev` and exercise the feature that uses the cha
 When adding a driver dependency, also run `pnpm build` to verify deployment packaging. See [testing and verification](testing.md) for the application's remaining checks.
 
 ## Troubleshooting and type details
+
+### MySQL 8 authentication after an upgrade
+
+With `caching_sha2_password`, a connection that works while the server caches authentication can fail with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` on first login or after MySQL restarts. The driver disables public key retrieval over an unencrypted connection by default. Check a fresh login as well as backup and restore before deploying.
+
+Prefer TLS with server certificate verification. Set `database.connections.main.ssl` to `true` for a trusted certificate. When using a private CA, configure the database driver's CA and set `backup.connections.main.tls` with `mode: verify-full` and the corresponding `caFile`. Replace `main` with the connection name.
+
+If TLS is unavailable, only on a trusted network, explicitly set `database.connections.main.driverOptions.allowPublicKeyRetrieval: true`. The MySQL backup and restore clients also honor this setting. Retrieving the key without authenticating the server exposes the connection to key substitution. Do not enable it on untrusted networks.
 
 ### Missing driver package
 

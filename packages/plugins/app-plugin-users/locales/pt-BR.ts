@@ -5,6 +5,7 @@ const ptBR: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Convidar pessoas por e-mail',
       resendInvitation: 'Reenviar um convite',
+      revokeInvitation: 'Revogar um convite',
       createUser: 'Criar um usuário',
       updateUser: 'Editar um usuário',
       deleteUser: 'Excluir um usuário',

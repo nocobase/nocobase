@@ -65,6 +65,11 @@ export function SnapshotView({
   const messages = [...(history.data?.pages ?? [])]
     .reverse()
     .flatMap((page) => page.items);
+  const segments = chatMessageSegments(messages);
+  // As in a conversation: the snapshot's last agent reply shows whole, an earlier one folds a long answer.
+  const latestReply = segments
+    .filter((segment) => segment.message.role === 'assistant')
+    .at(-1)?.message.id;
   return (
     <ChatExtensionsContext.Provider value={{}}>
       <div
@@ -78,6 +83,15 @@ export function SnapshotView({
               timeStyle: 'short',
             }).format(new Date(snapshot.snapshotAt)),
           })}
+          {/* The agent is disabled or removed since: said once, as the owner sees it. */}
+          {conversation.agent.archived ? (
+            <span data-testid='snapshot-agent-unavailable'>
+              {' · '}
+              {t('chat.sharing.agentUnavailable', {
+                name: agent.name(conversation.agent) ?? t('chat.agentGone'),
+              })}
+            </span>
+          ) : null}
         </p>
         <div
           className='min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain p-4'
@@ -135,7 +149,7 @@ export function SnapshotView({
                   {t('chat.sharing.empty')}
                 </p>
               ) : null}
-              {chatMessageSegments(messages).map((segment) => {
+              {segments.map((segment) => {
                 const message = segment.message;
                 return (
                   <MessageItem
@@ -146,6 +160,9 @@ export function SnapshotView({
                       agent.name(conversation.agent) ?? t('chat.agentGone')
                     }
                     readOnly
+                    history={
+                      message.role === 'assistant' && message.id !== latestReply
+                    }
                   />
                 );
               })}

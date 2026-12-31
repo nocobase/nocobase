@@ -6,6 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useRef, useState, type ReactElement } from 'react';
 
 import {
@@ -32,9 +33,11 @@ import type {
 } from '../authorization-client.js';
 import { useCan } from '../use-can.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
-import { useSubjectTitles } from './data-rule-subject-titles.js';
+import { subjectKey, useSubjectTitles } from './data-rule-subject-titles.js';
+import { RuleRecords } from './data-rule-records.js';
 import { RuleSubjects } from './data-rule-subjects.js';
 import {
+  hasWideDefault,
   actionKey,
   editableRule,
   replaceRuleScope,
@@ -62,6 +65,7 @@ const EMPTY_RULE: DataRule = {
 
 export interface DataRuleEditorProps {
   readonly kind: DataRuleKind;
+  readonly ruleName?: string | undefined;
   /** The rule being edited; absent while creating one. */
   readonly rule?: DataRule | undefined;
   readonly rules: readonly DataRule[];
@@ -87,6 +91,7 @@ export interface DataRuleEditorProps {
 export function DataRuleEditor({
   kind,
   rule: initial,
+  ruleName,
   rules,
   catalog,
   preview,
@@ -96,16 +101,16 @@ export function DataRuleEditor({
   onStale,
 }: DataRuleEditorProps): ReactElement {
   const creating = initial === undefined;
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const k = (name: string, values?: Record<string, unknown>): string =>
     t(`settings.${kind.texts}.${name}`, values);
   const settings = useAuthorizationSettings();
   const api = useApiClient();
   const toaster = useToaster();
-  const settingsResource = { type: 'settings', id: kind.settings };
+  const settingsResource = { type: 'resource', id: kind.settings };
   const canWrite = useCan({
     resource: settingsResource,
-    action: creating ? 'create' : 'update',
+    action: creating ? 'create' : 'edit',
   }).can;
   const canDelete = useCan({
     resource: settingsResource,
@@ -120,6 +125,7 @@ export function DataRuleEditor({
   const busy = requestBusy || submission.submitting;
   const [error, setError] = useState<unknown>();
   const [message, setMessage] = useState<string>();
+  const [stale, setStale] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
     key?: string;
@@ -146,11 +152,16 @@ export function DataRuleEditor({
   const dirty =
     draft !== undefined && JSON.stringify(draft) !== JSON.stringify(initial);
   const leave = useSettingsLeave(dirty, busy);
-  const subjectTitles = useSubjectTitles(
+  const loadedTitles = useSubjectTitles(
     kind.path,
     value.subjects ?? [],
     catalog,
   );
+  // The name a subject was picked under stands in until the directory answers, so its id never shows.
+  const [pickedTitles, setPickedTitles] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const subjectTitles = new Map([...pickedTitles, ...loadedTitles]);
   const text = (item: LocalizedText): string =>
     typeof item === 'string'
       ? item
@@ -213,9 +224,18 @@ export function DataRuleEditor({
     const selected = value.actions.find(
       (entry) => actionKey(entry) === scope.id,
     )?.selection;
-    const selectedValue = selected ? JSON.stringify(selected) : '';
+    const selectedValue =
+      selected?.type === 'records'
+        ? JSON.stringify({ type: 'records', ids: [] })
+        : selected
+          ? JSON.stringify(selected)
+          : '';
     const choices = [
       { value: '', label: k('none') },
+      {
+        value: JSON.stringify({ type: 'records', ids: [] }),
+        label: t('settings.chooseRecords'),
+      },
       ...(kind.allowAll && !scope.recordAccess.includes('allRecords')
         ? [
             {
@@ -264,7 +284,21 @@ export function DataRuleEditor({
       value: selectedValue,
       options: choices,
       configuration:
-        custom || editing === scope.id ? (
+        selected?.type === 'records' && editing !== scope.id ? (
+          <RuleRecords
+            key={scope.collection}
+            path={kind.path}
+            collection={scope.collection}
+            ids={selected.ids}
+            disabled={readOnly}
+            onChange={(ids) => {
+              setDraft(
+                replaceRuleScope(value, scope, { type: 'records', ids }),
+              );
+              setScopeErrors((old) => ({ ...old, [scope.id]: '' }));
+            }}
+          />
+        ) : custom || editing === scope.id ? (
           <PermissionFilter
             open={editing === scope.id}
             onOpenChange={(open) => setEditing(open ? scope.id : undefined)}
@@ -362,7 +396,24 @@ export function DataRuleEditor({
     setFieldErrors({});
     setScopeErrors({});
     setMessage(undefined);
+    setStale(false);
     setError(undefined);
+    const missing = value.actions.filter(
+      (entry) =>
+        entry.selection.type === 'records' && !entry.selection.ids.length,
+    );
+    if (missing.length) {
+      setScopeErrors(
+        Object.fromEntries(
+          missing.map((entry) => [
+            actionKey(entry),
+            t('settings.recordsRequired'),
+          ]),
+        ),
+      );
+      focusInvalid();
+      return;
+    }
     if (
       invalidKey ||
       !resource ||
@@ -380,6 +431,7 @@ export function DataRuleEditor({
         { creating, key: initial?.key, value },
         async (idempotencyKey, _signal, _snapshot, recovering) => {
           if (!creating && !recovering && !(await unchanged())) {
+            setStale(true);
             setMessage(k('changed'));
             return undefined;
           }
@@ -396,7 +448,11 @@ export function DataRuleEditor({
       if (!saved) return;
       toaster.show({
         type: 'success',
-        title: k('saved', { name: value.key }),
+        title: k('saved', {
+          name: kind.subjects
+            ? titleValue.trim() || value.key
+            : text(resource.title),
+        }),
       });
       leave.allow();
       onSaved(saved.data);
@@ -468,6 +524,7 @@ export function DataRuleEditor({
         async (idempotencyKey, _signal, _snapshot, recovering) => {
           if (!recovering && !(await unchanged())) {
             setRemoving(false);
+            setStale(true);
             setMessage(t('settings.defaultAccess.deleteChanged'));
             return undefined;
           }
@@ -483,7 +540,7 @@ export function DataRuleEditor({
       setRemoving(false);
       toaster.show({
         type: 'success',
-        title: k('deleted', { name: initial.key }),
+        title: k('deleted', { name: ruleName }),
       });
       leave.allow();
       onDeleted(initial);
@@ -521,8 +578,10 @@ export function DataRuleEditor({
         </SheetHeader>
         <FeedbackForm
           submitting={busy}
-          error={error}
-          errorContent={<SettingsError error={error} inline />}
+          error={removing ? undefined : error}
+          errorContent={
+            <SettingsError error={removing ? undefined : error} inline />
+          }
           ref={formRef}
           noValidate
           className='flex min-h-0 flex-1 flex-col'
@@ -536,7 +595,7 @@ export function DataRuleEditor({
               <Alert variant='destructive'>
                 <AlertDescription>
                   {message}
-                  {!creating && (
+                  {stale && (
                     <Button
                       type='button'
                       variant='outline'
@@ -576,6 +635,13 @@ export function DataRuleEditor({
                 />
               </div>
             )}
+            {kind.onePerResource && resource && hasWideDefault(value) && (
+              <Alert>
+                <AlertDescription>
+                  {t('settings.wideDefault', { name: text(resource.title) })}
+                </AlertDescription>
+              </Alert>
+            )}
             <DefaultAccessEditor
               ruleKey={value.key}
               resource={value.resource.type ? resourceKey(value.resource) : ''}
@@ -604,7 +670,9 @@ export function DataRuleEditor({
                 chooseResource: t('settings.defaultAccess.chooseResource'),
                 action: t('settings.defaultAccess.action'),
                 scope: k('scope'),
-                noScopes: t('settings.defaultAccess.chooseResource'),
+                noScopes: value.resource.type
+                  ? ''
+                  : t('settings.defaultAccess.scopesAfterResource'),
               }}
               onKeyChange={(key) => {
                 // An emptied key follows the name again from its next change.
@@ -648,9 +716,11 @@ export function DataRuleEditor({
                 else setDraft(replaceRuleScope(value, scope, selection));
               }}
             />
-            <p className='-mt-3 text-xs text-muted-foreground'>
-              {k('scopeHint')}
-            </p>
+            {value.resource.type && (
+              <p className='-mt-3 text-xs text-muted-foreground'>
+                {k('scopeHint')}
+              </p>
+            )}
             {kind.subjects && (
               <RuleSubjects
                 kind={kind}
@@ -661,7 +731,14 @@ export function DataRuleEditor({
                 error={
                   submitted && noSubjects ? k('subjectsRequired') : undefined
                 }
-                onChange={(subjects) => setDraft({ ...value, subjects })}
+                onChange={(subjects, title) => {
+                  const added = subjects.at(-1);
+                  if (title !== undefined && added)
+                    setPickedTitles((old) =>
+                      new Map(old).set(subjectKey(added), title),
+                    );
+                  setDraft({ ...value, subjects });
+                }}
               />
             )}
             {kind.subjects && (
@@ -697,7 +774,13 @@ export function DataRuleEditor({
                 variant='ghost'
                 className='me-auto text-destructive'
                 disabled={busy}
-                onClick={() => setRemoving(true)}
+                onClick={() => {
+                  setError(undefined);
+                  setMessage(undefined);
+                  setFieldErrors({});
+                  setScopeErrors({});
+                  setRemoving(true);
+                }}
               >
                 {t('settings.defaultAccess.delete')}
               </Button>
@@ -720,7 +803,7 @@ export function DataRuleEditor({
         <ConfirmAction
           error={<SettingsError error={error} />}
           open={removing}
-          title={k('deleteTitle', { name: initial?.key ?? '' })}
+          title={k('deleteTitle', { name: ruleName })}
           description={k('deleteHint')}
           confirmLabel={t('settings.defaultAccess.delete')}
           busy={busy}

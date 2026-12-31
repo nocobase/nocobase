@@ -1,21 +1,44 @@
-export * from './channel-manager.js';
+export * from '@nocobase/notification';
+export type { DeliveryService as NotificationService } from './compat/legacy-service.js';
+export {
+  type NotificationSendInput,
+  type NotificationSendResult,
+  type NotificationUserLocales,
+  DatabaseNotificationStore,
+  createDatabaseNotificationStore,
+  type NotificationStore,
+} from './compat/tokens.js';
+export type { NotificationChannelSchemas } from './compat/legacy-channel-schemas.js';
+import './compat/channel-schemas-bridge.js';
+export {
+  NotificationRegistry,
+  createNotificationRegistry,
+} from './registry.js';
+export {
+  NotificationTemplateRegistry,
+  type NotificationTemplateDefinition,
+  type NotificationKindDefinition,
+  notificationTemplateRegistryToken,
+  notificationKindRegistryToken,
+} from './templates.js';
+export {
+  notificationServiceToken,
+  notificationExtensionRegistryToken,
+  notificationUserLocalesToken,
+} from './tokens.js';
 export { default as notificationServerLocales } from './locales/index.js';
 export { default } from './plugin.js';
-
-export * from './idempotency.js';
-export * from './logs.js';
-export * from './manager.js';
-export { NotificationProvider } from './providers/notification.js';
-export * from './registry.js';
+export {
+  NotificationProvider,
+  type NotificationProviderApplicationConfig,
+} from './providers/notification.js';
 export * from './router.js';
-export * from './store.js';
-export * from './tokens.js';
-export * from './templates.js';
-export * from './types.js';
-
-export * from '../shared/target.js';
-
-export type * from './channel-type.js';
-export * from './preferences.js';
 export * from '../shared/access.js';
-export type * from '../shared/preferences.js';
+
+export type {
+  NotificationExtensionRegistry,
+  NotificationProviderContext,
+  NotificationChannelContext,
+  NotificationChannelDefinition,
+  NotificationProviderDefinition,
+} from './compat/channel-registry.js';

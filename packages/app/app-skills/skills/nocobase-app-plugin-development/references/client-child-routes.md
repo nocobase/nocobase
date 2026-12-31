@@ -43,6 +43,7 @@ This example uses existing React Router components, not an assumed Tabs wrapper.
 // client/routes.ts
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -56,16 +57,12 @@ const routes: readonly AppClientRouteContribution[] = [
           name: 'workspace',
           path: '/workspace',
           navigation: { title: 'navigation.workspace' },
-          authz: {
-            resource: { type: 'page', id: 'workspace' },
-            action: 'access',
-          },
+          authz: pageAccess('workspace'),
           componentLoader: () => import('./pages/workspace/index.js'),
           children: [
             {
               name: 'workspaceReport',
               path: 'reports/:reportId',
-              authz: 'skip',
               componentLoader: () =>
                 import('./pages/workspace/reports/report.js'),
             },
@@ -190,13 +187,13 @@ Add the route in `<plugin>/client/routes.ts`, inside the owning `defineAppRoutes
 {
   name: 'orders',
   path: '/orders',
-  authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+  authz: pageAccess('orders'),
   componentLoader: () => import('./pages/orders.js'),
   children: [
     {
       name: 'orderEdit',
       path: ':orderId/edit',
-      authz: 'skip',
+      authz: actionAccess('orders', 'edit'),
       componentLoader: () => import('./pages/order-edit.js'),
     },
   ],
@@ -339,7 +336,7 @@ Returning `false` keeps the overlay open. The guard applies to the close button,
 
 ## Authentication and authorization
 
-There is no Settings or Dev route surface; `defineAppRoutes()` is the only Client route API. Entry routes choose auth; descendants inherit it. Declare `authz` on the first page of every path: a `{ resource: { type, id }, action }` request, `'skip'` or `'unrestricted'`; nothing is inferred from the route name. A nested page that omits it inherits its nearest ancestor page's value, and a child's own value overrides it. An entry page that omits it registers with a development warning and defaults to `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. Every parent check must pass before a child is rendered, so a child that needs nothing beyond its parent may declare `'skip'`. A menu group cannot declare `authz` and adds no page permission. Client access checks do not replace server authorization.
+Use the [route helpers](client-routing.md) for business, settings and personal pages. A page check guards the module, each action child adds an operation check, and unguarded details inherit. Keep groups free of `authz`. Check the action independently on the server.
 
 ## Verify
 

@@ -5,6 +5,7 @@ const viVN: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Mời người dùng qua email',
       resendInvitation: 'Gửi lại lời mời',
+      revokeInvitation: 'Thu hồi lời mời',
       createUser: 'Tạo người dùng',
       updateUser: 'Chỉnh sửa người dùng',
       deleteUser: 'Xóa người dùng',

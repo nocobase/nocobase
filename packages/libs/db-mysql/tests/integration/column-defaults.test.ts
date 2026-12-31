@@ -2,6 +2,7 @@ import { createDatabaseManager } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { describe, expect, it } from 'vitest';
 import mysql from '../../src/index.js';
+import { mysqlIntegrationConnection } from './adapter.js';
 
 /**
  * The inspector reads a column's default as the value it was declared with, and an expression default as no value,
@@ -12,13 +13,7 @@ describe('MySQL column defaults', () => {
   it('reads temporal and character literals as values and expressions as none', async () => {
     const database = createDatabaseManager({
       connections: {
-        main: mysql({
-          host: process.env.MYSQL_HOST ?? '127.0.0.1',
-          port: Number(process.env.MYSQL_PORT ?? 13306),
-          username: process.env.MYSQL_USER ?? 'nocobase',
-          password: process.env.MYSQL_PASSWORD ?? 'nocobase',
-          database: process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
-        }),
+        main: mysql(mysqlIntegrationConnection()),
       },
     });
     const tableName = 'inspector_column_defaults';

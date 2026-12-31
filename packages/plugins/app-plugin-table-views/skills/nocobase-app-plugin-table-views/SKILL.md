@@ -27,7 +27,6 @@ Do not offer it for picker dialogs, sub-tables inside a detail page, settings or
    - In the server provider's `boot()`, register it: `const release = container.resolve(tableViewSourcesToken).register(source, operationTableViewAccess({ read: <the check the list route makes> }))`, and call `release()` in `shutdown()`.
    - In the list route, read the query with `parseViewQuery(source, c.req.valid('query'))` and pass `viewFilter(source, query)` and `viewSort(query.sort, { tiebreak: 'id', fallback })` to the Repository, inside the same permission policy the route already applies. Accept `filter`, `orderBy` and `search` query parameters.
    - In the page, call `useTableViews({ source, columns, defaultSort, defaultPageSize, export })` from `@nocobase/app-plugin-table-views/client`, send its `request` (`page`, `pageSize`, `filter`, `orderBy`, `search`) to the list endpoint, and spread `tableProps` into `DataTable` with `data` and `rowCount`.
-   - The NocoBase Examples template's procurement list is a complete integration: `shared/procurement-table.ts`, `server/providers/procurement-table-views.ts`, `server/routes/procurement-table-views.ts` and `client/pages/procurement/table-views.tsx`. It keeps its plain list until the plugin is registered, because Examples ships with it unregistered; an App integrating a table for a customer who asked needs no such switch.
 4. **Old Apps**: the `DataTable` props `views`, `conditions` and `searchBox` came with a later template. If the App's `client/components/data-table/` lacks them, merge the UI Library's current `data-table` source into the App's copy first, keeping the App's own changes, as the `nocobase-app-upgrade` Skill describes.
 
 ## Ownership
@@ -41,3 +40,9 @@ The plugin owns the `tableViews` table, the `/api/tableViewSettings` and `/api/t
 - With the publish permission, "Set as default for everyone" changes what a person without their own settings sees.
 - "Export" downloads the rows the table currently shows, with its visible columns.
 - A list that was not integrated looks and behaves exactly as before.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject table-views --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject table-views tableViewsGetSettings`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.

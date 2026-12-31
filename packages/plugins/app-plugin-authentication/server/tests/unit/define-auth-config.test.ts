@@ -25,6 +25,17 @@ async function validate(
 }
 
 describe('defineAuthConfig', () => {
+  it('includes explicitly declared secret paths alongside environment secrets', () => {
+    const factory = defineAuthConfig({
+      defaults: {},
+      secret: ['emailAndPassword.integrationKey'],
+    });
+
+    expect(factory.rules?.secret).toEqual(
+      expect.arrayContaining(['secret', 'emailAndPassword.integrationKey']),
+    );
+  });
+
   it('warns about ambiguous unsigned-in registration without changing an explicit override', async () => {
     const { config, issues } = await validate({
       emailAndPassword: { autoSignIn: false },
@@ -51,9 +62,65 @@ describe('defineAuthConfig', () => {
   ])(
     'does not warn about alternative registration flows: %j',
     async (emailAndPassword) => {
-      expect((await validate({ emailAndPassword })).issues).toEqual([]);
+      expect(
+        (
+          await validate({
+            emailAndPassword,
+            emailVerification: { sendVerificationEmail: async () => {} },
+          })
+        ).issues,
+      ).toEqual([]);
     },
   );
+
+  it('warns about required email verification that no sender delivers', async () => {
+    const { issues } = await validate({
+      emailAndPassword: { requireEmailVerification: true },
+    });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        path: 'auth.emailAndPassword.requireEmailVerification',
+      }),
+    ]);
+  });
+
+  it.each([
+    [
+      { emailAndPassword: { minPasswordLength: 0 } },
+      'auth.emailAndPassword.minPasswordLength',
+      'must be a whole number from 1 to 256.',
+    ],
+    [
+      { emailAndPassword: { minPasswordLength: 20, maxPasswordLength: 12 } },
+      'auth.emailAndPassword.minPasswordLength',
+      'must not be greater than emailAndPassword.maxPasswordLength.',
+    ],
+    [
+      { session: { expiresIn: 3600, updateAge: 7200 } },
+      'auth.session.updateAge',
+      'must not be greater than session.expiresIn.',
+    ],
+    [
+      { session: { expiresIn: 1.5 } },
+      'auth.session.expiresIn',
+      'must be a whole number from 300 to 31536000.',
+    ],
+    [
+      { rateLimit: { max: 0 } },
+      'auth.rateLimit.max',
+      'must be a whole number from 1 to 100000.',
+    ],
+    [
+      { rateLimit: { enabled: 'yes' } },
+      'auth.rateLimit.enabled',
+      'must be true or false.',
+    ],
+  ])('rejects a setting out of its range: %j', async (auth, path, message) => {
+    expect((await validate(auth)).issues).toEqual([
+      { level: 'error', path, message },
+    ]);
+  });
 
   it('publishes whether password sign-up is open, and nothing else', async () => {
     const { config, issues } = await validate({
@@ -65,6 +132,34 @@ describe('defineAuthConfig', () => {
     expect(config.publicValues()).toEqual({
       auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
     });
+    expect(config.desired()).toMatchObject({
+      auth: {
+        emailAndPassword: {
+          enabled: true,
+          disableSignUp: true,
+          autoSignIn: true,
+        },
+        secret: '[redacted]',
+      },
+    });
+    expect(
+      config
+        .items()
+        .find(({ path }) => path === 'auth.emailAndPassword.autoSignIn'),
+    ).toMatchObject({
+      type: 'boolean',
+      secret: false,
+      value: true,
+      baseValue: true,
+      apply: 'live',
+    });
+    // What the settings page cannot save still needs a restart.
+    expect(
+      config.items().find(({ path }) => path === 'auth.secret'),
+    ).toMatchObject({ apply: 'restart' });
+    expect(config.isSensitive('auth.emailAndPassword.disableSignUp')).toBe(
+      false,
+    );
   });
 
   it('rejects a sign-up switch that is not a boolean', async () => {

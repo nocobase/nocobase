@@ -49,7 +49,9 @@ const server = http.createServer(async (request, response) => {
   }
 });
 server.listen(port, '127.0.0.1', () =>
-  console.log(`Mail production fixture: http://127.0.0.1:${port}/main/mail`),
+  console.log(
+    `Mail production fixture: http://127.0.0.1:${port}/main/mailboxes`,
+  ),
 );
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {

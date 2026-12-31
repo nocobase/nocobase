@@ -1,15 +1,22 @@
+import type { AppProductEdition } from '@nocobase/app-client';
 import {
   applyClientRouteComponentOverrides,
+  pageAccess,
   resolveAppClientContributions,
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import plugin from '../../client/plugin.js';
-import { PLUGINS_ACCESS } from '../../shared/access.js';
+import plugin, {
+  type FoundationClientPluginOptions,
+} from '../../client/plugin.js';
+
+afterEach(() => {
+  document.getElementById('nocobase-runtime-config')?.remove();
+});
 
 function flatten(
   routes: readonly AppClientRegisteredRoute[],
@@ -17,8 +24,10 @@ function flatten(
   return routes.flatMap((route) => [route, ...flatten(route.children ?? [])]);
 }
 
-function pluginRoutes(): AppClientRegisteredRoute[] {
-  const registration = plugin();
+function pluginRoutes(
+  options?: FoundationClientPluginOptions,
+): AppClientRegisteredRoute[] {
+  const registration = plugin(options);
   return flatten(
     resolveAppClientContributions([
       {
@@ -29,14 +38,26 @@ function pluginRoutes(): AppClientRegisteredRoute[] {
   ).filter((route) => route.packageName === registration.packageName);
 }
 
+function writePublicConfig(publicConfig: Record<string, unknown>): void {
+  const script = document.createElement('script');
+  script.id = 'nocobase-runtime-config';
+  script.type = 'application/json';
+  script.textContent = JSON.stringify({
+    version: 1,
+    config: {},
+    public: publicConfig,
+  });
+  document.head.append(script);
+}
+
 describe('plugins routes', () => {
-  it('registers the plugins page in System settings behind «Plugins · View»', () => {
+  it('registers the plugins page in System settings behind the plugins page grant', () => {
     const page = pluginRoutes().find(({ name }) => name === 'plugins');
     expect(page).toMatchObject({
       id: '@nocobase/app-plugin-foundation:plugins',
       path: '/settings/plugins',
       auth: 'required',
-      authz: PLUGINS_ACCESS,
+      authz: pageAccess('settings.plugins'),
       navigation: { title: 'nav.plugins' },
     });
   });
@@ -47,7 +68,7 @@ describe('plugins routes', () => {
     '/settings/capabilities/:entryId',
   ])('sends %s to the plugins page', async (path) => {
     const route = pluginRoutes().find((item) => item.path === path);
-    expect(route).toMatchObject({ authz: PLUGINS_ACCESS });
+    expect(route).toMatchObject({ authz: 'skip' });
     expect(route?.navigation).toBeUndefined();
     const { default: Redirect } = await route!.componentLoader!();
     function Location() {
@@ -98,4 +119,47 @@ describe('plugins routes', () => {
     const page = flatten(routes).find(({ name }) => name === 'plugins');
     expect((await page!.componentLoader!()).default).toBe(MyPlugins);
   });
+
+  it('registers Edition and support only when the application edition is Community', () => {
+    const community = pluginRoutes({ edition: 'ce' }).find(
+      ({ name }) => name === 'edition',
+    );
+    expect(community).toMatchObject({
+      id: '@nocobase/app-plugin-foundation:edition',
+      path: '/settings/edition',
+      auth: 'required',
+      authz: pageAccess('settings.edition'),
+      navigation: {
+        title: 'nav.edition',
+        description: 'nav.editionDescription',
+        order: 900,
+      },
+      breadcrumb: { title: 'nav.edition' },
+    });
+
+    for (const edition of ['pro', 'ee', undefined] as (
+      AppProductEdition | undefined
+    )[]) {
+      expect(
+        pluginRoutes(edition ? { edition } : undefined).find(
+          ({ name }) => name === 'edition',
+        ),
+      ).toBeUndefined();
+    }
+  });
+
+  it.each([
+    [{ app: { edition: 'ce' } }, true],
+    [{ app: { edition: 'pro' } }, false],
+    [{ app: { edition: 'ee' } }, false],
+    [{ app: {} }, false],
+    [{}, false],
+  ])(
+    'reads the published app edition %j when plugin() takes no options',
+    (publicConfig, expected) => {
+      writePublicConfig(publicConfig);
+      const edition = pluginRoutes().find(({ name }) => name === 'edition');
+      expect(Boolean(edition)).toBe(expected);
+    },
+  );
 });

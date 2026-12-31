@@ -37,7 +37,7 @@ export function createQuoteRoutes(
       summary: 'Update a draft quote',
       operationId: 'authorizationExampleUpdateQuote',
       description:
-        'Changes the amount or notes of a draft quote the caller may edit; send only the fields that change. Requires `composite:example.sales.quotes` `edit` with the changed fields writable.',
+        'Changes the amount or notes of a draft quote the caller may edit; send only the fields that change. Requires `resource:example.sales.quotes` `edit` with the changed fields writable.',
       responses: {
         200: dataResponse(SalesQuote, 'The updated quote.'),
         ...apiErrorResponses,
@@ -54,7 +54,7 @@ export function createQuoteRoutes(
     async (c) => {
       const { quoteId } = c.req.valid('param');
       const values = c.req.valid('json');
-      const policy = c.var.salesPolicies[QUOTES];
+      const policy = c.var.salesPolicies.quotes;
       const editable = await writableRepository(
         database,
         QUOTES,
@@ -86,7 +86,7 @@ export function createQuoteRoutes(
       summary: 'Submit a quote',
       operationId: 'authorizationExampleSubmitQuote',
       description:
-        "Moves a draft quote with a positive amount to `submitted`. The caller's `submit` grant must cover both the quote and its project. Requires `composite:example.sales.quotes` `submit`.",
+        "Moves a draft quote with a positive amount to `submitted`. The caller's `submit` grant must cover both the quote and its project. Requires `resource:example.sales.quotes` `submit`.",
       responses: {
         200: dataResponse(SalesQuote, 'The submitted quote.'),
         ...apiErrorResponses,
@@ -100,14 +100,14 @@ export function createQuoteRoutes(
     apiValidator('param', QuoteParams),
     async (c) => {
       const { quoteId } = c.req.valid('param');
-      const policy = c.var.salesPolicies[QUOTES];
+      const policy = c.var.salesPolicies.quotes;
 
       const quote = await writableRepository(database, QUOTES, policy, [
         'status',
       ])?.findOne({ filter: { id: quoteId } });
       if (!quote || typeof quote.projectId !== 'string') throw forbidden();
 
-      const projectPolicy = c.var.salesPolicies[PROJECTS];
+      const projectPolicy = c.var.salesPolicies.projects;
       const project = await database
         .repository(PROJECTS)
         .withPolicy(projectPolicy)

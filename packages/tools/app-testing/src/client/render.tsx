@@ -22,6 +22,7 @@ import { resolveLocalesContribution } from '@nocobase/i18n';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import {
   createTestI18nRuntime,
+  type TestApplicationResources,
   type TestNamespaceResources,
 } from '@nocobase/i18n/testing';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -72,6 +73,8 @@ export interface RenderWithAppOptions {
   readonly fetch?: (request: Request) => Response | Promise<Response>;
   /** Client configuration, section by section, merged over what the test application sets: `app` and `api`. */
   readonly config?: Readonly<Record<string, unknown>>;
+  /** Server-published public configuration (`config.public`), written into the runtime config block as well. */
+  readonly publicConfig?: Readonly<Record<string, unknown>>;
   /**
    * Registers services before the plugins do, such as a stand-in for another plugin's client service. A service
    * registered here and by a plugin fails the start, so leave out the plugin a stand-in replaces.
@@ -79,6 +82,13 @@ export interface RenderWithAppOptions {
   readonly services?: (app: ClientApplication) => void;
   /** Translations of namespaces besides the plugins' own, keyed by package name. */
   readonly namespaces?: Readonly<Record<string, TestNamespaceResources>>;
+  /**
+   * The application's namespace and translations, as `{ namespace: packageMetadata.name, resources: locales }`: what
+   * `APP_NS` names and what every other namespace falls back to, as in a running application. A page an application
+   * ejected from a plugin reads the keys the application added to its copy from here, with `{ ns: APP_NS }`. Its
+   * locales decide which languages are on offer.
+   */
+  readonly application?: TestApplicationResources;
   /** The locale the page renders in; `en-US` by default. */
   readonly locale?: string;
   /**
@@ -119,6 +129,7 @@ export async function renderWithApp(
     { app: { basePath: basePath || '/' }, api: { baseURL: apiRoot } },
     options.config ?? {},
   );
+  const rawPublicConfig = options.publicConfig ?? {};
   let application: ClientApplication | undefined;
   let removeConfigBlock = (): void => {};
   let disposed = false;
@@ -133,7 +144,7 @@ export async function renderWithApp(
   // Register before acquiring resources or loading locales, so every initialization failure is covered.
   onTestFinished(dispose);
   try {
-    removeConfigBlock = writeRuntimeConfigBlock(rawConfig);
+    removeConfigBlock = writeRuntimeConfigBlock(rawConfig, rawPublicConfig);
 
     class TestServiceProvider extends ServiceProvider<ClientApplication> {
       public readonly name: string = '@nocobase/app-testing/client';
@@ -163,6 +174,7 @@ export async function renderWithApp(
     );
     const i18n = await createTestI18nRuntime({
       ...(options.locale ? { locale: options.locale } : {}),
+      ...(options.application ? { application: options.application } : {}),
       ...(options.strictTranslations === undefined
         ? {}
         : { strict: options.strictTranslations }),
@@ -184,7 +196,7 @@ export async function renderWithApp(
         routes: options.routes,
         plugins: defineClientPlugins(plugins),
       }),
-      { rawConfig, rawPublicConfig: {}, i18n },
+      { rawConfig, rawPublicConfig, i18n },
     );
     const AppI18nProvider = ({ children }: PropsWithChildren): ReactElement =>
       createElement(I18nProvider, { runtime: i18n }, children);
@@ -250,12 +262,19 @@ const RUNTIME_CONFIG_ELEMENT_ID = 'nocobase-runtime-config';
  * `resolveAppBase()` find the mount path. Returns what removes it again. A block already in the document — one the
  * test wrote itself — is left alone.
  */
-function writeRuntimeConfigBlock(config: Record<string, unknown>): () => void {
+function writeRuntimeConfigBlock(
+  config: Record<string, unknown>,
+  publicConfig: Readonly<Record<string, unknown>> = {},
+): () => void {
   if (document.getElementById(RUNTIME_CONFIG_ELEMENT_ID)) return () => {};
   const element = document.createElement('script');
   element.id = RUNTIME_CONFIG_ELEMENT_ID;
   element.type = 'application/json';
-  element.textContent = JSON.stringify({ version: 1, config });
+  element.textContent = JSON.stringify({
+    version: 1,
+    config,
+    ...(Object.keys(publicConfig).length > 0 ? { public: publicConfig } : {}),
+  });
   document.head.append(element);
   return (): void => {
     element.remove();

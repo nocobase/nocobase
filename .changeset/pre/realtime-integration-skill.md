@@ -2,7 +2,6 @@
 "@nocobase/realtime": minor
 "@nocobase/app-skills": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-realtime-example": patch
 ---
 

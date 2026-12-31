@@ -26,6 +26,7 @@ export class InProcessAppBackend implements AppActivationBackend {
       definition: request.definition,
       createApp: request.createApp,
       globalEvents: this.globalEvents,
+      restart: request.restart,
     });
   }
 }

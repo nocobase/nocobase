@@ -24,14 +24,13 @@ export function useCan(
 ): UseCanResult {
   const client = useAuthorizationClient();
   const revision = useAuthorizationRevision();
-  const unrestricted = check === 'unrestricted';
-  const type = unrestricted ? undefined : check?.resource.type;
-  const id = unrestricted ? undefined : check?.resource.id;
-  const action = unrestricted ? undefined : check?.action;
-  const active = enabled && check !== undefined;
+  // Inline arrays and checks can be recreated on every render. Compare their values.
+  const key =
+    enabled && check !== undefined ? JSON.stringify(check) : undefined;
+  const active = key !== undefined;
   const request = useMemo(
-    () => ({ client, revision, unrestricted, type, id, action, active }),
-    [client, revision, unrestricted, type, id, action, active],
+    () => ({ client, revision, key }),
+    [client, revision, key],
   );
   const [result, setResult] = useState<{
     request: typeof request;
@@ -39,13 +38,9 @@ export function useCan(
     error?: unknown;
   }>();
   useEffect(() => {
-    const { client, unrestricted, type, id, action, active } = request;
-    if (!active) return;
-    let requirement: AuthorizationRequirement;
-    if (unrestricted) requirement = 'unrestricted';
-    else if (type !== undefined && id !== undefined && action !== undefined)
-      requirement = { resource: { type, id }, action };
-    else return;
+    const { client, key } = request;
+    if (key === undefined) return;
+    const requirement = JSON.parse(key) as AuthorizationRequirement;
     let current = true;
     const finish = (can: boolean, error?: unknown) => {
       if (current) setResult({ request, can, error });

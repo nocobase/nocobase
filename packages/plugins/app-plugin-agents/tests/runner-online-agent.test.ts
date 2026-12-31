@@ -1,3 +1,4 @@
+import { chatAgentId } from '../server/core/agents/index.js';
 import type { Knex } from 'knex';
 import { chatMessageSegments } from '../client/chat/message-model.js';
 import { writeFile } from 'node:fs/promises';
@@ -58,6 +59,95 @@ async function fixture(
       }),
   };
 }
+
+it('streams the saved result reference for long single-line tool output before the run finishes', async () => {
+  const f = await fixture();
+  await f.agent.send([{ role: 'user', content: 'Show the report' }]);
+  const stream = await f.agent.receive();
+  const reader = stream!.getReader();
+  const chunks: NativeUIChunk[] = [];
+  const reading = (async () => {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      chunks.push(next.value);
+    }
+  })();
+  try {
+    const [claimed] = await claim(h, f.runner);
+    const runId = claimed.run.id;
+    expect(
+      (
+        await f.report(runId, 'start', {
+          workDir: '/work/chat',
+          adapter: { kind: 'claude' },
+          acceptsInput: true,
+        })
+      ).status,
+    ).toBe(200);
+
+    const at = h.clock.now().toISOString();
+    const call = (seq: number, toolUseId: string) => ({
+      seq,
+      at,
+      type: 'toolUse',
+      tool: 'Read',
+      input: { file_path: 'report.txt' },
+      meta: { toolUseId },
+    });
+    const result = (seq: number, toolUseId: string, output: string) => ({
+      seq,
+      at,
+      type: 'toolResult',
+      tool: 'Read',
+      output,
+      meta: { toolUseId },
+    });
+    const report = async (...events: unknown[]) => {
+      expect((await f.report(runId, 'events', { events })).status).toBe(200);
+    };
+    const sources = () =>
+      chunks.findLast((chunk) => chunk.type === 'message-metadata')
+        ?.messageMetadata?.sourceRecords;
+    await report(call(1, 'long'));
+    await vi.waitFor(() =>
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          type: 'tool-input-available',
+          toolCallId: 'long',
+        }),
+      ),
+    );
+    const output = 'x'.repeat(5_000);
+    await report(result(2, 'long', output));
+    const longSource = { partId: 'tool:long', toolResultSeq: 2 };
+    await vi.waitFor(() =>
+      expect(sources()).toContainEqual(expect.objectContaining(longSource)),
+    );
+    expect(chunks).toContainEqual(
+      expect.objectContaining({
+        type: 'tool-output-available',
+        toolCallId: 'long',
+        output: `${output.slice(0, 4_000)}…`,
+      }),
+    );
+    await report(call(3, 'short'), result(4, 'short', 'Done'));
+    await vi.waitFor(() => {
+      expect(sources()).toContainEqual(expect.objectContaining(longSource));
+      expect(
+        sources()?.find((source) => source.partId === 'tool:short'),
+      ).toBeDefined();
+    });
+    expect(
+      sources()?.find((source) => source.partId === 'tool:short')
+        ?.toolResultSeq,
+    ).toBeUndefined();
+    expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(false);
+  } finally {
+    await reader.cancel();
+    await reading;
+  }
+});
 
 it('streams two canonical blocks before completion, deduplicates retransmission and keeps real notice positions', async () => {
   const f = await fixture({ modelServices: false });
@@ -675,7 +765,10 @@ it('preserves directory defaults, personal eligibility and offline reasons, and 
     user: 'alice',
   });
   expect(catalog.status).toBe(200);
-  expect(catalog.body).toEqual({ data: alice, meta: { total: alice.length } });
+  expect(catalog.body).toEqual({
+    data: alice,
+    meta: { total: alice.length, chatAgentsAvailable: false },
+  });
   expect(directory).toHaveBeenCalledExactlyOnceWith(
     'alice',
     expect.any(Function),
@@ -684,7 +777,10 @@ it('preserves directory defaults, personal eligibility and offline reasons, and 
     user: 'bob',
   });
   expect(bobCatalog.status).toBe(200);
-  expect(bobCatalog.body).toEqual({ data: bob, meta: { total: bob.length } });
+  expect(bobCatalog.body).toEqual({
+    data: bob,
+    meta: { total: bob.length, chatAgentsAvailable: false },
+  });
   expect(directory).toHaveBeenLastCalledWith('bob', expect.any(Function));
 });
 
@@ -824,11 +920,13 @@ it('accepts Native personal and team defaults without a Runner row and preserves
   await h.services.chat.updatePreferences('alice', {
     defaultAgentId: 'online',
   });
+  // Saved as `online`, both read as the service's Chat Agent.
   expect(
     (await h.services.conversations.chatAgents('alice')).find(
-      (item) => item.id === 'online',
+      (item) => item.mode === 'online',
     ),
   ).toMatchObject({
+    id: chatAgentId('native', 'chat'),
     isMyDefault: true,
     isSystemDefault: true,
     availability: { online: true, reason: null },
@@ -1406,12 +1504,22 @@ for (const type of ['text', 'thinking'] as const)
         await f.agent.send([{ role: 'user', content: 'Boundary contract' }]);
         const reader = (await f.agent.receive())!.getReader();
         const chunks: NativeUIChunk[] = [];
+        // Each split has its own block. Track its live prefix as chunks arrive.
+        const prefixes = new Map<string, string>();
+        const deltaType = type === 'text' ? 'text-delta' : 'reasoning-delta';
         let streamError: unknown;
         const reading = (async () => {
           for (;;) {
             const next = await reader.read();
             if (next.done) break;
-            chunks.push(next.value);
+            const chunk = next.value;
+            chunks.push(chunk);
+            if (chunk.type === deltaType) {
+              prefixes.set(
+                chunk.id,
+                (prefixes.get(chunk.id) ?? '') + chunk.delta,
+              );
+            }
           }
         })().catch((error) => {
           streamError = error;
@@ -1427,120 +1535,106 @@ for (const type of ['text', 'thinking'] as const)
         let previewSeq = 0,
           canonicalSeq = payload.run.firstSeq;
         const live = (blockId: string) =>
-          chunks
-            .filter(
-              (e) =>
-                e.type ===
-                  (type === 'text' ? 'text-delta' : 'reasoning-delta') &&
-                e.id === `output:${blockId}`,
-            )
-            .map((e) => e.delta)
-            .join('');
-        const pieces = [
+          prefixes.get(`output:${blockId}`) ?? '';
+        const reportEvents = async (events: Record<string, unknown>[]) => {
+          if (events.length) {
+            expect((await f.report(id, 'events', { events })).status).toBe(200);
+          }
+        };
+        // Advance independent blocks one fragment at a time. Each prefix crosses
+        // the route before the next fragment, including the character-by-character case.
+        const blocks = [
           ...Array.from({ length: text.length + 1 }, (_, i) => [
             text.slice(0, i),
             text.slice(i),
           ]),
           [...text],
-        ];
-        for (const [index, parts] of pieces.entries()) {
+        ].map((parts, index) => {
           const blockId = `case-${index}`;
           const meta = (phase: 'delta' | 'end') => ({
             output: { blockId, phase },
           });
-          const previews: Record<string, unknown>[] = [];
           const saved: Record<string, unknown>[] = [];
+          const previews: Record<string, unknown>[] = [];
           const writer = new OutputWriter(
-            (e) => {
-              saved.push(e);
+            (event) => {
+              saved.push(event);
             },
             createRedactor(),
             true,
-            (e) => {
-              previews.push(e);
+            (event) => {
+              previews.push(event);
             },
           );
-          const sendPreviews = async () => {
-            for (const event of previews.splice(0))
-              expect(
-                (
-                  await f.report(id, 'events', {
-                    events: [
-                      {
-                        ...event,
-                        seq: ++previewSeq,
-                        at: h.clock.now().toISOString(),
-                      },
-                    ],
-                  })
-                ).status,
-              ).toBe(200);
-          };
-          for (const content of parts) {
-            if (mode === 'writer') {
-              writer.write({ type, content, meta: meta('delta') });
-              writer.flush();
-              await sendPreviews();
-            } else
-              expect(
-                (
-                  await f.report(id, 'events', {
-                    events: [
-                      {
-                        seq: ++previewSeq,
-                        at: h.clock.now().toISOString(),
-                        type,
-                        content,
-                        meta: meta('delta'),
-                      },
-                    ],
-                  })
-                ).status,
-              ).toBe(200);
+          return { parts, blockId, meta, saved, previews, writer };
+        });
+        const sendPreviews = (batch: typeof blocks) =>
+          reportEvents(
+            batch
+              .flatMap(({ previews }) => previews.splice(0))
+              .map((event) => ({
+                ...event,
+                seq: ++previewSeq,
+                at: h.clock.now().toISOString(),
+              })),
+          );
+        // Keep the long stream separate and exercise both batched and single-block delivery.
+        for (const batch of [blocks.slice(0, -1), blocks.slice(-1)]) {
+          for (let part = 0; part < batch[0]!.parts.length; part++) {
+            for (const { parts, meta, writer, previews } of batch) {
+              const delta = {
+                type,
+                content: parts[part]!,
+                meta: meta('delta'),
+              };
+              if (mode === 'writer') {
+                writer.write(delta);
+                writer.flush();
+              } else previews.push(delta);
+            }
+            await sendPreviews(batch);
             if (text !== 'x=1https://user:pass@host')
-              expect(expected.startsWith(live(blockId))).toBe(true);
+              for (const { blockId } of batch)
+                expect(expected.startsWith(live(blockId))).toBe(true);
           }
-          let complete: Record<string, unknown> = {
-            type,
-            content: text,
-            meta: meta('end'),
-          };
-          if (mode === 'writer') {
-            writer.write({ type, content: text, meta: meta('end') });
-            writer.end();
-            await sendPreviews();
-            expect(saved).toHaveLength(1);
-            complete = saved[0];
-          }
-          expect(
-            (
-              await f.report(id, 'events', {
-                events: [
-                  {
-                    ...complete,
-                    seq: canonicalSeq++,
-                    at: h.clock.now().toISOString(),
-                  },
-                ],
-              })
-            ).status,
-          ).toBe(200);
+          const events = batch.map(({ meta, saved, writer }) => {
+            const complete = { type, content: text, meta: meta('end') };
+            if (mode === 'writer') {
+              writer.write(complete);
+              writer.end();
+              expect(saved).toHaveLength(1);
+            }
+            return {
+              ...(mode === 'writer' ? saved[0] : complete),
+              seq: canonicalSeq++,
+              at: h.clock.now().toISOString(),
+            };
+          });
+          await sendPreviews(batch);
+          await reportEvents(events);
           if (text !== 'x=1https://user:pass@host')
-            await vi.waitFor(() => expect(live(blockId)).toBe(expected));
-          const stored = (
-            await h.services.runs.events(id, 0, 1000)
-          ).events.find((e) => e.meta?.output?.blockId === blockId);
-          expect(stored?.content).toBe(expected);
-          if (type === 'text') {
-            const history = await f.agent.history();
-            const message = history.find((m) => m.role === 'assistant');
-            const source = message?.metadata?.sourceRecords?.find(
-              (s) => s.partId === `output:${blockId}`,
-            );
-            expect(message?.parts[source!.partIndex]).toMatchObject({
-              type: 'text',
-              text: expected,
+            await vi.waitFor(() => {
+              for (const { blockId } of batch)
+                expect(live(blockId)).toBe(expected);
             });
+          const stored = (await h.services.runs.events(id, 0, 1000)).events;
+          const message =
+            type === 'text'
+              ? (await f.agent.history()).find((m) => m.role === 'assistant')
+              : undefined;
+          for (const { blockId } of batch) {
+            expect(
+              stored.find((e) => e.meta?.output?.blockId === blockId)?.content,
+            ).toBe(expected);
+            if (type === 'text') {
+              const source = message?.metadata?.sourceRecords?.find(
+                (s) => s.partId === `output:${blockId}`,
+              );
+              expect(message?.parts[source!.partIndex]).toMatchObject({
+                type: 'text',
+                text: expected,
+              });
+            }
           }
         }
         await f.report(id, 'complete', {

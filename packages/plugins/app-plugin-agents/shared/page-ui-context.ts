@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { AppUIJson } from './ui-message.js';
 
 /** Browser UI data, never a server resource reference or an authorization grant. */
@@ -160,17 +159,3 @@ export function clonePageUIContext(value: unknown): PageUIContext {
   }
   return { version: 1, items };
 }
-
-export const pageUIContextSchema: z.ZodType<PageUIContext> = z
-  .unknown()
-  .transform((value, ctx) => {
-    try {
-      return clonePageUIContext(value);
-    } catch (error) {
-      ctx.addIssue({
-        code: 'custom',
-        message: error instanceof Error ? error.message : 'Invalid UI context.',
-      });
-      return z.NEVER;
-    }
-  });

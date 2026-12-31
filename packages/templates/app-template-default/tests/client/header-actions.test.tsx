@@ -1,12 +1,17 @@
 import {
   ClientApplicationContext,
+  divider,
+  headerAction,
+  hideItems,
+  remaining,
+  resolveHeaderActionsMenu,
   type AppClientBadge,
   type AppClientRegisteredHeaderAction,
   type ClientApplication,
 } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { MemoryRouter } from 'react-router';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   TestI18nProvider,
@@ -168,6 +173,10 @@ describe('header actions', () => {
     const moreBadge = more.querySelector('[data-slot="header-action-badge"]');
     expect(moreBadge).toHaveTextContent('5');
     expect(moreBadge).toHaveAttribute('data-tone', 'attention');
+    // An action that needs the viewer to act before it works again turns the count red.
+    act(() => mail.set({ count: 2, tone: 'danger' }));
+    expect(moreBadge).toHaveAttribute('data-tone', 'danger');
+    expect(moreBadge).toHaveClass('bg-destructive');
 
     await user.click(more);
     const popup = await screen.findByRole('dialog', { name: 'More actions' });
@@ -178,6 +187,38 @@ describe('header actions', () => {
     ).toEqual(['inbox', 'mail']);
     act(() => mail.set(undefined));
     expect(moreBadge).toHaveTextContent('3');
+  });
+
+  it('closes More once a link inside it is followed', async () => {
+    setWidth(390);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <HeaderActionBar
+          actions={[
+            action('assistant'),
+            action('inbox'),
+            action('settings', undefined, () => (
+              <a href='/settings'>settings</a>
+            )),
+          ]}
+        />
+      </MemoryRouter>,
+      { wrapper: I18n },
+    );
+    const more = screen.getByRole('button', { name: 'More actions' });
+    await user.click(more);
+    const popup = await screen.findByRole('dialog', { name: 'More actions' });
+    // A button inside keeps it open; a link closes it and returns focus to More.
+    await user.click(within(popup).getByRole('button', { name: 'inbox' }));
+    expect(screen.getByRole('dialog', { name: 'More actions' })).toBeVisible();
+    const link = within(popup).getByRole('link', { name: 'settings' });
+    link.addEventListener('click', (event) => event.preventDefault());
+    await user.click(link);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'More actions' })).toBeNull(),
+    );
+    expect(more).toHaveFocus();
   });
 
   it('folds by the actions that render something, never showing an empty More or the badge of a hidden action', () => {
@@ -442,6 +483,149 @@ describe('signed-in state', () => {
     expect(
       slotOf('inbox').querySelector('[data-slot="header-action-badge"]'),
     ).toHaveTextContent('4');
+  });
+});
+
+/** The bar's visible sequence: action names, `|` for a divider, `More` and the account button. */
+function barSequence(): string[] {
+  // The ordinary actions and More share a row of their own.
+  const items = [...screen.getByTestId('header-actions').children].flatMap(
+    (child) =>
+      child.getAttribute('data-slot') === 'header-actions-ordinary'
+        ? [...child.children]
+        : [child],
+  );
+  return items.map((child) =>
+    child.getAttribute('data-slot') === 'header-action-divider'
+      ? '|'
+      : (child.getAttribute('data-header-action') ??
+        (child.getAttribute('data-testid') === 'header-actions-more'
+          ? 'More'
+          : (child.textContent ?? ''))),
+  );
+}
+
+describe('composed header actions', () => {
+  const catalog = [
+    action('assistant'),
+    nothing('unavailable'),
+    action('inbox'),
+    { ...action('agent'), placement: 'beforeAccount' as const },
+    action('tasks'),
+    action('help'),
+  ];
+  const menu = resolveHeaderActionsMenu(catalog, [
+    divider(),
+    headerAction('assistant'),
+    divider(),
+    headerAction('unavailable'),
+    divider(),
+    headerAction('inbox'),
+    headerAction('agent'),
+    divider(),
+    headerAction('tasks'),
+    headerAction('help', { placement: 'beforeAccount' }),
+    hideItems('help'),
+    divider(),
+  ]);
+
+  it('draws dividers only between shown actions on a desktop', () => {
+    setWidth(1440);
+    render(
+      <HeaderActionBar menu={menu}>
+        <button type='button'>Account</button>
+      </HeaderActionBar>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual([
+      'assistant',
+      '|',
+      'inbox',
+      '|',
+      'tasks',
+      'agent',
+      'Account',
+    ]);
+  });
+
+  it('keeps dividers out of the phone More popover', async () => {
+    setWidth(390);
+    render(
+      <HeaderActionBar menu={menu}>
+        <button type='button'>Account</button>
+      </HeaderActionBar>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual([
+      'assistant',
+      '|',
+      'More',
+      'agent',
+      'Account',
+    ]);
+    await userEvent.setup().click(screen.getByTestId('header-actions-more'));
+    const popover = await screen.findByRole('dialog', { name: 'More actions' });
+    expect(
+      within(popover)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['inbox', 'tasks']);
+    expect(
+      popover.querySelector('[data-slot="header-action-divider"]'),
+    ).toBeNull();
+  });
+
+  it('shows System settings as an optional header action only where the menu names it', () => {
+    setWidth(1440);
+    authentication.session = { user: { id: '1' } };
+    const app = {
+      runtime: {
+        headerActions: [
+          action('inbox'),
+          { ...action('tasks'), visibility: 'optional' as const },
+        ],
+      },
+    } as unknown as ClientApplication;
+    const view = render(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions systemSettings='optional' />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual(['inbox', 'Account']);
+    view.rerender(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions
+            systemSettings='optional'
+            menu={[
+              headerAction('systemSettings'),
+              divider(),
+              headerAction('tasks'),
+              remaining(),
+            ]}
+          />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+    );
+    expect(barSequence()).toEqual([
+      'systemSettings',
+      '|',
+      'tasks',
+      'inbox',
+      'Account',
+    ]);
+    view.rerender(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions systemSettings='default' />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+    );
+    expect(barSequence()).toEqual(['inbox', 'systemSettings', 'Account']);
+    authentication.session = null;
   });
 });
 

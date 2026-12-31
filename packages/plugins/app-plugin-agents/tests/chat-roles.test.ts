@@ -22,6 +22,17 @@ describe('who may chat with an agent', () => {
     await h?.close();
   });
 
+  it('lists only visible roles for chat readers', async () => {
+    h = await createHarness();
+    const response = await h.request('GET', '/agents/chatRoles', {
+      user: 'admin',
+      can: ['agents.agents/read'],
+    });
+    expect(response.body).toMatchObject({
+      data: [{ key: 'staff' }],
+      meta: { total: 1 },
+    });
+  });
   const limit = async (id: string, chatRoles: string[] | null) => {
     const current = await h.services.agents.get(id);
     return h.request('PATCH', `/agents/${id}`, {
@@ -75,6 +86,14 @@ describe('who may chat with an agent', () => {
       ['/messages', 'sent'],
       ['/queue', 'queued'],
     ] as const) {
+      const blank = await h.request('POST', `${base}${path}`, {
+        user: 'bob',
+        body: message(id, '   '),
+      });
+      expect(blank.status).toBe(400);
+      expect(blank.body.error.message).toBe(
+        'A message or attachment is required.',
+      );
       const refused = await h.request('POST', `${base}${path}`, {
         user: 'bob',
         body: message(id, 'Still here?'),
@@ -206,6 +225,27 @@ describe('who may chat with an agent', () => {
     expect(refused.status).toBe(403);
 
     expect(await chatAgents('alice')).toEqual(['Open']);
+    const member = { user: 'alice' };
+    const directory = await h.request('GET', '/agents', member);
+    expect(directory.body.data).toEqual([
+      {
+        id: open,
+        name: 'Open',
+        description: 'Answers questions.',
+        avatar: null,
+      },
+    ]);
+    expect(
+      (await h.request('GET', '/agents/' + open, member)).body.data,
+    ).toEqual(directory.body.data[0]);
+    expect((await h.request('GET', '/agents/' + sales, member)).status).toBe(
+      404,
+    );
+    for (const path of ['', '/' + sales, '/models', '/chatSettings']) {
+      expect(
+        (await h.request('GET', '/settings/agents' + path, member)).status,
+      ).toBe(403);
+    }
     // Managing agents is not a role: a manager outside its roles does not chat with it; root does.
     expect(await chatAgents('admin', undefined, { can: MANAGE })).toEqual([
       'Open',

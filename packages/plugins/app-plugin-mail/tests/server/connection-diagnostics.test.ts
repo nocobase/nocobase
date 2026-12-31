@@ -4,7 +4,10 @@ import type { MailCredentialVault } from '../../server/contracts/provider.js';
 import { MailProviderRequestError } from '../../server/services/errors.js';
 import { createServer } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createImapClient } from '../../server/adapters/imap-smtp/connection.js';
+import {
+  createImapClient,
+  createSmtpTransport,
+} from '../../server/adapters/imap-smtp/connection.js';
 import { classifyError } from '../../server/adapters/imap-smtp/errors.js';
 import {
   MailConnectionError,
@@ -15,7 +18,13 @@ import {
 import { diagnosticFetch } from '../../server/diagnostic-fetch.js';
 import { mailLogCode, mailLogError } from '../../server/logging.js';
 
-const endpoint = { host: '127.0.0.1', port: 993, secure: false };
+// The fixtures listen on loopback, which the deployment has to allow explicitly.
+const endpoint = {
+  host: '127.0.0.1',
+  port: 993,
+  secure: false,
+  policy: { allowedPrivateHosts: ['127.0.0.1'] },
+};
 const credential = {
   username: 'diagnostic-user',
   password: 'diagnostic-password',
@@ -128,7 +137,7 @@ describe('credential-safe connection diagnostics', () => {
         stage: 'auth',
         address: '***@example.com',
         host: '127.0.0.1',
-        starttls: 'opportunistic',
+        starttls: 'required',
         secure: false,
         rejectUnauthorized: true,
         responseCode: 535,
@@ -315,12 +324,13 @@ describe('credential-safe connection diagnostics', () => {
           },
         },
         { startSync: vi.fn() },
-        5,
+        () => 5,
       );
       await expect(
         service.completeAuthorization({
           code: 'private-code',
           state: 'private-state',
+          browserBinding: 'private-binding',
           ...('oauthError' in scenario ? { error: scenario.oauthError } : {}),
         }),
       ).rejects.toBeInstanceOf(Error);
@@ -484,6 +494,210 @@ describe('native IMAP socket failures', () => {
         expect(classified.reasonCode).toBe(
           `imap${{ dns: 'HostNotFound', refused: 'ConnectionRefused', tls: 'TlsFailed', greeting: 'ConnectionTimeout' }[mode]}`,
         );
+      } finally {
+        client.close();
+      }
+    },
+  );
+});
+
+describe('IMAP and SMTP destination policy', () => {
+  const servers: ReturnType<typeof createServer>[] = [];
+  const received: string[] = [];
+  let connections = 0;
+  afterEach(async () => {
+    received.length = 0;
+    connections = 0;
+    for (const server of servers.splice(0))
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  async function listen(greeting?: string): Promise<number> {
+    const server = createServer((socket) => {
+      connections += 1;
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => received.push(chunk));
+      socket.on('error', () => undefined);
+      if (greeting) socket.write(greeting);
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('TCP port unavailable');
+    return address.port;
+  }
+  // The same answer for every refused address, naming only the protocol.
+  const refused = (protocol: 'imap' | 'smtp') => ({
+    reasonCode: `${protocol}HostNotAllowed`,
+    code: 'MAIL_HOST_NOT_ALLOWED',
+    message: 'The mail server address is not allowed.',
+    category: 'configuration',
+    retryable: false,
+  });
+  async function refusal(
+    host: string,
+    policy: Parameters<typeof createImapClient>[0]['policy'],
+  ): Promise<readonly unknown[]> {
+    const imap = createImapClient(
+      { host, port: 993, secure: true, policy },
+      credential,
+    );
+    const smtp = createSmtpTransport(
+      { host, port: 465, secure: true, policy },
+      credential,
+    );
+    try {
+      return await Promise.all([
+        imap.connect().then(
+          () => new Error('IMAP unexpectedly connected'),
+          (error: unknown) =>
+            classifyError(
+              new MailConnectionError('imap', error, 0),
+              'IMAP_CONNECT',
+            ),
+        ),
+        smtp.verify().then(
+          () => new Error('SMTP unexpectedly connected'),
+          (error: unknown) =>
+            classifyError(
+              new MailConnectionError('smtp', error, 0),
+              'SMTP_CONNECT',
+            ),
+        ),
+      ]);
+    } finally {
+      imap.close();
+      smtp.close();
+    }
+  }
+
+  it('requires STARTTLS without implicit TLS unless the deployment allows plaintext', async () => {
+    expect(createImapClient(endpoint, credential).options.doSTARTTLS).toBe(
+      true,
+    );
+    expect(
+      createImapClient({ ...endpoint, secure: true }, credential).options
+        .doSTARTTLS,
+    ).toBeUndefined();
+    const plaintext = {
+      ...endpoint,
+      policy: { ...endpoint.policy, allowPlaintext: true },
+    };
+    expect(
+      createImapClient(plaintext, credential).options.doSTARTTLS,
+    ).toBeUndefined();
+    const logger = { warn: vi.fn() };
+    logMailFailure(
+      new Error('failed'),
+      classifyError(new Error('failed'), 'CONNECT'),
+      {
+        logger,
+        event: 'mail.account.connect_failed',
+        provider: 'imap-smtp',
+        protocol: 'imap',
+        endpoint: plaintext,
+        stage: 'connect',
+        startedAt: Date.now(),
+      },
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ starttls: 'opportunistic' }),
+      expect.any(String),
+    );
+
+    // A server, or an attacker in the path, that offers no STARTTLS never receives the credentials.
+    const port = await listen(
+      '* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN] ready\r\n',
+    );
+    const client = createImapClient({ ...endpoint, port }, credential);
+    try {
+      const error = await client.connect().then(
+        () => new Error('Connection unexpectedly succeeded'),
+        (error: unknown) => error,
+      );
+      expect(
+        classifyError(
+          new MailConnectionError('imap', error, 0),
+          'IMAP_CONNECT',
+        ),
+      ).toMatchObject({
+        category: 'configuration',
+        reasonCode: 'imapTlsFailed',
+      });
+      expect(received.join('')).not.toMatch(/LOGIN|AUTHENTICATE|diagnostic/u);
+    } finally {
+      client.close();
+    }
+  });
+
+  it.each([
+    '127.0.0.1',
+    '127.1.2.3',
+    '::1',
+    '[::1]',
+    'localhost',
+    '0.0.0.0',
+    '10.1.2.3',
+    '172.16.0.1',
+    '192.168.1.1',
+    '100.64.0.1',
+    '169.254.169.254',
+    'fd00::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '::ffff:a9fe:a9fe',
+  ])('refuses %s with one generic answer', async (host) => {
+    expect(await refusal(host, undefined)).toEqual([
+      refused('imap'),
+      refused('smtp'),
+    ]);
+  });
+
+  it.each([
+    ['a private address', ['10.0.0.5']],
+    ['public and private addresses', ['93.184.215.14', '192.168.0.10']],
+    ['an IPv4-mapped metadata address', ['::ffff:169.254.169.254']],
+  ])('refuses a host name resolving to %s', async (_, addresses) => {
+    const resolve = vi.fn(async () =>
+      addresses.map((address) => ({
+        address,
+        family: address.includes(':') ? 6 : 4,
+      })),
+    );
+    expect(await refusal('mail.example.test', { resolve })).toEqual([
+      refused('imap'),
+      refused('smtp'),
+    ]);
+    expect(resolve).toHaveBeenCalledWith('mail.example.test');
+  });
+
+  it.each(['127.0.0.0/8', 'relay.internal.test'])(
+    'lets an internal relay allowed by %s through, connecting to the checked address under its own name',
+    async (allowed) => {
+      const port = await listen();
+      const resolve = vi.fn(async () => [{ address: '127.0.0.1', family: 4 }]);
+      const client = createImapClient(
+        {
+          host: 'relay.internal.test',
+          port,
+          secure: false,
+          policy: { allowedPrivateHosts: [allowed], resolve },
+        },
+        credential,
+      );
+      client.options.greetingTimeout = 100;
+      try {
+        const error = await client.connect().then(
+          () => new Error('Connection unexpectedly succeeded'),
+          (error: unknown) => error,
+        );
+        // The silent fixture was reached: the connection timed out waiting for its greeting.
+        expect(failureStage(error, 'connect')).toBe('greeting');
+        expect(connections).toBe(1);
+        expect(resolve).toHaveBeenCalledExactlyOnceWith('relay.internal.test');
+        expect(client.servername).toBe('relay.internal.test');
       } finally {
         client.close();
       }

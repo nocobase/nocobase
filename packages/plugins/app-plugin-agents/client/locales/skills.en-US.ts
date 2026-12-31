@@ -11,7 +11,7 @@ const skillsEnUS = {
     noAttachments: 'Not attached anywhere.',
     title: 'Skills',
     description:
-      'Reusable instructions with supporting files. Attach team defaults globally or to a project or working directory.',
+      'Manage skills and set the global, project or working directory default skills.',
     new: 'New skill',
     newTitle: 'New skill',
     newDescription:
@@ -149,6 +149,35 @@ const skillsEnUS = {
       version: 'Version',
       agents: 'Agents',
       updated: 'Updated',
+      global: 'Global',
+    },
+    shipped: {
+      tag: 'App-provided',
+      available: 'New version available',
+      follows: 'Comes with {{app}} {{version}} and updates with it.',
+      changed:
+        'Comes with {{app}}. It was changed here, so it no longer updates automatically.',
+      offerTitle: '{{app}} {{version}} has a new version of this skill',
+      offerDescription:
+        'This skill was changed here, so it was not updated automatically. Compare the two, then update or keep yours.',
+      offerRestored:
+        'This skill is back to the version {{app}} shipped, so it updates the next time {{app}} starts. Compare the two to update now.',
+      nameTaken:
+        'Another skill is now named {{name}}, the name this update brings back. Rename or delete that skill, then update again, or keep your version.',
+      compare: 'Compare',
+      keep: 'Keep my version',
+      update: 'Update to {{version}}',
+      compareTitle: 'Current version → {{app}} {{version}}',
+      compareDescription:
+        'Lines the update removes in red, lines it adds in green. The current version stays in the history.',
+      updated: 'Updated to the skill from {{app}} {{version}}.',
+      kept: 'Kept your version. You will see it here when {{app}} has a newer one.',
+      stale:
+        'The skill or its new version changed meanwhile. Compare them again.',
+      added: 'Added with {{app}} {{version}}',
+      updatedNote: 'Updated with {{app}} {{version}}',
+      deleteHint:
+        'It comes with {{app}}, and later updates do not add it again.',
     },
     versions: {
       title: 'Versions',
@@ -163,7 +192,26 @@ const skillsEnUS = {
       restoreDescription:
         'It is saved again as the newest version; agents get it on their next run. Nothing is lost: the current version stays in the history.',
       restored: 'Restored version {{version}} as version {{current}}.',
+      binaryFile: '[binary · {{size}} · {{hash}}]',
+      executableFile: '[executable]',
+      loadFailed: 'Could not load the versions',
+      compareFailed: 'Could not load this version to compare',
     },
+    filters: {
+      all: 'All skills',
+      global: 'Attached globally',
+      notGlobal: 'Not attached globally',
+      label: 'Global attachment',
+      clear: 'Clear filters',
+    },
+    globalMounted: 'Global',
+    newForbidden: 'You cannot create skills',
+    newForbiddenHint:
+      'Creating a skill needs permission to manage skills. Ask an administrator.',
+    noMatch: 'No skill matches the search or filters.',
+    search: 'Search name or description',
+    globalLoadFailed: 'Could not load which skills are attached globally',
+    globalUnknown: 'Unknown',
   },
 };
 

@@ -1,12 +1,13 @@
+import type { MailOutboundAttachmentStorage } from '../../shared/mail.js';
 import { mailLogError } from '../../server/logging.js';
 import { mailPushTiming } from '../../server/runtime/push-timing.js';
 import { EventEmitter } from 'node:events';
 import type { ImapFlow } from 'imapflow';
 import * as imapConnection from '../../server/adapters/imap-smtp/connection.js';
 import {
-  createMailTestDatabase,
-  destroyMailTestDatabase,
-} from '../helpers/database.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@nocobase/app-testing/server';
 import { MailAccountRemovals } from '../../server/runtime/account-removals.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -78,13 +79,83 @@ function orderedFixtureIds(length: number): string[] {
 }
 
 describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', () => {
+  let fixture: TestDatabase;
   let database: DatabaseManager;
   let store: MailStore;
   let executor: InlineJobExecutor | undefined;
   let runtime: MailRuntime | undefined;
 
+  it('does not remove a renewed upload from a stale cleanup page', async () => {
+    const id = randomUUID();
+    const remove = vi.fn(async () => {});
+    await store.createOutboundAttachment({
+      id,
+      userId: 'user-1',
+      disk: 'local',
+      key: id,
+      fileName: 'a',
+      contentType: 'text/plain',
+      size: 1,
+      createdAt: '2000-01-01T00:00:00.000Z',
+      expiresAt: '2000-01-02T00:00:00.000Z',
+    });
+    const now = new Date().toISOString();
+    expect(await store.listExpiredOutboundAttachments(now, 100)).toHaveLength(
+      1,
+    );
+    await store.extendOutboundAttachments(
+      'user-1',
+      [id],
+      '2099-01-01T00:00:00.000Z',
+    );
+    expect(await store.deleteOutboundAttachment(id, now, remove)).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('stores structured submission content once and fences recovery by account and lease', async () => {
+    const id = randomUUID();
+    await store.createSubmission(
+      { id, accountId: ACCOUNT_ID, status: 'pending' },
+      id,
+      id,
+      'user-1',
+      {
+        accountId: ACCOUNT_ID,
+        idempotencyKey: id,
+        identityId: id,
+        to: [],
+        subject: 'a',
+        text: 'x'.repeat(5000),
+      },
+    );
+    const row = await database
+      .query()
+      .selectFrom('mailSubmissions')
+      .select('composeInput')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    expect(row?.composeInput).toMatchObject({ text: 'x'.repeat(5000) });
+    const now = new Date().toISOString();
+    expect(await store.claimSubmission(id, id, now)).toBe(true);
+    expect(await store.renewSubmissionLease(id, randomUUID(), now)).toBe(false);
+    expect(
+      await store.renewSubmissionLease(id, id, '2099-01-01T00:00:00.000Z'),
+    ).toBe(true);
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+    await store.renewSubmissionLease(id, id, now);
+    await store.markAccountRemoving(ACCOUNT_ID, 'user-1');
+    expect(await store.recoverExpiredSubmissions(now)).toBe(0);
+  });
   beforeEach(async () => {
-    database = await createMailTestDatabase();
+    fixture = await createTestDatabase({
+      template: true,
+      migrations: [
+        {
+          directory: join(import.meta.dirname, '../../database/migrations'),
+          packageName: '@nocobase/app-plugin-mail',
+        },
+      ],
+    });
+    database = fixture.database;
     store = createDatabaseMailStore(database);
     await store.saveAccount(account());
     await store.replaceIdentities(ACCOUNT_ID, [
@@ -215,70 +286,57 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     vi.restoreAllMocks();
     await runtime?.close();
     await executor?.shutdown();
-    await destroyMailTestDatabase(database);
+    await fixture.destroy();
   });
 
-  it.each(['personal', 'management'] as const)(
-    'deletes local drafts through %s without sending local IDs to a Provider',
-    async (scope) => {
-      const removeRemote = vi.fn<
-        NonNullable<MailProviderAdapter['deleteMessage']>
-      >(async () => ({
-        ok: false,
-        error: {
-          code: 'OFFLINE',
-          category: 'network',
-          message: 'offline',
-          retryable: true,
-        },
-      }));
-      const close = vi.fn(async () => undefined);
-      const adapter = resolver({
-        ...baseAdapter(),
-        deleteMessage: removeRemote,
-        close,
+  // Team mail cannot reach a member's drafts at all; see the Team mail privacy case.
+  it('deletes local drafts without sending local IDs to a Provider', async () => {
+    const removeRemote = vi.fn<
+      NonNullable<MailProviderAdapter['deleteMessage']>
+    >(async () => ({
+      ok: false,
+      error: {
+        code: 'OFFLINE',
+        category: 'network',
+        message: 'offline',
+        retryable: true,
+      },
+    }));
+    const close = vi.fn(async () => undefined);
+    const adapter = resolver({
+      ...baseAdapter(),
+      deleteMessage: removeRemote,
+      close,
+    });
+    const resolve = vi.spyOn(adapter, 'resolve');
+    const service = new DefaultMailService({
+      store,
+      adapters: adapter,
+      outbox: { kick: vi.fn() },
+    });
+    for (const remote of [undefined, 'remote-draft']) {
+      const draft = await store.saveMessage(ACCOUNT_ID, {
+        ...message(`local-draft:${remote ?? 'only-local'}`, 'Draft'),
+        draft: true,
+        providerDraftMessageId: remote,
+        providerFolderIds: [MAIL_LOCAL_DRAFT_FOLDER_ID],
       });
-      const resolve = vi.spyOn(adapter, 'resolve');
-      const service = new DefaultMailService({
-        store,
-        adapters: adapter,
-        outbox: { kick: vi.fn() },
-      });
-      for (const remote of [undefined, 'remote-draft']) {
-        const draft = await store.saveMessage(ACCOUNT_ID, {
-          ...message(`local-draft:${remote ?? 'only-local'}`, 'Draft'),
-          draft: true,
-          providerDraftMessageId: remote,
-          providerFolderIds: [MAIL_LOCAL_DRAFT_FOLDER_ID],
-        });
-        if (scope === 'personal')
-          await service.deleteMessage(
-            { actorId: 'user-1' },
-            { accountId: ACCOUNT_ID, messageId: draft.id },
-          );
-        else
-          expect(
-            await service.manageMessages(
-              { actorId: 'admin' },
-              {
-                action: 'delete',
-                items: [{ accountId: ACCOUNT_ID, messageId: draft.id }],
-              },
-            ),
-          ).toMatchObject({ succeeded: 1, failed: 0 });
-        expect(
-          await store.getMessageForAccount(ACCOUNT_ID, draft.id),
-        ).toBeUndefined();
-      }
-      expect(resolve).toHaveBeenCalledTimes(1);
-      expect(removeRemote).toHaveBeenCalledExactlyOnceWith(
-        'remote-draft',
-        true,
-        undefined,
+      await service.deleteMessage(
+        { actorId: 'user-1' },
+        { accountId: ACCOUNT_ID, messageId: draft.id },
       );
-      expect(close).toHaveBeenCalledOnce();
-    },
-  );
+      expect(
+        await store.getMessageForAccount(ACCOUNT_ID, draft.id),
+      ).toBeUndefined();
+    }
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(removeRemote).toHaveBeenCalledExactlyOnceWith(
+      'remote-draft',
+      true,
+      undefined,
+    );
+    expect(close).toHaveBeenCalledOnce();
+  });
 
   it.each(['persisting', 'activating'] as const)(
     'drains push work while %s before closing the runtime',
@@ -331,7 +389,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     },
   );
 
-  it.each(['accepted', 'failed', 'submission_unknown'] as const)(
+  it.each(['accepted', 'submission_unknown'] as const)(
     'consumes drafts for %s and rejects late autosaves with the same key',
     async (status) => {
       const sendMessage = vi.fn<MailProviderAdapter['sendMessage']>(async () =>
@@ -1254,6 +1312,29 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       { ...base, draftMessageId: first.id, text: 'Edited reply' },
     );
     expect(reopened.draftSource?.replyToMessageId).toBe(parent.id);
+    sendMessage.mockResolvedValueOnce({
+      status: 'failed',
+      error: {
+        code: 'REJECTED',
+        category: 'recipient',
+        retryable: false,
+        message: 'Rejected',
+      },
+    });
+    const refused = await service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        ...base,
+        draftMessageId: reopened.id,
+        idempotencyKey: 'refused-reply',
+        to: [{ address: 'missing@example.test' }],
+      },
+    );
+    expect(refused.status).toBe('failed');
+    expect(
+      (await store.getMessage('user-1', ACCOUNT_ID, reopened.id))?.draftSource
+        ?.replyToMessageId,
+    ).toBe(parent.id);
     await service.sendMessage(
       { actorId: 'user-1' },
       { ...base, draftMessageId: reopened.id, text: 'Final reply' },
@@ -1272,6 +1353,280 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       await store.getMessage('user-1', ACCOUNT_ID, first.id),
     ).toBeUndefined();
   });
+
+  it.each([
+    'direct',
+    'draft',
+    'resend',
+    'scheduled',
+    'retry',
+    'missing',
+    'oversize',
+    'bulk',
+  ])(
+    'snapshots IMAP forward attachments before submission (%s)',
+    async (mode) => {
+      await store.saveAccount({
+        ...account(),
+        provider: { type: 'imap-smtp', name: 'imap' },
+      });
+      await store.saveFolder(ACCOUNT_ID, {
+        providerFolderId: 'sent',
+        name: 'Sent',
+        kind: 'folder',
+        type: 'sent',
+      });
+      const actor = { actorId: 'user-1' };
+      const file = {
+        fileName: '交付说明.txt',
+        contentType: 'text/plain',
+        size: 12,
+        inline: false,
+      };
+      const source = await store.saveMessage(ACCOUNT_ID, {
+        ...message('parent', 'Original'),
+        attachments: [
+          { ...file, providerAttachmentId: 'one' },
+          { ...file, providerAttachmentId: 'two' },
+          {
+            ...file,
+            providerAttachmentId: 'image',
+            inline: true,
+            contentId: 'logo',
+            contentType: 'image/png',
+            fileName: 'logo.png',
+          },
+        ],
+      });
+      const bytes = new Map<string, string>();
+      const outboundAttachments: MailOutboundAttachmentStorage = {
+        create: async (userId, input) => {
+          const id = randomUUID();
+          bytes.set(id, await new Response(input.stream).text());
+          const record = {
+            id,
+            userId,
+            disk: 'local',
+            key: id,
+            fileName: input.fileName,
+            contentType: input.contentType,
+            size: input.size,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          };
+          await store.createOutboundAttachment(record);
+          return record;
+        },
+        open: async (userId, id) => ({
+          attachment: (await store.getOutboundAttachment(userId, id))!,
+          stream: streamOf(bytes.get(id)!),
+        }),
+      };
+      const manual = await outboundAttachments.create(actor.actorId, {
+        ...file,
+        size: mode === 'oversize' ? 25 * 1024 * 1024 : 3,
+        stream: streamOf('new'),
+      });
+      const getAttachment = vi.fn<
+        NonNullable<MailProviderAdapter['getAttachment']>
+      >(async (_, id) => {
+        if (mode === 'missing') throw new Error('Unavailable');
+        return { ok: true, value: { ...file, stream: streamOf(id) } };
+      });
+      const sendMessage = vi.fn<MailProviderAdapter['sendMessage']>(
+        async () => ({ status: 'accepted', providerMessageId: 'forwarded' }),
+      );
+      if (mode === 'retry' || mode === 'resend')
+        sendMessage.mockResolvedValueOnce({
+          status: 'failed',
+          error: {
+            code: 'TEMP',
+            category: 'network',
+            retryable: true,
+            message: 'Temporary',
+          },
+        });
+      const deps = {
+        store,
+        adapters: resolver({ ...baseAdapter(), getAttachment, sendMessage }),
+        outboundAttachments,
+      };
+      const service = new DefaultMailService(deps);
+      const input = {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Forward',
+        text: 'Comment',
+        html: '<img src="cid:logo">',
+        forwardOfMessageId: source.id,
+        idempotencyKey: 'forward-test',
+      };
+      const extend = vi.spyOn(store, 'extendOutboundAttachments');
+      if (mode === 'bulk') {
+        const batch = {
+          ...input,
+          recipients: ['a', 'b', 'c'].map((name) => ({
+            address: name + '@example.com',
+          })),
+        };
+        const queue = vi.spyOn(store, 'createScheduledSubmission');
+        const failure = new Error('Transfer interrupted');
+        getAttachment
+          .mockResolvedValueOnce({
+            ok: true,
+            value: { ...file, stream: streamOf('one') },
+          })
+          .mockRejectedValueOnce(failure);
+        await expect(service.sendBulk(actor, batch)).rejects.toMatchObject({
+          cause: failure,
+        });
+        expect(queue).not.toHaveBeenCalled();
+        getAttachment.mockClear();
+        const submissions = await service.sendBulk(actor, batch);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        expect(submissions).toHaveLength(3);
+        const scheduled = await Promise.all(
+          submissions.map((item) => store.getScheduledSubmission(item.id)),
+        );
+        expect(scheduled.map((item) => item!.input.to)).toEqual(
+          batch.recipients.map((recipient) => [recipient]),
+        );
+        const ids = scheduled[0]!.input.attachmentIds;
+        expect(ids).toHaveLength(3);
+        for (const item of scheduled)
+          expect(item!.input.attachmentIds).toEqual(ids);
+        expect(await service.sendBulk(actor, batch)).toEqual(submissions);
+        expect(getAttachment).toHaveBeenCalledTimes(3);
+        return;
+      }
+      const draft =
+        mode === 'draft' ||
+        mode === 'resend' ||
+        mode === 'missing' ||
+        mode === 'oversize'
+          ? await service.saveDraft(actor, input)
+          : undefined;
+      const sending = service.sendMessage(actor, {
+        ...input,
+        attachmentIds: [manual.id],
+        draftMessageId: draft?.id,
+        forwardOfMessageId: draft ? undefined : source.id,
+        scheduledAt: mode === 'scheduled' ? '2099-01-01T00:00:00Z' : undefined,
+      });
+      if (mode === 'missing' || mode === 'oversize') {
+        await expect(sending).rejects.toThrow(
+          mode === 'missing' ? /original attachment/ : /25 MB/,
+        );
+        expect(extend).not.toHaveBeenCalled();
+        expect(sendMessage).not.toHaveBeenCalled();
+        expect(
+          await store.getMessage(actor.actorId, ACCOUNT_ID, draft!.id),
+        ).toMatchObject({ text: 'Comment' });
+        return;
+      }
+      const submission = await sending;
+      if (mode === 'resend') {
+        expect(submission.status).toBe('failed');
+        expect(
+          (await store.getMessage(actor.actorId, ACCOUNT_ID, draft!.id))
+            ?.draftSource?.forwardOfMessageId,
+        ).toBe(source.id);
+        await service.sendMessage(actor, {
+          ...input,
+          forwardOfMessageId: undefined,
+          draftMessageId: draft!.id,
+          attachmentIds: [manual.id],
+          idempotencyKey: 'corrected-forward',
+        });
+      }
+      if (mode === 'retry') await service.retrySubmission(actor, submission.id);
+      if (mode === 'scheduled' || mode === 'retry') {
+        getAttachment.mockRejectedValue(new Error('Source deleted'));
+        const scheduled = await store.getScheduledSubmission(submission.id);
+        await new SendMailOperation(deps).execute(actor, scheduled!.input, {
+          scheduledDelivery: true,
+        });
+      }
+      expect(sendMessage).toHaveBeenCalledTimes(
+        mode === 'retry' || mode === 'resend' ? 2 : 1,
+      );
+      const sent = sendMessage.mock.calls.at(-1)![0].message.attachments;
+      expect(sent).toHaveLength(4);
+      expect(sent.find((item) => item.inline)).toMatchObject({
+        contentId: 'logo',
+        size: 5,
+      });
+      expect(
+        (
+          await Promise.all(
+            sent.map(async (item) => new Response(await item.open()).text()),
+          )
+        ).sort(),
+      ).toEqual(['image', 'new', 'one', 'two']);
+      const copy = (await store.listMessages(actor.actorId, {})).items.find(
+        (item) => item.providerMessageId === 'forwarded',
+      );
+      expect(
+        (await store.getMessage(actor.actorId, ACCOUNT_ID, copy!.id))
+          ?.attachments,
+      ).toHaveLength(4);
+    },
+  );
+
+  it.each(['gmail', 'microsoft'])(
+    'retains the %s forward source through scheduled delivery and retry',
+    async (type) => {
+      await store.saveAccount({ ...account(), provider: { type, name: type } });
+      const parent = await store.saveMessage(
+        ACCOUNT_ID,
+        message('forward-parent', 'Original'),
+      );
+      const sendMessage = vi
+        .fn<MailProviderAdapter['sendMessage']>()
+        .mockResolvedValueOnce({
+          status: 'failed',
+          error: {
+            code: 'TEMP',
+            category: 'network',
+            retryable: true,
+            message: 'Temporary',
+          },
+        })
+        .mockResolvedValue({
+          status: 'accepted',
+          providerMessageId: 'sent-forward',
+        });
+      const adapters = resolver({ ...baseAdapter(), sendMessage });
+      const service = new DefaultMailService({ store, adapters });
+      const actor = { actorId: 'user-1' };
+      const queued = await service.sendMessage(actor, {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Fwd: Original',
+        text: 'Comment',
+        forwardOfMessageId: parent.id,
+        idempotencyKey: 'scheduled-forward',
+        scheduledAt: '2099-01-01T00:00:00Z',
+      });
+      const deliver = async () =>
+        new SendMailOperation({ store, adapters }).execute(
+          actor,
+          (await store.getScheduledSubmission(queued.id))!.input,
+          { scheduledDelivery: true },
+        );
+      await deliver();
+      expect
+        .soft(sendMessage.mock.calls[0]?.[0].message.forwardOfProviderMessageId)
+        .toBe('forward-parent');
+      await service.retrySubmission(actor, queued.id);
+      await deliver();
+      expect(
+        sendMessage.mock.calls[1]?.[0].message.forwardOfProviderMessageId,
+      ).toBe('forward-parent');
+    },
+  );
 
   it('preserves a reopened forward source without requesting duplicate quoted content', async () => {
     const parent = await store.saveMessage(
@@ -1322,6 +1677,48 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         }),
       }),
     );
+  });
+
+  it('keeps a slow send leased until the provider returns and stops renewing on acceptance', async () => {
+    vi.useFakeTimers({ now: new Date() });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver({
+        ...baseAdapter(),
+        sendMessage: async () => {
+          entered.resolve();
+          await release.promise;
+          return { status: 'accepted', providerMessageId: 'slow-send' };
+        },
+      }),
+    });
+    const renew = vi.spyOn(store, 'renewSubmissionLease');
+    const sending = service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Slow',
+        text: 'Body',
+        idempotencyKey: 'slow-send',
+      },
+    );
+    await entered.promise;
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
+    await renew.mock.results[0].value;
+    expect(
+      await store.recoverExpiredSubmissions(
+        new Date(Date.now() + 85000).toISOString(),
+      ),
+    ).toBe(0);
+    release.resolve();
+    await expect(sending).resolves.toMatchObject({ status: 'accepted' });
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
   });
 
   it('reuses persisted schedule times when a bulk request is retried', async () => {
@@ -1511,6 +1908,59 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     );
   });
 
+  it('bounds scheduled retries and deduplicates repeated delivery of a failed job', async () => {
+    executor = await InlineJobExecutor.ready();
+    const sendMessage = vi.fn(baseAdapter().sendMessage);
+    const adapters = resolver({ ...baseAdapter(), sendMessage });
+    runtime = createMailRuntime({ store, adapters, executor });
+    const service = new DefaultMailService({
+      store,
+      adapters,
+      outbox: { kick: vi.fn() },
+    });
+    const scheduledAt = new Date(Date.now() + 60000).toISOString();
+    const scheduled = await service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Retries',
+        text: 'body',
+        scheduledAt,
+        idempotencyKey: 'bounded',
+      },
+    );
+    vi.spyOn(store, 'claimSubmission').mockRejectedValue(
+      new Error('temporary failure'),
+    );
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const events = await store.claimOutbox(
+        '2098-01-01T00:00:00.000Z',
+        randomUUID(),
+        '2099-01-01T00:00:00.000Z',
+        10,
+      );
+      expect(events).toHaveLength(1);
+      const event = events[0];
+      await store.releaseOutbox(
+        event.id,
+        event.leaseToken!,
+        new Date().toISOString(),
+      );
+      await runtime.publishPending();
+      if (!attempt)
+        await store.retryScheduledSubmission(
+          { version: 1, submissionId: scheduled.id, eventId: event.id },
+          scheduledAt,
+        );
+    }
+    expect(
+      (await store.getScheduledSubmission(scheduled.id))?.submission,
+    ).toMatchObject({ status: 'failed', error: { retryable: true } });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('runs a due scheduled message on the memory jobs backend once started', async () => {
     const storagePath = await mkdtemp(join(tmpdir(), 'mail-jobs-'));
     const jobs = createJobExecutorService(undefined, {
@@ -1563,6 +2013,10 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         new Date().toISOString(),
       );
 
+      // This executor runs a job once. A transient pre-claim failure needs another outbox event.
+      const claim = vi
+        .spyOn(store, 'claimSubmission')
+        .mockRejectedValueOnce(new Error('temporary database failure'));
       // The relay only submits the task; the executor runs it after publishing returns.
       await vi.waitFor(
         async () => {
@@ -1581,6 +2035,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         { timeout: 15000 },
       );
 
+      expect(claim).toHaveBeenCalledTimes(2);
       await runtime.close();
       await expect(
         memoryExecutor.addJob(
@@ -1615,6 +2070,27 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       requestedBy: 'user-1',
       mode: 'initial',
       policy: { batchSize: 37 },
+    });
+  });
+
+  it('reads the batch size on use and leaves accounts of a disabled Provider alone', async () => {
+    executor = await InlineJobExecutor.ready();
+    let available = false;
+    let batchSize = 37;
+    runtime = createMailRuntime({
+      store,
+      adapters: resolver(baseAdapter()),
+      executor,
+      syncBatchSize: () => batchSize,
+      isProviderAvailable: () => available,
+    });
+
+    await expect(runtime.createAutomaticSyncRuns()).resolves.toBe(0);
+    available = true;
+    batchSize = 50;
+    await expect(runtime.createAutomaticSyncRuns()).resolves.toBe(1);
+    await expect(store.findActiveSyncRun(ACCOUNT_ID)).resolves.toMatchObject({
+      policy: { batchSize: 50 },
     });
   });
 
@@ -1911,10 +2387,13 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
           provider: { type: 'microsoft', name: 'work' },
           redirectUri: 'https://app.example.com/main/mail/oauth/callback',
           initialSyncReceivedAfter: '2026-09-01T00:00:00.000Z',
+          browserBinding: 'browser-token',
         },
       );
       const account = await service.completeAuthorization({
         state: authorization.state,
+        browserBinding: 'browser-token',
+        sessionUserId: 'user-1',
         code: 'authorization-code',
       });
 
@@ -2490,6 +2969,77 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     ).rejects.toThrow('Mail attachment was not found.');
   });
 
+  it("keeps members' unsent drafts and private notes, to-dos and labels out of Team mail", async () => {
+    await store.commitSyncBatch({
+      accountId: ACCOUNT_ID,
+      folders: [],
+      messages: [message('managed-private', 'Shared mail')],
+      deletedProviderMessageIds: [],
+      nextCursor: { value: 'managed-private' },
+    });
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver(baseAdapter()),
+      outbox: { kick: vi.fn() },
+    });
+    const owner = { actorId: 'user-1' };
+    const received = (await store.listMessages('user-1', {})).items[0];
+    const label = await service.createLabel(owner, {
+      name: 'Private',
+      color: 'red',
+    });
+    await service.updateMessageLabels(owner, {
+      accountId: ACCOUNT_ID,
+      messageId: received.id,
+      addLabelIds: [label.id],
+    });
+    await service.updateMessage(owner, {
+      accountId: ACCOUNT_ID,
+      messageId: received.id,
+      note: 'Only mine',
+      todo: true,
+    });
+    const draft = await service.saveDraft(owner, {
+      accountId: ACCOUNT_ID,
+      identityId: IDENTITY_ID,
+      to: [],
+      subject: 'Unsent draft',
+      text: 'Not for the team',
+      draftKey: 'managed-draft',
+      idempotencyKey: 'managed-draft',
+      draftRevision: 1,
+    });
+    const team = { actorId: 'other-user' };
+
+    const page = await service.listManagedMessages(team, { withTotal: true });
+    expect(page.items.map((item) => item.id)).toEqual([received.id]);
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({ labelIds: [], todo: false });
+    expect(page.items[0]).not.toHaveProperty('note');
+    const detail = await service.getManagedMessage(
+      team,
+      ACCOUNT_ID,
+      received.id,
+    );
+    expect(detail).toMatchObject({ labelIds: [], todo: false });
+    expect(detail).not.toHaveProperty('note');
+    await expect(
+      service.getManagedMessage(team, ACCOUNT_ID, draft.id),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.getManagedAttachment(team, ACCOUNT_ID, draft.id, 'any'),
+    ).rejects.toThrow('Mail message was not found.');
+    await expect(
+      service.manageMessages(team, {
+        action: 'star',
+        items: [{ accountId: ACCOUNT_ID, messageId: draft.id }],
+      }),
+    ).resolves.toMatchObject({ succeeded: 0, failed: 1 });
+    expect(
+      (await store.getMessage('user-1', ACCOUNT_ID, draft.id))?.starred,
+    ).toBe(false);
+  });
+
   it('executes management actions per message and preserves partial failures', async () => {
     await store.commitSyncBatch({
       accountId: ACCOUNT_ID,
@@ -2781,6 +3331,41 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     await expect(
       service.retrySyncRun({ actorId: 'user-1' }, run.id),
     ).resolves.toMatchObject({ status: 'pending', accountId: ACCOUNT_ID });
+    // Another member's run answers exactly like one that does not exist.
+    const notFound = {
+      status: 'NOT_FOUND',
+      reason: 'MAIL_SYNC_RUN_NOT_FOUND',
+      field: 'syncRunId',
+    };
+    for (const id of [run.id, randomUUID()])
+      for (const act of [service.retrySyncRun, service.cancelSyncRun])
+        await expect(
+          act.call(service, { actorId: 'other-user' }, id),
+        ).rejects.toMatchObject(notFound);
+  });
+
+  it("refuses a batch on another member's account before reading its idempotency keys", async () => {
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver(baseAdapter()),
+      outbox: { kick: vi.fn() },
+    });
+    const lookup = vi.spyOn(store, 'getSubmissionByIdempotencyKey');
+    await expect(
+      service.sendBulk(
+        { actorId: 'other-user' },
+        {
+          accountId: ACCOUNT_ID,
+          identityId: IDENTITY_ID,
+          recipients: [{ address: 'one@example.com' }],
+          to: [],
+          subject: 'Probe',
+          text: 'Body',
+          idempotencyKey: 'probe',
+        },
+      ),
+    ).rejects.toMatchObject({ reason: 'MAIL_ACCOUNT_NOT_FOUND' });
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('moves a soft-deleted message to the local trash folder', async () => {
@@ -3061,7 +3646,8 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       expect(
         providerDrafts.items.map((item) => item.providerMessageId).sort(),
       ).toEqual(['local-draft:local', 'remote-draft']);
-      expect((await store.listAllMessages({})).items).toHaveLength(4);
+      // Team mail sees neither kind of draft.
+      expect((await store.listAllMessages({})).items).toHaveLength(2);
     },
   );
 
@@ -3129,7 +3715,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         limit: 1,
         withTotal: true,
       });
-      expect(managed.total).toBe(3);
+      expect(managed.total).toBe(1);
       expect(page.items.map((item) => item.providerMessageId)).toEqual([
         'received',
       ]);
@@ -3188,7 +3774,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         })
       ).items,
     ).toHaveLength(4);
-    expect((await store.listAllMessages({})).items).toHaveLength(6);
+    expect((await store.listAllMessages({})).items).toHaveLength(2);
   });
 
   it('keeps a local draft when the Provider has no draft capability', async () => {
@@ -4132,12 +4718,14 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         }),
       ],
       total: 1,
+      latestUpdatedAt: expect.any(String),
     });
     await expect(
       service.listManagedSubmissionsPage({ actorId: 'user-1' }, undefined, 20),
     ).resolves.toEqual({
       items: [expect.objectContaining({ accountId: OTHER_ACCOUNT_ID })],
       total: 1,
+      latestUpdatedAt: expect.any(String),
     });
     await expect(
       service.listManagedFolders({ actorId: 'user-1' }, UNKNOWN_ACCOUNT_ID),

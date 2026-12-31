@@ -8,6 +8,8 @@ export interface ServeSpaIndexOptions {
   readonly publicConfig?: SpaClientConfigMap;
   /** The path the application is mounted at, which the page's relative URLs are resolved against. */
   readonly publicBasePath?: string;
+  /** `app.publicOrigin`, which makes the configured icon and the shared-link image full URLs. */
+  readonly publicOrigin?: string;
 }
 
 export async function serveSpaIndex(

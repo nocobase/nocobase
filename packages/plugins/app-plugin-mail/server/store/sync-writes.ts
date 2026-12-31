@@ -15,7 +15,7 @@ export async function upsertSyncState(
     .executeTakeFirst();
   const row: SyncStateRow = {
     accountId,
-    cursor: JSON.stringify(cursor),
+    cursor: cursor,
     lastSyncedAt: new Date().toISOString(),
   };
   if (existing) {
@@ -46,12 +46,12 @@ export async function insertOutbox(
       type: 'syncMailbox',
       aggregateId: run.id,
       deduplicationKey: `sync:${run.id}:${sequence}:${run.phase}${retryId ? `:retry:${retryId}` : ''}`,
-      payload: JSON.stringify({
+      payload: {
         version: 1,
         syncRunId: run.id,
         expectedRevision: run.revision,
         expectedPhase: run.phase,
-      }),
+      },
       status: 'pending',
       attempts: 0,
       availableAt: now,

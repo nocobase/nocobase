@@ -1,5 +1,680 @@
 # @nocobase/app-plugin-agents
 
+## 3.0.0-beta.9
+
+### Patch Changes
+
+- 42e0f18: Mirror the application shell in right-to-left languages such as Persian and Arabic. The sidebar, its collapse button and the phone's navigation drawer sit on the right, the Agent panel docks or floats on the left, and borders, arrows, swipes and the panel's resize handle follow. Left-to-right languages look and behave as before.
+- acb9823: Report Claude Code as unavailable, with the reason and the fix, when it refuses to run because the runner's user is root; a root user that Claude Code accepts, such as in a sandbox, keeps working. A spent allowance or an empty prepaid balance that a service answers with a 429, 401 or 402 now ends the run as out of quota instead of being retried or reported as a sign-in problem. A Codex run that fails while Codex checks its ChatGPT workspace is reported as a network or a sign-in problem instead of an unknown error. When several runners cannot run a tool, one that only needs a sign-in is reported before one that runs as root.
+- Updated dependencies [454b686]
+- Updated dependencies [621892f]
+- Updated dependencies [0e2d7ef]
+- Updated dependencies [acb9823]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/agent-protocol@3.0.0-beta.3
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+  - @nocobase/app-cli-client@3.0.0-beta.4
+
+## 3.0.0-beta.8
+
+### Patch Changes
+
+- 8622a56: Explain in the Agents Skill when and how to preset new conversations with a Scope, who can select one, and that every tool must check the current user's permission itself. The registration methods and types carry the same guidance.
+- 4b3b8b2: Load people on demand in the agent usage filter and search the active directory in pages.
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
+## 3.0.0-beta.7
+
+### Minor Changes
+
+- ceeebd2: Every settings list now tells an empty list, a search or filter without matches and a failed first load apart, with one centered message on the page instead of an empty table, a zero count or a bordered box. Search and filters give way to the message only when there are no records at all. Clear filters and Retry sit under the message. Create buttons wait until the list has loaded; data rules, job titles, the first department and the first role now offer theirs in the page header.
+
+  Mail settings no longer reports zero accounts, templates, labels or signatures, or offers to connect a first mailbox, when they could not be loaded.
+
+  An application that ejected one of these pages keeps its own copy. The plugin list's `empty` content now replaces the whole list instead of a row inside its frame.
+
+### Patch Changes
+
+- e9fb740: On a phone, Back or a swipe to the right from the Agent panel's conversation list returns to the conversation first, as the arrow does. The Add agent drawer stays open while agents are being added.
+- 53ea727: Let a runtime's owner or administrator clear the old quota usage that paused a tool at its threshold, so it takes work again at once and keeps the threshold. Clearing a quota mark now also removes the usage reported with it, and `window` is optional when clearing.
+- e1c7a62: Show a list with no records, no matching records or a failed first load as one centered message on the page instead of an empty table with a zero count. Clear filters and Retry sit under the message, and a failed load no longer offers actions that need the list. System settings › Users and › Runtimes use it.
+
+  `@nocobase/app-client` exports `ListEmpty`, `ListNoResults` and `ListError`, with `page` and `inline` densities and default text in every built-in language. `DataTable` and `ListFeedback` render them and take `placeholder` for a page's own icon, title, description and density.
+
+  An application generated from the template now scans the installed `@nocobase/app-client` for Tailwind classes, which it silently skipped before. An existing application merges the new `tailwind.config.mjs` to get these messages styled; see the upgrade Skill's list feedback checklist.
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- fc4c63a: Show the API key, AI usage, plugin and approval management lists on the page background instead of a white panel, as the other lists already are, and give the plugin list's header the same grey background as theirs.
+- e22982f: Download less JavaScript before the first page. The Mail client, the inbox popover's contents and the approval form rules are downloaded when they are first used, and the Agent usage page shows its figures before it downloads the charts, with a retry when they cannot be loaded. The client behind `mailClientToken` and `useMailClient()` keeps its methods but is no longer `instanceof MailClient`.
+- e9fb740: On a phone, a route drawer whose close asks a question now closes once the question is confirmed.
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+- bb5954b: Changing a password or display name and inviting users now ask before Cancel, the close button, Escape or a click outside drops what was typed. While a password or display name is being saved, its dialog stays open and the browser's Back button does not leave the page.
+
+  A failed save now shows above the first field of the change password, display name, invite users, new role and model service dialogs and of the Appearance page, and what was typed stays. A wrong current password, a new password of the wrong length, two new passwords that differ and an Appearance value the server refuses are told under their own fields.
+
+  The model service dialog marks its required fields, and deleting a role asks in an alert dialog that a click outside no longer closes.
+
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- fe92a09: Simplify the role and API key permission editor with neutral risk tooltips, true select-all checkboxes, compact toolbar controls, and shorter action labels with hover descriptions across all 12 locales.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-cli-distribution@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/acp-bridge@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- ae210cd: Size dialog footer actions the same when they are grouped in a layout element
+
+  The shared footer rule matched only direct children, so buttons grouped in a `div` beside a hint kept the ordinary button height. Actions of the default and large sizes inside such a group now get the footer height too, while small and icon buttons keep theirs, and a long hint wraps before the action labels do. The model price dialog and the steps for adding a runner now use the standard footer. An existing application owns its copy of `client/styles.css` and receives the rule when it upgrades its template.
+
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- 4e47726: Keep message history filters and input validation consistent across chat endpoints.
+- 4e47726: Reuse runner, run and variable request handling across personal and settings routes while keeping their authorization separate.
+- d57dab2: Share model errors between the gateway and search providers without a circular import.
+- 299fe15: Show the required asterisk after the label of every required field when editing a model price, changing the password or display name, editing a mail template or label, and adding a department, members or a job title.
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+- 5c53559: Remove a circular dependency between conversation storage, attachment handling and sharing.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [e0db229]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [059d42e]
+- Updated dependencies [4e47726]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-cli-client@3.0.0-beta.3
+  - @nocobase/app-cli-distribution@3.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.4
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- f8fb399: Let an application ship skills with its code: `skills.declareShipped()` adds them to the library, updates the ones nobody changed when the application is upgraded, and leaves changed, renamed and deleted ones alone. An older release starting beside a newer one changes nothing. The Skills page marks them as app-provided and offers the newer version of a changed skill to compare, take or dismiss.
+
+### Patch Changes
+
+- 021b633: Keep a chat message the server refused, such as one sent while the agent was replying, when the page is reloaded: it shows again as "Not sent" with its files, to send again or discard. It is kept for the signed-in person in the current browser tab only, and forgotten once it is sent, discarded or the person signs out. A message whose files were deleted after a day says so, and discarding a message deletes its files. An application that mounts its own `ChatProvider` gets this by passing `memoryScope`.
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- f7210cd: Show pages sooner by downloading editors, the mail composer and the chat runtime only when they are used, and only the visitor's own language. `I18nRuntime` takes `fallbackLoading: 'onDemand'` for browsers, and `ChatApi.transport()` is no longer part of the agents client.
+- 41becc5: Translate Agents, runtimes, model services, skills, usage, MCP access and the chat in full into all twelve languages, and rewrite the Japanese, Korean and Russian wording, which was partly literal or wrong. Known refusals, such as an agent that already exists or a model that is no longer available, are explained in the interface language instead of the server's English. The translation guide adds the terms for a coding tool, reasoning effort and quota. Filters, search hints and the usage selectors are as wide as their text needs, and the hint in Add agent says that the model service will be saved, not that it already was. When a model service cannot be reached or a model does not answer, the reason, such as a refused key, a timeout or a reply that could not be read, is given in the interface language too, and a refusal that has no translation yet shows a general message instead of English. Importing a skill tells an archive that unpacks to more than the size limit, or is itself over the upload limit, from one that cannot be read, and a damaged archive is refused instead of answering an internal error. The switch of a model service says enabled and disabled as the rest of the page does, and a column of per-tool limits has room for “no limit” in every language. The French hint of an empty required field in user and role forms now reads like the other hints.
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [0059b6b]
+- Updated dependencies [5c95324]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [e1b1e1c]
+- Updated dependencies [f04a12b]
+- Updated dependencies [4238cb0]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/document-extractor@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.4
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/app-plugin-file@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 4ba202d: API keys and agents can be given the operations and system settings that used to be out of their reach; page access is not one of them. Operations that used to be reserved for signed-in people, such as changing roles, data rules, accounts, authentication, mail and model services, managing API keys, deleting approval flows and editing knowledge, are now marked sensitive or high risk instead: select-all and templates, a plugin's own included, never tick them, a high-risk one asks for a confirmation, and their endpoints accept a key or an agent that was given the action.
+
+  A personal key that follows its owner (Same as me) takes every action its owner may take through the API, reading the user directory and high-risk actions included; only page access and browser sign-in flows stay out of its reach. An agent works with Community approvals by the approval permissions it was given and its person holds; what it does is recorded in the history as done by an agent, and what a person does in their own name, such as approving, stays closed to it. The initial permissions of a Custom personal key leave out every sensitive and high-risk action. An agent that follows its person's business permissions takes no high-risk action: give it a custom scope and select the action by name. A key or an agent that manages API keys can never give a key more than it holds itself. An agent edits or manages knowledge only when it was given `kb.knowledge/edit.*` or `manage.*` by name. It edits a skill only when it was given `agents.skills/manage` or `agents.workspace/edit.*` itself, not because its person created the skill.
+
+  For plugin authors: declare `risk: 'sensitive' | 'high'` instead of `humanOnly`, which is for `page:*` only, and accept scoped credentials on the route with `auth.required({ scopedKeys: true })`. `Authorization.risk(resource, action)` reads an action's risk, and an issued credential's `actions()` answers what it was given. `ScopedApiKeys.templatePermissions()` still returns a template's risky actions. An ejected New personal key page calls `applyTemplate` instead of `chooseTemplate` and drops its `confirming` dialog. `HUMAN_ONLY_SETTINGS` and `HUMAN_ONLY_BUSINESSES` of the agents plugin and `HUMAN_ONLY_KEYS` and `KEY_EXCLUDED_KEYS` of the approvals plugin are gone.
+
+### Patch Changes
+
+- 33db4e3: Put the conversation list's search and filters behind icons on its title row, show All / Needs me / In progress as tabs with counts, collect the agent and source filters in one menu, and make an enabled web search easier to see.
+- 98e3163: Let people save a Chat Agent they may chat with as their own default agent in personal settings, instead of refusing it with "You are not allowed to do this."
+- 200551b: Show a plus on every New conversation button and name it on hover in the side panel's conversation list, so it no longer looks like an edit action.
+- 018a494: Open a conversation right away on My conversations when the address names none: the latest that needs you, else the latest, else a new one. A phone still shows the list first.
+- 9e91683: When the application server cannot reach a model service being added, say so and what to check instead of marking the API key as wrong. Listing models and checking a connection now answer an optional `reason`, `auth` or `network`, with a failure.
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+- cd4302f: Reduce the cost of replaying long conversations and loading skill versions and run events.
+- eac8722: Return complete list metadata and structured size errors, honor all granted fields and collection keys, protect rule submissions, and resume incomplete knowledge indexing.
+- fc6a48b: Unify mobile filter sheets across `DataTableFilterSheet` and system settings plugins into a swipeable bottom `Drawer` with a rounded top, drag handle, centered title without a top-right close button, and a persistent two-button footer (`Clear filters` resetting in place when active, paired with a primary `Done` button).
+- 89c33e2: Release conversation channels after finalization errors and reconnect shared UI streams on the next request after Redis recovers.
+- c377b0f: Unify System settings page headers, refresh buttons, and mobile filter toolbars across core plugins and the Default template: keep `PageHeader` actions aligned on the right on every viewport with icon-only action buttons below `sm`, place one consistent outline icon Refresh button at the far right of non-form settings headers, inline the Personal API keys link into the API keys header note, remove Scheduler's disabled placeholder New task button, and collapse mobile (`< 768px`) list filter bars into a single row with a search input (or primary range selector) and a bottom filter sheet.
+- 16ec355: Polish several system settings pages. Authentication renames its sign-in preview to "Sign-in page contents", since it lists both shown and hidden entries. The system key search and the MCP module search show a magnifier and a button that clears the search in one click; clearing the MCP search keeps which modules are open. "Reset to default" on Appearance and the other configuration settings is a small button with a restore icon that reads as clickable without hovering. The page size menu on Departments & members and Job titles is the same menu as the Users list, still offering 10, 20 and 50.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [89c33e2]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [eac8722]
+- Updated dependencies [05377a1]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [eac8722]
+- Updated dependencies [e3fd0f2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+- Updated dependencies [31e1633]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [67e148d]
+- Updated dependencies [9e91683]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.3
+  - @nocobase/document-extractor@3.0.0-beta.2
+  - @nocobase/acp-bridge@3.0.0-beta.2
+  - @nocobase/app-cli@3.0.0-beta.3
+  - @nocobase/app-cli-distribution@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/markdown-mermaid@3.0.0-beta.2
+  - @nocobase/app-cli-client@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/agent-protocol@3.0.0-beta.2
+  - @nocobase/app-plugin-file@3.0.0-beta.2
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 5178479: Add composable sidebar menu primitives, resolvers, and fold state hooks (`item`, `submenu`, `group`, `divider`, `hide`, `remaining`, `resolveAppMenu`, `resolveSettingsMenu`, `isPromotedSettingsPath`, `useMenuFolds`) to `@nocobase/app-client` (also exported at `@nocobase/app-client/menu`), together with `navigation.visibility: 'optional'` across main app, System settings, and Personal settings menus. Add thin `client/config/app-menu.ts` alongside `client/config/settings-menu.ts`, a `client/config/menu-icons.ts` registry so menu entries can name Lucide icons as strings, and unified `ComposedNavigation` in `@nocobase/app-template-default`, attach optional navigation metadata to built-in Mail, Team mail, Agent conversations, and Inbox pages so applications can include them by route ID, and allow promoting System settings pages into the main sidebar while keeping navigation inside the application shell without a synthetic System settings breadcrumb.
+
+### Patch Changes
+
+- 2ffe2ab: List System settings permissions in one flat table that follows the settings menu's order, showing the submenu or module above a page as a short path such as `AI › Providers`, searchable by it, and following an application's `systemSettingsMenu` through the new `settingsMenu` field of the page catalog. A submenu a plugin declares at the root with `kind: 'submenu'` is listed with its pages, and an agent's custom actions list System settings in the same order and under the same paths, placed by the new `useSettingsMenuSlots` hook from the settings menu and each action's new `pages` field in `GET /api/agents/actions`, so a member who may not grant a settings page still sees its actions under that page. Operations in every permission editor now wrap by their own width instead of a fixed four-column grid, risk and status tags no longer break inside, the Enter page column keeps its title on one line, and the role list gives the role name its own line.
+- bae9564: Show built-in maintenance schedules as read-only tasks, keep API key maintenance running without the Scheduler plugin, and enable run history settings in the default template.
+- Updated dependencies [5964de1]
+- Updated dependencies [2ffe2ab]
+- Updated dependencies [4e41770]
+- Updated dependencies [9f3a395]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [dacd417]
+- Updated dependencies [ccb5801]
+- Updated dependencies [27f5398]
+- Updated dependencies [1ae63e1]
+- Updated dependencies [3dac135]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.2
+  - @nocobase/app-cli@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+  - @nocobase/app-plugin-file@3.0.0-beta.1
+
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- d1ce77c: Add MCP access, an MCP server for external AI clients: clients such as Claude Code, Cursor, Codex and OpenCode connect to `/api/mcp` with an API key and use the application's business API through three tools (`list_modules`, `list_actions`, `invoke_action`), each call running with the caller's role permissions, row-level rules and key scope. It is off by default. The MCP entry of System settings (MCP access) turns it on, limits it to reads and chooses the modules it exposes, group by group, and the account menu's "Use in MCP client" shows the endpoint, each client's configuration and a prompt any other coding agent can follow to add the server, leaving the API key for the person to fill in. Request logs name MCP calls `mcp`.
+
+### Patch Changes
+
+- 9c18e9b: Grant Use MCP to roles and scoped API keys under Business operations, separately from View settings and Manage settings. Existing MCP grants migrate automatically.
+- ec289b2: Support layered right-swipe and Back navigation on the mobile Agent conversation panel: render the panel in a full-screen right-side `Drawer`, nest historical conversations opened from the list in a second right-side `Drawer` with a Back button on single-column history headers, replace the overlay entry on mobile full-screen handoff, and collapse orphaned overlay entries on backward history traversal in `NavigationGuardProvider`.
+- d6bb34f: Keep the header and page title bars on screen when a phone's software keyboard opens: the shell follows the dynamic viewport on Android and fits the visible area on iOS Safari, and the Agent panel no longer loses its top to the browser's scroll offset or keeps an empty strip above the keyboard.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- eb81b81: Shorten and clarify the descriptions, hints and labels across System settings and Personal settings. Interface and appearance and Preferences now say what they set under their titles; the appearance defaults link to Preferences, the hidden System settings entry shows the application's own settings address, the key rules link to Roles and permissions only for people who may open it, and the Schedules note on Running links to the Runs tab.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [dc7da7d]
+- Updated dependencies [86a85a2]
+- Updated dependencies [eb81b81]
+- Updated dependencies [91b804a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/agent-protocol@3.0.0-beta.1
+  - @nocobase/app-plugin-file@3.0.0-beta.1
+  - @nocobase/acp-bridge@3.0.0-beta.1
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/app-cli-client@3.0.0-beta.1
+  - @nocobase/app-cli-distribution@3.0.0-beta.1
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/document-extractor@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/markdown-mermaid@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 2.0.0-beta.35
+
+### Patch Changes
+
+- 9e111d3: Keep the default agent for new conversations in sync between the side panel and My conversations, even after a reload.
+- 897f436: Show Antigravity usage and pause new work only for the model group that reaches its quota or configured threshold.
+- Updated dependencies [897f436]
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+- Updated dependencies [3965d60]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.55
+  - @nocobase/app-client@4.0.0-beta.24
+  - @nocobase/app-cli-client@0.1.0-beta.35
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+
+## 2.0.0-beta.34
+
+### Minor Changes
+
+- 0934a71: Improve the chat panel and conversation pages: the panel reopens where the same person left it after a reload and forgets it on sign-out or a change of person; the panel's conversation list gains an "Open full screen" button and is replaceable as `PanelHistoryHeader`; `agents({ icon })` sets the chat's icon, and the header button reads "Open chat" / "Close chat"; Chinese copy says 对话 for conversations throughout; an online conversation's full page no longer repeats its agent under the title; a tool step registered with only a `label` no longer shows the raw tool name, and `label` also accepts a function or a translation key that follows the language; unread conversations show one dot after the title instead of a "New reply" tag, warnings use the theme's `--status-warning`, and the current and hovered rows use the navigation's colors; settings tags render as the standard `Badge`.
+- a98ba37: Customize linked records, link visible page records on the first message, share the panel's default agent selection, and start online conversations by Chat Agent ID.
+
+### Patch Changes
+
+- 88259c1: Support `requiresAll` on CLI routes so the manifest and the default agent policy check every required action alongside the primary action and any alternatives.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [4c6ce56]
+- Updated dependencies [56e12f7]
+- Updated dependencies [998cdd5]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-cli-client@0.1.0-beta.34
+  - @nocobase/app-cli@1.0.0-beta.54
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
+## 2.0.0-beta.33
+
+### Minor Changes
+
+- e55d1ca: Enforce Agent action permissions and human-only exclusions on `OnlineAgent` (Chat Agent) credentials, add `actionScope` (`caller_business` | `custom`) with a database migration and API support, add actions-only mode (`showScopes`), inline human-only person icon tooltips, and shared helper loaders to `@nocobase/app-plugin-authorization`, and upgrade Agent editing to a full two-tab child page (`Basic settings` and `Action permissions`) with a sticky save bar reusing the shared permission editor UI.
+
+### Patch Changes
+
+- Updated dependencies [e55d1ca]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.49
+
+## 2.0.0-beta.32
+
+### Minor Changes
+
+- 63d47f3: Choose the reasoning effort and a Coding Agent's runtime in the chat composer. A Chat Agent offers every thinking level: a new chat starts with the one chosen, and an existing chat saves a change at once. A Coding Agent offers the levels its runtimes report, and each message carries the chosen one. A new Coding Agent conversation can start on a chosen online runtime or on Auto, which follows the person's preference; an existing one can switch to another online runtime after a confirmation, and the switch applies with the next message, with a notice to undo it until then. A chosen runtime that goes offline holds the message until the person chooses again, and a switch the server refuses is kept for the next try. An existing conversation without a model to choose names its agent in the composer wherever it is shown, so `ConversationView` no longer takes `identity`. Where the composer is narrow, such as the side panel or a phone, the effort, the runtime and web search fold into one Conversation options button that marks a non-default choice. `GET /api/agents/chatAgents` now lists each Coding Agent's online runtimes the caller may start a conversation on, and `GET /api/agents/conversations/{id}/runners` says whether each runtime is shared with the team or personal.
+- dd7aa0a: Add branded application CLI onboarding ("Use <App> in agent") for external coding agents through `@nocobase/app-plugin-agents`: support fallback distribution directories in `@nocobase/app-cli-distribution`, add a `userMenuItems` extension point in `@nocobase/app-client`, register the `agents.cli/use` permission, `GET /api/agents/cli/info` route, automatic universal CLI build hook (`afterServerBuild`) with layered `storage/runners/dist` -> `dist/runners` lookup and default `@nocobase/agent-runner` npm pin, account-menu onboarding dialog (agent prompt, manual setup, API key env vars, token regeneration, and admin empty-state guidance), single-source `nocobase.cli` branding and default bundled CLI Skill in `@nocobase/app-template-default`, conflict-free brand derivation in `@nocobase/create-app`, and updated application CLI guidance in `@nocobase/app-skills`.
+
+### Patch Changes
+
+- 6290703: Let a context chip in the Agent panel's composer, and the chips under a sent message, use the full width available before truncating its label.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [d9fd004]
+- Updated dependencies [9190175]
+- Updated dependencies [e9d3901]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-client@4.0.0-beta.22
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/app-plugin-authentication@2.0.0-beta.34
+  - @nocobase/app-cli@1.0.0-beta.52
+  - @nocobase/authorization@1.0.0-beta.21
+  - @nocobase/app-cli-distribution@0.1.0-beta.5
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+
+## 2.0.0-beta.31
+
+### Patch Changes
+
+- 8250d00: Show the agent picker in the composer's toolbar in the chat side panel as on the full-page view, keep the panel's header on one row with a conversation's agent and runner in the composer's toolbar, and list agents in one plain list without search, headings or gaps in both new and existing conversations, keeping an agent that cannot answer visible but disabled with the reason, even when it is the current one, and truncating a long name so the reason and the check stay visible. Remove the Chat Agent / Coding Agent switch from the side panel, its conversation list and the conversations page: the lists show every conversation and filter by any agent, a Chat Agent included, and a new conversation offers every agent, starting with the last used or default one, so the agent picked decides what it can do.
+- e63ec2e: Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
+- a76c53f: Show a Chat Agent turn that reaches its step limit as paused with a Continue button instead of a failed reply, and let the virtual shell write to `/dev/null` so `2>/dev/null` and `> /dev/null` no longer stop the whole command.
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [85624f7]
+- Updated dependencies [f42755f]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-cli-client@0.1.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+  - @nocobase/app-cli@1.0.0-beta.51
+  - @nocobase/app-plugin-file@1.0.0-beta.41
+  - @nocobase/app-plugin-authorization@1.0.0-beta.48
+
+## 2.0.0-beta.30
+
+### Minor Changes
+
+- 635e4c7: Count Chat Agent conversations in the usage report alongside Coding Agent runs. Each Chat turn is recorded as a finished run with its tokens, so the usage page, its agent, person, model and agent type filters, and a conversation's own usage now include Chat Agents. Usage viewers count everyone's conversations without seeing their titles, and the usage and cost of a deleted conversation or model service stay in the report. Chat usage recorded before this release is listed apart on the usage page, and Other model use now shows only the application's own model calls, with a daily trend and totals.
+
+  The usage page adds key figures, an agent type filter, Reset filters, Chat and Coding badges, and CSV or JSON export, and groups models by the model service or coding tool that served them. On the Prices tab, every model of every model service can be priced, embedding and rerank models and disabled or deleted services included, with cache read and write prices, a currency and a note in a dialog that checks each amount. Deleting a model service keeps its prices. A price change made from an outdated table is refused with `REVISION_CONFLICT` when `PUT /api/agents/prices` carries the `revision` from `GET /api/agents/prices`, so two people saving at once never lose each other's prices.
+
+### Patch Changes
+
+- 8bc0034: Separate chat, personal and administrative Agent access and configure each agent's business, portal and system actions. Enforce key scopes and sign-in requirements for Agent writes with custom API key headers. Preserve authorization checks for previously ejected variable, skill, usage and runner routes. Stop application replicas before migrating existing grants and review custom API clients and ejected routes for the new paths.
+- 1a619b3: The chat side panel and the conversations page no longer show the same conversation twice. While My conversations is showing, the side panel stays closed, and the Agent button and ⌘J / Ctrl+J move the focus to the page's message box, opening a new conversation first where a phone shows only the list. On a shared conversation's read-only snapshot the button is disabled and says why, and the shortcut does nothing. The side panel shows the agent, model and thinking choices in its header. Open in side panel now returns to the page the person came from, or to Home after a direct link or a refresh, and the panel stays open there. The Agent button has the shape of the header's other buttons, a new icon and a pressed state. The side panel can be dragged wider or narrower from its left edge, and keeps that width across visits. Between 768px and 1279px wide it covers the right side of the page instead of narrowing it. A panel opened expanded by a link offers Restore panel. Moving a panel draft to the full page keeps its uploaded files instead of uploading them again, and keeps the Chat Agent or Coding Agent switch. The full-page button is disabled while a message is being sent. A failure to move the draft shows in red and clears when the conversation changes.
+
+  `/chat/:conversationId` now opens My conversations with that conversation selected; an application that leaves out the My conversations route keeps it as the conversation's own page. Both routes span the full content width, and the breadcrumb names the open conversation. The details column stays hidden until the person shows it, and the choice is kept. Messages and the message box keep a readable width. A conversation's title shows a placeholder while it loads. The empty conversation on this page no longer says that the page's content is sent as context. The page's conversation list searches titles and message text on the server and filters by agent and by where a conversation started. With both Chat Agents and Coding Agents configured, it switches between them. Each row names its agent and offers rename, share, archive or restore, and delete. The Archived button at the foot switches back to open conversations. Deleting the open conversation from its row returns to the list. Load more waits for the page it is loading, and a failed page shows with a retry. Switching between open and archived conversations no longer shows the other list for a moment. Each row opens with a button that no longer contains the row's other buttons. `ChatConversationPage` can restore an archived conversation, and its shared snapshot goes back to the conversation list.
+
+  Personal settings › Agent puts the default agent, reasoning effort and the new runtime preference (`runnerPreference`) in one compact Preferences card. When no agent is available, it explains that instead of offering a system default. My usage counts cached tokens, as the Usage page does. It lists each agent, notes runs without a price, says when there were no runs, and stacks its figures on narrow screens. My runtimes shows busy, low disk, waiting for update and upgrade required, and lists runtimes shared with the team. It offers Add a runtime only to people who can open Runtimes settings, and tells everyone else to ask an administrator. Registered preference sections follow their `order` among the built-in ones. A failed background refresh keeps what was loaded. `EffortPreference` and `RunnerPreference` are exported from `client/profile`.
+
+- c259b27: Fix the AI settings pages (Agents, Model services, Runtimes and Skills): actions now follow the permissions the server checks, the team default Agent is set from the Agent page again, the model service editor works with providers other plugins register and keeps invalid input visible, quota ceilings are saved per tool with the new `quotaLimitsPatch` field so concurrent saves no longer overwrite each other, skill drafts survive background refreshes and ask before being left, and the services, runtimes and skills lists gain search, filters and pages.
+- d493a9d: A business plugin can now open the chat panel on a conversation in its online agent scope with `useChatPanel().openScopedChat({ scope, subject, uiSources, draft })`. The panel keeps its conversation when it is in the same scope and has no message yet, or when it is about the same subject, and replaces its context and draft with those of the latest entry, so a message never carries another record's context; otherwise it creates one conversation in that scope. A first message still being sent keeps the conversation for its own record. If creating the conversation fails, the panel stays as it was and the call rejects, so the context never lands in a conversation outside the scope. Clicks made while one is being created wait for it, so opening the agent from several places in a row no longer fills the history with untitled conversations, and a conversation in progress about the same record is not replaced.
+
+  An `emptyState` slot registration can name a `scope`: it then replaces the panel's introduction on an empty conversation opened in that scope, also when the page asked to hide the introduction, so a business can explain what the agent may do there and offer examples that fill the message box. Every `emptyState` component now also receives the conversation, its scope and its subject.
+
+- 8bc0034: Enforce the configured agent actions on direct requests to CLI routes and document how the Default template derives mail and user scope commands from the authorization catalog.
+- a2cc867: Plugins can register application configuration forms with `defineConfigFormsProvider` or `registerConfigForms` from `@nocobase/app-client/config`. Agents, Knowledge, File, Mail and Notification now remove their forms when the client shuts down.
+- 957e1b5: Give the Interface and appearance, Mailboxes, File storage and Notification channels sections of System settings › Application configuration panels of their own: a live preview of the application shell above grouped branding, color, layout and footer controls; the OAuth redirect URL to copy above the mail Providers; setting a default disk and testing a running disk from its row; and the built-in notification channels apart from the others. Mail, file storage and notification settings pages link to their section for people who may open it, and the AI agents and knowledge base sections get translated titles. Named entry cards accept extra row actions through `renderActions`, and a variant registration can give its rows an `icon`.
+- 585f28e: Report missing configuration sections required by registered server plugins and their providers during configuration checks.
+- 18a8c01: Harden file storage and make it start cleanly.
+
+  `@nocobase/app-plugin-file`: the content route under `accessPath` now serves a record only when its `disk` is the exposure's disk and its `key` is exactly `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` at the root), so a record written through a broad create or update Policy can no longer read other files on the disk, such as `config-store.yml` under the storage directory. Content URLs of objects stored under an earlier `storagePrefix` answer 404 until the objects are moved and their records updated. Every upload stores `Content-Disposition: attachment` with the object, and redirect mode now redirects only to a signed S3 or OSS URL, for public objects too, that makes the storage answer as an attachment; on a local disk or a custom driver it streams the file with the same headers as stream mode, so an uploaded HTML file can no longer run on a storage origin. Redirect mode checks that the object exists before redirecting, so a missing object answers 404 there too, and stream mode opens an S3 or OSS object once instead of checking it first. `getStorageUrl()` signs a bare `{ disk, key }` as an attachment named after the key. Stored filenames also drop C1 controls and bidirectional formatting characters and are capped at 255 characters. `uploadOne` and `uploadMany` now hold every file to the exposure's `maxSize`, which is now a per-file limit in bytes rather than a cap on the whole body, or without one to the exposure disk's `drive.disks.<disk>.maxFileSizeMb` (413 `FILE_TOO_LARGE`); `uploadMany` accepts at most `maxFiles` files per request, default 20 (400 `TOO_MANY_FILES`); and the body may carry `maxFiles` such files plus their multipart envelope (413 `BODY_TOO_LARGE`). The body's size, the file parts in every field and each file's size are checked on the request stream as it arrives, with or without a `Content-Length` and for chunked requests, so a batch over a limit is refused as a whole and reading stops at once, and a file sent outside the `file` field is refused instead of dropped. The file storage routes answer `Cache-Control: private, no-store`; a disk check times each step out after 15 seconds, deletes its temporary file again once a write that outlived its timeout lands, keeps the disk busy until then, joins a check already running for the same disk, is recorded in the audit log and logs through the application's logger. `GET /api/file/storage` reads each setting's source from the configuration's provenance, so values from the configuration store, a deployment file or the environment show as `config`, adds `sources.urls`, shows an OSS custom domain's host and counts it in the location's source, no longer flags a directory named `..files` as outside the application, and counts each feature's files per disk (`stats.disks`). A rolled back upload now tries to remove every object even when one removal fails.
+
+  `@nocobase/drive`: an S3 disk may omit `credentials` to use the AWS SDK's default chain, such as an IAM role; a disk with an unknown `driver` fails when used instead of silently becoming an S3 disk; `parseDriveDiskConfig()` accepts `oss` disks with the rules the OSS driver applies; OSS errors keep the upstream error `code` (such as `AccessDenied`) without the SDK message; and the local filesystem driver refuses to read the backup bookkeeping under `.nocobase-backup`.
+
+  `@nocobase/app-server`: serving the page no longer creates Drive while the routes are built, so an application whose default disk is an `s3` disk without a bucket starts and an administrator can open the file storage settings to see why; an `s3` placeholder whose bucket holds only spaces is dropped like an empty one.
+
+  `@nocobase/app-plugin-agents` and `@nocobase/app-plugin-mail` no longer create Drive while booting for the same reason: Agents falls back to the default upload limit until Drive can be created, and Mail creates Drive when an attachment is first stored.
+
+  `@nocobase/app-template-default`: new applications no longer declare an empty `s3` disk, which the file storage page reported as incomplete; `config.example.yml` carries a commented S3 disk example instead.
+
+- e613ce1: Keep business Skills available alongside team defaults in online chats, allow applications to set a model step limit for a scope, and tell users when a turn reaches that limit.
+- 585f28e: Enable validated scalar overrides for client settings, locale, logging, API limits, authentication, agents and mail. Refresh client settings on the next page request and restrict concurrency writes to the default backend selector.
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [5e0140d]
+- Updated dependencies [18a8c01]
+- Updated dependencies [bd5ddee]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+- Updated dependencies [5e0140d]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-cli@1.0.0-beta.49
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-file@1.0.0-beta.40
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
+## 2.0.0-beta.29
+
+### Minor Changes
+
+- 855c007: Enable native web search for Ollama Cloud chat models using the configured model service key.
+- 9a9f07d: Support Command Code over ACP in Runner tools and personal sessions.
+- 0cbafeb: Add TRAE CLI as an optional coding tool for Runners and personal ACP sessions. Runner detection reports the installed version and sign-in instructions when TRAE CLI requires login.
+
+### Patch Changes
+
+- c0f142a: Continue existing conversations with the first available allowed model when their selected model is unavailable, or return a model unavailable error if no allowed model can answer.
+- f919569: Give application developers a checked pattern for read-only agent access to business data, and explain when a route refuses the built-in agent's credential.
+- 477e321: Preserve ACP tool categories, titles, and file locations in runner events and update the same tool step in live and reloaded conversations when details arrive after it starts.
+- e4898fb: Allow an idle native conversation to refresh its scoped model list and select a newly added model while keeping its saved prompt and tools.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [14b10c0]
+- Updated dependencies [0cbafeb]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-cli@1.0.0-beta.48
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.39
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+  - @nocobase/app-cli-client@0.1.0-beta.32
+
+## 2.0.0-beta.28
+
+### Minor Changes
+
+- 7dcca87: Let applications eject and customize the Agents pages and API endpoints, and ship their source in the plugin package.
+
+  Update any application overrides or exclusions that use `runtimes-connect`, `skills-new`, or `skills-detail` to use `runtimesConnect`, `skillsNew`, or `skillsDetail`, respectively.
+
+  Tests that mounted the Agents route factories can import the production `routes` array from `@nocobase/app-plugin-agents/testing` and call each contribution’s `createRouter(app)` in mounting order.
+
+- 22ca428: Add a `hideEmptyIntro` option to `openChat`, so a page that hands over only its context can open the chat panel on a new conversation without the empty conversation's introduction.
+
+### Patch Changes
+
+- 5b76191: Make the UI component check pass on the Default template: the checker accepts a concealed file input opened by a Button, a native element in either branch of a primitive's conditional `render`, a click handler that only stops propagation, pointer dragging on a separator and a key-delegating canvas; the template's and the agents panel's attachment file name, filter condition remove button and flow diagram note rows use `Button`, and its thumbnail, long text and home capability cards carry reviewed exceptions.
+- Updated dependencies [ba83269]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [c48fc3c]
+- Updated dependencies [10b7ca8]
+  - @nocobase/app-cli@1.0.0-beta.47
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-plugin-file@1.0.0-beta.38
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+  - @nocobase/app-cli-distribution@0.1.0-beta.4
+
+## 2.0.0-beta.27
+
+### Minor Changes
+
+- e90ca5b: Add agent is one drawer for Chat Agents and Coding Agents: check models from the listed model services or coding tools and each becomes an enabled agent with default settings. Every source is listed in its own section: models whose agent is enabled stay there, checked and locked; a model whose agent was disabled can be checked to enable that agent again with its settings kept, instead of adding another; and a source that cannot be used now shows its fix above its models, and a model service or a runtime can be added from the drawer. People who manage model services can also add a chat model the provider does not list by its model ID, below a service's models or from a search that found nothing; it joins the service only when its agent is added. A provider without a model list can be connected from the drawer through a model ID that answers with the key, and updating a model service accepts `addModels`, which adds models without dropping ones added meanwhile. What an agent is good at is now optional when adding, editing and enabling it, and it is shown and edited only in the agent's settings, no longer as a column of the Agents list.
+
+  The Agents list has a row menu for editing and enabling or disabling each agent. Chat Agents can also be deleted there, which makes their models selectable again. People with view permission can open read-only settings from the list.
+
+  The descriptions of Chat Agents and Coding Agents now say what each kind does and what it needs, and the Usage page names the agent types Chat and Coding, as the Agents list does.
+
+- 30e7d75: The Agent panel and conversation page now show an agent's reply as a transcript instead of a bubble: its reasoning and tool calls fold into one summary line per group ("Thought 2 times · Ran 2 commands · Read 1 file") that opens to one row per step, with command output in a terminal box (its last 200 lines), file edits as diffs with their line counts, MCP calls as server and tool, and web search sources as links. A group stays open while the agent works on it and when a step failed, and folds away when the reply finishes. Calls waiting for approval show an amber card with the command and then a one-line receipt (with the reason of a denial); sub-agents and todo lists get cards of their own; each finished turn ends with its duration and tokens; a failed run shows its reason with Retry when the run's record shows its agent never took the message (starting it again with the same message, files and page context; otherwise it says to send the message again), and the run log; where the run's events can be read, each call shows how long it took and a sub-agent card shows its steps; messages sent while the agent works say they are queued; code blocks show their language with a Copy button. `agents.toolRenderers.add` accepts `label` and `summary` (and makes `component` optional) so an application tool without a card reads as its label and one line among the steps. A person's long message (such as a pasted log) and an earlier agent answer longer than about 400px fold to a preview with Show more and Show less; the latest answer always shows whole.
+- e90ca5b: The Agents list explains why an agent is unavailable now: its "Unavailable now" tag opens a tooltip on hover, keyboard focus or tap that names the reason and where to fix it (its model not checked as a chat model, the model service turned off, without an API key or deleted, or no runtime online), and the Source column gives the same reason in short. The agent list API adds `serviceProblem` to tell a Chat Agent's unavailable service apart.
+- e90ca5b: Chat Agents: each chat model of a model service becomes an agent added on the Agent page, with a name, what it is good at, a reasoning level, web search and who may chat with it. The chat panel lists the Chat Agents a person may use by name, and each brings its own model, thinking level and the team's default skills; a conversation whose agent is gone stays readable but cannot continue. The Agent page shows Chat and Coding Agents in one table with a type filter, adds an agent by choosing its type first, and edits one on a single settings page with a read-only source, including a Coding Agent's permission level. An upgrade adds a Chat Agent for every enabled chat model.
+- e90ca5b: Saving a model service can add a Chat Agent for each chat model newly checked in it. The option sits below the models, checked by default, and counts only chat models that were not offered before and have no agent yet; models that already have one are marked in the list. It is not offered for a service saved off or to people who cannot manage agents. The model service API takes `addChatAgents` for the same: the service is saved first and the answer reports each model's agent. The toast lists the agents added with a link to the Agent page, or names each model whose agent could not be added and why, with a retry for those alone.
+
+### Patch Changes
+
+- e73ef29: Run the agent conversation's message scrollbar along the right edge of the side panel and the conversations workspace, with space between the messages and the scrollbar.
+- ac7d875: Show actionable failures in Agent conversations, let model-service administrators inspect safe provider codes, remember optional approval denial reasons, and open all saved tool output from its preview.
+- 25c06fc: Say a failed, cancelled or unconfirmed agent reply once, with one status card in the reply's place: a short title, the reason or a reminder to check completed actions, and Resend or Refresh history on the latest turn only. The repeated notices below the messages and above the composer are removed.
+- e90ca5b: Explain Chat Agents in the Agents plugin Skill: the chat panel answers only through them, how to add them through the API or when saving a model service, editing, disabling and deleting them, the upgrade migration, and the reasons an agent shows "Unavailable now" and where to fix each.
+- eabb5d1: Chat Agent conversations show the Chat Agent's name instead of "Online agent": on the conversation's agent tag, as the author of its replies and in its details, following a rename, and marked unavailable once the agent is disabled or deleted. A conversation without a Chat Agent, such as one started before Chat Agents existed, shows its model service and model. The chat agent list and the "My default chat agent" setting list the real Chat Agents and Coding Agents only; with no team default set, the first Chat Agent is the default, and a default saved as the former online agent reads the same way. When both kinds are configured, a new conversation and the conversation list offer a Chat Agent / Coding Agent switch. A shared conversation shows its recipients the same agent name, avatar and availability as its owner.
+- e90ca5b: Switching a chat to another Chat Agent now brings that agent's thinking level and turns web search off when the agent does not allow it. A conversation whose Chat Agent is gone stays read-only even when another agent is chosen, and a chat-panel conversation whose scope gives its models can be created again.
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [049ce37]
+- Updated dependencies [a5b0f1d]
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+  - @nocobase/app-cli-distribution@0.1.0-beta.3
+  - @nocobase/app-cli-client@0.1.0-beta.31
+  - @nocobase/app-cli@1.0.0-beta.46
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+
 ## 2.0.0-beta.26
 
 ### Patch Changes

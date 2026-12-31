@@ -1,23 +1,26 @@
-import { existsSync } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { parse } from '@babel/parser';
-import { traverseFast } from '@babel/types';
+import {
+  findPluginSourceReferences,
+  planConfigUnregistration,
+  type RetainedConfigFile,
+} from '@nocobase/app-server/plugins';
+import { CommandError } from '../command/errors.ts';
+import { CONFIG_ROOT_FILE } from '@nocobase/app-server/plugins/config-entries';
 import type { PluginUnregistrationPlan } from './plugin-registration.ts';
 import { resolveRegisteredPluginNames } from './skills-sync.ts';
 
-/** Check the sources as they would look after removing the three registration entries. */
+/**
+ * Refuses to drop a plugin another registered plugin requires, or that the application's code would still import once
+ * its registrations were removed. The imports are found the way the App Foundation plugins page finds them, so the
+ * page offers the disable command exactly when this accepts it.
+ */
 export async function checkRetainedPluginReferences(
   appRoot: string,
   plan: PluginUnregistrationPlan,
 ): Promise<void> {
   const { packageName } = plan;
   const blocked: string[] = [];
-  const rewritten = new Map([
-    [plan.clientPluginsPath, plan.clientPluginsText],
-    [plan.serverPluginsPath, plan.serverPluginsText],
-    [plan.cliPluginsPath, plan.cliPluginsText],
-  ]);
   for (const owner of await resolveRegisteredPluginNames(appRoot)) {
     if (owner === packageName) continue;
     const manifest = JSON.parse(
@@ -37,83 +40,43 @@ export async function checkRetainedPluginReferences(
     )
       blocked.push(owner);
   }
-  for (const directory of ['client', 'server', 'cli', 'database']) {
-    const root = path.join(appRoot, directory);
-    if (!existsSync(root)) continue;
-    for (const entry of await readdir(root, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (
-        !entry.isFile() ||
-        !/\.[cm]?[jt]sx?$/.test(entry.name) ||
-        entry.name.endsWith('.d.ts')
-      )
-        continue;
-      const file = path.join(entry.parentPath, entry.name);
-      const source = rewritten.get(file) ?? (await readFile(file, 'utf8'));
-      if (!source.includes(packageName)) continue;
-      if (hasRuntimeReference(file, source, packageName))
-        blocked.push(path.relative(appRoot, file));
-    }
-  }
-  if (blocked.length)
-    throw new Error(
-      `Cannot unregister ${packageName}: still referenced by ${blocked.join(', ')}.`,
-    );
+  const owners = blocked.length;
+  const referenced = await findPluginSourceReferences(appRoot, [packageName]);
+  blocked.push(...(referenced.get(packageName) ?? []));
+  if (!blocked.length) return;
+  const files = new Set(
+    blocked.slice(owners).map((file) => file.split(path.sep).join('/')),
+  );
+  const { retained } = await planConfigUnregistration(appRoot, packageName);
+  const suggestions = [
+    ...blocked
+      .slice(0, owners)
+      .map((owner) => `Unregister ${owner} first; it requires ${packageName}.`),
+    ...retained.map((item) => {
+      files.delete(item.path);
+      return retainedSuggestion(item);
+    }),
+    ...(files.size
+      ? [`Remove the imports of ${packageName} from ${[...files].join(', ')}.`]
+      : []),
+  ];
+  throw new CommandError(
+    `Cannot unregister ${packageName}: still referenced by ${blocked.join(', ')}. Nothing was changed.`,
+    { code: 'PLUGIN_STILL_REFERENCED', suggestions, details: { blocked } },
+  );
 }
 
-/** Type-only imports and exports disappear from emitted JavaScript. */
-function hasRuntimeReference(
-  file: string,
-  source: string,
-  name: string,
-): boolean {
-  const typescript = /\.[cm]?tsx?$/u.test(file);
-  const jsx = !typescript || file.endsWith('.tsx');
-  const { program } = parse(source, {
-    sourceFilename: file,
-    sourceType: 'unambiguous',
-    createImportExpressions: true,
-    plugins: [
-      ...(typescript ? ['typescript' as const] : []),
-      ...(jsx ? ['jsx' as const] : []),
-    ],
-  });
-  const matches = (specifier: unknown): boolean =>
-    typeof specifier === 'string' &&
-    (specifier === name || specifier.startsWith(name + '/'));
-  let referenced = false;
-  traverseFast(program, (node) => {
-    if (referenced) return;
-    switch (node.type) {
-      case 'ImportDeclaration':
-        referenced = node.importKind !== 'type' && matches(node.source.value);
-        break;
-      case 'ExportNamedDeclaration':
-      case 'ExportAllDeclaration':
-        referenced = node.exportKind !== 'type' && matches(node.source?.value);
-        break;
-      case 'ImportExpression':
-        referenced =
-          node.source.type === 'StringLiteral' && matches(node.source.value);
-        break;
-      case 'TSImportEqualsDeclaration':
-        referenced =
-          node.importKind !== 'type' &&
-          node.moduleReference.type === 'TSExternalModuleReference' &&
-          matches(node.moduleReference.expression.value);
-        break;
-      case 'CallExpression': {
-        const { callee, arguments: args } = node;
-        referenced =
-          callee.type === 'Identifier' &&
-          callee.name === 'require' &&
-          args[0]?.type === 'StringLiteral' &&
-          matches(args[0].value);
-        break;
-      }
-    }
-  });
-  return referenced;
+function retainedSuggestion({
+  path: file,
+  reason,
+  usedBy = [],
+}: RetainedConfigFile): string {
+  switch (reason) {
+    case 'referenced':
+      return `${file} is also used by ${usedBy.join(', ')}. Remove that use, then run the command again.`;
+    case 'shared':
+      return `${file} also configures ${usedBy.join(', ')}, which stays registered. Change it to use the configuration factory of ${usedBy.join(', ')}, then run the command again.`;
+    default:
+      return `${file} holds changes of this application, so it is not deleted. Review it, delete it once it is no longer needed, then run the command again; its entry in ${CONFIG_ROOT_FILE} is removed for you.`;
+  }
 }

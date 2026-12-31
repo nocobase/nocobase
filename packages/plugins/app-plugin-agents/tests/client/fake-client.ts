@@ -158,6 +158,11 @@ export const clientMocks = {
     );
     return {
       createUuid: actual.createUuid,
+      RequiredMark: actual.RequiredMark,
+      ListEmpty: actual.ListEmpty,
+      ListError: actual.ListError,
+      useFirstLoadFailure: actual.useFirstLoadFailure,
+      ListNoResults: actual.ListNoResults,
       createRealtimeRefresh: actual.createRealtimeRefresh,
       refreshRealtimeQueries: actual.refreshRealtimeQueries,
       useRealtimeReadiness: () => true,
@@ -167,6 +172,13 @@ export const clientMocks = {
       useGuardedClose: actual.useGuardedClose,
       useUnsavedChanges: actual.useUnsavedChanges,
       useUnsavedChangesGuard: actual.useUnsavedChangesGuard,
+      NavigationGuardContext: actual.NavigationGuardContext,
+      NavigationGuardProvider: actual.NavigationGuardProvider,
+      overlayEntryDepth: actual.overlayEntryDepth,
+      useNavigationGuard: actual.useNavigationGuard,
+      useOverlayBackDismiss: actual.useOverlayBackDismiss,
+      OverlayActionsContext: actual.OverlayActionsContext,
+      useSwipeDismiss: actual.useSwipeDismiss,
       PageBreadcrumbProvider: actual.PageBreadcrumbProvider,
       usePageBreadcrumb: actual.usePageBreadcrumb,
       usePageBreadcrumbLevels: actual.usePageBreadcrumbLevels,
@@ -186,7 +198,7 @@ export const clientMocks = {
   },
   i18n: () => ({
     useTranslation: () => ({ t: interpolate, i18n: { language: 'en-US' } }),
-    useLocale: () => ({ locale: 'en-US' }),
+    useLocale: () => ({ locale: 'en-US', locales: [] }),
     withNamespace: (_namespace: string, component: unknown) => component,
   }),
   authorization: () => ({

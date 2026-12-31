@@ -8,7 +8,7 @@ import {
 } from './template.ts';
 
 /**
- * `pnpm create @nocobase/app crm --template=examples` passes every argument after the package name through verbatim, so
+ * `pnpm create @nocobase/app crm --template=pro` passes every argument after the package name through verbatim, so
  * this parses the same argv shape a direct `npx @nocobase/create-app` invocation would produce.
  */
 export const CREATE_ARGS = {
@@ -106,7 +106,7 @@ export function formatHelp(binary: string): string {
     `  $ ${binary} crm`,
     `  $ ${binary} crm --no-install`,
     `  $ ${binary} crm --json`,
-    `  $ ${binary} crm --template=examples`,
+    `  $ ${binary} crm --template=pro`,
     `  $ ${binary} crm --template-tag=beta`,
     '',
     'NOTES',
@@ -116,6 +116,7 @@ export function formatHelp(binary: string): string {
     '  multi-portal is commercial: log in to https://pkg-v3.nocobase.com/ first and select that registry.',
     '  multi-app enables Main hosting and application access in Enterprise; licensed registry access is required.',
     '  It creates Main only. Add and configure independent child applications when needed.',
+    '  tenant includes sub-app and tenant license sync. Use tenant+multi-portal to include portals.',
     '  sub-app enables deployment tooling and platform SSO in Enterprise; licensed registry access is required.',
     '',
     '  The generated app is not configured yet. Configure it inside the app directory with:',

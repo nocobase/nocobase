@@ -22,6 +22,7 @@ import {
   defineClientPlugins,
   defineClientReactProviders,
   resolveAppClientContributions,
+  resolveClientPluginConfigs,
   type AppClientContributionSource,
   type AppClientLocales,
   type AppClientPlugins,
@@ -48,6 +49,13 @@ import {
   type AppClientHeaderActions,
   type AppClientRegisteredHeaderAction,
 } from '../header-actions.js';
+import {
+  applyUserMenuItemOverrides,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItems,
+} from '../user-menu-items.js';
 import {
   readAppClientPublicConfig,
   readAppClientRuntimeConfig,
@@ -83,6 +91,10 @@ export interface AppRuntimeDefinition {
   readonly headerActions?: AppClientHeaderActions;
   /** Hides or replaces header actions by name, the application's own or its plugins' (`AppClientHeaderActionOverride`). */
   readonly headerActionOverrides?: readonly AppClientHeaderActionOverride[];
+  /** The application's own user menu items, beside its plugins' (`AppClientUserMenuItemDefinition`). */
+  readonly userMenuItems?: AppClientUserMenuItems;
+  /** Hides or replaces user menu items by name (`AppClientUserMenuItemOverride`). */
+  readonly userMenuItemOverrides?: readonly AppClientUserMenuItemOverride[];
   readonly sourceExtensions?: readonly AppClientSourceExtension[];
   readonly validate?: AppRuntimeValidator;
 }
@@ -110,6 +122,8 @@ export interface AppRuntimeContext {
   readonly routes: readonly AppClientRegisteredRoute[];
   /** The header's actions in order, overrides applied. Older hand-composed runtimes may omit this. */
   readonly headerActions?: readonly AppClientRegisteredHeaderAction[];
+  /** The account menu items in order, overrides applied. Older hand-composed runtimes may omit this. */
+  readonly userMenuItems?: readonly AppClientRegisteredUserMenuItem[];
   /** The plugins' layout providers and asides, in registration order. Older hand-composed runtimes may omit this. */
   readonly layoutExtensions?: readonly AppClientRegisteredLayoutExtension[];
   readonly validate?: AppRuntimeValidator;
@@ -132,6 +146,10 @@ export function defineAppRuntime(
     headerActions: freezeOptionalList(definition.headerActions),
     headerActionOverrides: definition.headerActionOverrides
       ? Object.freeze([...definition.headerActionOverrides])
+      : undefined,
+    userMenuItems: freezeOptionalList(definition.userMenuItems),
+    userMenuItemOverrides: definition.userMenuItemOverrides
+      ? Object.freeze([...definition.userMenuItemOverrides])
       : undefined,
     routeComponentOverrides: definition.routeComponentOverrides
       ? Object.freeze([...definition.routeComponentOverrides])
@@ -205,16 +223,63 @@ export async function resolveAppRuntime(
       headerActions: plugin.headerActions,
     })),
   ]);
-  for (const { name, routeId } of headerActions) {
-    if (routeId === undefined) continue;
-    const route = routesById.get(routeId);
-    const excluded = contributions.excludedRoutes?.get(routeId);
-    if (route?.componentLoader || (!route && excluded === 'page')) continue;
-    throw new Error(
-      route || excluded === 'group'
-        ? `Header action "${name}" cannot target route group "${routeId}".`
-        : `Header action "${name}" references missing route "${routeId}".`,
+  // A shortcut to a page must name a page that exists or one the application excluded on purpose.
+  const assertShortcutTargets = (
+    subject: string,
+    entries: readonly { readonly name: string; readonly routeId?: string }[],
+  ): void => {
+    for (const { name, routeId } of entries) {
+      if (routeId === undefined) continue;
+      const route = routesById.get(routeId);
+      const excluded = contributions.excludedRoutes?.get(routeId);
+      if (route?.componentLoader || (!route && excluded === 'page')) continue;
+      throw new Error(
+        route || excluded === 'group'
+          ? `${subject} "${name}" cannot target route group "${routeId}".`
+          : `${subject} "${name}" references missing route "${routeId}".`,
+      );
+    }
+  };
+  assertShortcutTargets('Header action', headerActions);
+
+  const userMenuItems = resolveUserMenuItems([
+    {
+      packageName: definition.packageName,
+      source: 'application',
+      userMenuItems:
+        resolveDeclaration(definition.userMenuItems, undefined) ?? [],
+    },
+    ...definition.plugins.plugins.map((plugin) => ({
+      packageName: plugin.packageName,
+      source: 'plugin' as const,
+      userMenuItems: plugin.userMenuItems,
+    })),
+  ]);
+  assertShortcutTargets('User menu item', userMenuItems);
+  // A route sidebar's primary action and footer items are shortcuts too, and each needs a label to show.
+  for (const route of routesById.values()) {
+    if (!route.sidebar) continue;
+    const { primaryAction } = route.sidebar;
+    const links = [
+      ...(primaryAction && 'routeId' in primaryAction ? [primaryAction] : []),
+      ...(route.sidebar.footerItems ?? []),
+    ];
+    assertShortcutTargets(
+      `Route sidebar of "${route.id}" link`,
+      links.map((link) => ({ name: link.routeId, routeId: link.routeId })),
     );
+    for (const link of links) {
+      const target = routesById.get(link.routeId);
+      if (
+        target &&
+        link.title === undefined &&
+        !target.navigation?.title &&
+        !target.breadcrumb?.title
+      )
+        throw new Error(
+          `Route sidebar of "${route.id}" link "${link.routeId}" needs a title: the target page declares neither navigation nor breadcrumb.`,
+        );
+    }
   }
 
   const runtime: AppRuntimeContext = {
@@ -253,6 +318,14 @@ export async function resolveAppRuntime(
         ({ routeId }) => routeId === undefined || routesById.has(routeId),
       ),
     ),
+    userMenuItems: Object.freeze(
+      applyUserMenuItemOverrides(
+        userMenuItems,
+        definition.userMenuItemOverrides ?? [],
+      ).filter(
+        ({ routeId }) => routeId === undefined || routesById.has(routeId),
+      ),
+    ),
     layoutExtensions: resolveLayoutExtensions(
       definition.plugins.plugins.map((plugin) => ({
         packageName: plugin.packageName,
@@ -262,6 +335,17 @@ export async function resolveAppRuntime(
     ),
     validate: definition.validate,
   };
+  const pluginConfigs = resolveClientPluginConfigs(definition.plugins.plugins);
+  if (pluginConfigs.size > 0) {
+    runtime.config.mergeDefaults(
+      Object.fromEntries(
+        [...pluginConfigs.entries()].map(([section, factory]) => [
+          section,
+          factory(runtime),
+        ]),
+      ),
+    );
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
   }

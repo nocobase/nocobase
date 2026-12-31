@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: '기본 데이터 범위',
+  resourceTitle: '기본 접근 범위',
 };
 
 export default koKR;

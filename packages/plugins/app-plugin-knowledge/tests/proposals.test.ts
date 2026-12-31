@@ -31,6 +31,39 @@ describe('knowledge proposals', () => {
     await h?.close();
   });
 
+  it('pages after visibility checks, including own proposals and edit-only filtering', async () => {
+    const { proposals } = h.knowledge;
+    const ids = [];
+    for (const [index, user] of ['member', 'admin', 'member'].entries()) {
+      const proposal = await proposals.propose(h.user(user), {
+        kind: 'update',
+        docId,
+        content: 'edit ' + index,
+        reason: 'Review',
+        source: { ...issue, id: String(index) },
+      });
+      ids.push(proposal.id);
+    }
+    h.projects.set('p1', {
+      id: 'p1',
+      name: 'Acme',
+      leadUserId: 'lead',
+      seenBy: ['lead'],
+    });
+    const viewer = h.user('member');
+    const page = { page: 2, pageSize: 1 };
+    expect(await proposals.listPage(viewer, {}, page)).toMatchObject({
+      total: 2,
+      data: [{ id: ids[0], canDecide: false }],
+    });
+    expect(await proposals.listPage(viewer, { decidable: true }, page)).toEqual(
+      { total: 0, data: [] },
+    );
+    expect(
+      await proposals.listPage(h.user('lead'), { decidable: true }, page),
+    ).toMatchObject({ total: 3, data: [{ id: ids[1], canDecide: true }] });
+  });
+
   it('turns an accepted update into the next version, authored by the agent with its run', async () => {
     const { proposals, docs } = h.knowledge;
     const agent = h.agent('member', 'agent-1', 'run-1');

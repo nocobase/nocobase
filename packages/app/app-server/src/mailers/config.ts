@@ -21,13 +21,24 @@ export interface MailersConfig {
   readonly [name: string]: EmailChannelConfig | string | undefined;
 }
 
+/** A mailer setting that is not valid, naming the field at fault, such as `mailers.system.host`. */
+export class MailerConfigError extends Error {
+  public constructor(
+    public readonly path: string,
+    public readonly reason: string,
+  ) {
+    super(`${path}: ${reason}`);
+    this.name = 'MailerConfigError';
+  }
+}
+
 /** Validate one private transport without opening a connection. */
 export function assertMailerConfig(
   value: unknown,
   path: string,
 ): asserts value is EmailChannelConfig {
   const fail = (field: string, message: string): never => {
-    throw new Error(`${path}${field ? `.${field}` : ''}: ${message}`);
+    throw new MailerConfigError(`${path}${field ? `.${field}` : ''}`, message);
   };
   if (!value || typeof value !== 'object' || Array.isArray(value))
     fail('', 'Must be an SMTP or Resend configuration object.');
@@ -68,14 +79,15 @@ export function assertMailerConfig(
 
 export function assertMailersConfig(config: MailersConfig): void {
   if (!config || typeof config !== 'object' || Array.isArray(config))
-    throw new Error('mailers: Must be a configuration object.');
+    throw new MailerConfigError('mailers', 'Must be a configuration object.');
   for (const [name, value] of Object.entries(config)) {
     if (name === 'default') continue;
     // Do not echo arbitrary keys: a mistaken key may itself contain a secret.
     const path = /^[a-zA-Z][a-zA-Z0-9_-]*$/u.test(name)
       ? `mailers.${name}`
       : 'mailers';
-    if (path === 'mailers') throw new Error('mailers: Invalid service name.');
+    if (path === 'mailers')
+      throw new MailerConfigError('mailers', 'Invalid service name.');
     assertMailerConfig(value, path);
   }
   if (config.default !== undefined)
@@ -93,10 +105,13 @@ export function assertMailerReference(
     name !== name.trim() ||
     name === 'default'
   )
-    throw new Error(`${path}: Must reference a named mailer.`);
+    throw new MailerConfigError(path, 'Must reference a named mailer.');
   const selected = Object.hasOwn(config, name) ? config[name] : undefined;
   if (!selected || typeof selected !== 'object' || selected.enabled === false)
-    throw new Error(`${path}: Referenced mailer is missing or disabled.`);
+    throw new MailerConfigError(
+      path,
+      'Referenced mailer is missing or disabled.',
+    );
   assertMailerConfig(selected, path);
 }
 
@@ -107,11 +122,17 @@ export const validateMailersConfig: ConfigValidator<MailersConfig> = (
   try {
     assertMailersConfig(config);
   } catch (error) {
-    // All messages here are generated above, never from transport/provider responses.
-    context.error(
-      '',
-      error instanceof Error ? error.message : 'Invalid mailers configuration.',
-    );
+    // All messages here are generated above, never from transport/provider responses. The issue names the field at
+    // fault, such as `mailers.system.host`, so an editor can mark that input.
+    if (error instanceof MailerConfigError && error.path.startsWith('mailers'))
+      context.error(error.path.slice('mailers.'.length), error.reason);
+    else
+      context.error(
+        '',
+        error instanceof Error
+          ? error.message
+          : 'Invalid mailers configuration.',
+      );
   }
 };
 
@@ -164,7 +185,54 @@ export function defineMailersConfig(
       MAILERS_DEFAULT: envString('default', { required: false }),
       ...definition.env,
     },
+    fields: {
+      default: { type: 'string', references: 'mailers' },
+      '*.enabled': { type: 'boolean', default: true },
+      '*.host': { required: true },
+      '*.port': { type: 'number', required: true },
+      '*.secure': { type: 'boolean' },
+      '*.apiKey': { required: true },
+      '*.replyTo': { advanced: true },
+      ...definition.fields,
+    },
     public: [],
+    dynamicEntries: {
+      '*': { keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$', reserved: ['default'] },
+    },
+    variants: {
+      '*': {
+        by: 'provider',
+        fields: {
+          smtp: [
+            'enabled',
+            'host',
+            'port',
+            'secure',
+            'auth',
+            'from',
+            'replyTo',
+          ],
+          resend: ['enabled', 'apiKey', 'from', 'replyTo'],
+        },
+      },
+    },
+    writable: [
+      'default',
+      '*.provider',
+      '*.enabled',
+      '*.host',
+      '*.port',
+      '*.secure',
+      '*.auth.user',
+      '*.auth.pass',
+      '*.apiKey',
+      '*.from',
+      '*.replyTo',
+    ],
+    secret: ['*.auth.pass', '*.apiKey', ...(definition.secret ?? [])],
+    // Senders read the mailers on every send, so a saved mailer is used without a restart.
+    apply: 'live',
+    liveMode: 'read-on-use',
     validate: [validateMailersConfig, ...extra],
   });
 }

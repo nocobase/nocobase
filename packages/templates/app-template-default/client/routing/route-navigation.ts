@@ -1,3 +1,17 @@
+import {
+  childRouteParentPath,
+  matchRouteTree,
+  promotedSettingsItems,
+  resolveAppMenu,
+  relativeRoutePath,
+  routeKey,
+  selectNavigationId,
+  stripOptionalRouteItems,
+  type AppMenuConfig,
+  type MatchedAppClientRoute,
+  type RouteNavigationItem,
+  type SidebarMenusConfig,
+} from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
   useAuthorizationRevision,
@@ -5,45 +19,76 @@ import {
   type AuthorizationRequirement,
 } from '@nocobase/app-plugin-authorization/client';
 import { useEffect, useMemo, useState } from 'react';
-import { matchPath, matchRoutes, type RouteObject } from 'react-router';
 
 import { EMPTY_ARRAY } from '#lib/constants';
 import {
   isPersonalSettingsShell,
+  isSystemSettingsShell,
   withSettingsShell,
 } from './settings-shell.js';
 import {
   organizeNavigation,
+  SETTINGS_HOME,
   settingsCatalog,
   settingsNavigation,
   type SettingsCategory,
   type SettingsModule,
 } from '#lib/navigation-transform';
 
-export interface RouteNavigationItem {
-  /** Begin a separate sidebar group before this entry. */
-  readonly startGroup?: boolean;
-  /** Route keys represented by a single sidebar entry whose content uses tabs. */
-  readonly activeRouteKeys?: readonly string[];
-  readonly section?: boolean;
-  readonly route: AppClientRegisteredRoute;
-  readonly children: readonly RouteNavigationItem[];
-}
+export {
+  childRouteParentPath,
+  matchRouteTree,
+  relativeRoutePath,
+  routeKey,
+  type MatchedAppClientRoute,
+  type RouteNavigationItem,
+};
 
 /**
  * Navigation helpers take the registered routes as they are or already gathered (`withSettingsShell`): settings pages
- * always appear under the application's Settings group.
+ * always appear under the application's Settings group. Routes declared with `navigation.visibility: 'optional'` are
+ * left out of the default navigation and can be included explicitly through `client/config/app-menu.ts`.
  */
 export function buildRouteNavigation(
   registered: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
+  /** Keeps the subtree of each route with an independent sidebar (`hasRouteSidebar`) out of this navigation's levels. */
+  sidebarMenus?: SidebarMenusConfig,
 ): RouteNavigationItem[] {
   const routes = withSettingsShell(registered);
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
-    visibleRouteNavigation(routes, denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
+    stripOptionalRouteItems(
+      visibleRouteNavigation(
+        routes,
+        denied,
+        sidebarBoundary(sidebarMenus),
+      ).filter((item) => !isPersonalSettingsShell(item.route)),
     ),
+  );
+}
+
+/**
+ * Full permission-filtered application navigation catalog, including `navigation.visibility: 'optional'` routes and
+ * excluding the System and Personal settings shells. Passed into `resolveAppMenu()` so `client/config/app-menu.ts` can
+ * explicitly pull in optional built-in pages (such as Mail, Agent conversations, or Inbox).
+ */
+export function buildAppNavigationCatalog(
+  registered: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+  /** Keeps the subtree of each route with an independent sidebar (`hasRouteSidebar`) out of this navigation's levels. */
+  sidebarMenus?: SidebarMenusConfig,
+): RouteNavigationItem[] {
+  const routes = withSettingsShell(registered);
+  return organizeNavigation(
+    visibleRouteNavigation(
+      routes,
+      denied,
+      sidebarBoundary(sidebarMenus),
+    ).filter((item) => !isPersonalSettingsShell(item.route)),
+  ).filter(
+    (item) =>
+      !isSystemSettingsShell(item.route) && item.route.name !== SETTINGS_HOME,
   );
 }
 
@@ -114,20 +159,32 @@ export function firstNavigationPage(
   return undefined;
 }
 
+/**
+ * The routes the viewer may open, as navigation: a route without `navigation` lends its entries to its parent's level.
+ * A `boundary` route never does: its subtree belongs to its own sidebar, so without an entry of its own it adds nothing.
+ */
 function visibleRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
+  boundary?: (route: AppClientRegisteredRoute) => boolean,
 ): RouteNavigationItem[] {
   return routes.flatMap((route) => {
     if (denied.has(routeKey(route))) return [];
     const children = visibleRouteNavigation(
       route.children ?? EMPTY_ARRAY,
       denied,
+      boundary,
     );
-    return route.navigation && (route.componentLoader || children.length)
-      ? [{ route, children }]
-      : children;
+    if (route.navigation && (route.componentLoader || children.length))
+      return [{ route, children }];
+    return boundary?.(route) ? [] : children;
   });
+}
+
+function sidebarBoundary(
+  sidebarMenus: SidebarMenusConfig | undefined,
+): (route: AppClientRegisteredRoute) => boolean {
+  return (route) => hasRouteSidebar(route, sidebarMenus);
 }
 
 export function selectedNavigationId(
@@ -140,60 +197,34 @@ export function selectedNavigationId(
     denied,
   ),
 ): string | undefined {
-  const routes = withSettingsShell(registered);
-  const matches = matchRouteTree(routes, pathname);
-  const represented = (
-    nodes: readonly RouteNavigationItem[],
-  ): AppClientRegisteredRoute | undefined => {
-    for (const item of nodes) {
-      if (
-        item.activeRouteKeys?.some((key) =>
-          matches?.some(({ route }) => routeKey(route) === key),
-        )
-      )
-        return item.route;
-      const child = represented(item.children);
-      if (child) return child;
-    }
-    return undefined;
-  };
-  const active = represented(items);
-  if (active) return routeKey(active);
-  const pages = navigationPages(items);
-  const visible = new Set(pages.map(routeKey));
-  const selected =
-    matches
-      ?.map(({ route }) => route)
-      .reverse()
-      .find(
-        (route) =>
-          route.componentLoader &&
-          route.navigation &&
-          visible.has(routeKey(route)),
-      ) ??
-    (matches
-      ? undefined
-      : pages
-          .filter((route) =>
-            matchPath({ path: route.path, end: false }, pathname),
-          )
-          .sort((a, b) => b.path.length - a.path.length)[0]);
-  return selected ? routeKey(selected) : undefined;
-}
-
-function navigationPages(
-  items: readonly RouteNavigationItem[],
-): AppClientRegisteredRoute[] {
-  return items.flatMap(({ route, children }) => [
-    ...(route.componentLoader ? [route] : []),
-    ...navigationPages(children),
-  ]);
+  return selectNavigationId(withSettingsShell(registered), pathname, items);
 }
 
 const NONE_DENIED: ReadonlySet<string> = new Set();
 
+/**
+ * The System settings pages `appMenu` places in the main sidebar, resolved against every registered route rather than
+ * the permitted ones: whether a page belongs to the main sidebar is configuration, so it holds while the permission
+ * check loads or reruns, and a page the viewer may not open is refused by its own guard.
+ */
+export function promotedSettingsNavigation(
+  registered: readonly AppClientRegisteredRoute[],
+  appMenu: AppMenuConfig | undefined,
+): RouteNavigationItem[] {
+  if (!appMenu) return [];
+  return promotedSettingsItems(
+    resolveAppMenu(
+      buildAppNavigationCatalog(registered, NONE_DENIED),
+      appMenu,
+      buildSettingsNavigation(registered, NONE_DENIED),
+    ),
+  );
+}
+
 export function useRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
+  /** The shell's `sidebarMenus`: routes with an independent sidebar keep their subtree out of `items` and `catalog`. */
+  sidebarMenus?: SidebarMenusConfig,
 ) {
   const client = useAuthorizationClient();
   // Recheck mounted menus after session or realtime permission invalidation.
@@ -251,62 +282,153 @@ export function useRouteNavigation(
   const denied = (guards.length && result?.denied) || NONE_DENIED;
   return {
     loading,
-    items: loading ? [] : buildRouteNavigation(routes, denied),
+    items: loading ? [] : buildRouteNavigation(routes, denied, sidebarMenus),
+    catalog: loading
+      ? []
+      : buildAppNavigationCatalog(routes, denied, sidebarMenus),
     denied,
   };
 }
 
-export function matchRouteTree(
+/**
+ * The menu `sidebarMenus` gives a route's independent sidebar: by the route's `id`, or by its `name` for an application
+ * route. `false` turns the sidebar off; `undefined` keeps the default menu.
+ */
+export function routeSidebarMenu(
+  route: AppClientRegisteredRoute,
+  sidebarMenus: SidebarMenusConfig | undefined,
+): AppMenuConfig | false | undefined {
+  if (!sidebarMenus) return undefined;
+  if (route.id in sidebarMenus) return sidebarMenus[route.id];
+  return route.source === 'application' ? sidebarMenus[route.name] : undefined;
+}
+
+/** Whether a route shows its subtree in an independent sidebar: it declares `sidebar` and `sidebarMenus` keeps it. */
+export function hasRouteSidebar(
+  route: AppClientRegisteredRoute,
+  sidebarMenus: SidebarMenusConfig | undefined,
+): boolean {
+  return (
+    route.sidebar !== undefined &&
+    routeSidebarMenu(route, sidebarMenus) !== false
+  );
+}
+
+/** The route whose independent sidebar the location is inside, the way `layout: 'fullWidth'` is found. */
+export function findActiveRouteSidebar(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
-) {
-  const toMatch = (
-    nodes: readonly AppClientRegisteredRoute[],
-    parentPath = '',
-  ): RouteObject[] =>
-    nodes.map((route) => ({
-      path: relativeRoutePath(route, parentPath),
-      handle: route,
-      children: toMatch(
-        route.children ?? EMPTY_ARRAY,
-        childRouteParentPath(route, parentPath),
-      ),
-    }));
-  return matchRoutes(toMatch(routes), pathname)?.map((match) => ({
-    ...match,
-    route: match.route.handle as AppClientRegisteredRoute,
-  }));
+  sidebarMenus: SidebarMenusConfig | undefined,
+): AppClientRegisteredRoute | undefined {
+  const candidate = matchRouteTree(routes, pathname)?.find(
+    ({ route }) => route.sidebar,
+  )?.route;
+  return candidate && hasRouteSidebar(candidate, sidebarMenus)
+    ? candidate
+    : undefined;
 }
 
 /**
- * A registered route's path relative to its parent's, as the router nests it. Registered paths are absolute; a route at
- * its parent's own path (a group's home page, a pathless group) nests with an empty path.
+ * The main menu's view of routes with an independent sidebar: each stays one entry without its children, which live in
+ * its own sidebar. A group, having no page of its own, leads to the first page of its subtree the viewer may open.
  */
-export function relativeRoutePath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  if (!parentPath) return route.path;
-  if (
-    route.path === parentPath ||
-    parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-  )
-    return '';
-  return route.path.slice(parentPath === '/' ? 1 : parentPath.length + 1);
+export function collapseRouteSidebars(
+  items: readonly RouteNavigationItem[],
+  sidebarMenus: SidebarMenusConfig | undefined,
+): RouteNavigationItem[] {
+  return items.flatMap((item) => {
+    if (!hasRouteSidebar(item.route, sidebarMenus)) {
+      const children = collapseRouteSidebars(item.children, sidebarMenus);
+      return [
+        children.every((child, index) => child === item.children[index])
+          ? item
+          : { ...item, children },
+      ];
+    }
+    if (item.route.componentLoader) return [{ ...item, children: [] }];
+    const target = firstNavigationPage(item.children);
+    if (!target) return [];
+    return [
+      {
+        ...item,
+        route: Object.freeze({
+          ...item.route,
+          path: target.path,
+          componentLoader: target.componentLoader,
+        }),
+        children: [],
+      },
+    ];
+  });
 }
 
-/** The path a route's children are relative to. */
-export function childRouteParentPath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  return parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-    ? parentPath
-    : route.path;
+/**
+ * The permission-filtered entries of a route's independent sidebar: its own subtree, the route itself excluded. A page
+ * hides everything below it, so the sidebar is empty when the viewer may not open the route or any of its ancestors in
+ * `routes`, even for a child that skips its own check.
+ */
+export function buildRouteSidebarNavigation(
+  sidebarRoute: AppClientRegisteredRoute,
+  denied: ReadonlySet<string>,
+  routes: readonly AppClientRegisteredRoute[],
+): RouteNavigationItem[] {
+  const ancestry = findRouteAncestry(routes, sidebarRoute.id) ?? [sidebarRoute];
+  if (ancestry.some((route) => denied.has(routeKey(route)))) return [];
+  return visibleRouteNavigation(sidebarRoute.children ?? EMPTY_ARRAY, denied);
 }
 
-export function routeKey(route: AppClientRegisteredRoute): string {
-  return `${route.packageName}:${route.path}:${route.id}`;
+/** A registered route by its `id` and the routes above it, outermost first. */
+function findRouteAncestry(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute[] | undefined {
+  for (const route of routes) {
+    if (route.id === id) return [route];
+    const nested = findRouteAncestry(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return [route, ...nested];
+  }
+  return undefined;
+}
+
+/** A registered route by its `id`, at any depth. */
+export function findRouteById(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute | undefined {
+  for (const route of routes) {
+    if (route.id === id) return route;
+    const nested = findRouteById(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+/**
+ * The route key of the menu entry a page declared with `useNavigationSelection`: a full route ID, or a route name of
+ * the menu, which may also be completed with `packageName`. Undefined when the menu holds no such entry.
+ */
+export function declaredNavigationKey(
+  items: readonly RouteNavigationItem[],
+  declared: string | undefined,
+  packageName?: string,
+): string | undefined {
+  if (!declared) return undefined;
+  const qualified = packageName ? `${packageName}:${declared}` : undefined;
+  let byName: RouteNavigationItem | undefined;
+  const visit = (
+    nodes: readonly RouteNavigationItem[],
+  ): RouteNavigationItem | undefined => {
+    for (const item of nodes) {
+      if (item.route.id === declared || item.route.id === qualified)
+        return item;
+      if (!byName && item.route.name === declared) byName = item;
+      const nested = visit(item.children);
+      if (nested) return nested;
+    }
+    return undefined;
+  };
+  const found = visit(items) ?? byName;
+  return found ? routeKey(found.route) : undefined;
 }
 
 /** Pure groups can span shells; a page and its descendants always share their shell. */

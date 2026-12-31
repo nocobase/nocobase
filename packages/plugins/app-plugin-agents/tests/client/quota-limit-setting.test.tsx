@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { callsTo, clientMocks, resetApi } from './fake-client.js';
+import { callsTo, clientMocks, resetApi, toasts } from './fake-client.js';
 import { runner } from './fixtures.js';
 import { renderPage } from './render.js';
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -10,42 +10,55 @@ const { QuotaLimitSetting } =
 afterEach(cleanup);
 beforeEach(() =>
   resetApi({
-    'PATCH agents/runners/r1': (request) =>
+    'PATCH settings/agents/runners/r1': (request) =>
       runner('r1', request.json as object),
   }),
 );
 it('validates and saves a ceiling, preserving other tools, and can remove it', async () => {
   const data = runner('r1', { canManage: true, quotaLimits: { codex: 90 } });
   const view = renderPage(
-    <QuotaLimitSetting runner={data} tool='claude' now={Date.now()} />,
+    <QuotaLimitSetting
+      runner={data}
+      tool='claude'
+      now={Date.now()}
+      onClear={() => {}}
+    />,
   );
   const input = screen.getByRole('spinbutton');
   fireEvent.change(input, { target: { value: '101' } });
-  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.getByRole('alert')).toHaveClass('text-destructive');
   expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true);
   fireEvent.change(input, { target: { value: '80' } });
   fireEvent.click(screen.getByRole('button'));
   await waitFor(() =>
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
   );
-  expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
-    quotaLimits: { codex: 90, claude: 80 },
+  // Only this tool is sent: the server keeps the other tools' ceilings as it has them then.
+  expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
+    quotaLimitsPatch: { claude: 80 },
   });
+  await waitFor(() =>
+    expect(toasts.at(-1)).toMatchObject({
+      type: 'success',
+      title: 'runtimes.quota.ceilingSaved(tool=tools.claude,value=80)',
+    }),
+  );
   view.unmount();
   renderPage(
     <QuotaLimitSetting
       runner={{ ...data, quotaLimits: { claude: 80 } }}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button'));
   await waitFor(() =>
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(2),
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(2),
   );
-  expect(callsTo('PATCH', 'agents/runners/r1')[1]?.json).toEqual({
-    quotaLimits: null,
+  expect(callsTo('PATCH', 'settings/agents/runners/r1')[1]?.json).toEqual({
+    quotaLimitsPatch: { claude: null },
   });
 });
 it('shows a reached ceiling and keeps settings read only without management permission', () => {
@@ -68,16 +81,20 @@ it('shows a reached ceiling and keeps settings read only without management perm
       })}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   expect(screen.getByRole('status').textContent).toContain(
     'runtimes.quota.ceilingReached',
   );
   expect(screen.getByRole('status').getAttribute('data-tone')).toBe('amber');
+  // A tag is the standard badge, in its tone's colors.
+  expect(screen.getByRole('status').getAttribute('data-slot')).toBe('badge');
   expect(screen.getByRole('status').getAttribute('title')).toBe(
     'runtimes.quota.ceilingPaused',
   );
   expect(screen.getByRole('spinbutton').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('shows an empty disabled input when a viewer has no configured ceiling', () => {
@@ -86,6 +103,7 @@ it('shows an empty disabled input when a viewer has no configured ceiling', () =
       runner={runner('r1', { canManage: false })}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   const input = screen.getByRole('spinbutton') as HTMLInputElement;
@@ -113,7 +131,12 @@ it('clears the reached label after the saved ceiling is raised above usage', () 
     ],
   });
   const view = renderPage(
-    <QuotaLimitSetting runner={data} tool='claude' now={Date.now()} />,
+    <QuotaLimitSetting
+      runner={data}
+      tool='claude'
+      now={Date.now()}
+      onClear={() => {}}
+    />,
   );
   expect(screen.getByRole('status')).toBeTruthy();
   view.unmount();
@@ -122,6 +145,7 @@ it('clears the reached label after the saved ceiling is raised above usage', () 
       runner={{ ...data, quotaLimits: { claude: 80 } }}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   expect(screen.queryByRole('status')).toBeNull();

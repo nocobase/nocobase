@@ -1,5 +1,401 @@
 # @nocobase/app-plugin-authentication
 
+## 3.0.0-beta.8
+
+### Minor Changes
+
+- 0e2d7ef: The guide pages are gone from System settings › Authentication: passkeys come with `@nocobase/app-plugin-auth-passkey`, and single sign-on and two-factor authentication are set up on the page itself.
+
+  - Removed: `/settings/authentication/sso` and `/settings/authentication/passkey`, `AUTHENTICATION_SSO_GUIDE_ROUTE_ID`, `AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`, `AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`, the `authenticationSsoGuide` and `authenticationPasskeyGuide` ejectable units, and the entries `client/page-parts/sso-guide-page` and `client/page-parts/method-guide-page`. A project that ejected a guide removes the page or keeps its own copy of the content.
+  - `GET /api/authentication/settings` no longer returns `guide` and `configNote` with a method.
+  - A placeholder's `activationPrompt` is shown as one line with a copy button. `passkeyPlaceholder` offers the passkey plugin while it is not registered.
+  - An authenticator type can bring the whole text of its button on the sign-in page as `signInText`, which `useAuthenticatorSignInButtons()` returns as `text`.
+  - An authenticator type can bring a `description` for the browser, in which `{{link}}` leads to Account and security, and can report a failure in the person's language with `AuthenticatorError`.
+  - A field's `placeholder` can be a function of the application, to show the value in effect while a setting is empty.
+  - Sign-in attempts with a passkey are audited like those with a password.
+
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- 4b3b8b2: Reduce time spent checking secret fields and listing sign-in methods without retaining redaction decisions across requests.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-client@4.0.0-beta.30
+
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- 0b6afc3: Two-factor authentication is built in. It is off by default; an administrator turns it on with one switch in System settings › Authentication, without a restart and without code.
+
+  - Each person who wants it sets it up on Personal settings › Account and security with an authenticator app, saves backup codes, and can replace the codes or turn it off there. The QR code is drawn in the browser.
+  - Signing in with a password then asks for the six-digit code or a backup code, and can trust the device. People who have not set it up, and social, OIDC and LDAP sign-in, are not asked.
+  - The new `two-factor` authenticator has the settings `issuer` and `trustDeviceDays` (0 to 365, 0 asks at every sign-in). `GET /api/authentication/capabilities` reports `trustDeviceDays`.
+  - A migration adds `user.twoFactorEnabled` and the `twoFactor` table. An application that created them from the former guide keeps its own, with the people enrolled; the migration only adds the columns its table lacks, and rolling back removes nothing of it.
+  - A sign-in page needs `useAuthenticatorSignInMethods()` to show the second step, and takes its heading from the new `useTwoFactorChallenge()`.
+  - Its description on the settings page links to Account and security, where people set it up.
+  - The two-factor guide page, its `authenticationTwoFactorGuide` ejectable unit and its texts are gone. `AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID` is deprecated and names no route any more. `qrcode.react` is a new peer dependency.
+
+- 95224fb: Manage every way to sign in on one page: System settings › Authentication now has an Authenticators tab with the list on the left and the chosen authenticator's settings on the right, and a Sessions & security tab.
+
+  - Add, change, test, turn on or off and delete social, OIDC and other plugins' authenticators in place. The switch at the top of an authenticator applies at once, without a restart, and keeps unsaved changes; everything else, sign-in with a username and bearer token access included, is saved with its form. Email and password holds the password rules, registration and recovery. The single sign-on guide is gone; its address and those of the former tabs lead to the new places.
+  - Password sign-in can be turned off there (`auth.emailAndPassword.enabled`, `passwordSignIn` in `PATCH /api/authentication/settings`). Sign-in by email and by username and password registration stop at once; passwords and usernames are kept. `GET /api/authentication/capabilities` reports `passwordSignInAvailable`, and `usePasswordSignInAvailable()` lets a sign-in page leave out its password form.
+  - The last way to sign in cannot be turned off, restored to off or deleted: the server answers `400` `AUTHENTICATION_LAST_SIGN_IN_METHOD`.
+  - While password sign-in is off, a person cannot unlink the last account they can still sign in with, on Account and security or through `POST /api/auth/unlink-account`.
+  - Social and OIDC sign-in show the provider's icon on the sign-in, Account and security and settings pages, unless the type registers its own.
+  - A social sign-in takes an optional `label`, the name on its button and in the list of authenticators, as OIDC does; without one the button shows the provider's name.
+  - `authenticatorPlaceholdersToken` lets a plugin or application offer an authenticator type that is not running yet, with how to activate it, and a type's `settingsForm` receives the type, fields, saved secrets, problems and callback URL.
+  - `client/page-parts/authentication-settings-page` exports `AuthenticatorsTab` in place of `MethodsTab`, `RegistrationTab` and `PasswordTab`, and no longer `Issues`: a project that ejected the Authentication page ejects it again.
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- cba3b38: System keys and Review member keys keep the search box, the filters and the New system key button when a search or filter fails, so it can be changed or cleared without reloading the page. The Authentication settings ask before unsaved changes to Email & password are left for another page through a link, the back arrow of a phone or the browser's Back.
+- bb5954b: Changing a password or display name and inviting users now ask before Cancel, the close button, Escape or a click outside drops what was typed. While a password or display name is being saved, its dialog stays open and the browser's Back button does not leave the page.
+
+  A failed save now shows above the first field of the change password, display name, invite users, new role and model service dialogs and of the Appearance page, and what was typed stays. A wrong current password, a new password of the wrong length, two new passwords that differ and an Appearance value the server refuses are told under their own fields.
+
+  The model service dialog marks its required fields, and deleting a role asks in an alert dialog that a click outside no longer closes.
+
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [9932395]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.3
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 4e47726: Keep session preparation and shutdown error handling consistent across authentication entry points.
+- 299fe15: Show the required asterisk after the label of every required field when editing a model price, changing the password or display name, editing a mail template or label, and adding a department, members or a job title.
+- 89b4fcd: Show the column headings of the sign-in methods, notification channels, notification templates, delivery log, plugins and database fields lists in the same size, weight, height, padding and color as the other settings lists. Notification templates marks a channel type without a configured channel with a warning icon and tooltip instead of a second heading line, and shows its categories as lighter, shorter rows. The plugins list no longer repeats the enabled and not-enabled counts as bars inside the table.
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- f04a12b: Add, edit, test, enable and delete authenticators through `/api/authentication/settings/authenticators`, and turn username sign-in, command line sign-in and API keys on or off, change or restore them from their rows on the Authentication settings page. The page shows which configuration turns each sign-in method on, and tells a method that is off or could not be used from one that is not configured. A change that could cut people off from their accounts asks first, and an authenticator something else uses is not deleted. The sign-in page shows enabled authenticators without code changes through `useAuthenticatorSignInButtons()` and `useAuthenticatorSignInMethods()`, and authenticator types can add panels to the account security page. An authenticator can also manage which accounts it links to people. To adopt the hooks in an existing application, follow the authenticators section of the `nocobase-app-upgrade` Skill.
+
+### Patch Changes
+
+- 0059b6b: The Account and security page shows linked accounts, two-factor authentication and passkeys above the signed-in devices. A provider an authenticator configures is listed there under its sign-in page name, in the person's language, with the icon its type registers. `GET /api/authentication/providers` returns them as the optional `label` and `authenticatorType`; `name` is unchanged.
+- c599f41: The prompts of the single sign-on and social sign-in guides configure `auth.authenticators` instead of `genericOAuth()` and `socialProviders`, and no longer ask for `signInButtons` or an account linking setting, which authenticators make unnecessary. For Feishu, DingTalk and WeCom, which do not follow the OIDC standard, the prompt contains an authenticator type to register in the application. The Skill describes how an application provides a type of its own.
+- 021b633: Export `useSessionIdentity()` from the client entry: who is signed in as `user id:session id`, or `null` while nobody is or outside `AuthenticationProvider`, so a plugin can follow sign-in and sign-out without requiring the provider.
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [f04a12b]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- ae95a11: Configure the ways to sign in as plain data under `auth.authenticators`: usernames, device authorization, bearer tokens, social and OIDC providers, and API keys. A change in `config.yml` or the configuration store applies on every instance without a restart, and one broken entry no longer affects the others. Plugins add their own types with `authenticatorTypesToken`, `defineAuthenticatorVariant()` and `clientAuthenticatorTypesToken`. Existing `plugins` and `socialProviders` keep working and win over an authenticator with the same id.
+- 4ba202d: API keys and agents can be given the operations and system settings that used to be out of their reach; page access is not one of them. Operations that used to be reserved for signed-in people, such as changing roles, data rules, accounts, authentication, mail and model services, managing API keys, deleting approval flows and editing knowledge, are now marked sensitive or high risk instead: select-all and templates, a plugin's own included, never tick them, a high-risk one asks for a confirmation, and their endpoints accept a key or an agent that was given the action.
+
+  A personal key that follows its owner (Same as me) takes every action its owner may take through the API, reading the user directory and high-risk actions included; only page access and browser sign-in flows stay out of its reach. An agent works with Community approvals by the approval permissions it was given and its person holds; what it does is recorded in the history as done by an agent, and what a person does in their own name, such as approving, stays closed to it. The initial permissions of a Custom personal key leave out every sensitive and high-risk action. An agent that follows its person's business permissions takes no high-risk action: give it a custom scope and select the action by name. A key or an agent that manages API keys can never give a key more than it holds itself. An agent edits or manages knowledge only when it was given `kb.knowledge/edit.*` or `manage.*` by name. It edits a skill only when it was given `agents.skills/manage` or `agents.workspace/edit.*` itself, not because its person created the skill.
+
+  For plugin authors: declare `risk: 'sensitive' | 'high'` instead of `humanOnly`, which is for `page:*` only, and accept scoped credentials on the route with `auth.required({ scopedKeys: true })`. `Authorization.risk(resource, action)` reads an action's risk, and an issued credential's `actions()` answers what it was given. `ScopedApiKeys.templatePermissions()` still returns a template's risky actions. An ejected New personal key page calls `applyTemplate` instead of `chooseTemplate` and drops its `confirming` dialog. `HUMAN_ONLY_SETTINGS` and `HUMAN_ONLY_BUSINESSES` of the agents plugin and `HUMAN_ONLY_KEYS` and `KEY_EXCLUDED_KEYS` of the approvals plugin are gone.
+
+### Patch Changes
+
+- 98e3163: Let people see and change their display name in Account & security.
+- 9e91683: Show the providers of the single sign-on and social sign-in guides as a single choice, give the guide's labels, copy buttons and deployment step a consistent style, and make a missing public address stand out from the note about where the value is set.
+- c377b0f: Unify System settings page headers, refresh buttons, and mobile filter toolbars across core plugins and the Default template: keep `PageHeader` actions aligned on the right on every viewport with icon-only action buttons below `sm`, place one consistent outline icon Refresh button at the far right of non-form settings headers, inline the Personal API keys link into the API keys header note, remove Scheduler's disabled placeholder New task button, and collapse mobile (`< 768px`) list filter bars into a single row with a search input (or primary range selector) and a bottom filter sheet.
+- 16ec355: Polish several system settings pages. Authentication renames its sign-in preview to "Sign-in page contents", since it lists both shown and hidden entries. The system key search and the MCP module search show a magnifier and a button that clears the search in one click; clearing the MCP search keeps which modules are open. "Reset to default" on Appearance and the other configuration settings is a small button with a restore icon that reads as clickable without hovering. The page size menu on Departments & members and Job titles is the same menu as the Users list, still offering 10, 20 and 50.
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [3900b4a]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/audit@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 33b859f: Clarify the Chinese copy of the invitation dialog, Account and security, Notifications and My mailboxes, and show a pointer cursor on the "Go to Preferences" and "Show runs" links.
+- Updated dependencies [5964de1]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 5879c10: Edit the registration, password and session settings in place on System settings › Authentication.
+
+  - The Registration, Password & recovery and Sessions & security tabs are forms of setting cards with a save bar that appears once something changed. Saving sends only the changed settings with the configuration revision; when someone else saved first, their values are loaded and the input is kept. Leaving the page with unsaved changes asks first.
+  - Self-registration, sign-in after registering, email verification, password lengths, password reset and its mailer, session lifetime and refresh, session storage, the session cookie cache and rate limiting can be changed there, and apply to new requests without a restart. Email verification is refused while the application has no verification email sender.
+  - A setting an environment variable, the code or `config.locked` fixes, or every setting while the application keeps no configuration store or the reader lacks the new `Configure` permission of Authentication, shows its value as text with where it comes from.
+  - Password reset and email verification send through the application mailers chosen at each email, so the first mailer added on System settings › Notifications, or a changed default, is used without a restart. The mailer select follows the default mailer unless another is chosen, and lists every other mailer once by name.
+  - Email verification no longer needs code: while it is required and the code sends no verification email itself, the verification email goes out through the same mailer as password reset, in English and Chinese like the reset email. A code callback still takes precedence. Turning verification on is refused until a mailer and `app.publicOrigin` let the email be sent, and turning password recovery on is refused until something can send the reset email.
+  - The Invitation emails row on Registration chooses the invitation mailer (`users.invitations.mailer`) the same way, saved with the other settings in one update and used by the next invitation.
+  - Without any mailer or other sender, the mailer row shows no select, only a link to adding an email channel on System settings › Notifications, and email verification and the new Invitation emails row on Registration show the same link. A sender the deployment sets, such as `auth.email` or a legacy channel, is shown as it is.
+  - The Sessions & security card of accounts that cannot sign in counts disabled users and service accounts, as Authentication refuses them and leaving out deleted accounts: "None" when there are none, otherwise the number, with disabled users linking to User management filtered to them for those who may open it. `GET /api/authentication/settings` reports them as `security.blockedAccounts`.
+  - When saving is refused, the reason the server gives shows under the setting it names, and a reason no setting holds is listed in the save bar.
+  - The Sign-in methods tab lists the methods in a table like the other settings tables, with the status badges they use.
+  - `PATCH /api/authentication/settings` saves the settings, and `GET /api/authentication/settings` reports for each setting whether it is `editable`, the mailers password reset can use, and the `configuration` revision.
+  - The "How to change" snippets and the explanations under each setting are gone: the setting names, controls, options and units say what they do, and only the problems at the top, input errors and where a fixed value comes from remain.
+
+### Patch Changes
+
+- dda452b: Harden the authentication boundary. Disabled and deleted accounts are refused on every `/api/auth/*` endpoint, whatever credential they present, and neither the session cookie cache nor a shared cache's copy of the session keeps a revoked session or a disabled or deleted account signed in, including on Better Auth's own `/get-session`. Better Auth's rate limits and session IP addresses use the address anchored to the connection peer, so forged forwarding headers no longer bypass sign-in limits and direct connections no longer share one bucket; invalid `trustedProxies` entries stop startup. Trailing slashes no longer skip the audit, which now also records password reset requests, email changes, account deletion, session revocation, account linking, provider sign-ins, device, two-factor and passkey operations, and the ID of created or revoked API keys. Better Auth logs follow the application log level with their details redacted. In production the initial administrator seed refuses to run without `users.initialAdmin` or with the example password, and the initial password must respect the configured password lengths; installations that already ran this seed see a checksum warning on the next `nocobase db apply`, which `nocobase db repair` clears. Every key in `auth.secrets` must be non-empty and not the example placeholder. OAuth tokens are encrypted at rest by default, Better Auth uses the cache as secondary storage only when the cache is shared between instances, every password reset ends earlier sessions and live connections, reset links issued before the password last changed stop working, an administrator's password reset, disable or deletion removes pending reset links, a link sent before an account was disabled stays invalid after it is enabled again, whatever the configured link lifetime (a new `lastDisabledAt` column on users records when each account was last disabled; the upgrade fills it in for accounts that are disabled at that time), and changing a user's email asks for verification again. The API documentation refuses issued credentials such as agent run tokens, and the username availability check requires a sign-in while sign-up is closed.
+- 7643de5: System settings › Authentication no longer reports single sign-on or social sign-in as on when its providers lack required settings. A provider configured without its client id or client secret, or a `genericOAuth()` provider without a discovery or authorization URL, is now named on its row with what it lacks, and the row shows "Incomplete" while no provider is complete. `GET /api/authentication/settings` reports this as the `incomplete` status and the new `incompleteProviders` field.
+- af5da5b: Keep people signed in when a session read fails with a server error, a rate limit or a lost connection, and keep a signed-in page mounted while the session is read again. Changing the password with "Sign out of other devices" now takes the new session in place, so this device stays marked current and realtime follows it. The device list says to sign in again instead of offering a retry that keeps failing, the password actions ignore a second submit, and a `redirect` with control characters no longer breaks sign-in. The unused `redirectTo` option of the password sign-in and registration actions is removed, error messages no longer load every English page message, and the skill and README now match Better Auth 1.7 and the current permission model.
+- 85b372e: Keep authentication filters scoped, match literal text across databases, and guard concurrent account updates.
+- 85b372e: Recognize multiple generic OAuth registrations and list only complete providers with their type for account linking.
+- 85b372e: Isolate people from service accounts in user management, defer session changes until commit, and index active directory searches.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- af5da5b: Signing out now leaves the signed-in pages as soon as the server confirms it, even when the next session read fails, and a password change that signs out other devices keeps this device marked current until its new session can be read. `useAuthentication()` adds `signedOut()`, `adoptSession(token)` and `pendingSessionToken`.
+- 3b3e2a0: Fix invitation identity checks and concurrent state changes, large role filters, scoped account creation and preference updates. Clean up deleted users' preferences and direct role assignments.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/mailer@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 2.0.0-beta.35
+
+### Minor Changes
+
+- e7729f6: Add batched person lookups, historical names, filtered directory pages and counts, and transactional hooks for single and bulk account removal.
+
+### Patch Changes
+
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/db@1.0.0-beta.35
+
+## 2.0.0-beta.34
+
+### Patch Changes
+
+- d9fd004: Open the single sign-on, social sign-in, two-factor and passkey guides from System settings › Authentication again. "How to enable" changed the address but kept showing the settings page. An application that replaces or ejected the Authentication page has to place `<Outlet />` from `react-router` at the end of it to show the guides.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+- Updated dependencies [1f2e5ee]
+- Updated dependencies [dd7aa0a]
+  - @nocobase/app-client@4.0.0-beta.22
+  - @nocobase/app-server@5.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.4
+  - @nocobase/authorization@1.0.0-beta.21
+
+## 2.0.0-beta.33
+
+### Patch Changes
+
+- 5339f7b: Signed-in users enter the application without waiting for the WebSocket connection. Sign-in, sign-out and account switches still reconnect it as the current identity in the background, first permission and page reads go over HTTP at once instead of waiting up to ten seconds for a slow or blocked connection, and a later acknowledgement still revalidates permissions and refreshes data. The Default template replaces the full-screen "Unable to connect" page with a non-blocking warning notice below the header for offline devices and connections that cannot open, with a Retry now action, and hides it when the network recovers. On a phone the notice keeps to one line and unfolds to show its full message.
+- 0eecfbe: Answer `400 INVALID_ARGUMENT` with reason `INVALID_USERNAME` and a field violation on `username` when creating a user, editing a user or accepting an invitation with a username that breaks the username rules, instead of a 500. The New user, Edit user and invitation forms now state the username rules under the field, check them before sending, show the server's refusal under Username, and explain a save whose result is unknown with a Retry action that sends the original input again. Only a retry refused for a reason that proves the first save was never made (an invalid or taken username, email or password) frees the form for a corrected save; any other refusal keeps the original operation key and points to the Users list. A reopened form asks to check the list before saving anew. The invitation page locks the details while an acceptance's result is unknown, retries only that request, and sends the invitee to sign in when the retry finds the account already created.
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [55ceadd]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-server@5.0.0-beta.20
+
+## 2.0.0-beta.32
+
+### Minor Changes
+
+- 718e9b2: A plugin that configures a single sign-on or social provider for its own use can now hide it with `signInMethodsToken`'s `hideProvider(providerId)`: the Authentication settings page and `GET /api/authentication/providers` leave it out, so it is not shown as a configured provider, does not turn the single sign-on row on and is not offered for linking in Account and security. The plugin adds its own row with `add()` to show its status.
+
+  The Authentication settings page keeps Add a provider on the single sign-on and social rows once they are on, links to User management only for those who may read users and points to the row actions there, copies each configuration example with one click, translates its comments and notes every value an environment variable sets, and shows a spinner on Retry while the settings are read again. The single sign-on, two-factor and passkey guides lead their breadcrumb through Authentication, and stay available when the Authentication page is replaced or ejected; the single sign-on guide names social sign-in in its title and breadcrumb when it guides one, starts over when the address switches between the two, and translates the Feishu, DingTalk and WeCom presets and the comments of its configuration example. A method's database migration is shown as a translated note beside its code (`configNote` in `GET /api/authentication/settings`). The menu uses its own icon, the pages use the shared page container and header (`SettingsPage` stays exported for ejected pages), and every language now translates the whole plugin.
+
+  Account and security only offers Change password once it knows the person has a password, empties the Change password dialog when it is cancelled, ignores a password change answered after the dialog was closed and sends no second change until the first is answered, shows a spinner, an error and a retry while devices, linked accounts or providers load or fail instead of listing every provider as not linked, and stops acting on a list whose refresh failed until it is read again, re-enables Link when linking returns no address, asks before unlinking an account and before signing out of all other devices, and explains `SESSION_NOT_FRESH`, `ACCOUNT_NOT_FOUND` and `APP_ACCESS_DENIED`. The authorization plugin binds the new `authenticationPermissionCheckToken`, through which these pages check permissions.
+
+- 218da73: Let an application declare which sign-in methods its sign-in page renders with `authentication({ signInMethods })`. The Authentication settings page then lists those under the name the application configured, such as LDAP's `ldap.label`, and marks an enabled method the sign-in page does not show. A method can also give its entry's default name (`entryTitle`), and the page shows the id to declare beside a method it marks as not shown.
+- 6b96db6: Add `Auth.withTransaction(transaction, work)`, which gives trusted server code typed operations to find, create, link, update and lock users and accounts in a transaction it owns, with the authentication hooks applied.
+
+### Patch Changes
+
+- 2dbf444: Record LDAP sign-ins in the audit log and describe them as public in the API document.
+- 52a582f: The "What the sign-in page shows" panel on the Authentication settings page now lists an enabled sign-in method that another plugin adds to the sign-in page, such as a platform's own single sign-on, instead of reporting that no third-party sign-in buttons are shown.
+- 585f28e: Report missing configuration sections required by registered server plugins and their providers during configuration checks.
+- 585f28e: Enable validated scalar overrides for client settings, locale, logging, API limits, authentication, agents and mail. Refresh client settings on the next page request and restrict concurrency writes to the default backend selector.
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- b0bb42e: Separate the Users page from account actions, enforce record scopes on directory queries and account changes (including previously ejected write routes), and require a sign-in session for personal preferences.
+- de55a43: User management now invites people, resets passwords and deletes users from `/settings/users`. Holders of the invite grant get an Invite users dialog, which takes several addresses and the roles the new accounts get and shows each address's result with a link to copy when no email went out, and the open invitations under the list, each with Copy new link for its inviter, Resend email and Revoke. Revoking an invitation is now audited and logged as a security event. The dialog waits for the roles an invitation gives by default before sending and offers a retry when they fail to load, and the original inviter of an invitation with roles is offered Resend email and Copy new link only while they may still assign roles. The row menu adds Edit, Reset password, with a show-password button and the application's password length, where a retry after an unknown outcome sends the password first entered, and Delete, offered only when the application configured user deletion (`GET /api/users/options` now reports `deletionEnabled` and `passwordPolicy`) and never for the viewer's own account.
+
+  The list shows the username and creation date, shows roles as labels with a "+N" for the rest, sorts by name, email or creation date, has a refresh button, and shows one card per user with a Sort menu on a phone. `GET /api/users` accepts `sort=email` and `sort=createdAt`, and the account service's list sorts by them.
+
+  Confirmation dialogs no longer nest a paragraph inside a paragraph, forget the last error when reopened, keep their text while closing, and enabling a user is no longer styled as destructive. Errors name the actual reason, such as disabling the last account that holds a required role or a protected role, instead of saying the input is invalid, and an email or username conflict marks that field. The New user and Edit user forms use the list's read of the role options instead of reading them again and shows one error when they fail, explains when the viewer may create users but not assign roles, and the Edit user form no longer marks the roles as required. The roles hint mentions the access every signed-in user keeps when the application grants it. Emails are checked after trimming, the success message uses the saved name, and the Simplified Chinese status reads 已禁用 consistently.
+
+- 9dc1490: Show automatic sign-in and model token limits with their actual values, editor types and pending restart paths. Allow administrators to read explicitly declared non-secret scalars without publishing them to anonymous users.
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [9dc1490]
+  - @nocobase/audit@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/mailer@1.0.0-beta.4
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
+## 2.0.0-beta.31
+
+### Patch Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/audit@0.1.0-beta.2
+  - @nocobase/caching@1.0.0-beta.6
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+
+## 2.0.0-beta.30
+
+### Minor Changes
+
+- 0709d4e: Publish editable source for API key, authentication and authorization settings pages and API endpoints, so applications can eject and customize them while keeping their existing routes and access policies.
+
+### Patch Changes
+
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
+## 2.0.0-beta.29
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+
 ## 2.0.0-beta.28
 
 ### Patch Changes

@@ -25,6 +25,8 @@ const deDE: LocaleResource<typeof enUS> = {
     close: 'Schließen',
     cancel: 'Abbrechen',
     create: 'Erstellen',
+    createdWithoutNotification:
+      'Aufgabe erstellt, aber die Benachrichtigung konnte nicht gesendet werden.',
     created: 'Aufgabe „{{title}}“ erstellt',
     status: {
       open: 'Zu tun',
@@ -35,6 +37,12 @@ const deDE: LocaleResource<typeof enUS> = {
       'in-progress': 'Starten',
       done: 'Abgeschlossen',
       open: 'Wieder öffnen',
+    },
+    discard: {
+      title: 'Änderungen verwerfen?',
+      description: 'Ihre Eingaben wurden nicht gespeichert und gehen verloren.',
+      keep: 'Weiter bearbeiten',
+      confirm: 'Änderungen verwerfen',
     },
     form: {
       help: 'Beschreiben Sie die Arbeit und entscheiden Sie, wer sie erledigen soll.',

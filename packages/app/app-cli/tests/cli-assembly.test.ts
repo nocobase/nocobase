@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { Command } from '@oclif/core';
@@ -70,8 +70,10 @@ describe('built-in commands by location', () => {
     ).sort();
 
     expect(none).toEqual([
+      'authorization:check',
       'commands',
       'package:remove',
+      'plugin:eject',
       'plugin:inspect',
       'plugin:register',
       'plugin:remove',
@@ -311,7 +313,23 @@ describe('topic collisions', () => {
     expect(names).toEqual(
       expect.arrayContaining(['agents', 'i18n', 'scheduler']),
     );
-    expect(names.filter((name) => RESERVED_TOPICS.includes(name))).toEqual([]);
+    // These packages back built-in topics and must never claim a CLI of their own.
+    const shared = names.filter((name) => RESERVED_TOPICS.includes(name));
+    expect(shared.sort()).toEqual(['authorization', 'config']);
+    for (const name of shared) {
+      const manifest = JSON.parse(
+        readFileSync(
+          path.join(
+            packagesRoot,
+            'plugins',
+            `app-plugin-${name}`,
+            'package.json',
+          ),
+          'utf8',
+        ),
+      ) as { nocobase?: { cli?: unknown } };
+      expect(manifest.nocobase?.cli).toBeUndefined();
+    }
   });
 });
 
@@ -475,4 +493,105 @@ describe('plugin topic root commands', () => {
       }),
     ).toThrow();
   });
+
+  it('merges extendsTopic subcommands regardless of plugin order and rejects collisions', () => {
+    class ProPull extends Fake {}
+    const base = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals',
+      description: 'Approval commands',
+      commands: { check: Fake },
+    });
+    const pro = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals-pro',
+      extendsTopic: 'approvals',
+      topics: { data: 'Data helpers' },
+      commands: { pull: ProPull, 'data:options': Fake },
+    });
+
+    for (const order of [
+      [base, pro],
+      [pro, base],
+    ]) {
+      const assembled = assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        plugins: defineCliPlugins(order),
+      });
+      expect(assembled.commands['approvals:check']).toBe(Fake);
+      expect(assembled.commands['approvals:pull']).toBe(ProPull);
+      expect(assembled.commands['approvals:data:options']).toBe(Fake);
+      expect(assembled.topics['approvals:data']?.description).toBe(
+        'Data helpers',
+      );
+      expect(assembled.commandOrigins['approvals:pull']?.package).toBe(
+        '@nocobase/app-plugin-approvals-pro',
+      );
+    }
+
+    const colliding = defineCliPlugin({
+      packageName: '@nocobase/app-plugin-approvals-pro',
+      extendsTopic: 'approvals',
+      commands: { check: ProPull },
+    });
+    expect(() =>
+      assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        plugins: defineCliPlugins([base, colliding]),
+      }),
+    ).toThrow(/approvals check/);
+  });
+
+  it('leaves an extension dormant when its owner was not selected for this command', () => {
+    const extension = defineCliPlugin({
+      packageName: '@nocobase/extra-cli',
+      extendsTopic: 'audit',
+      commands: { pull: Fake },
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = assembleCli({
+        builtinCommands: {},
+        builtinTopics: {},
+        claimedTopics: { audit: '@nocobase/audit-cli' },
+        plugins: defineCliPlugins([extension]),
+      });
+      expect(result.commands).toEqual({});
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.each(['missing', 'plugin', 'app'])(
+    'warns and skips an extension when no plugin owns "%s"',
+    (extendsTopic) => {
+      const extension = defineCliPlugin({
+        packageName: '@nocobase/extra-cli',
+        extendsTopic,
+        commands: { pull: Fake },
+      });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const result = assembleCli({
+          builtinCommands: { 'plugin:list': Fake },
+          builtinTopics: { plugin: { description: 'Plugins' } },
+          commands: { check: Fake },
+          plugins: defineCliPlugins([extension]),
+        });
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(
+            `Skipping CLI plugin @nocobase/extra-cli because no plugin owns topic "${extendsTopic}"`,
+          ),
+        );
+        expect(result.commands).toEqual({
+          'plugin:list': Fake,
+          'app:check': Fake,
+        });
+        expect(Object.keys(result.topics)).toEqual(['plugin', 'app']);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 });

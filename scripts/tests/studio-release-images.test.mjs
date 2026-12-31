@@ -134,10 +134,16 @@ test('publishes three separate multi-architecture indexes, then aliases; an iden
       bodies[i].manifests.map((item) => item.digest),
       f.platforms.slice(i * 2, i * 2 + 2).map((item) => item.digest),
     );
-    assert.equal(
-      bodies[i].annotations['org.opencontainers.image.revision'],
-      commit,
-    );
+    assert.deepEqual(bodies[i].annotations, {
+      'org.opencontainers.image.description': [
+        'NocoBase Studio',
+        'NocoBase Studio EE',
+        'NocoBase Studio CE',
+      ][i],
+      'org.opencontainers.image.revision': commit,
+      'org.opencontainers.image.version': version,
+      'com.nocobase.studio.edition': ['studio', 'studio-ee', 'studio-ce'][i],
+    });
   }
   const count = f.writes.length;
   assert.deepEqual(await publishImages(f.registry, plan, f.platforms), result);

@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { convertToModelMessages, generateText } from 'ai';
 import { resolveModelCapabilities } from '../server/online/search/capabilities.js';
 import { NativeFileInputs } from '../server/online/files/service.js';
-import { ModelCatalogServiceSchema } from '../server/routes/schemas.js';
+import { ModelCatalogServiceSchema } from '../server/route-support/schemas.js';
 import type { NativeMessage } from '../server/online/agent/types.js';
 import { createHarness } from './harness.js';
 

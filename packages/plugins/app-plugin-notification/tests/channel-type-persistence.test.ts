@@ -5,8 +5,8 @@ import type {
   ChannelPreparationInput,
   ChannelSendResult,
   ValidatedChannelMessage,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
 import { createNotificationTestDatabase } from './helpers/database.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';

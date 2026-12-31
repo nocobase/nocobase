@@ -14,7 +14,7 @@ const frFR: LocaleResource<typeof enUS> = {
   empty:
     "Aucune facture n'est disponible dans votre périmètre d'accès au devis.",
   emptyHint:
-    'Exécutez les tâches de la base de données Exemples et connectez-vous en tant que sales_manager, ou utilisez un compte pouvant afficher le devis lié.',
+    'Exécutez les tâches de base de données de l’application et connectez-vous en tant que sales_manager, ou utilisez un compte pouvant afficher le devis lié.',
   loadFailed: 'Impossible de charger les factures.',
   download: 'Télécharger DOCX',
   downloading: 'Rendu…',

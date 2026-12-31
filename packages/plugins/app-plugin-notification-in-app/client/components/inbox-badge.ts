@@ -1,17 +1,9 @@
 import type { AppClientBadge } from '@nocobase/app-client';
-import { NamespaceScope } from '@nocobase/i18n/client';
-import {
-  createElement,
-  useMemo,
-  type ComponentType,
-  type ReactElement,
-} from 'react';
+import { useEffect, useMemo } from 'react';
 
-import { IN_APP_NOTIFICATION_CLIENT_NAMESPACE } from '../i18n.js';
 import { useInboxRefresh, useInboxUnreadCount } from '../inbox/index.js';
 import { useInboxSource } from '../inbox-page/extensions.js';
 import { useInboxPending } from '../inbox-page/source.js';
-import { InboxButton, type InboxButtonOptions } from './inbox-button.js';
 
 /** What waits on the viewer, summed over the registered pending sources' categories. */
 export function usePendingTotal(): number {
@@ -40,14 +32,20 @@ export function useInboxBadge(): AppClientBadge | undefined {
   return unread > 0 ? { count: unread } : undefined;
 }
 
-/** Builds the header's inbox button for an inbox page at `path`, in the plugin's translation namespace. */
-export function createInboxButton(options: InboxButtonOptions): ComponentType {
-  function InboxHeaderButton(): ReactElement {
-    return createElement(
-      NamespaceScope,
-      { ns: IN_APP_NOTIFICATION_CLIENT_NAMESPACE },
-      createElement(InboxButton, options),
-    );
-  }
-  return InboxHeaderButton;
+/**
+ * The header badge hook, which also hands the unread count to `appBadge` whenever it changes, so an installed app's
+ * icon can show it, such as Web Push's `setAppBadge`. Without `appBadge` it is `useInboxBadge`.
+ */
+export function createInboxBadge(
+  appBadge?: (count: number) => void,
+): () => AppClientBadge | undefined {
+  if (!appBadge) return useInboxBadge;
+  return function useInboxBadgeWithAppIcon() {
+    const badge = useInboxBadge();
+    const unread = useInboxUnreadCount().data;
+    useEffect(() => {
+      if (unread !== undefined) appBadge(unread);
+    }, [unread]);
+    return badge;
+  };
 }

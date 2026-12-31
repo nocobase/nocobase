@@ -103,6 +103,11 @@ export interface InboxEntryCategory {
    * waits.
    */
   readonly waits?: boolean;
+  /**
+   * The notice kind its items need, such as `decision`. While no source gives notices of that kind and no feed lists
+   * decisions, nothing can belong to it, so the inbox leaves it out. A category without it is always offered.
+   */
+  readonly noticeKind?: string;
 }
 
 /** What the inbox gives a collection's hook. */
@@ -291,11 +296,36 @@ export function groupEntries(
   );
 }
 
-/** The groups of in-app items `filter` shows, in order, each as the view lists it. */
+/** The items read or marked unread since the unread view was last filtered, by id, as they read now. */
+export type InboxOpened = ReadonlyMap<string, InboxItem>;
+
+/**
+ * The unread items with the opened ones the server no longer lists put back where they were: both follow the server's
+ * order, newest first.
+ */
+export function withOpened(
+  items: readonly InboxItem[],
+  opened: InboxOpened,
+): readonly InboxItem[] {
+  const listed = new Set(items.map((item) => item.id));
+  const missing = [...opened.values()].filter((item) => !listed.has(item.id));
+  if (missing.length === 0) return items;
+  const descending = (a: string, b: string): number =>
+    a === b ? 0 : a < b ? 1 : -1;
+  return [...items, ...missing].sort(
+    (a, b) => descending(a.createdAt, b.createdAt) || descending(a.id, b.id),
+  );
+}
+
+/**
+ * The groups of in-app items `filter` shows, in order, each as the view lists it. The unread view also lists the
+ * `opened` items, read or not.
+ */
 export function shownGroups(
   filter: InboxFilter,
   groups: InboxGroups,
   categories: readonly InboxCategory[],
+  opened?: InboxOpened,
 ): {
   readonly category: InboxEntryCategory;
   readonly entries: readonly InboxEntry[];
@@ -311,7 +341,9 @@ export function shownGroups(
     const entries = (groups[category.id] ?? []).filter(
       (entry) =>
         (!filter.category || entry.item.category === filter.category) &&
-        (filter.view !== 'unread' || !entry.item.readAt),
+        (filter.view !== 'unread' ||
+          !entry.item.readAt ||
+          opened?.has(entry.item.id) === true),
     );
     return {
       category,
@@ -328,8 +360,9 @@ export function shownEntries(
   filter: InboxFilter,
   groups: InboxGroups,
   categories: readonly InboxCategory[],
+  opened?: InboxOpened,
 ): InboxEntry[] {
-  return shownGroups(filter, groups, categories).flatMap(
+  return shownGroups(filter, groups, categories, opened).flatMap(
     ({ entries }) => entries,
   );
 }

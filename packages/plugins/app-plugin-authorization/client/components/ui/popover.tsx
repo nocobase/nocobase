@@ -18,6 +18,7 @@ function PopoverTrigger({
 
 function PopoverContent({
   className,
+  anchor,
   align = 'center',
   alignOffset = 0,
   side = 'bottom',
@@ -26,11 +27,12 @@ function PopoverContent({
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset'
+    'align' | 'alignOffset' | 'anchor' | 'side' | 'sideOffset'
   >): React.ReactElement {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
+        anchor={anchor}
         align={align}
         alignOffset={alignOffset}
         side={side}

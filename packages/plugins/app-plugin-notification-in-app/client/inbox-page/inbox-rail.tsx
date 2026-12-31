@@ -18,8 +18,10 @@ export interface InboxRailProps {
 }
 
 /**
- * The inbox's left rail: All, Unread and Pending, then the notification categories with their unread counts. On a
- * narrow screen the same choices form one scrolling row above the list.
+ * The inbox's former left rail: All, Unread and Pending, then the notification categories with their unread counts.
+ *
+ * @deprecated The list (`InboxList`) now shows the views as tabs and the categories in its type filter, and
+ * `InboxLayout` no longer renders a rail. Kept so a page composed with it keeps building; remove it from the page.
  */
 export function InboxRail({
   filter,

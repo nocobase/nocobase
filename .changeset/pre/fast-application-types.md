@@ -4,7 +4,6 @@
 "@nocobase/app-skills": patch
 "@nocobase/dev-config": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-demo-mode": patch
 "@nocobase/app-plugin-authentication": patch
 "@nocobase/app-plugin-file": patch

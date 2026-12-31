@@ -1,14 +1,27 @@
 import { cleanAbandonedWork, temporaryName } from './temporary.js';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import {
+  chmod,
+  mkdir,
+  open,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises';
+import { devNull, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { create, list } from 'tar';
+import {
+  createArchive,
+  detectTarBackend,
+  extractArchive,
+  TarError,
+} from '@nocobase/tar';
 import { z } from 'zod';
 import { asBackupError, BackupError, checkAbort } from './errors.js';
 import { assertArchivePath, assertName, isMissing } from './paths.js';
@@ -29,7 +42,7 @@ export interface OpenBackup {
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const size = z.number().int().nonnegative();
 const name = z.string().min(1);
-const dialect = z.enum(['sqlite', 'postgres', 'mysql']);
+const dialect = z.enum(['sqlite', 'postgres', 'kingbase', 'mysql']);
 const migration = z.strictObject({ packageName: name, name, checksum: name });
 const entrySchema = z.strictObject({ path: name, size, sha256: digest });
 
@@ -37,10 +50,11 @@ const connection = { name, dialect };
 const includedConnection = {
   ...connection,
   server: z.strictObject({
-    type: z.enum(['sqlite', 'postgres', 'mysql', 'mariadb']),
+    type: z.enum(['sqlite', 'postgres', 'kingbase', 'mysql', 'mariadb']),
     version: name,
     majorVersion: z.number().int().positive(),
     charset: name,
+    schema: name.optional(),
     lowerCaseTableNames: z.number().int().min(0).max(2).optional(),
   }),
   snapshot: z.strictObject({
@@ -113,6 +127,7 @@ export const dumpExtension: Readonly<
 > = {
   sqlite: 'sqlite',
   postgres: 'pgdump',
+  kingbase: 'sysdump',
   mysql: 'sql',
 };
 
@@ -154,12 +169,15 @@ export function migrationSummary(history: readonly MigrationFingerprint[]): {
 export async function fileDigest(
   file: string,
   signal?: AbortSignal,
+  snapshot?: FileHandle,
 ): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file, {
     signal,
-  }) as AsyncIterable<Buffer>)
+  }) as AsyncIterable<Buffer>) {
     hash.update(chunk);
+    if (snapshot) await snapshot.writeFile(chunk, { signal });
+  }
   return hash.digest('hex');
 }
 
@@ -197,101 +215,95 @@ export async function writeArchive(
     JSON.stringify(manifest) + '\n',
     { mode: 0o600, signal },
   );
-  await pipeline(
-    create({ cwd: directory, gzip: true, portable: true, strict: true }, [
+  await createArchive(file, {
+    cwd: directory,
+    entries: [
       ...entries.map((entry) => entry.path),
       'index.jsonl',
       'manifest.json',
-    ]),
-    createWriteStream(file, { flags: 'wx', mode: 0o600 }),
-    { signal },
-  );
+    ],
+    gzip: true,
+    portable: true,
+    exclusive: true,
+    mode: 0o600,
+    signal,
+  });
 }
 
 async function unpack(
   file: string,
   directory: string,
+  expectedSha256?: string,
   signal?: AbortSignal,
 ): Promise<{ paths: Set<string>; sha256: string }> {
-  const paths = new Set<string>();
-  const directories = new Set<string>();
-  const hash = createHash('sha256');
-  const abort = new AbortController();
-  const extractionSignal = signal
-    ? AbortSignal.any([signal, abort.signal])
-    : abort.signal;
-  const writes = new Set<Promise<void>>();
-  let writeError: Error | undefined;
-  const parser = list({
-    strict: true,
-    noResume: true,
-    onReadEntry(entry) {
-      const write = (async () => {
-        const path = entry.path;
-        const components = path.split('/');
-        const allowed =
-          path === 'manifest.json' ||
-          path === 'index.jsonl' ||
-          (components[0] === 'db' && components.length === 2) ||
-          (components[0] === 'files' && components.length >= 3);
-        assertArchivePath(path);
-        const parents = components
-          .slice(0, -1)
-          .map((_, index) => components.slice(0, index + 1).join('/'));
-        if (
-          !allowed ||
-          entry.type !== 'File' ||
-          paths.has(path) ||
-          directories.has(path) ||
-          parents.some((parent) => paths.has(parent))
-        ) {
-          throw new BackupError(
-            'BACKUP_UNSAFE_PATH',
-            'The archive contains an unsupported, duplicate, or unsafe entry.',
-          );
-        }
-        paths.add(path);
-        for (const parent of parents) directories.add(parent);
-        const destination = join(directory, path);
-        await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
-        await pipeline(
-          entry,
-          createWriteStream(destination, { flags: 'wx', mode: 0o600 }),
-          { signal: extractionSignal },
-        );
-      })()
-        .catch((error: Error) => {
-          writeError ??= error;
-          entry.resume();
-          abort.abort();
-        })
-        .finally(() => {
-          writes.delete(write);
-        });
-      writes.add(write);
-    },
-  });
+  // Preflight and extraction reopen the archive. Keep both on the same
+  // private bytes as the digest, even if the caller replaces the input.
+  const snapshot = join(dirname(directory), temporaryName('input-'));
+  const handle = await open(snapshot, 'wx+', 0o600);
   try {
-    await pipeline(
-      createReadStream(file),
-      new Transform({
-        transform(chunk: Buffer, _encoding, callback) {
-          hash.update(chunk);
-          callback(null, chunk);
-        },
-      }),
-      createGunzip(),
-      parser,
-      { signal: extractionSignal },
-    );
-  } catch (error) {
-    abort.abort();
-    throw writeError ?? error;
+    const sha256 = await fileDigest(file, signal, handle);
+    if (expectedSha256 !== undefined && expectedSha256 !== sha256) {
+      throw new BackupError(
+        'BACKUP_DIGEST_MISMATCH',
+        'The backup file digest does not match the supplied digest.',
+      );
+    }
+    // The fallback auto-detects plain tar, but backups must be gzip.
+    const header = Buffer.alloc(2);
+    await handle.read(header, 0, header.length, 0);
+    if (header.readUInt16BE() !== 0x1f8b) throw new TarError('ARCHIVE_FAILED');
+    // node-tar may stop at the tar end marker without validating the gzip trailer.
+    if ((await detectTarBackend({ signal })) === 'node-tar') {
+      await pipeline(
+        createReadStream(snapshot),
+        createGunzip(),
+        createWriteStream(devNull),
+        { signal },
+      );
+    }
+
+    await mkdir(directory, { mode: 0o700 });
+    const paths = new Set<string>();
+    await extractArchive(snapshot, directory, {
+      gzip: true,
+      allowedTypes: ['File'],
+      noDuplicates: true,
+      signal,
+      validateEntry({ path }) {
+        try {
+          assertArchivePath(path);
+        } catch {
+          throw new TarError('UNSAFE_ENTRY');
+        }
+        const components = path.split('/');
+        if (
+          path !== 'manifest.json' &&
+          path !== 'index.jsonl' &&
+          !(components[0] === 'db' && components.length === 2) &&
+          !(components[0] === 'files' && components.length >= 3)
+        )
+          throw new TarError('UNSAFE_ENTRY');
+        paths.add(path);
+      },
+    });
+    // GNU tar can report success for a stream shorter than one header.
+    if (!paths.size) throw new TarError('ARCHIVE_FAILED');
+    const directories = new Set<string>();
+    for (const path of paths) {
+      checkAbort(signal);
+      await chmod(join(directory, path), 0o600);
+      let parent = dirname(path);
+      while (parent !== '.' && !directories.has(parent)) {
+        await chmod(join(directory, parent), 0o700);
+        directories.add(parent);
+        parent = dirname(parent);
+      }
+    }
+    return { paths, sha256 };
   } finally {
-    await Promise.all(writes);
+    await handle.close();
+    await rm(snapshot, { force: true });
   }
-  if (writeError) throw writeError;
-  return { paths, sha256: hash.digest('hex') };
 }
 
 function assertUnique(values: readonly string[]): void {
@@ -326,6 +338,7 @@ function validateManifest(manifest: BackupManifest): void {
     if (
       !typeMatches ||
       !pathMatches ||
+      (dialect === 'kingbase' && !server.schema?.trim()) ||
       (dialect === 'mysql' && server.lowerCaseTableNames === undefined) ||
       summary.sha256 !== migrations.sha256 ||
       JSON.stringify(summary.last) !== JSON.stringify(migrations.last)
@@ -443,14 +456,12 @@ export async function openArchive(
   signal?: AbortSignal,
 ): Promise<OpenBackup> {
   try {
-    await mkdir(directory, { mode: 0o700 });
-    const { paths, sha256 } = await unpack(file, directory, signal);
-    if (expectedSha256 !== undefined && expectedSha256 !== sha256) {
-      throw new BackupError(
-        'BACKUP_DIGEST_MISMATCH',
-        'The backup file digest does not match the supplied digest.',
-      );
-    }
+    const { paths, sha256 } = await unpack(
+      file,
+      directory,
+      expectedSha256,
+      signal,
+    );
     if (!paths.has('manifest.json') || !paths.has('index.jsonl')) {
       throw new BackupError(
         'BACKUP_INVALID_MANIFEST',
@@ -468,6 +479,15 @@ export async function openArchive(
     await verifyIndex(directory, manifest, paths, signal);
     return { directory, manifest, sha256 };
   } catch (error) {
+    if (
+      error instanceof TarError &&
+      (error.code === 'UNSAFE_ENTRY' || error.code === 'DUPLICATE_ENTRY')
+    ) {
+      throw new BackupError(
+        'BACKUP_UNSAFE_PATH',
+        'The archive contains an unsupported, duplicate, or unsafe entry.',
+      );
+    }
     throw asBackupError(
       error,
       isMissing(error) ? 'BACKUP_FILE_MISSING' : 'BACKUP_INVALID_ARCHIVE',

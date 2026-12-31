@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import type { AppDefinition } from '../app-types.ts';
 import type { AppCommandOutput, AppCommandRunner } from '../service-backend.ts';
-import { HostManagementError } from './scopes.ts';
+import { HostManagementError } from './errors.ts';
 
 /** What a backup command child keeps of the Host's environment. */
 const INHERITED_ENV = [
@@ -74,6 +74,9 @@ export class InProcessCommandRunner implements AppCommandRunner {
       NODE_ENV: 'production',
       ...(this.definition.dataDir
         ? { APP_STORAGE_DIR: this.definition.dataDir }
+        : {}),
+      ...(this.definition.managedConfig
+        ? { NOCOBASE_HOST_MANAGED_CONFIG: 'true' }
         : {}),
       ...(this.definition.configPath
         ? { APP_CONFIG_FILE: this.definition.configPath }

@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-template-examples': patch
 '@nocobase/db-oracle': patch
 '@nocobase/app-plugin-file-example': patch
 ---

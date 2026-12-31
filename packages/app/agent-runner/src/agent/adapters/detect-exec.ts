@@ -3,6 +3,8 @@ import { withDetectionEnvironment } from './detection.ts';
 export interface DetectResult {
   code: number;
   stdout: string;
+  /** What the command wrote to stderr, at most its first 8 KiB; absent when it wrote nothing. */
+  stderr?: string;
 }
 export type DetectExecFn = (
   file: string,
@@ -21,6 +23,7 @@ export const detectExec =
       (cwd, env) =>
         new Promise((resolve) => {
           let stdout = '';
+          let stderr = '';
           let failed = false;
           const child = nodeSpawn(file, args, {
             cwd,
@@ -56,7 +59,9 @@ export const detectExec =
               kill();
             } else stdout += text;
           });
-          child.stderr?.resume();
+          child.stderr?.setEncoding('utf8').on('data', (text: string) => {
+            stderr = (stderr + text).slice(0, 8192);
+          });
           // End the entire tree before the direct child exits, including descendants holding its pipes.
           const timer = setTimeout(kill, 15_000);
           options?.signal?.addEventListener('abort', kill, { once: true });
@@ -67,7 +72,11 @@ export const detectExec =
             clearTimeout(timer);
             options?.signal?.removeEventListener('abort', kill);
             process.removeListener('exit', kill);
-            resolve({ code: failed ? 1 : (code ?? 1), stdout });
+            resolve({
+              code: failed ? 1 : (code ?? 1),
+              stdout,
+              ...(stderr ? { stderr } : {}),
+            });
           });
         }),
       detectionEnv,

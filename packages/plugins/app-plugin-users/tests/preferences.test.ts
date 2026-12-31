@@ -25,7 +25,7 @@ import {
   MAX_USER_PREFERENCE_BYTES,
   type UserPreferencesService,
 } from '../server/preferences/service.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { createPluginRouter } from './helpers/plugin-router.js';
 import {
   userManagementServiceToken,
   userPreferencesServiceToken,
@@ -96,6 +96,21 @@ describe('user preferences', () => {
       migrations: [authenticationMigrations, usersMigrations],
     });
     database = testDatabase.database;
+    const now = new Date();
+    await database
+      .connection()
+      .query.insertInto('user')
+      .values(
+        ['ann', 'bob'].map((id) => ({
+          id,
+          name: id,
+          email: id + '@example.test',
+          emailVerified: true,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .execute();
     service = createUserPreferencesService({ database });
   });
 
@@ -103,6 +118,29 @@ describe('user preferences', () => {
     await testDatabase.destroy();
   });
 
+  it('serializes concurrent first writes and checks the combined quota under the same lock', async () => {
+    await Promise.all(
+      Array.from({ length: 6 }, (_, i) => service.set('ann', 'mode', i)),
+    );
+    expect(Object.keys(await service.list('ann'))).toEqual(['mode']);
+    const values = Object.fromEntries(
+      Array.from({ length: 198 }, (_, i) => ['value' + i, i]),
+    );
+    await service.setMany('ann', values);
+    const writes = await Promise.allSettled([
+      service.set('ann', 'a', 1),
+      service.setMany('ann', { b: 2 }),
+    ]);
+    expect(
+      writes.filter((result) => result.status === 'rejected'),
+    ).toMatchObject([{ reason: { code: 'TOO_MANY_PREFERENCES' } }]);
+    expect(Object.keys(await service.list('ann'))).toHaveLength(200);
+    await expect(
+      service.setMany('ann', { ...values, a: 1, b: 2, c: 3 }),
+    ).rejects.toMatchObject({ code: 'TOO_MANY_PREFERENCES' });
+    await service.setMany('ann', { value1: 42, value2: 43 });
+    expect(await service.list('ann')).toMatchObject({ value1: 42, value2: 43 });
+  });
   it('reads a preference through the caller transaction without acquiring a second connection', async () => {
     await database.transaction(async (connection) => {
       const now = new Date();
@@ -136,8 +174,8 @@ describe('user preferences', () => {
 
   it('tells notify() the language each person chose', async () => {
     const { ServiceContainer } = await import('@nocobase/service-provider');
-    const { notificationUserLocalesToken } =
-      await import('@nocobase/app-plugin-notification/server');
+    const { notificationLocaleResolverToken } =
+      await import('@nocobase/notification');
     const { registerNotificationUserLocales } =
       await import('../server/preferences/notification-locales.js');
     await service.set('ann', 'i18n.locale', 'en-US');
@@ -146,10 +184,49 @@ describe('user preferences', () => {
     await expect(
       registerNotificationUserLocales({ container } as never, () => service),
     ).resolves.toBe(true);
-    const found = await container
-      .resolve(notificationUserLocalesToken)
-      .resolve(['ann', 'bob', 'cid']);
-    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US' });
+    const resolver = container.resolve(notificationLocaleResolverToken);
+    expect(
+      Object.fromEntries(await resolver.resolve(['ann', 'bob', 'cid'])),
+    ).toEqual({ ann: 'en-US' });
+    await service.set('bob', 'i18n.locale', 'zh-CN');
+    const found = await resolver.resolve(['ann', 'bob']);
+    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US', bob: 'zh-CN' });
+    const { createTestNotificationRuntime } =
+      await import('@nocobase/notification/testing');
+    const runtime = createTestNotificationRuntime({
+      preset: 'default',
+      users: { ann: {}, bob: {} },
+      userLocales: Object.fromEntries(found),
+    });
+    try {
+      runtime.templates.register({
+        id: 'users.example',
+        contributor: 'users',
+        category: 'Accounts',
+        name: 'Example',
+        trigger: 'Test',
+        recipients: 'Members',
+        businessRule: 'Once',
+        languagePolicy: 'User',
+        variables: [],
+        channels: { 'in-app': 'on' },
+        defaults: {
+          'en-US': { title: 'Hello', body: 'Example' },
+          'zh-CN': { title: '你好', body: '示例' },
+        },
+        sample: {},
+      });
+      await runtime.send({
+        template: 'users.example',
+        to: { users: ['ann', 'bob'] },
+      });
+      expect(runtime.sent.map(({ title }) => title).sort()).toEqual([
+        'Hello',
+        '你好',
+      ]);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('resolves durable recipient languages through a fresh service, validating types and supported tags', async () => {
@@ -231,17 +308,21 @@ describe('user preferences', () => {
       },
       required: () => async (context, next) => {
         if (!signedIn) return context.json({ code: 'UNAUTHORIZED' }, 401);
-        context.set('auth', { user: { id: signedIn } } as never);
+        context.set('auth', {
+          user: { id: signedIn },
+          session: { token: 'session-token' },
+        } as never);
         await next();
       },
     } as Auth);
     container.instance(authorizationToken, {
+      guard: () => async (_context, next) => next(),
       middleware: () => async (_context: unknown, next: () => Promise<void>) =>
         next(),
     } as never);
     container.instance(userManagementServiceToken, {} as never);
     container.instance(userPreferencesServiceToken, service);
-    const router = await apiRoutes.createRouter({
+    const router = await createPluginRouter({
       appName: 'test',
       publicBasePath: '',
       config: {} as AppPluginApplication['config'],
@@ -249,12 +330,26 @@ describe('user preferences', () => {
       router: {} as AppPluginApplication['router'],
       container,
     });
-    const send = (method: string, path: string, body?: unknown) =>
+    const send = (
+      method: string,
+      path: string,
+      body?: unknown,
+      headers: Record<string, string> = {},
+    ) =>
       router.request(`/users/me/preferences${path}`, {
         method,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...headers },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+
+    // A session whose token is what a header carries came from an API key, whichever header the application reads.
+    const asKey = await send('GET', '', undefined, {
+      'x-custom-key': 'session-token',
+    });
+    expect(asKey.status).toBe(403);
+    expect(await asKey.json()).toMatchObject({
+      error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+    });
 
     expect((await send('PUT', '/theme.mode', { value: 'dark' })).status).toBe(
       200,
@@ -274,6 +369,17 @@ describe('user preferences', () => {
         'theme.mode': 'dark',
       },
     });
+    expect(
+      (
+        await send(
+          'PATCH',
+          '',
+          Object.fromEntries(
+            Array.from({ length: 201 }, (_, i) => ['key' + i, i]),
+          ),
+        )
+      ).status,
+    ).toBe(400);
     expect((await send('PUT', '/Bad', { value: 1 })).status).toBe(400);
     expect((await send('PUT', '/theme.mode', {})).status).toBe(400);
 

@@ -139,7 +139,7 @@ it.each(['en-US', 'zh-CN'] as const)(
         '',
         () => '',
       ),
-    ).toBe(t('chat.executionFailed'));
+    ).toBe(t('chat.failure.failed'));
     expect(
       noticeText(
         t,

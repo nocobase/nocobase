@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ImapFlow } from 'imapflow';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { ImapFlow } from 'imapflow';
 import { Readable } from 'node:stream';
 import type { Transporter } from 'nodemailer';
 
@@ -13,6 +15,67 @@ import type {
 
 const endpoint = { host: 'imap.example.com', port: 993, secure: true };
 const credential = { username: 'test@example.com', password: 'test-password' };
+
+it('observes ImapFlow disconnecting on oversized SEARCH lines', async () => {
+  const server = createServer((socket) => {
+    socket.on('error', () => socket.destroy());
+    socket.write('* PREAUTH [CAPABILITY IMAP4rev1] ready\r\n');
+    let pending = '';
+    socket.on('data', (chunk) => {
+      pending += chunk.toString();
+      const commands = pending.split('\r\n');
+      pending = commands.pop()!;
+      for (const line of commands) {
+        const tag = line.split(' ')[0];
+        if (line.includes(' SEARCH ')) {
+          socket.write('* SEARCH ' + '123456 '.repeat(40000) + '\r\n');
+          continue;
+        }
+        if (line.includes(' CAPABILITY'))
+          socket.write('* CAPABILITY IMAP4rev1\r\n');
+        if (/ (EXAMINE|SELECT) /.test(line))
+          socket.write(
+            '* 1 EXISTS\r\n* OK [UIDVALIDITY 1] valid\r\n* OK [UIDNEXT 2] next\r\n',
+          );
+        socket.write(tag + ' OK done\r\n');
+      }
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Expected TCP address');
+  const client = new ImapFlow({
+    host: '127.0.0.1',
+    port: address.port,
+    secure: false,
+    doSTARTTLS: false,
+    logger: false,
+    disableAutoIdle: true,
+    maxLineLength: 256 * 1024,
+    socketTimeout: 5000,
+  });
+  const errors: string[] = [];
+  client.on('error', (error) => {
+    errors.push(error.code);
+    client.close();
+  });
+  try {
+    await client.connect();
+    await client.mailboxOpen('INBOX', { readOnly: true });
+    // Older ImapFlow releases resolve false, newer ones reject on disconnect.
+    await client.search({ all: true }, { uid: true }).then(
+      (result) => expect(result).toBe(false),
+      (error: unknown) => expect(error).toMatchObject({ code: 'NoConnection' }),
+    );
+    expect(errors).toContain('LineTooLarge');
+    expect(client.usable).toBe(false);
+  } finally {
+    client.close();
+    server.close();
+  }
+});
 
 function fixture() {
   const clients: ReturnType<typeof makeClient>[] = [];

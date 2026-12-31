@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authentication",
   "displayName": "Authentication App Plugin",
   "description": "Authentication plugin for NocoBase applications.",
-  "version": "2.0.0-beta.28",
+  "version": "3.0.0-beta.8",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",
@@ -13,11 +13,49 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Authentication",
-      "zh-CN": "身份认证"
+      "zh-CN": "身份认证",
+      "zh-TW": "身分驗證",
+      "ja-JP": "認証",
+      "ko-KR": "인증",
+      "ru-RU": "Аутентификация",
+      "de-DE": "Authentifizierung",
+      "es-ES": "Autenticación",
+      "fr-FR": "Authentification",
+      "pt-BR": "Autenticação",
+      "id-ID": "Autentikasi",
+      "vi-VN": "Xác thực"
     },
     "description": {
       "en-US": "Sign-in methods, sessions and account security",
-      "zh-CN": "登录方式、会话和账号安全"
+      "zh-CN": "登录方式、会话和账号安全",
+      "zh-TW": "登入方式、工作階段和帳號安全",
+      "ja-JP": "サインイン方法、セッション、アカウントのセキュリティ",
+      "ko-KR": "로그인 방식, 세션, 계정 보안",
+      "ru-RU": "Способы входа, сеансы и безопасность учётных записей",
+      "de-DE": "Anmeldemethoden, Sitzungen und Kontosicherheit",
+      "es-ES": "Métodos de inicio de sesión, sesiones y seguridad de la cuenta",
+      "fr-FR": "Méthodes de connexion, sessions et sécurité du compte",
+      "pt-BR": "Métodos de login, sessões e segurança da conta",
+      "id-ID": "Metode masuk, sesi, dan keamanan akun",
+      "vi-VN": "Phương thức đăng nhập, phiên và bảo mật tài khoản"
+    },
+    "ejectable": {
+      "client": {
+        "authenticationSettings": "client/pages/authentication-settings-page.tsx",
+        "accountSecurity": "client/pages/account-security-page.tsx"
+      },
+      "server": {
+        "authenticationGetCapabilities": "server/routes/authentication/capabilities.ts",
+        "authenticationGetSettings": "server/routes/authentication/settings.ts",
+        "authenticationUpdateSettings": "server/routes/authentication/update-settings.ts",
+        "authenticationListProviders": "server/routes/authentication/providers.ts",
+        "authenticationListAuthenticators": "server/routes/authentication/list-authenticators.ts",
+        "authenticationCreateAuthenticator": "server/routes/authentication/create-authenticator.ts",
+        "authenticationUpdateAuthenticator": "server/routes/authentication/update-authenticator.ts",
+        "authenticationDeleteAuthenticator": "server/routes/authentication/delete-authenticator.ts",
+        "authenticationTestAuthenticator": "server/routes/authentication/test-authenticator.ts",
+        "authenticationListSignIn": "server/routes/authentication/list-sign-in.ts"
+      }
     }
   },
   "main": "dist/index.js",
@@ -47,7 +85,23 @@
       "types": "./client/actions/index.ts",
       "import": "./client/actions/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-parts/authentication-settings-page": {
+      "types": "./client/pages/authentication-settings-page-parts.ts",
+      "import": "./client/pages/authentication-settings-page-parts.ts"
+    },
+    "./client/page-parts/account-security-page": {
+      "types": "./client/pages/account-security-page-parts.ts",
+      "import": "./client/pages/account-security-page-parts.ts"
+    },
+    "./client/settings-components": {
+      "types": "./client/settings-components.ts",
+      "import": "./client/settings-components.ts"
+    }
   },
   "publishConfig": {
     "exports": {
@@ -65,24 +119,48 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/actions": {
         "types": "./dist/client/actions/index.d.ts",
-        "import": "./dist/client/actions/index.js"
+        "import": "./client/actions/index.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-parts/authentication-settings-page": {
+        "types": "./dist/client/pages/authentication-settings-page-parts.d.ts",
+        "import": "./client/pages/authentication-settings-page-parts.ts"
+      },
+      "./client/page-parts/account-security-page": {
+        "types": "./dist/client/pages/account-security-page-parts.d.ts",
+        "import": "./client/pages/account-security-page-parts.ts"
+      },
+      "./client/settings-components": {
+        "types": "./dist/client/settings-components.d.ts",
+        "import": "./client/settings-components.ts"
+      }
     },
     "access": "public"
   },
   "files": [
+    "client",
+    "server",
+    "shared",
+    "locales",
     "dist",
     "README.zh-CN.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "!server/tests",
+    "!client/tests"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -97,23 +175,26 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "react-router": "^7.0.0",
     "@nocobase/caching": "workspace:^",
     "@nocobase/i18n": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "lucide-react": "catalog:"
+    "lucide-react": "catalog:",
+    "qrcode.react": "catalog:"
   },
   "dependencies": {
-    "@nocobase/snowflake": "workspace:^",
-    "@sinclair/typebox": "catalog:",
+    "@better-auth/core": "catalog:",
     "better-auth": "catalog:",
     "hono": "catalog:",
     "knex": "catalog:",
@@ -123,6 +204,7 @@
   "devDependencies": {
     "@nocobase/app-client": "workspace:*",
     "@nocobase/app-server": "workspace:*",
+    "@nocobase/config": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -139,10 +221,13 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
-    "shadcn": "^4.13.1",
+    "shadcn": "catalog:",
     "tailwindcss": "catalog:",
-    "tw-animate-css": "^1.2.5",
+    "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js"
   }
 }

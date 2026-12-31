@@ -7,7 +7,7 @@ export interface DataRuleKind {
   readonly key: string;
   /** The route prefix under `/api/authorization`, such as `sharingRules`. */
   readonly path: string;
-  /** The settings item whose `read`, `create`, `update` and `delete` gate the rules. */
+  /** The resource whose `view`, `create`, `edit` and `delete` gate the rules. */
   readonly settings: string;
   /** The locale block under `settings.` holding this kind's own texts. */
   readonly texts: 'defaultAccess' | 'sharingRules' | 'restrictionRules';
@@ -22,7 +22,7 @@ export interface DataRuleKind {
 export const DEFAULT_ACCESS_RULES: DataRuleKind = {
   key: 'default-access',
   path: 'defaultAccess',
-  settings: 'authorization.default-access',
+  settings: 'authorization.defaultAccess',
   texts: 'defaultAccess',
   subjects: false,
   onePerResource: true,
@@ -32,7 +32,7 @@ export const DEFAULT_ACCESS_RULES: DataRuleKind = {
 export const SHARING_RULES: DataRuleKind = {
   key: 'sharing-rules',
   path: 'sharingRules',
-  settings: 'authorization.sharing-rules',
+  settings: 'authorization.sharingRules',
   texts: 'sharingRules',
   subjects: true,
   onePerResource: false,
@@ -42,7 +42,7 @@ export const SHARING_RULES: DataRuleKind = {
 export const RESTRICTION_RULES: DataRuleKind = {
   key: 'restriction-rules',
   path: 'restrictionRules',
-  settings: 'authorization.restriction-rules',
+  settings: 'authorization.restrictionRules',
   texts: 'restrictionRules',
   subjects: true,
   onePerResource: false,

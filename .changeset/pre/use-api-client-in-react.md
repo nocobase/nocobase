@@ -7,7 +7,6 @@
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-users': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Use useApiClient() for React API client access across application pages, plugins and shared examples, preserving application-scoped client resolution.

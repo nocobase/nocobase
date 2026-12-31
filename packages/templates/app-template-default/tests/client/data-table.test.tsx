@@ -117,14 +117,13 @@ describe('standard DataTable', () => {
     expect(screen.getByText('Page 4 of 6')).toBeVisible();
     expect(screen.getByText('row-0')).toBeVisible();
   });
-  it('localizes successful emptiness and keeps the table headers without paging controls', async () => {
+  it('localizes successful emptiness in place of the table and its paging controls', async () => {
     await renderWithApp(
       <DataTable columns={columns} data={[]} showSelectedCount={false} />,
       { namespace, namespaces, locale: 'zh-CN' },
     );
-    expect(screen.getByText(zhCN.listFeedback.empty)).toBeVisible();
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    expect(screen.getByText('暂无数据')).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
       screen.queryByText(zhCN.dataTable.noResults),
     ).not.toBeInTheDocument();
@@ -230,7 +229,7 @@ describe('DataTable extension points', () => {
   it('reports a column hidden from its header and a resized column to the views', async () => {
     const user = userEvent.setup();
     const views = ticketViews();
-    await renderWithApp(
+    const { unmount } = await renderWithApp(
       <DataTable
         columns={ticketColumns}
         data={tickets}
@@ -261,6 +260,11 @@ describe('DataTable extension points', () => {
     fireEvent(window, new MouseEvent('pointerup'));
     // jsdom lays nothing out, so the drag starts from a width of 0 and moves 200 pixels.
     expect(views.setColumnWidth).toHaveBeenLastCalledWith('owner', 200);
+    fireEvent.pointerDown(ownerHandle!, { clientX: 100 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 400 }));
+    unmount();
+    fireEvent(window, new MouseEvent('pointerup'));
+    expect(views.setColumnWidth).toHaveBeenCalledTimes(2);
   });
 
   it('offers no resize handles when the views cannot store widths', async () => {
@@ -376,8 +380,8 @@ describe('DataTable without the extension props', () => {
   ];
   // What a person sees and what assistive technology reads, independent of the DOM serializer and of the inner
   // markup of third-party controls: each element with its tag, classes, role, ARIA state, slot, table geometry and
-  // own text, attributes sorted. Generated ids, `data-base-ui-*` internals and inline styles of hidden native
-  // controls vary with the Base UI and jsdom versions an application resolves, so they are left out.
+  // own text, attributes sorted. Generated ids, `data-base-ui-*` internals and the `type="hidden"` / inline styles
+  // of hidden native controls vary with the Base UI and jsdom versions an application resolves, so they are left out.
   const KEPT =
     /^(class|role|aria-(?!controls|labelledby|describedby|owns|activedescendant).*|data-slot|data-state|colspan|rowspan|type|disabled|href|scope)$/u;
   const markup = (container: HTMLElement): string => {
@@ -388,7 +392,15 @@ describe('DataTable without the extension props', () => {
         (element.type === 'hidden' ||
           element.getAttribute('aria-hidden') === 'true');
       const attributes = [...element.attributes]
-        .filter((attribute) => KEPT.test(attribute.name))
+        .filter(
+          (attribute) =>
+            KEPT.test(attribute.name) &&
+            !(
+              hiddenControl &&
+              attribute.name === 'type' &&
+              attribute.value === 'hidden'
+            ),
+        )
         .map((attribute) => `${attribute.name}="${attribute.value}"`)
         .sort();
       if (

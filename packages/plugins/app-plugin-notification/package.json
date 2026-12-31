@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification",
   "displayName": "Notification App Plugin",
   "description": "Provides the application notification runtime, storage, delivery, and logs.",
-  "version": "2.0.0-beta.14",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,64 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Notifications",
-      "zh-CN": "通知"
+      "zh-CN": "通知",
+      "zh-TW": "通知",
+      "ja-JP": "通知",
+      "ko-KR": "알림",
+      "ru-RU": "Уведомления",
+      "de-DE": "Benachrichtigungen",
+      "es-ES": "Notificaciones",
+      "fr-FR": "Notifications",
+      "pt-BR": "Notificações",
+      "id-ID": "Notifikasi",
+      "vi-VN": "Thông báo"
     },
     "description": {
       "en-US": "Notification types and personal delivery settings",
-      "zh-CN": "通知类型和个人接收设置"
+      "zh-CN": "通知类型和个人接收设置",
+      "zh-TW": "通知類型和個人接收設定",
+      "ja-JP": "通知の種類と個人の受信設定",
+      "ko-KR": "알림 유형과 개인 수신 설정",
+      "ru-RU": "Типы уведомлений и личные настройки получения",
+      "de-DE": "Benachrichtigungstypen und persönliche Zustelleinstellungen",
+      "es-ES": "Tipos de notificación y preferencias personales de entrega",
+      "fr-FR": "Types de notification et réglages de réception personnels",
+      "pt-BR": "Tipos de notificação e preferências pessoais de recebimento",
+      "id-ID": "Jenis notifikasi dan pengaturan penerimaan pribadi",
+      "vi-VN": "Loại thông báo và cài đặt nhận cá nhân"
+    },
+    "ejectable": {
+      "client": {
+        "notificationSettings": "client/settings/notification-settings-page.tsx",
+        "notificationPreferences": "client/preferences/notification-preferences-page.tsx"
+      },
+      "server": {
+        "notificationsListLogs": "server/routes/logs/list.ts",
+        "notificationsGetLog": "server/routes/logs/get.ts",
+        "notificationsListChannels": "server/routes/settings/channels/list.ts",
+        "notificationsTestChannel": "server/routes/settings/channels/test.ts",
+        "notificationsCreateChannel": "server/routes/settings/channels/create.ts",
+        "notificationsUpdateChannel": "server/routes/settings/channels/update.ts",
+        "notificationsDeleteChannel": "server/routes/settings/channels/delete.ts",
+        "notificationsGetRuntimeSettings": "server/routes/settings/runtime-settings/get.ts",
+        "notificationsUpdateRuntimeSettings": "server/routes/settings/runtime-settings/update.ts",
+        "notificationsListKinds": "server/routes/settings/kinds/list.ts",
+        "notificationsGetKind": "server/routes/settings/kinds/get.ts",
+        "notificationsUpdateKindTemplate": "server/routes/settings/kinds/update-template.ts",
+        "notificationsPreviewKind": "server/routes/settings/kinds/preview.ts",
+        "notificationsListDeliveries": "server/routes/settings/deliveries/list.ts",
+        "notificationsGetDelivery": "server/routes/settings/deliveries/get.ts",
+        "notificationsRetryDelivery": "server/routes/settings/deliveries/retry.ts",
+        "notificationsGetPreferences": "server/routes/preferences/get.ts",
+        "notificationsUpdatePreferences": "server/routes/preferences/update.ts",
+        "notificationsListTemplates": "server/routes/templates/list.ts",
+        "notificationsGetTemplate": "server/routes/templates/get.ts",
+        "notificationsPreviewTemplate": "server/routes/templates/preview.ts",
+        "notificationsResetTemplate": "server/routes/templates/reset.ts",
+        "notificationsUpdateTemplate": "server/routes/templates/update.ts",
+        "notificationsGetDispatch": "server/routes/dispatches/get.ts",
+        "notificationsListDispatches": "server/routes/dispatches/list.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -43,6 +96,30 @@
     "./client/templates": {
       "types": "./client/components/templates.tsx",
       "import": "./client/components/templates.tsx"
+    },
+    "./server/route-kit/logs": {
+      "types": "./server/route-kit/logs.ts",
+      "import": "./server/route-kit/logs.ts"
+    },
+    "./server/route-kit/settings": {
+      "types": "./server/route-kit/settings.ts",
+      "import": "./server/route-kit/settings.ts"
+    },
+    "./server/route-kit/preferences": {
+      "types": "./server/route-kit/preferences.ts",
+      "import": "./server/route-kit/preferences.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
+    },
+    "./server/route-kit/templates": {
+      "types": "./server/route-kit/templates.ts",
+      "import": "./server/route-kit/templates.ts"
+    },
+    "./server/route-kit/dispatches": {
+      "types": "./server/route-kit/dispatches.ts",
+      "import": "./server/route-kit/dispatches.ts"
     }
   },
   "publishConfig": {
@@ -58,28 +135,66 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./package.json": "./package.json",
       "./client/templates": {
         "types": "./dist/client/components/templates.d.ts",
-        "import": "./dist/client/components/templates.js"
+        "import": "./client/components/templates.tsx"
+      },
+      "./server/route-kit/logs": {
+        "types": "./dist/server/route-kit/logs.d.ts",
+        "import": "./dist/server/route-kit/logs.js"
+      },
+      "./server/route-kit/settings": {
+        "types": "./dist/server/route-kit/settings.d.ts",
+        "import": "./dist/server/route-kit/settings.js"
+      },
+      "./server/route-kit/preferences": {
+        "types": "./dist/server/route-kit/preferences.d.ts",
+        "import": "./dist/server/route-kit/preferences.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
+      },
+      "./server/route-kit/templates": {
+        "types": "./dist/server/route-kit/templates.d.ts",
+        "import": "./dist/server/route-kit/templates.js"
+      },
+      "./server/route-kit/dispatches": {
+        "types": "./dist/server/route-kit/dispatches.d.ts",
+        "import": "./dist/server/route-kit/dispatches.js"
       }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -101,6 +216,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
@@ -108,6 +224,7 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/jobs": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
@@ -115,7 +232,9 @@
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "@tanstack/react-table": "catalog:",
+    "@nocobase/audit": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -138,15 +257,15 @@
   "imports": {
     "#components/*": {
       "development": "./client/components/*.js",
-      "default": "./dist/client/components/*.js"
+      "default": "./client/components/*.js"
     },
     "#lib/*": {
       "development": "./client/lib/*.js",
-      "default": "./dist/client/lib/*.js"
+      "default": "./client/lib/*.js"
     },
     "#hooks/*": {
       "development": "./client/hooks/*.js",
-      "default": "./dist/client/hooks/*.js"
+      "default": "./client/hooks/*.js"
     }
   }
 }

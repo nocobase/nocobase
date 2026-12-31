@@ -4,15 +4,15 @@ import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   channels: {
-    inApp: "Dans l'application",
+    inApp: 'Dans l’application',
   },
   providers: {
     builtIn: 'Intégré',
   },
   errors: {
-    authenticationRequired: 'Authentification requise.',
-    invalidPageToken: "pageToken n'est pas un jeton renvoyé par cette liste.",
-    notFound: 'Le message de notification est introuvable.',
+    authenticationRequired: 'Connexion requise.',
+    invalidPageToken: 'pageToken n’est pas un jeton renvoyé par cette liste.',
+    notFound: 'La notification est introuvable.',
   },
 };
 

@@ -66,6 +66,25 @@ export function isSchemaInspectorError(
 }
 
 /**
+ * True for the error `@nocobase/db` raises when one Collection cannot be
+ * resolved: its stored metadata and its physical table disagree, or its name
+ * collides with another table under the connection's naming rules.
+ *
+ * Matched by shape for the same reason as `isSchemaInspectorError`, so a
+ * second copy of `@nocobase/db` in an application does not turn it into an
+ * unreachable database.
+ */
+export function isCollectionResolutionError(error: unknown): error is Error & {
+  readonly issues: readonly { readonly code: string }[];
+} {
+  return (
+    error instanceof Error &&
+    error.name === 'CollectionResolutionError' &&
+    Array.isArray((error as { issues?: unknown }).issues)
+  );
+}
+
+/**
  * Converts a failure raised while reading a connection into one this plugin is
  * willing to return.
  *
@@ -80,6 +99,25 @@ export function toExplorerError(
   error: unknown,
 ): DatabaseExplorerError {
   if (error instanceof DatabaseExplorerError) return error;
+  if (isCollectionResolutionError(error)) {
+    // The database answered; what it holds does not resolve. That is one
+    // Collection's problem, not the connection's, and retrying will not fix
+    // it, so it is neither 503 nor `CONNECTION_UNREACHABLE`. The issue codes
+    // are stable identifiers and carry no connection detail.
+    const issues = [
+      ...new Set(
+        error.issues
+          .map((issue) => issue.code)
+          .filter((code) => typeof code === 'string'),
+      ),
+    ];
+    return new DatabaseExplorerError(
+      'COLLECTION_UNRESOLVABLE',
+      'FAILED_PRECONDITION',
+      `A Collection on connection "${connectionName}" cannot be resolved${issues.length ? ` (${issues.join(', ')})` : ''}.`,
+      { cause: error, metadata: { issues } },
+    );
+  }
   const mapped = isSchemaInspectorError(error)
     ? INSPECTOR_FAILURES.get(error.code)
     : undefined;

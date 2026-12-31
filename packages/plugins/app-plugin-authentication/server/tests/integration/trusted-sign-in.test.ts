@@ -38,13 +38,19 @@ it('issues an ordinary session with configured cookies and hooks without changin
       .where('userId', '=', user.id)
       .executeTakeFirst();
   const original = await credential();
+  const onIdentity = vi.fn();
   const response = await fixture.auth.signInUser(
     user.id,
     new Request('https://example.com/main/api/demoMode/accounts/owner/signIn', {
       method: 'POST',
     }),
+    { onIdentity },
   );
   expect(response.status).toBe(200);
+  // The caller's audit learns who signed in, as it does for the HTTP sign-in endpoints.
+  expect(onIdentity).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: user.id }),
+  );
   const cookies = response.headers.getSetCookie();
   expect(cookies.join('; ')).toContain('__Secure-demo-site.session_token');
   expect(cookies.join('; ')).toContain('Path=/main');

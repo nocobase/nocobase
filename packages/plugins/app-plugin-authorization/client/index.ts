@@ -6,6 +6,11 @@ export {
   AUTHORIZATION_NAMESPACE,
   AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
   AUTHORIZATION_GLOBAL_PERMISSIONS_CHANGED_TOPIC,
+  ROLE_ACTIONS,
+  ROLES_PAGE,
+  ROLES_PAGE_ID,
+  ROLES_RESOURCE_ID,
+  type RoleAction,
 } from '../shared.js';
 export {
   AuthorizationClient,
@@ -45,3 +50,4 @@ export type { AuthorizationClientOptions } from './plugin.js';
 export { useAuthorizationRevision } from './use-authorization-revision.js';
 export { useCan, type UseCanOptions, type UseCanResult } from './use-can.js';
 export { useAuthorizationClient } from './use-authorization-client.js';
+export { useRolePermission } from './use-role-permission.js';

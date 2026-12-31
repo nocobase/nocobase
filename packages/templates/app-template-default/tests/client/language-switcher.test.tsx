@@ -146,7 +146,7 @@ describe('LanguageSwitcher', () => {
       await screen.findByRole('menuitemradio', { name: 'English' }),
     ).toBeChecked();
     expect(
-      screen.getByRole('menuitemradio', { name: '中文' }),
+      screen.getByRole('menuitemradio', { name: '简体中文' }),
     ).not.toBeChecked();
   });
 
@@ -162,7 +162,9 @@ describe('LanguageSwitcher', () => {
       await screen.findByRole('menuitem', { name: /Language\s*English/ }),
     );
     // jsdom has no submenu geometry for the pointer safe corridor.
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: '中文' }));
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: '简体中文' }),
+    );
 
     await waitFor(() => expect(runtime.getLocale()).toBe('zh-CN'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
@@ -171,10 +173,10 @@ describe('LanguageSwitcher', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Account' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: /语言\s*中文/ }),
+      await screen.findByRole('menuitem', { name: /语言\s*简体中文/ }),
     );
     expect(
-      await screen.findByRole('menuitemradio', { name: '中文' }),
+      await screen.findByRole('menuitemradio', { name: '简体中文' }),
     ).toBeChecked();
     expect(toaster.show).not.toHaveBeenCalled();
   });
@@ -196,16 +198,20 @@ describe('LanguageSwitcher', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: /Language\s*English/ }),
     );
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: '中文' }));
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: '简体中文' }),
+    );
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    expect(runtime.getLocale()).toBe('zh-CN');
-    expect(readStoredLocale()).toBe('zh-CN');
+    // The interface switches once the server has been told.
+    expect(runtime.getLocale()).toBe('en-US');
     await waitFor(() =>
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
     if (!resolveRequest) throw new Error('Locale request did not start.');
     resolveRequest(createServerResponse(true));
+    await waitFor(() => expect(runtime.getLocale()).toBe('zh-CN'));
+    expect(readStoredLocale()).toBe('zh-CN');
 
     await waitFor(() =>
       expect(toaster.show).toHaveBeenCalledWith({
@@ -215,7 +221,7 @@ describe('LanguageSwitcher', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Account' }));
     expect(
-      await screen.findByRole('menuitem', { name: /语言\s*中文/ }),
+      await screen.findByRole('menuitem', { name: /语言\s*简体中文/ }),
     ).not.toHaveAttribute('aria-disabled');
     expect(toaster.show).toHaveBeenCalledOnce();
     await user.keyboard('{Escape}{Escape}');
@@ -235,16 +241,19 @@ describe('LanguageSwitcher', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: /Language\s*English/ }),
     );
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: '中文' }));
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: '简体中文' }),
+    );
 
-    await waitFor(() => expect(runtime.getLocale()).toBe('zh-CN'));
+    // The interface stays in its language, so the message reads in that language too.
     await waitFor(() =>
       expect(toaster.show).toHaveBeenCalledWith({
         type: 'error',
-        title: CHANGE_FAILED_NOTICE,
+        title: 'Unable to complete the language change. Please try again.',
       }),
     );
-    expect(readStoredLocale()).toBe('zh-CN');
+    expect(runtime.getLocale()).toBe('en-US');
+    expect(readStoredLocale()).not.toBe('zh-CN');
     expect(toaster.show).toHaveBeenCalledOnce();
     await user.keyboard('{Escape}{Escape}');
     await waitFor(() =>

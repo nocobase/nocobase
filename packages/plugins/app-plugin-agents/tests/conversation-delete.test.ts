@@ -32,7 +32,7 @@ describe('deleting conversations', () => {
     return { id, file, run: sent.run! };
   }
 
-  it('deletes everything of the owner’s conversation, cancels its run and lets runners remove its directory', async () => {
+  it('deletes everything of the owner’s conversation but its usage, cancels its run and lets runners remove its directory', async () => {
     h = await createHarness();
     const agentId = await h.createAgent();
     const runner = await h.registerRunner();
@@ -56,6 +56,17 @@ describe('deleting conversations', () => {
         fingerprint: 'f',
         poisoned: false,
         updatedAt: h.clock.now().toISOString(),
+      },
+    });
+    await conn.repository('agRunUsage').createOne({
+      values: {
+        id: 'usage-row',
+        runId: run.id,
+        tool: 'claude',
+        model: 'm',
+        inputTokens: 10,
+        day: h.clock.now().toISOString().slice(0, 10),
+        createdAt: h.clock.now().toISOString(),
       },
     });
 
@@ -120,18 +131,28 @@ describe('deleting conversations', () => {
     });
     expect(report.status).toBe(200);
     expect(report.body.data.remove).toEqual([run.id]);
-    // Once ended, the run and what it recorded go with the next cleanup.
+    // Once ended, what the run recorded goes with the next cleanup; the run and its usage stay for the usage report.
     expect(
       await h.services.conversations.purgeArchived(30, h.clock.now()),
     ).toBe(0);
     expect(
       await conn.repository('agRuns').findOne({ filter: { id: run.id } }),
-    ).toBeUndefined();
+    ).toMatchObject({ status: 'cancelled', summary: null, workDir: null });
     expect(
       await conn
         .repository('agRunInputs')
         .findMany({ filter: { runId: run.id } }),
     ).toEqual([]);
+    expect(
+      await conn
+        .repository('agRunUsage')
+        .findMany({ filter: { runId: run.id } }),
+    ).toEqual([expect.objectContaining({ id: 'usage-row' })]);
+    const usage = await h.services.reporting.usage(
+      { userId: ALICE, allRuns: false },
+      { groupBy: 'agent' },
+    );
+    expect(usage.totals).toMatchObject({ runs: 1, inputTokens: 10 });
   });
 
   it('deletes conversations archived longer than the retention, and keeps the rest', async () => {

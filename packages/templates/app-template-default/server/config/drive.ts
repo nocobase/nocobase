@@ -1,23 +1,11 @@
-import {
-  defineAppConfig,
-  type AppConfigFactory,
-} from '@nocobase/app-server/config';
+import { defineDriveConfig } from '@nocobase/app-server/drive';
 import type { AppDriveConfig } from '@nocobase/drive';
 
-const drive: AppConfigFactory<AppDriveConfig> = defineAppConfig(({ paths }) => {
+const drive = defineDriveConfig(({ paths }) => {
   const disks: AppDriveConfig['disks'] = {
     local: {
       driver: 'fs',
       location: paths.storage(),
-      visibility: 'private',
-    },
-    s3: {
-      driver: 's3',
-      bucket: '',
-      region: 'us-east-1',
-      forcePathStyle: false,
-      supportsACL: true,
-      credentials: {},
       visibility: 'private',
     },
   };

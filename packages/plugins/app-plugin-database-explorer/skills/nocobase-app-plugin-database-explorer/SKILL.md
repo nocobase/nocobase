@@ -18,11 +18,11 @@ Four read endpoints:
 | Method and path                                                                            | Returns                                                                       |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `GET /api/databaseExplorer/connections`                                                    | Every configured connection; the default one has `isDefault: true`            |
-| `GET /api/databaseExplorer/connections/:connection/collections`                            | One page of collections; `pageSize` is 1–100 (default 20), `pageToken` opaque |
+| `GET /api/databaseExplorer/connections/:connection/collections`                            | One page of collections; `pageSize` is 1–500 (default 20), `pageToken` opaque |
 | `GET /api/databaseExplorer/connections/:connection/collections/:collection`                | The resolved definition, its fields, and resolution warnings                  |
 | `GET /api/databaseExplorer/connections/:connection/collections/:collection/physicalSchema` | Physical columns, indexes, keys, and constraints                              |
 
-Success is `{ data }`; the connection list is `{ data, meta: { total } }` and the collection list `{ data, meta: { nextPageToken? } }`. Failures use the standard `/api` error body with `domain` `databaseExplorer`; branch on `reason`: `DATABASE_EXPLORER_FORBIDDEN` (403), `CONNECTION_NOT_FOUND` and `COLLECTION_NOT_FOUND` (404), `INVALID_CURSOR` and `INVALID_LIST_OPTIONS` (400), and `DATABASE_UNAVAILABLE`, `CONNECTION_UNAVAILABLE`, `CONNECTION_UNREACHABLE` and `SCHEMA_READ_DENIED` (503). A malformed `pageSize` or `pageToken` is `400 INVALID_INPUT` in the `app` domain.
+Success is `{ data }`; the connection list is `{ data, meta: { total } }` and the collection list `{ data, meta: { nextPageToken? } }`. Failures use the standard `/api` error body with `domain` `databaseExplorer`; branch on `reason`: `DATABASE_EXPLORER_FORBIDDEN` (403), `CONNECTION_NOT_FOUND` and `COLLECTION_NOT_FOUND` (404), `INVALID_CURSOR`, `INVALID_LIST_OPTIONS` and `COLLECTION_UNRESOLVABLE` (400), `DATABASE_UNAVAILABLE`, `CONNECTION_UNAVAILABLE`, `CONNECTION_UNREACHABLE` and `SCHEMA_READ_DENIED` (503), and `INSPECTION_TIMEOUT` (504). A malformed `pageSize`, `pageToken` or `refresh`, or a blank Collection name, is `400 INVALID_INPUT` in the `app` domain. `refresh=true` on the list, a definition or a physical schema drops the connection's cached definitions first; every response is `Cache-Control: private, no-store`.
 
 The running application documents these routes under the `DatabaseExplorer` tag at `/api/swagger/docs` (JSON at `/api/swagger`, signed in); their operationIds are `databaseExplorerListConnections`, `databaseExplorerListCollections`, `databaseExplorerGetCollection` and `databaseExplorerGetPhysicalSchema`.
 
@@ -63,3 +63,11 @@ The plugin owns the access resource, its endpoints and their response shapes, an
 Connection responses never carry a password, user name, host, port, socket path, SQLite filename, TLS material, driver options, or pool settings. That list is enforced as an allow-list in `server/connection-summary.ts`, so a field a new dialect adds stays inside by default. Do not turn it into a deny-list, and do not add a locator to it because a screen looks sparse. The same restraint applies to logs: a driver error is recorded by classification only, never by message or cause.
 
 The Explorer issues no writes of its own. On a managed connection, a first collection read can initialize `__nocobase_collection_metadata`, its companion cache-version table, and the initial version row, including bookkeeping added by an upgrade. Business collections, their rows, and existing metadata documents remain unchanged; subsequent reads also leave all bookkeeping rows unchanged. External connections use a directory-backed metadata store and do not create these tables.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject database-explorer --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject database-explorer databaseExplorerListConnections`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The Default template supplies its own Database Explorer page. Edit that page in the application.

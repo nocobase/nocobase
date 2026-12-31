@@ -134,7 +134,10 @@ export function SpaceHome({
   const propose = !edit && !!actions?.access.propose;
   const start = edit ? (
     <>
-      <Button onClick={() => actions.newEntry('article', null)}>
+      <Button
+        variant='outline'
+        onClick={() => actions.newEntry('article', null)}
+      >
         <FilePlusIcon data-icon='inline-start' />
         {t('knowledge.new.article')}
       </Button>
@@ -144,7 +147,7 @@ export function SpaceHome({
       </Button>
     </>
   ) : propose ? (
-    <Button onClick={() => actions.proposeFile()}>
+    <Button variant='outline' onClick={() => actions.proposeFile()}>
       <FileUpIcon data-icon='inline-start' />
       {t('knowledge.files.proposeNew')}
     </Button>

@@ -300,7 +300,7 @@ describe('runs as their actors', () => {
         'kept',
         'owner',
       );
-      const path = `/agents/variables/agent/${agentId}`;
+      const path = `/settings/agents/variables/agent/${agentId}`;
       const manager = { user: 'owner', can: ['agents.agents/manage'] };
       const marked = await h.request('PUT', `${path}/API_TOKEN`, {
         ...manager,

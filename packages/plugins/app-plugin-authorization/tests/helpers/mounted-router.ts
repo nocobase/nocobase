@@ -1,4 +1,4 @@
-import { createAppPaths } from '@nocobase/app-server/config';
+import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import {
   authenticationToken,
   type Auth,
@@ -10,9 +10,7 @@ import {
   authorizationToken,
   type AppAuthorization,
 } from '../../server/index.js';
-import { apiRoutes } from '../../server/routes/index.js';
-import { createInspectorHandler } from '../../server/routes/inspector.js';
-import { createPermissionSetHandler } from '../../server/routes/permission-sets.js';
+import authorizationPlugin from '../../server/plugin.js';
 
 /** The request header naming the caller; `admin` when absent. */
 export const TEST_USER = 'x-test-user';
@@ -42,8 +40,7 @@ const signedIn: MiddlewareHandler = async (context, next) => {
 };
 
 /**
- * The plugin routes mounted under `/api`, as an application mounts them. A
- * fixture without the administration routes gets them registered here.
+ * The production plugin routes mounted under `/api`, as an application mounts them.
  */
 export async function mountedRouter(
   authorization: AppAuthorization,
@@ -52,17 +49,6 @@ export async function mountedRouter(
     container?: ServiceContainer;
   } = {},
 ): Promise<Hono> {
-  const routes = authorization.routes.list();
-  if (!routes.includes('/permissionSets'))
-    authorization.routes.add(
-      '/permissionSets',
-      createPermissionSetHandler(authorization, authorization.permissionSets),
-    );
-  if (!routes.includes('/inspector'))
-    authorization.routes.add(
-      '/inspector',
-      createInspectorHandler(authorization, authorization.permissionSets),
-    );
   const container = options.container ?? new ServiceContainer();
   const authenticate = options.authenticate ?? signedIn;
   container.instance(authenticationToken, {
@@ -70,14 +56,17 @@ export async function mountedRouter(
     required: () => authenticate,
   } as unknown as Auth);
   container.instance(authorizationToken, authorization);
-  const router = await apiRoutes.createRouter({
+  const router = new Hono();
+  const app = {
     appName: 'main',
     publicBasePath: '',
-    config: { app: { name: 'main', publicBasePath: '' } },
+    config: new AppConfig(),
     paths: createAppPaths({ rootDir: '/missing' }),
     router: new Hono(),
     container,
-  });
+  };
+  for (const route of authorizationPlugin.routes)
+    router.route('/', await route.createRouter(app));
   return new Hono().route('/api', router);
 }
 

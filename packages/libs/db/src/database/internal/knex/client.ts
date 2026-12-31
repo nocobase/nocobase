@@ -16,6 +16,9 @@ export function createKnexClient(config: KnexConnectionConfig): Knex {
     useNullAsDefault: config.useNullAsDefault,
     searchPath: config.searchPath,
     debug: config.debug,
+    log: {
+      warn: console.warn,
+    },
   });
   // Keep dialect detection stable when the driver uses a local subclass.
   client.client.config.client = config.knexClient;

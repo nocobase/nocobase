@@ -1,5 +1,94 @@
 # @nocobase/app-cli-client
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- Updated dependencies [621892f]
+- Updated dependencies [acb9823]
+  - @nocobase/agent-protocol@3.0.0-beta.3
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- e0db229: Separate command-line scanning, file reads and argument validation while preserving flag precedence.
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- Updated dependencies [89c33e2]
+- Updated dependencies [31e1633]
+  - @nocobase/acp-bridge@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [dc7da7d]
+- Updated dependencies [86a85a2]
+- Updated dependencies [cf23bfe]
+  - @nocobase/agent-protocol@3.0.0-beta.1
+  - @nocobase/acp-bridge@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- Updated dependencies [897f436]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+
+## 0.1.0-beta.34
+
+### Patch Changes
+
+- 88259c1: Support `requiresAll` on CLI routes so the manifest and the default agent policy check every required action alongside the primary action and any alternatives.
+
+## 0.1.0-beta.33
+
+### Patch Changes
+
+- e63ec2e: Check alternative business actions when listing CLI commands and handling direct agent requests and show invalid fields in terminal errors and in the optional JSON error.details.fieldViolations array.
+
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [0cbafeb]
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+
+## 0.1.0-beta.31
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- Updated dependencies [049ce37]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+
 ## 0.1.0-beta.30
 
 ### Patch Changes

@@ -75,6 +75,7 @@ function createMailSender(config: EmailChannelConfig): MailSender {
           transport.send(message, {
             signal: options?.signal,
             idempotencyKey: options?.idempotencyKey,
+            startBy: options?.startBy,
           }),
         );
       } catch (error) {
@@ -136,29 +137,109 @@ function asError(value: unknown): Error {
 }
 
 /**
- * Validated startup snapshot of `mailers` and the only place senders are created. The factory keeps no senders:
- * every `create` returns a new exclusive instance owned by the caller.
+ * A sender that follows its mailer's configuration: each send uses the settings `resolve` gives then. When they change,
+ * the next send opens a new transport, and the previous one closes once the sends already running on it finish. A
+ * mailer that is missing or disabled by then fails the send as a configuration error.
+ */
+function createLiveMailSender(
+  resolve: () => EmailChannelConfig | undefined,
+): MailSender {
+  let current:
+    { readonly key: string; readonly sender: MailSender } | undefined;
+  let closing: Promise<void> | undefined;
+  const running = new Map<MailSender, Set<Promise<MailResult>>>();
+  const retire = (sender: MailSender): Promise<void> =>
+    Promise.allSettled([...(running.get(sender) ?? [])]).then(() => {
+      running.delete(sender);
+      return sender.close();
+    });
+  const retired = new Set<Promise<void>>();
+  return {
+    send(message, options) {
+      if (closing) return Promise.resolve(closedResult());
+      const config = resolve();
+      if (!config) return Promise.resolve(missingMailer());
+      const key = JSON.stringify(config);
+      if (current?.key !== key) {
+        const previous = current?.sender;
+        current = { key, sender: createMailSender(structuredClone(config)) };
+        if (previous) {
+          const done = retire(previous).catch(() => undefined);
+          retired.add(done);
+          void done.then(() => retired.delete(done));
+        }
+      }
+      const { sender } = current;
+      const completion = sender.send(message, options);
+      let set = running.get(sender);
+      if (!set) {
+        set = new Set();
+        running.set(sender, set);
+      }
+      const active = set;
+      active.add(completion);
+      const cleanup = (): void => {
+        active.delete(completion);
+      };
+      void completion.then(cleanup, cleanup);
+      return completion;
+    },
+    close() {
+      closing ??= settleShutdown(
+        [
+          () => current?.sender.close(),
+          async () => {
+            await Promise.allSettled([...retired]);
+          },
+        ],
+        'Mail sender shutdown failed.',
+      );
+      return closing;
+    },
+  };
+}
+
+const missingMailer = (): MailResult => ({
+  status: 'failed',
+  disposition: 'never',
+  error: {
+    category: 'configuration',
+    message: 'The mailer is missing or disabled.',
+  },
+});
+
+/**
+ * The only place senders are created, from `mailers` as the configuration has it when each send happens, so a mailer
+ * added or changed at runtime is used without a restart. The factory keeps no senders: every `create` returns a new
+ * exclusive instance owned by the caller.
  */
 export class MailSenderFactory {
-  readonly #config: MailersConfig;
+  readonly #read: () => MailersConfig;
 
-  public constructor(config: MailersConfig = {}) {
+  /** `config` is a fixed configuration, or a function that reads the current one on each use. */
+  public constructor(
+    config: MailersConfig | (() => MailersConfig | undefined) = {},
+  ) {
+    if (typeof config === 'function') {
+      this.#read = () => config() ?? {};
+      return;
+    }
     assertMailersConfig(config);
-    this.#config = structuredClone(config);
+    const snapshot = structuredClone(config);
+    this.#read = () => snapshot;
   }
 
   public get defaultMailer(): string | undefined {
-    return this.#config.default;
+    return this.#read().default;
   }
 
   /** The provider of a configured, enabled mailer; the default when no name is given. */
   public provider(
-    name: string | undefined = this.#config.default,
+    name: string | undefined = this.defaultMailer,
   ): EmailChannelConfig['provider'] | undefined {
+    const config = this.#read();
     const selected =
-      name && Object.hasOwn(this.#config, name)
-        ? this.#config[name]
-        : undefined;
+      name && Object.hasOwn(config, name) ? config[name] : undefined;
     return selected &&
       typeof selected === 'object' &&
       selected.enabled !== false
@@ -167,14 +248,26 @@ export class MailSenderFactory {
   }
 
   public assertReference(name: unknown, path: string): void {
-    assertMailerReference(this.#config, name, path);
+    assertMailerReference(this.#read(), name, path);
   }
 
-  /** A sender for a named mailer, or `mailers.default` without a name. Missing or disabled references throw. */
+  /**
+   * A sender for a named mailer, or for `mailers.default` without a name. A missing or disabled reference throws now;
+   * afterwards each send follows the mailer's current settings, and without a name the current default.
+   */
   public create(name?: string, path: string = 'mailers.default'): MailSender {
-    const selected = name ?? this.#config.default;
-    assertMailerReference(this.#config, selected, path);
-    return createMailSender(this.#config[selected!] as EmailChannelConfig);
+    const config = this.#read();
+    assertMailerReference(config, name ?? config.default, path);
+    return createLiveMailSender(() => {
+      const current = this.#read();
+      const selected = name ?? current.default;
+      try {
+        assertMailerReference(current, selected, path);
+      } catch {
+        return undefined;
+      }
+      return current[selected!] as EmailChannelConfig;
+    });
   }
 
   /**
@@ -205,15 +298,16 @@ export function resolveMailSenderFactory(
     : new MailSenderFactory(config);
 }
 
-/** Registers the factory from the startup snapshot. Configuration changes take effect on restart. */
+/** Registers the factory, which reads `mailers` on each use: a saved mailer applies without a restart. */
 export class MailSenderFactoryProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-server/mailers';
   public override register(): void {
-    this.app.container.instance(
+    this.app.container.singleton(
       mailSenderFactoryToken,
-      new MailSenderFactory(
-        this.app.config.get<MailersConfig>('mailers') ?? {},
-      ),
+      () =>
+        new MailSenderFactory(() =>
+          this.app.config.get<MailersConfig>('mailers'),
+        ),
     );
   }
 }

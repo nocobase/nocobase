@@ -51,7 +51,9 @@ function AlertDialogContent({
 }): React.ReactElement {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
+          takes no taps or clicks while this one is open. */}
+      <AlertDialogOverlay forceRender />
       <AlertDialogPrimitive.Popup
         data-slot='alert-dialog-content'
         data-size={size}

@@ -4,11 +4,20 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppConfig, defineAppConfig } from '../src/config/index.js';
+import {
+  AppConfig,
+  defineAppConfig,
+  resolveConfigStoreType,
+} from '../src/config/index.js';
 import { resolveStandaloneAppRuntime } from '../src/node/index.js';
-import { defineServerPlugins } from '../src/plugins/index.js';
+import {
+  defineServerPlugin,
+  defineServerPlugins,
+} from '../src/plugins/index.js';
+import { defineApiRoutes } from '../src/router/index.js';
 import {
   createAppFromRuntime,
   defineAppRuntime,
@@ -57,6 +66,77 @@ describe('application runtime definition', () => {
     },
   );
 
+  it('carries API route overrides from the definition to the resolved runtime', async () => {
+    const override = defineApiRoutes(() => new Hono());
+    const withOverrides = defineAppRuntime({
+      ...createDefinition(),
+      apiRouteOverrides: [override],
+    });
+    const scope = createScope(createAppRoot());
+
+    expect(
+      (await resolveAppRuntime(withOverrides, scope)).apiRouteOverrides,
+    ).toEqual([override]);
+    expect(
+      (await resolveAppRuntime(createDefinition(), scope)).apiRouteOverrides,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    { plugin: true, database: 'main', env: {}, type: 'database' },
+    { plugin: false, database: 'main', env: {}, type: 'none' },
+    { plugin: true, database: 'none', env: {}, type: 'none' },
+    {
+      plugin: false,
+      database: 'none',
+      env: { APP_CONFIG_STORE: 'custom' },
+      type: 'custom',
+    },
+    { plugin: false, database: 'none', env: {}, code: 'vault', type: 'vault' },
+    {
+      plugin: true,
+      database: 'main',
+      env: { APP_CONFIG_STORE: 'none' },
+      type: 'none',
+    },
+  ])(
+    'selects the $type configuration store (plugin: $plugin, database: $database, env: $env, code: $code)',
+    async ({ plugin, database, env, code, type }) => {
+      const pluginRoot = createAppRoot();
+      writeFileSync(
+        path.join(pluginRoot, 'package.json'),
+        JSON.stringify({
+          name: '@nocobase/app-plugin-config',
+          version: '0.0.0',
+        }),
+      );
+      const runtime = await resolveAppRuntime(
+        {
+          ...createDefinition(),
+          plugins: defineServerPlugins(
+            plugin
+              ? [
+                  defineServerPlugin({
+                    packageName: '@nocobase/app-plugin-config',
+                    baseDir: pluginRoot,
+                  }),
+                ]
+              : [],
+          ),
+          defaultConfigs: defaultAppConfigs({
+            database: defineAppConfig(() => ({ default: database })),
+            ...(code
+              ? { config: defineAppConfig(() => ({ store: { type: code } })) }
+              : {}),
+          }),
+        },
+        { ...createScope(createAppRoot()), env },
+        { prepareDatabaseDrivers: false },
+      );
+      expect(resolveConfigStoreType(runtime.config)).toBe(type);
+    },
+  );
+
   it('assembles configuration before application creation and preserves it on reload', async () => {
     let deploymentLabel: string | undefined = 'deployment';
     const callback = vi.fn();
@@ -97,7 +177,11 @@ describe('application runtime definition', () => {
     expect(callback).toHaveBeenCalledWith(runtime.app);
     deploymentLabel = undefined;
     await runtime.config.reload();
-    expect(runtime.config.get('feature.label')).toBe('code');
+    expect(runtime.config.get('feature.label')).toBe('deployment');
+    expect(runtime.config.desired()).toMatchObject({
+      feature: { label: 'code' },
+    });
+    expect(runtime.config.status().pendingRestart).toEqual(['feature.label']);
     expect(runtime.config.get('feature.callback')).toBe(action);
     expect(configure).toHaveBeenCalledOnce();
   });

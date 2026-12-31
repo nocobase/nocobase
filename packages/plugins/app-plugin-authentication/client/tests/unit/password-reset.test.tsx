@@ -69,3 +69,22 @@ it('reports an expired or consumed token and clears success', async () => {
   expect(result.current.isSuccess).toBe(false);
   expect(result.current.error?.code).toBe('INVALID_TOKEN');
 });
+
+it('sends one reset for a double submit', async () => {
+  const answer = Promise.withResolvers<unknown>();
+  resetPassword.mockReturnValue(answer.promise);
+  const { result } = renderHook(() => usePasswordReset());
+  const input = { password: 'replacement-password', token: 'synthetic-token' };
+  let first!: Promise<void>;
+  act(() => {
+    first = result.current.submit(input);
+    void result.current.submit(input);
+  });
+  expect(resetPassword).toHaveBeenCalledOnce();
+  await act(async () => {
+    answer.resolve({});
+    await first;
+  });
+  expect(result.current.isSuccess).toBe(true);
+  expect(result.current.isPending).toBe(false);
+});

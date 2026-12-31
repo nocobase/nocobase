@@ -382,6 +382,7 @@ describe('createPlugin', () => {
         ),
       ) as {
         engines?: { node?: string };
+        scripts: { lint: string; check: string };
         devDependencies: Record<string, string>;
       };
       const tsconfig = JSON.parse(
@@ -400,6 +401,12 @@ describe('createPlugin', () => {
 
       expect(tsconfig.extends).toBe(tsconfigPreset);
       expect(oxlintConfig).toContain(oxlintFactory);
+      const client = oxlintFactory === 'createClientLibraryConfig';
+      expect(manifest.scripts.check).toContain('pnpm lint');
+      expect(manifest.scripts.lint.includes('check-ui-components.mjs')).toBe(
+        client,
+      );
+      expect('@nocobase/app-skills' in manifest.devDependencies).toBe(client);
       expect(manifest.engines?.node !== undefined).toBe(expectsNodeEngine);
       expect('@types/node' in manifest.devDependencies).toBe(expectsNodeTypes);
       if (_name === 'full-stack') {
@@ -428,6 +435,7 @@ describe('createPlugin', () => {
       engines?: { node?: string };
       exports?: Record<string, unknown>;
       files?: string[];
+      version?: string;
     };
     expect(result.files).toEqual([
       '.gitignore',
@@ -446,6 +454,14 @@ describe('createPlugin', () => {
     expect(manifest.devDependencies).toHaveProperty('@types/node', 'catalog:');
     expect(manifest.exports).toEqual({ './package.json': './package.json' });
     expect(manifest.files).toEqual(['dist', 'README.md']);
+    // A NocoBase 3 package starts on the 3.x line (`pnpm versions:check`), and pack:check requires the changelog to
+    // carry the current version.
+    expect(manifest.version).toBe('3.0.0-beta.0');
+    expect(
+      await readFile(path.join(result.targetDirectory, 'CHANGELOG.md'), 'utf8'),
+    ).toBe(
+      '# @nocobase/app-plugin-audit-log\n\n## 3.0.0-beta.0\n\n### Patch Changes\n\n- Add the initial plugin scaffold.\n',
+    );
   });
 
   it('tests the database capability with app-testing', async () => {

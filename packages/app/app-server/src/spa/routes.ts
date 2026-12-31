@@ -54,16 +54,18 @@ export function registerSpaRoutes(
   );
   router.get(basePath || '/', () =>
     serveSpaIndex(options.indexPath, {
-      clientConfig: options.clientConfig,
-      publicConfig: resolvePublicConfig(options),
+      clientConfig: resolveConfig(options.clientConfig),
+      publicConfig: resolveConfig(options.publicConfig),
       publicBasePath: options.publicBasePath,
+      publicOrigin: options.publicOrigin,
     }),
   );
   router.get(`${basePath}/*`, () =>
     serveSpaIndex(options.indexPath, {
-      clientConfig: options.clientConfig,
-      publicConfig: resolvePublicConfig(options),
+      clientConfig: resolveConfig(options.clientConfig),
+      publicConfig: resolveConfig(options.publicConfig),
       publicBasePath: options.publicBasePath,
+      publicOrigin: options.publicOrigin,
     }),
   );
 }
@@ -97,9 +99,10 @@ async function serveSpaHandler(
     request.method === 'HEAD'
       ? null
       : injectSpaRuntimeHtml(await response.text(), {
-          clientConfig: options.clientConfig,
-          publicConfig: resolvePublicConfig(options),
+          clientConfig: resolveConfig(options.clientConfig),
+          publicConfig: resolveConfig(options.publicConfig),
           publicBasePath: options.publicBasePath,
+          publicOrigin: options.publicOrigin,
         }),
     { headers, status: response.status, statusText: response.statusText },
   );
@@ -141,10 +144,8 @@ function isSpaPageRequest(
   return !accept || accept.includes('text/html') || accept.includes('*/*');
 }
 
-function resolvePublicConfig(
-  options: RegisterSpaRoutesOptions,
+function resolveConfig(
+  config: RegisterSpaRoutesOptions['publicConfig'],
 ): SpaClientConfigMap | undefined {
-  return typeof options.publicConfig === 'function'
-    ? options.publicConfig()
-    : options.publicConfig;
+  return typeof config === 'function' ? config() : config;
 }

@@ -1,3 +1,4 @@
+import { useSwipeDismiss } from '@nocobase/app-client';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { USERS_NAMESPACE } from '../namespace.js';
@@ -6,6 +7,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -44,6 +46,12 @@ export interface RouteOverlayProps {
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
   readonly className?: string;
+  /**
+   * For a dialog whose `className` docks it to the bottom edge on phones: pass `'bottom'` while it is docked, and a
+   * finger can drag it down to close it. A drawer can always be dragged out to the right; a centered dialog cannot be
+   * dragged.
+   */
+  readonly swipeSide?: 'bottom' | undefined;
 }
 
 // Lets an overlay rendered through another overlay's outlet return focus into
@@ -52,6 +60,9 @@ export interface RouteOverlayProps {
 // would otherwise fall back to `document.body`.
 const ParentPopupContext =
   createContext<RefObject<HTMLDivElement | null> | null>(null);
+
+// Dispatched by `FeedbackForm` on its form around its `onSubmit`, with `detail.phase` `'start'` or `'end'`.
+const FORM_SUBMIT_EVENT = 'nocobase:form-submit';
 
 /**
  * The shared implementation of `RouteDialog` and `RouteDrawer`: a modal that is open for as long as its route matches,
@@ -103,6 +114,7 @@ function RouteOverlayFrame({
   closeTo,
   beforeClose,
   className,
+  swipeSide,
   drawer = false,
   closeBlocked = false,
 }: RouteOverlayProps & {
@@ -131,9 +143,12 @@ function RouteOverlayFrame({
   }, []);
   const navigate = useNavigate();
   const location = useLocation();
+  // A confirmation over this panel adds a same-URL entry on phones, so Back can dismiss it. That is not a move away:
+  // the close it confirms must survive it.
+  const address = `${location.pathname}${location.search}${location.hash}`;
   const closeScope = useMemo(
-    () => ({ location, closeBlocked }),
-    [location, closeBlocked],
+    () => ({ address, closeBlocked }),
+    [address, closeBlocked],
   );
   const [closingScope, setClosingScope] = useState<typeof closeScope | null>(
     null,
@@ -141,6 +156,24 @@ function RouteOverlayFrame({
   const isClosing = closingScope === closeScope;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
+  // The forms of this panel whose FeedbackForm save is running: until it settles, Esc, the backdrop, × and Cancel
+  // (`close()`) keep the panel open, so a failed save still finds its input. A page needs no `beforeClose` for it.
+  const savingRef = useRef(new Set<Element>());
+  useEffect(() => {
+    const submit = (event: Event): void => {
+      const form = event.target;
+      if (
+        !(form instanceof Element) ||
+        form.closest('[data-slot=route-overlay-content]') !== popupRef.current
+      )
+        return;
+      const { phase } = (event as CustomEvent<{ phase?: string }>).detail ?? {};
+      if (phase === 'start') savingRef.current.add(form);
+      else if (phase === 'end') savingRef.current.delete(form);
+    };
+    document.addEventListener(FORM_SUBMIT_EVENT, submit);
+    return () => document.removeEventListener(FORM_SUBMIT_EVENT, submit);
+  }, []);
 
   // A location change or concealment invalidates pending closes. Activity cleanup can resolve a form's old
   // confirmation, but that result must never navigate, including after permission is restored.
@@ -151,10 +184,12 @@ function RouteOverlayFrame({
       generationRef.current += 1;
       setClosingScope(null);
     };
-  }, [location, closeBlocked]);
+  }, [address, closeBlocked]);
 
   const close = useCallback((): Promise<void> => {
     if (closeBlocked) return Promise.resolve();
+    if ([...savingRef.current].some((form) => form.isConnected))
+      return Promise.resolve();
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
     setClosingScope(closeScope);
@@ -178,8 +213,24 @@ function RouteOverlayFrame({
       });
     pendingRef.current = request;
     return request;
-  }, [beforeClose, closeBlocked, closeScope, closeTo, location, navigate]);
+  }, [
+    beforeClose,
+    closeBlocked,
+    closeScope,
+    closeTo,
+    location.search,
+    navigate,
+  ]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
+  const swipeRef = useSwipeDismiss({
+    side: drawer ? 'right' : swipeSide,
+    onDismiss: () => {
+      void close().catch((error: unknown) => {
+        console.error('Failed to close route overlay', error);
+      });
+    },
+    ref: popupRef,
+  });
 
   return (
     <RouteOverlayContext.Provider value={value}>
@@ -187,6 +238,7 @@ function RouteOverlayFrame({
           finds the enclosing panel without knowing where the outlet lives. */}
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
+          backDismiss={false}
           open
           onOpenChange={(open) => {
             if (!open)
@@ -198,8 +250,9 @@ function RouteOverlayFrame({
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
+            {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
-              ref={popupRef}
+              ref={swipeRef}
               data-slot='route-overlay-content'
               data-presentation={drawer ? 'drawer' : 'dialog'}
               finalFocus={() => {
@@ -216,11 +269,11 @@ function RouteOverlayFrame({
                 // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
                 // footer stay fixed while only the body scrolls within the viewport cap.
                 'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
-                // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
+                // Route dialogs hold the 5-8 field forms, hence wider than the plain dialog's default.
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
-                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
                 className,
               )}
             >
@@ -260,7 +313,7 @@ function RouteOverlayFrame({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                   />
                 }
               >

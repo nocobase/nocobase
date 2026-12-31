@@ -36,7 +36,6 @@ export class NativeFileInputs {
   >();
   private readonly profiles: FileInputProfiles;
   private readonly extract: TextExtractor;
-  private readonly uploadLimit: ChatAttachmentService['uploadLimit'];
   private readonly cache = new ExtractedDocumentCache();
 
   constructor(
@@ -50,7 +49,6 @@ export class NativeFileInputs {
     },
   ) {
     this.profiles = new FileInputProfiles(deps.config);
-    this.uploadLimit = deps.files.uploadLimit;
     this.extract = deps.extract ?? workerExtractor();
   }
 
@@ -130,7 +128,7 @@ export class NativeFileInputs {
           !mediaType.startsWith('image/');
         if (native) budget.native();
         let bytes: Uint8Array;
-        let maxInputBytes = limitBytes(this.uploadLimit);
+        let maxInputBytes = limitBytes(this.deps.files.uploadLimit);
         if (file.attachment) {
           const authorized = input.conn
             ? await this.deps.files.content(

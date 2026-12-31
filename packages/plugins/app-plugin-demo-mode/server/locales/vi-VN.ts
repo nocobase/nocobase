@@ -1,5 +1,12 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: 'Đặt lại dữ liệu mẫu',
+      description:
+        'Kiểm tra lịch đặt lại hằng ngày và khôi phục dữ liệu mẫu đúng giờ.',
+    },
+  },
   authorization: {
     title: 'Dữ liệu demo',
     read: 'Xem',

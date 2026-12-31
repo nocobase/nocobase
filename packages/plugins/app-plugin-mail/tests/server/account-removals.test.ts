@@ -319,6 +319,10 @@ describe('durable bounded account removal', () => {
     expect(await store.listAccounts(account.userId)).toEqual([
       expect.objectContaining({ status: 'removing', removalFailed: true }),
     ]);
+    // The settings page's list of every account reports the failure too.
+    expect(await store.listAllAccounts()).toEqual([
+      expect.objectContaining({ status: 'removing', removalFailed: true }),
+    ]);
     expect(await store.claimAccountRemoval()).toBeUndefined();
     failure.mockRestore();
     await database

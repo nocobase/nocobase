@@ -4,7 +4,6 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   NOTIFICATION_ACCESS_NAMESPACE,
-  NOTIFICATION_SETTINGS_ACTIONS,
   NOTIFICATION_SETTINGS_ID,
 } from '../../shared/access.js';
 
@@ -16,7 +15,7 @@ const text = (key: string) => ({
   ns: NOTIFICATION_ACCESS_NAMESPACE,
 });
 
-/** Registers the `notification` settings item with its `read` and `manage` actions. */
+/** Registers the `notification` settings item with its `read`, `manage` and `configure` actions. */
 export class NotificationAuthorizationProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = `${NOTIFICATION_ACCESS_NAMESPACE}/authorization`;
 
@@ -24,25 +23,19 @@ export class NotificationAuthorizationProvider extends ServiceProvider<AppPlugin
     // An application may be assembled without authorization, as a mail-only host is: there is no catalog to list in.
     if (!this.app.container.has(authorizationToken)) return Promise.resolve();
     const authz = this.app.container.resolve(authorizationToken);
-    // Another messaging plugin, such as the mail center, may own the same subsection.
-    authz.ui.sections.add({
-      name: MESSAGES_SETTINGS_SECTION,
-      title: text('section'),
-      parent: 'administration',
-      extend: true,
-    });
-    authz.settings.add({
+    authz.resources.define({
       id: NOTIFICATION_SETTINGS_ID,
+      surface: 'settings',
       title: text('title'),
-      actions: NOTIFICATION_SETTINGS_ACTIONS.map((name) => ({
-        name,
-        title: text(name),
-      })),
+      usedOn: ['settings.notifications'],
+      legacyAliases: [{ type: 'settings', id: NOTIFICATION_SETTINGS_ID }],
+      actions: {
+        read: { title: text('read') },
+        manage: { title: text('manage'), risk: 'sensitive' },
+        // Apart from `manage`, which only tests channels and retries deliveries: it covers secrets and addresses.
+        configure: { title: text('configure'), risk: 'sensitive' },
+      },
     });
-    authz.ui.place(
-      { type: 'settings', id: NOTIFICATION_SETTINGS_ID },
-      { section: MESSAGES_SETTINGS_SECTION },
-    );
     return Promise.resolve();
   }
 }

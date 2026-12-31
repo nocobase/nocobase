@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from 'react';
+import { useContext, useId, type ReactElement } from 'react';
 
 import {
   Combobox,
@@ -16,6 +16,8 @@ import {
 import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
 
+import { AlwaysMultipleContext } from './choice-mode.js';
+
 export interface UserScopeChoiceOption {
   readonly value: string;
   /** Already translated. */
@@ -31,12 +33,12 @@ export interface UserScopeChoiceFieldProps {
   /** Turning `multiple` off keeps only the first chosen value. */
   readonly onChange: (value: string[], multiple: boolean) => void;
   readonly disabled?: boolean | undefined;
-  /** The accessible name of the search field, such as "Search roles for Condition 1: Users with a role". */
+  /** The accessible name of the search field, such as "Search roles for 1. Users with a role". */
   readonly searchLabel: string;
   readonly placeholder: string;
   readonly emptyText: string;
   /** The label of the switch that allows several values, such as "Multiple roles". */
-  readonly multipleLabel: string;
+  readonly multipleLabel?: string;
   /** How a saved value that is no longer among `options` shows, such as "Deleted role: sales". */
   readonly missingLabel: (value: string) => string;
   /** From the editor's props, so the field is marked invalid while the picker shows an error. */
@@ -53,7 +55,7 @@ export interface UserScopeChoiceFieldProps {
 export function UserScopeChoiceField({
   options,
   value,
-  multiple,
+  multiple: configuredMultiple,
   onChange,
   disabled,
   searchLabel,
@@ -64,6 +66,8 @@ export function UserScopeChoiceField({
   error,
   errorId,
 }: UserScopeChoiceFieldProps): ReactElement {
+  const alwaysMultiple = useContext(AlwaysMultipleContext);
+  const multiple = alwaysMultiple || configuredMultiple;
   const anchor = useComboboxAnchor();
   const switchId = useId();
   const known = new Map(options?.map((option) => [option.value, option.label]));
@@ -152,23 +156,25 @@ export function UserScopeChoiceField({
           {list}
         </Combobox>
       )}
-      <div className='flex items-center gap-2'>
-        <Switch
-          id={switchId}
-          size='sm'
-          checked={multiple}
-          disabled={disabled}
-          onCheckedChange={(checked) =>
-            onChange(checked ? [...value] : value.slice(0, 1), checked)
-          }
-        />
-        <Label
-          htmlFor={switchId}
-          className='text-xs font-normal text-muted-foreground'
-        >
-          {multipleLabel}
-        </Label>
-      </div>
+      {!alwaysMultiple && multipleLabel && (
+        <div className='flex items-center gap-2'>
+          <Switch
+            id={switchId}
+            size='sm'
+            checked={multiple}
+            disabled={disabled}
+            onCheckedChange={(checked) =>
+              onChange(checked ? [...value] : value.slice(0, 1), checked)
+            }
+          />
+          <Label
+            htmlFor={switchId}
+            className='text-xs font-normal text-muted-foreground'
+          >
+            {multipleLabel}
+          </Label>
+        </div>
+      )}
     </div>
   );
 }

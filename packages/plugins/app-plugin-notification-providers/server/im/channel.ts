@@ -1,10 +1,10 @@
-import type { ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
+import type { NotificationChannelDefinition } from '../compatibility.js';
+import type { ValidatedChannelMessage } from '@nocobase/notification';
 import {
   validateNotificationTarget,
-  type NotificationChannelDefinition,
   type NotificationContent,
   type NotificationTarget,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 export interface ImRecipient {
   readonly webhook: true;
@@ -19,6 +19,7 @@ export interface ImMessage {
   readonly payloads?: {
     readonly feishu?: object;
     readonly dingtalk?: object;
+    readonly wecom?: object;
   };
 }
 
@@ -131,18 +132,20 @@ export function formatImText(message: ImMessage): string {
     .join('\n');
 }
 
-declare module '@nocobase/app-plugin-notification' {
+/** The Markdown body of a message: its text, then its link. The title goes where each provider shows one. */
+export function formatImMarkdown(message: ImMessage): string {
+  const url = message.target?.url;
+  return url ? `${message.text}\n\n[${url}](${url})` : message.text;
+}
+
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     'feishu-webhook': {
       readonly recipient: ImRecipient;
       readonly message: ImMessage;
     };
     'dingtalk-webhook': NotificationChannelSchemas['feishu-webhook'];
-  }
-}
-
-declare module '@nocobase/app-plugin-notification' {
-  interface NotificationChannelSchemas {
+    'wecom-webhook': NotificationChannelSchemas['feishu-webhook'];
     im: { readonly recipient: ImRecipient; readonly message: ImMessage };
   }
 }

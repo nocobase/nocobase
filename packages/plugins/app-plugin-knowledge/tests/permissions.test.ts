@@ -40,7 +40,7 @@ describe('evaluating node access', () => {
       entries: [],
       space: 'read',
       parties: [new Set(['user:ada'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(result)).toEqual({
       handbook: 'read',
@@ -62,7 +62,7 @@ describe('evaluating node access', () => {
       ],
       space: 'read',
       parties: [new Set(['user:ada', 'role:ops'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(result)).toMatchObject({
       handbook: 'read',
@@ -88,7 +88,7 @@ describe('evaluating node access', () => {
       entries,
       space: 'edit',
       parties: [new Set(['user:ada'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(ada)).toMatchObject({ secrets: 'edit', keys: 'edit' });
     // Bob edits the space but not the custom folder; one entry lets him read one page in it.
@@ -97,7 +97,7 @@ describe('evaluating node access', () => {
       entries,
       space: 'edit',
       parties: [new Set(['user:bob'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(bob)).toMatchObject({
       handbook: 'edit',
@@ -112,7 +112,7 @@ describe('evaluating node access', () => {
       entries: [entry('runbooks', 'user:guest', 'read')],
       space: 'none',
       parties: [new Set(['user:guest'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(result)).toEqual({
       handbook: 'none',
@@ -129,7 +129,7 @@ describe('evaluating node access', () => {
       entries: [entry('secrets', 'user:ada', 'read')],
       space: 'manage',
       parties: [new Set(['user:lead'])],
-      actor: false,
+      ceiling: 'manage',
     });
     expect(levels(result)).toEqual({
       handbook: 'manage',
@@ -147,7 +147,7 @@ describe('evaluating node access', () => {
       entries: [entry('secrets', 'agent:a1', 'manage')],
       space: 'manage',
       parties: [new Set(['agent:a1'])],
-      actor: true,
+      ceiling: 'propose',
     });
     expect(levels(result)).toEqual({
       handbook: 'propose',
@@ -169,7 +169,7 @@ describe('evaluating node access', () => {
       entries,
       space: 'read',
       parties: [new Set(['user:ada']), new Set(['agent:a1'])],
-      actor: true,
+      ceiling: 'propose',
     });
     expect(levels(both)).toEqual({
       handbook: 'read',
@@ -186,7 +186,7 @@ describe('evaluating node access', () => {
       entries: [entry('secrets', 'user:ada', 'edit')],
       space: 'read',
       parties: [new Set(['user:ada']), new Set(['agent:a1'])],
-      actor: true,
+      ceiling: 'propose',
     });
     expect(levels(ungranted)).toMatchObject({ secrets: 'none', keys: 'none' });
     // Nor what the person may not read, whatever the agent is granted.
@@ -195,7 +195,7 @@ describe('evaluating node access', () => {
       entries: [entry('secrets', 'agent:a1', 'read')],
       space: 'read',
       parties: [new Set(['user:ada']), new Set(['agent:a1'])],
-      actor: true,
+      ceiling: 'propose',
     });
     expect(levels(person)).toMatchObject({ secrets: 'none', keys: 'none' });
   });

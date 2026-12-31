@@ -1,3 +1,5 @@
+import { parseRetryAfter } from '../oauth.js';
+export { parseRetryAfter } from '../oauth.js';
 import { originalMessageTooLarge } from '../original-message.js';
 import type { MailFetch } from '../../diagnostic-fetch.js';
 import type {
@@ -174,17 +176,6 @@ function googleErrorReasons(error: Record<string, unknown>): Set<string> {
     }
   }
   return reasons;
-}
-
-export function parseRetryAfter(value: string | null): number | undefined {
-  if (value === null) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return seconds > 0 ? seconds * 1000 : undefined;
-  }
-  const retryAt = Date.parse(value);
-  const delay = retryAt - Date.now();
-  return Number.isFinite(retryAt) && delay > 0 ? delay : undefined;
 }
 
 export async function submissionResponse(

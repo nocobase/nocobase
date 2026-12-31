@@ -108,3 +108,74 @@ export const listWorkspacePackages = (rootDir) => {
       .filter(([name]) => typeof name === 'string'),
   );
 };
+
+// dev-local gives the app its own install, but its workspace: dependencies belong to the enclosing repository.
+// Keep ordinary workspaces (including create-app's packages/*) and the dev server's install watches independent.
+function enclosingBuildRoot(app, members) {
+  const file = path.join(app, WORKSPACE_FILE);
+  if (!fs.existsSync(file)) return;
+  const outer = findWorkspaceRoot(path.dirname(app));
+  if (!outer) return;
+  const manifest = readJson(path.join(app, 'package.json'));
+  const dependencies = {
+    ...manifest.devDependencies,
+    ...manifest.dependencies,
+  };
+  const missing = Object.keys(dependencies).filter(
+    (name) => dependencies[name].startsWith('workspace:') && !members.has(name),
+  );
+  if (!missing.length) return;
+  const packages = listWorkspacePackages(outer);
+  if (!missing.some((name) => packages.has(name))) {
+    // dev-local links framework dependencies through the template install. If a member disappears,
+    // keep the build strict instead of silently shipping a stale installed version.
+    const overrides = parse(fs.readFileSync(file, 'utf8'))?.overrides;
+    const linkedToParent = missing.some((name) =>
+      overrides?.[`${manifest.name}>${name}@${dependencies[name]}`]?.startsWith(
+        'link:../',
+      ),
+    );
+    if (!linkedToParent) return;
+  }
+  return { outer, packages, dependencies };
+}
+
+export function resolveBuildWorkspace(rootDir) {
+  const app = path.resolve(rootDir);
+  const members = listWorkspacePackages(app);
+  const local = enclosingBuildRoot(app, members);
+  const root = local?.outer ?? findWorkspaceRoot(app) ?? app;
+  const packages = local?.packages ?? members;
+  const localMembers = new Set();
+  const linkedNonMembers = new Set();
+  if (local) {
+    // Local packages take precedence and must be built by their own pnpm workspace.
+    for (const [name, directory] of members) {
+      if (directory === app) continue;
+      localMembers.add(name);
+      packages.set(name, directory);
+    }
+    // An explicit link can select a package outside the workspace globs, or replace a same-named member.
+    for (const [name, version] of Object.entries(local.dependencies)) {
+      if (!version.startsWith('link:')) continue;
+      const directory = fs.realpathSync(
+        path.resolve(app, version.slice('link:'.length)),
+      );
+      if (readJson(path.join(directory, 'package.json')).name !== name)
+        throw new Error(`Expected linked package ${name} at ${directory}`);
+      const member = packages.get(name);
+      if (!member || fs.realpathSync(member) !== directory) {
+        localMembers.delete(name);
+        linkedNonMembers.add(name);
+        packages.set(name, directory);
+      }
+    }
+  }
+  return {
+    root,
+    packages,
+    localMembers,
+    linkedNonMembers,
+    isLocalApp: Boolean(local),
+  };
+}

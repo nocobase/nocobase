@@ -2,7 +2,7 @@ import { OutputBlockSchema, type OutputBlock } from '@nocobase/agent-protocol';
 import { validateUIMessages, type UIMessage } from 'ai';
 import { z } from 'zod';
 import type { ResolvedPageContext } from './conversations.js';
-import { pageUIContextSchema } from './page-ui-context.js';
+import { pageUIContextSchema } from './page-ui-context-schema.js';
 
 /** JSON persisted without a tagged codec or lossy serialization. */
 export type AppUIJson =
@@ -120,6 +120,8 @@ export interface AppUIMessageMetadata {
     /** Index in ordered parts; SDK text parts do not retain their stream ID. */
     partIndex: number;
     output?: OutputBlock;
+    /** Transcript event with more output than the chat preview, or a storage truncation marker. */
+    toolResultSeq?: number;
     createdAt?: string;
   }[];
 }
@@ -149,6 +151,7 @@ export const appUIMessageMetadataSchema: z.ZodType<AppUIMessageMetadata> =
           partId: identity,
           partIndex: z.number().int().nonnegative(),
           output: OutputBlockSchema.optional(),
+          toolResultSeq: z.number().int().positive().optional(),
           createdAt: z.iso.datetime({ offset: true }).optional(),
         }),
       )

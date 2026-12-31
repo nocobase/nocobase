@@ -5,6 +5,7 @@
 // drifting apart.
 
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -322,7 +323,16 @@ export function runArchiveSmoke({
   env = process.env,
   log = console.error,
 }) {
-  const smoke = createHarness({ root, installer, env });
+  // A production installation refuses the example's initial administrator password, so the check supplies its own
+  // through the environment, as an operator would.
+  const smoke = createHarness({
+    root,
+    installer,
+    env: {
+      ...env,
+      SMOKE_INITIAL_ADMIN_PASSWORD: randomBytes(18).toString('base64url'),
+    },
+  });
   const archives = fs.mkdtempSync(
     path.join(os.tmpdir(), 'app-installer-archives-'),
   );
@@ -338,6 +348,8 @@ export function runArchiveSmoke({
       String(port),
       '--origin',
       `http://127.0.0.1:${port}`,
+      '--set-from-env',
+      'users.initialAdmin.password=SMOKE_INITIAL_ADMIN_PASSWORD',
     ]);
     assert(installed.started, 'install did not start the application.');
     const first = installed.releaseId;

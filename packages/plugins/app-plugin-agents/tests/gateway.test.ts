@@ -342,6 +342,7 @@ describe('the model gateway', () => {
     expect(await gateway.check(model)).toEqual({
       ok: false,
       message: 'Incorrect API key',
+      reason: 'auth',
     });
     expect(
       await gateway.check({ modelService: 'local', model: 'missing' }),

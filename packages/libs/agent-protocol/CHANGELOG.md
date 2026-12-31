@@ -1,5 +1,67 @@
 # @nocobase/agent-protocol
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 621892f: Keep conversation replies available when a gateway rejects activity uploads.
+- acb9823: Report Claude Code as unavailable, with the reason and the fix, when it refuses to run because the runner's user is root; a root user that Claude Code accepts, such as in a sandbox, keeps working. A spent allowance or an empty prepaid balance that a service answers with a 429, 401 or 402 now ends the run as out of quota instead of being retried or reported as a sign-in problem. A Codex run that fails while Codex checks its ChatGPT workspace is reported as a network or a sign-in problem instead of an unknown error. When several runners cannot run a tool, one that only needs a sign-in is reported before one that runs as root.
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 31e1633: Install a code host's official CLI (gh, glab, gt or gitee) into the runner's own directory the first time a run calls one the machine lacks, checked against its published SHA-256, without delaying runs that never call it. A failed installation fails only that call, with the reason and how to install it by hand. Add `nocobase-runner host-tools install <github|gitlab|gitea|gitee>`, show each CLI's state in `nocobase-runner status`, and report it in heartbeats as the optional `hostTools`.
+
+### Patch Changes
+
+- Updated dependencies [89c33e2]
+  - @nocobase/acp-bridge@3.0.0-beta.2
+
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- dc7da7d: Apply disk reserves received in heartbeats to workspace cleanup, disk reports and task claiming, keeping the strictest active reserve on shared runners.
+- 86a85a2: Report host CPU usage, memory, swap, load averages and uptime in runner heartbeats when available. Older runners and servers remain compatible.
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/acp-bridge@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 897f436: Report Antigravity quota windows for the active model group, distinguish exhausted ACP accounts from temporary throttling, and retain token usage on interrupted turns.
+
+## 0.1.0-beta.28
+
+### Minor Changes
+
+- 9a9f07d: Support Command Code over ACP in Runner tools and personal sessions.
+- 0cbafeb: Add TRAE CLI as an optional coding tool for Runners and personal ACP sessions. Runner detection reports the installed version and sign-in instructions when TRAE CLI requires login.
+
+### Patch Changes
+
+- Updated dependencies [9a9f07d]
+- Updated dependencies [0cbafeb]
+  - @nocobase/acp-bridge@1.0.0-beta.10
+
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- b2eb716: Keep reporting events for long tool titles, and stop the agent with a visible failure reason if the server rejects an event batch.
+
 ## 0.1.0-beta.26
 
 ### Patch Changes

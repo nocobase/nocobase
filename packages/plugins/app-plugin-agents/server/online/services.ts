@@ -34,7 +34,6 @@ import {
   type ProviderModels,
   type UpdateModelServiceRequest,
 } from '../../shared/models.js';
-import { ONLINE_TOOL } from '../../shared/reports.js';
 import { settingsRepo } from '../core/conversations/conversation.store.js';
 import type { Clock } from '../kernel/clock.js';
 import type { Sealer } from '../kernel/secrets.js';
@@ -47,6 +46,7 @@ import {
   checkModel,
   checkRerank,
   CHECK_TIMEOUT_MS,
+  failedConnection,
   type CheckResult,
   type ModelErrorCode,
   ModelError,
@@ -57,7 +57,6 @@ import { listModels, type ModelConnection } from './providers.js';
 import { isModelProvider, modelProviderOf } from './provider-registry.js';
 
 const SERVICES = 'agModelServices';
-const PRICES = 'agModelPrices';
 /** The failures a model of another kind answers with, rather than a connection, key or quota problem. */
 const WRONG_KIND_CODES: ReadonlySet<ModelErrorCode> = new Set([
   'config',
@@ -110,6 +109,13 @@ const ProviderSchema = z
     'The provider type: a built-in one or one another plugin registered (`GET /api/agents/modelProviders`).',
   );
 
+const AddChatAgentsSchema = z
+  .boolean()
+  .optional()
+  .describe(
+    'Add a Chat Agent for each chat model this save makes the service offer, unless it has one already, enabled or not. Needs `agents.agents` manage and a service saved on; otherwise the service is saved without agents. The answer reports each model in `chatAgents`.',
+  );
+
 export const CreateServiceSchema: z.ZodType<CreateModelServiceRequest> =
   z.strictObject({
     title: z.string().trim().min(1).max(100).describe('The display title.'),
@@ -129,6 +135,7 @@ export const CreateServiceSchema: z.ZodType<CreateModelServiceRequest> =
       .describe('The provider API key.'),
     models: ModelsSchema.optional().describe('The models this service offers.'),
     enabled: z.boolean().optional().describe('Whether the service is enabled.'),
+    addChatAgents: AddChatAgentsSchema,
   });
 
 export const UpdateServiceSchema: z.ZodType<UpdateModelServiceRequest> =
@@ -154,7 +161,11 @@ export const UpdateServiceSchema: z.ZodType<UpdateModelServiceRequest> =
       .optional()
       .describe('The provider API key.'),
     models: ModelsSchema.optional().describe('The models this service offers.'),
+    addModels: ModelsSchema.optional().describe(
+      'Models to add to those the service offers when the update is made, after `models` when both are given; one it already offers keeps its stored settings. Unlike sending the whole list, this keeps models someone else added meanwhile.',
+    ),
     enabled: z.boolean().optional().describe('Whether the service is enabled.'),
+    addChatAgents: AddChatAgentsSchema,
   });
 
 export const ModelRefSchema: z.ZodType<ModelRef> = z.strictObject({
@@ -172,58 +183,40 @@ export const ModelRefSchema: z.ZodType<ModelRef> = z.strictObject({
     .describe('The provider’s model identifier.'),
 });
 
+const connectionFields = {
+  service: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe('The configured model service name.'),
+  provider: ProviderSchema.optional().describe(
+    'The provider implementation to use.',
+  ),
+  baseUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .describe('The provider’s API base URL.'),
+  apiKey: z
+    .string()
+    .max(4000)
+    .nullable()
+    .optional()
+    .describe('The provider API key.'),
+};
+
 export const ConnectionSchema: z.ZodType<ModelConnectionRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
   });
 
 export const ConnectionCheckSchema: z.ZodType<ModelConnectionCheckRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
     model: z
       .string()
       .trim()
@@ -246,6 +239,17 @@ export interface ModelServices extends ModelSource {
     name: string,
     input: UpdateModelServiceRequest,
   ): Promise<ModelServiceView>;
+  /**
+   * `update`, also answering the models the update made the service offer: compared with what it offered when its
+   * row was locked, so a model another update added meanwhile is not counted.
+   */
+  updateAdding(
+    name: string,
+    input: UpdateModelServiceRequest,
+  ): Promise<{
+    readonly service: ModelServiceView;
+    readonly added: readonly ModelOption[];
+  }>;
   remove(name: string): Promise<void>;
   /** The models the provider lists over the connection, or what it said instead. */
   models(request: ModelConnectionRequest): Promise<ProviderModels>;
@@ -331,6 +335,11 @@ export function nameFrom(title: string, provider: string): string {
     .replace(/^-+|-+$/gu, '')
     .slice(0, 48);
   return slug || provider;
+}
+
+function modelOrigin(provider: string, baseUrl: string | null): string | null {
+  const url = baseUrl ?? modelProviderOf(provider)?.defaultBaseUrl;
+  return url ? new URL(url).origin : null;
 }
 
 function normalizeBaseUrl(value: string | null | undefined): string | null {
@@ -451,6 +460,7 @@ export function createModelServices(deps: {
       capabilities: () => Promise.resolve({ webSearch: false }),
       create: unavailable,
       update: unavailable,
+      updateAdding: unavailable,
       remove: unavailable,
       check: unavailable,
       models: unavailable,
@@ -466,6 +476,21 @@ export function createModelServices(deps: {
     repo(conn).findMany({
       sort: (sort) => [sort.field('sort').asc(), sort.field('name').asc()],
     });
+
+  /**
+   * Locks the service's row until the transaction ends, changing nothing: an update of its name to itself, which every
+   * dialect turns into a row lock (SQLite, the whole database).
+   */
+  async function lockServiceRow(
+    conn: DatabaseConnection,
+    name: string,
+  ): Promise<void> {
+    await conn.query
+      .updateTable(SERVICES)
+      .set({ name })
+      .where('name', '=', name)
+      .execute();
+  }
 
   async function stored(
     conn: DatabaseConnection,
@@ -504,12 +529,23 @@ export function createModelServices(deps: {
       : null;
     const provider = request.provider ?? saved?.provider;
     if (!provider) throw invalid('Choose a provider.');
+    const baseUrl =
+      request.baseUrl === undefined
+        ? (saved?.baseUrl ?? null)
+        : normalizeBaseUrl(request.baseUrl);
+    if (
+      saved?.apiKey &&
+      !text(request.apiKey) &&
+      (provider !== saved.provider ||
+        modelOrigin(provider, baseUrl) !== modelOrigin(provider, saved.baseUrl))
+    )
+      throw invalid(
+        'Enter the API key again after changing the provider, protocol, host, or port.',
+        { reason: 'MODEL_KEY_REQUIRED' },
+      );
     return {
       provider,
-      baseUrl:
-        request.baseUrl === undefined
-          ? (saved?.baseUrl ?? null)
-          : normalizeBaseUrl(request.baseUrl),
+      baseUrl,
       apiKey:
         request.apiKey === undefined
           ? (saved?.apiKey ?? null)
@@ -594,6 +630,63 @@ export function createModelServices(deps: {
   const names = async (conn: DatabaseConnection) =>
     new Set((await all(conn)).map((service) => service.name));
 
+  const updateAdding: ModelServices['updateAdding'] = (name, input) => {
+    return deps.tx.run(async ({ conn }) => {
+      // Lock the service's row before reading it: two updates adding models at once would otherwise both merge
+      // into the same list they read, and the later write would drop what the earlier one added.
+      await lockServiceRow(conn, name);
+      const current = await stored(conn, name);
+      const baseUrl =
+        input.baseUrl === undefined
+          ? undefined
+          : normalizeBaseUrl(input.baseUrl);
+      if (
+        current.apiKeyEncrypted &&
+        !text(input.apiKey) &&
+        baseUrl !== undefined &&
+        modelOrigin(current.provider, baseUrl) !==
+          modelOrigin(current.provider, current.baseUrl)
+      )
+        throw invalid(
+          'Enter the API key again after changing the provider, protocol, host, or port.',
+          { reason: 'MODEL_KEY_REQUIRED' },
+        );
+      if (
+        baseUrl === null &&
+        !modelProviderOf(current.provider)?.defaultBaseUrl
+      )
+        throw invalid('This provider needs a base URL.');
+      await repo(conn).updateMany({
+        filter: { name },
+        values: {
+          ...(input.title === undefined ? {} : { title: input.title.trim() }),
+          ...(baseUrl === undefined ? {} : { baseUrl }),
+          ...(input.apiKey === undefined
+            ? {}
+            : sealed(name, text(input.apiKey))),
+          ...(input.models === undefined && input.addModels === undefined
+            ? {}
+            : {
+                // Read inside the transaction, so a model added meanwhile is kept; the first of an id wins.
+                models: cleanModels(providerName(current), [
+                  ...(input.models ?? modelsOf(current.models)),
+                  ...(input.addModels ?? []),
+                ]),
+              }),
+          ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+          updatedAt: deps.clock.now().toISOString(),
+        },
+      });
+      await ensureDefault(conn);
+      const service = view(await stored(conn, name));
+      const before = new Set(view(current).models.map((m) => m.value));
+      return {
+        service,
+        added: service.models.filter((model) => !before.has(model.value)),
+      };
+    });
+  };
+
   return {
     async list() {
       return (await all(deps.tx.read())).map(view);
@@ -612,66 +705,40 @@ export function createModelServices(deps: {
       });
     },
 
-    update(name, input) {
-      return deps.tx.run(async ({ conn }) => {
-        const current = await stored(conn, name);
-        const baseUrl =
-          input.baseUrl === undefined
-            ? undefined
-            : normalizeBaseUrl(input.baseUrl);
-        if (
-          baseUrl === null &&
-          !modelProviderOf(current.provider)?.defaultBaseUrl
-        )
-          throw invalid('This provider needs a base URL.');
-        await repo(conn).updateMany({
-          filter: { name },
-          values: {
-            ...(input.title === undefined ? {} : { title: input.title.trim() }),
-            ...(baseUrl === undefined ? {} : { baseUrl }),
-            ...(input.apiKey === undefined
-              ? {}
-              : sealed(name, text(input.apiKey))),
-            ...(input.models === undefined
-              ? {}
-              : { models: cleanModels(providerName(current), input.models) }),
-            ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-            updatedAt: deps.clock.now().toISOString(),
-          },
-        });
-        await ensureDefault(conn);
-        return view(await stored(conn, name));
-      });
+    async update(name, input) {
+      return (await updateAdding(name, input)).service;
     },
+
+    updateAdding,
 
     remove(name) {
       return deps.tx.run(async ({ conn }) => {
         await stored(conn, name);
+        // Its model prices stay: the usage it served keeps its cost, and the prices page lists the service as deleted.
         await repo(conn).deleteMany({ filter: { name } });
-        await conn
-          .repository(PRICES)
-          .deleteMany({ filter: { tool: ONLINE_TOOL, modelService: name } });
       });
     },
 
     async models(request) {
       const connection = await tried(request);
+      const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
       try {
         const kinds = modelProviderOf(connection.provider)?.kinds ?? ['chat'];
         return {
           ok: true,
-          items: (
-            await listModels(connection, AbortSignal.timeout(CHECK_TIMEOUT_MS))
-          ).map((id) => ({ id, kind: guessModelKind(id, kinds) })),
+          items: (await listModels(connection, signal)).map((id) => ({
+            id,
+            kind: guessModelKind(id, kinds),
+          })),
         };
       } catch (error) {
-        return {
-          ok: false,
-          message: (error instanceof Error
-            ? error.message
-            : String(error)
-          ).slice(0, 500),
-        };
+        // Its code is for the server alone.
+        const { code: _code, ...answer } = failedConnection(
+          error,
+          signal,
+          connection.provider,
+        );
+        return answer;
       }
     },
 
@@ -682,12 +749,20 @@ export function createModelServices(deps: {
         return {
           ok: false,
           message: `The model provider "${connection.provider}" is not available: the plugin that provided it is not registered.`,
+          failure: {
+            reason: 'providerUnavailable',
+            provider: connection.provider,
+          },
         };
-      if (!(modelProviderOf(connection.provider)?.kinds ?? []).includes(kind))
+      if (!(modelProviderOf(connection.provider)?.kinds ?? []).includes(kind)) {
+        const provider =
+          modelProviderOf(connection.provider)?.title ?? connection.provider;
         return {
           ok: false,
-          message: `${modelProviderOf(connection.provider)?.title ?? connection.provider} serves no ${kind} models.`,
+          message: `${provider} serves no ${kind} models.`,
+          failure: { reason: 'kindUnsupported', provider },
         };
+      }
       const model = request.model.trim();
       const as = (other: ModelKind): Promise<CheckResult> => {
         switch (other) {

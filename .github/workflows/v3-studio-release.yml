@@ -706,7 +706,9 @@ jobs:
     needs: [prepare, manifest]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Allow the full worst-case retry budget plus runner setup so a stall fails
+    # with the final skopeo error instead of getting cancelled mid-retry.
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:

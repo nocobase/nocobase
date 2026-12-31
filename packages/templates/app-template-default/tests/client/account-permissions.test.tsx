@@ -4,14 +4,12 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { DEFAULT_ADMIN_CREDENTIALS } from '@nocobase/app-plugin-authentication/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { useRolePermission } from '../../client/pages/settings/hooks.js';
 import { ClientRoute } from '../../client/routing/client-route.js';
 import { useRouteNavigation } from '../../client/routing/route-navigation.js';
-import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
+import { createAuthenticatedClientRenderer } from '../helpers/authenticated-client.js';
 
-const member = {
-  email: 'member@example.test',
-  password: 'test-member-password',
-};
+const renderAuthenticatedClient = createAuthenticatedClientRenderer();
 const routes: AppClientRegisteredRoute[] = ['apps', 'users'].map((name) => ({
   id: name,
   name,
@@ -52,6 +50,12 @@ function setup(options: Parameters<typeof renderAuthenticatedClient>[1] = {}) {
     },
   );
 }
+function signInAsMember(view: Awaited<ReturnType<typeof setup>>) {
+  return view.signInAs({
+    email: view.session.user.email,
+    password: 'test-member-password',
+  });
+}
 async function expectMenu(full: boolean) {
   // Realtime permission events may invalidate the snapshot again during a refresh.
   // Read and assert both surfaces together, rather than retaining a detached node from findByText().
@@ -72,8 +76,8 @@ async function changePermissions(
 ) {
   await view.server.application.container
     .resolve(authorizationToken)
-    .permissionSets.update('test-access', {
-      key: 'test-access',
+    .permissionSets.update(view.permissionSetKey, {
+      key: view.permissionSetKey,
       grants: grants(full),
     });
 }
@@ -81,13 +85,46 @@ function invalidate(view: Awaited<ReturnType<typeof setup>>) {
   act(() => view.app.container.resolve(authorizationClientToken).invalidate());
 }
 
+function RoleAction({ action }: { action: string }) {
+  return useRolePermission(action) ? <button>{action}</button> : null;
+}
+
 describe('account permission changes without a browser reload', () => {
+  it('keeps application-owned role controls in sync with permission set grants for a non-root user', async () => {
+    const actions = ['read', 'create', 'update', 'delete', 'assign'];
+    const roleGrants = (allowed: string[]) => [
+      {
+        resource: { type: 'settings', id: 'authorization.permission-sets' },
+        actions: allowed.map((action) => ({ action })),
+      },
+    ];
+    const view = await renderAuthenticatedClient(
+      <>
+        {actions.map((action) => (
+          <RoleAction key={action} action={action} />
+        ))}
+      </>,
+      { member: true, grants: roleGrants(actions) },
+    );
+    const visible = () =>
+      screen.queryAllByRole('button').map((button) => button.textContent);
+    await waitFor(() => expect(visible()).toEqual(actions));
+    await view.server.application.container
+      .resolve(authorizationToken)
+      .permissionSets.update(view.permissionSetKey, {
+        key: view.permissionSetKey,
+        grants: roleGrants(['read']),
+      });
+    invalidate(view);
+    await waitFor(() => expect(visible()).toEqual(['read']));
+  });
+
   it('updates menus and route guards when signing in as admin, member and admin again', async () => {
     const view = await setup({ grants: grants(false) });
     await expectMenu(false);
     await view.signInAs(DEFAULT_ADMIN_CREDENTIALS);
     await expectMenu(true);
-    await view.signInAs(member);
+    await signInAsMember(view);
     await expectMenu(false);
     await view.signInAs(DEFAULT_ADMIN_CREDENTIALS);
     await expectMenu(true);
@@ -106,7 +143,7 @@ describe('account permission changes without a browser reload', () => {
       screen.getByRole('navigation', { name: 'Pages' }),
     ).toBeEmptyDOMElement();
     await changePermissions(view, false);
-    await view.signInAs(member);
+    await signInAsMember(view);
     expect(view.identity().session!.session.id).not.toBe(firstSession);
     await expectMenu(false);
   });
@@ -160,7 +197,7 @@ describe('account permission changes without a browser reload', () => {
     try {
       await received.promise;
       await changePermissions(view, false);
-      await view.signInAs(member);
+      await signInAsMember(view);
       await expectMenu(false);
       await act(async () => {
         old.resolve();

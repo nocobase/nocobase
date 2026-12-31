@@ -1,15 +1,13 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AuditFileOptions } from './config.js';
+import { auditDefaults, type AuditFileOptions } from './config.js';
 import { FileAuditOutput } from './file-output.js';
 import type {
   AuditTransport,
   AuditTransportContext,
   AuditTransportDriver,
 } from './service.js';
-
-const outputs = new Map<string, FileAuditOutput>();
 
 function within(root: string, target: string): boolean {
   const relative = path.relative(root, target);
@@ -24,12 +22,16 @@ export function createFileAuditDriver(): AuditTransportDriver & {
   prepare(): Promise<void>;
 } {
   const files: Array<() => Promise<FileAuditOutput>> = [];
+  // Owned by this driver, which belongs to one application: another application
+  // in the same process never shares, reconfigures or closes these streams.
+  const outputs = new Map<string, FileAuditOutput>();
   return {
     name: 'file',
     createTransport(options, context) {
       const transport = createFileAuditTransport(
         options as AuditFileOptions,
         context,
+        outputs,
       );
       files.push(() => transport.prepare());
       return transport;
@@ -49,8 +51,13 @@ export function createFileAuditDriver(): AuditTransportDriver & {
 function createFileAuditTransport(
   options: AuditFileOptions,
   { paths, report }: AuditTransportContext,
+  outputs: Map<string, FileAuditOutput>,
 ): AuditTransport & { prepare(): Promise<FileAuditOutput> } {
-  const { path: value, maxFileSizeMB = 50, retentionDays = 180 } = options;
+  const {
+    path: value,
+    maxFileSizeMB = 50,
+    retentionDays = auditDefaults.retentionDays,
+  } = options;
   const relative = !path.isAbsolute(value);
   const storage = path.resolve(paths.storageDir);
   const destination = path.resolve(storage, value);

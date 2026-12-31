@@ -13,6 +13,7 @@ import {
 } from '@nocobase/app-client';
 import { renderHook } from '@testing-library/react';
 import { createElement, type PropsWithChildren } from 'react';
+import { authenticationPermissionCheckToken } from '@nocobase/app-plugin-authentication/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -136,6 +137,22 @@ describe('@nocobase/app-plugin-authorization client', () => {
       ],
     ] as const)
       expect(await can(check)).toBe(expected);
+    // The authentication plugin's pages ask through the same snapshot.
+    const authenticationCheck = container.resolve(
+      authenticationPermissionCheckToken,
+    );
+    expect(
+      await authenticationCheck({
+        resource: { type: 'report', id: 'one' },
+        action: 'read',
+      }),
+    ).toBe(true);
+    expect(
+      await authenticationCheck({
+        resource: { type: 'user', id: '*' },
+        action: 'read',
+      }),
+    ).toBe(false);
     await provider.shutdown();
   });
 
@@ -201,6 +218,40 @@ describe('@nocobase/app-plugin-authorization client', () => {
     await provider.shutdown();
   });
 
+  it('reads the first permissions over HTTP within a second while the connection never opens, and revalidates once it does', async () => {
+    vi.useFakeTimers();
+    try {
+      const container = new ServiceContainer();
+      const request = vi.fn().mockResolvedValue({ data: { permissions: [] } });
+      const watches: { onReady: () => void }[] = [];
+      container.instance(apiClientToken, { request } as unknown as ApiClient);
+      container.instance(realtimeClientToken, {
+        state: 'connecting',
+        onStateChange: () => () => {},
+        watch: (_topic: string, options: (typeof watches)[number]) => {
+          watches.push(options);
+          return { close: vi.fn() };
+        },
+      } as unknown as RealtimeClient);
+      const provider = new AuthorizationServiceProvider({ container } as never);
+      provider.register();
+      await provider.boot();
+      const authz = container.resolve(authorizationClientToken);
+      const first = authz.snapshot();
+      await vi.advanceTimersByTimeAsync(1000);
+      await first;
+      expect(request).toHaveBeenCalledOnce();
+      // A role change made while offline reaches the page once both topics acknowledge.
+      watches.forEach((watch) => watch.onReady());
+      expect(authz.revision()).toBe(1);
+      await authz.snapshot();
+      expect(request).toHaveBeenCalledTimes(2);
+      await provider.shutdown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('resolves the client from the current application without module-level state', () => {
     const application = () => {
       const api = { request: vi.fn() };
@@ -237,6 +288,19 @@ describe('permission snapshot lifecycle', () => {
     data: { permissions: [{ resource, actions: ['access'] }] },
   };
   const denied = { data: { permissions: [] } };
+
+  it('honors a disabled surface even for an unrestricted session', async () => {
+    const request = vi.fn().mockResolvedValue({
+      data: {
+        unrestricted: true,
+        permissions: [],
+        denied: [{ resource, actions: ['access'] }],
+      },
+    });
+    const client = new AuthorizationClient({ request } as never);
+    expect(await client.can({ resource, action: 'access' })).toBe(false);
+    expect(await client.can('unrestricted')).toBe(true);
+  });
 
   it('passes an unrestricted requirement only for an unrestricted snapshot', async () => {
     const request = vi

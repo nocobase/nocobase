@@ -24,10 +24,14 @@ const pages = (
   ]);
 
 describe('what registering the plugin brings', () => {
-  it('mounts the five pages under System settings › AI, each behind reading its settings item', () => {
+  it('mounts seven pages under System settings › AI, MCP and CLI access between Skills and Usage, each behind reading its settings item', () => {
     const routes = resolve(agents());
     const ai = routes.find((route) => route.name === 'systemSettings.ai');
     expect(ai).toBeDefined();
+    // MCP access has no category of its own any more: the AI submenu holds it.
+    expect(routes.some((route) => route.name === 'systemSettings.mcp')).toBe(
+      false,
+    );
     const mounted = pages(ai!.children ?? []).filter(
       (route) => route.navigation,
     );
@@ -39,17 +43,27 @@ describe('what registering the plugin brings', () => {
       ]),
     ).toEqual(
       [
-        ['/settings/agents', 'agents.title', 'agents.agents'],
-        ['/settings/models', 'models.title', 'agents.services'],
-        ['/settings/runtimes', 'runtimes.title', 'agents.runners'],
-        ['/settings/skills', 'skills.title', 'agents.skills'],
-        ['/settings/usage', 'usage.title', 'agents.prices'],
+        ['/settings/agents', 'agents.title', 'settings.agents'],
+        ['/settings/models', 'models.title', 'settings.models'],
+        ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
+        ['/settings/skills', 'skills.title', 'settings.skills'],
+        ['/settings/mcp', 'mcp.menu', 'settings.mcp'],
+        ['/settings/cli', 'cliSettings.menu', 'settings.cli'],
+        ['/settings/usage', 'usage.title', 'settings.usage'],
       ].map(([path, title, id]) => [
         path,
         title,
-        { resource: { type: 'settings', id }, action: 'read' },
+        { resource: { type: 'page', id }, action: 'access' },
       ]),
     );
+    expect(
+      mounted.find((route) => route.path === '/settings/mcp')?.breadcrumb
+        ?.title,
+    ).toBe('mcp.title');
+    expect(
+      mounted.find((route) => route.path === '/settings/cli')?.breadcrumb
+        ?.title,
+    ).toBe('cliSettings.title');
   });
 
   it('adds Personal settings › Preferences › Agent and the conversation page, for anyone signed in', () => {
@@ -67,7 +81,11 @@ describe('what registering the plugin brings', () => {
       auth: 'required',
       authz: 'skip',
     });
-    expect(conversations?.navigation).toBeUndefined();
+    expect(conversations?.navigation).toMatchObject({
+      title: 'myConversations',
+      visibility: 'optional',
+    });
+    expect(conversations?.navigation?.icon).toBeDefined();
     const personal = routes.find((route) => route.name === 'agentPreferences');
     expect(personal).toMatchObject({ path: '/me/agent', auth: 'required' });
     expect(personal?.authz).toBe('skip');

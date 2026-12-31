@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import type {
   AuthorizationRequirement,
@@ -52,6 +52,19 @@ export interface AuthorizationContentTab<TProps> extends RegisteredTab {
   readonly resourceTypes?: readonly string[];
   /** Restrict ownership within the declared types when several editors share a resource type. */
   readonly ownsResource?: (resource: PermissionGrant['resource']) => boolean;
+  /**
+   * The tab's own icon, such as a grid for Multi-portal and a plug for Multi-app, so extension tabs are told apart.
+   * Without one the tab shows a generic blocks icon.
+   */
+  readonly icon?: ComponentType<{
+    readonly className?: string;
+    'aria-hidden'?: boolean;
+  }>;
+  /**
+   * The authorization surfaces whose resources the tab owns, such as `['portal:*']`: a trailing `*` matches a prefix.
+   * Resources of these surfaces are left to the tab and never listed under Business operations or System settings.
+   */
+  readonly surfaces?: readonly string[];
   readonly component: () => Promise<{
     readonly default: ComponentType<TProps>;
   }>;
@@ -128,6 +141,11 @@ export interface AuthorizationRoleTabProps {
   readonly permissionSet?: PermissionSet;
   /** Whether the person may change it. */
   readonly editable: boolean;
+  /**
+   * The role grants unrestricted access, such as the system administrator's: the tab is read-only and should show what
+   * such a role reaches, which its stored grants do not list. Absent from hosts and targets that predate it.
+   */
+  readonly unrestricted?: boolean;
   /** The grants of the tab's `resourceTypes`. */
   readonly value: readonly PermissionGrant[];
   readonly onChange: (
@@ -136,12 +154,56 @@ export interface AuthorizationRoleTabProps {
   ) => void;
   /** For an API key, what the person giving it holds of the tab's types: the tab lists no more. Null for a role. */
   readonly ceiling: readonly PermissionGrant[] | null;
+  /**
+   * Grants of the tab's types that name something no longer declared, such as a removed portal page. Draw them struck
+   * through (`LapsedGrantChip`) with a way to remove them through `onChange`. Absent from hosts that predate it.
+   */
+  readonly lapsed?: readonly PermissionGrant[];
+  /**
+   * Report what the tab shows, whenever it changes: the host counts `risky`, the high-risk actions it has on, with the
+   * role's other high-risk changes before saving. Tabs show no count, so `enabled` and `total` are accepted and not
+   * shown. Optional, so a tab written before it keeps working.
+   */
+  readonly onSummary?: (summary: AuthorizationRoleTabSummary) => void;
+  /**
+   * Report how many high-risk actions the tab has on; the host counts them with the role's other high-risk changes and
+   * lists them before saving. Kept beside `onSummary` for tabs that report only their risk.
+   */
+  readonly onRisky?: (count: number) => void;
+}
+
+/** What a role tab reports to its host through `onSummary`. */
+export interface AuthorizationRoleTabSummary {
+  /** @deprecated Tabs show no count; accepted and not shown. */
+  readonly enabled: number;
+  /** @deprecated Tabs show no count; accepted and not shown. */
+  readonly total?: number;
+  /** High-risk actions the tab has on. */
+  readonly risky?: number;
+  /** A line under the tab title, such as how many portals are open. */
+  readonly description?: ReactNode;
+}
+
+/** Whether a resource of `surface` belongs to a tab declaring `surfaces`; a trailing `*` matches a prefix. */
+export function tabOwnsSurface(
+  surfaces: readonly string[] | undefined,
+  surface: string | undefined,
+): boolean {
+  if (!surfaces?.length || surface === undefined) return false;
+  return surfaces.some((pattern) =>
+    pattern.endsWith('*')
+      ? surface.startsWith(pattern.slice(0, -1))
+      : surface === pattern,
+  );
 }
 
 export interface AuthorizationSettingsOptions {
   /** How the role editor lists the application's pages; the registered routes are read directly without one. */
   readonly pageCatalog?: PermissionPageCatalogSource;
-  /** The business objects this application implements and the pages that use them. */
+  /**
+   * @deprecated The role editor lists what the server registers (`authz.resources.define`) and needs no selection.
+   * A selection given here still decides the businesses it names, until applications stop passing it.
+   */
   readonly workspace?: PermissionWorkspaceSelection;
   /** Titles of application pages that declare no navigation or breadcrumb title, by route name. */
   readonly pageTitles?: PagePermissionTitles;

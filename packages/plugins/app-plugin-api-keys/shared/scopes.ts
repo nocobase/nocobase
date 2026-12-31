@@ -299,12 +299,12 @@ function grantsOf(value: unknown): KeyPermissionGrant[] {
 }
 
 /**
- * Whether a stored policy can still be read: only a composite action takes one, as `{ type: 'composite', scopes }`
+ * Whether a stored policy can still be read: a composite or unified resource action takes one, as `{ type: 'composite', scopes }`
  * with its record scopes an object. Anything else would let the action reach the holder's own records.
  */
 function wellFormedPolicy(resourceType: string, policy: unknown): boolean {
   return (
-    resourceType === 'composite' &&
+    (resourceType === 'composite' || resourceType === 'resource') &&
     isObject(policy) &&
     policy.type === 'composite' &&
     isObject(policy.scopes)

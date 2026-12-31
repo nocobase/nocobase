@@ -324,7 +324,7 @@ pnpm nocobase locales check      # a language declared on only one side
 pnpm test                         # if application text changed
 ```
 
-Run these from the application. Inside this monorepo the equivalents are `pnpm --filter <package> typecheck` and `pnpm --filter <app> exec nocobase locales check`. The root `pnpm i18n:check` is a different check: it reads every `locales/` directory under `packages/` and reports keys missing from a locale, without comparing the languages each side declares.
+Run these from the application. Inside this monorepo the equivalents are `pnpm --filter <package> typecheck` and `pnpm --filter <app> exec nocobase locales check`. The root `pnpm i18n:check` is a different check: it reads every `locales/` directory and every object keyed by locale under `packages/` and reports languages and keys a plugin or library is missing and English copied into another language.
 
 Then switch language in the running application and confirm the new text follows. A string that does not change is still a literal somewhere.
 
@@ -334,3 +334,11 @@ This Skill is copied into each application that installs the plugin, so the pack
 
 - `@nocobase/i18n` README — namespaces, the fallback chain, server-side translation, error payloads
 - `@nocobase/app-plugin-i18n` README — the switch itself, the default language, endpoints, `useAppLocale`, `useSyncServerLocale`, and the session-stored language shared across tabs
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject i18n --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject i18n i18nListLocales`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The language list is public for the sign-in page. The browser session-locale endpoint can be ejected as `i18nSetSessionLocale` and stays hidden from the public API document.

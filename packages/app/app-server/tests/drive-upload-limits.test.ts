@@ -10,11 +10,16 @@ import {
   defineAppRuntime,
   resolveAppRuntime,
 } from '../src/runtime/index.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { expect, it } from 'vitest';
 
 it.each([0, -1, 1.5, '50', null])(
   'fails startup with a clear disk configuration path (%s)',
   async (maxFileSizeMb) => {
+    // Startup takes the storage guard before it validates settings outside bootstrap, so use a private root.
+    const rootDir = await mkdtemp(path.join(tmpdir(), 'drive-upload-limits-'));
     const runtime = await resolveAppRuntime(
       defineAppRuntime({
         createAppConfig: () =>
@@ -53,7 +58,7 @@ it.each([0, -1, 1.5, '50', null])(
         appName: 'test',
         basePath: '',
         mode: 'embedded',
-        paths: { rootDir: process.cwd() },
+        paths: { rootDir },
         env: {},
         registerDisposer() {},
       },
@@ -65,6 +70,7 @@ it.each([0, -1, 1.5, '50', null])(
       );
     } finally {
       await app.shutdown();
+      await rm(rootDir, { recursive: true, force: true });
     }
   },
 );

@@ -7,16 +7,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DownloadIcon, GitCompareIcon, HistoryIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import {
-  formatBytes,
-  type SkillDetail,
-  type SkillFileEntry,
-  type SkillVersion,
-} from '../../../../shared/skills.js';
+import type { SkillDetail, SkillVersion } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
 import { AgSection } from '../../../components/ag-section.js';
+import { AgLoadError } from '../../../components/ag-states.js';
 import { AgTag } from '../../../components/ag-tag.js';
-import { DiffBlock } from '../../../components/diff-block.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,19 +23,14 @@ import {
   AlertDialogTitle,
 } from '../../../components/ui/alert-dialog.js';
 import { Button } from '../../../components/ui/button.js';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../../../components/ui/dialog.js';
 import { Skeleton } from '../../../components/ui/skeleton.js';
+import { Spinner } from '../../../components/ui/spinner.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import { saveBlob } from '../../../lib/download.js';
 import { useFormatters } from '../../../lib/format.js';
 import { isRevisionConflict } from '../../../lib/revision.js';
+import { SkillCompareDialog } from './skill-compare.js';
 
 export function SkillVersions({
   skill,
@@ -49,11 +39,22 @@ export function SkillVersions({
   readonly skill: SkillDetail;
   readonly canEdit: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const format = useFormatters();
   const queryClient = useQueryClient();
+  /** What the version came with, when an application release brought it. */
+  const appNote = ({ app, version }: SkillVersion): string | null =>
+    app
+      ? t(
+          version === 1 ? 'skills.shipped.added' : 'skills.shipped.updatedNote',
+          {
+            app: app.name,
+            version: app.version,
+          },
+        )
+      : null;
   const [comparing, setComparing] = useState<number | null>(null);
   const [restoring, setRestoring] = useState<SkillVersion | null>(null);
   const versions = useQuery({
@@ -64,6 +65,7 @@ export function SkillVersions({
     mutationFn: (version: number) =>
       api.restoreSkillVersion(skill.id, version, skill.version),
     onSuccess: (saved, version) => {
+      setRestoring(null);
       notify.success(
         t('skills.versions.restored', { version, current: saved.version }),
       );
@@ -74,6 +76,7 @@ export function SkillVersions({
       });
     },
     onError: (error) => {
+      setRestoring(null);
       if (!isRevisionConflict(error)) {
         notify.error(error);
         return;
@@ -95,7 +98,13 @@ export function SkillVersions({
       title={t('skills.versions.title')}
       description={t('skills.versions.description')}
     >
-      {!versions.data ? (
+      {versions.isError && !versions.data ? (
+        <AgLoadError
+          title={t('skills.versions.loadFailed')}
+          error={versions.error}
+          onRetry={() => void versions.refetch()}
+        />
+      ) : !versions.data ? (
         <Skeleton className='h-16 w-full' />
       ) : (
         <ol className='divide-y rounded-lg border'>
@@ -110,7 +119,7 @@ export function SkillVersions({
                 <AgTag tone='green'>{t('skills.versions.current')}</AgTag>
               ) : null}
               <span className='min-w-0 flex-1 truncate text-muted-foreground'>
-                {version.note || '—'}
+                {version.note || appNote(version) || '—'}
               </span>
               <span className='text-xs text-muted-foreground'>
                 {[version.createdByName, format.relative(version.createdAt)]
@@ -170,7 +179,8 @@ export function SkillVersions({
       <AlertDialog
         open={restoring !== null}
         onOpenChange={(open) => {
-          if (!open) setRestoring(null);
+          // The question stays until the answer arrives.
+          if (!open && !restore.isPending) setRestoring(null);
         }}
       >
         <AlertDialogContent>
@@ -185,14 +195,16 @@ export function SkillVersions({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogCancel disabled={restore.isPending}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
+              disabled={restore.isPending}
               onClick={() => {
-                const version = restoring?.version;
-                setRestoring(null);
-                if (version !== undefined) restore.mutate(version);
+                if (restoring) restore.mutate(restoring.version);
               }}
             >
+              {restore.isPending ? <Spinner data-icon='inline-start' /> : null}
               {t('skills.versions.restore')}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -200,24 +212,6 @@ export function SkillVersions({
       </AlertDialog>
     </AgSection>
   );
-}
-
-/** One file per entry: SKILL.md (with the name and description above it) first, then the files by path. */
-function documents(
-  name: string,
-  description: string,
-  content: string,
-  files: readonly SkillFileEntry[],
-): Map<string, string> {
-  const result = new Map<string, string>([
-    ['SKILL.md', `name: ${name}\ndescription: ${description}\n\n${content}`],
-  ]);
-  for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path)))
-    result.set(
-      file.path,
-      `${file.content ?? `[binary · ${formatBytes(file.size)} · ${file.hash.slice(0, 12)}]`}${file.executable ? '\n[executable]' : ''}`,
-    );
-  return result;
 }
 
 function CompareDialog({
@@ -229,72 +223,26 @@ function CompareDialog({
   readonly version: number | null;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const older = useQuery({
     queryKey: [...agentsKeys.skillVersions(skill.id), version],
     queryFn: () => api.skillVersion(skill.id, version ?? 0),
     enabled: version !== null,
   });
-  const before = older.data
-    ? documents(
-        older.data.name,
-        older.data.description,
-        older.data.content,
-        older.data.files,
-      )
-    : null;
-  const after = documents(
-    skill.name,
-    skill.description,
-    skill.content,
-    skill.files,
-  );
-  const paths = before ? [...new Set([...before.keys(), ...after.keys()])] : [];
   return (
-    <Dialog
+    <SkillCompareDialog
       open={version !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-4xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('skills.versions.compareTitle', {
-              version: version ?? '',
-              current: skill.version,
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('skills.versions.compareDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        {!before ? (
-          <Skeleton className='h-32 w-full' />
-        ) : (
-          <div className='-mx-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-4'>
-            {paths.map((path) => {
-              const old = before.get(path) ?? '';
-              const now = after.get(path) ?? '';
-              const changed = old !== now;
-              return (
-                <section key={path} className='space-y-1'>
-                  <h3 className='font-mono text-xs font-semibold'>
-                    {path}
-                    {changed ? null : (
-                      <span className='ml-2 font-sans font-normal text-muted-foreground'>
-                        {t('skills.versions.unchanged')}
-                      </span>
-                    )}
-                  </h3>
-                  {changed ? <DiffBlock before={old} after={now} /> : null}
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+      onClose={onClose}
+      title={t('skills.versions.compareTitle', {
+        version: version ?? '',
+        current: skill.version,
+      })}
+      description={t('skills.versions.compareDescription')}
+      before={older.data}
+      after={skill}
+      error={older.isError && !older.data ? older.error : null}
+      onRetry={() => void older.refetch()}
+    />
   );
 }

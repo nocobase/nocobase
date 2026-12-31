@@ -3,7 +3,6 @@
 "@nocobase/audit": minor
 "@nocobase/secrets": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/authorization": patch
 "@nocobase/db": patch
 "@nocobase/app-plugin-authentication": patch

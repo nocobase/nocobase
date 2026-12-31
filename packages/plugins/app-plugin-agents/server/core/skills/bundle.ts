@@ -69,7 +69,7 @@ export interface ManifestEntry {
  */
 export function versionHash(
   markdown: string,
-  manifest: readonly ManifestEntry[],
+  manifest: readonly Pick<ManifestEntry, 'path' | 'blobHash' | 'executable'>[],
 ): string {
   return createHash('sha256')
     .update(

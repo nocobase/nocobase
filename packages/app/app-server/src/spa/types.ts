@@ -19,10 +19,12 @@ export interface RegisterSpaRoutesOptions {
    * page's relative URLs are resolved against it; without it they are left as the build wrote them.
    */
   publicBasePath?: string;
+  /** `app.publicOrigin`, which makes the page's configured icon and shared-link image (`og:image`) full URLs. */
+  publicOrigin?: string;
   handler?: SpaHandler;
   indexPath: string;
   assetsPath?: string;
-  clientConfig?: SpaClientConfigMap;
+  clientConfig?: SpaClientConfigMap | (() => SpaClientConfigMap);
   /**
    * Values the server publishes, sent beside `clientConfig` rather than merged into it and read in the browser through
    * `config.public`. A function is called for every page, so a configuration reload reaches the next page load.

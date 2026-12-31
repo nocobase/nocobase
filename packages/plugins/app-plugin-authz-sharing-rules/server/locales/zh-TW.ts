@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: '分享規則',
+  resourceTitle: '共用規則',
 };
 
 export default zhTW;

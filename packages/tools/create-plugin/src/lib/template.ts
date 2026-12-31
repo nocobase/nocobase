@@ -15,6 +15,11 @@ export const DEFAULT_TEMPLATE_DIRECTORY = fileURLToPath(
 
 const placeholderPattern = /__NOCOBASE_[A-Z0-9_]+__/gu;
 
+// Every NocoBase 3 package is on the 3.x line; `scripts/check-package-versions.mjs` in the source repository rejects a
+// version below 3.0.0. A new plugin starts at the placeholder of its first release: a beta release publishes it as
+// 3.0.0-beta.1, alongside the rest of the workspace, and a stable release as 3.0.0.
+export const INITIAL_PLUGIN_VERSION = '3.0.0-beta.0';
+
 export interface PluginTemplateContext extends PluginNames {
   readonly resolveDependency?: (name: string, range: string) => Promise<string>;
   readonly privatePackage?: boolean;
@@ -250,6 +255,7 @@ function replacementEntries(
     ['__NOCOBASE_SHORT_NAME_LITERAL__', literal(context.shortName)],
     ['__NOCOBASE_SHORT_NAME__', context.shortName],
     ['__NOCOBASE_SYMBOL_NAME__', context.symbolName],
+    ['__NOCOBASE_VERSION__', INITIAL_PLUGIN_VERSION],
     [
       '__NOCOBASE_WELCOME_MESSAGE_LITERAL__',
       literal(`Welcome from ${context.packageName}`),
@@ -403,7 +409,9 @@ export async function renderManifest(
       : 'tsc -p tsconfig.json',
     typecheck: 'tsc -p tsconfig.json --noEmit',
     test: 'vitest run --passWithNoTests',
-    lint: 'oxlint --type-aware --deny-warnings',
+    lint: browserCode
+      ? 'oxlint --type-aware --deny-warnings && node ./node_modules/@nocobase/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs'
+      : 'oxlint --type-aware --deny-warnings',
     'lint:fix': 'oxlint --type-aware --deny-warnings --fix',
     format: 'prettier . --write',
     'format:check': 'prettier . --check',
@@ -502,6 +510,7 @@ export async function renderManifest(
   // `@types/react` is not a peer, so it stays. `react` itself is declared once, as a peer.
   if (react) devDependencies['@types/react'] = 'catalog:';
   if (browserCode) {
+    devDependencies['@nocobase/app-skills'] = 'workspace:*';
     devDependencies.shadcn = 'catalog:';
     devDependencies.tailwindcss = 'catalog:';
     devDependencies['tw-animate-css'] = 'catalog:';
@@ -528,7 +537,7 @@ export async function renderManifest(
     ...(context.privatePackage ? { private: true } : {}),
     displayName: context.displayName,
     description: context.description,
-    version: '0.0.1',
+    version: INITIAL_PLUGIN_VERSION,
     type: 'module',
     prettier: '@nocobase/dev-config/prettier',
     ...(serverPlugin ? { engines: { node: '>=24.0.0' } } : {}),

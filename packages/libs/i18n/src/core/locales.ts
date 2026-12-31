@@ -7,18 +7,39 @@ export function getLocaleDirection(locale: Locale): LocaleDirection {
 }
 
 /**
- * The locale's name in its own language, so a switcher reads "简体中文" rather than "Chinese" to someone looking for it.
- */
-/**
- * The locale's name in its own language, as short as stays unambiguous.
+ * The languages NocoBase ships, each named in its own language.
  *
- * A language picker reads better as "中文" than "中文（中国）", so the region is dropped — unless another enabled locale
- * shares the same language, where "中文" would name both and the region is what tells them apart.
+ * `Intl.DisplayNames` cannot produce these: it tells `zh-CN` and `zh-TW` apart by region rather than by script, names
+ * Indonesian after the country, and leaves some names in lower case.
+ */
+const LOCALE_LABELS: ReadonlyMap<Locale, string> = new Map([
+  ['en-US', 'English'],
+  ['zh-CN', '简体中文'],
+  ['zh-TW', '繁體中文'],
+  ['ja-JP', '日本語'],
+  ['ko-KR', '한국어'],
+  ['de-DE', 'Deutsch'],
+  ['fr-FR', 'Français'],
+  ['es-ES', 'Español'],
+  ['pt-BR', 'Português'],
+  ['ru-RU', 'Русский'],
+  ['id-ID', 'Bahasa Indonesia'],
+  ['vi-VN', 'Tiếng Việt'],
+]);
+
+/**
+ * The locale's name in its own language, so a switcher reads "简体中文" rather than "Chinese" to someone looking for it.
+ *
+ * The languages NocoBase ships have fixed names. Any other locale is named by `Intl.DisplayNames`, without its region
+ * unless another enabled locale shares the language and the region is what tells them apart.
  */
 export function getLocaleLabel(
   locale: Locale,
   siblings: readonly Locale[] = [],
 ): string {
+  const fixed = LOCALE_LABELS.get(locale);
+  if (fixed) return fixed;
+
   const language = locale.split('-')[0];
   const sharesLanguage = siblings.some(
     (candidate) => candidate !== locale && candidate.split('-')[0] === language,
@@ -31,6 +52,32 @@ export function getLocaleLabel(
       if (short && short !== language) return short;
     }
     return names.of(locale) ?? locale;
+  } catch {
+    return locale;
+  }
+}
+
+/** Chinese by script, which is how readers tell the two apart, instead of by the region in the locale code. */
+const CHINESE_SCRIPTS: ReadonlyMap<Locale, string> = new Map([
+  ['zh-CN', 'zh-Hans'],
+  ['zh-TW', 'zh-Hant'],
+]);
+
+/**
+ * The locale's name in another language, such as "Simplified Chinese" for `zh-CN` in English; the code when unknown.
+ *
+ * Use it where a page lists languages in the interface language. A language switcher uses `getLocaleLabel` instead.
+ */
+export function getLocaleDisplayName(
+  locale: Locale,
+  displayLocale: Locale,
+): string {
+  try {
+    return (
+      new Intl.DisplayNames([displayLocale || 'en-US'], {
+        type: 'language',
+      }).of(CHINESE_SCRIPTS.get(locale) ?? locale) ?? locale
+    );
   } catch {
     return locale;
   }

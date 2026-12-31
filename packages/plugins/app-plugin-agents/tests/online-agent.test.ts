@@ -1970,7 +1970,7 @@ it('announces committed message revisions and permits stable ID rereads', async 
   ]);
 });
 
-it('retries finalization without repeating a completed business tool or model step', async () => {
+it('retries after both save and cleanup fail without repeating the tool or model step', async () => {
   let step = 0;
   const model = new MockLanguageModelV4({
     doStream: async () => ({
@@ -1990,8 +1990,15 @@ it('retries finalization without repeating a completed business tool or model st
     }),
   });
   const f = await fixture(model);
-  vi.spyOn(f.sessions.native, 'save').mockRejectedValueOnce(
-    new Error('Finalization pending'),
+  const saveError = new Error('Finalization pending');
+  const cleanupError = new Error('Association cleanup failed');
+  vi.spyOn(f.sessions.native, 'save').mockRejectedValueOnce(saveError);
+  const release = OnlineAgentUIStreams.prototype.release;
+  vi.spyOn(OnlineAgentUIStreams.prototype, 'release').mockImplementationOnce(
+    async function (this: OnlineAgentUIStreams, id, channel) {
+      await release.call(this, id, channel);
+      throw cleanupError;
+    },
   );
   const execute = vi.fn(() => ({ done: true }));
   f.service.configurator.registerTool('business', {
@@ -2001,7 +2008,11 @@ it('retries finalization without repeating a completed business tool or model st
   f.service.configurator.registerOnlineAgentGlobalScope({ tool: ['business'] });
   const agent = await f.service.realtime(context());
   await agent.send([{ role: 'user', content: 'Do business' }]);
-  await vi.waitFor(() => expect(f.errors).toHaveLength(1));
+  await vi.waitFor(() => expect(f.errors).toEqual([saveError, cleanupError]));
+  const reopened = await f.service.realtime(context(), {
+    sessionId: agent.sessionId,
+  });
+  expect(await reopened.receive()).toBeNull();
   expect(await agent.status()).toBe('running');
   expect(
     (await h.services.conversations.get('alice', agent.sessionId)).execution

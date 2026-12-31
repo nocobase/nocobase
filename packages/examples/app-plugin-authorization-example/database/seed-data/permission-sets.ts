@@ -1,102 +1,76 @@
 import { definePermissionSet } from '@nocobase/authorization/permission-sets';
-import { encodeAuthorizationTitle } from '@nocobase/authorization/core';
 import {
-  projectPage,
-  quotePage,
-  orderPage,
+  actionAccess,
+  pageAccess,
+  encodeAuthorizationTitle,
+  type PermissionGrant,
+  type DataScopeValue,
+} from '@nocobase/authorization/core';
+import {
   projectReference,
-  quoteResource,
-  orderResource,
+  quoteReference,
+  orderReference,
 } from '../../server/sales-resources.js';
 import { label } from '../../catalog.js';
 import { timestamps, type SalesSeedContext } from './context.js';
-const projects = projectReference;
-const quotes = quoteResource.reference();
-const orders = orderResource.reference();
+
+const projects = projectReference.id;
+const quotes = quoteReference.id;
+const orders = orderReference.id;
+
+// Submission applies separate selections to the quote and its parent project.
+export function submitGrant(
+  scopes: Record<string, DataScopeValue>,
+): PermissionGrant {
+  return {
+    resource: quoteReference,
+    actions: [{ action: 'submit', policy: { type: 'composite', scopes } }],
+  };
+}
 
 export const permissionSets = [
   definePermissionSet('example-sales-assistant')
     .title(label('roles.assistant'))
-    .grant(
-      {
-        resource: { type: 'page', id: projectPage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: quotePage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: orderPage.name },
-        actions: [{ action: 'access' }],
-      },
-    )
-    .grant(projects.grant('view'), quotes.grant('view'), orders.grant('view'))
+    .grant(pageAccess(projects))
+    .grant(pageAccess(quotes))
+    .grant(pageAccess(orders))
+    .grant(actionAccess(projects, 'view'))
+    .grant(actionAccess(quotes, 'view'))
+    .grant(actionAccess(orders, 'view'))
     .build(),
   definePermissionSet('example-sales-engineer')
     .title(label('roles.engineer'))
+    .grant(pageAccess(projects))
+    .grant(pageAccess(quotes))
+    .grant(pageAccess(orders))
+    .grant(actionAccess(projects, 'view'), { scope: 'example.sales.region' })
+    .grant(actionAccess(projects, 'edit'), { scope: 'example.sales.region' })
+    .grant(actionAccess(quotes, 'view'), { scope: 'allRecords' })
+    .grant(actionAccess(quotes, 'edit'), { scope: 'example.sales.prepared' })
     .grant(
-      {
-        resource: { type: 'page', id: projectPage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: quotePage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: orderPage.name },
-        actions: [{ action: 'access' }],
-      },
-    )
-    .grant(
-      projects.grant({
-        view: { projects: 'example.sales.region' },
-        edit: { projects: 'example.sales.region' },
+      submitGrant({
+        quotes: 'example.sales.prepared',
+        projects: 'example.sales.region',
       }),
-      quotes.grant({
-        view: { quotes: 'allRecords' },
-        edit: { quotes: 'example.sales.prepared' },
-        submit: {
-          quotes: 'example.sales.prepared',
-          projects: 'example.sales.region',
-        },
-      }),
-      orders.grant('view'),
     )
+    .grant(actionAccess(orders, 'view'))
     .build(),
   definePermissionSet('example-sales-manager')
     .title(label('roles.manager'))
-    .grant(
-      {
-        resource: { type: 'page', id: projectPage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: quotePage.name },
-        actions: [{ action: 'access' }],
-      },
-      {
-        resource: { type: 'page', id: orderPage.name },
-        actions: [{ action: 'access' }],
-      },
-    )
-    .grant(
-      projects.grant({
-        view: { projects: 'recordsIOwn' },
-        edit: { projects: 'recordsIOwn' },
-      }),
-      quotes.grant({ view: { quotes: 'example.sales.own' } }),
-      orders.grant('view'),
-    )
+    .grant(pageAccess(projects))
+    .grant(pageAccess(quotes))
+    .grant(pageAccess(orders))
+    .grant(actionAccess(projects, 'view'), { scope: 'recordsIOwn' })
+    .grant(actionAccess(projects, 'edit'), { scope: 'recordsIOwn' })
+    .grant(actionAccess(quotes, 'view'), { scope: 'example.sales.own' })
+    .grant(actionAccess(orders, 'view'))
     .build(),
   definePermissionSet('example-sales-delivery')
     .title(label('roles.delivery'))
-    .grant({
-      resource: { type: 'page', id: orderPage.name },
-      actions: [{ action: 'access' }],
-    })
-    .grant(orders.grant('view', 'deliver', 'manageRelations'))
+    .grant(pageAccess(orders))
+    .grant(actionAccess(orders, 'view'))
+    .grant(actionAccess(orders, 'deliver'))
+    .grant(actionAccess(orders, 'manageRelations'))
     .build(),
 ];
 export function permissionSetRows(context: SalesSeedContext) {

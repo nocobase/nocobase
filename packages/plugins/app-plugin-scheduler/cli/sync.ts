@@ -4,39 +4,31 @@ import type { Interfaces } from '@oclif/core';
 
 /** What `scheduler sync` returns, and the `result` of its `--json` document. */
 export interface ScheduleSyncResult {
-  /** Whether declarations missing from the source were deactivated. */
-  readonly finalize: boolean;
+  readonly deprecated: true;
 }
 
+/**
+ * @deprecated Schedules synchronize when the application starts: the Scheduler records every job registered with
+ * `meta.visibility` and archives the ones no plugin registers any more. Kept so that scripts and the command list of
+ * older applications keep working; it changes nothing.
+ */
 export default class ScheduleSync extends AppCommand {
-  static override summary = 'Synchronize declared application schedules.';
+  static override summary =
+    'Deprecated: schedules now synchronize automatically when the application starts.';
   static override flags: {
     finalize: Interfaces.BooleanFlag<boolean>;
   } = {
     finalize: Flags.boolean({
       default: false,
-      description: 'Deactivate declarations missing from the source.',
+      description: 'Ignored; removed schedules are archived automatically.',
     }),
   };
 
   public async run(): Promise<ScheduleSyncResult> {
-    const { flags } = await this.parse(ScheduleSync);
-    // Loaded here rather than at the top of the file: the command tree imports this module for `--help` too.
-    const { schedulerStartupModeToken } =
-      await import('../server/providers/scheduler.js');
-    await this.withApp(async ({ app }) => {
-      // Starting in sync-only mode reconciles the manifest without leaving a worker behind.
-      app.container.instance(schedulerStartupModeToken, {
-        kind: 'sync-only',
-        finalize: flags.finalize,
-      });
-      await app.start();
-    });
+    await this.parse(ScheduleSync);
     this.log(
-      flags.finalize
-        ? 'Schedule manifest synchronized and missing definitions deactivated.'
-        : 'Schedule manifest synchronized.',
+      'Schedules now synchronize automatically when the application starts; `scheduler sync` is deprecated and did nothing.',
     );
-    return { finalize: flags.finalize };
+    return { deprecated: true };
   }
 }

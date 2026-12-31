@@ -51,7 +51,9 @@ it('falls back to at most the default language and English for a language withou
     defaultLocale: 'ja-JP',
   });
   // The subject follows the first block.
-  expect(email.subject).toBe('<Inviter> が Example に招待しました');
+  expect(email.subject).toBe(
+    '<Inviter>さんから Example への招待が届いています',
+  );
   expect(email.html.match(/<a href=/gu)).toHaveLength(2);
   expect(email.html.match(/<hr>/gu)).toHaveLength(1);
   expect(email.text).toContain('<Inviter> invited you to Example.');
@@ -99,6 +101,8 @@ it('retains invitation capacity for original sends after cancellation and closes
   };
   vi.useFakeTimers();
   try {
+    // An address that stands in for a missing one takes no capacity either.
+    await adapter.send({ ...message, to: 'ou_1@feishu.invalid' });
     const sends = Array.from({ length: 5 }, () => adapter.send(message));
     await vi.advanceTimersByTimeAsync(30_001);
     expect(send).toHaveBeenCalledTimes(5);
@@ -133,13 +137,12 @@ it('retains invitation capacity for original sends after cancellation and closes
   }
 });
 
-it('preserves explicit invitation channel selection ahead of a new default and explicit mailers ahead of channels', async () => {
+it('preserves explicit invitation channel selection ahead of a new default and rejects conflicting references', async () => {
   const { vi } = await import('vitest');
   const { MailSenderFactory, mailSenderFactoryToken } =
     await import('@nocobase/app-server/mailers');
   const { ServiceContainer } = await import('@nocobase/service-provider');
-  const { notificationServiceToken } =
-    await import('@nocobase/app-plugin-notification/server');
+  const { notificationServiceToken } = await import('@nocobase/notification');
   const { createNotificationMailer } =
     await import('../server/invitations/notification-mailer.js');
   const factory = new MailSenderFactory({
@@ -151,11 +154,13 @@ it('preserves explicit invitation channel selection ahead of a new default and e
   const create = vi
     .spyOn(factory, 'create')
     .mockImplementation(() => ({ send, close: async () => {} }) as never);
-  const legacy = vi.fn(async () => [{ status: 'accepted' as const }]);
+  const legacy = vi.fn(async () => ({
+    results: [{ status: 'accepted' as const }],
+  }));
   const container = new ServiceContainer();
   container.instance(mailSenderFactoryToken, factory);
   container.instance(notificationServiceToken, {
-    sendTransient: legacy,
+    sendDirect: legacy,
   } as never);
   const email = {
     to: 'synthetic@example.test',
@@ -174,11 +179,24 @@ it('preserves explicit invitation channel selection ahead of a new default and e
       },
     } as never);
   try {
+    const custom = vi.fn(async () => {});
+    await adapter({ send: custom, mailer: 'other' }).send(
+      await buildInvitationEmail(input),
+    );
+    expect(custom).toHaveBeenCalledWith(
+      expect.objectContaining({ to: input.to }),
+    );
+    expect(legacy).not.toHaveBeenCalled();
     await adapter({ emailChannel: 'legacy' }).send(email);
-    expect(legacy).toHaveBeenCalledOnce();
+    expect(legacy).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
-    await adapter({ mailer: 'other', emailChannel: 'legacy' }).send(email);
+    expect(() => adapter({ mailer: 'other', emailChannel: 'legacy' })).toThrow(
+      /mutually exclusive/u,
+    );
+    await adapter({ mailer: 'other' }).send(email);
     expect(create).toHaveBeenCalledExactlyOnceWith(
       'other',
       'users.invitations.mailer',
@@ -187,7 +205,9 @@ it('preserves explicit invitation channel selection ahead of a new default and e
       email,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
-    expect(legacy).toHaveBeenCalledOnce();
+    expect(legacy).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     create.mockRestore();
     expect(() => adapter({ mailer: 'absent' })).toThrow(
       /users.invitations.mailer/u,

@@ -18,8 +18,6 @@ const chatZhCN: ChatLocale = {
         '当前模型不支持「{{requested}}」思考等级，本次回复使用了厂商默认设置。',
       warning: '模型可能未在本次回复中应用「{{level}}」思考等级。',
     },
-    executionFailed:
-      '执行失败。再次执行前请查看已保存历史，核对可能已完成的操作。',
     untitled: '未命名对话',
     renamed: '标题已修改',
     archivedNamed: '已归档“{{title}}”',
@@ -50,11 +48,11 @@ const chatZhCN: ChatLocale = {
         '附件的文件名与内容类型不一致，请检查文件格式后重新上传。',
       invalidInline: '附件数据无效或过大，请重新上传或使用更小的文件。',
       fileTooLarge: '单个附件大小超出限制，请使用更小的文件。',
-      inputTooLarge: '会话附件总大小超出限制，请缩小文件或新建会话。',
+      inputTooLarge: '对话附件总大小超出限制，请缩小文件或新建对话。',
       documentTooLarge:
         '附件提取出的文字超出限制，请拆分文档或使用更小的文件。',
-      contextTooLarge: '会话附件的文字总量超出限制，请缩小文件或新建会话。',
-      fileCount: '会话文件输入已超过 100 个，请新建会话。',
+      contextTooLarge: '对话附件的文字总量超出限制，请缩小文件或新建对话。',
+      fileCount: '对话文件输入已超过 100 个，请新建对话。',
       nativeFileCount:
         '附件数量超出文件输入限制，请减少附件，或改用可提取文字的文档。',
       unreadable:
@@ -70,7 +68,7 @@ const chatZhCN: ChatLocale = {
       switchedToOnline:
         '{{own}} 现在没有你能用的运行环境，先由 {{name}} 回答，等 {{own}} 恢复后可以切回。',
       onlineFallbackUnavailable:
-        '在线兜底 Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
+        '兜底的 Chat Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
       switchedAgent: '已切换到 {{name}}，保留此对话的历史。',
       switchedBack: '已切回 {{name}}。',
       runFailed: 'Agent 没有回复就停止了。',

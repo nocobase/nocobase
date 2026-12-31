@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { CONVERSATIONS_TOPIC } from '../../shared/conversations.js';
 import { coalescedInvalidation } from '../chat/coalesced-invalidation.js';
-import { useChatApi } from '../chat/use-chat.js';
+import { useChatApi } from '../chat/use-chat-api.js';
 import { useRealtimeTopic } from '../hooks/use-realtime-topic.js';
 import { agentsQueryClient } from '../query.js';
 

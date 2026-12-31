@@ -31,6 +31,7 @@ import type {
   AppDatabaseMigrationConfig,
 } from '../database/types.js';
 import { resolveAppDriveConfig } from '../drive/config.js';
+import { driveDriversToken } from '../drive/token.js';
 import type { AppJobsConfig } from '../jobs/config.js';
 import type { AppLoggingConfig } from '../logging/config.js';
 import type { AppQueueConfig } from '../queue/config.js';
@@ -49,19 +50,24 @@ function text(config: object, key: string): string | undefined {
 function connectionConfig(
   name: string,
   source: ConnectionConfig,
+  tenant: boolean,
   migration: AppDatabaseMigrationConfig | undefined,
   refs: readonly AppBackupFileReference[],
   preference: NonNullable<AppBackupConfig['connections']>[string] | undefined,
 ): BackupConnection {
   const schemaInput: unknown = Reflect.get(source, 'schema');
-  const schema =
-    source.dialect === 'postgres'
+  const configuredSchema =
+    source.dialect === 'postgres' || source.dialect === 'kingbase'
       ? typeof schemaInput === 'string'
         ? schemaInput
         : Array.isArray(schemaInput) && typeof schemaInput[0] === 'string'
           ? schemaInput[0]
           : 'public'
       : undefined;
+  const schema =
+    source.dialect === 'kingbase'
+      ? configuredSchema?.trim() || 'public'
+      : configuredSchema;
   const common = {
     name,
     schemaManagement: source.schemaManagement ?? 'managed',
@@ -137,7 +143,11 @@ function connectionConfig(
     const filename = text(source, 'filename');
     if (filename) return { ...common, dialect: 'sqlite', filename };
   }
-  if (source.dialect === 'postgres' || source.dialect === 'mysql') {
+  if (
+    source.dialect === 'postgres' ||
+    source.dialect === 'kingbase' ||
+    source.dialect === 'mysql'
+  ) {
     const database = text(source, 'database');
     const username = text(source, 'username');
     if (database && username) {
@@ -170,13 +180,21 @@ function connectionConfig(
         password: text(source, 'password'),
         tls: preference?.tls ?? (ssl ? { mode: standardTls } : undefined),
       };
-      return source.dialect === 'postgres'
-        ? { ...server, dialect: 'postgres' }
-        : {
-            ...server,
-            dialect: 'mysql',
-            socketPath: text(source, 'socketPath'),
-          };
+      if (source.dialect === 'kingbase')
+        return { ...server, dialect: 'kingbase', schema };
+      if (source.dialect === 'postgres')
+        return {
+          ...server,
+          dialect: 'postgres',
+          ...(tenant ? { schema } : {}),
+        };
+      const retrieval = source.driverOptions?.allowPublicKeyRetrieval;
+      return {
+        ...server,
+        dialect: 'mysql',
+        socketPath: text(source, 'socketPath'),
+        allowPublicKeyRetrieval: retrieval === true || retrieval === 'true',
+      };
     }
     throw new BackupError(
       'BACKUP_INVALID_TARGET',
@@ -226,6 +244,7 @@ function contains(parent: string, child: string): boolean {
 
 export async function resolveAppBackupTarget(
   app: Application,
+  options: { filesOnly?: boolean; tenant?: boolean } = {},
 ): Promise<BackupTarget> {
   const backup = app.config.get<AppBackupConfig>('backup') ?? {};
   const manifest = await readAppPackage(app.paths.root());
@@ -236,7 +255,17 @@ export async function resolveAppBackupTarget(
     );
   const database = app.config.get<AppDatabaseConfig>('database');
   const connections: BackupConnection[] = [];
-  if (database && database.default !== 'none') {
+  const databasePaths: string[] = [];
+  if (options.filesOnly) {
+    // With no connections the backup library cannot infer which files on a Drive disk belong to SQLite.
+    for (const config of Object.values(database?.connections ?? {})) {
+      if (config.dialect !== 'sqlite') continue;
+      const file = text(config, 'database') ?? text(config, 'filename');
+      if (!file || file === ':memory:') continue;
+      for (const suffix of ['', '-wal', '-shm', '-journal'])
+        databasePaths.push(app.paths.storage(file + suffix));
+    }
+  } else if (database && database.default !== 'none') {
     const plan = planAppDatabaseTasks(database, ['migrations'], {
       all: true,
       paths: app.paths,
@@ -255,6 +284,7 @@ export async function resolveAppBackupTarget(
         connectionConfig(
           name,
           config,
+          options.tenant === true && name === defaultConnectionName(database),
           phases.get(name),
           (backup.fileReferences ?? []).filter(
             (ref) =>
@@ -276,8 +306,14 @@ export async function resolveAppBackupTarget(
       );
     }
   }
-  const drive = resolveAppDriveConfig(app.config);
-  const manager = drive && createDriveManager(drive);
+  const drive = resolveAppDriveConfig(app.config, app.paths);
+  const manager =
+    drive &&
+    createDriveManager(drive, {
+      drivers: app.container.has(driveDriversToken)
+        ? app.container.resolve(driveDriversToken)
+        : undefined,
+    });
   const disks: BackupDisk[] = [];
   const driveDisks = drive?.disks ?? {};
   const diskOptions = new Map(Object.entries(backup.disks ?? {}));
@@ -335,12 +371,19 @@ export async function resolveAppBackupTarget(
         root,
         excludePaths: diskOptions.get(name)?.excludePaths,
       });
-    } else {
+    } else if (definition.driver === 's3' || definition.driver === 'oss') {
       disks.push({
         name,
         driver: definition.driver,
         bucket: definition.bucket,
       });
+    } else {
+      // The archive can refer to buckets only.
+      throw new BackupError(
+        'BACKUP_DISK_METADATA_REQUIRED',
+        `Drive disk "${name}" uses a driver of a plugin, whose storage a backup cannot identify yet.`,
+        { disk: name },
+      );
     }
   }
   const roots = disks.flatMap((disk) =>
@@ -398,6 +441,7 @@ export async function resolveAppBackupTarget(
       fingerprint: createHash('sha256').update(value).digest('hex'),
     })),
     skipPaths: [
+      ...databasePaths,
       ...configs,
       app.configurationFile
         ? app.paths.root(app.configurationFile)

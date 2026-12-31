@@ -56,6 +56,7 @@ import {
   retryGit,
   type GitRetryOptions,
 } from './git-retry.ts';
+import { removeTree } from './remove-tree.ts';
 import { installGitHooks } from './git-hooks.ts';
 import { isAlive } from './supervisor.ts';
 import {
@@ -1671,7 +1672,7 @@ async function removeWorkspaceUnderCleanup(
   // A read-only checkout holds nothing to save. The caller holds its lock and has stopped its processes.
   if (isDisposableWorkspace(workDir, meta)) {
     await checkUse();
-    await rm(workDir, { recursive: true, force: true });
+    await removeTree(workDir);
     // Missing metadata is common after an interrupted removal. Prune registrations, never borrowed objects.
     for (const entry of await readdir(paths.reposDir, {
       withFileTypes: true,
@@ -1716,7 +1717,7 @@ async function removeWorkspaceUnderCleanup(
     }
   }
   await checkUse();
-  await rm(workDir, { recursive: true, force: true });
+  await removeTree(workDir);
   await rm(workspaceRecordPath(paths, workDir), { force: true });
   await removeOwnedSessions(paths, workDir, meta, ignoreRunId);
 }
@@ -1819,6 +1820,8 @@ export async function gcWorkspaces(options: GcOptions): Promise<string[]> {
       await removeWorkspace(paths, workDir, current, { cleanupHeld: true });
       removed.push(workDir);
       options.log?.(`gc: removed ${workDir}`);
+    } catch (error) {
+      options.log?.(`gc: cleanup failed for ${workDir}: ${String(error)}`);
     } finally {
       await lock.release();
     }

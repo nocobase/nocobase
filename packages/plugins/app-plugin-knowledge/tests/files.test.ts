@@ -8,7 +8,8 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createKnowledgeRoutes } from '../server/routes/api.js';
+import { contentHeaders } from '../server/route-kit.js';
+import { createKnowledgeRoutes } from '../server/standalone-routes.js';
 import { chunksRepo } from '../server/services/store.js';
 import { DEFAULT_LAYOUT } from '../server/services/snapshots.js';
 import {
@@ -30,6 +31,36 @@ const text = async (body: ReadableStream<Uint8Array>) =>
   new TextDecoder().decode(
     new Uint8Array(await new Response(body).arrayBuffer()),
   );
+
+describe('contentHeaders', () => {
+  it.each([
+    ['text/xsl', 'application/octet-stream'],
+    ['text/html', 'application/octet-stream'],
+    ['Application/XHTML+XML; charset=utf-8', 'application/octet-stream'],
+    ['text/javascript', 'application/octet-stream'],
+    ['image/svg+xml', 'image/svg+xml'],
+    ['application/pdf', 'application/pdf'],
+    ['image/png', 'image/png'],
+    ['text/plain', 'text/plain'],
+    ['video/mp4', 'video/mp4'],
+  ])('serves a file stored as %s as %s', (mimeType, served) => {
+    const headers = contentHeaders(
+      {
+        id: 'f1',
+        filename: 'report.pdf',
+        ext: 'pdf',
+        mimeType,
+        size: 1,
+        parseStatus: null,
+        parseError: null,
+        contentUrl: '',
+        downloadUrl: '',
+      },
+      false,
+    );
+    expect(headers['Content-Type']).toBe(served);
+  });
+});
 
 describe('knowledge files', () => {
   let h: KnowledgeHarness;

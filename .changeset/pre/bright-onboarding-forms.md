@@ -1,5 +1,4 @@
 ---
-"@nocobase/app-template-examples": minor
 "@nocobase/app-skills": minor
 ---
 

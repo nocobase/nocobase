@@ -1,58 +1,21 @@
-/** Small pieces the tabs share: badges for states and results, inline code, notes and the load error. */
-import { copyText } from '@nocobase/app-client';
+/** Small pieces the views share: badges for states, types and triggers, inline code, facts, cards and filters. */
+import { copyText, type ListPlaceholderDensity } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '../../components/ui/alert.js';
+import { ListFeedback } from '../../components/list-feedback.js';
+import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import type { OccurrenceStatus, Schedule } from '../../lib/api.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
+import type {
+  OccurrenceStatus,
+  OccurrenceView,
+  ScheduleView,
+  ScheduleVisibility,
+} from '../../lib/api.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import {
-  scheduleState,
-  statusTone,
-  type ScheduleState,
-  type StatusTone,
-} from '../../lib/schedule-state.js';
-
-const TONES: Readonly<Record<StatusTone, string>> = {
-  success:
-    'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-  danger: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
-  warning:
-    'bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
-  info: 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-  muted: 'bg-muted text-muted-foreground',
-};
-
-export function Tag({
-  tone,
-  dot = false,
-  children,
-  className,
-}: {
-  readonly tone: StatusTone;
-  readonly dot?: boolean;
-  readonly children: ReactNode;
-  readonly className?: string;
-}): ReactElement {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap',
-        TONES[tone],
-        className,
-      )}
-    >
-      {dot ? <span className='size-1.5 rounded-full bg-current' /> : null}
-      {children}
-    </span>
-  );
-}
+import { statusTone } from '../../lib/schedule-state.js';
 
 export function StatusTag({
   status,
@@ -60,27 +23,62 @@ export function StatusTag({
   readonly status: OccurrenceStatus;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
-  return <Tag tone={statusTone(status)}>{t(`status.${status}`)}</Tag>;
+  return (
+    <StatusBadge tone={statusTone(status)} dot>
+      {t(`status.${status}`)}
+    </StatusBadge>
+  );
 }
 
-const STATE_TONES: Readonly<Record<ScheduleState, StatusTone>> = {
-  running: 'success',
-  paused: 'muted',
-  unavailable: 'danger',
-  removed: 'muted',
-};
-
-export function StateTag({
-  schedule,
+export function VisibilityTag({
+  visibility,
 }: {
-  readonly schedule: Schedule;
+  readonly visibility: ScheduleVisibility;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
-  const state = scheduleState(schedule);
   return (
-    <Tag tone={STATE_TONES[state]} dot={state === 'running'}>
-      {t(`state.${state}`)}
-    </Tag>
+    <StatusBadge tone={visibility === 'business' ? 'business' : 'muted'}>
+      {t(`visibility.${visibility}`)}
+    </StatusBadge>
+  );
+}
+
+/** Scheduled or Manual; a manual run names the user who started it. */
+export function TriggerTag({
+  occurrence,
+}: {
+  readonly occurrence: Pick<
+    OccurrenceView,
+    'triggerType' | 'triggeredByUserId'
+  >;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  if (occurrence.triggerType !== 'manual')
+    return <StatusBadge tone='muted'>{t('trigger.scheduled')}</StatusBadge>;
+  return (
+    <StatusBadge tone='info'>
+      {occurrence.triggeredByUserId
+        ? t('trigger.manualBy', { user: occurrence.triggeredByUserId })
+        : t('trigger.manual')}
+    </StatusBadge>
+  );
+}
+
+/** Enabled, Paused or Removed from code. */
+export function ScheduleStatusTag({
+  schedule,
+}: {
+  readonly schedule: ScheduleView;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  const status = schedule.scheduleStatus;
+  return (
+    <StatusBadge
+      tone={status === 'active' ? 'success' : 'muted'}
+      dot={status === 'active'}
+    >
+      {t(`scheduleStatus.${status}`)}
+    </StatusBadge>
   );
 }
 
@@ -104,41 +102,84 @@ export function Code({
 }
 
 /**
- * A translated sentence whose `backticked` parts render as inline code, so the locale files can mark commands and
- * configuration names without markup.
+ * A translated sentence whose `backticked` parts render as inline code and `**starred**` parts as strong text, so the
+ * locale files can mark configuration names without markup.
  */
 export function Rich({ text }: { readonly text: string }): ReactElement {
-  const parts = text.split(/`([^`]+)`/u);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/u);
   return (
     <>
-      {parts.map((part, index) =>
-        index % 2 === 1 ? (
+      {parts.map((part, index) => {
+        if (part.startsWith('`') && part.endsWith('`') && part.length > 1)
           // eslint-disable-next-line react/no-array-index-key -- the parts of one fixed sentence never reorder
-          <Code key={index}>{part}</Code>
-        ) : (
-          part
-        ),
-      )}
+          return <Code key={index}>{part.slice(1, -1)}</Code>;
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 3)
+          return (
+            // eslint-disable-next-line react/no-array-index-key -- the parts of one fixed sentence never reorder
+            <strong key={index} className='font-medium text-foreground'>
+              {part.slice(2, -2)}
+            </strong>
+          );
+        return part;
+      })}
     </>
   );
 }
 
-export function Notes({
-  items,
+/** A bordered panel with a title row and an optional badge or note on its right. */
+export function Card({
+  title,
+  aside,
+  children,
+  className,
 }: {
-  readonly items: readonly string[];
+  readonly title?: ReactNode;
+  readonly aside?: ReactNode;
+  readonly children: ReactNode;
+  readonly className?: string;
 }): ReactElement {
   return (
-    <ul className='space-y-1 text-xs text-muted-foreground'>
+    <section className={cn('rounded-xl border bg-card p-4', className)}>
+      {title || aside ? (
+        <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+          {title ? <h3 className='text-sm font-semibold'>{title}</h3> : null}
+          {aside ? (
+            <div className='text-xs text-muted-foreground'>{aside}</div>
+          ) : null}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** A grid of labelled facts, three across on a wide screen. */
+export function Facts({
+  items,
+}: {
+  readonly items: readonly {
+    readonly key: string;
+    readonly label: ReactNode;
+    readonly value: ReactNode;
+    readonly mono?: boolean;
+  }[];
+}): ReactElement {
+  return (
+    <dl className='grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3'>
       {items.map((item) => (
-        <li key={item} className='flex gap-1.5'>
-          <span aria-hidden>·</span>
-          <span>
-            <Rich text={item} />
-          </span>
-        </li>
+        <div key={item.key} className='min-w-0'>
+          <dt className='text-xs text-muted-foreground'>{item.label}</dt>
+          <dd
+            className={cn(
+              'mt-0.5 text-sm [overflow-wrap:anywhere]',
+              item.mono && 'font-mono text-[13px]',
+            )}
+          >
+            {item.value}
+          </dd>
+        </div>
       ))}
-    </ul>
+    </dl>
   );
 }
 
@@ -146,68 +187,115 @@ export function LoadError({
   title,
   error,
   onRetry,
+  retrying,
+  density,
+  keepsRows,
 }: {
   readonly title: string;
   readonly error: unknown;
   readonly onRetry: () => void;
-}): ReactElement {
+  readonly retrying?: boolean;
+  readonly density?: ListPlaceholderDensity;
+  /** Rows read before are still shown below. */
+  readonly keepsRows?: boolean;
+}): ReactElement | null {
   const { t } = useSchedulerTranslation();
   return (
-    <Alert variant='destructive'>
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription className='flex flex-wrap items-center gap-2'>
-        <span>{error instanceof Error ? error.message : String(error)}</span>
-        <Button size='sm' variant='outline' onClick={onRetry}>
-          {t('page.retry')}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <ListFeedback
+      error={error}
+      errorTitle={title}
+      retryLabel={t('page.retry')}
+      onRetry={onRetry}
+      retrying={retrying}
+      density={density}
+      keepsRows={keepsRows}
+    />
   );
 }
 
-/** A command in a dark block with a copy button. */
-export function CommandBlock({
-  command,
+/** Copies `text` and says so for a moment. */
+export function CopyButton({
+  text,
+  label,
 }: {
-  readonly command: string;
+  readonly text: string;
+  readonly label: string;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
   const [copied, setCopied] = useState(false);
   return (
-    <div className='flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2.5 text-zinc-50 dark:bg-zinc-800'>
-      <code className='min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap sm:text-sm'>
-        {command}
-      </code>
-      <Button
-        size='sm'
-        variant='secondary'
-        onClick={() => {
-          void copyText(command).then((done) => {
-            if (!done) return;
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1500);
-          });
-        }}
-      >
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? t('page.copied') : t('page.copy')}
-      </Button>
-    </div>
+    <Button
+      size='sm'
+      variant='ghost'
+      onClick={() => {
+        void copyText(text).then((done) => {
+          if (!done) return;
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? t('page.copied') : label}
+    </Button>
   );
 }
 
-/** A label and its value, one row of a definition list that stacks on narrow screens. */
-export function Field({
+/** A list's filter as gray segments, the chosen one on white, scrolling sideways on a narrow screen. */
+export function Segments<Value extends string>({
   label,
-  children,
+  options,
+  value,
+  onChange,
 }: {
-  readonly label: ReactNode;
-  readonly children: ReactNode;
+  readonly label: string;
+  readonly options: readonly {
+    readonly value: Value;
+    readonly label: string;
+    readonly count?: number;
+  }[];
+  readonly value: Value;
+  readonly onChange: (value: Value) => void;
 }): ReactElement {
   return (
-    <div className='grid gap-1 py-2 sm:grid-cols-[10rem_1fr] sm:gap-4'>
-      <dt className='text-sm text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0 text-sm'>{children}</dd>
-    </div>
+    <Tabs
+      className='min-w-0 max-w-full'
+      value={value}
+      onValueChange={(next) => onChange(next as Value)}
+    >
+      <div className='max-w-full overflow-x-auto'>
+        <TabsList aria-label={label}>
+          {options.map((option) => (
+            <TabsTrigger
+              className='flex-none px-2.5'
+              key={option.value}
+              value={option.value}
+            >
+              {option.label}
+              {option.count === undefined ? null : (
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {option.count}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </Tabs>
+  );
+}
+
+/** Ends a filter bar while any filter or search differs from its default, and returns them all to it. */
+export function ResetButton({
+  onClick,
+}: {
+  readonly onClick: () => void;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  return (
+    <Button variant='ghost' onClick={onClick}>
+      {t('page.reset')}
+      <XIcon data-icon='inline-end' aria-hidden='true' />
+    </Button>
   );
 }

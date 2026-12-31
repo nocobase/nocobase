@@ -20,6 +20,9 @@ import namesMigration from '../database/migrations/202609200001_notification_cha
 import singleProviderMigration from '../database/migrations/202609200003_notification_single_provider.js';
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
+import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
+import templatesMigration from '../database/migrations/202702010002_notification_templates.js';
+import sourceLabelsMigration from '../database/migrations/202612210001_notification_source_labels.js';
 import { notificationMigrations } from './helpers/database.js';
 
 const COLLECTIONS = [
@@ -37,6 +40,9 @@ const MIGRATION_NAMES = [
   '202609200003_notification_single_provider',
   '202611220005_notification_kinds_and_preferences',
   skippedMigration.name,
+  queryIndexesMigration.name,
+  sourceLabelsMigration.name,
+  templatesMigration.name,
 ] as const;
 
 interface DispatchRow extends Row {
@@ -282,6 +288,9 @@ describe('notification database migration', () => {
       await expectCollection(collection).not.toExist();
     }
     await expect(history(migrator)).resolves.toEqual([]);
+    await expect(migrator.latest()).resolves.toMatchObject({
+      executed: MIGRATION_NAMES,
+    });
   });
 
   test('reverses the incremental migrations and leaves the base schema intact', async ({
@@ -632,6 +641,124 @@ describeMigration(skippedMigration.name, {
   },
 });
 
+const QUERY_INDEXES = [
+  ['notificationDeliveries', ['recipientKey']],
+  ['notificationDeliveries', ['channelName', 'createdAt']],
+  ['notificationDeliveries', ['status', 'leaseExpiresAt']],
+  ['notificationDispatches', ['createdAt', 'id']],
+  ['notificationDispatches', ['kind', 'createdAt']],
+  ['notificationDispatches', ['sourceReferenceId']],
+  ['notificationPreferences', ['kind', 'userId']],
+] as const;
+
+describeMigration(queryIndexesMigration.name, {
+  sources: notificationMigrations,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('notificationDispatches')
+      .values({
+        id: 'before-indexes',
+        sourceType: 'application',
+        sourceReferenceId: 'order-1',
+        kind: 'example.assigned',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    for (const [collection, fields] of QUERY_INDEXES)
+      await expectCollection(collection).toHaveIndex(fields, {
+        unique: false,
+      });
+    // Existing rows are kept, and the indexed columns still answer the delivery log's filters.
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id'])
+        .where('kind', '=', 'example.assigned')
+        .where('sourceReferenceId', '=', 'order-1')
+        .execute(),
+    ).toEqual([{ id: 'before-indexes' }]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    for (const [collection, fields] of QUERY_INDEXES)
+      await expectCollection(collection).not.toHaveIndex(fields);
+    // The unique choice per person, kind and channel type stays.
+    await expectCollection('notificationPreferences').toHaveIndex(
+      ['userId', 'kind', 'channelType'],
+      { unique: true },
+    );
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id'])
+        .execute(),
+    ).toEqual([{ id: 'before-indexes' }]);
+  },
+});
+
+describeMigration(sourceLabelsMigration.name, {
+  sources: notificationMigrations,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('notificationDispatches')
+      .values({
+        id: 'before-labels',
+        sourceType: 'purchaseOrder',
+        sourceReferenceId: 'order-1',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('notificationDispatches').toHaveField(
+      'sourceLabel',
+      { type: 'string', length: 191, nullable: true },
+    );
+    await expectCollection('notificationDispatches').toHaveField('sourcePath', {
+      type: 'text',
+      nullable: true,
+    });
+    await expectCollection('notificationDispatches').toHaveIndex(
+      ['sourceLabel'],
+      { unique: false },
+    );
+    // An earlier send keeps its source and has no label or path.
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id', 'sourceReferenceId', 'sourceLabel', 'sourcePath'])
+        .execute(),
+    ).toEqual([
+      {
+        id: 'before-labels',
+        sourceReferenceId: 'order-1',
+        sourceLabel: null,
+        sourcePath: null,
+      },
+    ]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('notificationDispatches').not.toHaveIndex([
+      'sourceLabel',
+    ]);
+    await expectCollection('notificationDispatches').not.toHaveField(
+      'sourceLabel',
+    );
+    await expectCollection('notificationDispatches').not.toHaveField(
+      'sourcePath',
+    );
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id', 'sourceReferenceId'])
+        .execute(),
+    ).toEqual([{ id: 'before-labels', sourceReferenceId: 'order-1' }]);
+  },
+});
+
 function migratorFor(database: {
   connection(name?: string): DatabaseConnection;
 }): Migrator {
@@ -686,3 +813,18 @@ async function idempotencyIndexPredicate(
   ).toBeDefined();
   return constraint?.type === 'unique' ? constraint.predicate : undefined;
 }
+
+describeMigration(templatesMigration.name, {
+  sources: notificationMigrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('notificationTemplates').toHaveField('revision', {
+      type: 'integer',
+      nullable: false,
+    });
+    await expectCollection('notificationDispatches').toHaveField('kind');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('notificationTemplates').not.toExist();
+    await expectCollection('notificationDispatches').toHaveField('kind');
+  },
+});

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuthentication } from '../auth-provider.js';
 import { useAuthenticationErrorResolver } from './errors.js';
+import { useExclusiveSubmission } from './submission.js';
 import type {
   AuthenticationActionError,
   PasswordRegistrationActionState,
@@ -8,6 +9,7 @@ import type {
 export function usePasswordRegistration(): PasswordRegistrationActionState {
   const { client, refresh } = useAuthentication();
   const resolveError = useAuthenticationErrorResolver();
+  const exclusive = useExclusiveSubmission();
   const [state, setState] = useState<{
     error?: AuthenticationActionError;
     pending: boolean;
@@ -17,19 +19,30 @@ export function usePasswordRegistration(): PasswordRegistrationActionState {
     error: state.error,
     isPending: state.pending,
     isSuccess: state.success,
-    submit: async (input) => {
-      setState({ pending: true, success: false });
-      try {
-        await client.signUp.email(input, { throw: true });
-        await refresh();
-        setState({ pending: false, success: true });
-      } catch (error) {
-        setState({
-          pending: false,
-          success: false,
-          error: resolveError(error),
-        });
-      }
-    },
+    submit: (input) =>
+      exclusive(async (current) => {
+        setState({ pending: true, success: false });
+        try {
+          await client.signUp.email(
+            {
+              email: input.email,
+              name: input.name,
+              password: input.password,
+              username: input.username,
+            },
+            { throw: true },
+          );
+          // A session that could not be read is reported, not taken as a success.
+          await refresh();
+          if (current()) setState({ pending: false, success: true });
+        } catch (error) {
+          if (current())
+            setState({
+              pending: false,
+              success: false,
+              error: resolveError(error),
+            });
+        }
+      }),
   };
 }

@@ -11,7 +11,7 @@ import {
   SendMessageInput,
   SendBulkInput,
   SaveDraftInput,
-} from '../../server/routes/schemas.js';
+} from '../../server/route-schemas.js';
 import type { MailStore, MailComposeInput } from '../../server/types.js';
 import {
   buildDraftComposerInput,
@@ -37,6 +37,7 @@ describe('recipient parsing and sending boundary', () => {
     );
     const execute = vi.fn();
     const store = {
+      getAccount: vi.fn(async () => ({ userId: 'user' })),
       getSubmissionByIdempotencyKey: vi.fn(async () => ({
         id: 'old',
         scheduledAt: '2099-01-01T00:00:00Z',
@@ -274,6 +275,7 @@ describe('recipient parsing and sending boundary', () => {
       const service = new MailSubmissionsService(
         {
           store: {
+            getAccount: vi.fn(async () => ({ userId: 'user' })),
             getSubmissionByIdempotencyKey: vi.fn(async () => undefined),
           },
         } as never,

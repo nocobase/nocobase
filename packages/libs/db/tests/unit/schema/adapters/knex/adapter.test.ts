@@ -1,10 +1,10 @@
-import knex from 'knex';
+import knex, { type Knex } from 'knex';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DatabaseDriverRuntime } from '../../../../../src/database/runtime.js';
 import { KnexSchemaAdapter } from '../../../../../src/schema/internal/knex/adapter.js';
 
 describe('KnexSchemaAdapter', () => {
-  const clients: Array<ReturnType<typeof knex>> = [];
+  const clients: Knex[] = [];
 
   afterEach(async () => {
     await Promise.all(clients.map((client) => client.destroy()));

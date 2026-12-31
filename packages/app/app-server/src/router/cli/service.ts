@@ -28,6 +28,17 @@ export type CliCallerResolver = (
 ) => Promise<CliCaller | null | undefined> | CliCaller | null | undefined;
 
 /**
+ * Narrows the commands offered to a caller on the HTTP manifest and reference endpoints (`/api/cli/manifest`,
+ * `/api/cli/llms.txt`), such as applying runtime CLI access settings without affecting internal callers of
+ * `manifestFor()`.
+ */
+export type CliManifestFilter = (
+  commands: readonly CliCommand[],
+  caller: CliCaller,
+  context: Context,
+) => Promise<readonly CliCommand[]> | readonly CliCommand[];
+
+/**
  * The application's command-line surface: the commands its API document describes, filtered per caller. Who a caller is
  * comes from the resolvers plugins register (the framework knows no credential); which security schemes name which
  * identity from `addIdentityScheme()`; which documented
@@ -35,10 +46,12 @@ export type CliCallerResolver = (
  */
 export class CliService {
   private readonly resolvers: CliCallerResolver[] = [];
+  private readonly manifestFilters: CliManifestFilter[] = [];
   private readonly schemes: Record<string, CliIdentity> = {};
   private readonly exclusions: CliExclusion[] = [];
   private readonly listeners: (() => void)[] = [];
   private description: CliDescription = {};
+  private descriptionProvider: (() => CliDescription) | undefined;
   private derived:
     | { readonly document: ApiDocument; readonly commands: CliCommand[] }
     | undefined;
@@ -46,6 +59,11 @@ export class CliService {
   /** Recognize callers with `resolver`. Returns a function that removes it. */
   public addCaller(resolver: CliCallerResolver): () => void {
     return this.track(this.resolvers, resolver);
+  }
+
+  /** Filter the commands offered on HTTP manifest requests. Returns a function that removes it. */
+  public addManifestFilter(filter: CliManifestFilter): () => void {
+    return this.track(this.manifestFilters, filter);
   }
 
   /** An operation whose security names `scheme` is offered to `identity`. Returns a function that removes it. */
@@ -79,14 +97,23 @@ export class CliService {
     return this.track(this.listeners, listener);
   }
 
-  /** Names the application's CLI, for the agent-readable reference (`GET /api/cli/llms.txt`). */
-  public describe(description: CliDescription): void {
+  /**
+   * Names the application's CLI, for the agent-readable reference (`GET /api/cli/llms.txt`). A provider function is
+   * evaluated on each read so runtime branding changes take effect immediately.
+   */
+  public describe(description: CliDescription | (() => CliDescription)): void {
+    if (typeof description === 'function') {
+      this.descriptionProvider = description;
+      return;
+    }
     this.description = { ...this.description, ...description };
   }
 
   /** What `describe()` said. */
   public described(): CliDescription {
-    return { ...this.description };
+    return this.descriptionProvider
+      ? { ...this.description, ...this.descriptionProvider() }
+      : { ...this.description };
   }
 
   /** Whether any resolver is registered: without one, nobody can be told apart and there is no manifest. */
@@ -121,6 +148,19 @@ export class CliService {
   /** The manifest of `caller`: the commands `document` describes that it may run. */
   public manifestFor(document: ApiDocument, caller: CliCaller): CliManifest {
     return cliManifestOf(this.commandsOf(document), caller);
+  }
+
+  /** The manifest for an HTTP request (`/api/cli/manifest`, `/api/cli/llms.txt`), with manifest filters applied. */
+  public async manifestForRequest(
+    context: Context,
+    document: ApiDocument,
+    caller: CliCaller,
+  ): Promise<CliManifest> {
+    let commands: readonly CliCommand[] = this.commandsOf(document);
+    for (const filter of [...this.manifestFilters]) {
+      commands = await filter(commands, caller, context);
+    }
+    return cliManifestOf(commands, caller);
   }
 
   private changed(): void {

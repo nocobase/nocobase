@@ -20,6 +20,8 @@ export interface PendingMessage {
   readonly attachments?: readonly MessageAttachment[];
   readonly createdAt: string;
   readonly status: 'sending' | 'failed' | 'unknown';
+  /** A failed message whose files the server no longer keeps: they have to be added again. */
+  readonly attachmentsGone?: boolean;
 }
 export interface UIMessagePage {
   readonly items: readonly AppUIMessage[];
@@ -492,13 +494,15 @@ export function noticeText(
     case 'news': {
       const custom = newsText?.(notice, t);
       if (custom !== undefined && custom !== null) return custom;
+      if (notice.type === 'failed' && notice.params?.stepLimit)
+        return t('chat.failure.stepLimit', { limit: notice.params.stepLimit });
       const reason = notice.params?.fileInputReason;
       if (notice.type === 'failed' && reason !== undefined)
         return t(
           `chat.fileInputFailures.${isFileInputFailureReason(reason) ? reason : 'preparationFailed'}`,
         );
       if (notice.type === 'failed' && notice.title === 'Interrupted')
-        return t('chat.executionFailed');
+        return t('chat.failure.failed');
       if (notice.type === 'thinkingAdjusted' && notice.params?.requested) {
         const used = notice.params.used ?? 'default';
         return used === 'default'

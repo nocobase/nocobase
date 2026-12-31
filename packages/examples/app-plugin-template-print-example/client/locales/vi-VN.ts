@@ -13,7 +13,7 @@ const viVN: LocaleResource<typeof enUS> = {
   loading: 'Đang tải hóa đơn…',
   empty: 'Không có hóa đơn nào trong phạm vi truy cập báo giá của bạn.',
   emptyHint:
-    'Chạy các tác vụ cơ sở dữ liệu Ví dụ và đăng nhập bằng sales_manager hoặc sử dụng tài khoản có thể xem Báo giá bán hàng được liên kết.',
+    'Chạy các tác vụ cơ sở dữ liệu của ứng dụng và đăng nhập bằng sales_manager hoặc sử dụng tài khoản có thể xem Báo giá bán hàng được liên kết.',
   loadFailed: 'Không thể tải hóa đơn.',
   download: 'Tải xuống DOCX',
   downloading: 'Kết xuất…',

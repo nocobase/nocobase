@@ -34,6 +34,7 @@ import {
 } from '../realtime.js';
 import {
   mailAccountInactive,
+  MailError,
   mailAccountNotFound,
   mailAttachmentStorageUnavailable,
   mailInvalidArgument,
@@ -52,6 +53,8 @@ export interface SendMailOperationDependencies {
 
 export interface SendMailExecutionOptions {
   readonly scheduledDelivery?: boolean;
+  readonly bulkSchedule?: string;
+  readonly bulkForward?: { prepared?: MailComposeInput };
 }
 
 const MAX_OUTBOUND_ATTACHMENT_COUNT = 100;
@@ -95,7 +98,7 @@ export class SendMailOperation {
     };
     try {
       const result = await this.executeSubmission(context, input, options);
-      if (['accepted', 'failed', 'unknown'].includes(result.status)) {
+      if (['accepted', 'unknown'].includes(result.status)) {
         try {
           await this.dependencies.store.closeDraft(
             input.accountId,
@@ -147,7 +150,7 @@ export class SendMailOperation {
           );
         }
       }
-      if (options.scheduledDelivery)
+      if (options.scheduledDelivery || result.status === 'failed')
         notifyMailMessageChange(
           this.dependencies.messageChangeNotifier,
           context.actorId,
@@ -204,9 +207,6 @@ export class SendMailOperation {
         'A message cannot be both a reply and a forward.',
       );
     }
-    const now = Date.now();
-    // Reject new invalid requests before the recovery sweep can write anything.
-    // Existing terminal requests still obey the original replay/conflict contract.
     const invalid = recipientIssues(input)[0];
     if (invalid) {
       const replay = await this.replayTerminalSubmission(
@@ -217,9 +217,6 @@ export class SendMailOperation {
       if (replay) return replay;
       throw mailInvalidArgument(invalid.message, invalid.field);
     }
-    await this.dependencies.store.recoverExpiredSubmissions(
-      new Date(now).toISOString(),
-    );
     const account = await this.dependencies.store.getAccount(input.accountId);
     if (!account || account.userId !== context.actorId) {
       throw mailAccountNotFound();
@@ -262,16 +259,24 @@ export class SendMailOperation {
       existing?.hasComposeInput && !options.scheduledDelivery
         ? await this.dependencies.store.getScheduledSubmission(existing.id)
         : undefined;
+    const shared = options.bulkForward?.prepared;
     if (persistedPending) {
       input = persistedPending.input;
       const invalid = recipientIssues(input)[0];
       if (invalid) throw mailInvalidArgument(invalid.message, invalid.field);
+    } else if (shared) {
+      // Fingerprints above use the original request. Only the recipient and child key vary within this batch.
+      input = { ...shared, to: input.to, idempotencyKey: input.idempotencyKey };
     } else if (!options.scheduledDelivery)
-      input = await this.snapshotDelivery(context, input);
+      input = await this.snapshotDelivery(
+        context,
+        input,
+        account.provider.type,
+      );
     const providerMessage = await this.prepareProviderMessage(
       context,
       input,
-      options.scheduledDelivery === true || Boolean(persistedPending),
+      options.scheduledDelivery === true || Boolean(persistedPending || shared),
     );
     const preparedInput: MailComposeInput = {
       ...input,
@@ -279,13 +284,26 @@ export class SendMailOperation {
       text: providerMessage.text,
       html: providerMessage.html,
       deliveryContext: {
+        forwardOfProviderMessageId: providerMessage.forwardOfProviderMessageId,
         inReplyTo: providerMessage.inReplyTo,
         references: providerMessage.references,
         providerConversationId: providerMessage.providerConversationId,
       },
     };
-    if (input.scheduledAt && !options.scheduledDelivery) {
-      const scheduledAt = parseFutureDate(input.scheduledAt);
+    if (!options.scheduledDelivery && !persistedPending && !shared) {
+      await this.dependencies.store.extendOutboundAttachments(
+        context.actorId,
+        input.attachmentIds ?? [],
+        new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      );
+      if (options.bulkForward) options.bulkForward.prepared = preparedInput;
+    }
+    if (
+      (options.bulkSchedule || input.scheduledAt) &&
+      !options.scheduledDelivery
+    ) {
+      const scheduledAt =
+        options.bulkSchedule ?? parseFutureDate(input.scheduledAt!);
       const draft = input.draftMessageId
         ? await this.dependencies.store.getMessage(
             context.actorId,
@@ -311,13 +329,14 @@ export class SendMailOperation {
         ...(input.attachmentIds ?? []),
         ...retainedLocalIds,
       ]);
-      await this.dependencies.store.extendOutboundAttachments(
-        context.actorId,
-        attachmentIds,
-        new Date(
-          new Date(scheduledAt).getTime() + 24 * 60 * 60 * 1_000,
-        ).toISOString(),
-      );
+      if (!shared)
+        await this.dependencies.store.extendOutboundAttachments(
+          context.actorId,
+          attachmentIds,
+          new Date(
+            new Date(scheduledAt).getTime() + 24 * 60 * 60 * 1_000,
+          ).toISOString(),
+        );
       const scheduled = await this.dependencies.store.createScheduledSubmission(
         {
           id: randomUUID(),
@@ -400,173 +419,206 @@ export class SendMailOperation {
         context.actorId,
         this.dependencies.logger,
       );
-    let adapter;
+    let renewal: Promise<void> | undefined;
+    const timer = setInterval(() => {
+      if (renewal) return;
+      renewal = this.dependencies.store
+        .renewSubmissionLease(
+          submission.id,
+          leaseToken,
+          new Date(Date.now() + 120_000).toISOString(),
+        )
+        .then((ok) => {
+          if (!ok) clearInterval(timer);
+        })
+        .catch((error: unknown) =>
+          writeMailLog(
+            this.dependencies.logger,
+            'error',
+            { submissionId: submission.id, err: mailLogError(error) },
+            'Mail send lease renewal failed.',
+          ),
+        )
+        .finally(() => {
+          renewal = undefined;
+        });
+    }, 40_000);
+    timer.unref();
     try {
-      adapter = await this.dependencies.adapters.resolve(
-        account,
-        context.signal,
-      );
-    } catch (error) {
-      writeMailLog(
-        this.dependencies.logger,
-        'error',
-        {
-          event: 'mail.send.exception',
-          accountId: account.id,
-          submissionId: submission.id,
-          err: mailLogError(error),
-        },
-        'Mail Provider operation failed.',
-      );
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'failed',
-          error: {
-            code: 'MAIL_PROVIDER_UNAVAILABLE',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'The selected mail Provider is unavailable.',
-            category: 'configuration',
-            retryable: false,
+      let adapter;
+      try {
+        adapter = await this.dependencies.adapters.resolve(
+          account,
+          context.signal,
+        );
+      } catch (error) {
+        writeMailLog(
+          this.dependencies.logger,
+          'error',
+          {
+            event: 'mail.send.exception',
+            accountId: account.id,
+            submissionId: submission.id,
+            err: mailLogError(error),
           },
-        },
-        leaseToken,
-      );
-    }
-    if (!adapter.capabilities.send || !adapter.sendMessage) {
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'failed',
-          error: {
-            code: 'MAIL_SEND_NOT_SUPPORTED',
-            message: 'The selected mail Provider does not support sending.',
-            category: 'configuration',
-            retryable: false,
-          },
-        },
-        leaseToken,
-      );
-    }
-
-    try {
-      const currentAccount = await this.dependencies.store.getAccount(
-        account.id,
-      );
-      if (!currentAccount || currentAccount.status !== 'active')
-        throw mailAccountInactive();
-      const result = await adapter.sendMessage({
-        trackingId: submission.id,
-        identity,
-        message: providerMessage,
-        signal: context.signal,
-      });
-      if (result.status === 'accepted') {
-        const accepted = await this.dependencies.store.finishSubmission(
+          'Mail Provider operation failed.',
+        );
+        return this.dependencies.store.finishSubmission(
           {
             ...submission,
-            status: 'accepted',
-            providerMessageId: result.providerMessageId,
-            error: result.recipientError ?? result.sentCopyError,
+            status: 'failed',
+            error: {
+              code: 'MAIL_PROVIDER_UNAVAILABLE',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The selected mail Provider is unavailable.',
+              category: 'configuration',
+              retryable: false,
+            },
           },
           leaseToken,
         );
-        // Cleanup and refresh must never turn a confirmed delivery into a retry.
-        try {
-          if (result.providerMessageId && !result.sentCopyError) {
-            await this.saveAcceptedMessage(
-              context,
-              input,
-              identity,
-              providerMessage,
-              result.providerMessageId,
-              result.internetMessageId,
-            );
-          }
-        } catch (error) {
-          writeMailLog(
-            this.dependencies.logger,
-            'error',
-            {
-              event: 'mail.send.sent_copy_failed',
-              accountId: account.id,
-              submissionId: submission.id,
-              err: mailLogError(error),
-            },
-            'Mail was accepted but its local sent copy could not be saved.',
-          );
-        }
-        try {
-          this.dependencies.outbox?.kick();
-        } catch (error) {
-          writeMailLog(
-            this.dependencies.logger,
-            'error',
-            {
-              event: 'mail.send.sync_kick_failed',
-              accountId: account.id,
-              submissionId: submission.id,
-              err: mailLogError(error),
-            },
-            'Mail delivery was recorded but synchronization could not start.',
-          );
-        }
-        return accepted;
       }
-      if (
-        result.error.category === 'authentication' &&
-        !result.error.retryable
-      ) {
-        await this.dependencies.store.markAccountReauthorizationRequired(
-          account.id,
+      if (!adapter.capabilities.send || !adapter.sendMessage) {
+        await closeQuietly(adapter);
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status: 'failed',
+            error: {
+              code: 'MAIL_SEND_NOT_SUPPORTED',
+              message: 'The selected mail Provider does not support sending.',
+              category: 'configuration',
+              retryable: false,
+            },
+          },
+          leaseToken,
         );
       }
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: result.status === 'submission_unknown' ? 'unknown' : 'failed',
-          error: result.error,
-        },
-        leaseToken,
-      );
-    } catch (error) {
-      writeMailLog(
-        this.dependencies.logger,
-        'error',
-        {
-          event: 'mail.send.exception',
-          accountId: account.id,
-          submissionId: submission.id,
-          err: mailLogError(error),
-        },
-        'Mail Provider operation failed.',
-      );
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'unknown',
-          error: {
-            code: 'MAIL_SEND_RESULT_UNKNOWN',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'The Provider submission result is unknown.',
-            category: 'unknown',
-            retryable: false,
+
+      try {
+        const currentAccount = await this.dependencies.store.getAccount(
+          account.id,
+        );
+        if (!currentAccount || currentAccount.status !== 'active')
+          throw mailAccountInactive();
+        const result = await adapter.sendMessage({
+          trackingId: submission.id,
+          identity,
+          message: providerMessage,
+          signal: context.signal,
+        });
+        if (result.status === 'accepted') {
+          const accepted = await this.dependencies.store.finishSubmission(
+            {
+              ...submission,
+              status: 'accepted',
+              providerMessageId: result.providerMessageId,
+              error: result.recipientError ?? result.sentCopyError,
+            },
+            leaseToken,
+          );
+          // Cleanup and refresh must never turn a confirmed delivery into a retry.
+          try {
+            if (result.providerMessageId && !result.sentCopyError) {
+              await this.saveAcceptedMessage(
+                context,
+                input,
+                identity,
+                providerMessage,
+                result.providerMessageId,
+                result.internetMessageId,
+              );
+            }
+          } catch (error) {
+            writeMailLog(
+              this.dependencies.logger,
+              'error',
+              {
+                event: 'mail.send.sent_copy_failed',
+                accountId: account.id,
+                submissionId: submission.id,
+                err: mailLogError(error),
+              },
+              'Mail was accepted but its local sent copy could not be saved.',
+            );
+          }
+          try {
+            this.dependencies.outbox?.kick();
+          } catch (error) {
+            writeMailLog(
+              this.dependencies.logger,
+              'error',
+              {
+                event: 'mail.send.sync_kick_failed',
+                accountId: account.id,
+                submissionId: submission.id,
+                err: mailLogError(error),
+              },
+              'Mail delivery was recorded but synchronization could not start.',
+            );
+          }
+          return accepted;
+        }
+        if (
+          result.error.category === 'authentication' &&
+          !result.error.retryable
+        ) {
+          await this.dependencies.store.markAccountReauthorizationRequired(
+            account.id,
+          );
+        }
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status:
+              result.status === 'submission_unknown' ? 'unknown' : 'failed',
+            error: result.error,
           },
-        },
-        leaseToken,
-      );
+          leaseToken,
+        );
+      } catch (error) {
+        writeMailLog(
+          this.dependencies.logger,
+          'error',
+          {
+            event: 'mail.send.exception',
+            accountId: account.id,
+            submissionId: submission.id,
+            err: mailLogError(error),
+          },
+          'Mail Provider operation failed.',
+        );
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status: 'unknown',
+            error: {
+              code: 'MAIL_SEND_RESULT_UNKNOWN',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The Provider submission result is unknown.',
+              category: 'unknown',
+              retryable: false,
+            },
+          },
+          leaseToken,
+        );
+      } finally {
+        await closeQuietly(adapter);
+      }
     } finally {
-      await closeQuietly(adapter);
+      clearInterval(timer);
+      await renewal;
     }
   }
 
   private async snapshotDelivery(
     context: MailOperationContext,
     input: MailComposeInput,
+    providerType: string,
   ): Promise<MailComposeInput> {
     const draft = input.draftMessageId
       ? await this.dependencies.store.getMessage(
@@ -605,15 +657,85 @@ export class SendMailOperation {
       attachmentIds.push(uploadId);
       savedAttachments.push({ ...attachment, outboundAttachmentId: uploadId });
     }
-    await this.dependencies.store.extendOutboundAttachments(
-      context.actorId,
-      uniqueStrings(attachmentIds),
-      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-    );
+    const forwardId =
+      input.forwardOfMessageId ?? draft?.draftSource?.forwardOfMessageId;
+    const forwardedAttachments: NormalizedMailAttachment[] = [];
+    if (providerType === 'imap-smtp' && forwardId) {
+      const source = await this.dependencies.store.getMessage(
+        context.actorId,
+        input.accountId,
+        forwardId,
+      );
+      if (!source)
+        throw mailNotFound(
+          'MAIL_RELATED_MESSAGE_NOT_FOUND',
+          'The original message could not be found.',
+          'forwardOfMessageId',
+        );
+      if (
+        source.attachments.length + uniqueStrings(attachmentIds).length >
+        MAX_OUTBOUND_ATTACHMENT_COUNT
+      )
+        throw mailInvalidArgument(
+          `Mail messages must contain at most ${MAX_OUTBOUND_ATTACHMENT_COUNT} attachments.`,
+        );
+      let total = 0;
+      for (const attachment of source.attachments) {
+        const storage = this.dependencies.outboundAttachments;
+        if (!storage) throw mailAttachmentStorageUnavailable();
+        // IMAP BODYSTRUCTURE reports encoded octets. Count decoded bytes before storing.
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        try {
+          const content = await attachmentsService.getAttachment(
+            context,
+            input.accountId,
+            source.id,
+            attachment.id,
+          );
+          for await (const chunk of content.stream) {
+            size += chunk.byteLength;
+            total += chunk.byteLength;
+            if (total > MAX_MESSAGE_BYTES) break;
+            chunks.push(chunk);
+          }
+        } catch (cause) {
+          throw mailInvalidArgument(
+            'Could not download an original attachment. Check the original message and try again.',
+            'forwardOfMessageId',
+            cause,
+          );
+        }
+        checkAttachmentSize(total);
+        const { fileName, contentType, inline, contentId } = attachment;
+        const upload = await storage.create(context.actorId, {
+          fileName,
+          contentType,
+          size,
+          stream: new ReadableStream({
+            start(controller) {
+              for (const chunk of chunks) controller.enqueue(chunk);
+              controller.close();
+            },
+          }),
+        });
+        attachmentIds.push(upload.id);
+        forwardedAttachments.push({
+          providerAttachmentId: upload.id,
+          outboundAttachmentId: upload.id,
+          fileName,
+          contentType,
+          size,
+          inline,
+          contentId,
+        });
+      }
+    }
     return {
       ...input,
       attachmentIds: uniqueStrings(attachmentIds),
       retainedAttachmentIds: [],
+      forwardedAttachments,
       deliverySnapshot: draft
         ? { ...draft, attachments: savedAttachments }
         : undefined,
@@ -624,6 +746,7 @@ export class SendMailOperation {
     context: MailOperationContext,
     input: MailComposeInput,
     draft?: MailMessage,
+    includeForwarded = true,
   ): Promise<NormalizedMailAttachment[]> {
     const attachments: NormalizedMailAttachment[] = (
       (draft ?? input.deliverySnapshot)?.attachments ?? []
@@ -647,6 +770,13 @@ export class SendMailOperation {
         attachments.some((attachment) => attachment.outboundAttachmentId === id)
       )
         continue;
+      const forwarded = input.forwardedAttachments?.find(
+        (item) => item.outboundAttachmentId === id,
+      );
+      if (forwarded) {
+        if (includeForwarded) attachments.push(forwarded);
+        continue;
+      }
       const metadata = await this.dependencies.store.getOutboundAttachment(
         context.actorId,
         id,
@@ -695,7 +825,14 @@ export class SendMailOperation {
       read: true,
       starred: draft?.starred ?? false,
       draft: true,
-      attachments: await this.draftAttachments(context, input, draft),
+      draftSource:
+        draft?.draftSource ??
+        (input.inReplyToMessageId
+          ? { replyToMessageId: input.inReplyToMessageId }
+          : input.forwardOfMessageId
+            ? { forwardOfMessageId: input.forwardOfMessageId }
+            : undefined),
+      attachments: await this.draftAttachments(context, input, draft, false),
     };
   }
 
@@ -919,9 +1056,13 @@ export class SendMailOperation {
             input.html,
           ),
           ...(() => {
-            const original = input.deliverySnapshot?.attachments.find(
-              (item) => item.outboundAttachmentId === attachmentId,
-            );
+            const original =
+              input.forwardedAttachments?.find(
+                (item) => item.outboundAttachmentId === attachmentId,
+              ) ??
+              input.deliverySnapshot?.attachments.find(
+                (item) => item.outboundAttachmentId === attachmentId,
+              );
             return original
               ? { contentId: original.contentId, inline: original.inline }
               : {};
@@ -935,12 +1076,7 @@ export class SendMailOperation {
       (total, attachment) => total + attachment.size,
       0,
     );
-    if (attachmentSize > 25 * 1024 * 1024) {
-      throw mailInvalidArgument(
-        'Mail attachments must not exceed 25 MB in total.',
-        'attachmentIds',
-      );
-    }
+    checkAttachmentSize(attachmentSize);
     return {
       to: input.to,
       cc: input.cc ?? [],
@@ -1093,7 +1229,7 @@ function uniqueStrings(values: readonly string[]): readonly string[] {
   return [...new Set(values)];
 }
 
-function parseFutureDate(value: string): string {
+export function parseFutureDate(value: string): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
     throw mailInvalidArgument(
@@ -1136,4 +1272,15 @@ async function mapConcurrent<T, R>(
     }),
   );
   return results;
+}
+
+const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
+function checkAttachmentSize(size: number): void {
+  if (size > MAX_MESSAGE_BYTES)
+    throw new MailError({
+      status: 'INVALID_ARGUMENT',
+      reason: 'MAIL_ATTACHMENTS_TOO_LARGE',
+      message: 'Mail attachments must not exceed 25 MB in total.',
+      field: 'attachmentIds',
+    });
 }

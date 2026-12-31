@@ -7,8 +7,9 @@ export function parseJson<T>(value: T | string, label: string): T {
   }
 }
 
-export function jsonOrNull(value: unknown): string | null {
-  return value === undefined ? null : JSON.stringify(value);
+// The query adapter encodes collection JSON fields. Older rows may still decode to JSON text.
+export function jsonOrNull<T>(value: T | undefined): T | null {
+  return value ?? null;
 }
 
 export function chunks<T>(values: readonly T[], size: number): readonly T[][] {

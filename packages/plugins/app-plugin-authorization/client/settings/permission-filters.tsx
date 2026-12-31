@@ -9,14 +9,19 @@ import {
 } from '#components/permission-filter';
 import {
   CUSTOM_FILTER,
+  PRESERVED_SCOPE,
   filterKey,
+  withConfiguredFilters,
   type PermissionFilters,
   type PermissionWorkspace,
 } from './permissions-model.js';
 import { permissionFilterFieldLabel } from './permission-workspace.js';
 import type { PermissionWorkspaceSelection } from './workspace-selection.js';
 
-/** Attach the custom-filter editor to every enabled scope set to a custom filter. */
+/**
+ * Attach the custom-filter editor to every enabled scope set to a custom filter. `all` are the objects of every tab, where
+ * the View a scope follows is looked up.
+ */
 export function withPermissionFilters(
   objects: readonly PermissionObject[],
   workspace: PermissionWorkspace,
@@ -28,15 +33,16 @@ export function withPermissionFilters(
   onApply: (actionId: string, slotId: string, filter: unknown) => void,
   disabled: boolean,
   selection?: PermissionWorkspaceSelection,
+  all: readonly PermissionObject[] = objects,
 ): readonly PermissionObject[] {
   const labels = permissionFilterLabels(text);
   // The name a View's options give a custom filter, for a follower that lists none, such as one stored by a seed.
-  const customLabel = objects
+  const customLabel = all
     .flatMap((object) => object.actions)
     .flatMap((action) => action.scopes ?? [])
     .flatMap((slot) => slot.options ?? [])
     .find((option) => option.value === CUSTOM_FILTER)?.label;
-  return objects.map((object) => ({
+  return withConfiguredFilters(objects, filters).map((object) => ({
     ...object,
     actions: object.actions.map((action) => {
       const binding = workspace.bindings.get(action.id);
@@ -44,8 +50,22 @@ export function withPermissionFilters(
       return {
         ...action,
         scopes: action.scopes.map((slot) => {
-          if (draft[action.id]?.scopes?.[slot.id] !== CUSTOM_FILTER)
-            return slot;
+          const selected = draft[action.id]?.scopes?.[slot.id];
+          // A migrated list of account IDs has no editable rule in the role
+          // form. Label the retained value without making it a new choice.
+          if (selected === PRESERVED_SCOPE)
+            return {
+              ...slot,
+              options: [
+                ...(slot.options ?? []),
+                {
+                  value: PRESERVED_SCOPE,
+                  label: text('settings.permissionEditor.savedScope'),
+                  disabled: true,
+                },
+              ],
+            };
+          if (selected !== CUSTOM_FILTER) return slot;
           const key = filterKey(action.id, slot.id);
           const scope = binding.scopes.find((item) => item.key === slot.id);
           return {
@@ -78,9 +98,7 @@ export function withPermissionFilters(
                 }))}
                 labels={labels}
                 // A follower's stored filter shows its summary; its scope is set by picking from its options.
-                disabled={
-                  disabled || configurationLocked(object, slot, objects)
-                }
+                disabled={disabled || configurationLocked(object, slot, all)}
                 onApply={(filter) => onApply(action.id, slot.id, filter)}
               />
             ),

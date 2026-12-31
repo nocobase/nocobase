@@ -17,7 +17,7 @@ import type {
 } from '@nocobase/agent-protocol';
 
 import type { I18nText } from './i18n.js';
-import type { ReasoningLevel } from './models.js';
+import type { ModelRef, ReasoningLevel } from './models.js';
 import type { PageUIContext } from './page-ui-context.js';
 export type { PageUIContext, PageUIItem } from './page-ui-context.js';
 
@@ -295,6 +295,8 @@ export interface ConversationRunner {
    * switches runner); `missing` is a deleted runner, which only a switch gets past.
    */
   readonly status: 'online' | 'offline' | 'revoked' | 'missing';
+  /** In the lists a person chooses a runner from: `team`, shared with the team; `personal`, the person's own. */
+  readonly trust?: 'team' | 'personal';
 }
 
 /** Why a conversation waits for its owner. */
@@ -358,8 +360,12 @@ export const CONVERSATION_LINK_ORIGINS = [
 
 export type ConversationLinkOrigin = (typeof CONVERSATION_LINK_ORIGINS)[number];
 
+export type ConversationLinkTitle = I18nText | Readonly<Record<string, string>>;
+
 /** Something a conversation is tied to: a record of a kind the application registered. */
 export interface ConversationLink {
+  /** Localized group heading supplied by the registered link kind. */
+  readonly title?: ConversationLinkTitle;
   readonly id: string;
   readonly conversationId: string;
   readonly kind: string;
@@ -662,7 +668,7 @@ export interface ConversationListQuery {
   /** `false` (default): open ones; `true`: archived ones; `all`: both. */
   readonly archived?: boolean | 'all';
   readonly agentId?: string;
-  /** `online`: conversations with the online agent; `runner`: those with every other agent. */
+  /** `online`: conversations with Chat Agents; `runner`: those with Coding Agents. */
   readonly mode?: ConversationMode;
   readonly source?: ConversationSource;
   /** Only the conversations tied to this target (`linkKind` with `linkTargetId`). */
@@ -697,6 +703,8 @@ export interface OnlineChatConfigSnapshot {
   readonly thinking?: string;
   readonly webSearch?: boolean;
   readonly tool: string[];
+  readonly skill?: string[];
+  readonly maxSteps?: number;
   readonly toolVersions: Record<string, string>;
   readonly systemPrompt: string;
   readonly variable?: OnlineChatJson;
@@ -716,12 +724,22 @@ export interface CreateConversationRequest {
     webSearch?: boolean;
   };
   readonly selectedModel?: { modelService: string; model: string };
-  /** Selects the native `online` executor or a callable Runner agent for a new conversation. */
+  /** Selects a Chat Agent by ID, the native `online` executor or a callable Runner agent for a new conversation. */
   readonly agentId?: string;
   /** An explicit title (`user`); otherwise the first message gives one. */
   readonly title?: string;
   /** `panel` by default; otherwise a registered source. */
   readonly source?: ConversationSource;
+}
+
+/** Refresh a scoped model list or update ordinary configuration for an idle conversation. */
+export interface UpdateConversationConfigRequest {
+  readonly config:
+    | (NonNullable<CreateConversationRequest['config']> & {
+        refreshModels?: never;
+      })
+    | { refreshModels: true };
+  readonly selectedModel?: CreateConversationRequest['selectedModel'];
 }
 
 /** `PATCH conversation`: rename (the title becomes `user`'s and the agent may no longer change it), or archive. */
@@ -813,6 +831,13 @@ export interface StartConversationRequest {
   readonly clientId?: string;
 }
 
+/** The agents the person may chat with (`GET agents/chatAgents`) and whether they can start a Chat Agent conversation. */
+export interface ChatAgentCatalog {
+  readonly agents: readonly ChatAgent[];
+  /** A chat model is configured and a Chat Agent is usable: the panel offers Chat Agent conversations only then. */
+  readonly chatAgentsAvailable: boolean;
+}
+
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */
@@ -822,6 +847,11 @@ export interface ChatAgent {
   readonly quota?: readonly QuotaLocation[];
   /** Viewer-visible eligible runtimes, for partial quota availability. */
   readonly runnerNames: readonly string[];
+  /**
+   * A Coding Agent's online runners the viewer may start a conversation on, each with its `trust`; a new
+   * conversation's first message binds to one with `runnerId`. Absent for Chat Agents and from older servers.
+   */
+  readonly runners?: readonly ConversationRunner[];
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
@@ -829,6 +859,18 @@ export interface ChatAgent {
   readonly nameText: I18nText | null;
   readonly descriptionText: I18nText | null;
   readonly avatar: string | null;
+  /**
+   * Which conversations it has: `online` for a Chat Agent, answering through a model service in the application;
+   * `runner` for a Coding Agent, working on a runner. A chat-panel conversation with a Chat Agent is created with
+   * `agentId: 'online'` and the agent's `chatModel` as its `selectedModel`.
+   */
+  readonly mode: ConversationMode;
+  /** A Chat Agent's model service and model. */
+  readonly chatModel?: ModelRef;
+  /**
+   * The team's default: the one set, else the first Chat Agent. A default saved as `online` (before Chat Agents) reads
+   * as the first Chat Agent too, for `isMyDefault` as well.
+   */
   readonly isSystemDefault: boolean;
   readonly isMyDefault: boolean;
   readonly availability: ChatAvailability;

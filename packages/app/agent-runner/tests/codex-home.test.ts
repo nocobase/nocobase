@@ -2,6 +2,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  readFile,
   readlink,
   rm,
   writeFile,
@@ -34,6 +35,7 @@ describe("Codex's home", () => {
     const a = await prepareCodexHome(path.join(root, 'a', 'codex-home'), real);
     const b = await prepareCodexHome(path.join(root, 'b', 'codex-home'), real);
     expect(a).not.toBe(b);
+    await writeFile(path.join(real, 'skills', 'personal'), 'shared');
     for (const dir of [a, b]) {
       expect(await readlink(path.join(dir, 'auth.json'))).toBe(
         path.join(real, 'auth.json'),
@@ -41,10 +43,13 @@ describe("Codex's home", () => {
       expect(await readlink(path.join(dir, 'config.toml'))).toBe(
         path.join(real, 'config.toml'),
       );
-      for (const shared of ['plugins', 'cache'])
+      for (const shared of ['plugins', 'cache', 'skills'])
         expect(await readlink(path.join(dir, shared))).toBe(
           path.join(real, shared),
         );
+      expect(await readFile(path.join(dir, 'skills', 'personal'), 'utf8')).toBe(
+        'shared',
+      );
       // Sessions and history stay with the workspace.
       expect(existsSync(path.join(dir, 'history.jsonl'))).toBe(false);
     }
@@ -53,6 +58,35 @@ describe("Codex's home", () => {
       prepareCodexHome(path.join(root, 'a', 'codex-home'), real),
     ).resolves.toBe(a);
   });
+
+  it.each(['empty', 'built-ins', 'custom'])(
+    'prepares legacy skills with %s content twice',
+    async (kind) => {
+      const real = path.join(root, 'real-codex');
+      const home = path.join(root, 'session');
+      const skills = path.join(home, 'skills');
+      const system = path.join(skills, '.system');
+      const custom = path.join(skills, '.personal');
+      await mkdir(skills, { recursive: true });
+      if (kind !== 'empty') {
+        await mkdir(system);
+        await writeFile(path.join(system, 'builtin'), 'original');
+      }
+      if (kind === 'custom') await writeFile(custom, 'keep');
+
+      await prepareCodexHome(home, real);
+      await prepareCodexHome(home, real);
+      if (kind === 'custom') {
+        expect((await lstat(skills)).isDirectory()).toBe(true);
+        expect(await readFile(custom, 'utf8')).toBe('keep');
+        expect(await readFile(path.join(system, 'builtin'), 'utf8')).toBe(
+          'original',
+        );
+      } else {
+        expect(await readlink(skills)).toBe(path.join(real, 'skills'));
+      }
+    },
+  );
 
   it('shares the plugin caches, creating them in the real home, unless the workspace has its own', async () => {
     const real = path.join(root, 'real-codex');

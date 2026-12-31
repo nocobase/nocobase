@@ -1,5 +1,7 @@
 import { chmodSync, unlinkSync } from 'node:fs';
+import { validateAuditConfig } from '../src/config.js';
 import { FileAuditOutput } from '../src/file-output.js';
+import { createFileAuditDriver } from '../src/file-transport.js';
 import { AuditProvider } from '../src/runtime.js';
 import {
   mkdtemp,
@@ -37,6 +39,76 @@ import {
 import { expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', { spy: true });
+
+it('publishes only retention for live store writes and composes custom defaults and validation', async () => {
+  const factory = defineAuditConfig();
+  expect(factory()).toEqual({
+    enabled: true,
+    autoDetect: false,
+    retentionDays: 180,
+  });
+  expect(factory.rules).toMatchObject({
+    public: [],
+    writable: ['retentionDays'],
+    apply: [{ '*': 'restart', retentionDays: 'live' }],
+    liveMode: 'read-on-use',
+    fields: {
+      retentionDays: { type: 'number', default: 180 },
+      enabled: { type: 'boolean', default: true },
+      autoDetect: { type: 'boolean', default: false },
+      captureBody: { type: 'boolean' },
+    },
+    env: {
+      AUDIT_RETENTION_DAYS: {
+        path: 'retentionDays',
+        type: 'integer',
+        required: false,
+      },
+    },
+  });
+  const validate = vi.fn();
+  const custom = defineAuditConfig(
+    { retentionDays: 30, enabled: false },
+    validate,
+  );
+  expect(custom()).toEqual({
+    enabled: false,
+    autoDetect: false,
+    retentionDays: 30,
+  });
+  expect(custom.rules.fields?.retentionDays.default).toBe(30);
+  const config = new AppConfig();
+  await config.loadAll();
+  config.mergeDefaults({ audit: { retentionDays: 1 } });
+  config.defineSections(new Map([['audit', custom.rules]]));
+  expect(await config.validate()).toMatchObject([
+    { path: 'audit.retentionDays' },
+  ]);
+  expect(validate).toHaveBeenCalledOnce();
+});
+
+it('limits the global retention to whole days without narrowing file overrides', () => {
+  const error = vi.fn();
+  for (const retentionDays of [undefined, 7, 3650])
+    validateAuditConfig(
+      {
+        retentionDays,
+        transports: {
+          local: {
+            driver: 'file',
+            options: { path: 'audit.jsonl', retentionDays: 0.5 },
+          },
+        },
+      },
+      error,
+    );
+  expect(error).not.toHaveBeenCalled();
+  for (const retentionDays of [6, 3651, 7.5, '30', null, NaN, Infinity]) {
+    error.mockClear();
+    validateAuditConfig({ retentionDays }, error);
+    expect(error).toHaveBeenCalledWith('retentionDays', expect.any(String));
+  }
+});
 
 async function start(
   rootDir: string,
@@ -317,7 +389,7 @@ it('isolates an unsafe file and continues writing to another destination', async
     );
     expect(await lines(good)).toMatchObject([{ requestId: 'recoverable' }]);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: unsafe.',
+      'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
     );
     expect(JSON.stringify(report.mock.calls)).not.toContain(root);
   } finally {
@@ -386,7 +458,7 @@ it.each(['register', 'boot'] as const)(
         { requestId: 'shared-event', action: 'test:example' },
       ]);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: custom.',
+        'Could not write audit event. Destination: custom. Code: UNKNOWN. Failed: 1.',
       );
       await app.shutdown();
       expect(close).toHaveBeenCalledExactlyOnceWith();
@@ -416,6 +488,41 @@ it('rejects invalid built-in file options during startup', async () => {
     );
   } finally {
     await app.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('inherits global retention at startup and keeps explicit file policies', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'audit-file-'));
+  const expired = path.join(root, 'inherited.2020-01-01.000000.jsonl');
+  const kept = path.join(root, 'explicit.2020-01-01.000000.jsonl');
+  const modified = new Date(Date.now() - 10 * 86_400_000);
+  for (const file of [expired, kept]) {
+    await writeFile(file, '{}\n', { mode: 0o600 });
+    await utimes(file, modified, modified);
+  }
+  const app = await start(root, {
+    retentionDays: 7,
+    transports: {
+      inherited: {
+        driver: 'file',
+        options: { path: path.join(root, 'inherited.jsonl') },
+      },
+      explicit: {
+        driver: 'file',
+        options: { path: path.join(root, 'explicit.jsonl'), retentionDays: 20 },
+      },
+    },
+  });
+  try {
+    try {
+      await app.start();
+    } finally {
+      await app.shutdown();
+    }
+    expect(await readdir(root)).not.toContain(path.basename(expired));
+    expect(await readFile(kept, 'utf8')).toBe('{}\n');
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -501,7 +608,7 @@ it('keeps oversized records intact and recovers after a failed rotation', async 
       data: 'done',
     });
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: rotating.',
+      'Could not write audit event. Destination: rotating. Code: UNKNOWN. Failed: 1.',
     );
     await rm(next, { recursive: true });
     expect((await send(app, 'recovered')).status).toBe(200);
@@ -580,7 +687,7 @@ it('verifies a short append before delivering another record to the same file', 
     expect(damaged.slice(0, -10)).toBe(complete);
     expect(damaged.endsWith('\n')).toBe(false);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: file.',
+      'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
     );
     expect((await send(app, 'after-short-write')).status).toBe(200);
     const [, recovered] = await segmentPaths(file);
@@ -602,10 +709,10 @@ it('bounds pending file writes and closes the stream after accepted writes settl
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const overflow = Promise.withResolvers<void>();
-  const report = vi.spyOn(console, 'error').mockImplementation((message) => {
+  const report = vi.spyOn(console, 'warn').mockImplementation((message) => {
     if (
       message ===
-      'Audit destination has too many pending writes. Destination: file.'
+      'Audit destination has too many pending writes; events were dropped. Destination: file. Dropped: 1.'
     )
       overflow.resolve();
   });
@@ -732,7 +839,7 @@ it.skipIf(process.platform === 'win32')(
       expect(await readFile(target, 'utf8')).toBe('');
       expect(await readFile(empty, 'utf8')).toContain('"requestId":"rotated"');
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: file.',
+        'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       await app.shutdown();
@@ -811,7 +918,7 @@ it.skipIf(process.platform === 'win32')(
       expect((await send(app, 'outside-storage')).status).toBe(200);
       expect(await readdir(root)).toEqual(['storage']);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: unsafe.',
+        'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       report.mockRestore();
@@ -840,6 +947,35 @@ it.each([
     await expect(app.start()).rejects.toThrow('audit.transports.file.options.');
   } finally {
     await app.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('keeps the size limit of one application from rotating the output of another', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'audit-file-'));
+  const file = path.join(root, 'audit.jsonl');
+  const context = { name: 'file', paths: { storageDir: root } };
+  const small = createFileAuditDriver();
+  const large = createFileAuditDriver();
+  const tiny = small.createTransport(
+    { path: file, maxFileSizeMB: 10 / 1024 ** 2 },
+    context,
+  );
+  const transport = large.createTransport({ path: file }, context);
+  await Promise.all([small.prepare(), large.prepare()]);
+  try {
+    const signal = new AbortController().signal;
+    for (const requestId of ['first', 'second'])
+      await transport.write({ requestId } as AuditEvent, { signal });
+    const segments = await segmentPaths(file);
+    expect(segments).toHaveLength(1);
+    expect(await lines(file)).toMatchObject([
+      { requestId: 'first' },
+      { requestId: 'second' },
+    ]);
+  } finally {
+    await tiny.close?.();
+    await transport.close?.();
     await rm(root, { recursive: true, force: true });
   }
 });

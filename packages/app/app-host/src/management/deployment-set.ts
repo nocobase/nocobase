@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { HostManagementError } from './scopes.ts';
+import { HostManagementError } from './errors.ts';
 import type {
   HostDeploymentSet,
   HostDeploymentSpec,

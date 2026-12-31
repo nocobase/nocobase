@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -21,17 +21,25 @@ const source = readFileSync(
 it('reloads configuration in a real tsx worker after parent stdin reaches EOF', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'dev-background-restart-'));
   const input = new PassThrough();
+  const scripts = path.resolve(
+    import.meta.dirname,
+    '../../src/tools/scripts/dev',
+  );
+  const onMessage = vi.fn();
   let child: ChildProcessWithoutNullStreams | undefined;
   const states: Array<{ pid: number; origin: string }> = [];
   let output = '';
   const context = {
     strictStartup: false,
+    backend: { onMessage },
+    backendWatch: pathToFileURL(path.join(scripts, 'backend-watch.mjs')).href,
+    watchServer: path.join(scripts, 'watch-server.mjs'),
     isolated: false,
     path,
     rootDir: root,
     serverEnv: {},
     pluginWatchIncludes: [],
-    process: { stdin: input },
+    process: { stdin: input, execPath: process.execPath },
     console,
     setTimeout,
     clearTimeout,
@@ -43,17 +51,11 @@ it('reloads configuration in a real tsx worker after parent stdin reaches EOF', 
     DEPENDENCY_SETTLE_MS: 10,
     resolveConfigWatch,
     watchConfigFiles,
-    spawnDevProcess: () => {
-      child = spawn(
-        process.execPath,
-        [
-          createRequire(import.meta.url).resolve('tsx/cli'),
-          'watch',
-          '--clear-screen=false',
-          path.join(root, 'server.mjs'),
-        ],
-        { cwd: root, stdio: 'pipe' },
-      );
+    spawnDevProcess: (_label: string, command: string, args: string[]) => {
+      child = spawn(command, args, {
+        cwd: root,
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+      });
       child.stdout.on('data', (chunk: Buffer) => {
         output += chunk.toString();
         const lines = output.split('\n');
@@ -66,10 +68,17 @@ it('reloads configuration in a real tsx worker after parent stdin reaches EOF', 
     },
   };
   try {
+    await mkdir(path.join(root, 'server'));
+    await symlink(
+      path.resolve(import.meta.dirname, '../../node_modules'),
+      path.join(root, 'node_modules'),
+      'junction',
+    );
+    await writeFile(path.join(root, 'tsconfig.server.json'), '{}');
     await writeFile(path.join(root, 'config.yml'), 'http://localhost:13000');
     // The fixture deliberately reads config outside tsx's module graph: only the dev config watcher can restart it.
     await writeFile(
-      path.join(root, 'server.mjs'),
+      path.join(root, 'server/standalone.ts'),
       `import { readFileSync } from 'node:fs';\nconsole.log(JSON.stringify({pid: process.pid, origin: readFileSync('config.yml', 'utf8')}));\nsetInterval(() => {}, 1000);\n`,
     );
     runInNewContext(
@@ -91,6 +100,10 @@ it('reloads configuration in a real tsx worker after parent stdin reaches EOF', 
     await writeFile(path.join(root, 'config.yml'), 'https://app.example.com');
     await vi.waitFor(() => expect(states).toHaveLength(3), { timeout: 10000 });
     expect(states[2].origin).toBe('https://app.example.com');
+    expect(onMessage.mock.calls).toEqual([
+      [{ type: 'restart' }],
+      [{ type: 'restart' }],
+    ]);
   } finally {
     context.envWatcher?.close();
     clearTimeout(context.envRestartTimer);

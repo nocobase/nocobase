@@ -20,6 +20,11 @@ export interface PluginRegistrationFacts {
   readonly entries: PluginRegistrationSurfaces;
   /** The composition roots that register the plugin. */
   readonly registered: PluginRegistrationSurfaces;
+  /**
+   * The exported entries the plugin declares deprecated (`nocobase.deprecatedEntries`): kept only so that applications
+   * that still register them keep building, and never required for the plugin to count as fully registered.
+   */
+  readonly deprecatedEntries?: readonly PluginRegistrationSurface[];
 }
 
 export type PluginRegistrationIssueCode =
@@ -37,6 +42,9 @@ export interface PluginRegistrationIssue {
   readonly severity: 'error' | 'warning';
 }
 
+/** One of the places a plugin can be wired into an application. */
+export type PluginRegistrationSurface = keyof PluginRegistrationSurfaces;
+
 export type PluginRegistrationStateName =
   'absent' | 'preinstalled' | 'registered' | 'unregistered' | 'inconsistent';
 
@@ -50,12 +58,44 @@ export interface PluginRegistrationState {
    */
   readonly skillsOnly: boolean;
   readonly issues: readonly PluginRegistrationIssue[];
+  /**
+   * For a plugin registered in some of its places but not all (`PARTIALLY_REGISTERED`), the entries it exports that no
+   * composition root registers; empty otherwise.
+   */
+  readonly unregisteredEntries: readonly PluginRegistrationSurface[];
+}
+
+const SURFACES: readonly PluginRegistrationSurface[] = [
+  'client',
+  'server',
+  'cli',
+];
+
+/**
+ * The entries a plugin's `package.json` declares deprecated in `nocobase.deprecatedEntries`, such as `["cli"]`. An
+ * entry listed there stays exported so that applications registering it keep building, but nothing requires it: the
+ * registration check does not report it missing and `plugin register` does not write it. Unknown values are ignored.
+ */
+export function deprecatedPluginEntries(
+  manifest: unknown,
+): PluginRegistrationSurface[] {
+  const nocobase =
+    manifest && typeof manifest === 'object'
+      ? (manifest as { nocobase?: unknown }).nocobase
+      : undefined;
+  const declared =
+    nocobase && typeof nocobase === 'object'
+      ? (nocobase as { deprecatedEntries?: unknown }).deprecatedEntries
+      : undefined;
+  if (!Array.isArray(declared)) return [];
+  return SURFACES.filter((surface) => declared.includes(surface));
 }
 
 export function classifyPluginRegistration(
   facts: PluginRegistrationFacts,
 ): PluginRegistrationState {
   const { dependencyField, installed, entries, registered } = facts;
+  const deprecated = new Set(facts.deprecatedEntries ?? []);
   const enabled = registered.client || registered.server || registered.cli;
   const skillsOnly =
     installed && !entries.client && !entries.server && !entries.cli;
@@ -67,14 +107,16 @@ export function classifyPluginRegistration(
   if (!dependencyField) error('DEPENDENCY_MISSING');
   if (enabled && dependencyField === 'devDependencies')
     error('REGISTERED_DEV_DEPENDENCY');
-  // A plugin with both a page and an API, registered on one side only: the page opens but its data never loads, or
-  // the API serves nobody. Registering it again writes the missing side.
-  if (
-    entries.client &&
-    entries.server &&
-    registered.client !== registered.server
-  )
-    error('PARTIALLY_REGISTERED');
+  // A plugin registered in some of the places it exports an entry for but not all: the page opens but its data never
+  // loads, the API serves nobody, or its commands are missing. Registering it again writes the missing places. A
+  // deprecated entry is never missing: registering it again does not write it either.
+  const unregisteredEntries = enabled
+    ? SURFACES.filter(
+        (surface) =>
+          entries[surface] && !registered[surface] && !deprecated.has(surface),
+      )
+    : [];
+  if (unregisteredEntries.length > 0) error('PARTIALLY_REGISTERED');
   if (registered.client && !entries.client) error('CLIENT_ENTRY_UNEXPECTED');
   if (registered.server && !entries.server) error('SERVER_ENTRY_UNEXPECTED');
   if (registered.cli && !entries.cli) error('CLI_ENTRY_UNEXPECTED');
@@ -89,5 +131,5 @@ export function classifyPluginRegistration(
           : dependencyField === 'devDependencies'
             ? 'preinstalled'
             : 'unregistered';
-  return { state, enabled, skillsOnly, issues };
+  return { state, enabled, skillsOnly, issues, unregisteredEntries };
 }

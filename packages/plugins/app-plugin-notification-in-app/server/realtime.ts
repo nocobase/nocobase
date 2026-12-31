@@ -17,14 +17,18 @@ export type InAppNotificationRealtimeTopic = Pick<
   'publishFor'
 >;
 
+interface RealtimeLogger {
+  error(bindings: { err: unknown }, message: string): void;
+}
 export function createRealtimeInAppStore(
   store: InAppStore,
   topic: InAppNotificationRealtimeTopic,
+  logger?: RealtimeLogger,
 ): InAppStore {
   return {
     async deliver(input) {
       const item = await store.deliver(input);
-      await publishChange(topic, input.userId, 'created');
+      await publishChange(store, topic, logger, input.userId, 'created');
       return item;
     },
     list(input) {
@@ -40,7 +44,9 @@ export function createRealtimeInAppStore(
       const item = await store.update(input);
       if (item) {
         await publishChange(
+          store,
           topic,
+          logger,
           input.userId,
           input.action === 'delete' ? 'deleted' : input.action,
         );
@@ -50,27 +56,44 @@ export function createRealtimeInAppStore(
     async markAllRead(userId) {
       const updated = await store.markAllRead(userId);
       if (updated > 0) {
-        await publishChange(topic, userId, 'read-all');
+        await publishChange(store, topic, logger, userId, 'read-all', 0);
       }
       return updated;
     },
   };
 }
 
+/** Publishes a change with the recipient's unread count, so an open badge updates without reading it back. */
 async function publishChange(
+  store: InAppStore,
   topic: InAppNotificationRealtimeTopic,
+  logger: RealtimeLogger | undefined,
   userId: string,
   change: InAppNotificationChange,
+  knownUnreadCount?: number,
 ): Promise<void> {
+  let unreadCount = knownUnreadCount;
+  if (unreadCount === undefined) {
+    try {
+      unreadCount = await store.countUnread(userId);
+    } catch (error) {
+      // Without the count, clients read it back themselves.
+      logger?.error(
+        { err: error },
+        'Failed to count unread in-app notifications for a realtime event.',
+      );
+    }
+  }
   try {
     await topic.publishFor(userId, {
       kind: 'inbox.changed',
       change,
+      ...(unreadCount === undefined ? {} : { unreadCount }),
     });
   } catch (error) {
-    console.error(
+    logger?.error(
+      { err: error },
       'Failed to publish in-app notification realtime event.',
-      error,
     );
   }
 }

@@ -2,14 +2,21 @@ import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { FileUploadLimits } from '../../shared/upload-limits.js';
+import { createClientDriveDriverRegistry } from '../drivers.js';
 import { ClientFileRepositoryManager } from '../manager.js';
 import {
+  clientDriveDriversToken,
   fileUploadLimitsToken,
   clientFileRepositoryManagerToken,
 } from '../token.js';
 export class ClientFileRepositoryServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-file';
+
   public override register(): void {
+    this.app.container.singleton(
+      clientDriveDriversToken,
+      createClientDriveDriverRegistry,
+    );
     this.app.container.singleton(
       clientFileRepositoryManagerToken,
       (container) =>

@@ -1,5 +1,5 @@
 /**
- * The knowledge base in the browser (`/api/knowledge`, `server/routes/api.ts`): the queries of a space's view, a
+ * The knowledge base in the browser (`/api/knowledge`, `server/routes`): the queries of a space's view, a
  * document, its versions, search and proposals, and the writes. Every query key starts with `knowledge`, so one
  * invalidation (a write here, or the `knowledge` realtime announcement) refreshes every open view. Headless: an
  * application composes these hooks into pages of its own as well as the plugin's.
@@ -752,12 +752,18 @@ export function useKnowledgeProposal(
   });
 }
 
+/**
+ * A node's mode and entries. An editor that copies them into a draft passes an `opening` of its own, so it starts from
+ * a read of its own instead of the answer an earlier one left in the cache.
+ */
 export function useKnowledgePermissions(
   id: string | null,
+  opening?: number,
 ): UseQueryResult<KnowledgePermissions> {
   const api = useKnowledgeApi();
+  const key = knowledgeKeys.permissions(id ?? '');
   return useQuery({
-    queryKey: knowledgeKeys.permissions(id ?? ''),
+    queryKey: opening === undefined ? key : [...key, opening],
     queryFn: ({ signal }) => api.permissions(id!, signal),
     enabled: Boolean(id),
     retry: false,

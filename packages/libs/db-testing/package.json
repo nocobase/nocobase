@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/db-testing",
-  "version": "0.1.0-beta.4",
+  "version": "3.0.0-beta.1",
   "description": "Portable database test fixtures for @nocobase/db: tests run on SQLite by default and on any dialect selected by environment variable.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -55,9 +55,9 @@
     "@nocobase/db-postgres": "workspace:^",
     "@nocobase/db-sqlite": "workspace:^",
     "vitest": "catalog:",
-    "@nocobase/db-dameng": "^0.1.0-beta.4",
-    "@nocobase/db-kingbase": "^0.1.0-beta.4",
-    "@nocobase/db-oceanbase": "^0.1.0-beta.4"
+    "@nocobase/db-dameng": "^0.1.0-beta.4 || ^3.0.0-beta.0",
+    "@nocobase/db-kingbase": "^0.1.0-beta.4 || ^3.0.0-beta.0",
+    "@nocobase/db-oceanbase": "^0.1.0-beta.4 || ^3.0.0-beta.0"
   },
   "peerDependenciesMeta": {
     "@nocobase/db-mssql": {

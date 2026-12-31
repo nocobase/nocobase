@@ -319,6 +319,8 @@ const OptionsActionSchema = z.object({
     description:
       'Why only a person may take this action: no credential such as an API key or an agent run holds it.',
   }),
+  requires: z.array(z.string()).optional(),
+  agentDefault: z.boolean().optional(),
   defaultFor: z.array(z.string()).optional().meta({
     description:
       'Composites only: page ids whose access a role editor turns this action on with. Display only.',
@@ -354,6 +356,18 @@ export const AuthorizationOptionsSchema: z.ZodType = z
                 title: OptionTextSchema,
                 description: OptionTextSchema.optional(),
                 group: z.string().optional(),
+                surface: z.string().optional(),
+                pageLinks: z
+                  .array(
+                    z.union([
+                      z.string(),
+                      z.object({
+                        page: z.string(),
+                        linkPage: z.boolean().optional(),
+                      }),
+                    ]),
+                  )
+                  .optional(),
                 usedOn: z.array(z.string()).optional().meta({
                   description:
                     'Composites only: page ids the actions are used on. Display only.',
@@ -370,6 +384,10 @@ export const AuthorizationOptionsSchema: z.ZodType = z
                         fields: z.array(z.string()),
                         recordAccess: z.array(z.string()),
                         defaultValue: z.string().optional(),
+                        wideDefault: z.boolean().optional().meta({
+                          description:
+                            'Default access already includes every record for this action and data scope.',
+                        }),
                       }),
                     ),
                   )
@@ -419,6 +437,7 @@ export const AuthorizationOptionsSchema: z.ZodType = z
           description: 'The title the collection was registered with.',
         }),
         fields: z.array(z.string()),
+        recordAccess: z.array(z.string()).optional(),
       }),
     ),
   })

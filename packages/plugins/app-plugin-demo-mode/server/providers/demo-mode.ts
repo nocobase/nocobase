@@ -1,3 +1,4 @@
+import { demoSessionHooks } from '../management.js';
 import { demoConfigurationRuntimeToken } from '../configuration/runtime-token.js';
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -42,6 +43,13 @@ export class DemoModeProvider extends ServiceProvider<AppPluginApplication> {
     const guard = new DemoWriteGuard();
     this.app.container.instance(demoWriteGuardToken, guard);
     if (!settings.enabled) return;
+    this.app.config.mergeDefaults({
+      auth: {
+        databaseHooks: demoSessionHooks(
+          this.app.config.get('auth.databaseHooks'),
+        ),
+      },
+    });
 
     // Register defaults before Authentication's lazy service is created. Only HTTPS demos can use these cookies;
     // ordinary deployments and HTTP development keep their existing policy. Deployment overrides still win.

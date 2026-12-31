@@ -45,7 +45,13 @@ function page(name: string): AppClientRegisteredRoute {
     componentLoader: async () => ({ default: () => null }),
   };
 }
-const visible = page('Allowed');
+const visible = {
+  ...page('Allowed'),
+  authz: [
+    { resource: { type: 'page', id: 'Denied' }, action: 'access' },
+    { resource: { type: 'page', id: 'Allowed' }, action: 'access' },
+  ],
+};
 const hidden = page('Denied');
 const routes: AppClientRegisteredRoute[] = [
   { ...page('Group'), componentLoader: undefined, children: [visible, hidden] },

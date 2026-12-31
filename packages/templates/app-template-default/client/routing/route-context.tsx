@@ -11,7 +11,7 @@ import {
 
 import { EMPTY_ARRAY } from '#lib/constants';
 
-import { matchRouteTree } from './route-navigation.js';
+import { matchRouteTree, routeKey } from './route-navigation.js';
 import { withSettingsShell } from './settings-shell.js';
 
 /* eslint-disable react-refresh/only-export-components -- provider and hooks are intentionally colocated */
@@ -74,10 +74,16 @@ export interface RouteAccess {
 const DEFAULT_ACCESS: RouteAccess = { denied: new Set(), loading: false };
 const RouteAccessContext = createContext<RouteAccess>(DEFAULT_ACCESS);
 
+const NO_PROMOTED_SETTINGS: ReadonlySet<string> = new Set();
+const PromotedSettingsContext =
+  createContext<ReadonlySet<string>>(NO_PROMOTED_SETTINGS);
+
 export interface RouteTreeProviderProps extends PropsWithChildren {
   readonly routes: readonly AppClientRegisteredRoute[];
   /** The shell's page permission result; without it every route counts as open. */
   readonly access?: RouteAccess;
+  /** Route keys of the System settings pages the shell's `appMenu` places in the main sidebar. */
+  readonly promotedSettings?: ReadonlySet<string>;
 }
 
 /** The registered business route tree the shell renders. */
@@ -91,6 +97,30 @@ export function useRouteAccess(): RouteAccess {
 }
 
 /**
+ * IDs of the pages the viewer may open, for shortcuts that name a page by `routeId` (header actions and account menu
+ * items). Empty while the permission check runs, so a shortcut never shows before its page is known to be open.
+ */
+export function useAllowedPageIds(): ReadonlySet<string> {
+  const routes = useRouteTree();
+  const { denied, loading } = useRouteAccess();
+  return useMemo(() => {
+    const allowed = new Set<string>();
+    const visit = (route: AppClientRegisteredRoute): void => {
+      if (denied.has(routeKey(route))) return;
+      if (route.componentLoader) allowed.add(route.id);
+      route.children?.forEach(visit);
+    };
+    if (!loading) routes.forEach(visit);
+    return allowed;
+  }, [denied, loading, routes]);
+}
+
+/** Route keys of the System settings pages the main sidebar holds, so `/settings` can skip them. */
+export function usePromotedSettings(): ReadonlySet<string> {
+  return useContext(PromotedSettingsContext);
+}
+
+/**
  * Publishes the routes a page may be reached through, so anything below can work out where it is.
  *
  * It carries the tree rather than a trail derived from it: deriving is `useRouteTrail`'s job, which keeps the
@@ -101,6 +131,7 @@ export function RouteTreeProvider({
   children,
   routes: registered,
   access,
+  promotedSettings,
 }: RouteTreeProviderProps): ReactElement {
   // Settings pages always sit under the Settings group, whether given registered or already gathered.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
@@ -127,9 +158,13 @@ export function RouteTreeProvider({
   return (
     <RouteTreeContext.Provider value={routes}>
       <RouteAccessContext.Provider value={access ?? DEFAULT_ACCESS}>
-        <RouteSearchContext.Provider value={queries}>
-          {children}
-        </RouteSearchContext.Provider>
+        <PromotedSettingsContext.Provider
+          value={promotedSettings ?? NO_PROMOTED_SETTINGS}
+        >
+          <RouteSearchContext.Provider value={queries}>
+            {children}
+          </RouteSearchContext.Provider>
+        </PromotedSettingsContext.Provider>
       </RouteAccessContext.Provider>
     </RouteTreeContext.Provider>
   );

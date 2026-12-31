@@ -67,6 +67,24 @@ describe('a page without authz', () => {
     warn.mockRestore();
   });
 
+  it('inherits an OR check without turning it into separate route guards', () => {
+    const result = settle(
+      defineAppRoutes([
+        {
+          name: 'a',
+          path: '/a',
+          authz: [check, 'unrestricted'],
+          componentLoader,
+          children: [{ name: 'detail', path: ':id', componentLoader }],
+        },
+      ]),
+    );
+    expect(result.routes[0]?.children?.[0]?.authz).toEqual([
+      check,
+      'unrestricted',
+    ]);
+  });
+
   it('keeps explicit values, including unrestricted', () => {
     const result = settle(
       defineAppRoutes([
@@ -208,6 +226,8 @@ describe('a page without authz', () => {
 it.each([
   { access: false },
   { access: { resource: 'orders', action: 'access' } },
+  { authz: [] },
+  { authz: [check, 'skip'] },
   { authz: false },
   { authz: null },
   { authz: 'orders' },

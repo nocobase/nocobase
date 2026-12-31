@@ -2,23 +2,20 @@
  * The browser API of the chat (`CHAT_ROUTES` in `shared/conversations`), typed with the shared contract. One method per endpoint; answers are unwrapped from `{ data }` (a page of conversations or messages
  * is put back together from `{ data, meta }`); failures throw `ApiClientError`.
  */
-import type { OnlineAgentResendOptions } from '../../shared/resend.js';
-import { DefaultChatTransport, UI_MESSAGE_STREAM_HEADERS } from 'ai';
-import type {
-  AppUIMessage,
-  AppUIToolApprovalInput,
-} from '../../shared/online-agent.js';
+import type { AppUIMessage } from '../../shared/online-agent.js';
 import type { UIMessagePage } from './message-model.js';
-import { ApiClientError, type ApiClient } from '@nocobase/app-client';
+import type { ApiClient } from '@nocobase/app-client';
 
 import {
   chatPath,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationShare,
   type ConversationAttentionCounts,
   type ConversationLink,
   type ConversationShareCandidate,
   type OnlineChatConfigSnapshot,
+  type UpdateConversationConfigRequest,
   type ChatPreferences,
   type ChatPreferencesPatch,
   type ChatSettings,
@@ -31,11 +28,13 @@ import {
   type CreateConversationRequest,
   type MessageAttachment,
   type MessageListQuery,
+  type ConversationRunner,
   type ConversationUsage,
   type PageContext,
 } from '../../shared/conversations.js';
 
 import type { ModelService } from '../../shared/models.js';
+import type { ModelFailureDetails } from '../../shared/model-failure.js';
 
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
@@ -68,6 +67,18 @@ export class ChatApi {
     return this.get(`${chatPath('conversation', id)}/links`);
   }
 
+  public modelFailureDetails(
+    conversationId: string,
+    messageId: string,
+    signal: AbortSignal,
+  ): Promise<ModelFailureDetails> {
+    return this.get(
+      `${chatPath('messages', conversationId)}/${encodeURIComponent(messageId)}/modelFailure`,
+      undefined,
+      signal,
+    );
+  }
+
   public async shareCandidates(
     id: string,
   ): Promise<ConversationShareCandidate[]> {
@@ -97,98 +108,19 @@ export class ChatApi {
   }
   public configure(
     id: string,
-    config: NonNullable<CreateConversationRequest['config']>,
-    selectedModel?: CreateConversationRequest['selectedModel'],
+    config: UpdateConversationConfigRequest['config'],
+    selectedModel?: UpdateConversationConfigRequest['selectedModel'],
   ): Promise<OnlineChatConfigSnapshot> {
     return this.send(chatPath('config', id), 'PATCH', {
       config,
       selectedModel,
     });
   }
-  /** Use the host's authenticated HTTP boundary; framing, parsing and replay remain the SDK's. */
-  public transport(
-    id: string,
-    accepted: (clientId: string) => void,
-    resent?: (options: OnlineAgentResendOptions) => Promise<void>,
-    reconnecting?: () => (available: boolean) => void,
-  ): DefaultChatTransport<AppUIMessage> {
-    return new DefaultChatTransport<AppUIMessage>({
-      api: chatPath('messages', id),
-      prepareSendMessagesRequest: ({ messages, body }) => {
-        if (body?.resendInput)
-          return {
-            api: `${chatPath('conversation', id)}/resend`,
-            body: body.resendInput as OnlineAgentResendOptions,
-          };
-        if (body?.approvalInput)
-          return {
-            api: `${chatPath('conversation', id)}/approval`,
-            body: body.approvalInput as AppUIToolApprovalInput,
-          };
-        const current = messages.at(-1)!;
-        return {
-          body: {
-            ...body,
-            message: {
-              id: current.id,
-              role: 'user',
-              parts: current.parts.filter((part) => part.type === 'text'),
-            },
-          },
-        };
-      },
-      prepareReconnectToStreamRequest: () => ({ api: chatPath('events', id) }),
-      fetch: async (input, init) => {
-        const recovered = init?.method === 'GET' ? reconnecting?.() : undefined;
-        try {
-          const body =
-            typeof init?.body === 'string'
-              ? (JSON.parse(init.body) as Record<string, unknown>)
-              : undefined;
-          const stream = await this.api.stream({
-            path:
-              typeof input === 'string'
-                ? input
-                : input instanceof URL
-                  ? input.toString()
-                  : input.url,
-            method: init?.method === 'POST' ? 'POST' : 'GET',
-            ...(body ? { json: body } : {}),
-            ...(init?.signal ? { signal: init.signal } : {}),
-          });
-          recovered?.(true);
-          const path =
-            typeof input === 'string'
-              ? input
-              : input instanceof URL
-                ? input.toString()
-                : input.url;
-          if (init?.method === 'POST' && path.endsWith('/resend')) {
-            try {
-              await resent?.(body as OnlineAgentResendOptions);
-            } catch (error) {
-              await stream.cancel().catch(() => {});
-              throw error;
-            }
-          }
-          if (
-            init?.method === 'POST' &&
-            body?.message &&
-            typeof body.message === 'object' &&
-            'id' in body.message &&
-            typeof body.message.id === 'string'
-          )
-            accepted(body.message.id);
-          return new Response(stream, { headers: UI_MESSAGE_STREAM_HEADERS });
-        } catch (error) {
-          if (error instanceof ApiClientError && error.status === 204) {
-            recovered?.(false);
-            return new Response(null, { status: 204 });
-          }
-          throw error;
-        }
-      },
-    });
+  /** Opens a conversation's event stream through the application's authenticated HTTP client (`chatTransport`). */
+  public stream(
+    options: Parameters<ApiClient['stream']>[0],
+  ): ReturnType<ApiClient['stream']> {
+    return this.api.stream(options);
   }
 
   public async conversations(
@@ -221,6 +153,14 @@ export class ChatApi {
 
   public conversation(id: string): Promise<ConversationDetail> {
     return this.get(chatPath('conversation', id));
+  }
+
+  /** The online runtimes the conversation may switch to with its next message (`runnerId`). */
+  public conversationRunners(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ConversationRunner[]> {
+    return this.get(chatPath('runners', id), undefined, signal);
   }
 
   public updateConversation(
@@ -339,12 +279,38 @@ export class ChatApi {
   }
 
   public async agents(): Promise<ChatAgent[]> {
-    return (await this.page<ChatAgent>(chatPath('agents'))).data;
+    return [...(await this.agentCatalog()).agents];
   }
 
-  /** The public catalog of enabled chat models, never the service-management resource. */
-  public models(signal?: AbortSignal): Promise<ModelService[]> {
-    return this.get('agents/models', { kind: 'chat' }, signal);
+  /** The agents with whether the caller can start a Chat Agent conversation (`meta.chatAgentsAvailable`). */
+  public async agentCatalog(): Promise<ChatAgentCatalog> {
+    const page = await this.page<ChatAgent>(chatPath('agents'));
+    return {
+      agents: page.data,
+      chatAgentsAvailable: page.meta.chatAgentsAvailable === true,
+    };
+  }
+
+  /**
+   * The public catalog of enabled chat models, never the service-management resource. With `chatAgents`, only the
+   * models of the Chat Agents the caller may chat with, each labelled with its agent's name: the chat panel's list.
+   */
+  public async models(
+    signal?: AbortSignal,
+    options: { readonly chatAgents?: boolean } = {},
+  ): Promise<ModelService[]> {
+    const services = await this.get<Pick<ModelService, 'name' | 'models'>[]>(
+      'agents/models',
+      options.chatAgents
+        ? { kind: 'chat', chatAgents: 'true' }
+        : { kind: 'chat' },
+      signal,
+    );
+    return services.map((service) => ({
+      title: service.name,
+      provider: '',
+      ...service,
+    }));
   }
 
   public preferences(): Promise<ChatPreferences> {
@@ -358,7 +324,7 @@ export class ChatApi {
   }
 
   public settings(): Promise<ChatSettings> {
-    return this.get(chatPath('settings'));
+    return this.get('settings/agents/chatSettings');
   }
 
   public updateSettings(patch: ChatSettingsPatch): Promise<ChatSettings> {

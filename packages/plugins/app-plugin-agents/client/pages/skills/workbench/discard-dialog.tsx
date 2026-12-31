@@ -22,7 +22,7 @@ export function DiscardDialog({
   readonly onKeep: () => void;
   readonly onDiscard: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <AlertDialog
       open={open}

@@ -1,139 +1,136 @@
-/**
- * Route `/settings/automation/schedules`: the Schedules plugins and the application define in code. Three tabs, kept
- * in `?tab=`: Tasks (`tasks-tab.tsx`), Runs (`runs-tab.tsx`) and Configuration (`config-tab.tsx`). `?schedule=<id>`
- * opens one Schedule's detail in place of the tabs; a run opens in a side sheet over either.
- *
- * The route stands behind `scheduler.schedules` read. The switch that pauses and resumes appears only for who also
- * has `manage`; the API checks both again.
- */
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useState, type ReactElement } from 'react';
-
+import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ConfigTab,
+  ListFeedback,
+  PageContainer,
+  PageHeader,
+  RefreshButton,
+  RunSheet,
+  RunsTab,
+  ScheduleDetail,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '../../components/ui/tabs.js';
-import {
-  useLoad,
-  useSchedulerApi,
-  type Occurrence,
-  type Schedule,
-} from '../../lib/api.js';
-import { SCHEDULER_SETTINGS } from '../../routes.js';
-import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { ConfigTab } from './config-tab.js';
-import { LoadError } from './parts.js';
-import { RunSheet, type OpenRun } from './run-sheet.js';
-import { RunsTab } from './runs-tab.js';
-import { ScheduleDetail } from './schedule-detail.js';
-import { TasksTab } from './tasks-tab.js';
-import { useNow } from './use-now.js';
-import { useSearchParam } from './use-search-param.js';
+  TasksTab,
+  useSchedulesPage,
+} from '@nocobase/app-plugin-scheduler/client/page-kit';
 
-const TABS = ['tasks', 'runs', 'config'] as const;
-type Tab = (typeof TABS)[number];
+import { useState, type ReactElement } from 'react';
 
 export default function SchedulesPage(): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const api = useSchedulerApi();
-  const now = useNow();
-  const [tabParam, setTab] = useSearchParam('tab');
-  const tab: Tab = TABS.find((item) => item === tabParam) ?? 'tasks';
-  const [scheduleId, setScheduleId] = useSearchParam('schedule');
-  const [run, setRun] = useState<OpenRun>();
-  const canManage = useCan({
-    resource: { type: 'settings', id: SCHEDULER_SETTINGS },
-    action: 'manage',
-  }).can;
-  const list = useLoad(() => api.listSchedules(), 'schedules');
-  const schedules = list.data?.schedules ?? [];
-  const openRun = (occurrence: Occurrence, schedule?: Schedule) => {
-    const owner =
-      schedule ?? schedules.find((item) => item.id === occurrence.scheduleId);
-    setRun({
-      occurrence,
-      title: owner?.title ?? occurrence.scheduleId,
-      ...(owner ? { targetLabel: owner.targetSummary.targetLabel } : {}),
-    });
-  };
+  const { t } = useTranslation('@nocobase/app-plugin-scheduler');
+  const page = useSchedulesPage();
+  const [runsLoading, setRunsLoading] = useState(false);
+  const { list, schedules, canManage, now, tab, scheduleId, revision } = page;
+  const meta = list.data?.meta;
   return (
-    <section className='w-full space-y-6 p-4 sm:p-6 md:p-8'>
-      <header>
-        <h1 className='font-heading text-2xl font-semibold tracking-tight'>
-          {t('page.title')}
-        </h1>
-        <p className='mt-1.5 max-w-3xl text-sm text-muted-foreground'>
-          {t('page.description')}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        title={t('page.title')}
+        description={t('page.description')}
+        actions={
+          <RefreshButton
+            label={t('page.refresh')}
+            refreshing={list.loading || (tab === 'runs' && runsLoading)}
+            onRefresh={page.refresh}
+          />
+        }
+      />
       {list.error && !list.data ? (
-        <LoadError
-          title={t('page.loadFailed')}
+        <ListFeedback
           error={list.error}
+          errorTitle={t('page.loadFailed')}
+          retryLabel={t('page.retry')}
           onRetry={list.reload}
+          retrying={list.loading}
         />
       ) : scheduleId ? (
         <ScheduleDetail
           id={scheduleId}
           now={now}
           canManage={canManage}
-          onBack={() => setScheduleId(undefined)}
-          onOpenRun={openRun}
-          onChanged={list.reload}
+          revision={revision}
+          onBack={() => page.openSchedule()}
+          onOpenRun={page.openRun}
+          onChanged={page.refresh}
         />
       ) : (
-        <Tabs
-          value={tab}
-          onValueChange={(value: Tab) =>
-            setTab(value === 'tasks' ? undefined : value, true)
-          }
-        >
-          <TabsList variant='line' className='w-full justify-start border-b'>
-            <TabsTrigger value='tasks' className='flex-none'>
-              {t('page.tabs.tasks')}
-              {list.data ? (
-                <span className='text-xs text-muted-foreground'>
-                  {schedules.length}
-                </span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value='runs' className='flex-none'>
-              {t('page.tabs.runs')}
-            </TabsTrigger>
-            <TabsTrigger value='config' className='flex-none'>
-              {t('page.tabs.config')}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value='tasks' className='pt-4'>
-            {list.data ? (
+        <Tabs className='gap-6' value={tab} onValueChange={page.selectTab}>
+          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+            <TabsList variant='line' aria-label={t('page.title')}>
+              <TabsTrigger value='tasks'>
+                {t('page.tabs.tasks')}
+                {meta ? (
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {meta.total}
+                  </span>
+                ) : null}
+              </TabsTrigger>
+              <TabsTrigger value='runs'>{t('page.tabs.runs')}</TabsTrigger>
+              <TabsTrigger value='config'>{t('page.tabs.config')}</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value='tasks'>
+            {meta ? (
               <TasksTab
                 schedules={schedules}
+                counts={meta.counts}
                 now={now}
                 canManage={canManage}
-                onOpen={(id) => setScheduleId(id)}
-                onChanged={list.reload}
+                onOpen={page.openSchedule}
+                onChanged={page.refresh}
               />
             ) : (
-              <p className='text-sm text-muted-foreground'>…</p>
+              <ListFeedback
+                loading
+                loadingLabel={t('page.loading')}
+                errorTitle={t('page.loadFailed')}
+                retryLabel={t('page.retry')}
+                onRetry={list.reload}
+              />
             )}
           </TabsContent>
-          <TabsContent value='runs' className='pt-4'>
+          <TabsContent value='runs'>
             {tab === 'runs' ? (
               <RunsTab
                 schedules={schedules}
+                {...(meta ? { settings: meta.jobs.settings } : {})}
                 now={now}
-                onOpen={(occurrence) => openRun(occurrence)}
+                canManage={canManage}
+                revision={revision}
+                onOpen={page.openRun}
+                onRetried={page.refresh}
+                onLoadingChange={setRunsLoading}
               />
             ) : null}
           </TabsContent>
-          <TabsContent value='config' className='pt-4'>
-            {list.data ? <ConfigTab jobs={list.data.jobs} /> : null}
+          <TabsContent value='config'>
+            {meta ? (
+              <ConfigTab
+                jobs={meta.jobs}
+                canManage={canManage}
+                onSaved={page.refresh}
+              />
+            ) : (
+              <ListFeedback
+                loading
+                loadingLabel={t('page.loading')}
+                errorTitle={t('page.loadFailed')}
+                retryLabel={t('page.retry')}
+                onRetry={list.reload}
+              />
+            )}
           </TabsContent>
         </Tabs>
       )}
-      <RunSheet run={run} onClose={() => setRun(undefined)} />
-    </section>
+      <RunSheet
+        run={page.run}
+        canManage={canManage}
+        now={now}
+        onClose={page.closeRun}
+        onRetried={page.refresh}
+      />
+    </PageContainer>
   );
 }

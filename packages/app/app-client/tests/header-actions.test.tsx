@@ -205,6 +205,29 @@ describe('header actions', () => {
         { name: 'inbox', component: Inbox, badge: 3 as never },
       ]),
     ).toThrow('Header action "inbox" badge must be a hook function.');
+    expect(() =>
+      defineHeaderActions([
+        { name: 'inbox', component: Inbox, visibility: 'hidden' as never },
+      ]),
+    ).toThrow(
+      'Header action "inbox" visibility must be "default" or "optional".',
+    );
+  });
+
+  it('keeps only an optional visibility on the registered action', async () => {
+    const runtime = await runtimeWith({
+      headerActions: [
+        { name: 'assistant', component: Assistant, visibility: 'optional' },
+        { name: 'help', component: Assistant, visibility: 'default' },
+      ],
+    });
+    expect(
+      runtime.headerActions?.map(({ name, visibility }) => [name, visibility]),
+    ).toEqual([
+      ['assistant', 'optional'],
+      ['help', undefined],
+      ['inbox', undefined],
+    ]);
   });
 
   it('gives a layout the runtime actions, only optional ones without badges to a signed-out visitor, and none outside an application', async () => {
@@ -277,6 +300,47 @@ describe('navigation badges', () => {
         },
       ]),
     ).toThrow('navigation badge must be a hook function');
+  });
+
+  it('preserves navigation visibility and rejects invalid values', () => {
+    const resolved = resolveAppClientContributions([
+      {
+        packageName: '@example/app',
+        source: 'application',
+        routes: defineAppRoutes([
+          {
+            name: 'inbox',
+            path: '/inbox',
+            navigation: { title: 'Inbox', visibility: 'optional' },
+            componentLoader: () => Promise.resolve({ default: Inbox }),
+          },
+          {
+            name: 'home',
+            path: '/',
+            navigation: { title: 'Home', visibility: 'default' },
+            componentLoader: () => Promise.resolve({ default: Inbox }),
+          },
+        ]),
+      },
+    ]);
+    expect(resolved.routes[0]?.navigation?.visibility).toBe('optional');
+    expect(resolved.routes[1]?.navigation?.visibility).toBe('default');
+    expect(() =>
+      resolveAppClientContributions([
+        {
+          packageName: '@example/app',
+          source: 'application',
+          routes: defineAppRoutes([
+            {
+              name: 'bad',
+              path: '/bad',
+              navigation: { title: 'Bad', visibility: 'hidden' as never },
+              componentLoader: () => Promise.resolve({ default: Inbox }),
+            },
+          ]),
+        },
+      ]),
+    ).toThrow('navigation visibility must be "default" or "optional"');
   });
 
   it('shows a positive whole count and nothing for zero or none', () => {

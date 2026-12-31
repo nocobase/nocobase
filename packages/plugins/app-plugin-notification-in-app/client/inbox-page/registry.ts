@@ -34,10 +34,18 @@ import {
   type InboxEntry,
   type InboxEntryCategory,
 } from './model.js';
+import { sourceNoticeKinds, type InboxSource } from './source.js';
 
-/** An item's title and the one sentence under it. */
+/** What an item says: its title, the record it is about and the one sentence under them. */
 export interface EntryText {
+  /** What happened. */
   readonly title: string;
+  /**
+   * The name of the record the item opens, when it is about one. The detail pane shows it under the title as the link
+   * to the record, and the title as plain text; without it the title is the link. A card shows it in place of a
+   * sentence left out.
+   */
+  readonly subject?: string | null;
   readonly sentence: string | null;
 }
 
@@ -73,9 +81,9 @@ export interface InboxEntryContext {
 }
 
 export interface InboxEntryWording<M> {
-  /** What kind of item it is, in words; `detail` for the detail pane's header. */
+  /** What kind of item it is, in words, for the detail pane's header (`detail`); the list's cards do not show it. */
   readonly label: (entry: InboxEntry, where?: 'card' | 'detail') => string;
-  /** The title and sentence; in the detail pane with what `useModel` loaded. */
+  /** The title, record name and sentence; in the detail pane with what `useModel` loaded. */
   readonly text: (entry: InboxEntry, model?: M) => EntryText;
   /** How a decision ended, in words; `inbox.outcomes.<outcome>` when left out. */
   readonly outcome?: (outcome: string) => string;
@@ -172,6 +180,7 @@ export const decisionCategory: InboxEntryCategory = {
     }),
   match: (entry) => entry.notice?.kind === 'decision',
   waits: true,
+  noticeKind: 'decision',
 };
 
 /** Whether `at` falls on the viewer's today. */
@@ -237,6 +246,29 @@ export function categoriesOfRegistry(
   registry: InboxRegistry,
 ): readonly InboxCategory[] {
   return registry.categories ?? defaultInboxCategories;
+}
+
+/**
+ * `registry` without the categories nothing can fill: those needing a notice kind (`noticeKind`) `source` never gives,
+ * unless a feed lists its decisions among the ones that wait.
+ */
+export function fillableRegistry(
+  registry: InboxRegistry,
+  source: InboxSource,
+): InboxRegistry {
+  const kinds = sourceNoticeKinds(source);
+  if (!kinds) return registry;
+  const categories = categoriesOfRegistry(registry);
+  const fillable = categories.filter(
+    (category) =>
+      category.type !== 'entries' ||
+      category.noticeKind === undefined ||
+      kinds.includes(category.noticeKind) ||
+      (category.waits === true && registry.feeds.length > 0),
+  );
+  return fillable.length === categories.length
+    ? registry
+    : { ...registry, categories: fillable };
 }
 
 /** The entry category an item belongs to: the first that matches, else the last. */

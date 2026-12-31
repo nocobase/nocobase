@@ -1,6 +1,10 @@
 // Both processes end to end on a test database, with the plugin's migration
 // and seed applied. Effects run in process, so every assertion follows the
 // action that caused it.
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import {
   authenticationToken,
   type Auth,
@@ -11,7 +15,10 @@ import {
 } from '@nocobase/app-testing/server';
 import { createAppPaths } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import type { DatabaseManager } from '@nocobase/db';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
+import { createJobExecutorService } from '@nocobase/jobs';
 import {
   createRepositoryLifecycleStore,
   LifecycleRuntime,
@@ -26,6 +33,7 @@ import {
   type DataRequestForm,
 } from '../shared/data-request.js';
 import { registerLifecycles } from '../server/lifecycles/index.js';
+import { OfficeFlowsProvider } from '../server/providers/office-flows.js';
 import { apiRoutes } from '../server/routes/index.js';
 import { COLLECTIONS } from '../server/scope.js';
 import { OfficeWorkflowParameterService } from '../server/services/workflow-parameters.js';
@@ -718,6 +726,58 @@ describe('incoming document', () => {
 });
 
 describe('extraction tasks and the request they belong to', () => {
+  it('creates manual and scheduled tasks through the service the provider registers', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'office-flows-'));
+    const logger = { info() {}, warn() {}, error() {} };
+    const jobs = createJobExecutorService(undefined, {
+      appName: 'main',
+      storagePath: directory,
+    });
+    const container = new ServiceContainer();
+    container.instance(databaseManagerToken, database);
+    container.instance(jobExecutorServiceToken, jobs);
+    container.instance(loggingToken, { getLogger: () => logger } as never);
+    const provider = new OfficeFlowsProvider({
+      appName: 'main',
+      publicBasePath: '',
+      config: {} as never,
+      paths: createAppPaths({ rootDir: directory }),
+      router: new Hono(),
+      container,
+    });
+    provider.register();
+    try {
+      // The application's own service, not the one this file wires by hand.
+      service = container.resolve(officeFlowsServiceToken);
+      const created = await service.createDataRequest(
+        requestForm({
+          frequency: 'daily',
+          deliveryDate: '',
+          firstUseDate: today(),
+          lastDeliveryDate: today(30),
+        }),
+        'zhangwei',
+      );
+      const id = String(created.id);
+      await approveToAcceptance(id);
+      const task = {
+        topic: '临时取数',
+        requirement: '',
+        scheduledDate: today(3),
+        executorIds: [],
+      };
+      await service.createManualExtraction(id, task, 'chenjing');
+      const due = await service.runSchedule(today(10));
+      expect(due).toBeGreaterThan(0);
+      const detail = await service.dataRequestDetail(id, 'chenjing');
+      expect(detail.extractions).toHaveLength(due + 1);
+    } finally {
+      await provider.shutdown();
+      await jobs.shutdown();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('creates every manual task asked for at once, each with its own key', async () => {
     const created = await service.createDataRequest(
       requestForm({

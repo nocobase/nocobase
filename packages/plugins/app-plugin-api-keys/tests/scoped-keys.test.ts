@@ -32,8 +32,8 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 import { apiKey } from '../server/api-keys.js';
 import { requireSignInSession } from '../server/key-sessions.js';
-import { apiRoutes } from '../server/routes/index.js';
-import { toApiKeysApiError } from '../server/routes/errors.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
+import { toApiKeysApiError } from '../server/route-support/errors.js';
 import { scopedApiKeysToken } from '../server/tokens.js';
 import { connectOwnKeyPolicy, ScopedApiKeys } from '../server/scoped-keys.js';
 import { createApiKeyScopes, type ApiKeyScopes } from '../server/scopes.js';
@@ -771,6 +771,19 @@ describe('scoped API keys', () => {
     router.post('/keys', auth.required(), requireSignInSession(), (context) =>
       context.json({ ok: true }),
     );
+    // Whatever header the application takes keys in, on a route that knows nothing of its configuration.
+    const custom = new Auth({
+      connection: database.connection(),
+      baseURL: BASE_URL,
+      secret: 'development-secret-at-least-32-characters',
+      plugins: [apiKey({ apiKeyHeaders: ['x-custom-key', 'x-other-key'] })],
+    });
+    router.post(
+      '/custom-keys',
+      custom.required(),
+      requireSignInSession(),
+      (context) => context.json({ ok: true }),
+    );
     const refused = await router.request('/keys', {
       method: 'POST',
       ...as(created.secret),
@@ -779,6 +792,17 @@ describe('scoped API keys', () => {
     expect(await refused.json()).toMatchObject({
       error: { reason: 'API_KEY_SESSION_FORBIDDEN', domain: 'apiKeys' },
     });
+
+    for (const header of ['x-custom-key', 'x-other-key']) {
+      const response = await router.request('/custom-keys', {
+        method: 'POST',
+        headers: { [header]: created.secret },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'API_KEY_SESSION_FORBIDDEN', domain: 'apiKeys' },
+      });
+    }
 
     const signIn = await auth.handler(
       new Request(`${BASE_URL}/sign-in/email`, {
@@ -874,7 +898,7 @@ describe('scoped API keys', () => {
       has: (token: unknown) => services.has(token),
       resolve: (token: unknown) => services.get(token),
     };
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container,
     } as unknown as AppPluginApplication);
     const signIn = await auth.handler(

@@ -1,27 +1,13 @@
-/**
- * What this plugin offers to be granted: its settings items, each read or managed, and one business action. The
- * application that assembles the plugin keeps the roles, and composes these declarations with its other plugins' into
- * one role catalog. The plugin's System settings pages (Agent, Model services, Runtimes, Skills, Usage) stand behind
- * reading the item of the same name, and their API checks the same item; the conversation panel, the conversation page
- * and the personal Agent page need only a signed-in person.
- *
- * - `agents.agents` covers agents and every run; reading lets someone see them (and every runner, to pick where an
- *   agent runs), managing lets them change agents (including who may chat with each) and cancel or retry any run.
- *   Without it, a person still sees and cancels the runs they started.
- * - `agents.skills` covers the skill library and the team's default skills: reading shows them, managing creates,
- *   changes and deletes skills and sets the defaults.
- * - `agents.runners` covers every runner and every job: reading lets someone see them, managing lets them change,
- *   revoke and delete any runner and add one shared with all users. Without it, a person still adds personal runners
- *   and manages the ones they added; reading agents also shows every runner (to pick where an agent runs).
- * - `agents.prices` is Usage: reading shows every run's usage and the model prices costs are estimated from, managing
- *   changes the prices. Without it, a person still sees the usage of the runs they started or own.
- * - `agents.services` covers the model services online agents call: reading lists them (never their keys), managing
- *   adds, edits, tests and deletes them, fetches a provider's models and sets their keys. Picking a service and a model
- *   for an agent needs neither: the catalog names what is offered.
- * - The `agents.agents` business action `edit` reaches further than none or every agent: for a set of users it reaches
- *   the agents they own and the skills they created, without managing agents (see `BUSINESS_ACTIONS`). The plugin
- *   registers it as the `agents` resource type, each level its own action (`edit.related`, `edit.all`).
- */
+/** Settings page entry is independent of the resources each API checks. */
+export const SETTINGS_PAGES = {
+  'agents.agents': 'settings.agents',
+  'agents.services': 'settings.models',
+  'agents.runners': 'settings.runtimes',
+  'agents.skills': 'settings.skills',
+  'agents.prices': 'settings.usage',
+  'agents.mcp': 'settings.mcp',
+  'agents.cliAccess': 'settings.cli',
+} as const;
 
 /** The namespace of every title below, in the plugin's locales. */
 export const ACCESS_NAMESPACE = '@nocobase/app-plugin-agents';
@@ -35,7 +21,7 @@ export function accessText(key: string): {
 
 /**
  * The settings items in the order the permission workspace lists them, each the authorization of the System settings
- * page of the same name: Agent, Model services, Runtimes, Skills and Usage.
+ * page of the same name: Agent, Model services, Runtimes, Skills, Usage and MCP access.
  */
 export const SETTINGS_ACTIONS = {
   'agents.agents': ['read', 'manage'],
@@ -43,7 +29,15 @@ export const SETTINGS_ACTIONS = {
   'agents.runners': ['read', 'manage'],
   'agents.skills': ['read', 'manage'],
   'agents.prices': ['read', 'manage'],
+  'agents.mcp': ['read', 'manage'],
+  'agents.cliAccess': ['read', 'manage'],
 } as const;
+
+/** The action that lets a caller use the application CLI. */
+export const CLI_USE_ACTION = 'agents.cli/use';
+
+/** The action that lets a caller use the MCP Server (`/api/mcp`). */
+export const MCP_USE_ACTION = 'agents.mcpClient/use';
 
 export type SettingsItem = keyof typeof SETTINGS_ACTIONS;
 
@@ -56,11 +50,13 @@ export type SettingsAction = 'read' | 'manage';
  *
  * | Action               | What it allows                                                                              |
  * | -------------------- | ------------------------------------------------------------------------------------------- |
- * | `agents.agents/edit` | edit a skill (save it, restore a version). Related to a user: the skills they created.      |
+ * | `agents.workspace/edit` | edit a skill (save it, restore a version). Related to a user: the skills they created.      |
  * |                      | Creating and deleting skills needs `agents.skills` manage; changing an agent `agents.agents`. |
  */
 export const BUSINESS_ACTIONS = {
-  'agents.agents': ['edit'],
+  'agents.workspace': ['edit'],
+  'agents.cli': ['use'],
+  'agents.mcpClient': ['use'],
 } as const;
 
 export type Business = keyof typeof BUSINESS_ACTIONS;
@@ -106,11 +102,13 @@ export type Relation = 'own';
 
 /** Each business action's relation; null where the action has no records to relate, so it is held or not. */
 export const RELATIONS: Readonly<Record<BusinessKey, Relation | null>> = {
-  'agents.agents/edit': 'own',
+  'agents.workspace/edit': 'own',
+  'agents.cli/use': null,
+  [MCP_USE_ACTION]: null,
 };
 
 /** The authorization resource type the businesses are registered under; every business id starts with it. */
-export const RESOURCE_TYPE = 'agents';
+export const RESOURCE_TYPE = 'resource';
 
 /** The permission workspace subsection (under administration) that lists the businesses. */
 export const BUSINESS_SECTION = 'agents.business';
@@ -136,7 +134,9 @@ export function levelActionsOf(
 }
 
 const localName = (business: string): string =>
-  business.slice(business.indexOf('.') + 1);
+  business === 'agents.workspace'
+    ? 'agents'
+    : business.slice(business.indexOf('.') + 1);
 
 /** A business's title or its one-line description (`access.businesses.agents.title`). */
 export function businessText(
@@ -153,7 +153,13 @@ export function businessText(
  */
 export function actionText(
   key: BusinessKey,
-  part: 'title' | 'description' | ActionLevel | 'relatedLabel' | 'relatedHint',
+  part:
+    | 'title'
+    | 'description'
+    | 'relatedDescription'
+    | ActionLevel
+    | 'relatedLabel'
+    | 'relatedHint',
 ): { readonly key: string; readonly ns: string } {
   const [business = '', action = ''] = key.split('/');
   return accessText(
@@ -181,21 +187,25 @@ export type KeyScopeAccess =
     };
 
 /**
- * Settings actions no API key may hold, with the reason the permission editor shows: managing model services writes
- * provider keys.
+ * How much harm an action can do, by `item/action`: the permission editor marks it and never turns it on by itself.
+ * Managing model services writes provider keys and managing MCP access opens the application to outside clients, so a key
+ * or an agent takes them only when it was given them by name.
  */
-export const HUMAN_ONLY_SETTINGS: Readonly<
-  Record<
-    string,
-    Readonly<Record<string, { readonly key: string; readonly ns: string }>>
-  >
+export const ACTION_RISKS: Readonly<
+  Partial<Record<string, 'sensitive' | 'high'>>
 > = {
-  'agents.services': { manage: accessText('humanOnly.servicesManage') },
+  'agents.agents/manage': 'sensitive',
+  'agents.runners/manage': 'sensitive',
+  'agents.prices/manage': 'sensitive',
+  'agents.services/manage': 'high',
+  'agents.mcp/manage': 'high',
+  'agents.cliAccess/manage': 'high',
+  'agents.cli/use': 'sensitive',
 };
 
 /**
- * @deprecated Format `1` of API key scopes; the plugin now marks what no key may hold (`HUMAN_ONLY_SETTINGS`) with the
- * authorization plugin. Kept for applications that still register these groups.
+ * @deprecated Format `1` of API key scopes; the plugin now registers its actions with their risk (`ACTION_RISKS`)
+ * with the authorization plugin. Kept for applications that still register these groups.
  *
  * A permission group a scoped API key may hold, structurally the API keys plugin's `KeyScopeGroupDeclaration`. */
 export interface KeyScopeGroup {
@@ -234,9 +244,8 @@ export const KEY_SCOPE_GROUPS: readonly KeyScopeGroup[] = [
         setting('agents.skills', 'read'),
       ],
       write: [
-        setting('agents.agents', 'manage'),
         setting('agents.skills', 'manage'),
-        { kind: 'business', id: 'agents.agents', action: 'edit' },
+        { kind: 'business', id: 'agents.workspace', action: 'edit' },
       ],
     },
   },
@@ -247,7 +256,6 @@ export const KEY_SCOPE_GROUPS: readonly KeyScopeGroup[] = [
     description: accessText('keyScopes.prices.description'),
     levels: {
       read: [setting('agents.prices', 'read')],
-      write: [setting('agents.prices', 'manage')],
     },
   },
   {
@@ -257,12 +265,10 @@ export const KEY_SCOPE_GROUPS: readonly KeyScopeGroup[] = [
     description: accessText('keyScopes.runners.description'),
     levels: {
       read: [setting('agents.runners', 'read')],
-      write: [setting('agents.runners', 'manage')],
     },
   },
   {
-    // Reading only: managing sets provider keys, which a person does (the application lists `agents.services/manage`
-    // among what no key holds).
+    // Reading only: managing sets provider keys, which a format `2` key is given by name.
     id: 'agents.services',
     category: 'administration',
     title: accessText('keyScopes.services.title'),

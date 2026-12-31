@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Stop formatting the generated Collection artifacts under `database/<connection>/collections/`.

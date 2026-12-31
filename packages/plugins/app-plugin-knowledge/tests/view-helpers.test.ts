@@ -1,6 +1,9 @@
+import { ApiClientError } from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 
 import type { KnowledgeDocSummary } from '../shared/knowledge.js';
+import { errorText } from '../client/hooks/use-notify.js';
+import enUS from '../client/locales/en-US.js';
 import { leadingTitleLine, tocOf } from '../client/lib/toc.js';
 import { ancestorsOf, childrenOf, forest } from '../client/lib/tree.js';
 
@@ -58,5 +61,31 @@ describe('a leading title', () => {
       'Two',
       'Three',
     ]);
+  });
+});
+
+describe('a failed request in words', () => {
+  const t = (key: string, options?: Record<string, unknown>) => {
+    const reason = key.replace('errors.', '');
+    return (
+      (enUS.errors as Record<string, string>)[reason] ??
+      String(options?.defaultValue ?? key)
+    );
+  };
+  const refused = (reason: string) =>
+    new ApiClientError('Server text', {
+      status: 404,
+      reason,
+      method: 'GET',
+      url: '/',
+    });
+
+  it('names what is missing, and falls back rather than show the server’s message', () => {
+    expect(errorText(t, refused('DOC_NOT_FOUND'), 'Fallback')).toBe(
+      enUS.errors.DOC_NOT_FOUND,
+    );
+    expect(errorText(t, refused('SOMETHING_ELSE'), 'Fallback')).toBe(
+      'Fallback',
+    );
   });
 });

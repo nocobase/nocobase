@@ -2,6 +2,18 @@
 
 NocoBase application integration for authorization: authenticated identities, Permission Sets, pages, settings, composite resources, database field, record and relation policies, and the `/api/authorization` HTTP surface. Its client plugin registers the Roles and permissions pages in the System settings, which other packages extend through `@nocobase/app-plugin-authorization/client/settings`. It builds on [`@nocobase/authorization`](../../libs/authorization/README.md), whose terms and contracts apply unchanged. For configuration without code, read the [user guide](../../../docs/docs/en/capabilities/authorization/index.md); for implementing a feature, read the [development Skill](skills/nocobase-app-plugin-authorization/SKILL.md).
 
+## Ejectable pages and endpoints
+
+The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. If you previously ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate its override in `client/overrides/` to the new owner. Eject `settingsDefaultAccess`, `settingsDefaultAccessCreate` and `settingsDefaultAccessEdit` from `authz-default-access`, `settingsSharingRules` from `authz-sharing-rules` and `settingsRestrictionRules` from `authz-restriction-rules`. Application-specific dispatch registrations still use the extension API.
+
+The ejected Roles page uses `useRoles` for the role list and leaves the list and editor outlet in the copy. The create and edit pages use `useRoleForm` and compose the built-in `PermissionEditor` with their own fields and tabs. Pass `{ validate: (draft) => message }` to `useRoleForm` to show an application-specific error before review and save.
+
+Run `pnpm nocobase plugin eject authorization --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authorization settingsRoles authorizationGetPermissions
+```
+
 ## Terminology
 
 | Term                  | Meaning                                                                                                                                                                                                                                                                                          |
@@ -74,35 +86,29 @@ export default {
 
 All registration runs in a provider's `boot`, before the first request.
 
-### Settings item
+### Settings resources
+
+The Scheduler plugin registers its own operations. This example shows its registration inside the plugin. Applications that load Scheduler only need to grant access.
 
 ```ts
-authz.ui.sections.add({
-  name: 'automation',
-  title: { key: 'nav.automation', ns: '@nocobase/app-plugin-scheduler' },
-  parent: 'administration',
+const text = (name: string) => ({
+  key: `authorization.${name}`,
+  ns: '@nocobase/app-plugin-scheduler',
 });
-authz.settings.add({
+authz.resources.define({
   id: 'scheduler.schedules',
-  title: { key: 'authorization.title', ns: '@nocobase/app-plugin-scheduler' },
-  actions: [
-    {
-      name: 'read',
-      title: {
-        key: 'authorization.read',
-        ns: '@nocobase/app-plugin-scheduler',
-      },
-    },
-  ],
+  surface: 'settings',
+  title: text('title'),
+  usedOn: ['settings.schedules'],
+  legacyAliases: [{ type: 'settings', id: 'scheduler.schedules' }],
+  actions: {
+    read: { title: text('read') },
+    manage: { title: text('manage'), risk: 'high' },
+  },
 });
-authz.ui.place(
-  { type: 'settings', id: 'scheduler.schedules' },
-  { section: 'automation' },
-);
-const grant = authz.settings.grant('scheduler.schedules', ['read']);
 ```
 
-A settings item may declare any action names. `settings.grant` refuses an id or action nobody registered. Where a permission management page lists it is a separate `authz.ui.place`; an unplaced item is listed under the "Other" subsection of `administration`, the `settings` type's default section, and startup logs a warning. Check a settings action on the server with `requireSettings` from `./server/extension` or with `context.require({ resource: { type: 'settings', id: 'scheduler.schedules' }, action: 'read' })`.
+`usedOn` links the operations to the page in the role editor. To let a user open Schedules and see its data, grant both `settings.schedules` page access and the `scheduler.schedules` read action as shown in the [permission set example](#permission-set). For an API-only reader, grant just the action. Existing seeds using `authz.settings.grant('scheduler.schedules', ['read'])` grant only that action through the legacy alias.
 
 ### Collection
 
@@ -257,7 +263,11 @@ await authz.permissionSets.create(
   definePermissionSet('sales-engineer')
     .title('Sales engineer')
     .grant(authz.pages.grant('sales.quotes'))
-    .grant(authz.settings.grant('scheduler.schedules', ['read']))
+    .grant(authz.pages.grant('settings.schedules'))
+    .grant({
+      resource: { type: 'resource', id: 'scheduler.schedules' },
+      actions: [{ action: 'read' }],
+    })
     .grant(
       quotes.reference().grant({
         view: { quotes: 'allRecords' },
@@ -311,13 +321,12 @@ Each rule API exists only when its plugin is configured; see the [default access
 Every route installs authentication, then `authz.middleware()`, which sets the `authz` variable to the request's `AuthorizationContext`. A denied `require` throws `AuthorizationDeniedError`, which the application answers as `403 PERMISSION_DENIED` with reason `AUTHORIZATION_DENIED` and domain `authorization` in the standard error body, so a route needs no `onError` for it.
 
 ```ts
+import { actionAccess } from '@nocobase/authorization/core/access';
+
 router.use('*', authentication.required(), authz.middleware());
 router.post('/quotes/:id/submit', async (c) => {
   const context = c.get('authz');
-  await context.require({
-    resource: { type: 'settings', id: 'scheduler.schedules' },
-    action: 'read',
-  });
+  await context.require(actionAccess('scheduler.schedules', 'read'));
   const decision = await context.authorize({
     resource: { type: 'composite', id: 'sales.quotes' },
     action: 'submit',
@@ -398,20 +407,19 @@ const { can, isPending, error, retry } = useCan({
 ### Route `authz`
 
 ```ts
+import { pageAccess } from '@nocobase/authorization/core/access';
+
 defineRoutes([
   {
     name: 'sales.quotes',
     path: '/quotes',
-    authz: { resource: { type: 'page', id: 'sales.quotes' }, action: 'access' },
+    authz: pageAccess('sales.quotes'),
     componentLoader,
   },
   {
     name: 'schedules',
     path: '/schedules',
-    authz: {
-      resource: { type: 'settings', id: 'scheduler.schedules' },
-      action: 'read',
-    },
+    authz: pageAccess('settings.schedules'),
     componentLoader,
   },
 ]);
@@ -425,36 +433,37 @@ Every path is under `/api/authorization` and requires a signed-in user. Settings
 
 Every route below, and every route a rule plugin adds under `/api/authorization`, is described with its parameters, request and response schemas and error statuses in the application's API document, served at `/api/swagger/docs` (JSON at `/api/swagger`) to a signed-in user or a valid API key. They are listed under the `Authorization` tag with operation ids such as `authorizationCreatePermissionSet`.
 
-| Method and path                                         | Required permission                               | Request                                       | Response `data`                                                                |
-| ------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `GET /permissions`                                      | Signed in                                         |                                               | `AuthorizationSnapshot`                                                        |
-| `GET /permissionSets/options`                           | `settings:authorization.permission-sets` `read`   |                                               | `AuthorizationOptions`                                                         |
-| `GET /permissionSets/subjects/:type`                    | `settings:authorization.permission-sets` `read`   | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                 |
-| `POST /permissionSets/subjects/:type/resolve`           | `settings:authorization.permission-sets` `read`   | `{ ids: string[] }`                           | `SubjectOption[]`                                                              |
-| `GET /permissionSets`                                   | `settings:authorization.permission-sets` `read`   | query `subjectType?`, `subjectId?`            | `PermissionSet[]` with `protection` and `unrestricted`, with `meta: { total }` |
-| `POST /permissionSets`                                  | `settings:authorization.permission-sets` `create` | `{ key, title?, grants }`                     | `PermissionSet`                                                                |
-| `GET /permissionSets/:key`                              | `settings:authorization.permission-sets` `read`   |                                               | `PermissionSet`                                                                |
-| `PATCH /permissionSets/:key`                            | `settings:authorization.permission-sets` `update` | any of `{ key, title, grants }`               | `PermissionSet`                                                                |
-| `DELETE /permissionSets/:key`                           | `settings:authorization.permission-sets` `delete` |                                               | none                                                                           |
-| `GET /permissionSets/:key/assignments`                  | `settings:authorization.permission-sets` `read`   |                                               | `PermissionSetAssignment[]`, with `meta: { total }`                            |
-| `POST /permissionSets/:key/assignments`                 | `settings:authorization.permission-sets` `assign` | `{ id?, subject: { type, id } }`              | `PermissionSetAssignment`                                                      |
-| `DELETE /permissionSets/:key/assignments/:assignmentId` | `settings:authorization.permission-sets` `assign` |                                               | none                                                                           |
-| `GET /inspector/options`                                | an unrestricted role                              |                                               | `AuthorizationOptions`                                                         |
-| `GET /inspector/subjects/:type`                         | an unrestricted role                              | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                 |
-| `POST /inspector/subjects/:type/resolve`                | an unrestricted role                              | `{ ids: string[] }`                           | `SubjectOption[]`                                                              |
-| `POST /inspector/decide`                                | an unrestricted role                              | `{ subject, resource, action }`               | `AuthorizationDecision`, with `checks` for a composite                         |
-| `POST /inspector/batchDecide`                           | an unrestricted role                              | `{ subject, checks: [{ resource, action }] }` | `[{ resource, action, decision }]`                                             |
-| `GET /inspector/configuredAccess`                       | an unrestricted role                              | query `subjectType`, `subjectId`              | `{ unrestricted, types, resources, identity, sets }`                           |
-| `GET /<rule>`                                           | `settings:authorization.<settings>` `read`        |                                               | rules, with `meta: { total }`                                                  |
-| `POST /<rule>`                                          | `settings:authorization.<settings>` `create`      | a complete rule                               | the rule                                                                       |
-| `PATCH /<rule>/:key`                                    | `settings:authorization.<settings>` `update`      | the fields that change                        | the rule                                                                       |
-| `DELETE /<rule>/:key`                                   | `settings:authorization.<settings>` `delete`      |                                               | none                                                                           |
-| `GET /<rule>/options`                                   | `settings:authorization.<settings>` `read`        |                                               | `AuthorizationOptions`                                                         |
-| `GET /<rule>/subjects/:type`                            | `settings:authorization.<settings>` `read`        | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                 |
-| `POST /<rule>/subjects/:type/resolve`                   | `settings:authorization.<settings>` `read`        | `{ ids: string[] }`                           | `SubjectOption[]`                                                              |
-| `GET /<rule>/records/:collection`                       | `settings:authorization.<settings>` `read`        | query `page`, `pageSize`                      | `[{ id, label, description? }]`, with `meta`                                   |
+| Method and path                                         | Required permission                               | Request                                       | Response `data`                                                                               |
+| ------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /permissions`                                      | Signed in                                         |                                               | `AuthorizationSnapshot`                                                                       |
+| `GET /permissionSets/options`                           | `settings:authorization.permission-sets` `read`   |                                               | `AuthorizationOptions`                                                                        |
+| `GET /permissionSets/subjects/:type`                    | `settings:authorization.permission-sets` `read`   | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                                |
+| `POST /permissionSets/subjects/:type/resolve`           | `settings:authorization.permission-sets` `read`   | `{ ids: string[] }`                           | `SubjectOption[]`                                                                             |
+| `GET /permissionSets`                                   | `settings:authorization.permission-sets` `read`   | query `subjectType?`, `subjectId?`            | `PermissionSet[]` with `protection` and `unrestricted`, with `meta: { total }`                |
+| `POST /permissionSets`                                  | `settings:authorization.permission-sets` `create` | `{ key, title?, grants }`                     | `PermissionSet`                                                                               |
+| `GET /permissionSets/:key`                              | `settings:authorization.permission-sets` `read`   |                                               | `PermissionSet`                                                                               |
+| `PATCH /permissionSets/:key`                            | `settings:authorization.permission-sets` `update` | any of `{ key, title, grants }`               | `PermissionSet`                                                                               |
+| `DELETE /permissionSets/:key`                           | `settings:authorization.permission-sets` `delete` |                                               | none                                                                                          |
+| `GET /permissionSets/:key/assignments`                  | `settings:authorization.permission-sets` `read`   |                                               | `PermissionSetAssignment[]`, with `meta: { total }`                                           |
+| `POST /permissionSets/:key/assignments`                 | `settings:authorization.permission-sets` `assign` | `{ id?, subject: { type, id } }`              | `PermissionSetAssignment`                                                                     |
+| `DELETE /permissionSets/:key/assignments/:assignmentId` | `settings:authorization.permission-sets` `assign` |                                               | none                                                                                          |
+| `GET /inspector/options`                                | an unrestricted role                              |                                               | `AuthorizationOptions`                                                                        |
+| `GET /inspector/subjects/:type`                         | an unrestricted role                              | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                                |
+| `POST /inspector/subjects/:type/resolve`                | an unrestricted role                              | `{ ids: string[] }`                           | `SubjectOption[]`                                                                             |
+| `POST /inspector/decide`                                | an unrestricted role                              | `{ subject, resource, action }`               | `AuthorizationDecision`, with `checks` for a composite                                        |
+| `POST /inspector/batchDecide`                           | an unrestricted role                              | `{ subject, checks: [{ resource, action }] }` | `[{ resource, action, decision }]`                                                            |
+| `GET /inspector/configuredAccess`                       | an unrestricted role                              | query `subjectType`, `subjectId`              | `{ unrestricted, types, resources, identity, sets }`                                          |
+| `GET /inspector/health`                                 | an unrestricted role                              |                                               | `{ storedGrants: [{ permissionSet, title?, resource?, action?, field?, reason }], unplaced }` |
+| `GET /<rule>`                                           | `resource:authorization.<rule>` `view`            |                                               | rules, with `meta: { total }`                                                                 |
+| `POST /<rule>`                                          | `resource:authorization.<rule>` `create`          | a complete rule                               | the rule                                                                                      |
+| `PATCH /<rule>/:key`                                    | `resource:authorization.<rule>` `edit`            | the fields that change                        | the rule                                                                                      |
+| `DELETE /<rule>/:key`                                   | `resource:authorization.<rule>` `delete`          |                                               | none                                                                                          |
+| `GET /<rule>/options`                                   | `resource:authorization.<rule>` `view`            |                                               | `AuthorizationOptions`                                                                        |
+| `GET /<rule>/subjects/:type`                            | `resource:authorization.<rule>` `view`            | query `q?`, `page`, `pageSize`                | `SubjectOption[]`, with `meta`                                                                |
+| `POST /<rule>/subjects/:type/resolve`                   | `resource:authorization.<rule>` `view`            | `{ ids: string[] }`                           | `SubjectOption[]`                                                                             |
+| `GET /<rule>/records/:collection`                       | `resource:authorization.<rule>` `view`            | query `page`, `pageSize`                      | `[{ id, label, description? }]`, with `meta`                                                  |
 
-`<rule>` is each of `defaultAccess`, `sharingRules` and `restrictionRules`, with the settings items `authorization.default-access`, `authorization.sharing-rules` and `authorization.restriction-rules`, present only when that plugin is configured. Options, subjects and records stay per plugin, each gated by that plugin's own settings item. A subject directory may enforce further read checks of its own. `GET /permissionSets` with `subjectType` and `subjectId` lists only the sets that subject holds, including the default set; give both or neither. The inspector evaluates one subject: a user includes the `authenticated` audience and resolved memberships, while inspecting a team describes that team's grants alone. `configuredAccess` also answers `identity: { subjects }`, the subjects a request for that principal would carry, and `sets: [{ key, title?, sources }]`, where `sources` lists the assignments, to the principal itself or to one of those subjects, that bring each effective set; the default set has none. A `PATCH` changes only the fields it names; `title: null` clears a title.
+`<rule>` is `defaultAccess`, `sharingRules` or `restrictionRules`. The corresponding plugin owns the page and checks `pageAccess('settings.<rule>')`. All rule endpoints require a signed-in person with the indicated resource action. API keys receive `403`. Only sharing and restriction rules expose the two subject endpoints. Default access applies to everyone who holds the operation. A subject directory may enforce further read checks of its own. `GET /permissionSets` with `subjectType` and `subjectId` lists only the sets that subject holds, including the default set; give both or neither. The inspector evaluates one subject: a user includes the `authenticated` audience and resolved memberships, while inspecting a team describes that team's grants alone. `configuredAccess` also answers `identity: { subjects }`, the subjects a request for that principal would carry, and `sets: [{ key, title?, sources }]`, where `sources` lists the assignments, to the principal itself or to one of those subjects, that bring each effective set; the default set has none. A `PATCH` changes only the fields it names; `title: null` clears a title.
 
 `POST /permissionSets`, and a `PATCH` that replaces `grants`, check every `database.collection` `create` and `update` grant against the Collection's current metadata: each field it lists must exist and be one a write may set, and each relation it lists, at any depth, must exist, with `through` only on a `belongsToMany`. Anything else would be accepted and then fail every write the grant allows, so it is refused with `INVALID_AUTHORIZATION_INPUT` and one `fieldViolations` entry per offending member. `'*'` always passes; read and delete grants, grants on `'*'`, and Collections the database does not hold are not checked. A grant that stopped fitting later, because a field was dropped or a seed wrote it directly, is reported by the startup scan of stored Permission Sets, which throws in development and warns in production, as it does for a composite grant that no longer expands; the scan also checks the write fields each stored composite grant's definition composes.
 
@@ -477,7 +486,7 @@ Permission Sets, their assignments and each rule list are bounded configuration 
 | `RULE_ALREADY_EXISTS`                | `409 ALREADY_EXISTS`      | Another rule of that plugin already has the key a create or rename asks for; `metadata.key` names it                                                                                                                                                                                                                                                                                          |
 | `DEFAULT_ACCESS_CONFLICT`            | `409 ALREADY_EXISTS`      | The resource already has a default-access rule; `metadata.existing` names it                                                                                                                                                                                                                                                                                                                  |
 
-Every reason except `INVALID_INPUT` has the domain `authorization`. A rule key may not be `options`, `subjects` or `records`, the fixed segments beside `/<rule>/:key`, and a sharing or restriction rule may not list a subject twice; both are refused as `INVALID_INPUT` naming the field (`key`, or the repeated `subjects.<index>`).
+Every reason except `INVALID_INPUT` has the domain `authorization`. A rule key may not be `options`, `subjects` or `records`, reserved keys across all rule plugins, and a sharing or restriction rule may not list a subject twice; both are refused as `INVALID_INPUT` naming the field (`key`, or the repeated `subjects.<index>`).
 
 `AuthorizationOptions` is `{ sections: [{ name, title, order, subsections: [{ name, title, recordType?, resources: [{ type, id, title, description?, group?, actions: [{ name, title }], dataScopes? }] }] }], resourceGroups?, subjectTypes, recordAccess, collections }`. A subsection with `recordType` (`{ type: 'page', actions }`) lists no resources: the client supplies them. `dataScopes` maps a business action to its data scopes; subsections without resources are omitted, and rule options list only composites with data scopes, with every title as sent by the server, either a string or `{ key, ns }`.
 
@@ -568,57 +577,9 @@ The root entry `@nocobase/app-plugin-authorization` exports exactly the same nam
 
 ## `@nocobase/app-plugin-authorization/server/extension`
 
-Helpers for plugins that add an authorization settings surface. A rule plugin registers its handler with `authz.routes.add('/<rule>', createRouteHandler(router))`, where `<rule>` is a camelCase path segment such as `/sharingRules`, and serves its options, subjects and records through `createRuleSupportRoutes`. The router declares its routes at their full path below the dispatcher, starting with that segment, such as `/sharingRules/options`. Declare every route of the router with `describeRoute()` from `@nocobase/app-server/router`, tagged `AUTHORIZATION_API_TAGS`, check the settings item with `settingsAccess` before it, validate each input with `apiValidator` and the exported schemas after it, and throw `ApiError` for a failure of your own. Routes registered through `authz.routes.add` with `createRouteHandler` are documented automatically: the dispatcher under `/api/authorization` forwards requests at runtime, where the application's API document cannot see them, so at boot this plugin calls `documentAuthorizationRoutes(apiDocs, authz.routes)`, which registers each router with the application's `ApiDocsService` through `addApiRouter()`. Their routes are then documented at `/api/authorization/...`, listed in Swagger UI at `/api/swagger/docs`, and checked by `findUndeclaredApiRoutes(app)` and `pnpm openapi:check` like any route mounted on `/api`. A handler that is a plain function rather than a `createRouteHandler` router cannot be described; it still answers, but the plugin logs a warning and registers it through `addUndeclaredApiRoute()`, so `findUndeclaredApiRoutes(app)` reports it. A rule plugin's test checks its routes without starting an application: `const docs = new ApiDocsService(); documentAuthorizationRoutes(docs, authz.routes);`, then `docs.attach({ api: new Hono(), describe: () => ({ info: { title: 'Test', version: '1.0.0' } }) })` to give the service an empty `/api` router, and then `expect(findUndeclaredApiRoutes(docs)).toEqual([])` and the `operationId`s in `await docs.getDocument()`.
+For an ejectable authorization extension, export one `defineApiRoutes` contribution per endpoint and register the contributions in the server plugin's `routes` array. Use full paths below `/api`, such as `/authorization/sharingRules/options`. On rule endpoints apply `requireRuleAccess(container, resourceId, action)` from `@nocobase/app-plugin-authorization/server/route-kit` before `describeRoute()` and `apiValidator()`, and list each `operationId` in the eject manifest. Use the exported Zod objects to describe and validate the inputs and throw `ApiError` for handler failures. The [Sharing Rules plugin's route files](../app-plugin-authz-sharing-rules/server/routes/sharing-rules/) show this pattern for a settings list and its options, subjects, and records endpoints.
 
-```ts
-import {
-  AUTHORIZATION_API_TAGS,
-  createRouteHandler,
-  createRuleSupportRoutes,
-  createSettingsRouter,
-  settingsAccess,
-  SubjectRuleSchema,
-  TotalMetaSchema,
-} from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  apiErrorResponse,
-  describeRoute,
-  listResponse,
-} from '@nocobase/app-server/router';
-
-const settings = 'authorization.sharing-rules';
-const SharingRule = SubjectRuleSchema.meta({ ref: 'AuthorizationSharingRule' });
-const router = createSettingsRouter();
-router.route(
-  '/',
-  createRuleSupportRoutes(authz, {
-    path: '/sharingRules',
-    settings,
-    name: 'SharingRule',
-  }),
-);
-router.get(
-  '/sharingRules',
-  settingsAccess(settings, 'read'),
-  describeRoute({
-    tags: AUTHORIZATION_API_TAGS,
-    summary: 'List sharing rules',
-    operationId: 'authorizationListSharingRules',
-    responses: {
-      200: listResponse(SharingRule, TotalMetaSchema),
-      // No input, so no 400.
-      401: apiErrorResponse(401),
-      403: apiErrorResponse(403),
-      500: apiErrorResponse(500),
-    },
-  }),
-  async (c) => {
-    const rules = await authz.sharingRules.list();
-    return c.json({ data: rules, meta: { total: rules.length } });
-  },
-);
-authz.routes.add('/sharingRules', createRouteHandler(router));
-```
+The `authz.routes.add` dispatcher, `createRouteHandler` and `createRuleSupportRoutes` remain compatibility APIs for existing extensions. At startup, `documentAuthorizationRoutes` registers compatible routers with `ApiDocsService` under `/api/authorization`. Plain handlers registered through the dispatcher are reported as undeclared. Test a contributed route by mounting it independently and asserting its guards, then check the operation in the application's OpenAPI document.
 
 ### Exports
 
@@ -637,10 +598,11 @@ authz.routes.add('/sharingRules', createRouteHandler(router));
 | `documentAuthorizationRoutes`                                                                                                                                                                                                                                 | function | `documentAuthorizationRoutes(apiDocs, authz.routes, onWarning?): () => void`                                                                             | Registers every `authz.routes` handler with the application's API documentation: a `createRouteHandler` router through `addApiRouter()`, so its routes are documented and checked, and any other handler through `addUndeclaredApiRoute()`, so it is reported as undeclared. The plugin calls it at boot; a test calls it with `new ApiDocsService()`, attaches an empty `/api` router with `docs.attach()`, and asserts `findUndeclaredApiRoutes(docs)` is empty. Returns a function that removes the registrations. |
 | `AUTHORIZATION_API_TAGS`                                                                                                                                                                                                                                      | const    | `['Authorization']`                                                                                                                                      | The `tags` every authorization settings route declares.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `ReferenceSchema`, `TitleSchema`, `OptionTextSchema`, `RecordSelectionSchema`, `RuleActionSchema`, `DataScopeRuleSchema`, `SubjectRuleSchema`, `AuthorizationOptionsSchema`, `SubjectOptionSchema`, `RecordOptionSchema`, `PageMetaSchema`, `TotalMetaSchema` | const    | zod schemas                                                                                                                                              | Response schemas for the API document; a rule plugin gives `DataScopeRuleSchema` or `SubjectRuleSchema` a `ref` of its own with `.meta()`.                                                                                                                                                                                                                                                                                                                                                                            |
-| `requireSettings`                                                                                                                                                                                                                                             | function | `requireSettings(authorization, id, action): Promise<void>`                                                                                              | The one settings check: `settings:<id>` `<action>`, with the full settings id.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `requireSettings`                                                                                                                                                                                                                                             | function | `requireSettings(authorization, id, action): Promise<void>`                                                                                              | Checks legacy settings grants. Use `requireRuleAccess` from `@nocobase/app-plugin-authorization/server/route-kit` for rule actions.                                                                                                                                                                                                                                                                                                                                                                                   |
 | `createRuleSupportRoutes`                                                                                                                                                                                                                                     | function | `createRuleSupportRoutes(authz, { path, settings, name? }): Hono<SettingsRouterEnv>`                                                                     | `<path>/options`, `<path>/subjects/...` and `<path>/records/:collection`, gated by `settings:<settings>` `read`. `name`, such as `SharingRule`, names their operation ids (`authorizationListSharingRuleOptions`); it defaults to `path` in PascalCase.                                                                                                                                                                                                                                                               |
 | `parse`                                                                                                                                                                                                                                                       | const    | `parse.object`, `parse.string`, `parse.strings`, `parse.title`, `parse.resource`, `parse.subjects`, `parse.selection`, `parse.ruleActions`, `parse.rule` | Request body parsers that throw `TypeError`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `validateDataScopeRule`                                                                                                                                                                                                                                       | function | `validateDataScopeRule(authz, rule): void`                                                                                                               | Checks a rule's actions, data scopes and record access against the registered model.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `validateRuleFields`                                                                                                                                                                                                                                          | function | `validateRuleFields(authz, rule): Promise<void>`                                                                                                         | After model validation, await this check before saving to reject strategies that require missing collection fields.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `DatabaseConnectionHandle`                                                                                                                                                                                                                                    | class    | `new DatabaseConnectionHandle(owner, connection?)`; `set(connection)`, `resolve()`                                                                       | Late-bound connection for a store created before setup.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `DatabaseConnectionSource`                                                                                                                                                                                                                                    | type     | `() => DatabaseConnection`                                                                                                                               | What a handle resolves a connection from.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `describeCollection`                                                                                                                                                                                                                                          | function | `describeCollection(connection, name): Promise<AuthorizationCollection \| undefined>`                                                                    | Reads a collection's metadata.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -696,7 +658,7 @@ authz.routes.add('/sharingRules', createRouteHandler(router));
 | `getEffective(subject)`                                                                                                     | `GET /permissionSets?subjectType=&subjectId=`                                                                                                                                                                                 |
 | `listAssignments(key)`, `assign(key, input)`, `revoke(key, id)`                                                             | `/permissionSets/:key/assignments[/:assignmentId]`                                                                                                                                                                            |
 | `loadOptions(path)`, `listSubjects(path, type, query)`, `resolveSubjects(path, type, ids)`, `listRecords(path, collection)` | `/<path>/options`, `/<path>/subjects/...`, `/<path>/records/:collection` (the first page of 100); `path` is a surface such as `permissionSets`, and `listSubjects` sends `query.search` as `q` and answers `{ items, total }` |
-| `inspect(input)`, `inspectBatch(subject, checks)`, `inspectConfigured(subject)`                                             | `POST /inspector/decide`, `POST /inspector/batchDecide`, `GET /inspector/configuredAccess`                                                                                                                                    |
+| `inspect(input)`, `inspectBatch(subject, checks)`, `inspectConfigured(subject)`, `inspectHealth()`                          | `POST /inspector/decide`, `POST /inspector/batchDecide`, `GET /inspector/configuredAccess`, `GET /inspector/health`                                                                                                           |
 
 ## `@nocobase/app-plugin-authorization/client/plugin`
 
@@ -725,3 +687,30 @@ Permission Set reads return an opaque `revision`. Editors should send it as `exp
 ## Member assignment upgrade
 
 Member is a direct creation default for person accounts, with editable grants and removable user assignments. Its built-in set cannot be deleted or assigned to audience subjects. Other configured global default sets retain their independent semantics. Upgrade Authentication, Authorization, and Users together with old writers stopped. Apply database tasks before reopening traffic: `202611010001_authorization_explicit_member_assignments` preserves legacy Member access as direct assignments before removing its global assignment. Existing grants and other roles remain intact, and later removal is not reversed on retry. See the Users package’s Member role upgrade checklist for the required application-page changes and backup recovery.
+
+## Upgrading stored authorization data
+
+Stop every replica, worker and scheduled writer before upgrading. Back up the database and keep all nodes stopped until every migration has committed. Never run an old server against rewritten grants. Roll back the migrations before restarting an older version.
+
+Each plugin owns the migration for its resource names. Freeze the old and new identifiers inside the migration file. Import the versioned helper from `@nocobase/app-plugin-authorization/server`. Do not read the running application's registry. For example, a plugin with a private settings collection can use the following migration.
+
+```ts
+import { defineAuthorizationMigrationV1 } from '@nocobase/app-plugin-authorization/server';
+
+const view = { type: 'resource', id: 'reports', action: 'view' };
+export default defineAuthorizationMigrationV1({
+  name: '202612130001_reports_access',
+  journal: 'reportSettings',
+  mappings: [
+    {
+      from: { type: 'settings', id: 'reporting', action: 'read' },
+      to: [view, { type: 'page', id: 'settings.reports', action: 'access' }],
+    },
+  ],
+  humanOnly: [{ type: 'resource', id: 'reports', action: 'delete' }],
+});
+```
+
+Use a private, durable collection with a unique string `key` of at least 128 characters, a JSON `value` and a datetime `updatedAt`. Keep its contents inaccessible to application users. A plugin without settings must supply equivalent storage before this migration. Keep the journal through the rollback window. It records only changed columns. Rollback refuses to overwrite subsequent edits. Resolve conflicts offline and retry. Permission sets get a fresh revision in both directions.
+
+Map each old operation once. Use separate migrations for chained renames. Keep scope names stable and split rules that would span multiple resources beforehand. The helper skips absent optional plugins. It rewrites role grants, format-2 key permissions and object limits, nested metadata permissions, system key import digests, default access, sharing and restriction rules, and agent action lists. Legacy group selections still use the API key plugin's group converter. Page grants never become API access. A structured audit event identifies each affected key and the actions removed for page or human-only access. It contains no key material.

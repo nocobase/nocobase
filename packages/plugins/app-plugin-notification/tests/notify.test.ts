@@ -7,22 +7,26 @@ import type {
   ChannelPreparationInput,
   ChannelSendInput,
   NotificationContent,
-} from '../server/channel-type.js';
+} from '@nocobase/notification';
 import {
   createNotificationManager,
   NotificationKindNotFoundError,
   NotificationPreferenceError,
-} from '../server/manager.js';
+} from '@nocobase/notification';
 import type {
   NotificationPreferenceRecord,
   NotificationPreferenceStore,
-} from '../server/preferences.js';
+} from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
-import { DatabaseNotificationStore } from '../server/store.js';
-import { NotificationTemplateRegistry } from '../server/templates.js';
-import { notificationUserLocalesToken } from '../server/tokens.js';
+import { DatabaseNotificationDeliveryStore } from '@nocobase/notification';
+import {
+  NotificationTemplateRegistry,
+  type NotificationChannelPolicy,
+  type NotificationKindDefinition,
+} from '../server/templates.js';
+import { notificationLocaleResolverToken as notificationUserLocalesToken } from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
-import type { ProviderSendResult } from '../server/types.js';
+import type { ProviderSendResult } from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
@@ -64,6 +68,9 @@ class MemoryPreferenceStore implements NotificationPreferenceStore {
 function harness(
   options: {
     readonly emailOnly?: boolean;
+    readonly content?: NotificationKindDefinition['content'];
+    readonly senderManaged?: boolean;
+    readonly policies?: Record<string, NotificationChannelPolicy>;
     readonly database?: DatabaseManager;
     readonly initializeInbox?: () => Promise<void>;
     /** Each person's chosen language. */
@@ -131,6 +138,11 @@ function harness(
     (recipient) => (recipient as { id: string }).id,
   );
   const kinds = new NotificationTemplateRegistry();
+  const policies: Record<string, NotificationChannelPolicy> =
+    options.policies ??
+    (options.emailOnly
+      ? { email: 'on' }
+      : { 'in-app': 'required', email: 'on', 'web-push': 'off' });
   kinds.register({
     id: 'approval.requested',
     contributor: '@example/approvals',
@@ -142,18 +154,23 @@ function harness(
     locales: ['en-US', 'zh-CN'],
     languagePolicy: 'The application language',
     variables: [{ name: 'title', description: 'Request title' }],
-    channels: options.emailOnly
-      ? { email: 'on' }
-      : { 'in-app': 'required', email: 'on', 'web-push': 'off' },
-    content: ({ locale, data }) => ({
-      title: `${locale}: ${String(data.title)}`,
-      body: 'Please review.',
-    }),
+    ...(options.senderManaged
+      ? {
+          channelSelection: 'sender' as const,
+          channels: ['in-app', 'email', 'web-push'],
+        }
+      : { channels: policies }),
+    content:
+      options.content ??
+      (({ locale, data }) => ({
+        title: `${locale}: ${String(data.title)}`,
+        body: 'Please review.',
+      })),
     sample: { title: 'Sample' },
   });
   const preferences = new MemoryPreferenceStore();
   const store = options.database
-    ? new DatabaseNotificationStore(options.database)
+    ? new DatabaseNotificationDeliveryStore(options.database)
     : new FakeNotificationStore();
   const channels = {
     inbox: { type: 'in-app', enabled: true },
@@ -167,6 +184,8 @@ function harness(
     registry,
     kinds,
     preferences,
+    publicOrigin: 'https://tasks.example.test',
+    publicBasePath: '/main',
     defaultLocale: () => 'zh-CN',
     ...(options.locales
       ? {
@@ -194,6 +213,70 @@ function harness(
 }
 
 describe('notify()', () => {
+  it('renders each channel and language once and stores all deliveries under one notification', async () => {
+    const database = await createNotificationTestDatabase();
+    const content = vi.fn(
+      ({
+        locale,
+        channelType,
+        targetUrl,
+      }: {
+        locale: string;
+        channelType?: string;
+        targetUrl?: string;
+      }) => ({
+        title: locale,
+        body: channelType === 'email' ? `Review ${targetUrl} today.` : 'Review',
+        ...(channelType === 'email' && {
+          html: '<p>Review</p>',
+        }),
+      }),
+    );
+    const h = harness({
+      database: database.database,
+      content,
+      locales: { bob: 'en-US' },
+      policies: { 'in-app': 'required', email: 'on', 'web-push': 'on' },
+      devices: { alice: ['phone'] },
+    });
+    try {
+      const target = { type: 'route', path: '/requests/42' } as const;
+      const result = await h.manager.notify('approval.requested', {
+        to: ['alice', 'bob', 'carol'],
+        target,
+      });
+      expect(content).toHaveBeenCalledTimes(4);
+      for (const [context] of content.mock.calls)
+        expect(context.targetUrl).toBe(
+          'https://tasks.example.test/main/requests/42',
+        );
+      expect(h.composed).toMatchObject([
+        { type: 'in-app', content: { title: 'zh-CN', body: 'Review', target } },
+        { type: 'in-app', content: { title: 'en-US', body: 'Review', target } },
+        {
+          type: 'email',
+          content: {
+            title: 'zh-CN',
+            body: 'Review https://tasks.example.test/main/requests/42 today.',
+            html: '<p>Review</p>',
+            target,
+          },
+        },
+        {
+          type: 'web-push',
+          content: { title: 'zh-CN', body: 'Review', target },
+        },
+      ]);
+      expect(await h.store.listLogs()).toHaveLength(1);
+      expect(
+        await h.store.listDeliveries(result.send!.notificationId),
+      ).toHaveLength(6);
+    } finally {
+      await h.manager.close();
+      await database.destroy();
+    }
+  });
+
   it('sends each person on the channels the kind and their preferences select, as one send', async () => {
     const h = harness();
     try {
@@ -237,6 +320,181 @@ describe('notify()', () => {
     }
   });
 
+  it('rejects per-event channel selection for a kind with personal preferences', async ({
+    onTestFinished,
+  }) => {
+    const h = harness();
+    onTestFinished(() => h.manager.close());
+    for (const channelTypes of [[], ['email']]) {
+      await expect(
+        h.manager.notify('approval.requested', { to: ['alice'], channelTypes }),
+      ).rejects.toThrow('Only a sender-managed');
+    }
+  });
+
+  it('records a source label and route path, and refuses an outside link or an empty label', async ({
+    onTestFinished,
+  }) => {
+    const h = harness();
+    onTestFinished(() => h.manager.close());
+    const result = await h.manager.notify('approval.requested', {
+      to: ['alice'],
+      source: {
+        type: 'purchaseOrder',
+        referenceId: 'order-5',
+        label: 'PO-000005',
+        path: '/orders/order-5',
+      },
+    });
+    expect(await h.store.getLog(result.send!.notificationId)).toMatchObject({
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourceLabel: 'PO-000005',
+      sourcePath: '/orders/order-5',
+    });
+    for (const [source, message] of [
+      [{ label: '   ' }, 'source label'],
+      [{ label: 'x'.repeat(192) }, 'source label'],
+      [{ path: 'https://example.com/orders/1' }, 'source path'],
+      [{ path: '//example.com/orders/1' }, 'source path'],
+      [{ path: 'orders/1' }, 'source path'],
+    ] as const)
+      await expect(
+        h.manager.notify('approval.requested', {
+          to: ['alice'],
+          source: { type: 'purchaseOrder', ...source },
+        }),
+      ).rejects.toThrow(message);
+  });
+
+  it('delivers exactly the sender selection when every channel is available', async ({
+    onTestFinished,
+  }) => {
+    const h = harness({ senderManaged: true, devices: { alice: ['mobile'] } });
+    onTestFinished(() => h.manager.close());
+    for (const [channelTypes, names] of [
+      [['email'], ['mail']],
+      [
+        ['in-app', 'email', 'web-push'],
+        ['inbox', 'mail', 'push'],
+      ],
+    ] as const) {
+      const result = await h.manager.notify('approval.requested', {
+        to: ['alice'],
+        channelTypes,
+      });
+      expect(
+        result.send?.deliveries.map((delivery) => delivery.channelName).sort(),
+      ).toEqual(names);
+      expect(result.skipped).toEqual([]);
+    }
+  });
+
+  it('delivers a sender-managed kind without consulting or offering personal subscriptions', async ({
+    onTestFinished,
+  }) => {
+    const h = harness({
+      senderManaged: true,
+      initializeInbox: async () => {
+        throw new Error('Inbox offline');
+      },
+    });
+    onTestFinished(() => h.manager.close());
+    const kind = 'approval.requested';
+    await h.preferences.save('alice', [
+      { kind, channelType: 'email', enabled: false },
+    ]);
+    expect(await h.manager.preferencesFor('alice')).toMatchObject({
+      kinds: [],
+      categories: [{ categoryKey: 'approvals', category: 'Approvals' }],
+    });
+    await expect(
+      h.manager.savePreferences('alice', [
+        { kind, channelType: 'email', enabled: false },
+      ]),
+    ).rejects.toBeInstanceOf(NotificationPreferenceError);
+    const send = (channelTypes: string[], idempotencyKey?: string) =>
+      h.manager.notify(kind, { to: ['alice'], channelTypes, idempotencyKey });
+    await expect(h.manager.notify(kind, { to: ['alice'] })).rejects.toThrow(
+      'requires channelTypes',
+    );
+    await expect(send(['sms'])).rejects.toThrow('channelTypes');
+    expect((await send([], 'none')).send).toBeUndefined();
+    expect((await send([], 'none')).send).toBeUndefined();
+    await expect(send(['email'], 'none')).rejects.toMatchObject({
+      code: 'IDEMPOTENCY_KEY_CONFLICT',
+    });
+    await send(['email', 'web-push'], 'subset');
+    expect(
+      (await send(['web-push', 'email', 'email'], 'subset')).send?.deduplicated,
+    ).toBe(true);
+    const result = await h.manager.notify(kind, {
+      to: ['alice'],
+      channelTypes: ['email'],
+    });
+    expect(result.send?.deliveries.map((d) => d.channelName)).toEqual(['mail']);
+    const both = await h.manager.notify(kind, {
+      to: ['alice'],
+      channelTypes: ['in-app', 'email', 'web-push'],
+    });
+    expect(both.send?.deliveries.map((d) => d.channelName)).toEqual(['mail']);
+    expect(both.skipped).toContainEqual({
+      userId: 'alice',
+      channelType: 'in-app',
+      reason: 'no_channel',
+    });
+    expect(h.preferences.listForKind).not.toHaveBeenCalled();
+  });
+
+  it('fails when any required channel type is unavailable, even with another one reachable', async () => {
+    const h = harness({
+      policies: { 'in-app': 'required', email: 'required' },
+    });
+    try {
+      h.channels.mail.enabled = false;
+
+      await expect(
+        h.manager.notify('approval.requested', { to: ['alice'] }),
+      ).rejects.toMatchObject({ code: 'NOTIFICATION_TRANSPORT_UNAVAILABLE' });
+      expect(h.sent).not.toHaveBeenCalled();
+    } finally {
+      await h.manager.close();
+    }
+  });
+
+  it('saves a repeated preference once, with its last choice', async () => {
+    const h = harness();
+    try {
+      const save = vi.spyOn(h.preferences, 'save');
+      await h.manager.savePreferences('alice', [
+        { kind: 'approval.requested', channelType: 'email', enabled: true },
+        { kind: 'approval.requested', channelType: 'email', enabled: false },
+      ]);
+
+      expect(save).toHaveBeenCalledWith('alice', [
+        { kind: 'approval.requested', channelType: 'email', enabled: false },
+      ]);
+    } finally {
+      await h.manager.close();
+    }
+  });
+
+  it('lets a recipient disable an explicitly adjustable inbox', async () => {
+    const h = harness({ policies: { 'in-app': 'on' } });
+    try {
+      await h.manager.savePreferences('alice', [
+        { kind: 'approval.requested', channelType: 'in-app', enabled: false },
+      ]);
+      expect(
+        (await h.manager.notify('approval.requested', { to: ['alice'] }))
+          .skipped,
+      ).toEqual([
+        { userId: 'alice', channelType: 'in-app', reason: 'preference' },
+      ]);
+    } finally {
+      await h.manager.close();
+    }
+  });
   it('honours a turned-off adjustable channel and never drops a required one', async () => {
     const h = harness();
     try {
@@ -504,11 +762,17 @@ describe('notify()', () => {
       const deliveries = await h.store.listDeliveries(
         result.send!.notificationId,
       );
+      expect(
+        deliveries.every((d) => Object.keys(d.messageSnapshot).length === 0),
+      ).toBe(true);
       const titles = Object.fromEntries(
-        deliveries.map((delivery) => [
-          delivery.recipientKey,
-          (delivery.messageSnapshot as { title: string }).title,
-        ]),
+        h.sent.mock.calls.map(([, message]) => {
+          const { recipient, title } = message as {
+            recipient: { address?: string; userId?: string };
+            title: string;
+          };
+          return [recipient.address ?? recipient.userId, title];
+        }),
       );
       // alice chose English; bob chose nothing and carol a language the kind lacks: the application default.
       expect(titles).toEqual({
@@ -561,6 +825,7 @@ describe('notify()', () => {
       ]);
       await expect(h.manager.preferencesFor('alice')).resolves.toEqual({
         channelTypes: ['in-app', 'email', 'web-push'],
+        categories: [{ categoryKey: 'approvals', category: 'Approvals' }],
         kinds: [
           expect.objectContaining({
             id: 'approval.requested',

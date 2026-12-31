@@ -15,8 +15,8 @@ import {
 
 export default class CliBuild extends AppCommand {
   static override summary =
-    "Pack this application's CLI, or the runner, into standalone tarballs the application serves.";
-  static override description = `Packs the command line package.json declares under nocobase.cli (run by @nocobase/app-cli-client, with the skills nocobase.cli.skills names), or with --runner the agent runner, nocobase-runner (@nocobase/agent-runner), into one tarball per platform that bundles its own Node.js, and records each file's SHA-256 and size in the product's manifest:
+    "Pack this application's CLI, the runner, or an installed CLI package into distributable tarballs.";
+  static override description = `Packs the command line package.json declares under nocobase.cli (run by @nocobase/app-cli-client, with the skills nocobase.cli.skills names). Use --runner for nocobase-runner (@nocobase/agent-runner) or --package to select an installed Node.js CLI package with a single bin entry. The bin name becomes the product name. Each platform tarball bundles its own Node.js, and the product's manifest records each file's SHA-256 and size:
 
   <out>/<channel>/<product>/manifest.json
   <out>/<channel>/<product>/<version>/<product>-v<version>-<target>.tar.gz
@@ -28,12 +28,14 @@ The agents plugin serves them from storage/runners/dist (agents.dist.dir) to its
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %>',
     '<%= config.bin %> <%= command.id %> --runner',
+    '<%= config.bin %> <%= command.id %> --package @example/tool --universal',
     '<%= config.bin %> <%= command.id %> --out /tmp/dist --targets darwin-arm64 --host-node',
     '<%= config.bin %> <%= command.id %> --universal',
   ];
 
   static override flags: {
     runner: Interfaces.BooleanFlag<boolean>;
+    package: Interfaces.OptionFlag<string | undefined>;
     out: Interfaces.OptionFlag<string | undefined>;
     channel: Interfaces.OptionFlag<string>;
     targets: Interfaces.OptionFlag<string | undefined>;
@@ -47,6 +49,10 @@ The agents plugin serves them from storage/runners/dist (agents.dist.dir) to its
     runner: Flags.boolean({
       default: false,
       description: `Pack the runner, ${RUNNER_COMMAND}, instead of the application's CLI.`,
+    }),
+    package: Flags.string({
+      description:
+        "Pack an installed Node.js package's single bin entry instead of the application's CLI. Cannot be combined with --runner.",
     }),
     out: Flags.string({
       description:
@@ -65,7 +71,7 @@ The agents plugin serves them from storage/runners/dist (agents.dist.dir) to its
     }),
     version: Flags.string({
       description:
-        "The version to pack as. Defaults to nocobase.cli.version, else the application's version; with --runner, the runner's.",
+        "The version to pack as. Defaults to nocobase.cli.version or the application's version. With --package or --runner, defaults to the selected package's version.",
     }),
     'node-version': Flags.string({
       description:
@@ -89,10 +95,12 @@ The agents plugin serves them from storage/runners/dist (agents.dist.dir) to its
   public async run(): Promise<CliPackResult> {
     const { flags } = await this.parse(CliBuild);
     const application = await readCliApplication(this.rootDir);
-    if (!flags.runner) requireCliBrand(application);
+    if (!flags.runner && flags.package === undefined)
+      requireCliBrand(application);
     const result = await packCli({
       application,
       runner: flags.runner,
+      ...(flags.package === undefined ? {} : { packageName: flags.package }),
       out: path.resolve(
         this.rootDir,
         flags.out ?? path.join('storage', 'runners', 'dist'),

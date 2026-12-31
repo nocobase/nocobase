@@ -12,7 +12,6 @@ import { errorToastOptions } from '@nocobase/app-client';
 import {
   ApiClientError,
   useRealtimeReadiness,
-  useApiClient,
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -42,10 +41,12 @@ import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import {
   CONVERSATIONS_TOPIC,
   type ChatAgent,
-  type ConversationChanged,
+  type ChatAgentCatalog,
   type ConversationDetail,
   type ConversationListQuery,
   type ConversationPage,
+  type ChatPreferences,
+  type ConversationRunner,
   type ConversationSource,
   type MessageAttachment,
   type PageContext,
@@ -55,14 +56,13 @@ import type {
   ModelService,
   ReasoningLevel,
 } from '../../shared/models.js';
-import { useRealtimeTopic } from '../hooks/use-realtime-topic.js';
+import { attachmentsGone } from './unsent-messages.js';
 import { useQuotaExpiry } from '../hooks/use-quota-expiry.js';
-import { RUNNERS_TOPIC } from '../../shared/realtime.js';
 import { errorText } from '../hooks/use-notify.js';
 import { agentsQueryClient } from '../query.js';
 import { useChatController, useChatStream } from './controller.js';
-import { ChatApi } from './api.js';
 import { chatKeys } from './keys.js';
+import { useChatApi } from './use-chat-api.js';
 import {
   EMPTY_MESSAGES,
   messagesReducer,
@@ -73,11 +73,6 @@ import {
 /** How often an open conversation with a run is fetched when no announcement comes. */
 export const CHAT_POLL_MS = 60_000;
 
-export function useChatApi(): ChatApi {
-  const api = useApiClient();
-  return useMemo(() => new ChatApi(api), [api]);
-}
-
 /** A conversation's data must never stand in for another one's (the default keeps the previous key's data). */
 function noPlaceholder(): undefined {
   return undefined;
@@ -87,44 +82,95 @@ function notRetriedOnClientErrors(count: number, error: Error): boolean {
   return !(error instanceof ApiClientError && error.status < 500) && count < 1;
 }
 
-export function isChatPayload(
-  payload: unknown,
-): payload is ConversationChanged {
-  if (!payload || typeof payload !== 'object') return false;
-  const kind = (payload as { kind?: unknown }).kind;
-  return (
-    kind === 'conversation.messages' ||
-    kind === 'conversation.historyReplaced' ||
-    kind === 'conversation.changed' ||
-    kind === 'conversation.messageUpdated'
-  );
-}
+const catalogAgents = (catalog: ChatAgentCatalog): ChatAgent[] => [
+  ...catalog.agents,
+];
+const catalogChatAvailable = (catalog: ChatAgentCatalog): boolean =>
+  catalog.chatAgentsAvailable;
 
-/** The agents the viewer may chat with, with whether each can answer now. */
-export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+/** The agent catalog (`GET agents/chatAgents`), shared by the hooks below. */
+function useChatAgentCatalog<T>(
+  enabled: boolean,
+  select: (catalog: ChatAgentCatalog) => T,
+): UseQueryResult<T> {
   const api = useChatApi();
-  const query = useQuery(
+  return useQuery(
     {
       queryKey: chatKeys.agents,
-      queryFn: () => api.agents(),
+      queryFn: () => api.agentCatalog(),
+      select,
       enabled,
       staleTime: 15_000,
       retry: notRetriedOnClientErrors,
     },
     agentsQueryClient(),
   );
+}
+
+/** The agents the viewer may chat with, with whether each can answer now. */
+export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+  const query = useChatAgentCatalog(enabled, catalogAgents);
   useQuotaExpiry(query.data ?? []);
   return query;
 }
 
-/** Public native chat models; revalidated while open, without turning a failed read into an empty catalog. */
-export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
+/** The online runners a Coding Agent conversation may switch to with its next message; read while `enabled`. */
+export function useConversationRunners(
+  id: string | null,
+  enabled = true,
+): UseQueryResult<ConversationRunner[]> {
+  const api = useChatApi();
+  return useQuery(
+    {
+      queryKey: chatKeys.runners(id ?? ''),
+      queryFn: ({ signal }) => api.conversationRunners(id!, signal),
+      enabled: enabled && id !== null,
+      staleTime: 15_000,
+      retry: notRetriedOnClientErrors,
+    },
+    agentsQueryClient(),
+  );
+}
+
+/**
+ * The reasoning effort the person's new Coding Agent conversations start with when they choose none
+ * (`ChatPreferences.effort`): null for each agent's default, undefined while unknown.
+ */
+export function usePreferredEffort(enabled = true): string | null | undefined {
+  const api = useChatApi();
+  return useQuery(
+    {
+      queryKey: chatKeys.preferences,
+      queryFn: () => api.preferences(),
+      enabled,
+      retry: notRetriedOnClientErrors,
+      select: (preferences: ChatPreferences) => preferences.effort,
+    },
+    agentsQueryClient(),
+  ).data;
+}
+
+/** Whether the viewer can start a Chat Agent conversation now (`meta.chatAgentsAvailable`); undefined while loading. */
+export function useChatAgentsAvailable(enabled = true): boolean | undefined {
+  return useChatAgentCatalog(enabled, catalogChatAvailable).data;
+}
+
+/**
+ * Public native chat models; revalidated while open, without turning a failed read into an empty catalog. With
+ * `chatAgents`, only the Chat Agents' models the caller may chat with, named as the agents (the chat panel's list).
+ */
+export function useChatModels(
+  enabled = true,
+  options: { readonly chatAgents?: boolean } = {},
+): UseQueryResult<ModelService[]> {
   const api = useChatApi();
   const client = agentsQueryClient();
+  const chatAgents = options.chatAgents === true;
+  const key = chatAgents ? chatKeys.chatAgentModels : chatKeys.models;
   const query = useQuery(
     {
-      queryKey: chatKeys.models,
-      queryFn: ({ signal }) => api.models(signal),
+      queryKey: key,
+      queryFn: ({ signal }) => api.models(signal, { chatAgents }),
       enabled,
       staleTime: 15_000,
       retry: false,
@@ -137,7 +183,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     if (!enabled) {
       // Closing the last consumer abandons stale revalidation; active consumers keep their request.
       void client.cancelQueries({
-        queryKey: chatKeys.models,
+        queryKey: key,
         exact: true,
         type: 'inactive',
       });
@@ -148,7 +194,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     const refresh = () => void refetch({ cancelRefetch: false });
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [client, enabled, refetch]);
+  }, [client, enabled, key, refetch]);
   return query;
 }
 
@@ -218,105 +264,6 @@ export function useConversationList(
   );
 }
 
-/**
- * Keeps the conversation details and lists current from the per-user topic. Mounted once, by `ChatProvider` while the
- * chat is available; after a reconnect everything is refetched, since announcements were missed meanwhile.
- */
-export function useChatRealtime(enabled: boolean): void {
-  const queryClient = agentsQueryClient();
-  const controller = useChatController();
-  useRealtimeTopic(
-    enabled ? RUNNERS_TOPIC : null,
-    () => {
-      controller.invalidateQuery(chatKeys.agents);
-    },
-    true,
-  );
-  useRealtimeTopic(
-    enabled ? CONVERSATIONS_TOPIC : null,
-    (payload) => {
-      if (payload === undefined) {
-        for (const query of queryClient
-          .getQueryCache()
-          .findAll({ queryKey: chatKeys.all })) {
-          const key = query.queryKey;
-          if (
-            key[2] === 'conversation' &&
-            key.length === 4 &&
-            controller.isWatching(String(key[3]))
-          )
-            continue;
-          controller.invalidateQuery(key, true);
-        }
-        controller.reconnect();
-        return;
-      }
-      if (!isChatPayload(payload)) return;
-      const receipt =
-        payload.kind === 'conversation.changed' &&
-        typeof payload.seenSeq === 'number' &&
-        Number.isSafeInteger(payload.seenSeq) &&
-        payload.seenSeq >= 0;
-      if (receipt)
-        controller.observeReceipt(payload.conversationId, payload.seenSeq);
-      const watched = controller.isWatching(payload.conversationId);
-      const ownsSnapshot =
-        watched &&
-        queryClient
-          .getQueryCache()
-          .find({
-            queryKey: chatKeys.conversation(payload.conversationId),
-            exact: true,
-          })
-          ?.isActive();
-      if (
-        !receipt &&
-        !(watched && payload.kind === 'conversation.messageUpdated') &&
-        !(ownsSnapshot && payload.kind === 'conversation.changed')
-      )
-        controller.invalidateLists();
-      if (controller.isWatching(payload.conversationId)) {
-        if (payload.kind === 'conversation.messages')
-          void controller
-            .messagesChanged(payload.conversationId, payload.lastSeq)
-            .catch(() => {});
-        else if (payload.kind === 'conversation.messageUpdated')
-          controller.messageUpdated(
-            payload.conversationId,
-            payload.messageId,
-            payload.revision,
-          );
-        else if (payload.kind === 'conversation.historyReplaced')
-          controller.historyReplaced(payload);
-      }
-      if (payload.kind === 'conversation.changed') {
-        const key = chatKeys.conversation(payload.conversationId);
-        const seenSeq = payload.seenSeq;
-        if (
-          typeof seenSeq === 'number' &&
-          Number.isSafeInteger(seenSeq) &&
-          seenSeq >= 0
-        ) {
-          const current = queryClient.getQueryData<ConversationDetail>(key);
-          if ((current?.seenSeq ?? -1) >= seenSeq) return;
-          const refresh = () => controller.invalidateQuery(key, true);
-          if (
-            !controller.deferReadReceipt(
-              payload.conversationId,
-              seenSeq,
-              refresh,
-            )
-          )
-            refresh();
-        } else {
-          controller.invalidateQuery(key);
-        }
-      }
-    },
-    true,
-  );
-}
-
 export interface ConversationMessages extends MessagesState {
   readonly loadingOlder: boolean;
   readonly error: unknown;
@@ -376,6 +323,8 @@ export function useConversationMessages(
             : record.status === 'unknown' || record.status === 'creationUnknown'
               ? ('unknown' as const)
               : ('sending' as const),
+        attachmentsGone:
+          record.status === 'notSubmitted' && attachmentsGone(record.error),
       }))
     : loaded.state.pending;
   return {
@@ -453,6 +402,8 @@ export function useSendMessage({
   selectedModel,
   webSearch,
   thinking,
+  effort,
+  runnerId,
   editorRevision = 0,
   dispatch,
   onCreated,
@@ -465,6 +416,14 @@ export function useSendMessage({
   readonly webSearch?: boolean;
   /** The thinking level a new, explicitly native conversation starts with; absent leaves the Agent's default. */
   readonly thinking?: ReasoningLevel;
+  /**
+   * A Coding Agent's reasoning effort sent with the message: a level, null for the Agent's default. A new conversation
+   * is created with it too; absent, it is created with the person's preferred effort and its first message carries
+   * the effort the server gave it.
+   */
+  readonly effort?: string | null;
+  /** A Coding Agent's runner the message binds the conversation to, switching from the one it had. */
+  readonly runnerId?: string;
   /** A fresh blank editor must not share pending/unknown creation admission with its predecessor. */
   readonly editorRevision?: number;
   readonly dispatch: Dispatch<MessagesAction>;
@@ -531,11 +490,16 @@ export function useSendMessage({
         content: input.content,
         context: input.context,
         attachments: input.attachments ?? [],
+        ...(effort === undefined ? {} : { effort }),
+        ...(runnerId ? { runnerId } : {}),
         conversationId,
         editorKey,
         create: {
           ...(agentId ? { agentId } : {}),
           source,
+          ...(!conversationId && agentId !== 'online' && effort !== undefined
+            ? { effort }
+            : {}),
           ...(!conversationId && agentId === 'online' && selectedModel
             ? {
                 selectedModel,
@@ -578,6 +542,8 @@ export function useSendMessage({
       selectedModel,
       webSearch,
       thinking,
+      effort,
+      runnerId,
       editorKey,
       dispatch,
       onCreated,

@@ -1,9 +1,11 @@
 import type { ConnectionSummary } from '@nocobase/app-plugin-database-explorer/client';
+import { ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Search, Table2, X } from 'lucide-react';
 import {
   useEffect,
+  useMemo,
   useRef,
   type KeyboardEvent,
   type ReactElement,
@@ -23,9 +25,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { LoadingLine, Recovery, StatusLine } from './feedback.js';
+import {
+  EmptyNotice,
+  FailureNotice,
+  LoadingLine,
+  Recovery,
+} from './feedback.js';
 import { tableMatches, type TableListing } from './model.js';
-import { describeFailure, type ReadState } from './read.js';
+import { describeFailure, isReading, type ReadState } from './read.js';
 
 export interface TablesPanelProps {
   readonly className?: string;
@@ -78,10 +85,23 @@ export function TablesPanel({
 }: TablesPanelProps): ReactElement {
   const { t } = useTranslation();
   const listRef = useRef<HTMLUListElement>(null);
-  const items = tables.status === 'ready' ? tables.data.items : [];
-  const matched = items.filter((item) => tableMatches(query, item));
-  const searching = Boolean(query.trim());
+  const searchRef = useRef<HTMLInputElement>(null);
   const ready = tables.status === 'ready';
+  const items = useMemo(
+    () => (tables.status === 'ready' ? tables.data.items : []),
+    [tables],
+  );
+  const matched = useMemo(
+    () => items.filter((item) => tableMatches(query, item)),
+    [items, query],
+  );
+  const searching = Boolean(query.trim());
+  // With no table at all there is nothing to search or count.
+  const bare = ready && !items.length && !searching;
+  // Worked out once rather than per row: a long list would otherwise scan itself for every row it draws.
+  const selectedListed = Boolean(
+    selected && matched.some((item) => item.name === selected),
+  );
 
   // Bring the open table into view when the list first shows it, such as after a refresh or a shared link.
   // Only the list scrolls, so the page keeps its own position.
@@ -98,11 +118,18 @@ export function TablesPanel({
       list.scrollTop = top - (list.clientHeight - item.offsetHeight) / 2;
   }, [ready, selected]);
 
+  const clearSearch = () => {
+    onQuery('');
+    searchRef.current?.focus();
+  };
+
   const failure =
-    tables.status === 'error' ? describeFailure(tables.error) : undefined;
+    tables.status === 'error'
+      ? describeFailure(tables.error, 'list')
+      : undefined;
   const partialFailure =
     ready && tables.data.error !== undefined
-      ? describeFailure(tables.data.error)
+      ? describeFailure(tables.data.error, 'list')
       : undefined;
 
   return (
@@ -145,6 +172,7 @@ export function TablesPanel({
                     {item.dialect}
                   </span>
                   {item.isDefault ? (
+                    // ui-component-exception: a connection marker (default), not a status or other enumerated value
                     <Badge variant='secondary' data-size='sm'>
                       {t('databaseExplorer.defaultConnection')}
                     </Badge>
@@ -169,6 +197,7 @@ export function TablesPanel({
                 .join(' · ')}
             </span>
             {summary.isDefault ? (
+              // ui-component-exception: a connection marker (default), not a status or other enumerated value
               <Badge variant='secondary' data-size='sm'>
                 {t('databaseExplorer.defaultConnection')}
               </Badge>
@@ -178,50 +207,56 @@ export function TablesPanel({
       </div>
 
       {!summary ? (
-        <StatusLine notice='connectionNotFound' />
+        <FailureNotice failure='connectionNotFound' />
       ) : (
         <>
-          <div className='flex shrink-0 flex-col gap-2 p-3'>
-            <InputGroup>
-              <InputGroupAddon>
-                <Search aria-hidden='true' />
-              </InputGroupAddon>
-              <InputGroupInput
-                id='database-explorer-table-search'
-                type='search'
-                aria-label={t('databaseExplorer.searchTables')}
-                placeholder={t('databaseExplorer.searchTables')}
-                value={query}
-                onChange={(event) => onQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'ArrowDown') return;
-                  const current = listRef.current?.querySelector<HTMLElement>(
-                    '[aria-current="true"]',
-                  );
-                  if (current) current.focus();
-                  else moveFocus(listRef.current, 'Home');
-                  event.preventDefault();
-                }}
-              />
-              {query ? (
-                <InputGroupAddon align='inline-end'>
-                  <InputGroupButton
-                    size='icon-xs'
-                    aria-label={t('databaseExplorer.clearSearch')}
-                    title={t('databaseExplorer.clearSearch')}
-                    onClick={() => {
-                      onQuery('');
-                      document
-                        .getElementById('database-explorer-table-search')
-                        ?.focus();
-                    }}
-                  >
-                    <X />
-                  </InputGroupButton>
+          <div
+            className={cn(
+              'flex shrink-0 flex-col gap-2 p-3',
+              bare && !partialFailure && 'hidden',
+            )}
+          >
+            {bare ? null : (
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden='true' />
                 </InputGroupAddon>
-              ) : null}
-            </InputGroup>
-            {ready ? (
+                <InputGroupInput
+                  ref={searchRef}
+                  id='database-explorer-table-search'
+                  type='search'
+                  aria-label={t('databaseExplorer.searchTables')}
+                  placeholder={t('databaseExplorer.searchTables')}
+                  value={query}
+                  onChange={(event) => onQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ArrowDown') return;
+                    const current = listRef.current?.querySelector<HTMLElement>(
+                      '[aria-current="true"]',
+                    );
+                    // With nothing listed the key keeps its default, rather than being swallowed.
+                    if (current) current.focus();
+                    else if (!moveFocus(listRef.current, 'Home')) return;
+                    event.preventDefault();
+                  }}
+                />
+                {query ? (
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupButton
+                      // A larger target on touch screens, where the small one is hard to hit.
+                      size='icon-xs'
+                      className='max-sm:size-8'
+                      aria-label={t('databaseExplorer.clearSearch')}
+                      title={t('databaseExplorer.clearSearch')}
+                      onClick={clearSearch}
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                ) : null}
+              </InputGroup>
+            )}
+            {ready && matched.length ? (
               <p
                 role='status'
                 className='text-xs text-muted-foreground'
@@ -245,15 +280,18 @@ export function TablesPanel({
                 role='alert'
                 className='flex flex-col items-start gap-2 rounded-md border border-dashed p-3 text-xs'
               >
-                <p>{t('databaseExplorer.partial', { count: items.length })}</p>
+                <p>
+                  {t('databaseExplorer.partial', { count: items.length })}{' '}
+                  {t(`databaseExplorer.notice.${partialFailure}`)}
+                </p>
                 <Recovery failure={partialFailure} onRetry={tables.reload} />
               </div>
             ) : null}
             {ready &&
             searching &&
             selected &&
-            items.some((item) => item.name === selected) &&
-            !matched.some((item) => item.name === selected) ? (
+            !selectedListed &&
+            items.some((item) => item.name === selected) ? (
               <p className='text-xs text-muted-foreground wrap-anywhere'>
                 {t('databaseExplorer.selectedHidden', { table: selected })}
               </p>
@@ -270,14 +308,18 @@ export function TablesPanel({
               }
             />
           ) : failure ? (
-            <div className='flex flex-col items-center gap-2 pb-4'>
-              <StatusLine notice={failure} />
-              <Recovery failure={failure} onRetry={tables.reload} />
-            </div>
-          ) : !items.length ? (
-            <StatusLine notice='noTables' />
+            <FailureNotice
+              failure={failure}
+              retrying={isReading(tables)}
+              onRetry={tables.reload}
+            />
+          ) : bare ? (
+            // A walk that stopped before its first table says so above; it does not mean the connection has none.
+            partialFailure ? null : (
+              <EmptyNotice notice='noTables' />
+            )
           ) : !matched.length ? (
-            <StatusLine notice='noResults' />
+            <ListNoResults density='inline' onClear={clearSearch} />
           ) : (
             <ul
               ref={listRef}
@@ -293,10 +335,7 @@ export function TablesPanel({
               {matched.map((item, index) => {
                 const current = item.name === selected;
                 // The list is one Tab stop: the open table, or the first when it is not listed; arrows move within.
-                const tabStop =
-                  selected && matched.some((entry) => entry.name === selected)
-                    ? current
-                    : index === 0;
+                const tabStop = selectedListed ? current : index === 0;
                 const primary = item.title ?? item.name;
                 const secondary = [
                   item.title ? item.name : undefined,
@@ -332,7 +371,15 @@ export function TablesPanel({
                           {primary}
                         </span>
                         {item.kind !== 'table' ? (
-                          <Badge variant='outline' className='shrink-0'>
+                          // ui-component-exception: labels a view or other object kind beside its name, not a status
+                          <Badge
+                            variant='outline'
+                            // On the selected row's tint an outline badge would fade into it, in dark mode most.
+                            className={cn(
+                              'shrink-0',
+                              current && 'bg-background',
+                            )}
+                          >
                             {t(`databaseExplorer.kind.${item.kind}`, {
                               defaultValue: item.kind,
                             })}

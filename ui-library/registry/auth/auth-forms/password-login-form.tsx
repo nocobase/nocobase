@@ -99,6 +99,7 @@ export function PasswordLoginForm({
             id={identifierId}
             name='identifier'
             onChange={(event) => setIdentifier(event.target.value)}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             value={identifier}
             {...invalidProps(identifierId, fieldErrors?.identifier)}

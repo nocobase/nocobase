@@ -4,7 +4,13 @@ import {
   type ProvisionedTestDatabases,
 } from '@nocobase/db-testing';
 // @vitest-environment node
-import { mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  rmSync,
+} from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +26,9 @@ import {
   type DatabasePlanEntry,
 } from '../src/database-command.ts';
 import { CommandError } from '../src/command/errors.ts';
+import BackupCreate from '../src/commands/backup/create.ts';
+import BackupVerify from '../src/commands/backup/verify.ts';
+import BackupRestore from '../src/commands/backup/restore.ts';
 import AppDbApply from '../src/commands/db/apply.ts';
 import AppDbRedo from '../src/commands/db/redo.ts';
 import AppDbRepair from '../src/commands/db/repair.ts';
@@ -79,6 +88,76 @@ async function failure(promise: Promise<unknown>): Promise<CommandError> {
   expect(error).toBeInstanceOf(CommandError);
   return error as CommandError;
 }
+
+it('backs up, verifies and restores Drive files with an unsupported database dialect', async () => {
+  const { bind, paths, runtime } = databaseCommandFixture();
+  const createApp = runtime.createApp;
+  runtime.createApp = async (loaded) => {
+    const app = await createApp(loaded);
+    app.config.mergeDefaults({
+      app: { name: 'test-app', publicBasePath: '/' },
+      database: {
+        default: 'main',
+        connections: { main: { dialect: 'oracle' } },
+      },
+      drive: {
+        default: 'local',
+        disks: {
+          local: {
+            driver: 'fs',
+            location: paths.storage('files'),
+            visibility: 'private',
+          },
+          remote: {
+            driver: 's3',
+            bucket: 'uploads',
+            region: 'us-east-1',
+            visibility: 'private',
+          },
+        },
+      },
+    });
+    return app;
+  };
+  mkdirSync(paths.storage('files'), { recursive: true });
+  const upload = paths.storage('files/report.txt');
+  const archive = paths.root('files.tar.gz');
+  writeFileSync(upload, 'original');
+  const flags = ['--files-only', '--json'];
+  const created = await runAppCommand(bind(BackupCreate), [
+    '--output',
+    archive,
+    ...flags,
+  ]);
+  expect(created.json()).toMatchObject({
+    ok: true,
+    result: {
+      manifest: {
+        connections: [],
+        disks: [
+          { mode: 'files', count: 1 },
+          { mode: 'reference', bucket: 'uploads' },
+        ],
+      },
+    },
+  });
+  expect(
+    (await runAppCommand(bind(BackupVerify), [archive, ...flags])).json(),
+  ).toMatchObject({ ok: true });
+  writeFileSync(upload, 'later');
+  const restored = await runAppCommand(bind(BackupRestore), [
+    archive,
+    ...flags,
+  ]);
+  expect(restored.json()).toMatchObject({
+    ok: true,
+    result: {
+      connections: [],
+      disks: [{ status: 'restored' }, { status: 'skipped' }],
+    },
+  });
+  expect(readFileSync(upload, 'utf8')).toBe('original');
+});
 
 it('reports both kinds per connection and honors manual selection', async () => {
   const { runtime, command, migration } = await fixture();

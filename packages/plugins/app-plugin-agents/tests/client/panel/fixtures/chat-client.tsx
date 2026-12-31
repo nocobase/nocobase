@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,6 +29,7 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../client/chat/message-model.js';
@@ -61,6 +64,10 @@ import type {
 import type { ModelService } from '../../../../shared/models.js';
 import { BotIcon } from 'lucide-react';
 import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../client/chat/run-tool-activity.js';
+import {
   type ContextType,
   createContext,
   useCallback,
@@ -81,6 +88,7 @@ import {
   uiItemKey as realUIItemKey,
   snapshotUIContext as realSnapshotUIContext,
 } from '../../../../client/chat/context-model.js';
+export { withCarriedContext } from '../../../../client/chat/context-model.js';
 import { clonePageUIContext } from '../../../../shared/page-ui-context.js';
 
 // The preview's stand-in for @nocobase/app-plugin-agents/client/chat, aliased in vite.config.ts and mocked with it in
@@ -101,75 +109,6 @@ const zh =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('lang') === 'zh-CN';
 const L = (en: string, cn: string): string => (zh ? cn : en);
-
-const AGENTS: readonly ChatAgent[] = [
-  {
-    id: 'assistant',
-    name: L('Assistant', '助手'),
-    description: 'Everyday coding and writing.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: true,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'coder',
-    name: L('Coding agent', '编码 Agent'),
-    description: 'Works in a repository on a runner.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: true,
-    isMyDefault: false,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'release',
-    name: L('Release manager', '发布经理'),
-    description: null,
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
-    personalOnly: true,
-  },
-  {
-    id: 'online',
-    name: L('Online agent', '在线 Agent'),
-    description: 'Chat with a configured model and registered tools.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: true, reason: null, onlineRunners: 0 },
-    personalOnly: false,
-  },
-];
-
-/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
-function configuredAgents(): readonly ChatAgent[] {
-  const only =
-    typeof window === 'undefined'
-      ? null
-      : new URLSearchParams(window.location.search).get('agents');
-  if (only === 'none') return [];
-  return only === 'online'
-    ? AGENTS.filter((agent) => agent.id === 'online')
-    : only === 'runner'
-      ? AGENTS.filter((agent) => agent.id !== 'online')
-      : AGENTS;
-}
 
 const MODELS: readonly ModelService[] = [
   {
@@ -202,6 +141,85 @@ const MODELS: readonly ModelService[] = [
     ],
   },
 ];
+
+/** A Chat Agent for each demo model, named as the model. */
+const CHAT_AGENTS: readonly ChatAgent[] = MODELS.flatMap((service) =>
+  service.models.map((model): ChatAgent => ({
+    id: `chat-${model.value}`,
+    name: model.label ?? model.value,
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'online',
+    chatModel: { modelService: service.name, model: model.value },
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: true, reason: null, onlineRunners: 0 },
+    personalOnly: false,
+  })),
+);
+
+const AGENTS: readonly ChatAgent[] = [
+  {
+    id: 'assistant',
+    name: L('Assistant', '助手'),
+    description: 'Everyday coding and writing.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: true,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'coder',
+    name: L('Coding agent', '编码 Agent'),
+    description: 'Works in a repository on a runner.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: true,
+    isMyDefault: false,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'release',
+    name: L('Release manager', '发布经理'),
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
+    personalOnly: true,
+  },
+  ...CHAT_AGENTS,
+];
+
+/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
+function configuredAgents(): readonly ChatAgent[] {
+  const only =
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('agents');
+  if (only === 'none') return [];
+  return only === 'online'
+    ? AGENTS.filter((agent) => agent.mode === 'online')
+    : only === 'runner'
+      ? AGENTS.filter((agent) => agent.mode !== 'online')
+      : AGENTS;
+}
 
 function agentRef(id: string): ConversationDetail['agent'] {
   const agent = AGENTS.find((candidate) => candidate.id === id);
@@ -584,10 +602,10 @@ function initialStore(): Store {
           lastMessageAt: ago(2),
         },
       ),
-      // Online agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
+      // Chat Agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
       conversation(
         'release-plan',
-        'online',
+        'chat-fast',
         L('Plan the onboarding release', '规划新手引导发布'),
         {
           lastMessageAt: ago(3),
@@ -595,10 +613,10 @@ function initialStore(): Store {
           execution: { status: 'idle' },
         },
       ),
-      // Online agent, archived.
+      // Chat Agent, archived.
       conversation(
         'naming',
-        'online',
+        'chat-deep',
         L('Name the onboarding checklist', '给新手清单起名'),
         {
           lastMessageAt: ago(300),
@@ -674,7 +692,7 @@ function initialStore(): Store {
           'assistant',
           'Here are three: **First steps**, **Getting started** and **Welcome checklist**.',
           {
-            metadata: { agentId: 'online', sourceUserMessageId: 'naming-1' },
+            metadata: { agentId: 'chat-deep', sourceUserMessageId: 'naming-1' },
           },
         ),
       ],
@@ -749,7 +767,7 @@ function initialStore(): Store {
           ),
           {
             metadata: {
-              agentId: 'online',
+              agentId: 'chat-fast',
               sourceUserMessageId: 'release-plan-1',
             },
           },
@@ -862,6 +880,7 @@ const chats = new Map<string, SDKChat<Chat.AppUIMessage>>();
 const demoWatermarks = new Map<string, number>();
 const stopReplies = new Map<string, () => void>();
 let generation = 0;
+let scopedSeed = 0;
 function demoChat(id: string): SDKChat<Chat.AppUIMessage> {
   let chat = chats.get(id);
   if (!chat) {
@@ -902,7 +921,15 @@ function useStore(): Store {
 const replyTimers = new Set<ReturnType<typeof setTimeout>>();
 
 /** Puts the sample conversations back; the tests call it between cases. */
+/** What the full-page view last reported to the panel's tracking: how the Agent button reaches its composer. */
+export const pageComposer: { current: Chat.ChatPageComposer | null } = {
+  current: null,
+};
+
 export function resetChatDemo(): void {
+  attachmentCalls.uploaded = [];
+  attachmentCalls.discarded = [];
+  pageComposer.current = null;
   generation++;
   for (const stop of stopReplies.values()) stop();
   stopReplies.clear();
@@ -921,7 +948,7 @@ export function resetChatDemo(): void {
   update(() => initialStore());
 }
 
-function patchConversation(
+export function patchConversation(
   id: string,
   patch: (current: ConversationDetail) => ConversationDetail,
 ): ConversationDetail | undefined {
@@ -1005,6 +1032,7 @@ function answer(conversationId: string, agentId: string): Response {
         createdAt,
         agentId,
         sourceUserMessageId,
+        executionId: `run-${id}`,
       },
       parts: [{ type: 'text', text: REPLY.slice(0, length), state: 'done' }],
     };
@@ -1041,6 +1069,7 @@ function answer(conversationId: string, agentId: string): Response {
             agentId,
             revision: 0,
             sourceUserMessageId,
+            executionId: `run-${id}`,
           },
         });
         output.enqueue({ type: 'text-start', id: 'text' });
@@ -1246,6 +1275,7 @@ const unavailable: Chat.ChatPanelValue = {
   conversationId: null,
   newAgentId: null,
   openChat: noop,
+  openScopedChat: async () => undefined,
   closeChat: noop,
   toggleChat: noop,
   setMode: noop,
@@ -1254,6 +1284,7 @@ const unavailable: Chat.ChatPanelValue = {
   pinned: [],
   clearPinned: noop,
   draft: null,
+  emptyIntroHidden: false,
   composerRevision: 0,
   source: 'panel',
   resetSource: noop,
@@ -1356,6 +1387,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     conversationId: null as string | null,
     newAgentId: null as string | null,
     agentMode: null as ConversationMode | null,
+    scoped: null as Chat.ChatScopedConversation | null,
   });
   const memoryKey = `demo:${memoryScope ?? ''}`;
   const [lastAgentId, setLastAgentId] = useState(() =>
@@ -1381,9 +1413,11 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   useLayoutEffect(() => {
     conversationRef.current = state.conversationId;
   }, [state.conversationId]);
+  const [emptyIntroHidden, setEmptyIntroHidden] = useState(false);
   const resetComposer = useCallback((options: Chat.OpenChatOptions = {}) => {
     setComposerRevision((revision) => revision + 1);
     setDraft(null);
+    setEmptyIntroHidden(Boolean(options.hideEmptyIntro));
     setPinned([]);
     setContextChange((current) => ({
       revision: (current?.revision ?? 0) + 1,
@@ -1419,12 +1453,16 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
         (options.conversationId === null ||
           options.conversationId !== conversationRef.current);
       if (fresh) resetComposer(options);
-      else if (options.pin || options.uiSources !== undefined)
-        setContextChange((current) => ({
-          revision: current?.revision ?? 0,
-          pin: options.pin,
-          uiSources: options.uiSources,
-        }));
+      else {
+        if (options.pin || options.uiSources !== undefined)
+          setContextChange((current) => ({
+            revision: current?.revision ?? 0,
+            pin: options.pin,
+            uiSources: options.uiSources,
+          }));
+        if (options.hideEmptyIntro !== undefined)
+          setEmptyIntroHidden(options.hideEmptyIntro);
+      }
       if (options.conversationId !== undefined)
         conversationRef.current = options.conversationId;
       setState((current) => ({
@@ -1454,6 +1492,54 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     },
     [resetComposer],
   );
+  // Like the real provider: the scoped conversation is kept when it has no message yet or is about the same subject.
+  const scopedRef = useRef<Chat.ChatScopedConversation | null>(null);
+  const openScopedChat = useCallback(
+    async ({ scope, subject, ...open }: Chat.OpenScopedChatOptions) => {
+      const previous = scopedRef.current;
+      const scoped =
+        previous &&
+        previous.conversationId === conversationRef.current &&
+        previous.scope === scope
+          ? previous
+          : null;
+      const reuse =
+        scoped !== null &&
+        ((subject !== undefined && scoped.subject === subject) ||
+          !store.messages[scoped.conversationId]?.length);
+      let id = scoped?.conversationId ?? '';
+      if (!reuse) {
+        const agent = CHAT_AGENTS[0]!;
+        id = `scoped-${Date.now().toString(36)}-${++scopedSeed}`;
+        const created = conversation(id, agent.id, '', {
+          title: null,
+          mode: 'online',
+          execution: { status: 'idle' },
+          lastMessageAt: new Date().toISOString(),
+        });
+        update((current) => ({
+          ...current,
+          conversations: [created, ...current.conversations],
+          messages: { ...current.messages, [id]: [] },
+        }));
+      }
+      // Its own context and draft replace what an earlier open left.
+      if (reuse) {
+        setPinned([]);
+        setContextChange((current) => ({
+          revision: (current?.revision ?? 0) + 1,
+          pin: open.pin,
+          uiSources: open.uiSources,
+        }));
+        setEmptyIntroHidden(Boolean(open.hideEmptyIntro));
+      }
+      openChat({ ...open, draft: open.draft ?? '', conversationId: id });
+      const next = { conversationId: id, scope, subject: subject ?? null };
+      scopedRef.current = next;
+      setState((current) => ({ ...current, scoped: next }));
+    },
+    [openChat],
+  );
   const closeChat = useCallback(
     () => setState((current) => ({ ...current, open: false })),
     [],
@@ -1479,6 +1565,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       ...state,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       setMode: (mode) => setState((current) => ({ ...current, mode })),
@@ -1502,6 +1589,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       pinned,
       clearPinned: () => setPinned([]),
       draft,
+      emptyIntroHidden,
       composerRevision,
       source,
       resetSource: () => setSource('panel'),
@@ -1525,10 +1613,12 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       state,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       pinned,
       draft,
+      emptyIntroHidden,
       composerRevision,
       resetComposer,
       source,
@@ -1666,7 +1756,13 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   );
 
   const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, returnTo: () => null }),
+    () => ({
+      enter: () => noop,
+      composer: (composer) => {
+        pageComposer.current = composer;
+      },
+      returnTo: () => null,
+    }),
     [],
   );
 
@@ -1697,9 +1793,37 @@ function query<T>(data: T | undefined): never {
 export const useChatAgents: typeof Chat.useChatAgents = () =>
   query([...configuredAgents()]);
 
+export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
+  configuredAgents().some((agent) => agent.mode === 'online');
+
+export const useDefaultChatAgent: typeof Chat.useDefaultChatAgent = (
+  picked = null,
+) => {
+  const panel = useChatPanel();
+  const agents = useChatAgents().data ?? [];
+  const first = agents.find((agent) => agent.mode === 'online') ?? null;
+  return {
+    agent:
+      picked === 'online'
+        ? first
+        : (newConversationAgent(agents, picked, panel.lastAgentId) ?? first),
+    agents,
+    ready: true,
+    loading: false,
+    chatAgentsAvailable: !!first,
+    remember: (id) => panel.rememberAgent?.(id),
+  };
+};
+
+// The demo's runners report no runtimes to switch to and the person keeps every agent's default effort.
+export const useConversationRunners: typeof Chat.useConversationRunners = () =>
+  query([]);
+
+export const usePreferredEffort: typeof Chat.usePreferredEffort = () => null;
+
 export const useChatModels: typeof Chat.useChatModels = () =>
   query(
-    configuredAgents().some((agent) => agent.id === 'online')
+    configuredAgents().some((agent) => agent.mode === 'online')
       ? [...MODELS]
       : [],
   );
@@ -1804,6 +1928,27 @@ export const useConversation: typeof Chat.useConversation = (
   );
 };
 
+/**
+ * The server's `agentId` filter, over what it stores rather than the summary it returns: a Chat Agent's chat is kept
+ * with agent id `0` and its Chat Agent's model service and model, so a Chat Agent finds its chats by that model.
+ */
+function matchesAgentFilter(item: ConversationDetail, agentId: string) {
+  const online = item.mode === 'online';
+  const storedModel = online
+    ? CHAT_AGENTS.find((agent) => agent.id === item.agent.id)?.chatModel
+    : undefined;
+  if (agentId === 'online') return online;
+  const chatModel = CHAT_AGENTS.find(
+    (agent) => agent.id === agentId,
+  )?.chatModel;
+  if (!chatModel) return !online && item.agent.id === agentId;
+  return (
+    online &&
+    storedModel?.modelService === chatModel.modelService &&
+    storedModel.model === chatModel.model
+  );
+}
+
 export const useConversationList: typeof Chat.useConversationList = (
   filter,
 ) => {
@@ -1814,9 +1959,9 @@ export const useConversationList: typeof Chat.useConversationList = (
       (item) =>
         (filter.archived === 'all' ||
           Boolean(item.archivedAt) === Boolean(filter.archived)) &&
-        (!filter.agentId || item.agent.id === filter.agentId) &&
+        (!filter.agentId || matchesAgentFilter(item, filter.agentId)) &&
         (!filter.mode ||
-          (item.agent.id === 'online') === (filter.mode === 'online')) &&
+          (item.mode === 'online') === (filter.mode === 'online')) &&
         (!filter.source || item.source === filter.source) &&
         (!q ||
           (item.title ?? '').toLowerCase().includes(q) ||
@@ -1861,18 +2006,27 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
   conversationId,
   agentId,
   source,
+  selectedModel,
   onCreated,
 }) =>
   useCallback(
     (input) => {
       let id = conversationId;
-      const agent = AGENTS.find((candidate) => candidate.id === agentId);
+      // A Chat Agent's chat is created as `online`, with the agent's model.
+      const agent = AGENTS.find((candidate) =>
+        agentId === 'online'
+          ? candidate.chatModel?.model === selectedModel?.model
+          : candidate.id === agentId,
+      );
       if (!id) {
         if (!agent) return false;
         id = `new-${Date.now().toString(36)}`;
         const created = conversation(id, agent.id, input.content.slice(0, 30), {
           source,
           lastMessageAt: new Date().toISOString(),
+          ...(agent.mode === 'online'
+            ? { mode: 'online', execution: { status: 'idle' } }
+            : {}),
         });
         update((current) => ({
           ...current,
@@ -1895,7 +2049,7 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
       if (detail) void sdk.sendMessage(saved);
       return true;
     },
-    [conversationId, agentId, source, onCreated],
+    [conversationId, agentId, source, selectedModel, onCreated],
   );
 /** Preview-only destructive resend, using the same official SDK entry points as production. */
 export const useResendMessage: typeof Chat.useResendMessage = (
@@ -1979,12 +2133,19 @@ export const useResendMessage: typeof Chat.useResendMessage = (
 
 let uploads = 0;
 
+/** What the composers asked the server for: the names of the files uploaded and the ids of the uploads discarded. */
+export const attachmentCalls: { uploaded: string[]; discarded: string[] } = {
+  uploaded: [],
+  discarded: [],
+};
+
 /** Uploads after a moment, the file's bytes kept in the page; a file named `fail…` fails, to show the error. */
 export const useChatAttachments: typeof Chat.useChatAttachments = () =>
   useMemo(
     () => ({
       upload: (file, signal) =>
         new Promise<MessageAttachment>((resolve, reject) => {
+          attachmentCalls.uploaded.push(file.name);
           const timer = setTimeout(() => {
             if (file.name.startsWith('fail')) {
               reject(new Error('The upload failed.'));
@@ -2005,7 +2166,9 @@ export const useChatAttachments: typeof Chat.useChatAttachments = () =>
           }, 400);
           signal?.addEventListener('abort', () => clearTimeout(timer));
         }),
-      discard: () => undefined,
+      discard: (file) => {
+        attachmentCalls.discarded.push(file.id);
+      },
     }),
     [],
   );
@@ -2013,7 +2176,11 @@ export const useChatAttachments: typeof Chat.useChatAttachments = () =>
 function mutation<V>(
   run: (variables: V, options?: { onSuccess?: () => void }) => void,
 ): never {
-  return { mutate: run, isPending: false } as never;
+  return {
+    mutate: run,
+    mutateAsync: (variables: V) => Promise.resolve(run(variables)),
+    isPending: false,
+  } as never;
 }
 
 export const useConversationActions: typeof Chat.useConversationActions =
@@ -2061,6 +2228,26 @@ export const useConversationActions: typeof Chat.useConversationActions =
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
 
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events = runId === null ? undefined : stored[runId];
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../client/chat/run-tool-activity.js';
+
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },
   { key: 'home', label: 'Home page' },
@@ -2080,9 +2267,11 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,
+      inFlight: () => false,
       snapshot: () => [],
       releaseUnknown: () => false,
     },
@@ -2137,8 +2326,18 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       costUsd: null,
     }),
   }) as unknown as ReturnType<typeof Chat.useChatApi>;
-export { isChatShortcut } from '../../../../client/chat/panel-state.js';
+export {
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
+  clampPanelWidth,
+  isChatShortcut,
+  readPanelWidth,
+  writePanelWidth,
+} from '../../../../client/chat/panel-state.js';
 
+export const sidePanelTarget: typeof Chat.sidePanelTarget = (returnTo) =>
+  returnTo ?? '/';
 export { AgentsOptionsContext } from '../../../../client/shell/options.js';
 export const CapturingPageDraftContext: typeof Chat.CapturingPageDraftContext =
   createContext<ContextType<typeof Chat.CapturingPageDraftContext>>(null);
@@ -2146,3 +2345,11 @@ export const RestoredPageDraftContext: typeof Chat.RestoredPageDraftContext =
   createContext<ContextType<typeof Chat.RestoredPageDraftContext>>(null);
 export const PageDraftStoreContext: typeof Chat.PageDraftStoreContext =
   createContext<ContextType<typeof Chat.PageDraftStoreContext>>(null);
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+} from '../../../../client/chat/associations.js';
+export {
+  useAgentSlot,
+  useAssociationKinds,
+} from '../../../../client/ui-registry.js';

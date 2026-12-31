@@ -2,7 +2,10 @@
  * The model services (`agModelServices`): managed through the services and the admin routes behind `agents.services`,
  * keys sealed and never answered, with a local OpenAI-compatible server standing in for the provider.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createAgents } from '../server/composition.js';
@@ -134,7 +137,7 @@ describe('model services', () => {
     });
   });
 
-  it('replaces and clears the key, switches a service off and deletes it with its prices', async () => {
+  it('replaces and clears the key, switches a service off and deletes it, keeping its prices', async () => {
     h = await createHarness();
     const services = h.services.models.services;
     await services.create(local());
@@ -163,7 +166,18 @@ describe('model services', () => {
     });
     await services.remove('local');
     expect(await services.list()).toEqual([]);
-    expect((await h.services.prices.list()).items).toEqual([]);
+    // The usage the service served keeps its cost: its prices stay, listed under a deleted service.
+    const prices = await h.services.prices.list();
+    expect(prices.items).toEqual([
+      expect.objectContaining({ modelService: 'local', model: 'mock-model' }),
+    ]);
+    expect(prices.online).toEqual([
+      expect.objectContaining({
+        modelService: 'local',
+        model: 'mock-model',
+        serviceStatus: 'deleted',
+      }),
+    ]);
     await expect(services.remove('local')).rejects.toMatchObject({
       code: 'MODEL_SERVICE_NOT_FOUND',
     });
@@ -191,6 +205,106 @@ describe('model services', () => {
     ).rejects.toMatchObject({ code: 'SECRETS_KEY_MISSING' });
   });
 
+  it('keeps a saved key when only the path changes', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create(local());
+    const baseUrl = mock.url + '/other';
+    const draft = { service: 'local', baseUrl };
+    expect(await services.models(draft)).toMatchObject({ ok: true });
+    mock.answer({ text: ['ok'] });
+    expect(
+      await services.check({ ...draft, model: 'mock-model' }),
+    ).toMatchObject({ ok: true });
+    expect(mock.requests.at(-1)?.authorization).toBe('Bearer test-key');
+    expect(await services.update('local', { baseUrl })).toMatchObject({
+      baseUrl,
+    });
+  });
+
+  it('compares blank addresses with the provider default origin', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create({
+      ...local(),
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com:443/custom',
+    });
+    const draft = { service: 'local', baseUrl: null };
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        Response.json(
+          { error: { message: 'Incorrect API key.' } },
+          { status: 401 },
+        ),
+      );
+    try {
+      await services.models(draft);
+      expect(fetch).toHaveBeenCalled();
+      fetch.mockClear();
+      await services.check({ ...draft, model: 'gpt-4o' });
+      expect(fetch).toHaveBeenCalled();
+      expect(await services.update('local', { baseUrl: null })).toMatchObject({
+        baseUrl: null,
+      });
+      for (const baseUrl of [
+        'http://api.openai.com',
+        'https://api.openai.com:8443',
+        'https://other.example.com',
+      ]) {
+        const changed = { service: 'local', baseUrl };
+        await expect(services.models(changed)).rejects.toThrow(/API key/);
+        await expect(
+          services.check({ ...changed, model: 'gpt-4o' }),
+        ).rejects.toThrow(/API key/);
+        await expect(services.update('local', { baseUrl })).rejects.toThrow(
+          /API key/,
+        );
+      }
+      await services.update('local', {
+        baseUrl: mock.url,
+        apiKey: 'replacement',
+      });
+      await expect(services.models(draft)).rejects.toThrow(/API key/);
+      await expect(
+        services.check({ ...draft, model: 'gpt-4o' }),
+      ).rejects.toThrow(/API key/);
+      await expect(services.update('local', { baseUrl: null })).rejects.toThrow(
+        /API key/,
+      );
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('requires a new key for a different model endpoint or provider', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create(local());
+    const baseUrl = 'https://other.example.com/v1';
+    await expect(
+      services.models({ service: 'local', baseUrl }),
+    ).rejects.toThrow(/API key/);
+    await expect(
+      services.check({
+        service: 'local',
+        provider: 'openai',
+        model: 'mock-model',
+      }),
+    ).rejects.toThrow(/API key/);
+    await expect(
+      services.update('local', { baseUrl, apiKey: null }),
+    ).rejects.toThrow(/API key/);
+    await expect(services.update('local', { baseUrl })).rejects.toThrow(
+      /API key/,
+    );
+    expect(
+      (await services.update('local', { baseUrl, apiKey: 'replacement' }))
+        .baseUrl,
+    ).toBe(baseUrl);
+  });
+
   it('fetches models and checks one over a connection being edited or saved', async () => {
     h = await createHarness();
     const services = h.services.models.services;
@@ -214,7 +328,7 @@ describe('model services', () => {
         baseUrl: mock.url,
         apiKey: 'bad-key',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
     await services.create(local());
     // Saved: its key is used without being sent.
     expect(await services.models({ service: 'local' })).toMatchObject({
@@ -232,7 +346,161 @@ describe('model services', () => {
         apiKey: 'bad-key',
         model: 'mock-model',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
+  });
+
+  it('rejects redirects and oversized model lists even without a content length', async () => {
+    h = await createHarness();
+    const server = createServer((request, response) => {
+      if (request.url?.startsWith('/redirect')) {
+        response.writeHead(307, { location: mock.url + '/models' }).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.write(' '.repeat(8 * 1024 * 1024));
+      response.end('{"data":[{"id":"mock-model"}]}');
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    try {
+      for (const path of ['redirect', 'large']) {
+        const result = await h.services.models.services.models({
+          ...local(),
+          baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${path}`,
+        });
+        expect(result.ok).toBe(false);
+      }
+    } finally {
+      server.close();
+    }
+  });
+
+  it('says whether the provider refused the key or was never reached, and neither when it is unknown', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    // A server that answers what the case sets, then a port nothing listens on.
+    let answer = { status: 200, body: '{}' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status, {
+        'content-type': 'application/json',
+        // No kept-alive connection outlives the server, so the last requests are refused rather than cut off.
+        connection: 'close',
+      });
+      response.end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as AddressInfo;
+    const connection = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      apiKey: 'any-key',
+    };
+    const ask = async (status: number, message: string, extra = {}) => {
+      answer = {
+        status,
+        body: JSON.stringify({ error: { message, ...extra } }),
+      };
+      return services.models(connection);
+    };
+    try {
+      expect(await ask(401, 'Wrong key.')).toEqual({
+        ok: false,
+        message: 'Wrong key.',
+        reason: 'auth',
+      });
+      expect(
+        await ask(400, 'API key not valid.', {
+          details: [{ reason: 'API_KEY_INVALID' }],
+        }),
+      ).toMatchObject({ reason: 'auth' });
+      for (const [status, message] of [
+        [403, 'Your region is not supported.'],
+        [404, 'No such path.'],
+        [503, 'Overloaded.'],
+      ] as const)
+        expect(await ask(status, message)).toEqual({ ok: false, message });
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await services.models(connection)).toEqual({
+      ok: false,
+      message: 'fetch failed (ECONNREFUSED)',
+      // What the page says in the reader's language, beside what stopped the request.
+      failure: { reason: 'unreachable' },
+      reason: 'network',
+    });
+    expect(
+      await services.check({ ...connection, model: 'any-model' }),
+    ).toMatchObject({ ok: false, reason: 'network' });
+  });
+
+  it('names why a check or a list failed when the provider gave no words for it', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    let answer: { status: number; body: string } = { status: 503, body: '' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status).end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const at = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      apiKey: 'test-key',
+    };
+    const both = async () => [
+      ((await services.models(at)) as { failure?: unknown }).failure,
+      (await services.check({ ...at, model: 'm' })).failure,
+    ];
+    try {
+      const status = { reason: 'httpStatus', status: 503 };
+      expect(await both()).toEqual([status, status]);
+      answer = { status: 200, body: '<html>Sign in</html>' };
+      expect(await both()).toEqual([
+        { reason: 'invalidModelList' },
+        { reason: 'badResponse' },
+      ]);
+      // A timeout is one only when the time ran out.
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() =>
+          AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')),
+        );
+      expect(await both()).toEqual([
+        { reason: 'timeout' },
+        { reason: 'timeout' },
+      ]);
+      timeout.mockRestore();
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await both()).toEqual([
+      { reason: 'unreachable' },
+      { reason: 'unreachable' },
+    ]);
+    expect(
+      (await services.check({ provider: 'openai', apiKey: null, model: 'm' }))
+        .failure,
+    ).toEqual({ reason: 'noApiKey' });
+    expect(
+      await services.models({ provider: 'openai-compatible', apiKey: 'k' }),
+    ).toMatchObject({ failure: { reason: 'baseUrlRequired' } });
+    expect(
+      await services.check({
+        service: (await services.create(local())).name,
+        model: 'mock-embed',
+        kind: 'embedding',
+        dimensions: 6,
+        apiKey: 'test-key',
+        provider: 'anthropic',
+      }),
+    ).toMatchObject({
+      failure: { reason: 'kindUnsupported', provider: 'Anthropic' },
+    });
   });
 
   it('says a model looks like another kind when it answers as that kind instead', async () => {
@@ -260,7 +528,7 @@ describe('model services', () => {
     mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
     expect(
       await services.check({ service: 'local', model: 'mock-model' }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
   });
 
   it('makes the first chat model enabled the default chat model, and keeps the one set', async () => {
@@ -312,6 +580,44 @@ describe('model services', () => {
         'admin',
       ),
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
+  it('adds models to what a service offers when updated, keeping what another update added meanwhile', async () => {
+    h = await createHarness();
+    await h.services.models.services.create(local());
+    // Two people each add a model from what they last read: neither drops the other's.
+    for (const value of ['review-a', 'review-b'])
+      expect(
+        (
+          await h.request('PATCH', '/agents/services/local', {
+            ...ADMIN,
+            body: { addModels: [{ value, kind: 'chat' }] },
+          })
+        ).status,
+      ).toBe(200);
+    // One already offered keeps its stored label.
+    const again = await h.request('PATCH', '/agents/services/local', {
+      ...ADMIN,
+      body: { addModels: [{ value: 'review-a', label: 'Changed' }] },
+    });
+    expect(
+      (again.body.data.models as { value: string; label: string }[]).map(
+        (model) => [model.value, model.label],
+      ),
+    ).toEqual([
+      ['mock-model', 'mock-model'],
+      ['review-a', 'review-a'],
+      ['review-b', 'review-b'],
+    ]);
+    expect(
+      (
+        await h.request('PATCH', '/agents/services/local', {
+          user: 'admin',
+          can: ['agents.services/read'],
+          body: { addModels: [{ value: 'review-c' }] },
+        })
+      ).status,
+    ).toBe(403);
   });
 
   it('refuses a model’s thinking levels and ignores ones an earlier build saved', async () => {
@@ -378,6 +684,15 @@ describe('model services', () => {
       body: local(),
     });
     expect(created.status).toBe(201);
+    expect(
+      await h.request('PATCH', '/agents/services/local', {
+        ...ADMIN,
+        body: { baseUrl: 'https://other.example.com/v1' },
+      }),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { metadata: { reason: 'MODEL_KEY_REQUIRED' } } },
+    });
     expect(JSON.stringify(created.body.data)).not.toContain('test-key');
     expect(
       (
@@ -405,7 +720,8 @@ describe('model services', () => {
       ).body.data,
     ).toEqual({ ok: true, message: null });
     // Anyone signed in reads the catalog: names only.
-    const catalog = await h.request('GET', '/agents/models', {
+    const catalog = await h.request('GET', '/settings/agents/models', {
+      can: ['agents.agents/read'],
       user: 'eve',
     });
     expect(catalog.body.data).toEqual([

@@ -146,18 +146,36 @@ export class ManagedConcurrencyService implements ConcurrencyService {
         registered: implementation !== undefined,
       };
     });
-    const selected = backends.find(({ name }) => name === defaultKey)!;
+    const selected = entries.get(defaultKey)!;
+    const implementation = this.implementations.get(selected.adapter);
     return {
-      default: defaultKey,
+      default: selected.key,
       adapter: selected.adapter,
-      sharing: selected.sharing,
-      registered: selected.registered,
+      sharing: implementation?.sharing ?? 'unknown',
+      registered: implementation !== undefined,
       backends,
       selections: [...this.states.keys()]
         .filter((key) => key !== defaultKey)
         .map((backend) => ({ backend })),
     };
   }
+  /** New default lookups use an already configured backend. Existing managers keep their lock domain. */
+  public selectDefault(config: unknown): void {
+    const snapshot = this.snapshot!;
+    const selected = resolveConcurrencyConfig(
+      config,
+      this.options.appName,
+    ).defaultKey;
+    if (selected === snapshot.defaultKey) return;
+    const entry = snapshot.entries.get(selected);
+    if (!entry)
+      throw new ConcurrentConfigurationError(
+        'Selected concurrency backend requires a restart.',
+      );
+    this.implementation(entry);
+    this.snapshot = { ...snapshot, defaultKey: selected };
+  }
+
   public configurationChanged(): void {
     if (this.snapshot && !this.reloadReported) {
       this.reloadReported = true;

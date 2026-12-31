@@ -166,7 +166,7 @@ describe('Mail participant list queries', () => {
     expect(domain.total).toBe(5);
   });
 
-  it('intersects participant with every existing filter and preserves draft visibility', async () => {
+  it('intersects participant with every existing filter and keeps drafts out of Team mail', async () => {
     const label = await store.createLabel('owner', 'Selected', 'blue');
     const base: Partial<NormalizedMailMessage> = {
       to: [{ address: TARGET }],
@@ -208,7 +208,6 @@ describe('Mail participant list queries', () => {
     expect(ids(filtered.items)).toEqual(['matching']);
     expect(filtered.total).toBe(1);
     expect(ids((await store.listAllMessages(input)).items)).toEqual([
-      'draft',
       'matching',
     ]);
     expect((await store.listMessages('other', input)).total).toBe(0);

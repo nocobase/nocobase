@@ -27,7 +27,7 @@ A refused permission answers `403` with `TABLE_VIEW_CUSTOMIZE_DENIED` or `TABLE_
 - `defineTableSource({ key, fields })`: the table's allow list, shared with the browser through `./shared`. `key` looks like `<area>.<table>`; each field names its type, the filter operators it accepts and whether it sorts.
 - `tableViewSourcesToken`: the registry. `register(source, access)` in a provider's `boot()` returns the function that removes it in `shutdown()`.
 - `operationTableViewAccess({ read, customize?, publish? })`: access from permission checks. `read` is the check the table's own list makes; `customize` and `publish` default to the operations below.
-- `registerTableViewPermissions(authz, { section? })`: lists "Use table settings" and "Set everyone's table default" (resource type `tableViews`, item `tableViews`, actions `customize` and `publish`) in the permission workspace, under Business › Table settings unless `section` names another subsection. For an application without operations of its own; an application with its own operations passes them to its access instead.
+- `registerTableViewPermissions(authz, { section? })`: lists "Use table settings" and "Set everyone's table default" (resource `tableViews`, actions `customize` and `publish`) in the permission workspace, under Business › Table settings unless `section` names another subsection. For an application without operations of its own; an application with its own operations passes them to its access instead.
 - `parseViewQuery(source, query)`, `viewFilter(source, query)`, `viewSort(sort, { tiebreak?, fallback? })`: read a list endpoint's `filter`, `orderBy` and `search` parameters against the allow list and turn them into a Repository `filter` and `sort`. A field or operator outside the allow list is refused, never ignored.
 
 ## Client exports (`./client`)
@@ -35,6 +35,7 @@ A refused permission answers `403` with `TABLE_VIEW_CUSTOMIZE_DENIED` or `TABLE_
 - The default export is the client plugin factory; it loads this plugin's translations.
 - `useTableViews({ source, columns, defaultSort?, defaultPageSize?, export?, search? })` answers `request`, which the page sends to its list endpoint, and `tableProps`, which it spreads into the application's `DataTable` with its own `data` and `rowCount`.
 - `tableProps` uses the `DataTable` props `views`, `conditions` and `searchBox`, documented in the UI Library catalog. The plugin never imports the application's `DataTable`; `tests/client/table-views.test.tsx` renders the default template's copy to hold both sides of that contract.
+- The result of a save is a toast through the application's toaster; a failed one offers Retry until the table is left. While the settings drawer is open, it keeps the application's toasts (`[data-slot='toast-viewport']`, as in the default template) above its footer.
 
 The `nocobase-app-plugin-table-views` Skill describes when and how an application turns table settings on.
 
@@ -47,3 +48,9 @@ pnpm --filter @nocobase/app-plugin-table-views test
 pnpm --filter @nocobase/app-plugin-table-views build
 pnpm test:db postgres --filter @nocobase/app-plugin-table-views
 ```
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject table-views --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject table-views tableViewsGetSettings`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.

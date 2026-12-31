@@ -22,8 +22,6 @@ const chatEnUS = {
       warning:
         'The model may not have applied the {{level}} thinking level to this reply.',
     },
-    executionFailed:
-      'Execution failed. Check saved history and possibly completed actions before repeating them.',
     untitled: 'Untitled conversation',
     renamed: 'Renamed',
     archivedNamed: 'Archived “{{title}}”',
@@ -82,7 +80,7 @@ const chatEnUS = {
       switchedToOnline:
         '{{own}} has no runtime for you now, so {{name}} answers until {{own}} is back.',
       onlineFallbackUnavailable:
-        'The online fallback agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
+        'The fallback Chat Agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
       switchedAgent: 'Switched to {{name}} with this conversation’s history.',
       switchedBack: 'Back with {{name}}.',
       runFailed: 'The agent stopped before answering.',

@@ -1,3 +1,4 @@
+import { pageAccess } from '@nocobase/authorization/core';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { AUTHORIZATION_NAMESPACE } from '@nocobase/app-plugin-authorization/client';
@@ -20,10 +21,7 @@ export class RestrictionRulesServiceProvider extends ServiceProvider<ClientAppli
         ns: AUTHORIZATION_NAMESPACE,
       },
       order: 30,
-      authz: {
-        resource: { type: 'settings', id: 'authorization.restriction-rules' },
-        action: 'read',
-      },
+      authz: pageAccess('settings.restrictionRules'),
       component: loadRestrictionRules,
     });
     return Promise.resolve();

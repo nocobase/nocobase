@@ -41,7 +41,10 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
 const chat = await import('../../client/chat.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 const { CHAT_PANEL_STORAGE_KEY } = chat;
-const { ChatClientProvider } = await import('../../client/chat/controller.js');
+const { useDefaultConversation } =
+  await import('../../client/pages/chat/default-conversation.js');
+const { ChatClientProvider } =
+  await import('../../client/chat/controller-host.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
 const catalog: ModelService[] = ['first', 'second'].map((name) => ({
@@ -350,6 +353,62 @@ describe('headless chat hooks', () => {
   );
 
   it.each([
+    { chosen: undefined, saved: 'high', create: {}, sent: 'high' },
+    {
+      chosen: 'xhigh',
+      saved: 'xhigh',
+      create: { effort: 'xhigh' },
+      sent: 'xhigh',
+    },
+    { chosen: null, saved: null, create: { effort: null }, sent: null },
+  ] as const)(
+    'creates a Runner conversation and sends its first message at one effort (chosen $chosen)',
+    async ({ chosen, saved, create, sent }) => {
+      const conversation = {
+        ...summary('c1'),
+        effort: saved,
+        availability: { online: true, reason: null, onlineRunners: 1 },
+        models: [],
+        canFallback: false,
+        canRestore: false,
+      };
+      resetApi({
+        'POST agents/conversations': () => conversation,
+        'POST agents/conversations/c1/messages': () => sdkResponse(),
+      });
+      const { result } = renderHook(
+        () =>
+          chat.useSendMessage({
+            conversationId: null,
+            agentId: 'coder',
+            source: 'panel',
+            ...(chosen === undefined ? {} : { effort: chosen }),
+            dispatch: () => undefined,
+            onCreated: () => undefined,
+          }),
+        {
+          wrapper: ({ children }: { children: ReactNode }) => (
+            <ChatClientProvider>{children}</ChatClientProvider>
+          ),
+        },
+      );
+      await act(async () => {
+        result.current({ content: 'Hello', context: undefined });
+      });
+      expect(callsTo('POST', 'agents/conversations')[0]?.json).toEqual({
+        agentId: 'coder',
+        source: 'panel',
+        ...create,
+      });
+      await waitFor(() =>
+        expect(
+          callsTo('POST', 'agents/conversations/c1/messages')[0]?.json,
+        ).toMatchObject({ effort: sent }),
+      );
+    },
+  );
+
+  it.each([
     { agentId: 'runner', conversationId: null },
     { agentId: null, conversationId: null },
     { agentId: 'online', conversationId: 'c1' },
@@ -399,6 +458,8 @@ describe('headless chat hooks', () => {
       expect(
         callsTo('POST', 'agents/conversations/c1/messages')[0]?.json,
       ).toEqual({
+        // A new Runner conversation's first message runs at the effort it was created with (here the default).
+        ...(conversationId ? {} : { effort: null }),
         message: {
           id: expect.any(String),
           role: 'user',
@@ -477,9 +538,11 @@ describe('headless chat hooks', () => {
   it('read this plugin’s cache without a QueryClientProvider', async () => {
     const { result } = renderHook(() => chat.useChatAgents());
     await waitFor(() => expect(result.current.data).toHaveLength(1));
-    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual(
-      result.current.data,
-    );
+    // The cache holds the catalog: the agents and whether Chat Agent conversations can start.
+    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual({
+      agents: result.current.data,
+      chatAgentsAvailable: false,
+    });
   });
 
   it('ignore another cache above them', async () => {
@@ -491,9 +554,10 @@ describe('headless chat hooks', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(other.getQueryData(chat.chatKeys.agents)).toBeUndefined();
-    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual([
-      agent('pm'),
-    ]);
+    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual({
+      agents: [agent('pm')],
+      chatAgentsAvailable: false,
+    });
   });
 
   it('page the conversation list by its next page token', async () => {
@@ -515,6 +579,49 @@ describe('headless chat hooks', () => {
       archived: 'false',
       pageToken: 'next',
     });
+  });
+});
+
+describe('the conversation opened by default', () => {
+  const waiting = (id: string): ConversationSummary => ({
+    ...summary(id),
+    needsYou: { reason: 'reply', seq: 1, text: null },
+  });
+  const open = () => renderHook(() => useDefaultConversation(true));
+
+  it('finds one that needs the viewer on an older page, when the server counts one', async () => {
+    Object.assign(api.routes, {
+      'agents/conversationAttention': () => ({ unread: 1, needsYou: 1 }),
+      'agents/conversations': ({
+        query,
+      }: {
+        query: { pageToken?: unknown };
+      }) =>
+        query.pageToken
+          ? { data: [waiting('c3'), waiting('c4')], meta: {} }
+          : { data: [summary('c1')], meta: { nextPageToken: 'next' } },
+    });
+    const { result } = open();
+    expect(result.current).toBeUndefined();
+    await waitFor(() => expect(result.current).toEqual({ id: 'c3' }));
+  });
+
+  it('reads no older page when none needs the viewer', async () => {
+    api.routes['agents/conversationAttention'] = () => ({
+      unread: 0,
+      needsYou: 0,
+    });
+    const { result } = open();
+    await waitFor(() => expect(result.current).toEqual({ id: 'c1' }));
+    expect(callsTo('GET', 'agents/conversations')).toHaveLength(1);
+  });
+
+  it('chooses nothing when the conversations cannot be read', async () => {
+    api.routes['agents/conversations'] = () => {
+      throw new Error('offline');
+    };
+    const { result } = open();
+    await waitFor(() => expect(result.current).toBeNull());
   });
 });
 

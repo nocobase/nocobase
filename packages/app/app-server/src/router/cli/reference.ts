@@ -68,10 +68,20 @@ export function renderCliReference(
     a.localeCompare(b),
   )) {
     lines.push('', `## ${group}`, '');
-    for (const command of commands)
+    for (const command of commands) {
+      const requirements = [
+        command.action && `action \`${command.action}\``,
+        command.requiresAll?.length &&
+          `all of ${command.requiresAll.map((key) => `\`${key}\``).join(', ')}`,
+        command.requiresAny?.length &&
+          `one of ${command.requiresAny.map((key) => `\`${key}\``).join(', ')}`,
+      ]
+        .filter(Boolean)
+        .join(' and ');
       lines.push(
-        `- \`${cliUsageOf(command, bin)}\`: ${command.summary}${command.action ? ` (action \`${command.action}\`)` : ''}${command.confirm ? ' Asks first.' : ''}`,
+        `- \`${cliUsageOf(command, bin)}\`: ${command.summary}${requirements ? ` (${requirements})` : ''}${command.confirm ? ' Asks first.' : ''}`,
       );
+    }
   }
   if (manifest.withheld.length > 0) {
     const byAction = manifest.withheld.filter(

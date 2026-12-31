@@ -1,3 +1,4 @@
+import { RequiredMark } from '@nocobase/app-client';
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -81,7 +82,10 @@ export function DefaultAccessEditor({
     <div className='flex min-w-0 flex-col gap-6'>
       <div className='grid gap-4 sm:grid-cols-2'>
         <div className='flex min-w-0 flex-col gap-2'>
-          <Label htmlFor={`${id}-resource`}>{labels.resource} *</Label>
+          <Label htmlFor={`${id}-resource`} className='gap-1'>
+            {labels.resource}
+            <RequiredMark />
+          </Label>
           <Select
             value={resource}
             items={resources}
@@ -94,6 +98,7 @@ export function DefaultAccessEditor({
               id={`${id}-resource`}
               data-field-path='resource'
               className='w-full'
+              aria-required='true'
               aria-invalid={Boolean(resourceError)}
               aria-describedby={
                 resourceError ? `${id}-resource-error` : undefined
@@ -223,11 +228,9 @@ export function DefaultAccessEditor({
               </div>
             </section>
           ))
-        ) : (
-          <p className='rounded-lg border p-4 text-sm text-muted-foreground'>
-            {labels.noScopes}
-          </p>
-        )}
+        ) : labels.noScopes ? (
+          <p className='text-xs text-muted-foreground'>{labels.noScopes}</p>
+        ) : null}
       </div>
     </div>
   );

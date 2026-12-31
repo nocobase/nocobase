@@ -6,6 +6,7 @@ import { EnvList, EnvSet, EnvUnset } from './commands/env.ts';
 import ConfigModels from './commands/config/models.ts';
 import ConfigSet from './commands/config/set.ts';
 import Gc from './commands/gc.ts';
+import { HostToolsInstall } from './commands/host-tools.ts';
 import Logs from './commands/logs.ts';
 import Register from './commands/register.ts';
 import ServiceRun from './commands/service/run.ts';
@@ -30,6 +31,7 @@ export const COMMANDS: Record<string, Command.Class> = {
   'env:unset': EnvUnset,
   'env:list': EnvList,
   gc: Gc,
+  'host-tools:install': HostToolsInstall,
   'config:set': ConfigSet,
   'config:models': ConfigModels,
   'service:run': ServiceRun,

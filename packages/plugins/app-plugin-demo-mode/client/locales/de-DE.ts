@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Demomodus',
+    shortLabel: 'Demo',
     switchAccount: 'Konto wechseln',
     title: 'Dies ist eine Demoumgebung',
     description:
@@ -51,6 +52,17 @@ const resource: DemoModeResource = {
         'Sie haben keine Berechtigung, die Demo-Einstellungen anzuzeigen.',
     },
     data: {
+      reset: 'Demodaten zurücksetzen',
+      warning:
+        'Alle Demodaten werden durch die ursprünglichen Beispieldaten ersetzt.',
+      passphrase: 'Passphrase zum Zurücksetzen',
+      passphraseRequired: 'Geben Sie die Passphrase zum Zurücksetzen ein.',
+      confirm: 'Zurücksetzen bestätigen',
+      cancel: 'Abbrechen',
+      invalid: 'Falsche Passphrase.',
+      locked:
+        'Zu viele Versuche. Zurücksetzen per Passphrase ist auf dieser Website 15 Minuten lang gesperrt.',
+      viewOnly: 'Schreibgeschützt',
       title: 'Demo-Daten',
       state: {
         importing: 'Wird erzeugt',
@@ -71,6 +83,12 @@ const resource: DemoModeResource = {
       failed: 'Der letzte Lauf wurde nicht abgeschlossen',
       unavailable: 'Keine Demo-Daten',
       unavailableHelp: 'Diese Anwendung registriert keinen Demo-Datensatz.',
+      failures: {
+        DEMO_DATA_INTERRUPTED:
+          'Der Vorgang wurde unterbrochen. Führen Sie ihn erneut aus.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Die Demodaten wurden nicht vollständig gelöscht. Versuchen Sie es erneut, um den Vorgang abzuschließen.',
+      },
     },
     visitors: {
       unavailable: 'Derzeit sind keine Konten verfügbar.',

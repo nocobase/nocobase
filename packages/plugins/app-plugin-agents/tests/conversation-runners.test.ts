@@ -265,7 +265,7 @@ describe('conversations bound to a runner', () => {
     const id = agent.sessionId;
     const repo = h.database.connection().repository('agConversations');
     const record = () => repo.findOne({ filter: { id } });
-    return { one, two, agent, id, drain, repo, record };
+    return { one, two, agent, agentId, id, drain, repo, record };
   }
 
   it('switches only with an accepted message and starts fresh when returning to a previous runtime', async () => {
@@ -294,7 +294,7 @@ describe('conversations bound to a runner', () => {
   });
 
   it('lists only eligible online runtimes and refuses stale, private and incompatible choices at send', async () => {
-    const { one, two, agent, id, record } = await nativeFixture();
+    const { one, two, agent, agentId, id, record } = await nativeFixture();
     const privateRunner = await h.registerRunner({
       name: 'private',
       trust: 'ownerOnly',
@@ -311,6 +311,22 @@ describe('conversations bound to a runner', () => {
     expect(listed.status).toBe(200);
     expect(
       listed.body.data.map((runner: { id: string }) => runner.id).sort(),
+    ).toEqual([one.runnerId, two.runnerId].sort());
+    expect(listed.body.data).toContainEqual({
+      id: two.runnerId,
+      name: 'dev-2',
+      status: 'online',
+      trust: 'team',
+    });
+    // A new conversation is offered the same runtimes, never someone else's personal or an incompatible one.
+    const catalog = await h.request('GET', '/agents/chatAgents', {
+      user: ALICE,
+    });
+    const offered = catalog.body.data.find(
+      (item: { id: string }) => item.id === agentId,
+    );
+    expect(
+      offered.runners.map((runner: { id: string }) => runner.id).sort(),
     ).toEqual([one.runnerId, two.runnerId].sort());
     await setRunner(two.runnerId, { status: 'offline' });
     const sendPath = `/agents/conversations/${id}/messages`;

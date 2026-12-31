@@ -14,6 +14,7 @@ import type {
 } from '../../../src/schedule/types.js';
 
 class FakeBackend implements ScheduleBackend {
+  public triggerNow = vi.fn(async () => {});
   public settings = { attempts: 1 };
   public readonly rules = new Map<string, StoredScheduleRule>();
   public readonly writes: ScheduleRuleWrite[] = [];
@@ -85,6 +86,30 @@ const run = (jobName: string) => ({
 });
 
 describe('BackendScheduleExecutor', () => {
+  it('grants temporary rule access after writes and before any backend consumes', async () => {
+    const { backend, executor: schedules } = executor();
+    let lateRemove: (() => Promise<boolean>) | undefined;
+    schedules.configure('test', 'custom', {
+      onBeforeWrite: async () => ({ enabled: true }),
+      onEvent: async () => {},
+      async onScopeReady(_scope, _names, context) {
+        expect(backend.calls).toEqual(['open', 'write:current']);
+        expect(context!.hasHandler('current')).toBe(true);
+        const list = vi.spyOn(backend, 'list');
+        await context!.listRules(10, 19);
+        expect(list).toHaveBeenCalledWith(10, 19);
+        lateRemove = () => context!.removeRule('old');
+        await lateRemove();
+        expect(backend.consume).not.toHaveBeenCalled();
+      },
+    });
+    await schedules.addJob(job('current'));
+    await schedules.setup();
+    expect(backend.consume).toHaveBeenCalledOnce();
+    expect(lateRemove).toThrow('expired');
+    await schedules.shutdown();
+  });
+
   it('registers jobs added before setup and writes them before consuming', async () => {
     const { backend, executor: subject } = executor();
 
@@ -237,6 +262,7 @@ describe('BackendScheduleExecutor', () => {
     await backend.runner!.run({ ...run('job-1'), nextRunAt: new Date(3) });
 
     expect(execute).toHaveBeenCalledWith({
+      trigger: 'scheduled',
       jobId: 'job-1:1',
       scheduledAt: new Date(1),
       runAt: new Date(2),
@@ -264,6 +290,16 @@ describe('BackendScheduleExecutor', () => {
     await expect(subject.countJob()).resolves.toBe(1);
   });
 
+  it('starts consuming once after opening for cleanup without reopening or rewriting rules', async () => {
+    const { backend, executor: subject } = executor();
+    await subject.setup({ consume: false });
+    await subject.removeJob('job-1');
+    await subject.addJob(job());
+    await Promise.all([subject.setup(), subject.setup()]);
+    await subject.setup({ consume: false });
+    expect(backend.calls).toEqual(['open', 'write:job-1', 'consume']);
+  });
+
   it('delivers events in order and logs a failing subscriber', async () => {
     const { backend, logger, executor: subject } = executor();
     await subject.setup();
@@ -277,6 +313,9 @@ describe('BackendScheduleExecutor', () => {
     });
     const event = (name: ScheduleEvent['name']): ScheduleEvent => ({
       name,
+      scope: 'test',
+      backendName: 'memory',
+      trigger: 'scheduled',
       jobId: 'j',
       jobName: 'job-1',
       scheduledAt: new Date(1),

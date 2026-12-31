@@ -255,7 +255,7 @@ describe('JSON creation flow', () => {
   it('supports no-install and lists the install step first', async () => {
     await template();
     expect(
-      await run(['crm', '--template', 'examples', '--json', '--no-install']),
+      await run(['crm', '--template', 'pro', '--json', '--no-install']),
     ).toBe(0);
     expect(JSON.parse(stdout)).toMatchObject({
       result: {

@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-template-examples': minor
 '@nocobase/app-template-default': minor
 '@nocobase/app-plugin-i18n': minor
 '@nocobase/app-server': minor

@@ -71,7 +71,7 @@ export function prefetchChatPanelData(
   // A prefetch never throws: a failure is left for the panel's own query to show and retry.
   void client.prefetchQuery({
     queryKey: chatKeys.agents,
-    queryFn: () => chat.agents(),
+    queryFn: () => chat.agentCatalog(),
     staleTime: 15_000,
   });
   void client.prefetchQuery({

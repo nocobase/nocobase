@@ -17,6 +17,8 @@ import {
   AlertDialogContent,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
+import { FieldLabel } from '#components/ui/field';
+import { Label } from '#components/ui/label';
 import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
 import { Spinner } from '#components/ui/spinner';
 import { BrandSpinner } from '#components/brand-spinner';
@@ -136,5 +138,31 @@ describe('application-owned dialog layout overrides', () => {
     const content = screen.getByRole('alertdialog');
     expect(content).toHaveClass('sm:max-w-xl', 'p-8', 'gap-2');
     expect(content).not.toHaveClass('sm:max-w-sm', 'p-6', 'gap-5');
+  });
+});
+
+// The registry's Label has no `required` prop, so overwriting it with the registry's file drops the mark.
+describe('the required mark of the shipped labels', () => {
+  it.each([
+    ['Label', Label],
+    ['FieldLabel', FieldLabel],
+  ])('%s puts it after the text at the fixed gap', (_name, Component) => {
+    render(
+      <>
+        <Component className='gap-2' required>
+          Name
+        </Component>
+        <Component>Note</Component>
+      </>,
+    );
+
+    const label = screen.getByText('Name');
+    const mark = label.lastElementChild;
+    expect(label.textContent).toBe('Name*');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(label).toHaveClass('gap-1');
+    expect(label).not.toHaveClass('gap-2');
+    expect(label).not.toHaveAttribute('required');
+    expect(screen.getByText('Note').childElementCount).toBe(0);
   });
 });

@@ -1,5 +1,9 @@
 import { createRequire } from 'node:module';
 import { RepositoryError } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
@@ -11,7 +15,10 @@ import { MysqlSchemaInspector } from './inspectors/mysql.js';
 import { compileMysqlJsonCondition } from './json.js';
 
 import type { MysqlConnectionConfig } from './config.js';
-export type { MysqlConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type MysqlConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Mysql2: unknown = require('mysql2') as unknown;
@@ -58,6 +65,23 @@ export const mysqlDriver: DatabaseDriverDefinition<
       jsonResults: resolveJsonResults(config),
       enumGroupKey: ({ client, field }) => client.raw('binary ??', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (
+          node.operator === '$in' &&
+          (field?.type === 'enum' || field?.type === 'bigInt')
+        ) {
+          // Avoid floating-point comparison between BIGINT and string parameters.
+          const exactInteger = field.type === 'bigInt';
+          const column = exactInteger ? '??' : 'binary ??';
+          const operand = exactInteger
+            ? 'cast(? as decimal(65,0))'
+            : 'binary ?';
+          const values = node.value as (string | number)[];
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
+            `${column} in (${values.map(() => operand).join(', ')})`,
+            [name, ...values],
+          );
+          return { handled: true };
+        }
         if (
           field?.type === 'enum' &&
           typeof node.value === 'string' &&
@@ -347,33 +371,10 @@ function assertSocketPathExclusive(
   }
 }
 
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
 function normalizeMysqlSsl(
   ssl: MysqlConnectionConfig['ssl'],
 ): boolean | Record<string, unknown> | undefined {
   return ssl === true ? {} : ssl;
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 export { mysqlTypes, mysqlNumeric } from './inspectors/mysql.js';

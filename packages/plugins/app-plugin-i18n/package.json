@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-i18n",
   "displayName": "Internationalization",
   "description": "Adds language switching to a NocoBase app, on top of @nocobase/i18n.",
-  "version": "1.0.0-beta.26",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "sideEffects": false,
@@ -13,11 +13,37 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Languages",
-      "zh-CN": "多语言"
+      "zh-CN": "多语言",
+      "zh-TW": "多語言",
+      "ja-JP": "多言語",
+      "ko-KR": "다국어",
+      "ru-RU": "Языки",
+      "de-DE": "Sprachen",
+      "es-ES": "Idiomas",
+      "fr-FR": "Langues",
+      "pt-BR": "Idiomas",
+      "id-ID": "Bahasa",
+      "vi-VN": "Ngôn ngữ"
     },
     "description": {
       "en-US": "Switch the interface language",
-      "zh-CN": "切换界面语言"
+      "zh-CN": "切换界面语言",
+      "zh-TW": "切換介面語言",
+      "ja-JP": "表示言語の切り替え",
+      "ko-KR": "인터페이스 언어 전환",
+      "ru-RU": "Переключение языка интерфейса",
+      "de-DE": "Sprache der Oberfläche wechseln",
+      "es-ES": "Cambia el idioma de la interfaz",
+      "fr-FR": "Changer la langue de l’interface",
+      "pt-BR": "Altere o idioma da interface",
+      "id-ID": "Ganti bahasa antarmuka",
+      "vi-VN": "Chuyển ngôn ngữ giao diện"
+    },
+    "ejectable": {
+      "server": {
+        "i18nListLocales": "server/routes/locales/list.ts",
+        "i18nSetSessionLocale": "server/routes/locale/set.ts"
+      }
     }
   },
   "main": "./dist/index.js",
@@ -39,7 +65,11 @@
       "types": "./server/index.ts",
       "import": "./server/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -50,22 +80,31 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./server": {
         "types": "./dist/server/index.d.ts",
         "import": "./dist/server/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "files": [
+    "client",
+    "server",
+    "locale-result.ts",
     "dist",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -97,7 +136,8 @@
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@nocobase/app-testing": "workspace:*"
   },
   "dependencies": {
     "zod": "catalog:"

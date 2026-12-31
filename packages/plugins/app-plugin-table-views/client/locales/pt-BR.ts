@@ -54,12 +54,11 @@ const ptBR: TableViewsResource = {
       title: 'Configurações da tabela',
       description:
         'Aplica-se só a você. As alterações valem na hora e são salvas automaticamente.',
-      saving: 'Salvando…',
       saved: 'Salvo',
       tabs: {
         columns: 'Colunas',
         sort: 'Ordenação',
-        filters: 'Filtro padrão',
+        filters: 'Filtro',
         display: 'Exibição',
       },
       show: 'Mostrar {{name}}',
@@ -98,7 +97,7 @@ const ptBR: TableViewsResource = {
       },
       pageSize: 'Linhas por página',
       reset: 'Restaurar padrões',
-      done: 'Concluir',
+      close: 'Fechar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Definir como padrão para todos',
       publishTitle: 'Definir estas configurações como padrão para todos?',

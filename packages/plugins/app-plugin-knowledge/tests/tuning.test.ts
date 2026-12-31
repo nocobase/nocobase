@@ -3,7 +3,8 @@
  * how hits are explained and to whom, each space's chunking and cutting it again in the background, and where sections
  * stand in the application's semantic index.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as store from '../server/services/store.js';
+import { vi, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_CHUNKING,
@@ -183,6 +184,37 @@ describe('tuning the knowledge base', () => {
     expect((await ask('reader'))[0]!.explain?.normalized).toBe(1);
   });
 
+  it('resumes after one document fails to be cut', async () => {
+    await h.close();
+    const onError = vi.fn();
+    h = await createKnowledgeHarness({ onError });
+    h.projects.set('p1', { id: 'p1', name: 'Acme', leadUserId: 'lead' });
+    const { docs, chunking } = h.knowledge;
+    for (const title of ['First', 'Second'])
+      await docs.create(h.user('lead'), { ...project, title, content: 'Text' });
+    const read = vi
+      .spyOn(store, 'findVersion')
+      .mockRejectedValueOnce(new Error('Read failed'));
+    try {
+      await chunking.set(h.user('lead'), project, {
+        headingDepth: 1,
+        target: 1200,
+        max: 2000,
+      });
+      await chunking.idle();
+      expect(onError).toHaveBeenCalledOnce();
+      expect((await chunking.get(h.user('lead'), project)).rechunking).toBe(
+        true,
+      );
+      await chunking.resume();
+      await chunking.idle();
+      expect((await chunking.get(h.user('lead'), project)).rechunking).toBe(
+        false,
+      );
+    } finally {
+      read.mockRestore();
+    }
+  });
   it('cuts a space again in the background when its chunking changes, and only the documents that change', async () => {
     const { docs } = h.knowledge;
     const content = [

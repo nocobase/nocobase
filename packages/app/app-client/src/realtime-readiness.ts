@@ -1,9 +1,18 @@
-import type { RealtimeClient, RealtimeEvent } from '@nocobase/realtime/client';
+import type {
+  RealtimeClient,
+  RealtimeConnectionState,
+  RealtimeEvent,
+} from '@nocobase/realtime/client';
+
+/** How long a read waits for topic acknowledgements before it falls back to HTTP. */
+const FALLBACK_MS = 1000;
 
 export interface ReadinessOptions {
   readonly onOpen?: () => void;
   readonly onRecovery?: () => void;
   readonly onPending?: () => void;
+  /** Called when the topics fall back to HTTP because the connection is unavailable or a topic is refused. */
+  readonly onFallback?: () => void;
   readonly onEvent?: (topic: string, event: RealtimeEvent) => void;
 }
 export interface RealtimeReadiness {
@@ -37,15 +46,16 @@ export function watchReadiness(
     synchronized = !offline;
     // Recovery may invalidate a cached permission read before releasing new readers.
     if (recovery) options.onRecovery?.();
+    if (offline) options.onFallback?.();
     resolve();
     if (!prepared) {
       prepared = true;
       options.onOpen?.();
     }
   };
-  const arm = (ms: number) => {
+  const arm = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => open(true), ms);
+    timer = setTimeout(() => open(true), FALLBACK_MS);
   };
   const pending = (topic: string) => {
     acknowledged.delete(topic);
@@ -56,15 +66,18 @@ export function watchReadiness(
       resolve = done;
     });
     options.onPending?.();
-    arm(1000);
+    arm();
   };
+  // A connection that is retrying, or closed, cannot acknowledge soon: read over HTTP at once.
+  const unavailable = (state: RealtimeConnectionState | undefined) =>
+    state === 'reconnecting' || state === 'closed';
   const stopState = realtime.onStateChange?.((state) => {
-    if (synchronized || closed) return;
-    // Allow a slow first connection to finish before starting the acknowledgement timeout.
-    // An unavailable connection still has a bounded HTTP escape hatch.
-    arm(state === 'connecting' ? 10_000 : 1000);
+    if (synchronized || fallback || closed) return;
+    if (unavailable(state)) open(true);
   });
-  arm(realtime.state === 'connecting' ? 10_000 : 1000);
+  // The connection is an incremental channel, never a precondition for HTTP reads: a slow or blocked
+  // handshake releases readers after the same short deadline, and a later acknowledgement still runs recovery.
+  arm();
   const subscriptions = names.map((topic) =>
     realtime.watch(topic, {
       onReady: () => {
@@ -79,6 +92,7 @@ export function watchReadiness(
     }),
   );
   if (!names.length) open(false);
+  else if (unavailable(realtime.state)) open(true);
   return {
     wait: () => gate,
     close: () => {

@@ -1,4 +1,10 @@
-import type { JobBackend, JobRun, JobRunner } from './backend.js';
+import { logExecution } from '../logging.js';
+import type {
+  JobQueueCounts,
+  JobBackend,
+  JobRun,
+  JobRunner,
+} from './backend.js';
 import {
   Job,
   JobHandlerNotRegisteredError,
@@ -35,6 +41,17 @@ export class BackendJobExecutor implements JobExecutor {
     private readonly backend: JobBackend,
     private readonly logger: JobsLogger | undefined,
   ) {}
+
+  private scope = '';
+  public setScope(scope: string): void {
+    this.scope = scope;
+  }
+  public get active(): boolean {
+    return this.state === 'ready';
+  }
+  public async counts(): Promise<JobQueueCounts | undefined> {
+    return this.backend.counts?.();
+  }
 
   public registerJob<TPayload>(jobClass: JobClass<TPayload>): void {
     this.assertOpen();
@@ -175,6 +192,7 @@ export class BackendJobExecutor implements JobExecutor {
   }
 
   private emit(event: JobEvent): void {
+    const canLog = logExecution(this.logger, this.scope, event);
     const subscribers = [...this.subscribers];
     this.delivery = this.delivery.then(async () => {
       for (const subscriber of subscribers) {
@@ -183,10 +201,11 @@ export class BackendJobExecutor implements JobExecutor {
         } catch (error) {
           // Diagnostics must not break delivery to the remaining subscribers.
           try {
-            this.logger?.error(
-              { error, event: event.name, jobId: event.jobId },
-              'A job event subscriber failed',
-            );
+            if (canLog)
+              this.logger?.error(
+                { error, event: event.name, jobId: event.jobId },
+                'A job event subscriber failed',
+              );
           } catch {
             /* The logger is an external dependency. */
           }

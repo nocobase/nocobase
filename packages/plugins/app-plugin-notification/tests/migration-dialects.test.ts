@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url';
 
-import { createMigrator, type MigrationSource, type Row } from '@nocobase/db';
-import { createDatabaseTest } from '@nocobase/app-testing/server';
+import {
+  createMigrator,
+  type DatabaseConnection,
+  type MigrationSource,
+  type Row,
+} from '@nocobase/db';
+import {
+  createDatabaseTest,
+  describeMigration,
+} from '@nocobase/app-testing/server';
 import { describe, expect } from 'vitest';
 
 import baseMigration from '../database/migrations/202608190001_create_notification_tables.js';
@@ -11,6 +19,9 @@ import namesMigration from '../database/migrations/202609200001_notification_cha
 import singleProviderMigration from '../database/migrations/202609200003_notification_single_provider.js';
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
+import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
+import templatesMigration from '../database/migrations/202702010002_notification_templates.js';
+import sourceLabelsMigration from '../database/migrations/202612210001_notification_source_labels.js';
 
 interface DispatchRow extends Row {
   readonly id: string;
@@ -67,6 +78,9 @@ describe('notification migrations through the migration runner', () => {
         singleProviderMigration.name,
         kindsMigration.name,
         skippedMigration.name,
+        queryIndexesMigration.name,
+        sourceLabelsMigration.name,
+        templatesMigration.name,
       ],
       skipped: [baseMigration.name],
       warnings: [],
@@ -110,9 +124,25 @@ describe('notification migrations through the migration runner', () => {
         .execute(),
     ).rejects.toThrow();
 
+    const row = {
+      templateId: 'test',
+      locale: 'en',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const insert = (id: string) =>
+      connection.query
+        .insertInto('notificationTemplates')
+        .values({ ...row, id })
+        .execute();
+    await insert('one');
+    await expect(insert('two')).rejects.toThrow();
     await expect(migrator.rollback()).resolves.toMatchObject({
       batch: 2,
       rolledBack: [
+        templatesMigration.name,
+        sourceLabelsMigration.name,
+        queryIndexesMigration.name,
         skippedMigration.name,
         kindsMigration.name,
         singleProviderMigration.name,
@@ -157,4 +187,47 @@ function currentDispatch(id: string): DispatchRow {
     idempotencyKey: 'notification-dialect-business-key',
     requestFingerprint: 'v1:notification-dialect-fingerprint',
   };
+}
+
+describeMigration(instantMigration.name, {
+  sources,
+  before: async ({ connection }) => {
+    await connection.repository('notificationDeliveries').createOne({
+      values: {
+        id: 'legacy',
+        notificationId: 'notice',
+        channel: 'email',
+        recipientSnapshot: {},
+        messageSnapshot: {},
+        providerName: 'primary',
+        providerType: 'smtp',
+        status: 'pending',
+        createdAt: '2026-09-12T12:00:00.123',
+        updatedAt: '2026-09-12T12:00:00.123',
+        nextRunAt: '2026-09-12T13:00:00.456',
+      },
+    });
+  },
+  up: async ({ connection }) => checkIndexedTimes(connection, 'Z'),
+  down: async ({ connection }) => checkIndexedTimes(connection, ''),
+});
+
+async function checkIndexedTimes(
+  connection: DatabaseConnection,
+  suffix: '' | 'Z',
+) {
+  const table = 'notificationDeliveries';
+  expect((await connection.collections.get(table))?.indexes).toContainEqual(
+    expect.objectContaining({
+      name: 'notification_deliveries_ready_idx',
+      fields: ['status', 'nextRunAt', 'createdAt'],
+      db: expect.objectContaining({ unique: false }),
+    }),
+  );
+  await expect(
+    connection.repository(table).findOne({ filter: { id: 'legacy' } }),
+  ).resolves.toMatchObject({
+    createdAt: '2026-09-12T12:00:00.123' + suffix,
+    nextRunAt: '2026-09-12T13:00:00.456' + suffix,
+  });
 }

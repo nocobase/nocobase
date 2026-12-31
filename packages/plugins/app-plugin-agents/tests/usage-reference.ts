@@ -18,6 +18,7 @@ import {
   type UsagePoint,
   type UsageRow,
   type UsageSeriesPoint,
+  usageSourceKey,
 } from '../shared/reports.js';
 import { costOf } from '../server/core/reports/prices.js';
 
@@ -137,9 +138,9 @@ export function keyOf(record: UsageRecord, groupBy: UsageGroupBy): string {
     case 'day':
       return record.day;
     case 'model':
-      return record.model ?? '';
+      return usageSourceKey('model', record);
     case 'tool':
-      return record.tool;
+      return usageSourceKey('tool', record);
     case 'type':
       return record.type;
   }

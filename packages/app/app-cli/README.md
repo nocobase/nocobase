@@ -31,12 +31,14 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 | `db apply`, `db reset`, `db repair`, `db rollback`, `db redo`, `db unlock` | yes             | Create the application without booting it                                                                                |
 | `db sample`                                                                | refuses         | Loads outstanding sample data. Starts the application without serving it.                                                |
 | `collections generate`, `collections doctor`                               | yes             |                                                                                                                          |
+| `authorization check`                                                      | no              | Check page grants, action policies, seeds and labels. Use `--dir` to select a project.                                   |
 | `locales check`                                                            | yes             |                                                                                                                          |
 | `secrets status`, `secrets rotate`                                         | yes             | Register providers without booting; `rotate --dry-run` writes nothing                                                    |
 | `dev`, `build`, `start`                                                    | no              | `build` passes `--target`, `--node-version` and `--tar` to the build                                                     |
 | `dist retarget`, `dist check`                                              | no              |                                                                                                                          |
 | `cli build`, `cli link`                                                    | no              | Pack or link the application's own CLI (`nocobase.cli`); `cli build --runner` packs `nocobase-runner`                    |
 | `plugin register`, `plugin unregister`, `plugin remove`, `plugin inspect`  | no              | Take `--dir`, or `--workspace-root` with `--app` in this repository                                                      |
+| `plugin eject`                                                             | no              | Takes `--dir`, or `--workspace-root` with `--app`; copies a plugin's page or API route into the application              |
 | `plugin update`                                                            | no              | Takes `--dir`; no `--workspace-root` or `--app`                                                                          |
 | `package remove`, `skills sync`                                            | no              |                                                                                                                          |
 | `app <name>`                                                               | yes             | The application's own commands, from `cli/commands/`                                                                     |
@@ -54,7 +56,7 @@ A suggestion's `run`, and every next step a command prints, names the command li
 
 ### Topics are a flat namespace
 
-Built-in commands, the application's commands and every plugin's commands share one tree, and a collision fails when the tree is assembled rather than one side silently winning. A plugin's topic is its package name without the scope and `app-plugin-` prefix — `@nocobase/app-plugin-scheduler` mounts under `scheduler` — or, for a package that is not an application plugin, without its `-cli` suffix, so a package such as `@nocobase/audit-cli` would mount under `audit`. The built-in commands avoid every official plugin name, which is why the localization check is `locales check` rather than `i18n check`. `RESERVED_TOPICS` in `src/runtime/builtin.ts` is the list a plugin may not take. The application's own commands all live under `app`.
+Built-in commands, the application's commands and every plugin's commands share one tree, and a collision fails when the tree is assembled rather than one side silently winning. A plugin's topic is its package name without the scope and `app-plugin-` prefix — `@nocobase/app-plugin-scheduler` mounts under `scheduler` — or, for a package that is not an application plugin, without its `-cli` suffix, so a package such as `@nocobase/audit-cli` would mount under `audit`. The built-in `authorization` topic owns the static check even when the authorization plugin is absent. `RESERVED_TOPICS` in `src/runtime/builtin.ts` is the list a plugin may not take. The application's own commands all live under `app`.
 
 The `-cli` rule lets two packages derive one topic, such as `@nocobase/audit-cli` and `@nocobase/app-plugin-audit`, which both give `audit`. One application that held both would fail at assembly with both packages named.
 
@@ -135,7 +137,33 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 `plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
+A plugin that declares a configuration section in `nocobase.appConfig`, `{ "namespace": "mail", "configFile": "server/config/mail.ts" }`, ships the file at `templates/server/config/mail.ts`. `plugin register` copies it unless the application has that file, and adds the section to the `defaultAppConfigs({ ... })` map of `server/config/index.ts`, also for a plugin registered earlier without it. When that file is missing or in a form it cannot edit, the plugin is registered all the same and the command ends as `partial-success` with a `PLUGIN_CONFIG_NOT_REGISTERED` issue that holds the code to add.
+
+`plugin unregister` and `plugin remove` take both back out. They delete the file only while it equals the plugin's template apart from formatting, or only passes on the plugin's factory, and nothing else in the application uses it. Otherwise nothing changes and the command fails with `PLUGIN_STILL_REFERENCED`, naming the file to review and delete before running it again.
+
+The first registration of a plugin marked `nocobase.pluginPolicy: "deprecated"` requires `--allow-deprecated`, including with `--disabled`. The CLI checks the installed manifest before editing the registration lists or copying Skills. On rejection the CLI restores the application manifest and lockfile so a later Skills sync skips the rejected dependency. A plugin already in `devDependencies` stays preinstalled and still requires the flag to enable it. Existing registrations can be repeated or updated without the flag.
+
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
+
+`plugin eject` copies one page or API endpoint of an installed plugin into the application, where the copy takes the place of the plugin's. A plugin lists what can be ejected under `nocobase.ejectable` in its `package.json`, `{ "client": { "<route name>": "client/<file>" }, "server": { "<operationId>": "server/<file>" } }`; the command reads that manifest and the listed files and never runs plugin code. A copy goes to `client/overrides/<package>/` or `server/overrides/<package>/` at the path it has in the plugin, below a first line recording its origin:
+
+```ts
+// Ejected from @nocobase/app-plugin-users@2.0.0-beta.26: client/pages/users/user-form.tsx (sha256:1a2b3c4d5e6f) units: settingsUserCreate, settingsUserEdit
+```
+
+The command generates `client/overrides/index.ts` and `server/overrides/index.ts` from what is on disk: the copies, and the route overrides an application writes by hand under `server/overrides/_app/`.
+
+| Mode                           | Does                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `<package> --list`             | Lists the units, and where each ejected one was copied                                                |
+| `<package> <unit...>`          | Ejects the units                                                                                      |
+| `<package> <unit...> --remove` | Deletes a copy, saying when it had local changes                                                      |
+| `--status`                     | Compares each copy with the installed plugin's file                                                   |
+| `<package> <unit...> --merged` | Records that an upstream change was merged into the copy                                              |
+| `--check`                      | Fails, one line per problem, when the directories, the registrations and the installed plugins differ |
+| `--sync`                       | Regenerates the registrations                                                                         |
+
+`--dry-run` previews a change. `validateEjectableManifest(packageDirectory)` and `checkEjectedCopies(appRoot)` from `@nocobase/app-cli/testing` give a plugin's and an application's tests the same checks.
 
 `skills sync` scans the `@nocobase/*` packages the application declares directly in `dependencies`, `devDependencies` and `optionalDependencies`, plus the registered plugins, and copies their Skills into `.agents/skills/`. `--package @nocobase/app-skills` limits it to one package and `--plugin workflow` to one registered plugin. It records which package each Skill came from in `.agents/.skills-sync.json`, so a Skill whose package is gone is removed, and mirrors each Skill into `.claude/skills/` as a relative symbolic link, because Claude Code reads only `.claude/skills/`. A Skill an application wrote itself, without the `nocobase-` prefix, is never touched, and a `nocobase-` name already taken by a real directory is an error rather than an overwrite. A packaged application CLI (a package declaring `nocobase.cli`, such as `@nocobase/studio-cli`) contributes no Skills: its `skills/` is for the people and agents who use that command, not for developing the application that depends on it.
 
@@ -143,7 +171,7 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 `package remove` uninstalls a directly declared package with the application's package manager and removes the Skills it synchronized; for a plugin it runs the whole `plugin remove` flow. `--dry-run` prints the plan without changing anything.
 
-`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` reads the static registration surface only; it is not a substitute for running, testing or building the application.
+`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` also reports where the plugin comes from in `plugin.source`: `custom` for the application's own source, `official`, `third-party`, or `unknown` in a deployment built before `pnpm build` recorded it. It reads the static registration surface only; it is not a substitute for running, testing or building the application.
 
 ## Application commands
 
@@ -179,9 +207,9 @@ These are optional peers: a deployment does not need them, and every template de
 
 When a script starts spawning something new, add it here and declare it. Nothing else catches the omission: it resolves in this repository and in any application generated from a template, because both already install it, and is missing only in an application that does not.
 
-### The application's own CLI: `cli build` and `cli link`
+### Packaging and linking CLIs with `cli build` and `cli link`
 
-An application may have a command line of its own for people and agents, besides this one: `@nocobase/app-cli-client` branded with the application's name, which signs in to its server and runs the business commands the server's command manifest publishes. Examples declares `nocobase-examples` for its Runner chat demonstration; Default leaves this optional. An application opts in under `nocobase.cli` in its own `package.json` and adds `@nocobase/app-cli-client` to its `devDependencies` (and `@nocobase/agent-runner` to pack the runner). This is not the `nocobase.cli.entry` of a dependency described under "Packages that contribute commands by being a dependency": that names commands of this CLI, read from a dependency, while an application's `nocobase.cli` names a CLI of its own.
+An application may have a command line of its own for people and agents, besides this one: `@nocobase/app-cli-client` branded with the application's name, which signs in to its server and runs the business commands the server's command manifest publishes. Default leaves this optional. An application opts in under `nocobase.cli` in its own `package.json` and adds `@nocobase/app-cli-client` to its `devDependencies` (and `@nocobase/agent-runner` to pack the runner). This is not the `nocobase.cli.entry` of a dependency described under "Packages that contribute commands by being a dependency": that names commands of this CLI, read from a dependency, while an application's `nocobase.cli` names a CLI of its own.
 
 ```json
 "nocobase": {
@@ -213,6 +241,8 @@ An application may have a command line of its own for people and agents, besides
 | `version`            | The packed version; the application's by default                                                                    |
 
 `cli link` writes a small package under `node_modules/.cache/nocobase-cli/link/<bin>/` and links its entry into `node_modules/.bin` (`--bin-dir` elsewhere), so `pnpm exec <bin>` runs the CLI from the installed, or in this repository the source, `@nocobase/app-cli-client`. `cli build` packs it into one standalone tarball per platform (`--targets`, by default `darwin-arm64,darwin-x64,linux-x64,linux-arm64`; Windows is not supported) that bundles Node.js (downloaded from nodejs.org and checked against `SHASUMS256.txt`, cached in `node_modules/.cache/nocobase-cli/node`; `--host-node` uses this machine's for its own platform, `--node-version` picks another), its `nocobase.cli`, the skills, and its production dependencies installed by npm without optional ones; workspace packages it needs are built and vendored. `cli build --runner` packs `@nocobase/agent-runner` as `nocobase-runner` the same way. `--universal` adds one tarball without Node.js, `<product>-v<version>-universal.tar.gz`, whose `bin/<bin>` runs `bin/run.js` on the machine's Node.js 24 or newer (`NOCOBASE_NODE`, then the installation's `<prefix>/node`, then `node` on PATH); without `--targets` it is the only one packed, and the manifest records its `node` as `system`. The agents plugin serves it to every platform that has no tarball of its own. Each product goes in `<out>/<channel>/<product>/` (`--out`, by default `storage/runners/dist`; `--channel`, by default `stable`), its tarballs `<version>/<product>-v<version>-<target>.tar.gz` and their SHA-256 and size in `manifest.json` there, which the agents plugin serves. CI builds them as artifacts mounted into that storage; `npm`, `pnpm` and `tar` come from the environment.
+
+From an application with the package installed, run `nocobase cli build --package @example/tool --universal` to package a separate CLI. Its single `bin` entry names the command and product, and its package version supplies the default artifact version. The command must use lowercase letters, digits and hyphens, start with a letter and have at most 64 characters. The launcher uses `bin/node` for bundled Node.js, so the command name `node` is reserved. The entry must be a Node.js script shipped in the package. Its runtime dependencies must work without install scripts and without the optional or peer dependencies omitted during packaging. Use `--out` to put the artifacts in the directory configured by the distribution host. See [the distribution package](../app-cli-distribution/README.md) for mounting and installation.
 
 ## Development
 

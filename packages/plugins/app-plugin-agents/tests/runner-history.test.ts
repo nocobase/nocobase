@@ -56,8 +56,8 @@ describe('runner history pagination', () => {
       });
       expected.unshift(id);
     }
-    const url = `/agents/runners/${runnerId}/runs`;
-    const detail = await h.request('GET', `/agents/runners/${runnerId}`, {
+    const url = `/me/agents/runners/${runnerId}/runs`;
+    const detail = await h.request('GET', `/me/agents/runners/${runnerId}`, {
       user: 'owner',
     });
     expect(detail.body.data.recentRunsCount).toBe(85);
@@ -119,7 +119,7 @@ describe('runner history pagination', () => {
   it('validates cursors and preserves authentication and runner visibility', async () => {
     h = await createHarness();
     const { runnerId } = await h.registerRunner();
-    const url = `/agents/runners/${runnerId}/runs`;
+    const url = `/me/agents/runners/${runnerId}/runs`;
     expect((await h.request('GET', url)).status).toBe(401);
     expect((await h.request('GET', url, { user: 'stranger' })).status).toBe(
       404,
@@ -214,7 +214,7 @@ describe('runner history pagination', () => {
     });
     const response = await h.request(
       'GET',
-      `/agents/runners/${runnerId}/runs`,
+      `/me/agents/runners/${runnerId}/runs`,
       { user: 'owner' },
     );
     expect(response.status).toBe(200);
@@ -308,7 +308,7 @@ describe('runner history pagination', () => {
       expect(await h.services.runnerView.recentCount(runnerId)).toBe(count);
       const response = await h.request(
         'GET',
-        `/agents/runners/${runnerId}/runs`,
+        `/me/agents/runners/${runnerId}/runs`,
         { user: 'owner' },
       );
       expect(response.body.data).toHaveLength(20);

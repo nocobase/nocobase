@@ -129,6 +129,7 @@ export const MAIL_CONNECTION_REASONS = [
   'TlsFailed',
   'ConnectionFailed',
   'ConnectionLost',
+  'HostNotAllowed',
 ] as const;
 
 const PUBLIC_REASON_CODES = new Set([

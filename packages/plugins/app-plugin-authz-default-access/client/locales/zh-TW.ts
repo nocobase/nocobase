@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: '預設資料範圍',
+  resourceTitle: '預設存取範圍',
 };
 
 export default zhTW;

@@ -63,7 +63,9 @@ describe('limits per coding tool', () => {
     expect((await waits()).get(third)?.reason).toBe('runnersBusy');
 
     // The list shows each tool's runs against its own limit.
-    const listed = await h.request('GET', '/agents/runners', { user: 'owner' });
+    const listed = await h.request('GET', '/me/agents/runners', {
+      user: 'owner',
+    });
     expect(
       (
         listed.body.data as {
@@ -159,7 +161,7 @@ describe('limits per coding tool', () => {
     h = await createHarness();
     const token = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/me/agents/runners/registrationTokens',
       {
         user: 'owner',
         body: { slots: 2, toolSlots: { codex: 1 } },
@@ -189,20 +191,20 @@ describe('limits per coding tool', () => {
     const runner = await h.registerRunner({ slots: 2 });
     const patched = await h.request(
       'PATCH',
-      `/agents/runners/${runner.runnerId}`,
+      `/me/agents/runners/${runner.runnerId}`,
       { user: 'owner', body: { toolSlots: { claude: 1 } } },
     );
     expect(patched.status).toBe(200);
     expect(patched.body.data.toolSlots).toEqual({ claude: 1 });
     const cleared = await h.request(
       'PATCH',
-      `/agents/runners/${runner.runnerId}`,
+      `/me/agents/runners/${runner.runnerId}`,
       { user: 'owner', body: { toolSlots: null } },
     );
     expect(cleared.body.data.toolSlots).toBeNull();
     const invalid = await h.request(
       'PATCH',
-      `/agents/runners/${runner.runnerId}`,
+      `/me/agents/runners/${runner.runnerId}`,
       { user: 'owner', body: { toolSlots: { claude: 0 } } },
     );
     expect(invalid.status).toBe(400);

@@ -1,16 +1,73 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { createTestApp } from '@nocobase/app-testing/server';
 import {
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
-import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import {
+  userAccountEventsToken,
+  userManagementServiceToken,
+  type UserAccountEvent,
+} from '@nocobase/app-plugin-users/server/tokens';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { demoDataToken } from '../../server/tokens.js';
 import { createStandaloneServer } from '../helpers/minimal-app.js';
 import { createDemoDataset } from '../../skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/server/demo/dataset.js';
 import { createDemoBusiness } from '../../skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/server/demo/business.js';
+
+it('broadcasts a disabled account when reset retires a demo identity', async () => {
+  const app = await createTestApp({
+    createServer: createStandaloneServer,
+    config: { demoMode: { enabled: true } },
+  });
+  try {
+    const container = app.application.container;
+    const demo = container.resolve(demoDataToken);
+    const users = container.resolve(userManagementServiceToken);
+    const listener = vi.fn<(event: UserAccountEvent) => void>();
+    container.resolve(userAccountEventsToken).subscribe(listener);
+    let userId: string | undefined;
+    demo.register({
+      id: 'project-demo',
+      languages: ['en-US', 'zh-CN'],
+      accounts: () => [],
+      async clear() {},
+      async generate(context) {
+        if (context.language === 'en-US') {
+          userId = await context.createAccount({
+            username: 'demo_visitor',
+            name: 'Demo Visitor',
+            email: 'visitor@example.test',
+            password: 'Visitor123!',
+          });
+        }
+      },
+    });
+    await demo.importNow('admin', 'en-US');
+    const accountId = userId!;
+    expect(accountId).toBeTruthy();
+    await expect(users.get(accountId)).resolves.toMatchObject({
+      disabledAt: null,
+    });
+
+    await demo.reset(undefined, 'zh-CN', { wait: true });
+    await setImmediate();
+    await expect(users.get(accountId)).resolves.toMatchObject({
+      disabledAt: expect.any(Date),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({
+      type: 'disabled',
+      userId: accountId,
+      actorId: null,
+      occurredAt: expect.any(String),
+    });
+  } finally {
+    await app.close();
+  }
+});
 
 it('runs the published non-AI example through authorized HTTP, visitor entry and repeatable cleanup', async () => {
   const app = await createTestApp({
@@ -25,12 +82,12 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
       key: 'demo.manager',
       grants: [
         {
-          resource: { type: 'settings', id: 'demoMode.data' },
+          resource: { type: 'resource', id: 'demoMode.data' },
           actions: [{ action: 'read' }, { action: 'manage' }],
         },
         {
-          resource: { type: 'settings', id: 'demoMode.configuration' },
-          actions: [{ action: 'read' }, { action: 'configure' }],
+          resource: { type: 'resource', id: 'demoMode.configuration' },
+          actions: [{ action: 'read' }, { action: 'manage' }],
         },
       ],
     });
@@ -208,6 +265,90 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
       present: true,
       model: { enabled: false },
     });
+    const switched = await app.request(
+      '/demoMode/accounts/demo_manager/signIn',
+      {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+      },
+    );
+    expect(switched.status).toBe(200);
+    const before = await demo.status();
+    for (const entry of [home, switched]) {
+      const quick = {
+        ...headers,
+        cookie: entry.headers
+          .getSetCookie()
+          .map((value) => value.split(';')[0])
+          .join('; '),
+      };
+      const status = await (
+        await app.request('/demoMode/data', { headers: quick })
+      ).json();
+      expect(status.data.canManage).toBe(false);
+      expect(
+        status.data.accounts.every(
+          (account: { password: string }) => account.password === '',
+        ),
+      ).toBe(true);
+      expect(
+        (await app.request('/auth/list-sessions', { headers: quick })).status,
+      ).toBe(403);
+      const config = await (
+        await app.request('/demoMode/configuration', { headers: quick })
+      ).json();
+      expect(config.data.canManage).toBe(false);
+      const localized = Object.values(status.data.accountsByLanguage).flat();
+      expect(localized.length).toBeGreaterThan(0);
+      for (const account of localized)
+        expect(account).toMatchObject({ password: '' });
+      for (const action of [
+        'data/clear',
+        'data/reset',
+        'data/import',
+        'configuration/chat',
+        'configuration/mocks',
+        'configuration/collections',
+      ]) {
+        const response = await app.request('/demoMode/' + action, {
+          method: action.startsWith('data/') ? 'POST' : 'PUT',
+          headers: quick,
+          body: '{}',
+        });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            reason: 'DEMO_PASSWORD_REQUIRED',
+            domain: 'demoMode',
+            message:
+              'Sign in with a password to manage demo data or configuration.',
+          },
+        });
+      }
+      expect(await demo.status()).toEqual(before);
+    }
+    for (const path of ['/demoMode/data', '/demoMode/configuration']) {
+      expect(await (await app.request(path, { headers })).json()).toMatchObject(
+        { data: { canManage: true } },
+      );
+    }
+    const policy = await (
+      await app.request('/demoMode/configuration', { headers })
+    ).json();
+    expect(
+      (
+        await app.request('/demoMode/configuration/collections', {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            expectedRevision: policy.data.revision,
+            value: [],
+          }),
+        })
+      ).status,
+    ).toBe(200);
     const visitor = await app.request('/demoMode/accounts/demo_alex/signIn', {
       method: 'POST',
       headers: { origin: 'http://localhost' },
@@ -257,7 +398,16 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
         })
       ).status,
     ).toBe(403);
-    await demo.reset(String(admin.id), undefined, { wait: true });
+    expect(
+      (
+        await app.request('/demoMode/data/reset', {
+          method: 'POST',
+          headers,
+          body: '{}',
+        })
+      ).status,
+    ).toBe(200);
+    await demo.whenIdle();
     expect(
       await app.connection.query.selectFrom('demotasks').selectAll().execute(),
     ).toHaveLength(2);
@@ -351,3 +501,79 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
     await app.close();
   }
 });
+
+it.each([true, false])(
+  'limits passphrase resets across browser sessions (configured: %s)',
+  async (configured) => {
+    const password = 'test reset only';
+    const app = await createTestApp({
+      createServer: createStandaloneServer,
+      config: {
+        demoMode: {
+          enabled: true,
+          ...(configured && { resetPassphrase: password }),
+        },
+      },
+    });
+    try {
+      const container = app.application.container;
+      const demo = container.resolve(demoDataToken);
+      demo.register(
+        createDemoDataset(
+          createDemoBusiness(container.resolve(databaseManagerToken)),
+        ),
+      );
+      async function enter() {
+        const response = await app.request('/demoMode/accounts/signInDefault', {
+          method: 'POST',
+          headers: { origin: 'http://localhost' },
+        });
+        return {
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+          cookie: response.headers
+            .getSetCookie()
+            .map((value) => value.split(';')[0])
+            .join('; '),
+        };
+      }
+      const headers = await enter();
+      const reset = async (input: string, session = headers) =>
+        (
+          await app.request('/demoMode/data/resetWithPassphrase', {
+            method: 'POST',
+            headers: session,
+            body: JSON.stringify({ password: input }),
+          })
+        ).json();
+      const status = await (
+        await app.request('/demoMode/data', { headers })
+      ).json();
+      expect(status.data.canResetWithPassphrase).toBe(configured);
+      expect(JSON.stringify(status)).not.toContain(password);
+      if (!configured) {
+        expect((await reset(password)).error.reason).toBe(
+          'DEMO_RESET_DISABLED',
+        );
+        return;
+      }
+      expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_INVALID');
+      const response = await reset(password);
+      expect(response.data).toMatchObject({
+        canManage: false,
+        canResetWithPassphrase: true,
+      });
+      expect(JSON.stringify(response)).not.toContain(password);
+      await demo.whenIdle();
+      expect((await demo.status()).present).toBe(true);
+      for (let i = 0; i < 4; i++)
+        expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_INVALID');
+      expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_LOCKED');
+      expect((await reset(password, await enter())).error.reason).toBe(
+        'DEMO_RESET_LOCKED',
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);

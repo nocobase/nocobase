@@ -5,8 +5,9 @@
  * (`permissions.ts`, `docs/permissions.md`), naming subjects the application's providers resolve (`subjects.ts`).
  * Every read, search and export takes a reader and asks first; nothing is read without one.
  *
- * By default an actor reads and proposes within both parties’ permissions. Applications may opt into authorizing
- * actors as their initiating user, retaining the actor for audit.
+ * By default an actor reads and proposes within both parties’ permissions; it edits or manages only where it was
+ * explicitly given that action (`KnowledgeReader.actor.granted`) and the person may do it too. Applications may opt
+ * into authorizing actors as their initiating user, retaining the actor for audit.
  */
 import type { DatabaseConnection } from '@nocobase/db';
 
@@ -27,7 +28,7 @@ import {
 import {
   evaluateNodes,
   keyedNodes,
-  spaceLevelFor,
+  minLevel,
   type AclEntry,
   type NodeAccess,
   type SpaceGates,
@@ -48,18 +49,39 @@ const spaceNotFound = () => notFound('Knowledge space', 'SPACE_NOT_FOUND');
 /** Who is asking: a person, or an actor (an application-defined kind, such as an agent) acting for one. */
 export interface KnowledgeReader {
   readonly userId: string;
+  /** The HTTP key's maximum operation. The holder's own ACLs still apply. */
+  readonly keyAccess?: {
+    readonly action: DocNeed;
+    readonly related: boolean;
+    /** The operation whose relation bounds a related-only key, when a higher one than `action` let it in. */
+    readonly relation?: DocNeed;
+  };
   readonly actor?: {
     readonly kind: string;
     readonly id: string;
     /** The run it works in: a run proposes at most `KNOWLEDGE_PROPOSALS_PER_RUN` times. */
     readonly runId?: string;
+    /**
+     * What it was explicitly given beyond proposing, in every space or in the related ones. Without it, an actor
+     * proposes at most.
+     */
+    readonly granted?: readonly KnowledgeActorGrant[];
   };
+}
+
+/** An action above `propose` an actor was explicitly given. */
+export interface KnowledgeActorGrant {
+  readonly action: 'edit' | 'manage';
+  /** Only in the spaces the application relates to the person for this action. */
+  readonly related: boolean;
 }
 
 /** What the application answers for one reader during one request. */
 export interface KnowledgeReaderAccess {
   /** What the reader may do in `space`. */
   access(space: SpaceRef): Promise<KnowledgeAccess>;
+  /** The host's relation for a related-only key or actor grant. Without a relation, it reaches no spaces. */
+  related?(space: SpaceRef, action: DocNeed): Promise<boolean>;
   /** Optional application catalogue, including readable spaces that have not been materialized yet. Cached for this reader/request. */
   directory?(): Promise<
     readonly (SpaceRef & {
@@ -71,7 +93,7 @@ export interface KnowledgeReaderAccess {
 
 /** The application's spaces and their access, bound to `knowledgeAccessToken`. */
 export interface KnowledgeAccessResolver {
-  /** Authorize run agents (actor kind `agent`) as their initiating user, retaining the actor for audit. Default: intersect both parties and cap actors at propose. */
+  /** Authorize run agents (actor kind `agent`) as their initiating user, retaining the actor for audit. Default: intersect both parties. Either way an actor is capped at propose unless it was explicitly given more. */
   readonly actorAuthorization?: 'initiator';
   /** `space` in its normal form when the application has such a space; null otherwise (400 `INVALID_SCOPE`). */
   space(space: SpaceRef): SpaceRef | null;
@@ -135,7 +157,10 @@ export interface SpaceAcl {
   readonly manages: boolean;
 }
 
-export type DocNeed = 'read' | 'propose' | 'edit' | 'manage';
+/** What may be needed on a node, lowest first; each includes the ones before it. */
+export const DOC_NEEDS = ['read', 'propose', 'edit', 'manage'] as const;
+
+export type DocNeed = (typeof DOC_NEEDS)[number];
 
 /** Answers access questions for one reader, asking the application once per space. */
 export interface AccessCheck {
@@ -195,8 +220,10 @@ const keyOf = (space: SpaceRef) => `${space.scope}:${space.scopeId}`;
 
 const refusal = (reader: KnowledgeReader, need: DocNeed) =>
   forbidden(
-    reader.actor && (need === 'edit' || need === 'manage')
-      ? 'Agents do not edit knowledge; propose the change instead.'
+    reader.actor &&
+      !reader.actor.granted?.length &&
+      (need === 'edit' || need === 'manage')
+      ? 'This agent was not given editing knowledge; propose the change instead.'
       : need === 'manage'
         ? 'You may not change who may access this.'
         : need === 'propose'
@@ -220,7 +247,45 @@ export function createAccessCheck(
 ): AccessCheck {
   const answers = snapshot?.answers ?? context.access.forReader(reader);
   const principal = authorizationReader(context.access, reader);
-  const actor = Boolean(principal.actor);
+  const keyAccess = reader.keyAccess;
+  const related = new Map<string, Promise<boolean>>();
+  function inScope(space: SpaceRef): Promise<boolean> {
+    if (!keyAccess?.related) return Promise.resolve(true);
+    const key = keyOf(space);
+    let answer = related.get(key);
+    if (!answer) {
+      answer =
+        answers.related?.(space, keyAccess.relation ?? keyAccess.action) ??
+        Promise.resolve(false);
+      related.set(key, answer);
+    }
+    return answer;
+  }
+  const limit = (level: KnowledgeLevel) =>
+    keyAccess ? minLevel(level, keyAccess.action) : level;
+  // Initiator mode changes whose ACL entries apply, never this ceiling: only an explicit grant raises it.
+  const ceilings = new Map<string, Promise<KnowledgeLevel>>();
+  function ceilingOf(space: SpaceRef): Promise<KnowledgeLevel> {
+    if (!reader.actor) return Promise.resolve('manage');
+    const grants = reader.actor.granted ?? [];
+    const key = keyOf(space);
+    let ceiling = ceilings.get(key);
+    if (!ceiling) {
+      ceiling = (async () => {
+        for (const action of ['manage', 'edit'] as const)
+          for (const grant of grants)
+            if (
+              grant.action === action &&
+              (!grant.related ||
+                ((await answers.related?.(space, action)) ?? false))
+            )
+              return action;
+        return 'propose';
+      })();
+      ceilings.set(key, ceiling);
+    }
+    return ceiling;
+  }
   const known = new Map<string, Promise<KnowledgeAccess>>();
   const acls = new Map<string, Promise<SpaceAcl>>();
   const refs = new Map<string, Promise<SpaceRef | null>>();
@@ -229,11 +294,15 @@ export function createAccessCheck(
     const key = keyOf(space);
     let found = known.get(key);
     if (!found) {
-      found = answers
-        .access(space)
-        .then((answer) =>
-          accessOf(spaceLevelFor(levelOf({ ...NONE, ...answer }), actor)),
+      found = (async () => {
+        if (keyAccess && !(await inScope(space))) return NONE;
+        const answer = await answers.access(space);
+        return accessOf(
+          limit(
+            minLevel(levelOf({ ...NONE, ...answer }), await ceilingOf(space)),
+          ),
         );
+      })();
       known.set(key, found);
     }
     return found;
@@ -259,7 +328,8 @@ export function createAccessCheck(
       sees: levelRank(level) >= 1,
       manages: level === 'manage',
     });
-    if (!record) return flat(null);
+    // A document grant cannot extend a key to an unrelated space.
+    if (!record || (keyAccess && !(await inScope(space)))) return flat(null);
     const entries: readonly AclEntry[] = snapshot
       ? (snapshot.entries.get(record.id) ?? [])
       : await accessRepo(conn).findMany({
@@ -300,8 +370,12 @@ export function createAccessCheck(
       entries,
       space: level,
       parties,
-      actor,
+      ceiling: await ceilingOf(space),
     });
+    if (keyAccess) {
+      for (const [id, node] of evaluated)
+        evaluated.set(id, { ...node, level: limit(node.level) });
+    }
     const keyed = keyedNodes(nodes, entries);
     const readable = [...keyed].filter(
       (id) => levelRank(evaluated.get(id)?.level ?? 'none') >= 1,
@@ -359,7 +433,7 @@ export function createAccessCheck(
     },
     async requireEdit(space, hidden) {
       const rights = await check.requireRead(space, hidden);
-      if (!rights.edit) throw refusal(principal, 'edit');
+      if (!rights.edit) throw refusal(reader, 'edit');
       return rights;
     },
     async doc(doc) {
@@ -371,13 +445,13 @@ export function createAccessCheck(
     async requireDoc(doc, need, hidden = docNotFound) {
       const { access: rights } = await check.doc(doc);
       if (!rights.read) throw hidden();
-      if (!rights[need]) throw refusal(principal, need);
+      if (!rights[need]) throw refusal(reader, need);
       return rights;
     },
     async requireUnder(space, parent, need) {
       if (parent) return check.requireDoc(parent, need);
       const rights = await check.requireRead(space);
-      if (!rights[need]) throw refusal(principal, need);
+      if (!rights[need]) throw refusal(reader, need);
       return rights;
     },
   };

@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { Socket } from 'node:net';
+import { IncomingMessage, createServer } from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -25,6 +26,21 @@ afterEach(async () => {
         }),
     ),
   );
+});
+
+it.each([
+  ['//other.example/ws', 'https', 'https:'],
+  ['/\\other.example/ws', 'https', 'https:'],
+  ['/ws', 'https, http', 'https:'],
+  ['/ws', 'bad scheme', 'http:'],
+  ['/ws', 'ftp', 'http:'],
+])('keeps the upgrade host for %s with protocol %s', (path, proto, scheme) => {
+  const incoming = new IncomingMessage(new Socket());
+  incoming.headers = { host: 'app.example:8080', 'x-forwarded-proto': proto };
+  incoming.url = path + '?v=1';
+  const url = new URL(createWebSocketUpgradeRequest(incoming).url);
+  expect(url.origin).toBe(scheme + '//app.example:8080');
+  expect(url.search).toBe('?v=1');
 });
 
 it('adapts a Node upgrade to the application WebSocket contract', async () => {
@@ -106,4 +122,40 @@ it('bounds assembled messages and terminates peers that stop answering native pi
     silent.once('close', resolve),
   );
   expect(await closed).toBe(1006);
+});
+
+it('closes an already aborted upgrade without opening and handles repeated errors', async () => {
+  const server = createServer();
+  servers.push(server);
+  let opened = false;
+  let errors = 0;
+  server.on('upgrade', (incoming, socket, head) => {
+    const connection = acceptWebSocketUpgrade(incoming, socket, {
+      head,
+      request: createWebSocketUpgradeRequest(incoming),
+      signal: AbortSignal.abort(),
+      events: {
+        onOpen() {
+          opened = true;
+        },
+        onError() {
+          errors++;
+        },
+      },
+    });
+    const ws = (connection as unknown as { socket: WebSocket }).socket;
+    ws.emit('error', new Error('first'));
+    ws.emit('error', new Error('second'));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Missing address');
+  const client = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
+
+  expect(
+    await new Promise<number>((resolve) => client.once('close', resolve)),
+  ).toBe(1001);
+  expect(opened).toBe(false);
+  expect(errors).toBe(2);
 });

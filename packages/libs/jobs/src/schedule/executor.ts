@@ -1,3 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import { logExecution } from '../logging.js';
+import type {
+  ScheduleGovernor,
+  RegisteredScheduleDescriptor,
+} from '../types.js';
+import type {
+  ScheduleTriggerKind,
+  ScheduleTriggerOptions,
+  ScheduleTriggerReceipt,
+} from './types.js';
 import { sameRule, stableStringify } from './rules.js';
 import {
   ScheduleReceiptCode,
@@ -53,6 +64,9 @@ export interface ScheduleRuleWrite {
 
 /** One firing about to run a handler. */
 export interface ScheduleRun {
+  readonly trigger?: ScheduleTriggerKind;
+  readonly attempt?: number;
+  readonly payload?: unknown;
   readonly jobId: string;
   readonly jobName: string;
   readonly scheduledAt: Date;
@@ -63,8 +77,10 @@ export interface ScheduleRun {
 
 /** What a backend calls back into while consuming. */
 export interface ScheduleRunner {
-  /** Runs the registered handler; rejects with {@link ScheduleHandlerNotRegisteredError} when there is none. */
+  /** Emits lifecycle events and runs the registered handler; rejects with {@link ScheduleHandlerNotRegisteredError} when there is none. */
   run(run: ScheduleRun): Promise<void>;
+  /** A local overlap can be discarded even when all execution slots are busy. */
+  willSkip?(jobName: string): boolean;
   hasHandler(jobName: string): boolean;
   /** Delivers an event to this executor's subscribers, in emission order. */
   emit(event: ScheduleEvent): void;
@@ -76,6 +92,11 @@ export interface ScheduleRunner {
  * writes; a backend only reads, writes and fires rules.
  */
 export interface ScheduleBackend {
+  triggerNow(input: {
+    readonly name: string;
+    readonly jobId: string;
+    readonly payload: unknown;
+  }): Promise<void>;
   /** Settings this executor writes with every rule and compares on the next write. */
   readonly settings: ScheduleExecutionSettings;
   open(): Promise<void>;
@@ -113,18 +134,79 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
   private setupPromise: Promise<void> | undefined;
   private shutdownPromise: Promise<void> | undefined;
   private opened = false;
+  private consumeRequested = false;
 
   public constructor(
     private readonly backend: ScheduleBackend,
     private readonly logger: JobsLogger | undefined,
   ) {}
 
+  private readonly activeJobs = new Set<string>();
+  private scope = '';
+  private backendName = 'memory';
+  private governor: ScheduleGovernor | undefined;
+  public configure(
+    scope: string,
+    backendName: string,
+    governor?: ScheduleGovernor,
+  ): void {
+    this.scope = scope;
+    this.backendName = backendName;
+    this.governor = governor;
+  }
+  private visible(name: string): boolean {
+    return (
+      (this.handlers.get(name)?.meta?.visibility ?? 'internal') !== 'internal'
+    );
+  }
+  private descriptor(job: ScheduleJob): RegisteredScheduleDescriptor {
+    const meta = job.meta;
+    return {
+      scope: this.scope,
+      backendName: this.backendName,
+      job: {
+        name: job.name,
+        options: job.options,
+        payload: job.payload,
+        execute: (context) => job.execute(context),
+        meta: {
+          ...meta,
+          visibility: meta?.visibility ?? 'internal',
+          overlap: meta?.overlap ?? 'skip',
+          manualTrigger: meta?.manualTrigger ?? false,
+          pausable: meta?.pausable ?? false,
+        },
+      },
+    };
+  }
+  public descriptors(): readonly RegisteredScheduleDescriptor[] {
+    return [...this.handlers.values()].map((job) => this.descriptor(job));
+  }
+
+  public async triggerNow(
+    name: string,
+    options: ScheduleTriggerOptions = {},
+  ): Promise<ScheduleTriggerReceipt> {
+    assertValidJobName(name);
+    await this.whenReady('triggerNow');
+    const job = this.handlers.get(name);
+    if (!job) throw new ScheduleHandlerNotRegisteredError(name);
+    const jobId = options.jobId ?? randomUUID();
+    const enqueuedAt = new Date();
+    await this.backend.triggerNow({
+      name,
+      jobId,
+      payload: options.payload === undefined ? job.payload : options.payload,
+    });
+    return { jobName: name, jobId, enqueuedAt };
+  }
+
   public async addJob<TPayload = unknown>(
     job: ScheduleJob<TPayload>,
     registerOnly: boolean = false,
   ): Promise<ScheduleReceipt> {
     this.assertOpen();
-    const normalized = normalizeScheduleJob(job);
+    const normalized = normalizeScheduleJob(job, this.logger);
     this.handlers.set(normalized.name, job);
     if (registerOnly) {
       this.pending.delete(normalized.name);
@@ -199,7 +281,13 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
 
   public setup(options: ScheduleSetupOptions = {}): Promise<void> {
     this.assertOpen();
-    this.setupPromise ??= this.runSetup(options.consume ?? true);
+    // A maintenance caller can open a shared scope before its owner starts.
+    // Concurrent callers join the same setup, and consumption only upgrades.
+    if (options.consume !== false && !this.consumeRequested) {
+      this.consumeRequested = true;
+      if (this.state === 'ready') this.setupPromise = this.runSetup();
+    }
+    this.setupPromise ??= this.runSetup();
     return this.setupPromise;
   }
 
@@ -208,22 +296,19 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
     return this.shutdownPromise;
   }
 
-  private async runSetup(consume: boolean): Promise<void> {
+  private async runSetup(): Promise<void> {
     this.state = 'setting-up';
     try {
-      await this.backend.open();
-      this.opened = true;
-      for (const { job, payload } of this.pending.values()) {
-        await this.upsert(job, payload);
-      }
+      if (!this.opened) await this.openBackend();
+      if (this.consumeRequested) await this.backend.consume(this.runner);
       this.pending.clear();
-      if (consume) await this.backend.consume(this.runner);
       // shutdown() may have been called while this ran; it closes what was opened.
       if (this.state === 'setting-up') this.state = 'ready';
     } catch (error) {
       // A failed setup releases what it acquired and may be retried.
       if (this.state === 'setting-up') {
         this.setupPromise = undefined;
+        this.consumeRequested = false;
         this.state = 'created';
       }
       if (this.opened) {
@@ -236,6 +321,35 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
         });
       }
       throw error;
+    }
+  }
+
+  private async openBackend(): Promise<void> {
+    await this.backend.open();
+    this.opened = true;
+    for (const { job, payload } of this.pending.values()) {
+      await this.upsert(job, payload);
+    }
+    if (this.governor?.onScopeReady) {
+      // Public executor methods wait for this setup. Give the hook direct, temporary access instead.
+      let active = true;
+      const backend = () => {
+        if (!active) throw new Error('Schedule setup context has expired.');
+        return this.backend;
+      };
+      try {
+        await this.governor.onScopeReady(
+          this.scope,
+          [...this.handlers.keys()].filter((name) => this.visible(name)),
+          {
+            hasHandler: (name) => this.handlers.has(name),
+            listRules: (start, end) => backend().list(start, end),
+            removeRule: (name) => backend().remove(name),
+          },
+        );
+      } finally {
+        active = false;
+      }
     }
   }
 
@@ -272,6 +386,24 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
     job: NormalizedScheduleJob,
     payload: unknown,
   ): Promise<ScheduleReceipt> {
+    if (this.governor && this.visible(job.name)) {
+      const { enabled, remainingLimit } = await this.governor.onBeforeWrite(
+        this.descriptor(this.handlers.get(job.name)!),
+      );
+      if (!enabled || remainingLimit === 0) {
+        await this.backend.remove(job.name);
+        return {
+          jobName: job.name,
+          code: ScheduleReceiptCode.HandlerRegistered,
+          message: 'Handler registered',
+        };
+      }
+      if (remainingLimit !== undefined) {
+        if (!Number.isSafeInteger(remainingLimit) || remainingLimit < 0)
+          throw new Error('Invalid remainingLimit from schedule governor.');
+        job = { ...job, options: { ...job.options, limit: remainingLimit } };
+      }
+    }
     const existing = await this.backend.read(job.name);
     if (existing && this.unchanged(existing, job, payload)) {
       // An upsert would drop the firing already planned (even one that is due
@@ -317,31 +449,141 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
     }
   }
 
-  private readonly runner: ScheduleRunner = {
-    run: async (run) => {
-      const handler = this.handlers.get(run.jobName);
-      if (!handler) throw new ScheduleHandlerNotRegisteredError(run.jobName);
+  private async execute(run: ScheduleRun): Promise<void> {
+    const {
+      jobName,
+      jobId,
+      scheduledAt,
+      runAt,
+      nextRunAt,
+      signal,
+      trigger = 'scheduled',
+      attempt = 1,
+    } = run;
+    const { scope, backendName } = this;
+    const base = {
+      scope,
+      backendName,
+      jobName,
+      jobId,
+      scheduledAt,
+      runAt,
+      trigger,
+      attempt,
+      ...(nextRunAt ? { nextRunAt } : {}),
+    };
+    const handler = this.handlers.get(jobName);
+    const governor = this.visible(jobName) ? this.governor : undefined;
+    const overlap = handler?.meta?.overlap ?? 'skip';
+    const local = !governor?.onBeforeRun && overlap === 'skip';
+    let acquired = false;
+    const duration = () => Math.max(0, Date.now() - runAt.getTime());
+    try {
+      const skip = governor?.onBeforeRun
+        ? (await governor.onBeforeRun({
+            scope,
+            jobName,
+            jobId,
+            trigger,
+            overlap,
+          })) === 'skip'
+        : local && this.activeJobs.has(jobName);
+      if (skip) {
+        this.runner.emit({
+          ...base,
+          name: 'ScheduleSkipped',
+          reason: 'overlap',
+          durationMs: duration(),
+        });
+        return;
+      }
+      if (local) {
+        this.activeJobs.add(jobName);
+        acquired = true;
+      }
+      this.runner.emit({ ...base, name: 'ScheduleStart' });
+      if (!handler) throw new ScheduleHandlerNotRegisteredError(jobName);
       const context: ScheduleExecutionContext = {
-        jobId: run.jobId,
-        scheduledAt: run.scheduledAt,
-        runAt: run.runAt,
-        ...(run.nextRunAt ? { nextRunAt: run.nextRunAt } : {}),
-        signal: run.signal,
+        trigger,
+        jobId,
+        scheduledAt,
+        runAt,
+        ...(nextRunAt ? { nextRunAt } : {}),
+        signal,
       };
-      await handler.execute(context);
-    },
-    hasHandler: (jobName) => this.handlers.has(jobName),
+      const target =
+        trigger === 'manual' &&
+        run.payload !== undefined &&
+        run.payload !== handler.payload
+          ? (Object.create(handler, {
+              payload: { value: run.payload, enumerable: true },
+            }) as ScheduleJob)
+          : handler;
+      const result = await target.execute(context);
+      this.runner.emit({
+        ...base,
+        name: 'ScheduleEnd',
+        durationMs: duration(),
+        ...(result ? { result } : {}),
+      });
+    } catch (caught) {
+      const error =
+        caught instanceof Error ? caught : new Error(String(caught));
+      const interrupted =
+        signal.aborted &&
+        (caught === signal.reason || error.name === 'AbortError');
+      this.runner.emit({
+        ...base,
+        name: 'ScheduleError',
+        durationMs: duration(),
+        error,
+        reason: interrupted
+          ? 'interrupted'
+          : error instanceof ScheduleHandlerNotRegisteredError
+            ? 'handler-not-registered'
+            : 'execute-failed',
+      });
+      throw error;
+    } finally {
+      if (acquired) this.activeJobs.delete(jobName);
+    }
+  }
+
+  private readonly runner: ScheduleRunner = {
+    run: (run) => this.execute(run),
+    willSkip: (name) =>
+      this.activeJobs.has(name) &&
+      this.handlers.get(name)?.meta?.overlap !== 'allow' &&
+      !(this.visible(name) && this.governor?.onBeforeRun),
+    hasHandler: (name) => this.handlers.has(name),
     emit: (event) => {
+      logExecution(this.logger, this.scope, event);
       const subscribers = [...this.subscribers];
+      const governor = this.visible(event.jobName) ? this.governor : undefined;
+      // Existing unannotated schedules exposed shutdown as execute-failed to
+      // local subscribers. Keep that contract without logging a false failure.
+      if (
+        event.reason === 'interrupted' &&
+        event.trigger === 'scheduled' &&
+        !this.handlers.get(event.jobName)?.meta
+      ) {
+        event = { ...event, reason: 'execute-failed' };
+      }
+      if (governor) subscribers.unshift((value) => governor.onEvent(value));
+      if (!subscribers.length) return;
       this.delivery = this.delivery.then(async () => {
         for (const subscriber of subscribers) {
           try {
             await subscriber(event);
           } catch (error) {
-            this.logger?.error(
-              { error, event: event.name, jobName: event.jobName },
-              'A schedule event subscriber failed',
-            );
+            try {
+              this.logger?.error(
+                { error, event: event.name, jobName: event.jobName },
+                'A schedule event subscriber failed',
+              );
+            } catch {
+              /* Keep delivery independent of diagnostics. */
+            }
           }
         }
       });

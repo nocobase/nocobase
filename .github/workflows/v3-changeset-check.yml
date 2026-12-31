@@ -1,6 +1,7 @@
 name: V3 Changeset Check
 
-# Validate changeset syntax and require coverage for files that enter published packages.
+# Validate changeset syntax and require coverage for files that enter published packages, and keep every package on
+# the NocoBase 3 version line.
 # The release:skip label records intentional exceptions. Prerelease state is expected on
 # v3; v3-guard-main.yml rejects it only on pull requests targeting v3-main.
 
@@ -11,8 +12,6 @@ on:
       - v3
       - v3-develop
       - '*/v3-*'
-    paths-ignore:
-      - 'docs/**'
 
 permissions:
   contents: read
@@ -40,6 +39,12 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # Every package under packages/ is published on the NocoBase 3 version line, 3.0.0 or above (3.0.0-beta.N counts).
+      # It reads only the manifests, so it runs before the install and a package below 3.0.0 fails the pull request at
+      # once; the log lists each one with the fix. scripts/check-package-versions.mjs explains the rule.
+      - name: Check package versions
+        run: node scripts/check-package-versions.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -48,6 +53,12 @@ jobs:
           node --test tests/scripts/dev-local.test.mjs
           pnpm local:refresh default
           git diff --exit-code -- pnpm-lock.yaml packages/templates/app-template-default
+
+      # A new application starts from this template, so the checker it ships must report nothing on it; reviewed
+      # exceptions stay listed in the output.
+      - name: Scan the Default template for native UI controls
+        run: |
+          node packages/app/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs --root packages/templates/app-template-default client
 
       - name: Validate product plugin policies
         run: |

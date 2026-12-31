@@ -3,15 +3,22 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
+  scheduler: {
+    reset: {
+      title: 'Сброс демоданных',
+      description:
+        'Проверяет, наступило ли время ежедневного сброса, и восстанавливает демоданные.',
+    },
+  },
   authorization: {
-    title: 'Демо-данные',
+    title: 'Демоданные',
     read: 'Просмотр',
     manage: 'Создание и очистка',
-    configuration: 'Настройки демо-режима',
-    configure: 'Настроить',
+    configuration: 'Настройки деморежима',
+    configure: 'Изменение настроек',
   },
   errors: {
-    readOnly: 'Это демо-версия. Изменения не сохраняются.',
+    readOnly: 'Это демоверсия, изменения не сохраняются.',
   },
 };
 

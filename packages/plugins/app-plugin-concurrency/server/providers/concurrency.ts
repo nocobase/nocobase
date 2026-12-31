@@ -62,8 +62,11 @@ export class ConcurrencyServiceProvider extends ServiceProvider<AppPluginApplica
   public override boot(): Promise<void> {
     this.app.container.resolve(concurrencyServiceToken);
     this.service!.boot(this.app.config.get('concurrency'));
-    this.unsubscribe = this.app.config.subscribe('concurrency', () =>
-      this.service!.configurationChanged(),
+    this.unsubscribe = this.app.config.subscribe(
+      'concurrency',
+      ({ current }) => {
+        this.service!.selectDefault(current);
+      },
     );
     return Promise.resolve();
   }

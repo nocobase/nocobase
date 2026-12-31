@@ -52,7 +52,7 @@ describe('brief sections and mounts', () => {
     expect(payload.prompt.system).toContain(
       'Sample 7\n\n## First\n\n## Second\n\nAfter the first.',
     );
-    const brief = await h.request('GET', `/agents/runs/${runId}/brief`, {
+    const brief = await h.request('GET', `/me/agents/runs/${runId}/brief`, {
       user: 'owner',
     });
     expect(brief.body.data.layers.context).toBe(

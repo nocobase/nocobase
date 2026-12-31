@@ -1,17 +1,14 @@
+import type {
+  FileUsageDescription,
+  FileUsageDownload,
+  FileUsageText,
+} from '../shared/storage.js';
+
 /**
  * The features that store files, as plugins and applications declare them. The registry lives in memory: each plugin
  * declares its file Collections when it boots, and the file storage settings page reads them back. Nothing is
  * persisted, so a feature that is no longer registered simply disappears from the list.
  */
-
-/** A title as the browser receives it: plain text, or a key in a client locale namespace. */
-export type FileUsageText =
-  | string
-  | {
-      readonly key: string;
-      readonly ns?: string;
-      readonly defaultValue?: string;
-    };
 
 /**
  * Which disk a feature stores new files on.
@@ -25,44 +22,25 @@ export type FileUsageDisk =
   | { readonly default: true }
   | { readonly config: string };
 
-/**
- * How a stored file is downloaded.
- *
- * - `authenticated`: through the plugin's own routes, which require a signed-in caller with permission.
- * - `public`: through a public content URL, such as the one `defineFileRepositoryApiRoutes` serves under
- *   `accessPath`; anyone holding the URL can download the file.
- */
-export type FileUsageDownload = 'authenticated' | 'public';
-
 export interface FileUsageDefinition {
   /** Unique across the application, such as `projects.attachments`. */
   readonly id: string;
   readonly title: FileUsageText;
   /** The package that owns the feature; omitted for the application's own. */
   readonly plugin?: string;
-  /** The file Collection, with the columns `FILE_COLUMNS` lists. */
+  /**
+   * The Collection holding one record per stored file. Its `disk` and `size` columns are counted for the file storage
+   * page; a Collection used through the file repository has every column `FILE_COLUMNS` lists.
+   */
   readonly collection: string;
   readonly connection?: string;
   readonly disk: FileUsageDisk;
   readonly download: FileUsageDownload;
-}
-
-/** A registered feature with its disk resolved against the current configuration. */
-export interface FileUsageDescription {
-  readonly id: string;
-  readonly title: FileUsageText;
-  readonly plugin: string | null;
-  readonly collection: string;
-  readonly connection: string | null;
-  /** The disk new files go to now. */
-  readonly disk: string;
-  /** How `disk` was chosen: a fixed name, the default disk, or a configuration key. */
-  readonly diskSource: 'name' | 'default' | 'config';
-  /** The configuration key, when `diskSource` is `config`. */
-  readonly configPath: string | null;
-  /** Whether `disk` is the default disk because the feature follows it, directly or through an empty key. */
-  readonly followsDefault: boolean;
-  readonly download: FileUsageDownload;
+  /**
+   * Where a record keeps its object key, so the file storage page can read a few files before it saves changed disk
+   * settings. Defaults to the `key` column; `prefix` is put before the column's value.
+   */
+  readonly objectKey?: { readonly field: string; readonly prefix?: string };
 }
 
 export interface FileUsageConfig {

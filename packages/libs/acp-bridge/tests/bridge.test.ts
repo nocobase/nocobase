@@ -285,6 +285,47 @@ describe('runBridge', () => {
       await done;
     }
   });
+  it.each([true, false])(
+    'drains the same pending batch on shutdown (recovery: %s)',
+    async (recover) => {
+      let reports = 0;
+      answer = (request) =>
+        request.path.endsWith('/report') && (++reports === 1 || !recover)
+          ? { status: 500 }
+          : { data: { computerId: 'c1', key: 'k1', open: true } };
+      commands.push({
+        type: 'prompt',
+        session: {
+          id: 'legacy',
+          agentId: 'opencode',
+          cwd: root,
+          acpSessionId: null,
+          settings: {},
+        },
+        promptId: 'old',
+        content: [{ type: 'text', text: 'Legacy' }],
+      });
+
+      const { done, stop } = await run();
+      try {
+        await until(() => reports === 1);
+      } finally {
+        stop();
+        await done;
+      }
+      const batches = seen
+        .filter((one) => one.path.endsWith('/report'))
+        .map((one) => one.body);
+      expect(batches.length).toBeGreaterThan(1);
+      expect(
+        batches.every(
+          (batch) => JSON.stringify(batch) === JSON.stringify(batches[0]),
+        ),
+      ).toBe(true);
+      if (recover) expect(reports).toBe(2);
+    },
+    10000,
+  );
   it('explains an unsequenced pre-upgrade command instead of silently dropping or executing it', async () => {
     answer = () => ({ data: { computerId: 'c1', key: 'k1', open: true } });
     commands.push({

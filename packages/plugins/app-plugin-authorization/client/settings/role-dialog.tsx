@@ -15,12 +15,14 @@ import { Button } from '#components/ui/button';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import type { PermissionSet } from '../authorization-client.js';
 import { useLocalizedText } from './localized-text.js';
-import { SettingsError } from './shared.js';
+import { ConfirmAction, SettingsError } from './shared.js';
+import { usePageLeave } from './use-page-leave.js';
 
 export type RoleAction =
   | { kind: 'create' }
   | { kind: 'edit' | 'copy' | 'delete'; role: PermissionSet };
 
+/** Creates, renames, duplicates or deletes a role from the list. */
 export function RoleDialog({
   action,
   onClose,
@@ -30,25 +32,38 @@ export function RoleDialog({
   onClose: () => void;
   onSaved: (role: PermissionSet | null) => Promise<void>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const text = useLocalizedText();
   const client = useAuthorizationClient();
   const { session } = useAuthentication();
   const role = action.kind === 'create' ? undefined : action.role;
   const original = role ? text(role.title ?? role.key) : '';
-  const [name, setName] = useState(() =>
-    action.kind === 'copy'
-      ? t('settings.copyOfRole', { name: original })
-      : original,
-  );
-  const [key, setKey] = useState(
-    action.kind === 'copy' ? `${action.role.key}-copy` : (role?.key ?? ''),
-  );
+  // What the dialog opens with; anything else typed is a change worth asking about before it is dropped.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the values this dialog opened with.
+  const [initial] = useState(() => ({
+    name:
+      action.kind === 'copy'
+        ? t('settings.copyOfRole', { name: original })
+        : original,
+    key: action.kind === 'copy' ? `${action.role.key}-copy` : (role?.key ?? ''),
+  }));
+  const [name, setName] = useState(initial.name);
+  const [key, setKey] = useState(initial.key);
   const [error, setError] = useState<unknown>();
   const submission = useSubmission({
     scope: `${session?.user.id}:settings:role-dialog:${action.kind}:${role?.key ?? ''}`,
   });
-  const deleting = action.kind === 'delete';
+  const keyConflict =
+    (action.kind === 'create' || action.kind === 'copy') &&
+    error instanceof ApiClientError &&
+    (error.status === 409 || error.reason === 'PROTECTED_PERMISSION_SET');
+  const leave = usePageLeave(
+    action.kind !== 'delete' && (name !== initial.name || key !== initial.key),
+    submission.submitting,
+  );
+  async function close() {
+    if (await leave.guard()) onClose();
+  }
   async function save() {
     setError(undefined);
     const saved = await submission.run(
@@ -81,19 +96,35 @@ export function RoleDialog({
         );
       },
     );
-    if (saved !== undefined) await onSaved(saved);
+    if (saved === undefined) return;
+    leave.allow();
+    await onSaved(saved);
   }
+  if (action.kind === 'delete')
+    return (
+      <ConfirmAction
+        open
+        title={t('settings.deleteRole')}
+        description={t('settings.deleteRoleHint', { name: original })}
+        confirmLabel={t('settings.deleteRole')}
+        error={<SettingsError error={error} />}
+        busy={submission.submitting}
+        onCancel={() => void close()}
+        onConfirm={() => {
+          save().catch(setError);
+        }}
+      />
+    );
   const title = {
     create: 'settings.newRole',
     edit: 'settings.editRole',
     copy: 'settings.duplicateRole',
-    delete: 'settings.deleteRole',
   }[action.kind];
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !submission.submitting) onClose();
+        if (!open) void close();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -107,85 +138,86 @@ export function RoleDialog({
           <DialogHeader>
             <DialogTitle>{t(title)}</DialogTitle>
           </DialogHeader>
-          {deleting ? (
-            <p>{t('settings.deleteRoleHint', { name: original })}</p>
+          {/* A taken key is told beside the key; any other failure above the fields. */}
+          {!keyConflict && <SettingsError error={error} />}
+          <div className='grid gap-1.5'>
+            <Label htmlFor='dialog-role-name' required>
+              {t('settings.roleName')}
+            </Label>
+            <Input
+              id='dialog-role-name'
+              autoFocus
+              aria-required='true'
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          {action.kind === 'edit' ? (
+            <dl className='grid gap-1.5'>
+              <dt className='text-sm font-medium'>{t('settings.key')}</dt>
+              <dd className='select-text break-all font-mono text-sm text-muted-foreground'>
+                {action.role.key}
+              </dd>
+            </dl>
           ) : (
-            <>
-              <div className='grid gap-1.5'>
-                <Label htmlFor='dialog-role-name'>
-                  {t('settings.roleName')} *
-                </Label>
-                <Input
-                  id='dialog-role-name'
-                  autoFocus
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              {action.kind === 'edit' ? (
-                <dl className='grid gap-1.5'>
-                  <dt className='text-sm font-medium'>{t('settings.key')}</dt>
-                  <dd className='select-text break-all font-mono text-sm text-muted-foreground'>
-                    {action.role.key}
-                  </dd>
-                </dl>
-              ) : (
-                <div className='grid gap-1.5'>
-                  <Label htmlFor='dialog-role-key'>{t('settings.key')}</Label>
-                  <Input
-                    aria-describedby='dialog-role-key-hint'
-                    id='dialog-role-key'
-                    required
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                  />
-                  <p
-                    id='dialog-role-key-hint'
-                    className='text-xs text-muted-foreground'
-                  >
-                    {t('settings.roleKeyHint')}
-                  </p>
-                </div>
+            <div className='grid gap-1.5'>
+              <Label htmlFor='dialog-role-key' required>
+                {t('settings.key')}
+              </Label>
+              <Input
+                aria-describedby={
+                  keyConflict
+                    ? 'dialog-role-key-error dialog-role-key-hint'
+                    : 'dialog-role-key-hint'
+                }
+                aria-invalid={keyConflict || undefined}
+                id='dialog-role-key'
+                aria-required='true'
+                value={key}
+                onChange={(e) => {
+                  if (keyConflict) setError(undefined);
+                  setKey(e.target.value);
+                }}
+              />
+              {keyConflict && (
+                <p
+                  id='dialog-role-key-error'
+                  role='alert'
+                  className='text-xs text-destructive'
+                >
+                  {t('settings.keyConflict')}
+                </p>
               )}
-            </>
-          )}
-          {(action.kind === 'create' || action.kind === 'copy') &&
-          error instanceof ApiClientError &&
-          error.status === 409 ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {t('settings.keyConflict')}
-            </p>
-          ) : (
-            <SettingsError error={error} inline />
+              <p
+                id='dialog-role-key-hint'
+                className='text-xs text-muted-foreground'
+              >
+                {t('settings.roleKeyHint')}
+              </p>
+            </div>
           )}
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               disabled={submission.submitting}
-              onClick={onClose}
+              onClick={() => void close()}
             >
               {t('settings.cancel')}
             </Button>
             <Button
               type='submit'
-              variant={deleting ? 'destructive' : 'default'}
-              disabled={
-                submission.submitting ||
-                (!deleting && (!name.trim() || !key.trim()))
-              }
+              disabled={submission.submitting || !name.trim() || !key.trim()}
             >
               {t(
-                deleting
-                  ? 'settings.deleteRole'
-                  : action.kind === 'edit'
-                    ? 'settings.save'
-                    : 'settings.createRoleAction',
+                action.kind === 'edit'
+                  ? 'settings.save'
+                  : 'settings.createRoleAction',
               )}
             </Button>
           </DialogFooter>
         </form>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );

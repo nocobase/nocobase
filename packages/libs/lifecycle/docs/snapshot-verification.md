@@ -18,6 +18,6 @@ The lifecycle migration performs a complete read-only preflight and then a bound
 
 ## Browser and deployment checks
 
-The Examples template's `tests/playwright/lifecycle-parameters.test.ts` protects save targets, configuration conflicts, Save/Discard/Cancel on version changes, browser Back, failed saves and late responses. Current UI copy states that only subsequently created records change, including that existing drafts remain fixed. Instance details show the actual creation snapshot. English real-app checks use widths 1440 and 390.
+Current UI copy states that only subsequently created records change, including that existing drafts remain fixed. Instance details show the actual creation snapshot. English real-app checks use widths 1440 and 390.
 
 Stop every writer, worker and scheduler and take complete backups before preflight/application. Preserve valid snapshots and creation evidence. Formerly live parameters lacking evidence are supplemented once, including completed records. Submitted expense thresholds and time are retained while live timing is added. Lost fixed snapshots, malformed metadata, invalid configuration and unknown bindings remain conflicts; never relabel submission or upgrade provenance. Unrelated MySQL DDL failures still need the backup procedure. Lifecycle snapshot migration is irreversible; Office rollback refuses populated snapshots or creation receipts. Restore the pre-upgrade backup before running old code after new records have been created.
