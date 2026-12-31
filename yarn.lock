@@ -34713,14 +34713,6 @@ yauzl@=3.4.0, yauzl@^3.4.0:
   dependencies:
     pend "~1.2.0"
 
-yauzl@^3.2.0:
-  version "3.3.0"
-  resolved "https://registry.npmjs.org/yauzl/-/yauzl-3.3.0.tgz#5be5e287b9a8112941c177734a34bf61a3e11bb4"
-  integrity sha512-PtGEvEP30p7sbIBJKUBjUnqgTVOyMURc4dLo9iNyAJnNIEz9pm88cCXF21w94Kg3k6RXkeZh5DHOGS0qEONvNQ==
-  dependencies:
-    buffer-crc32 "~0.2.3"
-    pend "~1.2.0"
-
 yn@3.1.1:
   version "3.1.1"
   resolved "https://registry.npmmirror.com/yn/-/yn-3.1.1.tgz#1e87401a09d767c1d5eab26a6e4c185182d2eb50"

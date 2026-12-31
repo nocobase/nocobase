@@ -8,6 +8,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { randomBytes } from 'crypto';
+import { createReadStream } from 'fs';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -108,6 +110,31 @@ describe('resolvePathWithinBase', () => {
 
 describe('Extractor', () => {
   const pipelineAsync = promisify(pipeline);
+
+  it('should finish extracting a backup when the compressed data entry exceeds 64 KiB', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'backups-extractor-'));
+    const sourceDir = path.join(tempDir, 'source');
+    const extractDir = path.join(tempDir, 'extracted');
+    const backupFilePath = path.join(tempDir, 'backup.nbdata');
+
+    try {
+      // Keep the entry larger than the stream buffer after compression to exercise backpressure in yauzl.
+      const data = randomBytes(96 * 1024);
+      await fs.mkdir(sourceDir);
+      await fs.writeFile(path.join(sourceDir, '_metadata.json'), '{}');
+      await fs.writeFile(path.join(sourceDir, 'data'), data);
+      await compressDirectoryToBackupArchive(sourceDir, backupFilePath);
+
+      await pipelineAsync(createReadStream(backupFilePath), new Extractor({ path: extractDir }), {
+        signal: AbortSignal.timeout(5000),
+      });
+
+      await expect(fs.readFile(path.join(extractDir, '_metadata.json'), 'utf8')).resolves.toBe('{}');
+      await expect(fs.readFile(path.join(extractDir, 'data'))).resolves.toEqual(data);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
 
   it('should finish when no chunks are written', async () => {
     const extractDir = await fs.mkdtemp(path.join(os.tmpdir(), 'backups-extractor-'));

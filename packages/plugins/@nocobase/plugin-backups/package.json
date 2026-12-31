@@ -32,7 +32,7 @@
     "react-js-cron": "^3.1.0",
     "semver": "^7.5.4",
     "tar": "^7.5.15",
-    "yauzl": "^3.2.0"
+    "yauzl": "^3.4.0"
   },
   "peerDependencies": {
     "@nocobase/actions": "2.x",
