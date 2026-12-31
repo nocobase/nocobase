@@ -87,6 +87,15 @@ const enUS = {
     text: 'Text',
     unknownVariables:
       'Unknown variables {{variables}}. Fix them before saving.',
+    fillDefault: 'Use default text',
+    fillShared: 'Use shared text',
+    blankText: 'Enter some text, or clear the field to use the default text.',
+    unmatchedBraces:
+      'Unmatched braces {{braces}}. Write a variable as {{example}}.',
+    searchVariables: 'Search variables',
+    noMatchingVariables: 'No matching variables',
+    lastChangedBy: 'Last changed by {{name}}, {{time}}',
+    lastChanged: 'Last changed {{time}}',
     unsaved: 'Unsaved changes',
     emptyHint: 'Templates appear here once a plugin registers them in code.',
     statusFilter: 'Template status',

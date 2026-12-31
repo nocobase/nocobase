@@ -120,7 +120,8 @@ export function useNotificationSettings(): NotificationSettingsState {
     .reduce((latest, time) => (time > latest ? time : latest), '');
   const [dismissedAt, setDismissedAt] = useDismissedFailures();
   const [params, setParams] = useSearchParams();
-  const selectedKind = params.get('kindId');
+  // `?tab=templates&templateId=` names the kinds tab and its kind as the API does; both spellings open the same drawer.
+  const selectedKind = params.get('kindId') ?? params.get('templateId');
   // The setting a link points at, focused once its tab shows it.
   const field = params.get('field');
   const selectedDelivery = params.get('delivery');
@@ -129,7 +130,9 @@ export function useNotificationSettings(): NotificationSettingsState {
   const requested = params.get('tab');
   const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
     ? (requested as Tab)
-    : 'channels';
+    : requested === 'templates'
+      ? 'kinds'
+      : 'channels';
   const update = useCallback(
     (change: (next: URLSearchParams) => void) =>
       setParams(
@@ -147,6 +150,7 @@ export function useNotificationSettings(): NotificationSettingsState {
       for (const key of [
         ...FILTER_PARAMS,
         'kindId',
+        'templateId',
         'delivery',
         'field',
         'add',
@@ -171,6 +175,7 @@ export function useNotificationSettings(): NotificationSettingsState {
   };
   const select = (key: 'kindId' | 'delivery', id: string | null) =>
     update((next) => {
+      if (key === 'kindId') next.delete('templateId');
       if (id) next.set(key, id);
       else next.delete(key);
     });

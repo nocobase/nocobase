@@ -14,6 +14,7 @@ import {
   NotificationTemplateInvalidError,
   renderTemplateText,
   findUnknownPlaceholders,
+  hasPlaceholder,
 } from '../src/index.js';
 
 const definition = {
@@ -407,6 +408,8 @@ it('only resolves own properties and removes unused links', () => {
     'bad',
     '{{',
   ]);
+  expect(hasPlaceholder('Open {{ targetUrl }}', 'targetUrl')).toBe(true);
+  expect(hasPlaceholder('Open {{targetUrls}}', 'targetUrl')).toBe(false);
 });
 
 it('replays a named template before rendering changed copy and rejects changed requests', async () => {

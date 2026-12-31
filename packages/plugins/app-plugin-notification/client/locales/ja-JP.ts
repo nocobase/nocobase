@@ -90,6 +90,16 @@ const jaJP: LocaleResource<typeof enUS> = {
     text: '文面',
     unknownVariables:
       '不明な変数があります：{{variables}}。修正してから保存してください。',
+    fillDefault: 'デフォルトの文面を入力',
+    fillShared: '共通の文面を入力',
+    blankText:
+      '空白だけでは保存できません。文面を入力するか、空にしてデフォルトの文面を使用してください。',
+    unmatchedBraces:
+      '波かっこ {{braces}} が対になっていません。変数は {{example}} のように入力してください。',
+    searchVariables: '変数を検索',
+    noMatchingVariables: '一致する変数はありません',
+    lastChangedBy: '最終変更：{{name}}、{{time}}',
+    lastChanged: '最終変更：{{time}}',
     unsaved: '未保存の変更があります',
     emptyHint:
       'プラグインがコードでテンプレートを登録すると、ここに表示されます。',

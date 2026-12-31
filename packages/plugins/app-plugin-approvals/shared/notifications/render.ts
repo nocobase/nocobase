@@ -20,7 +20,11 @@ import {
   type Messages,
   type NoticeEvent,
 } from './templates.js';
-import { withDocumentLink } from './defaults-v1.js';
+import {
+  hasDocumentLink,
+  withDocumentLink,
+  withoutDocumentLink,
+} from './defaults-v1.js';
 
 export interface NoticeFact {
   readonly document: {
@@ -148,7 +152,7 @@ export function createMessageRenderer(
         key &&
         rule.sharedBody &&
         channel === 'email' &&
-        !source.includes('{{document.url}}')
+        !hasDocumentLink(source)
       ) {
         source = withDocumentLink(source, 'email');
       }
@@ -183,9 +187,8 @@ export function createMessageRenderer(
       }
       // Remove empty link paragraphs before substitution, so field values are never re-parsed or trimmed.
       const template =
-        !fact.document.url && source.includes('{{document.url}}')
-          ? source
-              .replaceAll('{{document.url}}', '')
+        !fact.document.url && hasDocumentLink(source)
+          ? withoutDocumentLink(source)
               .replace(/\r?\n(?:[ \t]*\r?\n){2,}/g, '\n\n')
               .trim()
           : source;

@@ -88,6 +88,39 @@ describe('DatabaseNotificationDeliveryStore', () => {
       'conflict',
     );
   });
+  it.each([
+    ['a Date', new Date('2026-12-01T08:00:00Z')],
+    ['ISO text', '2026-12-01T08:00:00.000Z'],
+    ['text without a zone', '2026-12-01 08:00:00.000'],
+    ['text with an offset', '2026-12-01 16:00:00+08:00'],
+  ])(
+    'reports the last change in ISO when the driver returns %s',
+    async (_name, updatedAt) => {
+      const query = {
+        selectFrom: () => query,
+        select: () => query,
+        where: () => query,
+        execute: async () => [
+          {
+            title: 'Task',
+            body: null,
+            revision: 1,
+            updatedBy: null,
+            updatedAt,
+          },
+        ],
+      };
+      vi.spyOn(database, 'query').mockReturnValue(query as never);
+      const templates = new DatabaseNotificationTemplateStore(database);
+      expect(
+        await templates.get({
+          templateId: 'task',
+          channelType: '*',
+          locale: 'en-US',
+        }),
+      ).toMatchObject({ updatedAt: '2026-12-01T08:00:00.000Z' });
+    },
+  );
   it('lists every edition of one template, including reset ones', async () => {
     const templates = new DatabaseNotificationTemplateStore(database);
     const key = { templateId: 'task', channelType: '*', locale: 'en-US' };

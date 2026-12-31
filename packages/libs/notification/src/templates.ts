@@ -1,4 +1,8 @@
-import { renderTemplateText, findUnknownPlaceholders } from './renderer.js';
+import {
+  renderTemplateText,
+  findUnknownPlaceholders,
+  hasPlaceholder,
+} from './renderer.js';
 import {
   DEFAULT_TEMPLATE_CHANNEL,
   type NotificationTemplateStore,
@@ -282,9 +286,11 @@ export class NotificationTemplateRegistry {
     let body = fallback?.body;
     if (body != null && key.channelType !== '*') {
       for (const { name, appendedTo } of d.variables) {
-        const token = '{{' + name + '}}';
-        if (appendedTo?.includes(key.channelType) && !body.includes(token))
-          body += '\n\n' + token;
+        if (
+          appendedTo?.includes(key.channelType) &&
+          !hasPlaceholder(body, name)
+        )
+          body += '\n\n{{' + name + '}}';
       }
     }
     return {

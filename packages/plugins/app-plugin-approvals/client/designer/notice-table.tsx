@@ -30,10 +30,7 @@ import { Checkbox } from '#components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
@@ -78,6 +75,7 @@ import {
 } from '../lib/package-text.js';
 import {
   availableEvents,
+  channelOptions,
   createMessageRenderer,
   DEFAULT_TEMPLATE_CHANNEL,
   defaultNoticeChannels,
@@ -106,14 +104,23 @@ import {
 import type { ApprovalDesignerOptions } from '../../shared/management-views.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import {
+  hasDocumentLink,
+  withDocumentLink,
+} from '../../shared/notifications/defaults-v1.js';
+import {
   approvalNoticeKind,
   defaultNoticeRule,
+  type ChannelOptions,
   type NoticeResolver,
   type RegisteredNoticeDefaults,
   type TemplateParts,
 } from '../../shared/notifications/templates.js';
 import { ListLoadFailed } from '../pages/admin/list-states.js';
 import { useNoticeChannelCatalog } from './notice-channel-catalog.js';
+import {
+  NoticeVariableMenu,
+  type NoticeVariableGroup,
+} from './notice-variable-menu.js';
 import {
   approvalBaseChannels,
   approvalChannelMode,
@@ -388,7 +395,8 @@ export interface NoticeTableProps {
   readonly options?: Pick<
     UseQueryResult<ApprovalDesignerOptions>,
     'data' | 'isError' | 'refetch'
-  >;
+  > &
+    Partial<Pick<UseQueryResult<ApprovalDesignerOptions>, 'isFetching'>>;
   /** Kept optional for backwards compatibility; approval notifications are edited in one unified tab. */
   readonly node?: { readonly key: string; readonly type: string };
   /** The events listed, when not every built-in one is sent. */
@@ -423,6 +431,15 @@ export interface NoticeTableProps {
 export function NoticeTable(props: NoticeTableProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const catalog = useNoticeChannelCatalog();
+  const { options } = props;
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current) return;
+    mounted.current = true;
+    // Cached options may be older than the templates just edited on the settings page; a first load is already on its way.
+    if (options?.data !== undefined && !options.isFetching)
+      void options.refetch();
+  }, [options]);
   // What a version inherits and what a saved rule changes both depend on the channels, so nothing shows or can be
   // edited on a guess before they are known. A failed refresh keeps the last ones.
   if (!catalog.data)
@@ -963,6 +980,58 @@ function NoticeTableView({
 
   const model = useMemo(() => parseDocumentModel(files[MODEL_FILE]), [files]);
 
+  /**
+   * The text a rule's `channel` sends without one of its own, as a template: `shared` typed in the same drawer, then the
+   * approval-wide rule of a step's event, then the application's. `DEFAULT_TEMPLATE_CHANNEL` is the text every channel
+   * shares, so it never carries what one channel adds, such as the link in an email.
+   */
+  const inheritedCopy = (opts: {
+    event: string;
+    scope: CustomRuleScope;
+    channel: string;
+    language: string;
+    shared?: TemplateParts;
+  }): { title: string; body: string } => {
+    const basis = eventContext(opts.event, extensions);
+    const approvalWide: ChannelOptions | undefined =
+      opts.scope === 'flow'
+        ? undefined
+        : opts.channel === DEFAULT_TEMPLATE_CHANNEL
+          ? channelOptions(
+              config.events?.[opts.event],
+              DEFAULT_TEMPLATE_CHANNEL,
+            )
+          : resolveRule(config, opts.event, undefined, basis, readyChannelTypes)
+              .byChannel[opts.channel];
+    const inherited = (part: TemplatePart) =>
+      opts.shared?.[part]?.trim()
+        ? opts.shared[part]
+        : noticeTemplate(
+            basis,
+            part,
+            approvalWide?.[part],
+            messages,
+            opts.language,
+            fallback,
+            options?.noticeTemplates,
+            extensions.find((e) => e.event === opts.event),
+            opts.channel,
+            builtins,
+          );
+    const body = inherited('body');
+    const sharedBody =
+      Boolean(opts.shared?.body?.trim()) ||
+      Boolean(approvalWide?.body && approvalWide.sharedBody);
+    return {
+      title: inherited('title'),
+      // An email gets the link added when it sends the shared text, but not when it sends its own copy of it.
+      body:
+        sharedBody && !hasDocumentLink(body)
+          ? withDocumentLink(body, opts.channel)
+          : body,
+    };
+  };
+
   const renderTemplatePreview = (opts: {
     event: string;
     scope: CustomRuleScope;
@@ -973,7 +1042,6 @@ function NoticeTableView({
     isSharedText?: boolean;
   }): {
     preview: { title: string; body: string };
-    inherited: { title: string; body: string };
     sampleNodeName?: string;
     visibleFields: readonly { name: string; title: string }[];
   } => {
@@ -1047,43 +1115,16 @@ function NoticeTableView({
     };
     const appTemplates = options?.noticeTemplates;
 
-    // Resolve inherited copy for placeholders/fallbacks
     const flowRule =
       opts.scope !== 'flow'
         ? resolveRule(config, opts.event, undefined, basis, readyChannelTypes)
         : undefined;
-    const upperTitle = noticeTemplate(
-      basis,
-      'title',
-      flowRule?.byChannel[opts.channel]?.title,
-      messages,
-      opts.language,
-      fallback,
-      appTemplates,
-      extension,
-      opts.channel,
-      builtins,
-    );
-    const upperBody = noticeTemplate(
-      basis,
-      'body',
-      flowRule?.byChannel[opts.channel]?.body,
-      messages,
-      opts.language,
-      fallback,
-      appTemplates,
-      extension,
-      opts.channel,
-      builtins,
-    );
     const sharedFallbackTitle = opts.sharedFallbackText?.title?.trim()
       ? opts.sharedFallbackText.title
       : undefined;
     const sharedFallbackBody = opts.sharedFallbackText?.body?.trim()
       ? opts.sharedFallbackText.body
       : undefined;
-    const inheritedTitle = sharedFallbackTitle ?? upperTitle;
-    const inheritedBody = sharedFallbackBody ?? upperBody;
 
     const previewMessages = new Map(messages);
     const syntheticKeyTitle = '__preview_title__';
@@ -1174,11 +1215,10 @@ function NoticeTableView({
           },
           opts.channel,
         )
-      : { title: inheritedTitle, body: inheritedBody };
+      : inheritedCopy({ ...opts, shared: opts.sharedFallbackText });
 
     return {
       preview,
-      inherited: { title: inheritedTitle, body: inheritedBody },
       sampleNodeName:
         isNodeEvent(basis) && previewNode
           ? nodeName(t, previewNode, text)
@@ -1330,6 +1370,24 @@ function NoticeTableView({
     };
   };
 
+  /** Puts `value` in the draft and the cursor at `caret`; returns the field. */
+  const writeCopy = (
+    part: TemplatePart,
+    value: string,
+    caret: number,
+    onUpdate: (nextValue: string) => void,
+  ) => {
+    selectionRef.current[part] = { start: caret, end: caret };
+    onUpdate(value);
+    queueMicrotask(() => {
+      const el = fieldRefs.current[part];
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
+    return fieldRefs.current[part];
+  };
+
   const insertVariableIntoDraft = (
     part: TemplatePart,
     currentValue: string,
@@ -1344,17 +1402,12 @@ function NoticeTableView({
     const end = saved
       ? Math.min(saved.end, currentValue.length)
       : currentValue.length;
-    const next =
-      currentValue.slice(0, start) + snippet + currentValue.slice(end);
-    const caret = start + snippet.length;
-    selectionRef.current[part] = { start: caret, end: caret };
-    onUpdate(next);
-    queueMicrotask(() => {
-      const el = fieldRefs.current[part];
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(caret, caret);
-    });
+    return writeCopy(
+      part,
+      currentValue.slice(0, start) + snippet + currentValue.slice(end),
+      start + snippet.length,
+      onUpdate,
+    );
   };
 
   // ==================== RENDER ====================
@@ -2246,19 +2299,52 @@ function NoticeTableView({
                       .find((e) => e.event === draft.event)
                       ?.variables.map((v) => v.name) ?? []),
                   ]);
-                  const variableGroups = groups
-                    .map((g) => ({
+                  const extVars =
+                    extensions.find((e) => e.event === draft.event)
+                      ?.variables ?? [];
+                  const variableGroups: NoticeVariableGroup[] = [
+                    ...groups.map((g) => ({
                       key: g.key,
                       label: t(`admin.notice.variableGroups.${g.key}`),
                       items: (g.key === 'people'
                         ? [...g.items, ...seatFields(basis)]
                         : g.items
-                      ).filter((v) => allowedVariables.has(v)),
-                    }))
-                    .filter((g) => g.items.length > 0);
-                  const extVars =
-                    extensions.find((e) => e.event === draft.event)
-                      ?.variables ?? [];
+                      )
+                        .filter((name) => allowedVariables.has(name))
+                        .map((name) => ({
+                          name,
+                          description: noticeText(
+                            `admin.notice.variables.${name}`,
+                          ),
+                        })),
+                    })),
+                    {
+                      key: 'extension',
+                      items: extVars.map((v) => ({
+                        name: v.name,
+                        description: label(v.description),
+                      })),
+                    },
+                    {
+                      key: 'fields',
+                      label: t('admin.notice.variableGroups.fields'),
+                      items: rendered.visibleFields.map((f) => ({
+                        name: `values.${f.name}`,
+                        description: f.title,
+                      })),
+                    },
+                  ];
+                  // What an empty field sends. The shared text is not read through the channel previewed below it.
+                  const inherited = inheritedCopy({
+                    event: draft.event,
+                    scope: draft.scope,
+                    channel: activeCopyTab,
+                    language,
+                    shared:
+                      activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
+                        ? undefined
+                        : effectiveSharedParts,
+                  });
 
                   const handleCopyInput = (part: TemplatePart, val: string) => {
                     if (activeCopyTab === DEFAULT_TEMPLATE_CHANNEL) {
@@ -2288,106 +2374,48 @@ function NoticeTableView({
                     }
                   };
 
-                  const renderVariableMenu = (
+                  const renderCopyActions = (
                     part: TemplatePart,
-                    currentVal: string,
-                  ) => (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button type='button' variant='outline' size='xs' />
-                        }
-                      >
-                        <Plus aria-hidden className='size-3' />
-                        {t('admin.notice.variable')}
-                        <ChevronDown aria-hidden className='size-3' />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align='end'
-                        className='max-h-72 w-60 overflow-y-auto'
-                      >
-                        {variableGroups.map((group, gi) => (
-                          <DropdownMenuGroup key={group.key}>
-                            {gi > 0 ? <DropdownMenuSeparator /> : null}
-                            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                            {group.items.map((varName) => (
-                              <DropdownMenuItem
-                                key={varName}
-                                onClick={() =>
-                                  insertVariableIntoDraft(
-                                    part,
-                                    currentVal,
-                                    varName,
-                                    (nextVal) => handleCopyInput(part, nextVal),
-                                  )
-                                }
-                              >
-                                <span className='truncate'>
-                                  {noticeText(
-                                    `admin.notice.variables.${varName}`,
-                                  )}
-                                </span>
-                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
-                                  {varName}
-                                </span>
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuGroup>
-                        ))}
-                        {extVars.length > 0 ? (
-                          <DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            {extVars.map((v) => (
-                              <DropdownMenuItem
-                                key={v.name}
-                                onClick={() =>
-                                  insertVariableIntoDraft(
-                                    part,
-                                    currentVal,
-                                    v.name,
-                                    (nextVal) => handleCopyInput(part, nextVal),
-                                  )
-                                }
-                              >
-                                <span className='truncate'>
-                                  {label(v.description)}
-                                </span>
-                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
-                                  {v.name}
-                                </span>
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuGroup>
+                    fieldLabel: string,
+                  ) => {
+                    if (!canDesign) return null;
+                    const currentVal = currentSlotParts[part] ?? '';
+                    const update = (nextVal: string) =>
+                      handleCopyInput(part, nextVal);
+                    return (
+                      <span className='ml-auto flex flex-wrap items-center justify-end gap-1'>
+                        {!currentVal && inherited[part] && !invalidLocale ? (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='xs'
+                            aria-label={`${t('admin.notice.fillInherited')} (${fieldLabel})`}
+                            onClick={() =>
+                              writeCopy(
+                                part,
+                                inherited[part],
+                                inherited[part].length,
+                                update,
+                              )
+                            }
+                          >
+                            {t('admin.notice.fillInherited')}
+                          </Button>
                         ) : null}
-                        {rendered.visibleFields.length > 0 ? (
-                          <DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel>
-                              {t('admin.notice.variableGroups.fields')}
-                            </DropdownMenuLabel>
-                            {rendered.visibleFields.map((f) => (
-                              <DropdownMenuItem
-                                key={f.name}
-                                onClick={() =>
-                                  insertVariableIntoDraft(
-                                    part,
-                                    currentVal,
-                                    `values.${f.name}`,
-                                    (nextVal) => handleCopyInput(part, nextVal),
-                                  )
-                                }
-                              >
-                                <span className='truncate'>{f.title}</span>
-                                <span className='ml-auto font-mono text-xs text-muted-foreground'>
-                                  values.{f.name}
-                                </span>
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuGroup>
-                        ) : null}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  );
+                        <NoticeVariableMenu
+                          groups={variableGroups}
+                          onInsert={(name) =>
+                            insertVariableIntoDraft(
+                              part,
+                              currentVal,
+                              name,
+                              update,
+                            )
+                          }
+                        />
+                      </span>
+                    );
+                  };
 
                   const handleDeleteCurrentRule = () => {
                     if (!original) return;
@@ -2996,12 +3024,10 @@ function NoticeTableView({
                                       <Label htmlFor='rule-copy-title'>
                                         {t('admin.notice.title')}
                                       </Label>
-                                      {canDesign
-                                        ? renderVariableMenu(
-                                            'title',
-                                            currentSlotParts.title ?? '',
-                                          )
-                                        : null}
+                                      {renderCopyActions(
+                                        'title',
+                                        t('admin.notice.title'),
+                                      )}
                                     </div>
                                     <Input
                                       id='rule-copy-title'
@@ -3010,7 +3036,7 @@ function NoticeTableView({
                                       }
                                       value={currentSlotParts.title ?? ''}
                                       disabled={!canDesign || invalidLocale}
-                                      placeholder={rendered.inherited.title}
+                                      placeholder={inherited.title}
                                       onSelect={(e) =>
                                         recordSelection(
                                           'title',
@@ -3034,12 +3060,10 @@ function NoticeTableView({
                                       <Label htmlFor='rule-copy-body'>
                                         {t('admin.notice.body')}
                                       </Label>
-                                      {canDesign
-                                        ? renderVariableMenu(
-                                            'body',
-                                            currentSlotParts.body ?? '',
-                                          )
-                                        : null}
+                                      {renderCopyActions(
+                                        'body',
+                                        t('admin.notice.body'),
+                                      )}
                                     </div>
                                     <Textarea
                                       id='rule-copy-body'
@@ -3049,7 +3073,7 @@ function NoticeTableView({
                                       rows={4}
                                       value={currentSlotParts.body ?? ''}
                                       disabled={!canDesign || invalidLocale}
-                                      placeholder={rendered.inherited.body}
+                                      placeholder={inherited.body}
                                       onSelect={(e) =>
                                         recordSelection('body', e.currentTarget)
                                       }
@@ -3127,8 +3151,8 @@ function NoticeTableView({
                                       Boolean(
                                         effectiveSharedParts?.body?.trim(),
                                       ) &&
-                                      !effectiveSharedParts!.body!.includes(
-                                        '{{document.url}}',
+                                      !hasDocumentLink(
+                                        effectiveSharedParts!.body!,
                                       )
                                     }
                                   />

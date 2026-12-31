@@ -91,6 +91,15 @@ const ptBR: LocaleResource<typeof enUS> = {
     text: 'Texto',
     unknownVariables:
       'Variáveis desconhecidas {{variables}}. Corrija antes de salvar.',
+    fillDefault: 'Usar texto padrão',
+    fillShared: 'Usar texto compartilhado',
+    blankText: 'Digite um texto ou limpe o campo para usar o texto padrão.',
+    unmatchedBraces:
+      'Chaves sem par: {{braces}}. Escreva as variáveis como {{example}}.',
+    searchVariables: 'Pesquisar variáveis',
+    noMatchingVariables: 'Nenhuma variável correspondente',
+    lastChangedBy: 'Última alteração por {{name}}, {{time}}',
+    lastChanged: 'Última alteração: {{time}}',
     unsaved: 'Alterações não salvas',
     emptyHint:
       'Os modelos aparecem aqui quando um plugin os registra no código.',

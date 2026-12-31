@@ -90,6 +90,15 @@ const idID: LocaleResource<typeof enUS> = {
     text: 'Teks',
     unknownVariables:
       'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
+    fillDefault: 'Gunakan teks bawaan',
+    fillShared: 'Gunakan teks bersama',
+    blankText: 'Masukkan teks, atau kosongkan kolom untuk memakai teks bawaan.',
+    unmatchedBraces:
+      'Kurung kurawal tidak berpasangan: {{braces}}. Tulis variabel sebagai {{example}}.',
+    searchVariables: 'Cari variabel',
+    noMatchingVariables: 'Tidak ada variabel yang cocok',
+    lastChangedBy: 'Terakhir diubah oleh {{name}}, {{time}}',
+    lastChanged: 'Terakhir diubah: {{time}}',
     unsaved: 'Ada perubahan yang belum disimpan',
     emptyHint:
       'Templat muncul di sini setelah plugin mendaftarkannya dalam kode.',

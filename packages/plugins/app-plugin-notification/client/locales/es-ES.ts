@@ -90,6 +90,16 @@ const esES: LocaleResource<typeof enUS> = {
     text: 'Texto',
     unknownVariables:
       'Variables desconocidas {{variables}}. Corrígelas antes de guardar.',
+    fillDefault: 'Usar texto predeterminado',
+    fillShared: 'Usar texto compartido',
+    blankText:
+      'Escribe un texto o vacía el campo para usar el texto predeterminado.',
+    unmatchedBraces:
+      'Llaves sin pareja: {{braces}}. Escribe las variables como {{example}}.',
+    searchVariables: 'Buscar variables',
+    noMatchingVariables: 'No hay variables coincidentes',
+    lastChangedBy: 'Último cambio de {{name}}, {{time}}',
+    lastChanged: 'Último cambio: {{time}}',
     unsaved: 'Cambios sin guardar',
     emptyHint:
       'Las plantillas aparecen aquí cuando un plugin las registra en el código.',

@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -1794,6 +1795,83 @@ describe('notification settings page', () => {
       );
     });
   });
+
+  it.each(['tab=templates&templateId', 'tab=kinds&kindId'])(
+    'opens, closes and switches the notification template a link with ?%s names',
+    async (link) => {
+      const kind = (id: string, name: string) => ({
+        id,
+        name,
+        contributor: '@example/tasks',
+        category: 'Tasks',
+        categoryKey: 'tasks',
+        trigger: `${name} trigger`,
+        recipients: 'Assignee',
+        businessRule: 'Always',
+        locales: ['en-US'],
+        localeMode: 'separate',
+        languagePolicy: 'One language',
+        variables: [],
+        channels: [],
+      });
+      const kinds = [kind('task.new', 'New task'), kind('task.done', 'Done')];
+      let url = '';
+      function Url() {
+        const { search } = useLocation();
+        useEffect(() => {
+          url = search;
+        }, [search]);
+        return null;
+      }
+      await render(
+        <>
+          <NotificationSettingsPage />
+          <Url />
+        </>,
+        ({ path }) => {
+          if (path === 'authorization/permissions')
+            return permissions(['read', 'manage']);
+          if (path === 'notifications/channels')
+            return {
+              data: [],
+              meta: {
+                delivery: {
+                  retry: {
+                    maxAttempts: 1,
+                    intervalMs: 5000,
+                    configured: false,
+                  },
+                },
+              },
+            };
+          if (path === 'notifications/templates') return { data: kinds };
+          const found = kinds.find(({ id }) => path.endsWith(id));
+          return found ? { data: found } : new Response(null, { status: 404 });
+        },
+        [],
+        `/?${link}=task.new`,
+      );
+      const close = async () => {
+        fireEvent.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: 'Close',
+          }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(url).not.toMatch(/kindId|templateId/);
+      };
+      expect(
+        await screen.findByRole('dialog', { name: 'New task' }),
+      ).toBeVisible();
+      await close();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(await screen.findByRole('dialog', { name: 'Done' })).toBeVisible();
+      expect(url).toContain('kindId=task.done');
+      await close();
+      fireEvent.click(screen.getByRole('tab', { name: 'Runtime settings' }));
+      await waitFor(() => expect(url).toBe('?tab=runtime'));
+    },
+  );
 
   it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
     const calls: Call[] = [];

@@ -1,27 +1,24 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
-import type {
-  NotificationTemplateEdition,
-  NotificationTemplatePreview,
-  NotificationTemplateView,
+import {
+  hasPlaceholder,
+  type NotificationTemplateEdition,
+  type NotificationTemplatePreview,
+  type NotificationTemplateView,
 } from '@nocobase/notification/shared';
 import { useSettingsApi } from '../settings/hooks.js';
 import { failureMessage, useNotificationText } from '../text.js';
-import { ChevronDown } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from './ui/dropdown-menu.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Spinner } from './ui/spinner.js';
 import { Textarea } from './ui/textarea.js';
-import { unknownVariables, type TemplateDraft } from './template-draft.js';
+import {
+  invalidPlaceholders,
+  isBlank,
+  isBrace,
+  type TemplateDraft,
+} from './template-draft.js';
+import { VariableMenu } from './variable-menu.js';
 
 /**
  * The editor of one kind's application defaults in one language: the title and the body, variables inserted where the
@@ -39,6 +36,7 @@ export function TemplateEditor({
   savedPreview,
   edition,
   variables,
+  inheritsShared = false,
   draft,
   onChange,
   disabled = false,
@@ -53,93 +51,89 @@ export function TemplateEditor({
   readonly savedPreview?: NotificationTemplatePreview;
   readonly edition: NotificationTemplateEdition;
   readonly variables: NotificationTemplateView['variables'];
+  /** Whether an empty part uses the text every channel shares, rather than the built-in one. */
+  readonly inheritsShared?: boolean;
   readonly draft: TemplateDraft;
   readonly onChange: (draft: TemplateDraft) => void;
   readonly disabled?: boolean;
 }): ReactElement {
-  const { t, text } = useNotificationText();
+  const { t } = useNotificationText();
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const insertionTarget = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
-    null,
-  );
-  type Variable = (typeof variables)[number];
-  const groups = new Map<string, Variable[]>();
-  for (const variable of variables) {
-    const label = variable.group ? text(variable.group) : '';
-    const entries = groups.get(label);
-    if (entries) entries.push(variable);
-    else groups.set(label, [variable]);
-  }
-  const unknown = unknownVariables(`${draft.title}\n${draft.body}`, variables);
-  const insert = (part: keyof TemplateDraft, name: string) => {
-    const field = part === 'title' ? titleRef.current : bodyRef.current;
-    insertionTarget.current = field;
-    const value = draft[part];
-    const placeholder = `{{${name}}}`;
-    const start = field?.selectionStart ?? value.length;
-    const end = field?.selectionEnd ?? start;
-    onChange({
-      ...draft,
-      [part]: value.slice(0, start) + placeholder + value.slice(end),
-    });
-    const caret = start + placeholder.length;
+  const invalid = invalidPlaceholders(draft, variables);
+  const fieldOf = (part: keyof TemplateDraft) =>
+    part === 'title' ? titleRef.current : bodyRef.current;
+  /** Puts `value` in the draft and the cursor at `caret` once the field shows it. */
+  const write = (part: keyof TemplateDraft, value: string, caret: number) => {
+    onChange({ ...draft, [part]: value });
     requestAnimationFrame(() => {
+      const field = fieldOf(part);
       field?.focus();
       field?.setSelectionRange(caret, caret);
     });
   };
-  const fieldHeader = (part: keyof TemplateDraft, label: string) => {
-    const item = (variable: Variable) => (
-      <DropdownMenuItem
-        key={variable.name}
-        onClick={() => insert(part, variable.name)}
-      >
-        {text(variable.description)}
-      </DropdownMenuItem>
+  const insert = (part: keyof TemplateDraft, name: string) => {
+    const field = fieldOf(part);
+    const value = draft[part];
+    const placeholder = `{{${name}}}`;
+    const start = field?.selectionStart ?? value.length;
+    const end = field?.selectionEnd ?? start;
+    write(
+      part,
+      value.slice(0, start) + placeholder + value.slice(end),
+      start + placeholder.length,
     );
+    return field;
+  };
+  const fillLabel = t(
+    inheritsShared ? 'templates.fillShared' : 'templates.fillDefault',
+  );
+  const fieldHeader = (part: keyof TemplateDraft, label: string) => {
+    const inherited = edition.defaults[part];
     return (
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <label htmlFor={`${id}-${part}`} className='text-sm font-medium'>
           {label}
         </label>
-        {variables.length ? (
-          <DropdownMenu
-            onOpenChange={(open) => {
-              if (open) insertionTarget.current = null;
-            }}
-          >
-            <DropdownMenuTrigger
-              aria-label={`${t('templates.insertVariable')} (${label})`}
+        <span className='ml-auto flex flex-wrap items-center justify-end gap-1'>
+          {!draft[part] && inherited ? (
+            <Button
+              type='button'
+              size='xs'
+              variant='ghost'
+              aria-label={`${fillLabel} (${label})`}
               disabled={disabled}
-              render={<Button type='button' size='xs' variant='outline' />}
+              onClick={() => write(part, inherited, inherited.length)}
             >
-              {t('templates.insertVariable')}
-              <ChevronDown aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align='end'
-              className='w-max max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'
-              finalFocus={() => insertionTarget.current ?? true}
-            >
-              {Array.from(groups, ([group, entries]) =>
-                group ? (
-                  <DropdownMenuSub key={group}>
-                    <DropdownMenuSubTrigger>{group}</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className='max-h-[min(22rem,var(--available-height))] max-w-[min(20rem,var(--available-width))] [overflow-wrap:anywhere]'>
-                      {entries.map(item)}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                ) : (
-                  entries.map(item)
-                ),
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+              {fillLabel}
+            </Button>
+          ) : null}
+          {variables.length ? (
+            <VariableMenu
+              label={label}
+              variables={variables}
+              disabled={disabled}
+              onInsert={(name) => insert(part, name)}
+            />
+          ) : null}
+        </span>
       </div>
     );
   };
+  const blankProps = (part: keyof TemplateDraft) =>
+    isBlank(draft[part])
+      ? { 'aria-invalid': true, 'aria-describedby': `${id}-${part}-error` }
+      : {};
+  const blankError = (part: keyof TemplateDraft) =>
+    isBlank(draft[part]) ? (
+      <p
+        id={`${id}-${part}-error`}
+        role='alert'
+        className='text-sm text-destructive'
+      >
+        {t('templates.blankText')}
+      </p>
+    ) : null;
   return (
     <div className='space-y-3'>
       <div className='space-y-1.5'>
@@ -151,10 +145,12 @@ export function TemplateEditor({
           maxLength={2000}
           disabled={disabled}
           placeholder={edition.defaults.title}
+          {...blankProps('title')}
           onChange={(event) =>
             onChange({ ...draft, title: event.target.value })
           }
         />
+        {blankError('title')}
       </div>
       <div className='space-y-1.5'>
         {fieldHeader('body', t('templates.messageBody'))}
@@ -166,8 +162,10 @@ export function TemplateEditor({
           rows={4}
           disabled={disabled}
           placeholder={edition.defaults.body}
+          {...blankProps('body')}
           onChange={(event) => onChange({ ...draft, body: event.target.value })}
         />
+        {blankError('body')}
       </div>
       <DraftPreview
         id={id}
@@ -178,18 +176,21 @@ export function TemplateEditor({
         onPreviewChannelChange={onPreviewChannelChange}
         displayChannel={displayChannel}
         savedPreview={savedPreview}
-        draft={draft}
+        // A blank part cannot be saved; until it is fixed, the preview shows what it would inherit.
+        title={isBlank(draft.title) ? '' : draft.title}
+        body={isBlank(draft.body) ? '' : draft.body}
         appendsLink={
           !channelType &&
           variables.some(
             ({ name, appendedTo }) =>
               appendedTo?.includes(previewChannelType ?? '') &&
-              !(
-                draft.body.trim() ? draft.body : edition.defaults.body
-              ).includes(`{{${name}}}`),
+              !hasPlaceholder(
+                draft.body.trim() ? draft.body : edition.defaults.body,
+                name,
+              ),
           )
         }
-        unknown={unknown}
+        invalid={invalid}
       />
     </div>
   );
@@ -205,9 +206,10 @@ function DraftPreview({
   onPreviewChannelChange,
   displayChannel,
   savedPreview,
-  draft,
+  title,
+  body,
   appendsLink,
-  unknown,
+  invalid,
 }: {
   readonly id: string;
   readonly locale: string;
@@ -217,9 +219,10 @@ function DraftPreview({
   readonly onPreviewChannelChange?: (channel: string) => void;
   readonly displayChannel?: (channel: string) => string;
   readonly savedPreview?: NotificationTemplatePreview;
-  readonly draft: TemplateDraft;
+  readonly title: string;
+  readonly body: string;
   readonly appendsLink: boolean;
-  readonly unknown: readonly string[];
+  readonly invalid: readonly string[];
 }): ReactElement {
   const api = useSettingsApi();
   const { t } = useNotificationText();
@@ -233,34 +236,44 @@ function DraftPreview({
     locale,
     channelType,
     previewChannelType,
-    draft.title,
-    draft.body,
+    title,
+    body,
   ]);
   useEffect(() => {
-    if (savedPreview || unknown.length) return;
+    if (savedPreview || invalid.length) return;
     let current = true;
     const timer = setTimeout(() => {
-      api.previewKind(id, locale, draft, channelType, previewChannelType).then(
-        (preview) => {
-          if (current) setResult({ key, preview });
-        },
-        (cause: unknown) => {
-          if (current)
-            setResult({
-              key,
-              error: failureMessage(cause, t('templates.invalidTemplate')),
-            });
-        },
-      );
+      api
+        .previewKind(
+          id,
+          locale,
+          { title, body },
+          channelType,
+          previewChannelType,
+        )
+        .then(
+          (preview) => {
+            if (current) setResult({ key, preview });
+          },
+          (cause: unknown) => {
+            if (current)
+              setResult({
+                key,
+                error: failureMessage(cause, t('templates.invalidTemplate')),
+              });
+          },
+        );
     }, 300);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-    // `key` names the draft; `unknown` follows from it.
+    // `key` names the draft; `invalid` follows from it.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key, savedPreview]);
-  const pending = !savedPreview && !unknown.length && result?.key !== key;
+  const braces = invalid.filter(isBrace);
+  const unknown = invalid.filter((token) => !isBrace(token));
+  const pending = !savedPreview && !invalid.length && result?.key !== key;
   const content = savedPreview?.content ?? result?.preview?.content;
   const activePreviewChannel = previewChannelType ?? channelType;
   return (
@@ -302,12 +315,28 @@ function DraftPreview({
           </div>
         ) : null}
       </div>
-      {unknown.length ? (
+      {invalid.length ? (
         <p
           role='alert'
           className='rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'
         >
-          {t('templates.unknownVariables', { variables: unknown.join(', ') })}
+          {[
+            ...(unknown.length
+              ? [
+                  t('templates.unknownVariables', {
+                    variables: unknown.join(', '),
+                  }),
+                ]
+              : []),
+            ...(braces.length
+              ? [
+                  t('templates.unmatchedBraces', {
+                    braces: braces.join(', '),
+                    example: '{{name}}',
+                  }),
+                ]
+              : []),
+          ].join(' ')}
         </p>
       ) : !savedPreview && result?.error ? (
         <p

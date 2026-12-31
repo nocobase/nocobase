@@ -88,6 +88,16 @@ const koKR: LocaleResource<typeof enUS> = {
     text: '문구',
     unknownVariables:
       '알 수 없는 변수: {{variables}}. 수정한 후 저장해 주세요.',
+    fillDefault: '기본 문구 입력',
+    fillShared: '공통 문구 입력',
+    blankText:
+      '공백만 입력할 수 없습니다. 문구를 입력하거나 비워 두어 기본 문구를 사용하세요.',
+    unmatchedBraces:
+      '중괄호 {{braces}}의 짝이 맞지 않습니다. 변수는 {{example}} 형식으로 입력하세요.',
+    searchVariables: '변수 검색',
+    noMatchingVariables: '일치하는 변수가 없습니다',
+    lastChangedBy: '마지막 변경: {{name}}, {{time}}',
+    lastChanged: '마지막 변경: {{time}}',
     unsaved: '저장하지 않은 변경 사항',
     emptyHint: '플러그인이 코드에서 템플릿을 등록하면 여기에 표시됩니다.',
     statusFilter: '템플릿 상태',
