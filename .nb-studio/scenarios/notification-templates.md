@@ -5,6 +5,11 @@ function: Notification message templates
 ```json
 [
   {
+    "key": "notifications.api-key-language",
+    "title": "An administrator reviews API key reminders in the selected language",
+    "expected": "Both reminder templates display translated names, rules, triggers, recipients, language policies, and variable descriptions in the selected interface language."
+  },
+  {
     "key": "notifications.direct-mode",
     "title": "An administrator identifies a direct-only template",
     "expected": "The template list marks the template Direct only and shows no count for the last 7 days. Its details say that it is sent synchronously only and never recorded in the delivery log, show no policy people can change, and editing the text cannot change the delivery mode.",
@@ -56,7 +61,7 @@ function: Notification message templates
   {
     "key": "notifications.channel-conflict",
     "title": "An administrator avoids overwriting a newer template",
-    "expected": "A stale save for the same channel and language keeps the draft and says that someone else changed the text. The notice stays while the administrator types and Save stays off until they choose Discard my edits and load the latest, which shows the newer text."
+    "expected": "A stale save for the same channel and language keeps the draft and reports the conflict in both a toast and an inline notice. The notice stays while the administrator types and Save stays off until they choose Discard my edits and load the latest, which shows the newer text."
   },
   {
     "key": "notifications.email-manual-link",

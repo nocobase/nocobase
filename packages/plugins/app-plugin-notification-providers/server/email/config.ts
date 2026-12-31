@@ -21,6 +21,10 @@ import {
 } from '@nocobase/app-server/config';
 
 export interface MailChannelsConfig {
+  readonly logs?: {
+    readonly pruneBatchSize?: number;
+    readonly retentionDays?: number;
+  };
   readonly channels: Readonly<Record<string, unknown>>;
 }
 
@@ -28,6 +32,12 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
   config,
   context,
 ) => {
+  const batch = config.logs?.pruneBatchSize;
+  if (
+    batch !== undefined &&
+    (!Number.isInteger(batch) || batch < 1 || batch > 500)
+  )
+    context.error('logs.pruneBatchSize', 'must be an integer from 1 to 500.');
   for (const [name, channel] of Object.entries(config.channels ?? {})) {
     if (!channel || typeof channel !== 'object') continue;
     if (
@@ -121,8 +131,10 @@ export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
   'channels.*.**.tencent.secretKey',
 ];
 
-/** Delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+/** Log retention, delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
 export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
+  'logs.retentionDays',
+  'logs.pruneBatchSize',
   'retry.maxAttempts',
   'retry.intervalMs',
   ...[

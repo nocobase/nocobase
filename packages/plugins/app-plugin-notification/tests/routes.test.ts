@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   authenticationToken,
   userAdministrationServiceToken,
@@ -23,10 +25,6 @@ import serverLocales from '../server/locales/index.js';
 import { withRecipientNames } from '../server/recipient-names.js';
 import routes from '../server/routes/index.js';
 import {
-  NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
-} from '../server/templates.js';
-import {
   notificationRuntimeToken,
   type NotificationRuntime,
 } from '../server/runtime.js';
@@ -47,6 +45,16 @@ const apiRoutes = {
 };
 
 describe('@nocobase/app-plugin-notification routes', () => {
+  it.each([
+    ['kinds/logs', 'templates/logs'],
+    ['logs/kinds', 'dispatches/kinds'],
+  ])('preserves ids in %s successor links', async (path, next) => {
+    const { router } = await createRouter();
+    const response = await router.request('/notifications/' + path);
+    expect(response.headers.get('Link')).toContain(
+      '/notifications/' + next + '>',
+    );
+  });
   it('keeps logs on the notification settings read action', async () => {
     const { router, require } = await createRouter();
 
@@ -520,10 +528,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
   readonly preferencesFor: ReturnType<typeof vi.fn>;
 }> {
   const container = new ServiceContainer();
-  container.instance(
-    notificationTemplateRegistryToken,
-    new NotificationTemplateRegistry(),
-  );
+  container.instance(notificationServiceToken, createTestNotificationRuntime());
   const require = vi.fn(async () => {
     if (options.allowed === false)
       throw new ApiError({

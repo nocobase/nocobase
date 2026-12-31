@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const resource: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Clave de API próxima a vencer',
+    idle: 'Clave de API inactiva',
+    expiring: 'Una clave está a punto de vencer.',
+    disabling: 'Una clave inactiva se desactivará pronto.',
+    owner: 'El propietario de la clave.',
+    rule: 'El propietario siempre recibe un recordatorio en la aplicación.',
+    language: 'Se usa el idioma preferido del propietario.',
+    name: 'Nombre de la clave',
+    date: 'Fecha de vencimiento',
+    disable: 'Fecha de desactivación',
+  },
   navigation: {
     personal: 'Claves de API personales',
     system: 'Claves de API',

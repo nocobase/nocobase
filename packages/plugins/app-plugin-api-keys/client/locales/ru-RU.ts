@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Истекающий ключ API',
+    idle: 'Неактивный ключ API',
+    expiring: 'Срок действия ключа скоро истечёт.',
+    disabling: 'Неактивный ключ скоро будет отключён.',
+    owner: 'Владелец ключа.',
+    rule: 'Владелец всегда получает напоминание в приложении.',
+    language: 'Используется предпочитаемый язык владельца.',
+    name: 'Название ключа',
+    date: 'Дата истечения срока действия',
+    disable: 'Дата отключения',
+  },
   navigation: {
     personal: 'Личные API-ключи',
     system: 'API-ключи',

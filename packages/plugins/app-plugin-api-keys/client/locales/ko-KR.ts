@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: '만료 예정 API 키',
+    idle: '미사용 API 키',
+    expiring: '키가 곧 만료됩니다.',
+    disabling: '미사용 키가 곧 비활성화됩니다.',
+    owner: '키 소유자.',
+    rule: '소유자에게 항상 앱 내 알림을 보냅니다.',
+    language: '소유자가 선호하는 언어를 사용합니다.',
+    name: '키 이름',
+    date: '만료일',
+    disable: '비활성화 날짜',
+  },
   navigation: {
     personal: '개인 API 키',
     system: 'API 키',

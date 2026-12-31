@@ -209,6 +209,7 @@ it.each([
         } else {
           expect(create).not.toHaveBeenCalled();
           expect(legacy).toHaveBeenCalledExactlyOnceWith({
+            signal: expect.any(AbortSignal),
             to: { channel: selected },
             message,
           });

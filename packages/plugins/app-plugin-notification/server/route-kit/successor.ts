@@ -3,9 +3,9 @@ export function successor(legacy: boolean, basePath = ''): MiddlewareHandler {
   return async (context, next) => {
     if (legacy) {
       const path = context.req.path
-        .replace(/\/kinds(?=\/|$)/u, '/templates')
+        .replace(/(\/notifications)\/kinds(?=\/|$)/u, '$1/templates')
         .replace(/(\/templates\/[^/]+)\/template$/u, '$1')
-        .replace(/\/logs(?=\/|$)/u, '/dispatches');
+        .replace(/(\/notifications)\/logs(?=\/|$)/u, '$1/dispatches');
       context.header('Deprecation', 'true');
       context.header(
         'Link',

@@ -34,7 +34,7 @@ notification:
       type: email
       mailer: system`,
     fields:
-      'notification.channels · type: email · mailer; mailers.<name> · provider · host · port · secure · auth.user · auth.pass (secret) · from',
+      'notification.channels, type: email, mailer; mailers.<name>, provider, host, port, secure, auth.user, auth.pass (secret), from',
   },
   'feishu-webhook': {
     yaml: `notification:
@@ -46,7 +46,7 @@ notification:
       #   https://open.feishu.cn/open-apis/bot/v2/hook/…
       # secret ← FEISHU_WEBHOOK_SECRET (the robot's signing secret)`,
     fields:
-      'notification.channels · type: feishu-webhook · webhookUrl (secret, https://open.feishu.cn or open.larksuite.com) · secret (signing secret)',
+      'notification.channels, type: feishu-webhook, webhookUrl (secret, https://open.feishu.cn or open.larksuite.com), secret (signing secret)',
   },
   'dingtalk-webhook': {
     yaml: `notification:
@@ -58,7 +58,7 @@ notification:
       #   https://oapi.dingtalk.com/robot/send?access_token=…
       # secret ← DINGTALK_WEBHOOK_SECRET (required when the robot signs)`,
     fields:
-      'notification.channels · type: dingtalk-webhook · webhookUrl (secret, https://oapi.dingtalk.com) · secret (signing secret, required when the robot uses signing)',
+      'notification.channels, type: dingtalk-webhook, webhookUrl (secret, https://oapi.dingtalk.com), secret (signing secret, required when the robot uses signing)',
   },
   'wecom-webhook': {
     yaml: `notification:
@@ -69,7 +69,7 @@ notification:
       # webhookUrl ← WECOM_WEBHOOK_URL
       #   https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…`,
     fields:
-      'notification.channels · type: wecom-webhook · webhookUrl (secret, https://qyapi.weixin.qq.com)',
+      'notification.channels, type: wecom-webhook, webhookUrl (secret, https://qyapi.weixin.qq.com)',
   },
   sms: {
     yaml: `notification:
@@ -95,7 +95,7 @@ notification:
       # tencent.secretId ← SMS_TENCENT_SECRET_ID
       # tencent.secretKey ← SMS_TENCENT_SECRET_KEY`,
     fields:
-      'notification.channels · type: sms · service (aliyun or tencent) · signName · templates.<name>.templateId · templates.<name>.params (a notification template takes the title and body variables) · aliyun.accessKeyId and aliyun.accessKeySecret, or tencent.sdkAppId, tencent.region, tencent.secretId and tencent.secretKey (secrets)',
+      'notification.channels, type: sms, service (aliyun or tencent), signName, templates.<name>.templateId, templates.<name>.params (a notification template takes the title and body variables), aliyun.accessKeyId and aliyun.accessKeySecret, or tencent.sdkAppId, tencent.region, tencent.secretId and tencent.secretKey (secrets)',
   },
   'web-push': {
     yaml: `notification:
@@ -106,7 +106,7 @@ notification:
 # the contact from WEB_PUSH_CONTACT (mailto: or https:),
 # and an optional proxy from WEB_PUSH_PROXY_URL.`,
     fields:
-      'notification.channels · type: web-push · WEB_PUSH_PRIVATE_KEY (secret) · WEB_PUSH_CONTACT · WEB_PUSH_PROXY_URL (optional)',
+      'notification.channels, type: web-push, WEB_PUSH_PRIVATE_KEY (secret), WEB_PUSH_CONTACT, WEB_PUSH_PROXY_URL (optional)',
   },
 };
 
@@ -115,7 +115,7 @@ export const RETRY_GUIDE: ChannelGuideEntry = {
   retry:
     maxAttempts: 3      # including the first attempt
     intervalMs: 30000`,
-  fields: 'notification.retry.maxAttempts · notification.retry.intervalMs',
+  fields: 'notification.retry.maxAttempts, notification.retry.intervalMs',
 };
 
 /** The guide of a type no entry describes: its `type`, and its settings from the plugin that provides it. */
@@ -126,6 +126,6 @@ export function genericGuide(type: string): ChannelGuideEntry {
     my-channel:
       type: ${type}
       # Its settings: see the plugin that provides this type.`,
-    fields: `notification.channels · type: ${type}`,
+    fields: `notification.channels, type: ${type}`,
   };
 }

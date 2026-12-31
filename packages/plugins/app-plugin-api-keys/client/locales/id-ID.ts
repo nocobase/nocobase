@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const resource: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Kunci API akan kedaluwarsa',
+    idle: 'Kunci API tidak aktif',
+    expiring: 'Kunci akan segera kedaluwarsa.',
+    disabling: 'Kunci yang tidak aktif akan segera dinonaktifkan.',
+    owner: 'Pemilik kunci.',
+    rule: 'Pemilik selalu menerima pengingat dalam aplikasi.',
+    language: 'Menggunakan bahasa pilihan pemilik.',
+    name: 'Nama kunci',
+    date: 'Tanggal kedaluwarsa',
+    disable: 'Tanggal penonaktifan',
+  },
   navigation: {
     personal: 'Kunci API pribadi',
     system: 'Kunci API',

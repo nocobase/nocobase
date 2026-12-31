@@ -235,7 +235,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       requestsPer_other: '回 /',
       window: '期間',
       seconds_one: '秒',
+      days_one: '日',
       seconds_other: '秒',
+      days_other: '日',
       saved: '実行設定を保存しました',
       saveFailed: '設定を保存できませんでした。',
       readonly: {

@@ -458,6 +458,7 @@ export class NotificationManager<
   /** Credentials must never enter notification snapshots or persistent job payloads. */
   sendTransient(input: {
     readonly channel: string;
+    readonly signal?: AbortSignal;
     readonly message: object;
   }): Promise<readonly ProviderSendResult[]> {
     return this.trackRequest(() => this.sendTransientInternal(input));
@@ -465,11 +466,16 @@ export class NotificationManager<
 
   private async sendTransientInternal(input: {
     readonly channel: string;
+    readonly signal?: AbortSignal;
     readonly message: object;
   }): Promise<readonly ProviderSendResult[]> {
     await this.activate();
     await this.ensureRuntime(input.channel);
-    return this.channelManager.sendTransient(input.channel, input.message);
+    return this.channelManager.sendTransient(
+      input.channel,
+      input.message,
+      input.signal,
+    );
   }
 
   sendBatch(input: BatchInput<TChannels>): Promise<BatchResult> {
@@ -1307,6 +1313,7 @@ export class NotificationManager<
     );
     const categories = new Map<string, NotificationTemplateText>();
     const kinds = (this.options.kinds?.list() ?? []).flatMap((view) => {
+      if (view.deliveryMode === 'direct-only') return [];
       const policies = view.policies?.filter(({ type }) =>
         reachable.includes(type),
       );

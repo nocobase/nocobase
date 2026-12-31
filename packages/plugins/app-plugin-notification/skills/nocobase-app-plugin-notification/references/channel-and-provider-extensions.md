@@ -57,6 +57,8 @@ The context has exactly these members:
 interface ChannelContext {
   readonly channelName: string;
   readonly container: ServiceContainer;
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
 }
 ```
 
@@ -250,7 +252,7 @@ await notification.send({
 
 `NotificationChannelConfig` and the default legacy factory callback types keep their required `provider` field. Use `NotificationChannelConfigInput` for unnormalized configuration accepting either discriminator, and `ChannelConfig` for a class constructor's normalized `type` config. Dedicated compatibility modules in the built-in server plugins install the legacy `email`, `im`, `in-app` and `web-push` handlers so third-party Providers can reuse them through `messageType` alongside the built-in channel classes. Keep this setup separate from normal class registration and preserve lazy resolution of application-owned services. Registering a class directly does not install these legacy handlers.
 
-Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the two webhooks) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
+Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the three webhooks (Feishu, DingTalk and WeCom)) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
 
 Implement `resolveExternalRecipients(addresses)` for named channels accepting external recipients. Validate each address separately, reject invalid lists and expose only a mailbox or phone number through `recipientKey` so the log can mask it. Implement `resolveUsers` for application users and `compose` for rendered content.
 

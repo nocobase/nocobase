@@ -552,7 +552,7 @@ export function ChannelFormDialog({
           </DialogTitle>
           {channel ? (
             <DialogDescription>
-              {display.typeName(channel)} ·{' '}
+              {display.typeName(channel)},{' '}
               <code className='break-all'>{channel.name}</code>
             </DialogDescription>
           ) : null}

@@ -182,6 +182,7 @@ export interface NotificationDeliveryStore {
     | { readonly outcome: 'existing'; readonly bundle: NotificationLogBundle }
     | { readonly outcome: 'conflict'; readonly bundle: NotificationLogBundle }
   >;
+  getDispatchKind?(id: string): Promise<string | undefined>;
   getLog(id: string): Promise<NotificationLogRecord | undefined>;
   getLogByIdempotencyKey(
     idempotencyKey: string,
@@ -408,6 +409,16 @@ export class DatabaseNotificationDeliveryStore implements NotificationDeliverySt
         ? { outcome: 'existing', bundle: existing }
         : { outcome: 'conflict', bundle: existing };
     }
+  }
+
+  async getDispatchKind(id: string): Promise<string | undefined> {
+    const row = await this.database
+      .query()
+      .selectFrom<NotificationRow>('notificationDispatches')
+      .select('kind')
+      .where('id', '=', id)
+      .executeTakeFirst<{ kind?: string | null }>();
+    return row?.kind ?? undefined;
   }
 
   async getLog(id: string): Promise<NotificationLogRecord | undefined> {

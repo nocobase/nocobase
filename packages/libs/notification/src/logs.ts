@@ -110,13 +110,19 @@ export class NotificationLogs {
       this.sinks.delete(sink);
     };
   }
+  private readonly pending = new Set<Promise<void>>();
+  private track(task: Promise<void>): void {
+    this.pending.add(task);
+    const done = () => this.pending.delete(task);
+    void task.then(done, done);
+  }
   emit(event: NotificationLogEvent): void {
     for (const sink of this.sinks)
-      void Promise.resolve()
-        .then(() => sink.write(event))
-        .catch(() => undefined);
+      this.track(Promise.resolve().then(() => sink.write(event)));
   }
   async close(): Promise<void> {
+    // A pending template lookup can enqueue more writes while we drain.
+    while (this.pending.size) await Promise.allSettled(this.pending);
     await Promise.allSettled(
       [...this.sinks].map(async (sink) => sink.close?.()),
     );
@@ -132,7 +138,7 @@ export class NotificationLogs {
       )
     )
       return;
-    this.emit({
+    const event: NotificationLogEvent = {
       mode: 'reliable',
       notificationId: d.notificationId,
       deliveryId: d.id,
@@ -144,7 +150,19 @@ export class NotificationLogs {
       occurredAt: d.updatedAt,
       ...(d.recipientKey && { recipientKey: maskRecipientKey(d.recipientKey) }),
       ...(d.lastError && { error: sanitizeError(d.lastError) }),
-    });
+    };
+    this.track(
+      this.dispatchKind(d.notificationId).then(
+        (template) => this.emit(template ? { ...event, template } : event),
+        () => this.emit(event),
+      ),
+    );
+  }
+  private async dispatchKind(id: string) {
+    const store = this.store;
+    return store.getDispatchKind
+      ? store.getDispatchKind(id)
+      : (await store.getLog(id))?.kind;
   }
   async listDeliveries({
     channel,

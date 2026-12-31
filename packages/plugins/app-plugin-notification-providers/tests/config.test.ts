@@ -41,6 +41,26 @@ async function snapshot(
   };
 }
 
+it.each([0, -1, 1.5, 501, 1, 500])(
+  'validates live log settings with batch size %s',
+  async (pruneBatchSize) => {
+    const factory = defineMailChannelsConfig({
+      defaults: { channels: {}, logs: { pruneBatchSize } },
+    });
+    for (const key of ['logs.retentionDays', 'logs.pruneBatchSize']) {
+      expect(factory.rules?.writable).toContain(key);
+      expect(factory.rules?.apply).toContainEqual(
+        expect.objectContaining({ [key]: 'live' }),
+      );
+    }
+    const { issues } = await snapshot(factory);
+    expect(issues.map((issue) => issue.path)).toEqual(
+      [1, 500].includes(pruneBatchSize)
+        ? []
+        : ['notification.logs.pruneBatchSize'],
+    );
+  },
+);
 describe('notification email configuration migration', () => {
   it.each([
     { type: 'smtp', host: 'localhost', port: 25, auth: { user: 'synthetic' } },

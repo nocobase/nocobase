@@ -156,10 +156,10 @@ describe('personal notification preferences', () => {
       calls,
     );
     const email = await screen.findByRole('switch', {
-      name: 'Approval requested · Email',
+      name: 'Approval requested, Email',
     });
     const other = screen.getByRole('switch', {
-      name: 'Approval result · Email',
+      name: 'Approval result, Email',
     });
     fireEvent.click(email);
     await waitFor(() => expect(answers).toHaveLength(1));
@@ -1000,7 +1000,7 @@ describe('notification settings page', () => {
     const row = await rowOf('mail');
     expect(
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
-    ).toEqual(['mail', 'Email · SMTP', 'Normal', '4 accepted', '']);
+    ).toEqual(['mail', 'Email, SMTP', 'Normal', '4 accepted', '']);
     // The tabs carry no counts.
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Channels',
@@ -1811,7 +1811,7 @@ describe('notification settings page', () => {
     // SMTP is listed first; the link asks for Email.
     expect(
       within(add).getByRole('combobox', { name: 'Type' }),
-    ).toHaveTextContent(/^Email(?! · )/u);
+    ).toHaveTextContent(/^Email(?!, )/u);
     fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
@@ -2090,7 +2090,8 @@ describe('notification settings page', () => {
   it('saves only the changed runtime settings from a bar that shows once something changed', async () => {
     const calls: Call[] = [];
     let saved: unknown;
-    await render(
+    let rejected = false;
+    const rendered = await render(
       <NotificationSettingsPage />,
       (call) => {
         if (call.path === 'authorization/permissions')
@@ -2107,6 +2108,10 @@ describe('notification settings page', () => {
         if (call.path === 'notifications/templates') return { data: [] };
         if (call.path === 'notifications/runtimeSettings') {
           if (call.method === 'PATCH') {
+            if (!rejected) {
+              rejected = true;
+              return new Response(null, { status: 500 });
+            }
             saved = call.json;
             return { data: { takesEffect: 'restart', shadowed: [] } };
           }
@@ -2123,6 +2128,16 @@ describe('notification settings page', () => {
                   key: 'delivery',
                   title: 'Delivery',
                   settings: [
+                    {
+                      key: 'notification.logs.retentionDays',
+                      label: 'Retention',
+                      input: 'number',
+                      min: 0,
+                      unit: 'days',
+                      value: 1,
+                      source: 'default',
+                      editable: true,
+                    },
                     {
                       key: 'notification.retry.maxAttempts',
                       label: 'Attempts per delivery',
@@ -2192,6 +2207,9 @@ describe('notification settings page', () => {
     );
     const attempts = await screen.findByLabelText('Attempts per delivery');
     expect(screen.getByLabelText('Time between attempts')).toHaveValue('5');
+    expect(screen.getByLabelText('Retention').parentElement).toHaveTextContent(
+      /day$/u,
+    );
     // The unit agrees with the number typed before it.
     expect(attempts.parentElement).toHaveTextContent(/attempt$/u);
     expect(screen.getByLabelText('Contact')).toBeDisabled();
@@ -2229,6 +2247,13 @@ describe('notification settings page', () => {
     fireEvent.change(screen.getByLabelText('Time between attempts'), {
       target: { value: '30' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        enUS.settings.runtime.saveFailed,
+      ),
+    );
+    expect(attempts).toHaveValue('3');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved).toEqual({

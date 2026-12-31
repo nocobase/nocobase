@@ -8,6 +8,15 @@ import {
   type NotificationKindDefinition as Definition,
   type NotificationTemplateRegistryOptions,
 } from '@nocobase/notification';
+class TemplateStoreConflictError extends NotificationTemplateInvalidError {
+  readonly code = 'TEMPLATE_STORE_CONFLICT';
+
+  constructor(id: string) {
+    super();
+    this.message = `Specify either store or applicationTemplate for notification template "${id}", never both.`;
+  }
+}
+
 /** @deprecated Use NotificationTemplateStore from @nocobase/notification. Removed in phase 4. */
 export interface LegacyEdition {
   readonly applicationTemplate?: {
@@ -47,7 +56,7 @@ export class LegacyTemplateRegistryAdapter {
   register(d: NotificationKindDefinition): () => void {
     const app = d.applicationTemplate;
     if (!app) return this.core.register(d);
-    if (d.store) throw new NotificationTemplateInvalidError();
+    if (d.store) throw new TemplateStoreConflictError(d.id);
     return this.core.register({
       ...d,
       byChannel: app.byChannel ?? false,
