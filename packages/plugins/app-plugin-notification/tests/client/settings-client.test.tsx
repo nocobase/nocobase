@@ -2022,16 +2022,6 @@ describe('notification settings page', () => {
                       title: 'Delivery',
                       settings: [
                         {
-                          key: 'notification.logs.retentionDays',
-                          label: 'Retention',
-                          input: 'number',
-                          min: 0,
-                          unit: 'days',
-                          value: 1,
-                          source: 'default',
-                          editable: true,
-                        },
-                        {
                           key: 'notification.retry.maxAttempts',
                           label: 'Attempts per delivery',
                           input: 'number',
