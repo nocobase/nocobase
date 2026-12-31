@@ -1,5 +1,5 @@
 /** The example in `examples/hr`: its source alone, and in an application that adds it. */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -9,7 +9,7 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { createTestApp } from '@nocobase/app-testing/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { DEMO_API_KEY, demoData } from '../../examples/hr/demo-hr.js';
 import { hrSource } from '../../examples/hr/hr-source.js';
@@ -101,16 +101,22 @@ describe('HR source', () => {
 describe('an application with the HR example', () => {
   it('syncs the demo organization, and keeps its source once the example is gone', async () => {
     const store = memoryStore();
-    const secret = randomUUID();
-    const open = async (withExample: boolean) => {
+    const key = { version: 1, key: randomBytes(32).toString('hex') };
+    const open = async (previousConfig?: string) => {
+      const startServer = userSyncServer(
+        store,
+        previousConfig ? {} : { extend: addHrExample },
+      );
       const app = await createTestApp({
-        createServer: userSyncServer(
-          store,
-          withExample ? { extend: addHrExample } : {},
-        ),
+        createServer: (options) =>
+          startServer({
+            ...options,
+            configPath: previousConfig ?? options.configPath,
+          }),
         config: {
           app: { publicOrigin: 'http://localhost' },
-          auth: { secret },
+          auth: { secret: randomUUID() },
+          secrets: { keys: [key] },
         },
       });
       const admin = await signIn(app, DEFAULT_ADMIN_CREDENTIALS);
@@ -135,7 +141,9 @@ describe('an application with the HR example', () => {
       return { app, send };
     };
 
-    const { app, send } = await open(true);
+    const { app, send } = await open();
+    // Keep the installed database and keys until both servers have stopped.
+    onTestFinished(() => app.config.dispose());
     let sourceId = '';
     try {
       expect((await send('GET', '/userSync/sourceTypes')).body.data).toEqual([
@@ -241,10 +249,10 @@ describe('an application with the HR example', () => {
 
       await run(await start(), { status: 'finished', hasWrites: false });
     } finally {
-      await app.close();
+      await app.server.close();
     }
 
-    const without = await open(false);
+    const without = await open(app.config.path);
     try {
       expect(
         (await without.send('GET', '/userSync/sourceTypes')).body.data,
