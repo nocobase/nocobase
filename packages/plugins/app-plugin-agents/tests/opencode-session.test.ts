@@ -117,6 +117,7 @@ describe('the OpenCode session header', () => {
     expect(last()['user-agent']).toMatch(USER_AGENT);
 
     await services.update('team', {
+      apiKey: 'test-key',
       baseUrl: 'https://opencode.ai/zen/go/v1',
     });
     const stop = redirectOpenCode(mock);
@@ -165,6 +166,7 @@ describe('the OpenCode session header', () => {
     const stop = redirectOpenCode(mock);
     try {
       await services.update('team', {
+        apiKey: 'test-key',
         baseUrl: 'https://opencode.ai/zen/go/v1',
       });
       mock.answer({ text: ['ok'] });

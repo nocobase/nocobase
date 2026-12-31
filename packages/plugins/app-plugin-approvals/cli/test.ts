@@ -3,7 +3,7 @@ import { Args, Flags, type Command, type Interfaces } from '@oclif/core';
 
 import type { TestReport } from '../server/package-tests/runner.js';
 
-/** What `approval-flows test` returns; with a failure it is the `details` of the error. */
+/** What `approvals test` returns; with a failure it is the `details` of the error. */
 export interface ApprovalTestResult {
   readonly approvals: readonly (TestReport & {
     readonly key: string;
@@ -13,7 +13,7 @@ export interface ApprovalTestResult {
 }
 
 /**
- * `nocobase approval-flows test [dir]`: runs the JSON test cases of the approvals in a directory
+ * `nocobase approvals test [dir]`: runs the JSON test cases of the approvals in a directory
  * (agent-and-dev.md section 5), each case on a throwaway SQLite engine, the same runner `approvals test run` uses
  * online. Uses the app only to resolve the registered signatures when a package has function substitutes. Test code (`*.test.ts(x)`) is listed as `localOnly`: run it
  * with the application's test runner.
@@ -89,7 +89,15 @@ export default class ApprovalFlowsTest extends AppCommand {
         pkg: await readApprovalPackage(directory),
       })),
     );
-    const registrations = packages.some(
+    const { approvalExtensions, readRegistrations, usesPluginScopes } =
+      await import('./extensions.ts');
+    const extensions = await approvalExtensions(this.rootDir);
+    const pluginScopes = (
+      await Promise.all(
+        packages.map(({ pkg }) => usesPluginScopes(pkg, extensions)),
+      )
+    ).some(Boolean);
+    const services = packages.some(
       ({ pkg }) =>
         pkg.files.has(FUNCTIONS_FILE) ||
         pkg.files.get('flow.json')?.includes('"extensions"'),
@@ -99,6 +107,7 @@ export default class ApprovalFlowsTest extends AppCommand {
             app.container.instance(approvalLocalSyncToken, true);
           await app.start();
           return {
+            userScopes: (await readRegistrations(app)).userScopes,
             functions: app.container.resolve(approvalFunctionsToken),
             actions: app.container.has(approvalActionsToken)
               ? app.container.resolve(approvalActionsToken)
@@ -106,13 +115,17 @@ export default class ApprovalFlowsTest extends AppCommand {
           };
         })
       : undefined;
-    const { approvalExtensions } = await import('./extensions.ts');
-    const extensions = await approvalExtensions(this.rootDir);
+    const userScopes = !pluginScopes
+      ? undefined
+      : (services?.userScopes ??
+        (await this.withApp(({ app }) => readRegistrations(app))).userScopes);
     const approvals: ApprovalTestResult['approvals'][number][] = [];
     for (const { directory, pkg } of packages) {
       const report = await runPackageTests(pkg, {
         defaultLocale,
-        ...registrations,
+        functions: services?.functions,
+        actions: services?.actions,
+        userScopes,
         extensions,
         ...(flags.only === undefined ? {} : { only: flags.only }),
         ...(flags.tag === undefined ? {} : { tag: flags.tag }),
@@ -160,7 +173,13 @@ export default class ApprovalFlowsTest extends AppCommand {
     if (failed > 0)
       throw new CommandError(
         `${failed} failed or errored test case(s) or test file error(s).`,
-        { code: 'APPROVAL_TESTS_FAILED', details: result },
+        {
+          code: 'APPROVAL_TESTS_FAILED',
+          details: result,
+          suggestions: [
+            'Fix failing cases and rerun pnpm nocobase approvals test.',
+          ],
+        },
       );
     return result;
   }

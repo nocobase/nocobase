@@ -328,6 +328,19 @@ export function compileHooks(
   return script;
 }
 
+function isTimeout(error: unknown): boolean {
+  return error instanceof SandboxError && error.kind === 'timeout';
+}
+
+async function retryTimeout<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isTimeout(error)) throw error;
+    return run();
+  }
+}
+
 const outlines = new WeakMap<Promise<string>, Promise<HooksOutline>>();
 
 function outlineOf(files: ReadonlyMap<string, string>): Promise<HooksOutline> {
@@ -336,15 +349,18 @@ function outlineOf(files: ReadonlyMap<string, string>): Promise<HooksOutline> {
   if (!outline) {
     outline = script.then(
       async (code) =>
-        (await evaluateInSandbox(
-          code,
-          HOOKS_GLOBAL,
-          'outline',
-          [],
-          new Date(0).toISOString(),
+        (await retryTimeout(() =>
+          evaluateInSandbox(
+            code,
+            HOOKS_GLOBAL,
+            'outline',
+            [],
+            new Date(0).toISOString(),
+          ),
         )) as HooksOutline,
     );
     outlines.set(script, outline);
+    void outline.catch(() => outlines.delete(script));
   }
   return outline;
 }
@@ -381,6 +397,7 @@ export function validateHookDeclarations(
     if (invalid) throw new Error(invalid.message);
   });
   runtimeValidation.set(files, validation);
+  void validation.catch(() => runtimeValidation.delete(files));
   return validation;
 }
 
@@ -442,6 +459,7 @@ export async function hookDataAccess(
 export async function checkApprovalHooks(
   pkg: ApprovalPackage,
   context: ApprovalCheckContext,
+  verifiedBuild = false,
 ): Promise<ApprovalProblem[]> {
   const problems: ApprovalProblem[] = [];
   if (pkg.files.has(UNSUPPORTED_HOOK_FILE))
@@ -570,7 +588,7 @@ export async function checkApprovalHooks(
     if (!(error instanceof SandboxError)) throw error;
     problems.push(
       problem(
-        'HOOKS_SHAPE',
+        isTimeout(error) ? 'HOOKS_LOAD_TIMEOUT' : 'HOOKS_SHAPE',
         `Hook code fails when it is loaded: ${error.message}`,
       ),
     );
@@ -627,6 +645,9 @@ export async function checkApprovalHooks(
   );
   if (problems.some(({ level }) => level === 'error')) return problems;
 
+  // Only a verified startup artifact was already probed against these types at build time.
+  if (verifiedBuild && artifact?.checked === checked) return problems;
+
   const interceptors = new Map(
     projection.items
       .filter((item) => item.blocking)
@@ -652,77 +673,80 @@ export async function checkApprovalHooks(
           ? ' (resubmit)'
           : '');
     try {
-      const { failures, set } = (await executeHook(
-        script,
-        HOOKS_GLOBAL,
-        {
-          name,
-          before: true,
-          probe: {
-            column: probe.column,
-            setFields: probe.canSet
-              ? Object.keys(model.properties).filter((field) =>
-                  hookCanSetField(
-                    model,
-                    field,
-                    permissions?.fields?.[field]?.[probe.column],
-                  ),
-                )
-              : [],
-          },
-          context: {
-            event: probe.event,
-            values: {},
-            previous: {},
-            initialValues: {},
-            changes: {},
-            messages: translations,
-            document: {
-              id: '0',
-              title: '',
-              refKey: null,
-              status: probe.action
-                ? 'running'
-                : probe.column === 'resubmit'
-                  ? 'returned'
-                  : 'draft',
-              applicant: probeActor,
-              version: 1,
-              run: probe.column === 'resubmit' ? 2 : 1,
+      const { failures, set } = (await retryTimeout(() =>
+        executeHook(
+          script,
+          HOOKS_GLOBAL,
+          {
+            name,
+            before: true,
+            probe: {
+              column: probe.column,
+              setFields: probe.canSet
+                ? Object.keys(model.properties).filter((field) =>
+                    hookCanSetField(
+                      model,
+                      field,
+                      permissions?.fields?.[field]?.[probe.column],
+                    ),
+                  )
+                : [],
             },
-            actor: probeActor,
-            locale,
-            now: '1970-01-01T00:00:00.000Z',
-            idempotencyKey: JSON.stringify([
-              'check',
-              probe.event,
-              name,
-              probe.action ?? probe.column,
-            ]),
-            ...probe.extra,
+            context: {
+              event: probe.event,
+              values: {},
+              previous: {},
+              initialValues: {},
+              changes: {},
+              messages: translations,
+              document: {
+                id: '0',
+                title: '',
+                refKey: null,
+                documentNo: null,
+                status: probe.action
+                  ? 'running'
+                  : probe.column === 'resubmit'
+                    ? 'returned'
+                    : 'draft',
+                applicant: probeActor,
+                version: 1,
+                run: probe.column === 'resubmit' ? 2 : 1,
+              },
+              actor: probeActor,
+              locale,
+              now: '1970-01-01T00:00:00.000Z',
+              idempotencyKey: JSON.stringify([
+                'check',
+                probe.event,
+                name,
+                probe.action ?? probe.column,
+              ]),
+              ...probe.extra,
+            },
           },
-        },
-        (method, args) => {
-          const action = method === 'repository' ? args[1] : args[2];
-          if (
-            (method === 'repository' || method === 'external') &&
-            typeof action === 'string' &&
-            readMethods.has(action)
-          ) {
-            if (action === 'findMany') return [];
-            if (action === 'count') return 0;
-            if (action === 'exists') return false;
-            return null;
-          }
-          if (method === 'log') return null;
-          if (method === 'fn')
-            return {
-              result: exampleReturn(
-                context.functions?.find((fn) => fn.name === args[0])?.result,
-              ),
-            };
-          throw new Error('The capability is unavailable to an interceptor.');
-        },
+          (method, args) => {
+            const action = method === 'repository' ? args[1] : args[2];
+            if (
+              (method === 'repository' || method === 'external') &&
+              typeof action === 'string' &&
+              readMethods.has(action)
+            ) {
+              if (action === 'findMany') return [];
+              if (action === 'count') return 0;
+              if (action === 'exists') return false;
+              return null;
+            }
+            if (method === 'log') return null;
+            if (method === 'fn')
+              return {
+                result: exampleReturn(
+                  context.functions?.find((fn) => fn.name === args[0])?.result,
+                ),
+              };
+            throw new Error('The capability is unavailable to an interceptor.');
+          },
+        ),
       )) as { failures: { id: string; message: string }[]; set?: JsonObject };
       for (const failure of failures) {
         problems.push(
@@ -747,7 +771,7 @@ export async function checkApprovalHooks(
     } catch (error) {
       problems.push(
         problem(
-          'HOOKS_EMPTY_RUN',
+          isTimeout(error) ? 'HOOKS_EMPTY_RUN_TIMEOUT' : 'HOOKS_EMPTY_RUN',
           `${label} failed with empty values: ${error instanceof Error ? error.message : String(error)}`,
           position(name),
         ),

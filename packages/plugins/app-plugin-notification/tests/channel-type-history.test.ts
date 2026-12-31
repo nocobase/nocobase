@@ -4,8 +4,8 @@ import { expect, it, vi } from 'vitest';
 import type {
   ChannelInstance,
   ChannelSendResult,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';

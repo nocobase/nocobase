@@ -13,7 +13,12 @@ import {
   DialogDescription,
 } from '../../components/ui/dialog.js';
 import { RunnerSetup } from '../runtimes/connect-steps.js';
-import { ListEmpty, useFirstLoadFailure } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  useFirstLoadFailure,
+  useGuardedClose,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
@@ -29,6 +34,7 @@ import {
 import { agentsKeys } from '../../api/keys.js';
 import { AgListError } from '../../components/ag-states.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
+import { UnsavedChangesBoundary } from '../../components/unsaved-changes.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Card,
@@ -117,6 +123,14 @@ function MyRuntimes({
   const { t } = useTranslation(ACCESS_NAMESPACE);
   const api = useAgentsApi('me');
   const [open, setOpen] = useState(false);
+  // Escape, the backdrop, the close button and Cancel ask before discarding changes, and wait while the command is
+  // generated.
+  const guard = useUnsavedChangesGuard();
+  const ask = useGuardedClose(guard, () => setOpen(false));
+  const [creating, setCreating] = useState(false);
+  const closeSetup = (): void => {
+    if (!creating) ask();
+  };
   const runners = useQuery({
     queryKey: [...agentsKeys.runners, 'personal'],
     queryFn: () => api.runners(),
@@ -208,15 +222,26 @@ function MyRuntimes({
               <PlusIcon data-icon='inline-start' />
               {t('me.runtimes.add')}
             </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
+            <Dialog
+              open={open}
+              onOpenChange={(next) => {
+                if (!next) closeSetup();
+              }}
+            >
               <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
                 <DialogTitle>{t('connect.title')}</DialogTitle>
                 <DialogDescription>
                   {t('connect.description')}
                 </DialogDescription>
-                {open ? (
-                  <RunnerSetup personal close={() => setOpen(false)} />
-                ) : null}
+                <UnsavedChangesBoundary guard={guard}>
+                  {open ? (
+                    <RunnerSetup
+                      personal
+                      close={closeSetup}
+                      onCreating={setCreating}
+                    />
+                  ) : null}
+                </UnsavedChangesBoundary>
               </DialogContent>
             </Dialog>
           </>

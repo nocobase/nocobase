@@ -11,6 +11,7 @@ export interface User {
 }
 
 export interface Task {
+  readonly notificationFailed?: boolean;
   readonly id: string;
   readonly title: string;
   readonly description: string;

@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Khóa API sắp hết hạn',
+    idle: 'Khóa API không hoạt động',
+    expiring: 'Khóa sắp hết hạn.',
+    disabling: 'Khóa không hoạt động sắp bị vô hiệu hóa.',
+    owner: 'Chủ sở hữu khóa.',
+    rule: 'Chủ sở hữu luôn nhận lời nhắc trong ứng dụng.',
+    language: 'Dùng ngôn ngữ ưu tiên của chủ sở hữu.',
+    name: 'Tên khóa',
+    date: 'Ngày hết hạn',
+    disable: 'Ngày vô hiệu hóa',
+  },
   navigation: {
     personal: 'Khóa API cá nhân',
     system: 'Khóa API',
@@ -77,7 +89,7 @@ const viVN: LocaleResource<typeof enUS> = {
     revoke: 'Thu hồi',
     open: 'Mở',
     reminderSameAsMe:
-      '“{{name}}” có cùng quyền với bạn: nếu bị lộ, người khác có thể hành động thay bạn, kể cả với tài khoản của bạn. Hãy thu hồi nếu không có script cục bộ đáng tin cậy nào cần đến.',
+      '“{{name}}” — Người giữ khóa này có thể gọi API với mọi quyền hiện tại và tương lai của bạn nhưng không thể dùng khóa để đăng nhập hoặc quản lý tài khoản của bạn. Hãy thu hồi khóa nếu không còn cần đến.',
     reminderIdle:
       '“{{name}}” đã {{days}} ngày không được dùng. Hãy thu hồi nếu không còn cần.',
     revokeTitle: 'Thu hồi “{{name}}”?',
@@ -233,7 +245,7 @@ const viVN: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Quyền của khóa cá nhân',
       description:
-        'Khi bật, thành viên có thể tạo khóa cá nhân “Giống quyền của tôi”, và người giữ khóa có thể đăng nhập được với tư cách chủ sở hữu. Khi tắt, mỗi khóa cá nhân mới phải chọn quyền cụ thể.',
+        'Khi bật, thành viên có thể tạo khóa cá nhân “Giống quyền của tôi”. Người giữ khóa có thể gọi API với mọi quyền của chủ sở hữu nhưng không thể dùng khóa để đăng nhập hoặc quản lý tài khoản. Khi tắt, mỗi khóa cá nhân mới phải chọn quyền cụ thể.',
       allow: 'Cho phép thành viên tạo khóa có mọi quyền của họ',
     },
     maxDays: {
@@ -334,7 +346,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Đã tắt: khóa cá nhân phải chỉ định quyền cụ thể. Để bật, hãy vào Cài đặt hệ thống → Khóa API → Quy tắc khóa và bật “Cho phép thành viên tạo khóa có mọi quyền của họ”.',
     goToKeyRules: 'Đến Quy tắc khóa',
     sameAsMeWarning:
-      'Khóa có cùng quyền với bạn có thể lấy được phiên đăng nhập của bạn: nếu bị lộ, tài khoản của bạn sẽ bị chiếm, và khóa còn nhận cả những quyền bạn được cấp sau này. Chỉ dùng trong script đáng tin cậy trên máy của chính bạn.',
+      'Người giữ khóa này có thể gọi API với mọi quyền hiện tại và tương lai của bạn nhưng không thể dùng khóa để đăng nhập hoặc quản lý tài khoản của bạn. Chỉ dùng khóa trong các tập lệnh đáng tin cậy trên thiết bị của bạn.',
     expiry: 'Hết hạn sau',
     days_one: '{{count}} ngày',
     days_other: '{{count}} ngày',

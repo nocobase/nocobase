@@ -114,6 +114,7 @@ const systemJaJP: SystemResource = {
   'auth.signingIn': 'サインイン中…',
   'auth.hidePassword': 'パスワードを隠す',
   'auth.showPassword': 'パスワードを表示',
+  'auth.resendVerification': '確認メールを再送信',
   'auth.forgotLink': 'パスワードをお忘れですか？',
   'auth.noAccount': 'アカウントをお持ちでない場合',
   'auth.signUp': '登録',

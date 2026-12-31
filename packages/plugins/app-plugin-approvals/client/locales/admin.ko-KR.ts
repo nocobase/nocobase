@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ko-KR.js';
+import environmentPeople from './environment-people.ko-KR.js';
 import flowView from './flow-view.ko-KR.js';
+import hookEvents from './hook-events.ko-KR.js';
 import versionPage from './version-page.ko-KR.js';
 
 const adminKoKR: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: '업무 번호 설정',
-  },
+  events: hookEvents,
   status: {
     enabled: '활성',
     disabled: '비활성',
@@ -22,6 +23,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
       '관리자에게 “결재 프로세스 보기” 또는 “모든 결재 문서 보기” 권한을 요청하세요.',
   },
   list: {
+    importFailed: '‘{{name}}’의 새 버전을 가져오지 못했습니다',
+    stillActive: '버전 {{no}}이(가) 계속 활성 상태입니다.',
     open: '열기',
     denied: '결재 프로세스를 볼 권한이 없습니다',
     deniedHint: '프로세스 탭을 열려면 “결재 프로세스 보기” 권한이 필요합니다.',
@@ -316,6 +319,22 @@ const adminKoKR: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: '등록된 요약 필드가 없습니다',
     notifyTitle: '새 결재 문서: {{name}}',
+    numbering: {
+      title: '문서 번호',
+      hint: '승인마다 문서가 처음 제출될 때 번호를 부여합니다. 비워 두면 문서 ID를 표시합니다.',
+      off: '설정되지 않았습니다. 문서 ID를 표시합니다.',
+      sequence: '일련번호',
+      date: { YYYY: '연도', YYYYMM: '연월', YYYYMMDD: '연월일' },
+      dateHint:
+        '날짜는 YYYY 또는 YY, MM, DD를 자유롭게 조합할 수 있습니다(예: {{date}}).',
+      reset: {
+        year: '일련번호는 매년 1부터 다시 시작합니다.',
+        month: '일련번호는 매월 1부터 다시 시작합니다.',
+        day: '일련번호는 매일 1부터 다시 시작합니다.',
+        never: '일련번호는 초기화되지 않습니다.',
+      },
+      timeZone: '날짜는 {{timeZone}} 시간대를 사용합니다.',
+    },
     originalTitle: '기본 제목',
     pending: '처리 대기',
     preview: '처리할 문서 목록 미리 보기',
@@ -448,6 +467,20 @@ const adminKoKR: LocaleResource<typeof admin> = {
     switch: '버전 전환',
     conflictBadge: '마이그레이션 충돌 확인',
     problemReason: {
+      numbering: {
+        sequenceMissing: '{{sequence}}와 같은 일련번호를 추가하세요.',
+        sequenceMultiple:
+          '{{position}}번째 문자: “{{token}}”은(는) 두 번째 일련번호입니다. 하나만 남기세요.',
+        yearMissing:
+          '{{position}}번째 문자: “{{token}}”에 연도가 필요합니다. YYYY 또는 YY를 추가하세요.',
+        monthMissing:
+          '{{position}}번째 문자: “{{token}}”에 일은 있지만 월이 없습니다. MM을 추가하세요.',
+        yearMonthMissing:
+          '{{position}}번째 문자: “{{token}}”에 일은 있지만 연도와 월이 없습니다. YYYY(또는 YY)와 MM을 추가하세요.',
+        placeholder:
+          '{{position}}번째 문자: “{{token}}”은(는) 지원되지 않습니다. {{sequence}}와 같은 일련번호 또는 YYYY, YY, MM, DD로 이루어진 날짜(예: {{date}})를 사용하세요.',
+        tooLong: '형식은 {{max}}자까지 입력할 수 있습니다.',
+      },
       summaryTooMany:
         '요약에 필드가 {{count}}개 있지만 결재 카드에는 처음 {{max}}개만 표시됩니다.',
     },
@@ -554,6 +587,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
       document: {
         url: '결재 문서 링크',
         id: '결재 문서 ID',
+        documentNo: '문서 번호',
         title: '결재 문서 제목',
         refKey: '업무 번호',
         status: '결재 상태',
@@ -596,6 +630,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
     invalid: '코드 보기에서 {{file}} 파일을 확인하세요.',
     missingTranslation:
       '{{language}} 번역이 없습니다. {{language}} 사용자는 여기에 표시된 {{source}} 문구를 받습니다. 번역하려면 문구를 편집하세요.',
+    missingTranslationReadOnly:
+      '{{language}} 번역이 없습니다. {{language}} 사용자는 여기에 표시된 {{source}} 문구를 받습니다.',
     inheritedFile: '결재 프로세스의 기본값은 애플리케이션 템플릿을 상속합니다.',
     recipients: {
       todo: '담당자',
@@ -614,6 +650,133 @@ const adminKoKR: LocaleResource<typeof admin> = {
       rejected: '반려',
       returned: '보완 요청',
       terminated: '강제 종료',
+    },
+    manageGlobalTemplates: '전역 템플릿 관리',
+    policySection: '발송 채널',
+    modeDefaultTitle: '애플리케이션 기본값 사용',
+    modeDefaultDesc: '시스템 기본 채널 따르기',
+    modeCustomTitle: '이 결재의 채널 지정',
+    modeCustomDesc: '여기서 모든 이벤트의 채널 선택',
+    modeMuteTitle: '모든 알림 끄기',
+    modeMuteDesc: '모든 이벤트의 알림 일시 중지',
+    channelNotConfigured: '미구성',
+    defaultChannelsHint:
+      '애플리케이션 기본값(읽기 전용, 참조는 기본적으로 이메일 제외). 변경하려면 “이 결재의 채널 지정”으로 전환하세요.',
+    defaultChannelsReadOnlyHint:
+      '애플리케이션 기본 채널과 전역 템플릿을 사용하며, 참조는 기본적으로 이메일을 보내지 않습니다. 기본 문구를 변경하려면 “전역 템플릿 관리”로 이동하세요.',
+    customChannelsLastHint:
+      '최소 하나의 채널을 유지하거나 “모든 알림 끄기”를 선택하세요.',
+    customChannelsHint:
+      '채널 재정의가 없는 모든 이벤트에 적용되며, 메시지 문구는 계속 전역 템플릿을 상속합니다.',
+    muteBanner:
+      '이 결재의 모든 알림이 꺼져 있습니다. 담당자와 신청자가 결재 센터에서 직접 확인해야 합니다.',
+    muteSavedRulesHint:
+      '기존 사용자 지정 규칙({{count}}개)은 유지되며 알림을 다시 켜면 적용됩니다.',
+    muteSavedRulesReadOnlyHint:
+      '기존 사용자 지정 규칙({{count}}개)은 유지되지만 현재 적용되지 않습니다.',
+    activeEventsHint:
+      '활성 이벤트(이벤트를 클릭하여 기본 템플릿을 미리 보거나 사용자 지정 규칙 추가)',
+    activeEventsReadOnlyHint:
+      '활성 이벤트(이벤트를 클릭하여 전역 기본 문구 미리 보기)',
+    nodeRuleCount: '(+{{count}}개 노드)',
+    customRulesSection: '사용자 지정 규칙',
+    addCustomRule: '사용자 지정 규칙 추가',
+    scopeColumn: '적용 범위',
+    copyColumn: '메시지 문구',
+    enabledColumn: '활성화',
+    scopeFlow: '전체 결재',
+    scopeNode: '노드: {{name}}',
+    deliveryOff: '발송 안 함',
+    deliveryOverrideBadge: '재정의',
+    deliveryFollowApproval: '결재 설정 따름 ({{channels}})',
+    copyCustomBadge: '사용자 지정',
+    copyFollowApproval: '결재 문구 따름',
+    copyGlobalDefault: '전역 기본값',
+    emptyRulesTitle: '사용자 지정 규칙이 없습니다',
+    emptyRulesDesc:
+      '모든 이벤트가 위 발송 채널과 전역 기본 템플릿을 사용합니다.',
+    redundantBadge: '기본 정책과 동일',
+    redundantHint:
+      '채널과 문구 모두 기본값을 따릅니다. 행을 클릭하여 사용자 지정하거나',
+    redundantReadOnlyHint: '채널과 문구 모두 기본값을 따릅니다.',
+    removeRule: '규칙 삭제',
+    ruleRemoved: '사용자 지정 규칙을 삭제하고 기본값으로 복원했습니다.',
+    ruleEnabledToast: '{{name}}({{scope}}) 알림을 켰습니다.',
+    ruleDisabledToast: '{{name}}({{scope}}) 알림을 껐습니다.',
+    ruleEnabledRedundantToast:
+      '{{name}} 알림을 켰습니다. 현재 기본 설정과 동일합니다. 행을 클릭하여 사용자 지정하거나 이 규칙을 삭제할 수 있습니다.',
+    previewBanner:
+      '아직 사용자 지정되지 않았습니다. 위 채널({{channels}})과 애플리케이션 전역 템플릿을 사용합니다.',
+    previewReadOnlyBanner:
+      '발송 채널은 {{channels}}이며, 문구는 애플리케이션 전역 템플릿을 사용합니다.',
+    previewDefaultHeading: '현재 기본 문구 미리보기',
+    editGlobalDefault: '전역 기본값 편집',
+    addRuleForEvent: '이 이벤트에 사용자 지정 규칙 추가',
+    addRuleTitle: '사용자 지정 규칙 추가',
+    editRuleTitle: '사용자 지정 규칙 편집',
+    viewRuleTitle: '사용자 지정 규칙',
+    ruleDrawerDesc:
+      '발송 채널과 메시지 문구를 독립적으로 설정합니다. 변경하지 않은 항목은 계속 기본값을 상속합니다.',
+    scopeTaken: ' (규칙 있음)',
+    duplicateRuleWarning:
+      '{{event}}({{scope}})에 대한 사용자 지정 규칙이 이미 있습니다.',
+    openExistingRule: '기존 규칙 열기',
+    ruleDeliveryInherit: '결재 채널 따르기',
+    ruleDeliveryCustom: '채널 지정',
+    ruleDeliveryCustomDesc: '이 범위의 채널 재정의',
+    ruleDeliveryOff: '발송 안 함',
+    ruleDeliveryOffDesc: '이 범위의 알림 끄기',
+    ruleDeliveryPaused: '일시 중지됨',
+    customCopyToggle: '메시지 문구 사용자 지정',
+    customCopyFollowGlobal: '선택 해제 시 전역 템플릿 따름',
+    customCopyFollowApproval: '선택 해제 시 결재 문구 따름',
+    sharedCopyTab: '공통 (모든 채널)',
+    addChannelCopy: '채널별 문구',
+    removeChannelCopy: '채널 재정의 제거',
+    channelCopyHint:
+      '{{channel}}에만 적용됩니다. 제거하면 공통 문구를 따릅니다.',
+    channelCopyPreviewNote:
+      '참고: {{channel}}에 사용자 지정 문구가 설정되어 발송 시 우선 적용됩니다.',
+    emailAutoLinkPreview:
+      '이메일 본문에 링크 변수가 없을 때 자동으로 추가됩니다',
+    noOpAddWarning:
+      '채널 또는 메시지 문구 중 하나 이상을 사용자 지정하세요: “채널 지정”, “발송 안 함” 또는 “메시지 문구 사용자 지정”을 선택하세요.',
+    noOpEditWarning:
+      '채널과 문구가 모두 기본값과 동일하여 규칙이 없는 것과 같습니다. 기본값으로 복원하려면 삭제하거나 문구를 사용자 지정하세요.',
+    deleteAndRestore: '삭제하고 기본값 복원',
+    deleteRule: '규칙 삭제',
+    saveRule: '규칙 저장',
+    ruleAddedToast: '{{event}}({{scope}}) 사용자 지정 규칙을 추가했습니다.',
+    ruleSavedToast: '규칙 변경 사항을 저장했습니다.',
+    closeDrawer: '닫기',
+    cancel: '취소',
+    enableRuleAria: '{{name}} 알림 활성화',
+    nodeSummaryTitle: '알림 설정',
+    nodeSummaryDefaultChannels: '결재 기본 채널: {{channels}}',
+    nodeSummaryMuted: '이 결재의 모든 알림이 꺼져 있습니다',
+    nodeSummaryFollowAll: '이 노드의 모든 이벤트는 결재 설정을 따릅니다.',
+    nodeSummaryAddRule: '이 노드에 규칙 추가',
+    nodeSummaryAllConfigured: '모든 이벤트 구성됨',
+    nodeSummaryGoToPage: '알림 탭 열기',
+    nodeSummaryEdit: '편집',
+    nodeSummaryView: '보기',
+    discardTitle: '변경 사항을 취소할까요?',
+    discardHint: '저장하지 않고 나가면 이 규칙의 변경 사항이 사라집니다.',
+    nodeSummaryChannels: '채널: {{channels}}',
+    nodeSummaryCustomCopy: '사용자 지정 문구',
+    nodeSummaryFollowDefault: '기본값 따름',
+    offHints: {
+      todo: '담당자가 할 일 알림을 받지 못해 결재 센터를 직접 확인해야 하며 흐름이 지연될 수 있습니다.',
+      unassigned:
+        '단계에 담당자가 없을 때 결재 관리자에게 알림이 발송되지 않습니다.',
+      cc: '참조자가 알림을 받지 못해 결재 센터를 직접 확인해야 합니다.',
+      approved: '결재가 완료되어도 신청자에게 알림이 발송되지 않습니다.',
+      rejected: '결재가 반려되어도 신청자에게 알림이 발송되지 않습니다.',
+      returned:
+        '결재가 수정 요청으로 되돌려져도 신청자에게 알림이 발송되지 않습니다.',
+      terminated:
+        '관리자가 결재를 종료해도 신청자에게 알림이 발송되지 않습니다.',
+      default: '수신자가 이 이벤트에 대한 알림을 받지 못합니다.',
     },
     triggers: {
       todo: '처리할 차례가 되면 담당자에게 알립니다.',

@@ -43,7 +43,7 @@ import {
   sessionHttpMiddleware,
 } from '@nocobase/app-server/session';
 import {
-  runAppMigrations,
+  runAppDatabaseTasks,
   type AppDatabaseConfig,
 } from '@nocobase/app-server/database';
 import { createAppPaths } from '@nocobase/app-server/config';
@@ -243,6 +243,29 @@ afterEach(async () => {
     ),
   );
 });
+
+async function signIn(
+  app: Parameters<typeof requestApp>[0] & {
+    application: { publicBasePath: string };
+  },
+  username: string,
+  password: string,
+): Promise<string> {
+  const response = await requestApp(
+    app,
+    `http://localhost${app.application.publicBasePath}/api/auth/sign-in/username`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    },
+  );
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(';')[0])
+    .join('; ');
+}
 
 describe('app server', () => {
   it('encrypts stored OAuth tokens', () => {
@@ -810,23 +833,7 @@ describe('app server', () => {
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);
     expect(anonymous.status).toBe(401);
 
-    const signIn = async (username: string, password: string) => {
-      const response = await requestApp(
-        app,
-        baseUrl + '/api/auth/sign-in/username',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        },
-      );
-      expect(response.status).toBe(200);
-      return response.headers
-        .getSetCookie()
-        .map((header) => header.split(';')[0])
-        .join('; ');
-    };
-    const cookie = await signIn('nocobase', 'admin123');
+    const cookie = await signIn(app, 'nocobase', 'admin123');
     const users = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { cookie },
     });
@@ -932,7 +939,7 @@ describe('app server', () => {
       permissionSet: 'rule-editor',
     });
     await checkEjectedRuleAccess(container, {
-      cookie: await signIn('directorypeer', 'Directory-test-123!'),
+      cookie: await signIn(app, 'directorypeer', 'Directory-test-123!'),
     });
 
     const requestKey = async (path: string, grants: unknown[]) => {
@@ -1102,6 +1109,188 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(rejected.status).toBe(401);
+  });
+
+  it('limits the roles a scoped key or a role manager hands out in the application', async () => {
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({ viteDevUrl: false }),
+    );
+    const baseUrl = `http://localhost${app.application.publicBasePath}`;
+    const cookie = await signIn(app, 'nocobase', 'admin123');
+    const { container } = app.application;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({ key: 'rule-editor', grants: [] });
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'delegation',
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    // A scoped key hands out only roles it could grant itself, whichever users endpoint assigns them.
+    const directory = {
+      resource: { type: 'resource', id: 'users' },
+      actions: ['view', 'create', 'edit', 'assignRole', 'invite'].map(
+        (action) => ({ action }),
+      ),
+    };
+    const roleEditor = {
+      resource: { type: 'resource', id: 'authorization.roles' },
+      actions: [{ action: 'view' }, { action: 'edit' }],
+    };
+    await sets.create({ key: 'role-editor', grants: [roleEditor] });
+    const roleScopes = { app: ['role-editor'] };
+    const change = async (
+      headers: Record<string, string>,
+      method: string,
+      suffix: string,
+      body: unknown,
+    ) => {
+      const response = await requestApp(app, baseUrl + '/api/users' + suffix, {
+        method,
+        headers: {
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+          'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+    const invited = async (email: string) => {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/users/invitations`,
+        {
+          method: 'POST',
+          headers: {
+            cookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ emails: [email], roleScopes }),
+        },
+      );
+      const { data } = (await response.json()) as {
+        data: { invitationId: string }[];
+      };
+      return data[0].invitationId;
+    };
+    expect(
+      await change({ cookie }, 'POST', '', {
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+        roleScopes: { app: ['rule-editor'] },
+      }),
+    ).toBe(201);
+    const { data: found } = (await (
+      await requestApp(app, `${baseUrl}/api/users?q=directorypeer`, {
+        headers: { cookie },
+      })
+    ).json()) as { data: { id: string }[] };
+    const peerId = found[0].id;
+    const pending = await invited('pending@example.test');
+    const assignments = (name: string) =>
+      [
+        [
+          'POST',
+          '',
+          {
+            name,
+            username: name,
+            email: `${name}@example.test`,
+            password: 'Directory-test-123!',
+            roleScopes,
+          },
+          201,
+        ],
+        ['PATCH', `/${peerId}`, { roleScopes }, 200],
+        [
+          'PUT',
+          `/${peerId}/roleScopes/app`,
+          { value: ['rule-editor', 'role-editor'] },
+          200,
+        ],
+        [
+          'POST',
+          '/invitations',
+          { emails: [`${name}.invited@example.test`], roleScopes },
+          201,
+        ],
+        ['POST', `/invitations/${pending}/resend`, undefined, 200],
+      ] as const;
+    const limitedKey = {
+      'x-api-key': await issue('apiKeys', [directory]),
+    };
+    for (const [method, suffix, body] of assignments('limited'))
+      expect
+        .soft(
+          await change(limitedKey, method, suffix, body),
+          `${method} /users${suffix}`,
+        )
+        .toBe(403);
+    // Roles the account already has may stay, and may be removed.
+    for (const value of [['rule-editor'], []])
+      expect(
+        await change(limitedKey, 'PUT', `/${peerId}/roleScopes/app`, { value }),
+      ).toBe(200);
+    const equalKey = {
+      'x-api-key': await issue('apiKeys', [directory, roleEditor]),
+    };
+    for (const [headers, name] of [
+      [equalKey, 'equal'],
+      [{ cookie }, 'session'],
+    ] as const)
+      for (const [method, suffix, body, status] of assignments(name).filter(
+        ([, , value]) => !(value && 'value' in value),
+      ))
+        expect
+          .soft(
+            await change(headers, method, suffix, body),
+            `${name}: ${method} /users${suffix}`,
+          )
+          .toBe(status);
+    // The peer now holds the role editor role, and edits a role inside a receipt transaction.
+    await sets.create({ key: 'edited', grants: [] });
+    const peerCookie = await signIn(
+      app,
+      'directorypeer',
+      'Directory-test-123!',
+    );
+    for (const [grants, status] of [
+      [[directory], 403],
+      [[roleEditor], 200],
+    ] as const) {
+      const response = await requestApp(
+        app,
+        `${baseUrl}/api/authorization/permissionSets/edited`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: peerCookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+            'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+          },
+          body: JSON.stringify({ grants }),
+        },
+      );
+      expect(response.status).toBe(status);
+    }
   });
 
   it('mounts standalone app-local routes behind the public base path', async () => {
@@ -1943,7 +2132,9 @@ async function writeRuntimeTestConfig(
       },
       database: {
         connections: {
-          main: { seeds: { autoRun: env.DB_SEEDS_AUTO_RUN === 'true' } },
+          main: {
+            seeds: { autoRun: reuseSchema || env.DB_SEEDS_AUTO_RUN === 'true' },
+          },
         },
       },
       ...extra,
@@ -1954,8 +2145,8 @@ async function writeRuntimeTestConfig(
   return config.path;
 }
 
-// Routing and WebSocket cases start separate servers with identical migrations.
-// Snapshot only a closed, migrated file, before seeds, jobs or requests run.
+// Routing and WebSocket cases share an installation snapshot. Apply migrations
+// and seeds together so portal lifecycle hooks see the same plan as db apply.
 // Server-backed databases and custom installation cases keep normal startup.
 let defaultSchema: Buffer | undefined;
 async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
@@ -1982,7 +2173,8 @@ async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
         main.filename !== connection.filename
       )
         throw new Error('Expected the isolated test database.');
-      await runAppMigrations(database, {
+      const result = await runAppDatabaseTasks(database, {
+        kind: ['migrations', 'seeds'],
         connection: 'main',
         paths: app.paths,
         contributions: app.databaseTaskContributions,
@@ -1990,6 +2182,7 @@ async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
         container: app.container,
         database: () => app.container.resolve(databaseManagerToken),
       });
+      if (!result.ok) throw new Error('Failed to prepare the test database.');
     } finally {
       await app.shutdown();
     }
@@ -2190,7 +2383,7 @@ describe('isolated application test data', () => {
       if (mode === 'perf')
         expect(
           JSON.parse(readFileSync(path.join(directory, 'params.json'), 'utf8')),
-        ).toEqual({ params: bindings.values, missing });
+        ).toEqual({ params: bindings.values, paths: bindings.paths, missing });
       await (await start(storage, mode, undefined, database)).close();
       expect(readFileSync(file, 'utf8')).toBe(original);
       const other = mode === 'quality' ? 'perf' : 'quality';
@@ -2200,13 +2393,110 @@ describe('isolated application test data', () => {
     },
   );
 
+  async function fixtureLogin(server: StandaloneServer) {
+    const base =
+      'http://127.0.0.1:18275' + server.application.publicBasePath + '/api';
+    const login = await requestApp(server, base + '/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@example.test', password }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    return { base, cookie };
+  }
+  async function verifyPages(
+    server: StandaloneServer,
+    v: Record<string, string>,
+    base: string,
+    cookie: string,
+  ) {
+    const prefix = 'approvalFlows/' + v.approvalKey;
+    const routes = [
+      'agents/conversations/' + v.conversationId + '/messages',
+      'agents/services',
+      'settings/agents',
+      'apiKeys/' + v.keyId,
+      'systemApiKeys/' + v.identityId,
+      'settings/agents/' + v.agentId,
+      'agents/skills/' + v.skillId,
+    ];
+    if (v.documentId)
+      routes.push(
+        prefix + '/versions',
+        prefix + '/deliveries',
+        prefix + '/settings',
+        prefix + '/initiators',
+        'approvalFlows',
+        prefix + '/overview',
+        prefix + '/fields',
+        prefix + '/versions/1',
+        prefix + '/startForm',
+        prefix + '/relationOptions?field=owner',
+        'approvalFlows/documents/' + v.documentId,
+      );
+    if (v.fileId)
+      routes.push(
+        'approvalFlows/documents/' + v.documentId + '/files/' + v.fileId,
+      );
+    if (v.file)
+      routes.push(
+        'notifications/logs/' + v.logId,
+        'notifications/kinds/' + v.kindId,
+        'notifications/deliveries/' + v.deliveryId,
+        'databaseExplorer/connections/' +
+          v.connection +
+          '/collections/' +
+          v.collection,
+        'config/appearance/assets/' + v.file,
+        'agents/chatAttachments/' + v.attachmentId + '/content',
+        'agents/skills/' + v.skillId + '/versions/1/file?path=' + v.path,
+        'scheduler/schedules/' + v.scheduleId,
+      );
+    else {
+      routes.push(
+        'authorization/restrictionRules',
+        'authorization/sharingRules',
+        'settings/agents/usage',
+      );
+      if (v.accountId) routes.push('mail/messages?accountId=' + v.accountId);
+      if (v.documentId)
+        routes.push(
+          'approvalFlows/tasks?box=pending',
+          'approvalFlows/tasks?box=cc',
+          'approvalFlows/tasks?box=done',
+          'approvalFlows/documents/' + (Number(v.documentId) + 121),
+        );
+    }
+    if (v.docId) routes.push('knowledge/docs/' + v.docId);
+    for (const route of routes) {
+      const response = await requestApp(server, base + '/' + route, {
+        headers: { cookie },
+      });
+      if (
+        route === 'settings/agents' ||
+        route.endsWith('/messages') ||
+        route.startsWith('approvalFlows/tasks?') ||
+        route.startsWith('mail/messages?')
+      ) {
+        expect(await response.json()).toHaveProperty('data.0');
+      }
+      expect({ route, status: response.status }).toEqual({
+        route,
+        status: 200,
+      });
+    }
+  }
   function checkRoutes(
     values: Record<string, string>,
     missing: Record<string, string>,
   ) {
     expect(values).toMatchObject({
       key: 'root',
-      page: 'members',
+      page: 1,
       departmentId: expect.any(String),
       userId: expect.any(String),
     });
@@ -2250,7 +2540,12 @@ describe('isolated application test data', () => {
       department_assignments: 10000,
       department_scope_entries: 100,
       department_job_titles: 30,
-      ag_agents: 20,
+      ag_runs: 5000,
+      ag_run_usage: 10000,
+      authorization_permission_set_assignments: 10020,
+      authorization_sharing_rules: 20,
+      authorization_restriction_rules: 20,
+      ag_agents: 21,
       ag_conversations: 50,
       ag_skill_versions: 30,
       apikey: 40,
@@ -2262,18 +2557,8 @@ describe('isolated application test data', () => {
       departmentId,
       userId,
     });
-    const base =
-      'http://127.0.0.1:18275' + server.application.publicBasePath + '/api';
-    const login = await requestApp(server, base + '/auth/sign-in/email', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@example.test', password }),
-    });
-    expect(login.status).toBe(200);
-    const cookie = login.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
+    const { base, cookie } = await fixtureLogin(server);
+    await verifyPages(server, params, base, cookie);
     const defaults = await requestApp(
       server,
       base + '/authorization/defaultAccess',
@@ -2282,21 +2567,6 @@ describe('isolated application test data', () => {
     expect(await defaults.json()).toMatchObject({
       data: [{ key: params.key }],
     });
-    for (const route of [
-      'apiKeys/' + params.keyId,
-      'systemApiKeys/' + params.identityId,
-      'settings/agents/' + params.agentId,
-      'agents/conversations/' + params.conversationId,
-      'agents/skills/' + params.skillId,
-    ]) {
-      const response = await requestApp(server, base + '/' + route, {
-        headers: { cookie },
-      });
-      expect({ route, status: response.status }).toEqual({
-        route,
-        status: 200,
-      });
-    }
     for (const includeDescendants of [false, true]) {
       const query = new URLSearchParams({
         departmentId,
@@ -2327,23 +2597,73 @@ describe('isolated application test data', () => {
     tempDirs.push(root);
     const storage = path.join(root, 'test-quality');
     const manifest = path.join(storage, 'quality', 'manifest.json');
-    await (await start(storage, 'quality')).close();
+    const server = trackCloseable(await start(storage, 'quality'));
+    const { base, cookie } = await fixtureLogin(server);
+    const {
+      bindings,
+      identities,
+      declarations,
+      protected: records,
+      missing,
+    } = JSON.parse(readFileSync(manifest, 'utf8'));
+    expect(bindings.paths['/settings/department/:page']).toEqual({
+      page: 'members',
+    });
+    const admin = identities.find(
+      (identity: { key: string }) => identity.key === 'admin',
+    );
+    const resources = server.application.container
+      .resolve(authorizationToken)
+      .resources.list();
+    expect(admin.grants).toEqual(
+      resources
+        .flatMap(({ id, actions }) =>
+          Object.keys(actions).map((action) => id + '/' + action),
+        )
+        .sort(),
+    );
+    for (const action of ['notification/read', 'notification/manage']) {
+      expect(declarations).toContainEqual(expect.objectContaining({ action }));
+      expect(admin.grants).toContain(action);
+    }
+    for (const record of records) {
+      for (const marker of record.markers) {
+        expect(JSON.stringify(bindings)).not.toContain(marker);
+      }
+      if (record.boundary !== 'personal' || !record.read.includes('admin'))
+        continue;
+      const response = await requestApp(
+        server,
+        base + record.readBack.slice('/api'.length),
+        { headers: { cookie } },
+      );
+      expect(response.status).toBe(200);
+      const content = await response.text();
+      for (const marker of record.markers) expect(content).toContain(marker);
+    }
+    const list = await requestApp(
+      server,
+      base + '/users?page=' + bindings.values.page,
+      { headers: { cookie } },
+    );
+    expect(list.status).toBe(200);
+    await verifyPages(server, bindings.values, base, cookie);
+    await server.close();
     const original = readFileSync(manifest, 'utf8');
     expect(original).not.toContain(password);
-    const { bindings, missing } = JSON.parse(original);
     checkRoutes(bindings.values, missing);
     // Each comes from a plugin the application may have enabled; without it the manifest says what is missing.
     for (const name of ['accountId', 'docId', 'documentId'])
       expect(bindings.values[name] ?? missing[name]).toBeTruthy();
     expect(JSON.parse(original)).toMatchObject({
-      counts: { user: 4 },
+      counts: { user: 5 },
       authentication: { password: { secretEnv: 'INITIAL_ADMIN_PASSWORD' } },
     });
     await (await start(storage, 'quality')).close();
     expect(readFileSync(manifest, 'utf8')).toBe(original);
     const db = new DatabaseSync(path.join(storage, 'database.sqlite'));
     try {
-      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(5);
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(6);
       db.exec("UPDATE user SET id='other' WHERE id='quality-record'");
     } finally {
       db.close();

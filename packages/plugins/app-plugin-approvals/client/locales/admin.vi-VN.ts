@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.vi-VN.js';
+import environmentPeople from './environment-people.vi-VN.js';
 import flowView from './flow-view.vi-VN.js';
+import hookEvents from './hook-events.vi-VN.js';
 import versionPage from './version-page.vi-VN.js';
 
 const adminViVN: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: 'Đặt mã tham chiếu',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Đã bật',
     disabled: 'Đã tắt',
@@ -22,6 +23,8 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Hãy yêu cầu quản trị viên cấp quyền “Xem quy trình phê duyệt” hoặc “Xem mọi yêu cầu phê duyệt”.',
   },
   list: {
+    importFailed: 'Không thể nhập phiên bản mới của “{{name}}”',
+    stillActive: 'Phiên bản {{no}} vẫn đang hoạt động.',
     open: 'Mở',
     denied: 'Bạn không thể xem quy trình phê duyệt',
     deniedHint: 'Thẻ Quy trình cần quyền “Xem quy trình phê duyệt”.',
@@ -316,6 +319,22 @@ const adminViVN: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Chưa có trường tóm tắt',
     notifyTitle: 'Phê duyệt mới: {{name}}',
+    numbering: {
+      title: 'Số đơn',
+      hint: 'Mỗi quy trình phê duyệt đánh số đơn khi đơn được gửi lần đầu. Để trống định dạng để hiển thị ID của đơn.',
+      off: 'Chưa đặt. Đơn hiển thị ID.',
+      sequence: 'Số thứ tự',
+      date: { YYYY: 'Năm', YYYYMM: 'Năm và tháng', YYYYMMDD: 'Ngày' },
+      dateHint:
+        'Ngày có thể kết hợp YYYY hoặc YY, MM và DD theo thứ tự bất kỳ, chẳng hạn {{date}}.',
+      reset: {
+        year: 'Số thứ tự bắt đầu lại từ 1 mỗi năm.',
+        month: 'Số thứ tự bắt đầu lại từ 1 mỗi tháng.',
+        day: 'Số thứ tự bắt đầu lại từ 1 mỗi ngày.',
+        never: 'Số thứ tự không bao giờ bắt đầu lại.',
+      },
+      timeZone: 'Ngày tháng dùng múi giờ {{timeZone}}.',
+    },
     originalTitle: 'Tiêu đề gốc',
     pending: 'Đang chờ',
     preview: 'Xem trước danh sách việc cần xử lý',
@@ -452,6 +471,20 @@ const adminViVN: LocaleResource<typeof admin> = {
     switch: 'Chuyển phiên bản',
     conflictBadge: 'Xem lại xung đột di trú dữ liệu',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Thêm một số thứ tự, chẳng hạn {{sequence}}.',
+        sequenceMultiple:
+          'Ký tự {{position}}: “{{token}}” là số thứ tự thứ hai. Chỉ giữ lại một.',
+        yearMissing:
+          'Ký tự {{position}}: “{{token}}” thiếu năm. Hãy thêm YYYY hoặc YY.',
+        monthMissing:
+          'Ký tự {{position}}: “{{token}}” có ngày nhưng thiếu tháng. Hãy thêm MM.',
+        yearMonthMissing:
+          'Ký tự {{position}}: “{{token}}” có ngày nhưng thiếu năm và tháng. Hãy thêm YYYY hoặc YY, và MM.',
+        placeholder:
+          'Ký tự {{position}}: “{{token}}” không được hỗ trợ. Hãy dùng số thứ tự như {{sequence}} hoặc ngày gồm YYYY, YY, MM và DD, chẳng hạn {{date}}.',
+        tooLong: 'Định dạng có thể có tối đa {{max}} ký tự.',
+      },
       summaryTooMany:
         'Phần tóm tắt có {{count}} trường; thẻ phê duyệt chỉ hiển thị {{max}} trường đầu tiên.',
     },
@@ -554,6 +587,7 @@ const adminViVN: LocaleResource<typeof admin> = {
       document: {
         url: 'Liên kết phê duyệt',
         id: 'ID phê duyệt',
+        documentNo: 'Số đơn',
         title: 'Tiêu đề phê duyệt',
         refKey: 'Mã tham chiếu',
         status: 'Trạng thái phê duyệt',
@@ -596,6 +630,8 @@ const adminViVN: LocaleResource<typeof admin> = {
     invalid: 'Hãy xem {{file}} trong chế độ xem mã.',
     missingTranslation:
       'Chưa có bản dịch {{language}}. Người nhận đọc {{language}} sẽ nhận nội dung {{source}} hiển thị ở đây; chỉnh sửa để dịch.',
+    missingTranslationReadOnly:
+      'Chưa có bản dịch {{language}}. Người nhận đọc {{language}} sẽ nhận nội dung {{source}} hiển thị ở đây.',
     inheritedFile: 'Mặc định của phê duyệt kế thừa các mẫu của ứng dụng.',
     recipients: {
       todo: 'Người xử lý',
@@ -614,6 +650,134 @@ const adminViVN: LocaleResource<typeof admin> = {
       rejected: 'Đã từ chối',
       returned: 'Trả lại để chỉnh sửa',
       terminated: 'Đã chấm dứt',
+    },
+    manageGlobalTemplates: 'Quản lý mẫu chung',
+    policySection: 'Kênh gửi thông báo',
+    modeDefaultTitle: 'Dùng mặc định của ứng dụng',
+    modeDefaultDesc: 'Theo các kênh mặc định của hệ thống',
+    modeCustomTitle: 'Chỉ định kênh cho phê duyệt này',
+    modeCustomDesc: 'Chọn kênh cho mọi sự kiện tại đây',
+    modeMuteTitle: 'Tắt tất cả thông báo',
+    modeMuteDesc: 'Tạm dừng nhắc nhở cho mọi sự kiện',
+    channelNotConfigured: 'Chưa cấu hình',
+    defaultChannelsHint:
+      'Mặc định của ứng dụng (chỉ đọc; bản sao mặc định không gửi email). Chuyển sang “Chỉ định kênh cho phê duyệt này” để thay đổi.',
+    defaultChannelsReadOnlyHint:
+      'Dùng kênh mặc định của ứng dụng và mẫu chung; bản sao mặc định không gửi email. Để thay đổi nội dung mặc định, hãy mở “Quản lý mẫu chung”.',
+    customChannelsLastHint:
+      'Giữ lại ít nhất một kênh hoặc chọn “Tắt tất cả thông báo”.',
+    customChannelsHint:
+      'Áp dụng cho mọi sự kiện không ghi đè kênh; nội dung tin nhắn vẫn kế thừa mẫu chung.',
+    muteBanner:
+      'Tất cả thông báo đã bị tắt cho phê duyệt này. Người xử lý và người gửi đơn cần tự kiểm tra trung tâm phê duyệt.',
+    muteSavedRulesHint:
+      'Các quy tắc tùy chỉnh hiện có ({{count}}) vẫn được giữ lại và sẽ có hiệu lực khi bật lại thông báo.',
+    muteSavedRulesReadOnlyHint:
+      'Các quy tắc tùy chỉnh hiện có ({{count}}) vẫn được giữ lại nhưng không có hiệu lực.',
+    activeEventsHint:
+      'Sự kiện đang hoạt động (nhấn vào bất kỳ sự kiện nào để xem trước mẫu mặc định hoặc thêm quy tắc tùy chỉnh)',
+    activeEventsReadOnlyHint:
+      'Sự kiện đang hoạt động (nhấn vào bất kỳ sự kiện nào để xem trước nội dung mặc định chung)',
+    nodeRuleCount: '(+{{count}} nút)',
+    customRulesSection: 'Quy tắc tùy chỉnh',
+    addCustomRule: 'Thêm quy tắc tùy chỉnh',
+    scopeColumn: 'Phạm vi',
+    copyColumn: 'Nội dung tin nhắn',
+    enabledColumn: 'Bật',
+    scopeFlow: 'Toàn bộ phê duyệt',
+    scopeNode: 'Nút: {{name}}',
+    deliveryOff: 'Không gửi',
+    deliveryOverrideBadge: 'Ghi đè',
+    deliveryFollowApproval: 'Theo phê duyệt ({{channels}})',
+    copyCustomBadge: 'Tùy chỉnh',
+    copyFollowApproval: 'Theo nội dung phê duyệt',
+    copyGlobalDefault: 'Mặc định chung',
+    emptyRulesTitle: 'Chưa có quy tắc tùy chỉnh nào',
+    emptyRulesDesc:
+      'Mọi sự kiện đều dùng các kênh gửi ở trên và mẫu mặc định chung.',
+    redundantBadge: 'Trùng với chính sách mặc định',
+    redundantHint:
+      'Cả kênh và nội dung đều theo mặc định. Nhấn vào dòng để tùy chỉnh hoặc',
+    redundantReadOnlyHint: 'Cả kênh và nội dung đều theo mặc định.',
+    removeRule: 'Xóa quy tắc',
+    ruleRemoved: 'Đã xóa quy tắc tùy chỉnh và khôi phục mặc định.',
+    ruleEnabledToast: 'Đã bật thông báo cho {{name}} ({{scope}}).',
+    ruleDisabledToast: 'Đã tắt thông báo cho {{name}} ({{scope}}).',
+    ruleEnabledRedundantToast:
+      'Đã bật {{name}}. Hiện trùng với thiết lập mặc định; nhấn vào dòng để tùy chỉnh hoặc xóa quy tắc này.',
+    previewBanner:
+      'Chưa tùy chỉnh. Đang dùng các kênh ở trên ({{channels}}) và mẫu chung của ứng dụng.',
+    previewReadOnlyBanner: 'Gửi qua {{channels}} với mẫu chung của ứng dụng.',
+    previewDefaultHeading: 'Xem trước nội dung mặc định hiện tại',
+    editGlobalDefault: 'Sửa mặc định chung',
+    addRuleForEvent: 'Thêm quy tắc tùy chỉnh cho sự kiện này',
+    addRuleTitle: 'Thêm quy tắc tùy chỉnh',
+    editRuleTitle: 'Chỉnh sửa quy tắc tùy chỉnh',
+    viewRuleTitle: 'Quy tắc tùy chỉnh',
+    ruleDrawerDesc:
+      'Cấu hình độc lập kênh gửi và nội dung tin nhắn; phần không thay đổi vẫn kế thừa mặc định.',
+    scopeTaken: ' (đã có quy tắc)',
+    duplicateRuleWarning:
+      'Đã tồn tại quy tắc tùy chỉnh cho {{event}} ({{scope}}).',
+    openExistingRule: 'Mở quy tắc hiện có',
+    ruleDeliveryInherit: 'Theo kênh của phê duyệt',
+    ruleDeliveryCustom: 'Chỉ định kênh',
+    ruleDeliveryCustomDesc: 'Ghi đè kênh cho phạm vi này',
+    ruleDeliveryOff: 'Không gửi',
+    ruleDeliveryOffDesc: 'Tắt nhắc nhở cho phạm vi này',
+    ruleDeliveryPaused: 'Đã tạm dừng',
+    customCopyToggle: 'Tùy chỉnh nội dung tin nhắn',
+    customCopyFollowGlobal: 'Bỏ chọn để dùng mẫu chung',
+    customCopyFollowApproval: 'Bỏ chọn để dùng nội dung của phê duyệt',
+    sharedCopyTab: 'Dùng chung (mọi kênh)',
+    addChannelCopy: 'Nội dung riêng theo kênh',
+    removeChannelCopy: 'Xóa ghi đè kênh',
+    channelCopyHint:
+      'Chỉ ghi đè {{channel}}. Xóa để quay lại dùng nội dung chung.',
+    channelCopyPreviewNote:
+      'Lưu ý: {{channel}} có nội dung tùy chỉnh được ưu tiên khi gửi.',
+    emailAutoLinkPreview:
+      'Tự động thêm khi nội dung email không chứa biến liên kết',
+    noOpAddWarning:
+      'Hãy tùy chỉnh ít nhất kênh hoặc nội dung: chọn “Chỉ định kênh”, “Không gửi” hoặc đánh dấu “Tùy chỉnh nội dung tin nhắn”.',
+    noOpEditWarning:
+      'Cả kênh và nội dung đều trùng với mặc định, giống như không có quy tắc. Hãy xóa để khôi phục mặc định hoặc tùy chỉnh nội dung.',
+    deleteAndRestore: 'Xóa và khôi phục mặc định',
+    deleteRule: 'Xóa quy tắc',
+    saveRule: 'Lưu quy tắc',
+    ruleAddedToast: 'Đã thêm quy tắc tùy chỉnh cho {{event}} ({{scope}}).',
+    ruleSavedToast: 'Đã lưu thay đổi quy tắc.',
+    closeDrawer: 'Đóng',
+    cancel: 'Hủy',
+    enableRuleAria: 'Bật thông báo {{name}}',
+    nodeSummaryTitle: 'Cài đặt thông báo',
+    nodeSummaryDefaultChannels: 'Kênh mặc định của phê duyệt: {{channels}}',
+    nodeSummaryMuted: 'Tất cả thông báo đã tắt cho phê duyệt này',
+    nodeSummaryFollowAll:
+      'Mọi sự kiện của nút này đều theo cài đặt của phê duyệt.',
+    nodeSummaryAddRule: 'Thêm quy tắc cho nút này',
+    nodeSummaryAllConfigured: 'Đã cấu hình tất cả sự kiện',
+    nodeSummaryGoToPage: 'Mở tab Thông báo',
+    nodeSummaryEdit: 'Sửa',
+    nodeSummaryView: 'Xem',
+    discardTitle: 'Bỏ các thay đổi?',
+    discardHint:
+      'Nếu rời đi mà không lưu, các thay đổi của quy tắc này sẽ mất.',
+    nodeSummaryChannels: 'Kênh: {{channels}}',
+    nodeSummaryCustomCopy: 'Nội dung tùy chỉnh',
+    nodeSummaryFollowDefault: 'Theo mặc định',
+    offHints: {
+      todo: 'Người xử lý sẽ không nhận nhắc nhở công việc và phải tự kiểm tra trung tâm phê duyệt; luồng có thể bị chậm.',
+      unassigned:
+        'Quản trị viên phê duyệt sẽ không được báo khi một bước không có người xử lý.',
+      cc: 'Người nhận bản sao sẽ không được báo và phải tự kiểm tra trung tâm phê duyệt.',
+      approved: 'Người gửi đơn sẽ không được báo khi phê duyệt hoàn tất.',
+      rejected: 'Người gửi đơn sẽ không được báo khi phê duyệt bị từ chối.',
+      returned:
+        'Người gửi đơn sẽ không được báo khi phê duyệt bị trả lại để chỉnh sửa.',
+      terminated:
+        'Người gửi đơn sẽ không được báo khi quản trị viên chấm dứt phê duyệt.',
+      default: 'Người nhận sẽ không nhận nhắc nhở cho sự kiện này.',
     },
     triggers: {
       todo: 'Khi tác vụ có thể xử lý, thông báo cho người xử lý.',

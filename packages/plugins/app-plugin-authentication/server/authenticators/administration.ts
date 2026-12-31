@@ -290,10 +290,12 @@ export function createAuthenticatorAdministration(
     name: string,
     next: AuthenticatorEntry,
     entered: Readonly<Record<string, unknown>>,
+    testing = false,
   ): readonly string[] =>
     secretsToEnterAgain({
       next,
       entered,
+      testing,
       known: [
         entryOf(name),
         previewNamedEntries(config, GROUP, {
@@ -745,7 +747,7 @@ export function createAuthenticatorAdministration(
             )[name]
           : { ...draft, type: draftOf }
       ) as AuthenticatorEntry;
-      if (config.layers && secretsRequired(name, entry, draft).length)
+      if (config.layers && secretsRequired(name, entry, draft, true).length)
         return {
           ok: false,
           code: 'SECRET_REQUIRED',
@@ -767,7 +769,13 @@ export function createAuthenticatorAdministration(
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const { ok, code, message } = await Promise.race([
-          definition.test(entry, context),
+          definition.test(entry, {
+            ...context,
+            restrictDiscovery:
+              entry.type === 'oidc' &&
+              entry.clientSecret !== draft.clientSecret &&
+              entry.discoveryUrl !== saved?.discoveryUrl,
+          }),
           new Promise<never>((_resolve, reject) => {
             timer = setTimeout(
               () => reject(new Error('timeout')),

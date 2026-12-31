@@ -1,5 +1,5 @@
 import { UserScopeError } from '@nocobase/app-plugin-users/server/tokens';
-import { userConditions } from '../../../shared/user-scope.js';
+import { startPeople } from '../env.js';
 import {
   activePersonFilter,
   resolveApprovalScope,
@@ -175,8 +175,8 @@ export async function initiators(
     files = version?.files ?? {};
     env = version?.env ?? {};
   }
-  const start = parse<Flow>(files['flow.json'])?.start;
-  if (start?.allUsers === true) {
+  const { allUsers, conditions } = startPeople({ files, env });
+  if (allUsers) {
     const users = db.repository<{
       id: string | number;
       name?: string;
@@ -202,12 +202,6 @@ export async function initiators(
     };
   }
   const ids = new Set<string>();
-  const conditions = userConditions(
-    Array.isArray(start?.initiators) ? start.initiators : [],
-    env.start?.users ?? [],
-    env.scopes?.start,
-    ctx.usesScope,
-  );
   try {
     for (const id of await resolveApprovalScope(ctx.options.people, conditions))
       ids.add(id);

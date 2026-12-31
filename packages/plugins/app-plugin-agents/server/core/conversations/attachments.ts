@@ -93,11 +93,11 @@ export interface ChatFileUploader {
 
 /** A Drive manager, as far as reading and deleting go. */
 export interface ChatFileDisks {
-  use(disk: string): {
+  useRecorded(disk: string): Promise<{
     getBytes(key: string): Promise<Uint8Array>;
     getStream(key: string): Promise<Readable>;
     delete(key: string): Promise<void>;
-  };
+  }>;
 }
 
 /** Where a stored file's bytes are. */
@@ -159,14 +159,19 @@ export function createChatFileStorage(
         .uploadOne({ file });
       return String(record.id);
     },
-    bytes: (object) => disks().use(object.disk).getBytes(object.key),
+    async bytes(object) {
+      const disk = await disks().useRecorded(object.disk);
+      return disk.getBytes(object.key);
+    },
     async stream(object) {
-      const stream = await disks().use(object.disk).getStream(object.key);
+      const disk = await disks().useRecorded(object.disk);
+      const stream = await disk.getStream(object.key);
       return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
     },
     async remove(object) {
       try {
-        await deps.disks()?.use(object.disk).delete(object.key);
+        const disk = await deps.disks()?.useRecorded(object.disk);
+        await disk?.delete(object.key);
       } catch (error) {
         deps.onError?.(error);
       }
@@ -191,6 +196,7 @@ export interface ChatAttachmentContent {
 }
 
 export interface ChatAttachmentService {
+  /** The default disk's limit now; read it on each use. */
   readonly uploadLimit: DriveUploadLimit;
   /** An upload of the person's, attached to nothing yet. */
   upload(userId: string, file: File): Promise<MessageAttachment>;
@@ -308,7 +314,6 @@ export function createChatAttachments(deps: ChatAttachmentDeps): {
   readonly service: ChatAttachmentService;
   readonly links: ChatAttachmentLinks;
 } {
-  const uploadLimit = deps.limitForDisk();
   const now = deps.now ?? (() => new Date());
   const view = (row: ChatAttachmentRecord): MessageAttachment =>
     attachmentView(deps.basePath(), stored(row));
@@ -456,9 +461,11 @@ export function createChatAttachments(deps: ChatAttachmentDeps): {
   };
 
   const service: ChatAttachmentService = {
-    uploadLimit,
+    get uploadLimit() {
+      return deps.limitForDisk();
+    },
     async upload(userId, file) {
-      assertFileUploadSize(file, uploadLimit);
+      assertFileUploadSize(file, deps.limitForDisk());
       const id = await deps.storage.store(file, userId);
       const row = await findFile(deps.tx.read(), id);
       if (!row) throw notFound('Attachment');

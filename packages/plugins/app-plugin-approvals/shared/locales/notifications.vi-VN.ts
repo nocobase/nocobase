@@ -43,6 +43,7 @@ const notificationsViVN: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Khôi phục quy trình phê duyệt',
       deleteFlow: 'Xóa quy trình phê duyệt',
       settings: 'Thay đổi cài đặt quy trình phê duyệt',
+      copyVersion: 'Sao chép phiên bản phê duyệt',
       versionEnv: 'Đặt người cho phiên bản phê duyệt',
       importPackages: 'Nhập gói phê duyệt',
       retryExternalSync: 'Thử lại đồng bộ phê duyệt với hệ thống ngoài',

@@ -43,6 +43,7 @@ const notificationsKoKR: LocaleResource<typeof notificationsEnUS> = {
       rollback: '결재 프로세스 롤백',
       deleteFlow: '결재 프로세스 삭제',
       settings: '결재 프로세스 설정 변경',
+      copyVersion: '결재 버전 복사',
       versionEnv: '결재 버전의 담당자 지정',
       importPackages: '결재 패키지 가져오기',
       retryExternalSync: '결재 외부 동기화 재시도',

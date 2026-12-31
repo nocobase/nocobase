@@ -39,6 +39,7 @@ import {
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RefreshButton } from '#components/refresh-button';
+import { Alert, AlertTitle, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -1129,6 +1130,23 @@ export default function ApprovalAdminListPage(): ReactElement {
         }
       />
       <AdminSections value='flows' count={list.data ? flows.length : null} />
+      {list.data?.importFailures?.map(({ key, reason }) => {
+        const flow = flows.find((item) => item.key === key);
+        return (
+          <Alert key={key} variant='destructive' className='wrap-anywhere'>
+            <AlertTitle>
+              {t('admin.list.importFailed', { name: flow?.name ?? key })}
+            </AlertTitle>
+            <AlertDescription>
+              {reason}
+              {flow?.enabled
+                ? ' ' +
+                  t('admin.list.stillActive', { no: flow.currentVersion.no })
+                : null}
+            </AlertDescription>
+          </Alert>
+        );
+      })}
       {flows.length ? (
         <Stats
           flows={flows}

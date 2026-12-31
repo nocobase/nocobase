@@ -3,6 +3,10 @@ import {
   notificationExtensionRegistryToken,
   createNotificationRegistry,
 } from '@nocobase/app-plugin-notification';
+import {
+  notificationServiceToken,
+  type NotificationService,
+} from '@nocobase/notification';
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
   userAdministrationServiceToken,
@@ -26,6 +30,9 @@ describe('@nocobase/app-plugin-notification-in-app provider', () => {
     const container = new ServiceContainer();
     container.instance(databaseManagerToken, {} as DatabaseManager);
     container.instance(notificationExtensionRegistryToken, registry);
+    container.instance(notificationServiceToken, {
+      channels: registry,
+    } as NotificationService);
     container.instance(userAdministrationServiceToken, {
       get: vi.fn(),
     } as unknown as UserAdministrationService);

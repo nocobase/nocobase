@@ -2,7 +2,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DatabaseNotificationPreferenceStore } from '../server/preferences.js';
+import { DatabaseNotificationPreferenceStore } from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 
 const ROW = {

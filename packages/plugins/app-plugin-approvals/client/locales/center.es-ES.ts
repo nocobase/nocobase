@@ -312,6 +312,8 @@ const centerEsES: LocaleResource<typeof center> = {
     forbidden: 'No tienes permiso para ver esta solicitud',
     notFound: 'La solicitud no existe o se ha eliminado',
     refresh: 'Actualizar',
+    updated:
+      'La solicitud se ha actualizado. Al actualizar se muestra la última versión y puede borrarse lo que has introducido.',
     handle: 'Tu acción',
     handleHint:
       'Te encargas de «{{node}}». Los campos editables son los que se rellenan o cambian en este paso.',

@@ -1,12 +1,17 @@
 // The community version page (no Pro designer installed): the designer's tabs read-only, the basic information, the
 // flow with its branches, the fields, the notifications and approvals, and what each permission shows. Also the access requirements the pages
 // share (`useFlowAccess`).
-import { apiClientToken, realtimeClientToken } from '@nocobase/app-client';
+import {
+  apiClientToken,
+  realtimeClientToken,
+  type ClientApplication,
+} from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import {
+import users, {
   UserScopeTypeRegistry,
   userScopeTypesToken,
 } from '@nocobase/app-plugin-users/client';
@@ -15,11 +20,15 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import type { ServiceContainer } from '@nocobase/service-provider';
+import {
+  ServiceProvider,
+  type ServiceContainer,
+} from '@nocobase/service-provider';
 import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactElement } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -27,7 +36,12 @@ import {
   useApprovalSlots,
   type FlowDescriber,
 } from '../../client/extensions/slots.js';
+import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
+import {
+  NoticeTable,
+  type NoticeTableEditor,
+} from '../../client/designer/notice-table.js';
 import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
 import ApprovalAdminListPage from '../../client/pages/admin/list-content.js';
@@ -35,10 +49,13 @@ import VersionPage from '../../client/pages/admin/version-page.js';
 import locales from '../../client/locales/index.js';
 import approvalFlows from '../../client/plugin.js';
 import type {
+  ApprovalEnvFieldsView,
   ApprovalFlowListItem,
   ApprovalFlowOverview,
   ApprovalVersionDetail,
   ApprovalVersionView,
+  EnvFieldsPatch,
+  EnvPatch,
 } from '../../shared/management-views.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 
@@ -120,12 +137,22 @@ function detail(
       failed: 0,
       incomplete: false,
     },
+    filePaths: [
+      'approval.json',
+      'flow.json',
+      'locales/en-US.json',
+      'locales/ja-JP.json',
+      'model.json',
+      'notifications.json',
+      'permissions.json',
+    ],
     files: {
       'approval.json': JSON.stringify({
         name: 'Business trip',
         category: 'Travel',
         description: 'Book trips here',
         title: 'Trip {{amount}}',
+        numbering: 'BT-{{YYYY}}-{{000}}',
         summary: ['amount'],
       }),
       'flow.json': JSON.stringify(flow),
@@ -163,6 +190,8 @@ function detail(
     },
     env,
     missing: [],
+    defaultsUpdated: [],
+    unavailablePeople: [],
   };
 }
 
@@ -179,6 +208,7 @@ const overview: ApprovalFlowOverview = {
   missingPeople: false,
   uiBroken: null,
   inFlight: 0,
+  timeZone: 'Asia/Shanghai',
 };
 
 interface Server {
@@ -188,6 +218,11 @@ interface Server {
   readonly overview?: Partial<ApprovalFlowOverview>;
   readonly details?: Record<number, ApprovalVersionDetail>;
   readonly list?: readonly ApprovalFlowListItem[];
+  readonly versions?: readonly ApprovalVersionView[];
+  /** How many of the next saves of people fail. */
+  failingSaves?: number;
+  /** Saves of people wait for it, as on a slow network. */
+  slowSaves?: Promise<void>;
 }
 
 const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
@@ -195,7 +230,100 @@ const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
   2: detail(V2, { nodes: { lead: { users: [BOB] } } }),
 });
 
-const answer = (server: Server) => (call: ApiCall) => {
+/** Version 1 with an event before submission and one after the team lead acts. */
+const withEvents = (): ApprovalVersionDetail => {
+  const base = detail(V1, { nodes: { lead: { users: [ALICE] } } });
+  const none = {
+    reads: [],
+    writes: [],
+    functions: [],
+    setFields: [],
+    setsRefKey: false,
+  };
+  return {
+    ...base,
+    files: {
+      ...base.files,
+      'hooks/beforeStart.ts': '// budget-code',
+      'hooks/node.lead.afterAct.ts': '// record-code',
+    },
+    hookManifest: [
+      {
+        id: 'node.lead.afterAct',
+        moment: 'node.lead.afterAct',
+        scope: 'node',
+        nodeKey: 'lead',
+        blocking: false,
+        file: 'hooks/node.lead.afterAct.ts',
+        title: 'Record the decision',
+        detectedEffects: { ...none, writes: ['decisions'] },
+      },
+      {
+        id: 'beforeStart',
+        moment: 'beforeStart',
+        scope: 'approval',
+        blocking: true,
+        file: 'hooks/beforeStart.ts',
+        title: 'Check the budget',
+        description: 'Refuses trips over budget',
+        kind: 'validate',
+        detectedEffects: {
+          ...none,
+          reads: ['budgets'],
+          functions: ['trip.rate'],
+          setFields: ['amount'],
+        },
+      },
+    ],
+  };
+};
+
+/** The version after a PATCH of its people, as the server answers it: ids with names, and empty values left out. */
+function saveEnv(
+  version: ApprovalVersionDetail,
+  patch: EnvPatch,
+): ApprovalVersionDetail {
+  const merge = (
+    fields: ApprovalEnvFieldsView | undefined,
+    changes: EnvFieldsPatch = {},
+  ): ApprovalEnvFieldsView =>
+    Object.fromEntries(
+      Object.entries({ ...fields, ...changes }).flatMap(([field, value]) => {
+        if (!value?.length) return [];
+        return [
+          [
+            field,
+            field === 'users' && changes.users
+              ? [ALICE, BOB, CAROL].filter(({ id }) =>
+                  (value as readonly unknown[]).includes(id),
+                )
+              : value,
+          ],
+        ];
+      }),
+    );
+  const nodes = { ...version.env.nodes };
+  for (const [key, changes] of Object.entries(patch.nodes ?? {}))
+    nodes[key] = merge(nodes[key], changes);
+  const changed = new Set([
+    ...Object.keys(patch.nodes ?? {}),
+    ...(patch.start ? ['start'] : []),
+    ...(patch.keep ?? []),
+  ]);
+  return {
+    ...version,
+    revision: version.revision + 1,
+    env: {
+      scopePeople: [ALICE, BOB, CAROL],
+      start: merge(version.env.start, patch.start),
+      nodes,
+    },
+    missing: version.missing.filter(({ nodeKey }) => !changed.has(nodeKey)),
+    defaultsUpdated: version.defaultsUpdated.filter((key) => !changed.has(key)),
+  };
+}
+
+const answer = (server: Server) => async (call: ApiCall) => {
   server.calls.push(call);
   const { path } = call;
   if (path === 'authorization/permissions')
@@ -215,6 +343,32 @@ const answer = (server: Server) => (call: ApiCall) => {
       },
     };
   if (call.method === 'DELETE') return { data: null };
+  const written = /^approvalFlows\/trip\/versions\/(\d+)\/(env|copy)$/.exec(
+    path,
+  );
+  if (written && server.details) {
+    const details = server.details as Record<number, ApprovalVersionDetail>;
+    const source = details[Number(written[1])]!;
+    if (written[2] === 'copy') {
+      const copy = {
+        ...source,
+        ...view(3, { state: 'pendingActivation', sameDefinitionAs: source.no }),
+      };
+      details[3] = copy;
+      return { data: copy };
+    }
+    await server.slowSaves;
+    if (server.failingSaves) {
+      server.failingSaves -= 1;
+      return Response.json({ error: { status: 500 } }, { status: 500 });
+    }
+    // Read again: another save may have come first while this one waited.
+    const before = details[source.no]!;
+    const patch = call.json as EnvPatch & { revision: number };
+    if (patch.revision !== before.revision)
+      return Response.json({ error: { status: 409 } }, { status: 409 });
+    return { data: (details[source.no] = saveEnv(before, patch)) };
+  }
   if (path === 'approvalFlows' && server.list)
     return { data: server.list, meta: {} };
   const currentOverview = { ...overview, ...server.overview };
@@ -242,7 +396,10 @@ const answer = (server: Server) => (call: ApiCall) => {
     };
   }
   if (path === 'approvalFlows/trip/versions')
-    return { data: [V2, V1], meta: { page: 1, pageSize: 20, count: 2 } };
+    return {
+      data: server.versions ?? [V2, V1],
+      meta: { page: 1, pageSize: 20, count: 2 },
+    };
   if (path === 'approvalFlows/documents')
     return { data: [], meta: { total: 0, page: 1, pageSize: 20, counts: {} } };
   if (path === 'approvalFlows/people') return { data: [ALICE, BOB, CAROL] };
@@ -257,6 +414,8 @@ const answer = (server: Server) => (call: ApiCall) => {
     };
   if (path === 'approvalFlows/roles')
     return { data: [{ key: 'member', title: 'Members' }] };
+  if (path === 'approvalFlows/functions')
+    return { data: [{ name: 'trip.rate', title: 'Look up a rate' }] };
   if (path === 'approvalFlows/trip/initiators')
     return { data: [], meta: { total: 4, page: 1, pageSize: 1 } };
   const one = /^approvalFlows\/trip\/versions\/(\d+)$/.exec(path);
@@ -284,6 +443,11 @@ async function open(
   element?: ReactElement,
   locale?: string,
   register?: (app: { container: ServiceContainer }) => void,
+  plugins: Parameters<typeof renderWithApp>[1]['plugins'] = [
+    // The page needs the conditions and texts of the Users plugin, not a session.
+    { ...users(), reactProviders: undefined },
+    approvalFlows(),
+  ],
 ) {
   return renderWithApp(
     element ?? (
@@ -300,7 +464,7 @@ async function open(
       route,
       locale,
       namespace: PACKAGE_NAME,
-      plugins: [approvalFlows()],
+      plugins,
       fetch: answerApi(answer(server)),
       services: (app) => {
         app.container.singleton(
@@ -320,6 +484,14 @@ async function open(
     },
   );
 }
+
+/** The switch between the views of the flow; a step's details beside it have an Events tab of their own. */
+const flowViews = () =>
+  within(
+    within(screen.getByRole('region', { name: 'Flow' })).getAllByRole(
+      'tablist',
+    )[0]!,
+  );
 
 describe('community version page', () => {
   it('opens the dialog an extension deletes an approval with', async () => {
@@ -359,7 +531,7 @@ describe('community version page', () => {
     expect(await screen.findByText('trip is used by Purchase')).toBeVisible();
   });
 
-  it('draws the flow read-only with its branches, and shows the settings of the node chosen in the designer’s panel', async () => {
+  it('draws the flow with its branches, its rules as facts, and shows the settings of the node chosen in the designer’s panel', async () => {
     await open('/settings/approvals/flows/trip/1/flow', {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
@@ -388,43 +560,33 @@ describe('community version page', () => {
 
     // The start is chosen until another node is.
     const start = screen.getByRole('complementary', { name: 'Applicant' });
-    expect(
-      within(start).getByRole('combobox', {
-        name: 'When no assignee is found',
-      }),
-    ).toHaveTextContent('Stop and report a configuration error');
-    expect(
-      within(start).getByRole('radio', { name: 'Only selected users' }),
-    ).toBeChecked();
+    const facts = (panel: HTMLElement, term: string) =>
+      within(panel).getByText(term).closest('dt')?.nextElementSibling;
+    expect(facts(start, 'When no assignee is found')).toHaveTextContent(
+      'Stop and report a configuration error',
+    );
     expect(await within(start).findByText(/Members/)).toBeVisible();
-    expect(
-      within(start).getByRole('combobox', { name: 'Withdrawing' }),
-    ).toHaveTextContent('Before the first node handles it');
-    expect(
-      within(start).getByRole('combobox', { name: 'Withdrawing' }),
-    ).toBeDisabled();
+    expect(facts(start, 'Withdrawing')).toHaveTextContent(
+      'Before the first node handles it',
+    );
 
     fireEvent.click(within(diagram).getByText('Team lead'));
     const lead = await screen.findByRole('complementary', {
       name: 'Team lead',
     });
-    expect(within(lead).getByText('Chosen: Alice')).toBeVisible();
-    expect(within(lead).getByRole('radio', { name: /Any one/ })).toBeChecked();
-    expect(
-      within(lead).getByRole('switch', { name: /Allow returning/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      within(lead)
-        .getAllByRole('switch')
-        .every((toggle) => toggle.getAttribute('aria-disabled') === 'true'),
-    ).toBe(true);
+    expect(await within(lead).findByText('Alice')).toBeVisible();
+    expect(facts(lead, 'Approval method')).toHaveTextContent('Any one');
+    expect(facts(lead, 'Allow returning')).toHaveTextContent(
+      'To the applicant',
+    );
     fireEvent.mouseDown(within(lead).getByRole('tab', { name: 'Fields' }));
     fireEvent.click(within(lead).getByRole('tab', { name: 'Fields' }));
-    const amount = await within(lead).findByRole('group', { name: 'Amount' });
     expect(
-      within(amount).getByRole('button', { name: /Read/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(within(amount).getByRole('button', { name: /Edit/ })).toBeDisabled();
+      (await within(lead).findByText('Amount')).closest('li'),
+    ).toHaveTextContent('Read');
+    // The rules are flow.json's: nothing here looks like a control that is only turned off.
+    for (const role of ['switch', 'radio', 'combobox', 'checkbox'])
+      expect(within(lead).queryByRole(role)).toBeNull();
 
     fireEvent.click(within(diagram).getByText('By amount'));
     const route = await screen.findByRole('complementary', {
@@ -488,18 +650,14 @@ describe('community version page', () => {
       };
     };
 
-    // Without the extension its settings are nowhere: no switch, no tag and no other way of deciding.
+    // Without the extension its settings are nowhere: not among the rules and not as a tag.
     const plain = await open('/settings/approvals/flows/trip/1/flow', server);
     const start = await screen.findByRole('complementary', {
       name: 'Applicant',
     });
-    // Only the plugin's own switch: saving drafts.
-    expect(within(start).getAllByRole('switch')).toHaveLength(1);
+    expect(within(start).queryByText('Merge approvals')).toBeNull();
     const before = await leadPanel();
-    expect(within(before.lead).getAllByRole('radio')).toHaveLength(2);
-    expect(
-      within(before.lead).queryByRole('switch', { name: /signers/i }),
-    ).toBeNull();
+    expect(within(before.lead).queryByText(/signers/i)).toBeNull();
     plain.unmount();
 
     const setting = (value: object | undefined, key: string): unknown =>
@@ -509,6 +667,7 @@ describe('community version page', () => {
       tags: (node) =>
         setting(node.actions, 'addSigner') ? ['Signers, back to me'] : [],
       methods: [{ value: 'vote', label: 'By vote', hint: 'Votes decide' }],
+      method: () => 'vote',
       flowSettings: (definition) => [
         {
           key: 'merge',
@@ -559,19 +718,16 @@ describe('community version page', () => {
       server,
       <WithExtension />,
     );
-    const merge = await screen.findByRole('switch', {
-      name: /Merge approvals/,
-    });
-    expect(merge).toBeChecked();
-    expect(merge).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      (await screen.findByText('Merge approvals')).closest('dt')
+        ?.nextElementSibling,
+    ).toHaveTextContent('On');
     const after = await leadPanel();
     expect(
       within(after.diagram).getByText('Signers, back to me'),
     ).toBeVisible();
-    expect(within(after.lead).getAllByRole('radio')).toHaveLength(3);
-    expect(
-      within(after.lead).getByRole('switch', { name: /Adding signers/ }),
-    ).toBeChecked();
+    expect(within(after.lead).getByText('By vote')).toBeVisible();
+    expect(within(after.lead).getByText('Adding signers')).toBeVisible();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
     expect(within(after.diagram).getByText('External review')).toBeVisible();
     // The plugin's summary is the card's line; its type name is not repeated.
@@ -617,6 +773,7 @@ describe('community version page', () => {
         });
         app.container.singleton(userScopeTypesToken, () => types);
       },
+      [approvalFlows()],
     );
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
     expect(
@@ -891,82 +1048,476 @@ describe('community version page', () => {
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
-    // The designer's table: every channel the application has, checked when the community engine sends through it.
-    const table = await screen.findByRole('table', {
-      name: 'Approval notifications',
+    // The channels are plain tags with their setup state; no form control and no custom rules are shown.
+    const policySection = await screen.findByRole('region', {
+      name: 'Delivery channels',
     });
-    const copied = within(table)
-      .getByRole('button', { name: 'Copy' })
-      .closest('tr')!;
-    expect(
-      within(copied).getByRole('checkbox', { name: 'In app' }),
-    ).toBeChecked();
-    expect(
-      within(copied).getByRole('checkbox', { name: 'Email' }),
-    ).not.toBeChecked();
-    const task = within(table)
-      .getByRole('button', { name: 'New task' })
-      .closest('tr')!;
-    // The version turns email off for tasks, which only Approvals Pro applies.
-    expect(within(task).getByRole('checkbox', { name: 'Email' })).toBeChecked();
-    expect(within(task).getByText('Application default')).toBeVisible();
-    for (const box of within(table).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
-
-    // Opening an event shows its template and a preview, and nothing to change them.
-    fireEvent.click(within(table).getByRole('button', { name: 'New task' }));
-    const details = await screen.findByText('Notification template');
-    const panel = details.closest('td')!;
-    // The title is the one the application sets, as notifications are sent; the body is still the built-in one.
-    const title = within(panel).getByLabelText('Title');
-    expect(title).toHaveValue('Task: {{document.title}}');
-    expect(title).toHaveAttribute('readonly');
-    const body = within(panel).getByLabelText('Body');
-    expect(body).toHaveValue(
-      '“{{document.title}}” is at step “{{node.name}}” and waiting for your action.',
+    const channels = within(policySection).getByRole('list', {
+      name: 'Delivery channels',
+    });
+    await waitFor(() =>
+      expect(
+        within(channels)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['In app', 'Email', 'Web push(Not configured)']),
     );
-    expect(body).toHaveAttribute('readonly');
-    expect(within(panel).getByText('Application default')).toBeVisible();
-    expect(within(panel).getByText('Built-in default')).toBeVisible();
-    expect(within(panel).getByText('Channel preview')).toBeVisible();
-    expect(within(panel).getByText('Task: Example request')).toBeVisible();
+    for (const role of ['radio', 'checkbox', 'switch'])
+      expect(screen.queryByRole(role)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Custom rules' })).toBeNull();
     expect(
-      screen.queryByRole('button', {
-        name: /customize|insert variable|restore|copy to/i,
+      within(policySection).getByText(/Follows the application default/),
+    ).toBeVisible();
+    expect(
+      within(policySection).getByText(/preview the global default text/),
+    ).toBeVisible();
+    expect(policySection).not.toHaveTextContent(/custom rule|switch to/i);
+    expect(
+      within(policySection).getByRole('link', {
+        name: 'Manage global templates',
       }),
+    ).toHaveAttribute('href', '/settings/notifications?tab=kinds');
+    expect(
+      within(policySection).queryByRole('button', { name: 'Reminder' }),
+    ).toBeNull();
+    expect(
+      within(policySection).queryByRole('button', { name: 'Missing assignee' }),
     ).toBeNull();
 
-    // The community engine notifies the applicant when an administrator terminates an approval, so it is listed too;
-    // the events Approvals Pro adds are not.
-    const terminated = within(table)
-      .getByRole('button', { name: 'Terminated' })
-      .closest('tr')!;
-    expect(terminated).toHaveTextContent('Applicant');
-    for (const box of within(terminated).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
+    // Clicking an event pill opens the read-only preview drawer with the application default title and built-in body.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'New task' }),
+    );
+    const taskDrawer = within(await screen.findByRole('dialog'));
+    expect(await taskDrawer.findByText('Channel preview')).toBeVisible();
+    expect(taskDrawer.getByText('Task: Example request')).toBeVisible();
     expect(
-      within(table).queryByRole('button', { name: 'Reminder' }),
-    ).toBeNull();
+      taskDrawer.getByRole('link', { name: 'Edit global default' }),
+    ).toHaveAttribute(
+      'href',
+      '/settings/notifications?tab=kinds&kindId=approvalFlows.todo',
+    );
     expect(
-      within(table).queryByRole('button', { name: 'Missing assignee' }),
+      taskDrawer.queryByRole('button', { name: /add custom rule|save/i }),
     ).toBeNull();
-    fireEvent.click(within(table).getByRole('button', { name: 'Terminated' }));
-    const ended = (
-      await screen.findByText(
+    fireEvent.click(taskDrawer.getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The community engine notifies the applicant when an administrator terminates an approval.
+    fireEvent.click(
+      within(policySection).getByRole('button', { name: 'Terminated' }),
+    );
+    const endedDrawer = within(await screen.findByRole('dialog'));
+    expect(
+      await endedDrawer.findByText(
         'Your Business trip “Example request” was terminated',
-      )
-    ).closest('td')!;
-    const [endedTitle, endedBody] = within(ended).getAllByRole('textbox');
-    expect(endedTitle).toHaveValue(
-      'Your {{approval.name}} “{{document.title}}” was terminated',
-    );
-    expect(endedTitle).toHaveAttribute('readonly');
-    expect(endedBody).toHaveAttribute('readonly');
+      ),
+    ).toBeVisible();
+    expect(
+      endedDrawer.queryByRole('button', { name: /add custom rule|save/i }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', {
         name: /customize|insert variable|restore|copy to/i,
       }),
     ).toBeNull();
+  });
+
+  describe('notification rules', () => {
+    const files = {
+      'flow.json': JSON.stringify({
+        ...flow,
+        nodes: [
+          { ...flow.nodes[0], notifications: { todo: { email: false } } },
+          { key: 'copy', type: 'cc' },
+        ],
+      }),
+      'notifications.json': JSON.stringify({
+        events: { todo: { enabled: false, default: { title: 'kept' } } },
+      }),
+      'locales/en-US.json': JSON.stringify({ kept: 'Saved title' }),
+    };
+    const saveRule = vi.fn<NoticeTableEditor['saveRule']>();
+
+    function Rules({
+      readOnly = false,
+      config,
+    }: {
+      readonly readOnly?: boolean;
+      readonly config?: object;
+    }): ReactElement {
+      const [versionNo, setVersionNo] = useState(1);
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => void navigate('/?tab=rules')}>Go on</button>
+          <button onClick={() => void navigate(-1)}>Back</button>
+          <button onClick={() => setVersionNo(2)}>Next version</button>
+          <NoticeTable
+            approvalKey='trip'
+            approvalName='Business trip'
+            editor={
+              readOnly
+                ? undefined
+                : { saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }
+            }
+            files={
+              config
+                ? { ...files, 'notifications.json': JSON.stringify(config) }
+                : files
+            }
+            flow={readFlow(files['flow.json'])}
+            language='en-US'
+            permissions={undefined}
+            // The approval mutes the new task; its first step sends it again, in the app only.
+            rules={(_config, _event, overrides) => ({
+              channels: overrides ? ['in-app'] : [],
+              byChannel: {},
+            })}
+            text={(value) => value}
+            versionNo={versionNo}
+          />
+        </>
+      );
+    }
+    const show = async (scope: string | RegExp) => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText(scope));
+      return within(await screen.findByRole('dialog'));
+    };
+
+    it('hides the text of a rule that is not sent, and keeps only what was saved', async () => {
+      const drawer = await show('Entire approval');
+      expect(drawer.queryByLabelText('Title')).toBeNull();
+      expect(drawer.queryByText('Channel preview')).toBeNull();
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Typed {{bad' },
+      });
+      fireEvent.click(drawer.getByRole('radio', { name: /Do not send/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          customCopy: true,
+          defaultCopy: { 'en-US': { title: 'Saved title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('shows the text of a rule that is not sent when a problem in it is opened', async () => {
+      saveRule.mockClear();
+      await open(
+        '/?event=todo&part=title&token=Saved',
+        { flows: ['view'], calls: [] },
+        <Rules />,
+      );
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.change(await drawer.findByLabelText('Title'), {
+        target: { value: 'Fixed title' },
+      });
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'off',
+          defaultCopy: { 'en-US': { title: 'Fixed title' } },
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('asks before losing changes, whichever way the drawer closes', async () => {
+      const drawer = await show('Entire approval');
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Keep editing',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+      fireEvent.keyDown(drawer.getByRole('button', { name: 'Cancel' }), {
+        key: 'Escape',
+      });
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(saveRule).not.toHaveBeenCalled();
+      // Without a change it closes at once.
+      fireEvent.click(await screen.findByText('Entire approval'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('asks on every Back instead of leaving the page with changes', async () => {
+      saveRule.mockClear();
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      fireEvent.click(await screen.findByText('Go on'));
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.click(drawer.getByRole('radio', { name: /Follow/ }));
+      for (const answer of ['Keep editing', 'Keep editing', 'Discard']) {
+        expect(drawer.getByRole('radio', { name: /Follow/ })).toBeChecked();
+        fireEvent.click(screen.getByText('Back'));
+        fireEvent.click(
+          within(await screen.findByRole('alertdialog')).getByRole('button', {
+            name: answer,
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('moves a step’s rule to the whole approval when the step does not produce the chosen event', async () => {
+      const drawer = await show(/^Node: /);
+      fireEvent.click(drawer.getByRole('combobox', { name: 'Event' }));
+      const choice = await screen.findByRole('option', { name: /^Copy/ });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
+      fireEvent.click(choice);
+      await waitFor(() =>
+        expect(
+          drawer.getByRole('combobox', { name: 'Scope' }),
+        ).toHaveTextContent('Entire approval'),
+      );
+    });
+
+    it('explains how to change the channels and rules only where they can be changed', async () => {
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      expect(await screen.findByText(/Switch to “Specify/)).toBeVisible();
+      expect(screen.getByText(/or add a custom rule/)).toBeVisible();
+    });
+
+    it.each([
+      ['the application defaults', {}, /Follows the application default/],
+      [
+        'a single channel',
+        { channels: ['in-app'] },
+        /Applies to all events without a channel override/,
+      ],
+      ['no notifications', { enabled: false }, /kept but not in effect/],
+    ])(
+      'states %s of a locked version without saying how to change them',
+      async (_name, policy, hint) => {
+        await open(
+          '/',
+          { flows: ['view'], calls: [] },
+          <Rules
+            config={{ ...policy, events: { todo: { enabled: false } } }}
+            readOnly
+          />,
+        );
+        const section = await screen.findByRole('region', {
+          name: 'Delivery channels',
+        });
+        expect(within(section).getByText(hint)).toBeVisible();
+        for (const radio of within(section).getAllByRole('radio'))
+          expect(radio).toHaveAttribute('aria-disabled', 'true');
+        expect(section).not.toHaveTextContent(
+          /switch to|choose|keep at least|add a custom rule|re-enabled/i,
+        );
+        expect(
+          screen.queryByRole('button', { name: 'Add custom rule' }),
+        ).toBeNull();
+      },
+    );
+
+    it('shows a rule of a locked version without anything to edit', async () => {
+      await open(
+        '/',
+        { flows: ['view'], calls: [] },
+        <Rules
+          config={{ events: { todo: { default: { title: 'kept' } } } }}
+          readOnly
+        />,
+      );
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const dialog = await screen.findByRole('dialog', {
+        name: /^Custom rule/,
+      });
+      const drawer = within(dialog);
+      expect(await drawer.findByLabelText('Title')).toBeDisabled();
+      expect(drawer.getByLabelText('Title')).toHaveValue('Saved title');
+      expect(
+        drawer.queryByRole('button', { name: /variable|save|delete|cancel/i }),
+      ).toBeNull();
+      expect(dialog).not.toHaveTextContent(/configure|unchecked|edit/i);
+    });
+
+    it('closes the drawer when another version is shown', async () => {
+      await show('Entire approval');
+      fireEvent.click(screen.getByText('Next version'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+  });
+
+  it('shows the events a version defines in flow order, with nothing to change', async () => {
+    await open('/settings/approvals/flows/trip/1/flow?node=lead', {
+      flows: ['view', 'publish', 'manage', 'configure', 'code'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    await screen.findByRole('complementary', { name: 'Team lead' });
+    const views = flowViews();
+    expect(views.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Diagram',
+      'Node list',
+      'Events',
+    ]);
+    fireEvent.click(views.getByRole('tab', { name: 'Events' }));
+    const moments = await screen.findByRole('navigation', { name: 'Events' });
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Applicant',
+      'Team lead',
+      'Finance check',
+      'General manager',
+      'End',
+    ]);
+    // The first defined event is chosen; its code stays closed until asked for.
+    expect(
+      within(moments).getByRole('button', { current: true }),
+    ).toHaveTextContent('Before submission');
+    expect(
+      screen.getByRole('heading', { name: 'Check the budget' }),
+    ).toBeVisible();
+    expect(screen.getByText('Refuses trips over budget')).toBeVisible();
+    expect(
+      screen.getByText('This event can reject the current submission.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Read budgets; Call Look up a rate; Set Amount'),
+    ).toBeVisible();
+    expect(screen.queryByText(/budget-code/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Code/ }));
+    expect(await screen.findByText(/budget-code/)).toBeVisible();
+
+    fireEvent.click(
+      within(moments).getAllByRole('button', { name: /After completion/ })[0]!,
+    );
+    expect(await screen.findByText('No event defined yet')).toBeVisible();
+    fireEvent.click(within(moments).getByRole('switch'));
+    expect(
+      within(moments)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Applicant', 'Team lead']);
+    expect(
+      screen.queryByRole('button', { name: /add|edit|agent|delete|save/i }),
+    ).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    // The step chosen before the events is not kept: the list opens on the start.
+    fireEvent.click(views.getByRole('tab', { name: 'Node list' }));
+    expect(
+      await screen.findByRole('complementary', { name: 'Applicant' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+    fireEvent.click(views.getByRole('tab', { name: 'Diagram' }));
+    expect(
+      await screen.findByRole('region', { name: 'Flow diagram' }),
+    ).toBeVisible();
+  });
+
+  it('opens a link to the former events tab in the flow, on the same moment, and keeps the events between versions', async () => {
+    function Address(): ReactElement {
+      const { pathname, search } = useLocation();
+      return <output aria-label='Address'>{pathname + search}</output>;
+    }
+    await open(
+      '/settings/approvals/flows/trip/1/events?moment=node.lead.afterAct',
+      {
+        flows: ['view'],
+        calls: [],
+        details: { ...defaultDetails(), 1: withEvents() },
+        versions: [V2, V1],
+      },
+      <>
+        <Routes>
+          <Route
+            element={<VersionPage />}
+            path='/settings/approvals/flows/:key/:version?/:tab?'
+          />
+        </Routes>
+        <Address />
+      </>,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Record the decision' }),
+    ).toBeVisible();
+    const address = screen.getByRole('status', { name: 'Address' });
+    expect(address).toHaveTextContent(
+      '/settings/approvals/flows/trip/1/flow?moment=node.lead.afterAct&view=events',
+    );
+    expect(screen.getByRole('tab', { name: 'Flow design' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Version history' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Version history',
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'View' }));
+    await waitFor(() =>
+      expect(address).toHaveTextContent(
+        '/settings/approvals/flows/trip/2/flow?view=events',
+      ),
+    );
+  });
+
+  it('says so when a version defines no events, and asks for no function titles', async () => {
+    const calls: ApiCall[] = [];
+    await open('/settings/approvals/flows/trip/1/flow?view=events', {
+      flows: ['view'],
+      calls,
+    });
+    expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+    expect(calls.map(({ path }) => path)).not.toContain(
+      'approvalFlows/functions',
+    );
+  });
+
+  it('counts a step’s events on the flow and shows them in its details', async () => {
+    await open('/settings/approvals/flows/trip/1/flow', {
+      flows: ['view'],
+      calls: [],
+      details: { 1: withEvents() },
+    });
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    fireEvent.click(within(diagram).getByText('Team lead'));
+    const lead = await screen.findByRole('complementary', {
+      name: 'Team lead',
+    });
+    fireEvent.click(within(lead).getByRole('tab', { name: /Events/ }));
+    expect(
+      await within(lead).findByRole('heading', { name: 'Record the decision' }),
+    ).toBeVisible();
+    expect(within(lead).getByText('Write decisions')).toBeVisible();
+    fireEvent.click(within(lead).getByRole('button', { name: 'View code' }));
+    expect(within(lead).getByText(/record-code/)).toBeVisible();
+
+    fireEvent.click(within(diagram).getByRole('button', { name: /^End/ }));
+    const end = await screen.findByRole('complementary', { name: 'End' });
+    expect(within(end).getByText(/No events on this node/)).toBeVisible();
+    expect(within(end).queryByRole('tab')).toBeNull();
   });
 
   it('previews a template with sample words in its own language, under controls in the interface’s', async () => {
@@ -987,17 +1538,24 @@ describe('community version page', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Approved' }));
+    const drawer = await screen.findByRole('dialog');
     expect(
-      await screen.findByText(
+      await within(drawer).findByText(
         'Your Business trip “Example request” was approved',
       ),
     ).toBeVisible();
     const card = () =>
-      document.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
-    for (const [language, wording, sample, person] of [
-      ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
-      ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
-      ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
+      drawer.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
+    for (const [language, labelPattern, wording, sample, person] of [
+      [
+        'ja-JP',
+        /Japanese|日本語/,
+        'が承認されました',
+        '申請のサンプル',
+        '佐藤',
+      ],
+      ['ko-KR', /Korean|한국어/, '승인되었습니다', '예시 문서', '김민수'],
+      ['ru-RU', /Russian|русский/i, 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
       const load = locales[language]!;
       let arrive = (): void => undefined;
@@ -1009,32 +1567,31 @@ describe('community version page', () => {
         arrive();
         loader.mockRestore();
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Language' }));
-      const choice = await screen.findByRole('menuitemradio', {
-        name: language,
+      fireEvent.click(
+        within(drawer).getByRole('combobox', { name: 'Language' }),
+      );
+      const choice = await screen.findByRole('option', {
+        name: labelPattern,
       });
+      fireEvent.pointerDown(choice, { pointerType: 'mouse' });
       fireEvent.click(choice);
-      // Choosing leaves the menu open.
-      fireEvent.keyDown(choice, { key: 'Escape' });
       // While the language's words load, the message is left out: neither the interface's words nor the language before.
       await waitFor(() => expect(loader).toHaveBeenCalled());
       expect(card()).toHaveTextContent('Channel preview');
       expect(card()).not.toHaveTextContent('Business trip');
       expect(card().querySelector('[aria-busy="true"]')).not.toBeNull();
       arrive();
-      const [title] = await screen.findAllByText(new RegExp(sample));
+      const [title] = await within(drawer).findAllByText(new RegExp(sample));
       expect(title).toHaveTextContent('Business trip');
       expect(title).toHaveTextContent(wording);
-      expect(screen.queryByText(/Example request/)).toBeNull();
+      expect(within(drawer).queryByText(/Example request/)).toBeNull();
       expect(card().querySelector('[aria-busy="true"]')).toBeNull();
-      const preview = title.closest('td')!;
-      expect(within(preview).getByText('Channel preview')).toBeVisible();
-      const email = within(preview).getByRole('tab', { name: 'Email' });
+      const email = within(card()).getByRole('button', { name: 'Email' });
       fireEvent.click(email);
       expect(
-        await within(preview).findByText(`${person} <alex@example.test>`),
+        await within(card()).findByText(`${person} <alex@example.test>`),
       ).toBeVisible();
-      fireEvent.click(within(preview).getByRole('tab', { name: 'In app' }));
+      fireEvent.click(within(card()).getByRole('button', { name: 'In app' }));
     }
   });
 
@@ -1144,28 +1701,20 @@ describe('community version page', () => {
     }
   });
 
-  it('shows the basic information as the designer does, with nothing to change', async () => {
+  it('shows the basic information as the designer does, with only who can start to change', async () => {
     const server: Server = {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
     };
     await open('/settings/approvals/flows/trip/2/basic', server);
-    const guide = await screen.findByRole('textbox', {
-      name: 'Applicant instructions',
-    });
-    expect(guide).toHaveValue('Book trips here');
-    expect(guide).toBeDisabled();
+    expect(
+      await screen.findByRole('group', { name: 'Applicant instructions' }),
+    ).toHaveTextContent('Book trips here');
     // The start entry as applicants see it.
     expect(screen.getByText('Shown in the “Travel” group')).toBeVisible();
 
     const initiators = document.getElementById('approval-initiators')!;
     expect(initiators).toHaveAccessibleName('Who can start');
-    expect(
-      within(initiators).getByRole('radio', { name: 'Only selected users' }),
-    ).toBeChecked();
-    expect(
-      within(initiators).getByRole('radio', { name: 'All users' }),
-    ).toHaveAttribute('aria-disabled', 'true');
     expect(await within(initiators).findByText('Members')).toBeVisible();
     expect(
       await within(initiators).findByText('Can start it now: 4 people'),
@@ -1177,15 +1726,112 @@ describe('community version page', () => {
     expect(
       within(display).getByRole('list', { name: 'Summary' }),
     ).toHaveTextContent('Amount');
+    // What cannot be changed here reads as text, not as controls that do nothing.
     expect(
-      within(display).getByRole('button', { name: /Add a field/ }),
-    ).toBeDisabled();
+      within(display).queryByRole('button', { name: /Add a field/ }),
+    ).toBeNull();
+    expect(within(display).queryByRole('textbox')).toBeNull();
+    // Its number format is set in `approval.json`, so the page has no section for it.
+    expect(
+      within(display).queryByRole('heading', { name: 'Document number' }),
+    ).toBeNull();
+    expect(within(display).queryByText('BT-{{YYYY}}-{{000}}')).toBeNull();
 
     // Nothing changes the definition here, and the basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByText('Read only')).toBeNull();
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('shows the document number format read-only in the designer of a locked version', async () => {
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <ApprovalDisplay
+        info={{ name: 'Trip', numbering: 'BT-{{YYYY}}-{{000}}' }}
+        flow={undefined}
+        permissions={undefined}
+        fields={[]}
+        languages={[]}
+        text={(value) => value ?? ''}
+        timeZone='Asia/Shanghai'
+        canDesign={false}
+        writeInfo={() => {}}
+      />,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Document number' }),
+    ).toBeVisible();
+    expect(screen.getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
+    expect(screen.getByText(/^BT-\d{4}-001$/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'The sequence restarts at 1 each year. Dates use the Asia/Shanghai time zone.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('textbox', { name: 'Document number' }),
+    ).toBeNull();
+  });
+
+  it('inserts dates into a number format without touching the ones in it, and says what a date lacks', async () => {
+    const saved: unknown[] = [];
+    await open(
+      '/settings/approvals',
+      { flows: ['view'], calls: [] },
+      <ApprovalDisplay
+        info={{ name: 'Trip' }}
+        flow={undefined}
+        permissions={undefined}
+        fields={[]}
+        languages={[]}
+        text={(value) => value ?? ''}
+        timeZone='UTC'
+        canDesign
+        writeInfo={(info) => saved.push(info.numbering)}
+      />,
+    );
+    const format = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: 'Document number',
+    });
+    const user = userEvent.setup();
+    const type = (value: string) =>
+      fireEvent.change(format, { target: { value } });
+    const select = (offset: number, to = offset) =>
+      user.pointer([
+        { keys: '[MouseLeft>]', target: format, offset },
+        { target: format, offset: to },
+        { keys: '[/MouseLeft]', target: format, offset: to },
+      ]);
+    const insert = (name: string) =>
+      user.click(screen.getByRole('button', { name }));
+
+    type('BT-{{YYYY-MM}}-');
+    // The cursor is inside the date someone typed: the sequence goes after it.
+    await select(8);
+    await insert('Sequence');
+    expect(format).toHaveValue('BT-{{YYYY-MM}}{{0000}}-');
+    expect(screen.getByText(/^BT-\d{4}-\d{2}0001-$/)).toBeVisible();
+    expect(
+      screen.getByText(/^The sequence restarts at 1 each month\./),
+    ).toBeVisible();
+    // Selected text stays too, and the smallest unit now decides.
+    await select(0, format.value.length);
+    await insert('Date');
+    expect(format).toHaveValue('BT-{{YYYY-MM}}{{0000}}-{{YYYYMMDD}}');
+    expect(
+      screen.getByText(/^The sequence restarts at 1 each day\./),
+    ).toBeVisible();
+
+    type('BT/{{DD}}/{{0000}}');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Character 4: “{{DD}}” has a day without a year and a month. Add YYYY or YY, and MM.',
+    );
+    type('BT/{{YY}}/{{MM}}/{{0000}}');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(format);
+    expect(saved).toEqual(['BT/{{YY}}/{{MM}}/{{0000}}']);
   });
 
   it('names the kinds of the summary fields as the form fields do, whatever column stores them', async () => {
@@ -1239,32 +1885,13 @@ describe('community version page', () => {
       expect(within(fields).getAllByText(kind)[0]).toBeInTheDocument();
   });
 
-  it('shows a used version without a lock notice or a copy', async () => {
-    await open('/settings/approvals/flows/trip/2/basic', {
-      flows: ['view', 'publish', 'manage', 'configure'],
-      calls: [],
-      details: {
-        2: detail(view(2, { frozen: true, firstUsedAt: '2026-12-02' }), {
-          nodes: {},
-        }),
-      },
-    });
-    expect(
-      await screen.findByRole('textbox', { name: 'Applicant instructions' }),
-    ).toBeDisabled();
-    expect(screen.queryByText(/has been used for submissions/)).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Copy as new version' }),
-    ).toBeNull();
-  });
-
   it('offers using another version only to someone who may publish flows', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
       calls: [],
     });
     expect(
-      await screen.findByRole('textbox', { name: 'Applicant instructions' }),
+      await screen.findByRole('group', { name: 'Applicant instructions' }),
     ).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Use this version' }),
@@ -1274,6 +1901,15 @@ describe('community version page', () => {
     const page = await open('/settings/approvals/flows/trip/2/basic', server);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Use this version' }),
+    );
+    // It says first that only new requests are affected.
+    const confirm = await screen.findByRole('alertdialog', { name: 'Use V2?' });
+    expect(confirm).toHaveTextContent(
+      'Requests in progress keep their version and its people.',
+    );
+    expect(server.calls.some((call) => call.method === 'POST')).toBe(false);
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Use this version' }),
     );
     await waitFor(() =>
       expect(page.toasts().map((toast) => toast.title)).toContain(
@@ -1499,6 +2135,832 @@ describe('community version page', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Delete version' }),
     ).toBeNull();
+  });
+});
+
+/** A plugin that adds a condition type of its own, as the Departments plugin does. */
+const departments = defineClientPlugin({
+  packageName: 'test-departments',
+  serviceProviders: [
+    class extends ServiceProvider<ClientApplication> {
+      readonly name = 'test-departments';
+      override boot() {
+        this.app.container.resolve(userScopeTypesToken).add({
+          key: 'department',
+          title: 'Department members',
+          defaultParams: () => ({ departmentIds: ['sales'] }),
+          describe: () => 'Members of Sales',
+          Editor: () => <p>Sales</p>,
+        });
+      }
+    },
+  ],
+});
+
+describe('people of a version in this environment', () => {
+  const configurer = ['view', 'configure'];
+  const role = { type: 'role', params: { scope: 'app', roles: ['member'] } };
+  const named = (...userIds: string[]) => ({
+    type: 'users',
+    params: { userIds },
+  });
+
+  /** Opens a version with the Users plugin's conditions and a department plugin's. */
+  async function people(
+    route: string,
+    server: Omit<Server, 'calls'>,
+  ): Promise<{
+    user: ReturnType<typeof userEvent.setup>;
+    page: Awaited<ReturnType<typeof open>>;
+    /** The people saved so far. */
+    saved: () => unknown[];
+    calls: readonly ApiCall[];
+  }> {
+    const calls: ApiCall[] = [];
+    const page = await open(
+      `/settings/approvals/flows/trip/${route}`,
+      { ...server, calls },
+      undefined,
+      'en-US',
+      undefined,
+      // The page needs the conditions and texts of the Users plugin, not a session.
+      [
+        { ...users(), reactProviders: undefined },
+        departments(),
+        approvalFlows(),
+      ],
+    );
+    return {
+      user: userEvent.setup(),
+      page,
+      calls,
+      saved: () =>
+        calls.flatMap((call) =>
+          call.method === 'PATCH' && call.path?.endsWith('/env')
+            ? [call.json]
+            : [],
+        ),
+    };
+  }
+
+  const panel = (name: string) => screen.findByRole('complementary', { name });
+
+  it('replaces the default people of a step, marks it, and restores the default', async () => {
+    const { user, saved, calls, page } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        2: detail(V2, { scopePeople: [CAROL], nodes: {} }),
+      },
+    });
+    const gm = await panel('General manager');
+    expect(
+      within(gm).queryByRole('button', { name: 'Restore default' }),
+    ).toBeNull();
+    // The people in effect show as cards to change, and looking at them changes nothing.
+    await waitFor(() =>
+      expect(within(gm).getByTitle('13')).toHaveTextContent('Carol'),
+    );
+    expect(
+      within(gm).queryByRole('button', { name: /Change|Save/ }),
+    ).toBeNull();
+    expect(screen.getByText('Saved automatically')).toBeVisible();
+
+    await user.click(within(gm).getByRole('button', { name: 'Add people' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Department members' }),
+    );
+    // A complete change is saved at once; the next waits until its condition names someone.
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    await user.click(within(gm).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
+    );
+    expect(await screen.findByText('Unsaved changes')).toBeVisible();
+    expect(saved()).toHaveLength(1);
+    await user.click(
+      await within(gm).findByRole('combobox', { name: /Users with a role/ }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Members' }));
+    await user.keyboard('{Escape}');
+
+    const restore = await within(gm).findByRole('button', {
+      name: 'Restore default',
+    });
+    expect(within(gm).getByText('Modified in this environment')).toBeVisible();
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(await screen.findByText('Saved automatically')).toBeVisible();
+    // The status says so; no message for each choice.
+    expect(page.toasts()).toEqual([]);
+    await user.click(restore);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent('Carol');
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Restore default' }),
+    );
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            gm: {
+              assignee: [
+                named('13'),
+                { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+        {
+          revision: 3,
+          nodes: {
+            gm: {
+              assignee: [
+                named('13'),
+                { type: 'department', params: { departmentIds: ['sales'] } },
+                {
+                  type: 'role',
+                  params: { scope: 'app', roles: ['member'], multiple: true },
+                },
+              ],
+            },
+          },
+        },
+        { revision: 4, nodes: { gm: { assignee: null } } },
+      ]),
+    );
+    await waitFor(() =>
+      expect(within(gm).queryByText('Modified in this environment')).toBeNull(),
+    );
+    // Configuring people needs nothing from user management.
+    expect(calls.filter(({ path }) => path?.startsWith('users'))).toEqual([]);
+  });
+
+  it('finds the steps without people and fills them', async () => {
+    const { user, saved } = await people('2/basic', {
+      flows: [...configurer, 'publish'],
+      details: {
+        2: {
+          ...detail(V2, { nodes: { lead: { users: [BOB] } } }),
+          missing: [{ nodeKey: 'finance', field: 'users' }],
+          unavailablePeople: ['gm'],
+        },
+      },
+    });
+    const notice = (
+      await screen.findByText(
+        'Choose people for these steps before using this version.',
+      )
+    ).closest<HTMLElement>('[role=status]')!;
+    expect(
+      screen.getByRole('button', { name: 'Use this version' }),
+    ).toBeDisabled();
+    expect(
+      within(notice).getByRole('button', { name: 'General manager' }),
+    ).toBeVisible();
+    await user.click(
+      within(notice).getByRole('button', { name: 'Finance check' }),
+    );
+    const finance = await panel('Finance check');
+    expect(
+      within(finance).getByText(
+        'Choose people before this version can be used.',
+      ),
+    ).toBeVisible();
+    await user.click(
+      within(finance).getByRole('button', { name: 'Add people' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Specific users' }),
+    );
+    await user.click(
+      await within(finance).findByRole('combobox', { name: /Specific users/ }),
+    );
+    await user.click(await screen.findByRole('option', { name: /Alice/ }));
+    await user.keyboard('{Escape}');
+    // People chosen by name fill the place flow.json leaves to the environment, so there is nothing to restore.
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        { revision: 2, nodes: { finance: { assignee: null, users: ['11'] } } },
+      ]),
+    );
+    expect(await within(finance).findByText('Alice')).toBeVisible();
+    expect(
+      within(finance).queryByRole('button', { name: 'Restore default' }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(notice).queryByRole('button', { name: 'Finance check' }),
+      ).toBeNull(),
+    );
+  });
+
+  it.each([
+    ['without', configurer],
+    ['with', [...configurer, 'publish']],
+  ])(
+    'copies a used version %s permission to publish, and shows the same step ready to change',
+    async (_, access) => {
+      const used = view(1, {
+        current: true,
+        frozen: true,
+        firstUsedAt: '2026-12-02',
+      });
+      const details = {
+        1: detail(used, { nodes: { lead: { users: [ALICE] } } }),
+      };
+      const readOnly = await people('1/flow?node=lead', {
+        flows: ['view'],
+        details,
+      });
+      await panel('Team lead');
+      expect(
+        screen.queryByRole('button', { name: 'Copy as new version' }),
+      ).toBeNull();
+      expect(screen.queryByText(/This version has been used/)).toBeNull();
+      readOnly.page.unmount();
+
+      const { user, saved, calls, page } = await people('1/flow?node=lead', {
+        flows: access,
+        details,
+      });
+      const lead = await panel('Team lead');
+      expect(
+        screen.getByText(/Only people can change in a new version/),
+      ).toBeVisible();
+      // The step only shows its people; what to do is said once, at the top.
+      expect(within(lead).getByText('Alice')).toBeVisible();
+      expect(within(lead).queryByText(/This version/)).toBeNull();
+      expect(
+        within(lead).queryByRole('button', { name: /people|Restore/ }),
+      ).toBeNull();
+      expect(within(lead).queryByRole('combobox')).toBeNull();
+      await user.click(
+        screen.getByRole('button', { name: 'Copy as new version' }),
+      );
+      await waitFor(() =>
+        expect(page.toasts().map((toast) => toast.title)).toContain(
+          'V3 created as a copy. It is not in use yet.',
+        ),
+      );
+      // The copy opens where the person was, with the people ready to change and nothing unsaved.
+      const copied = await panel('Team lead');
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'approvalFlows/trip/versions/1/copy',
+        }),
+      );
+      await user.click(
+        await within(copied).findByRole('combobox', { name: /Specific users/ }),
+      );
+      await user.click(await screen.findByRole('option', { name: /Bob/ }));
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(saved()).toEqual([
+          {
+            revision: 3,
+            nodes: { lead: { assignee: null, users: ['11', '12'] } },
+          },
+        ]),
+      );
+      await screen.findByText('Saved automatically');
+      // Going elsewhere asks before an unfinished change is lost.
+      await user.click(
+        within(copied).getByRole('button', { name: 'Add people' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Users with a role' }),
+      );
+      await user.click(screen.getByText('General manager'));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      // So do the events, which have no step beside them; the node list keeps the step.
+      await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+      await user.click(await screen.findByRole('button', { name: 'Stay' }));
+      expect(screen.queryByRole('navigation', { name: 'Events' })).toBeNull();
+      // Without the unfinished card nothing is left to save.
+      await user.click(
+        within(copied).getByRole('button', { name: /^Remove 2\./ }),
+      );
+      expect(await screen.findByText('Saved automatically')).toBeVisible();
+      expect(saved()).toHaveLength(1);
+      await user.click(screen.getByText('General manager'));
+      expect(await panel('General manager')).toBeVisible();
+    },
+  );
+
+  it('stays on the events when a used version is copied there', async () => {
+    const used = view(1, {
+      current: true,
+      frozen: true,
+      firstUsedAt: '2026-12-02',
+    });
+    const { user, page } = await people('1/flow?view=events', {
+      flows: configurer,
+      details: { 1: detail(used, { nodes: { lead: { users: [ALICE] } } }) },
+    });
+    await screen.findByText('No events yet');
+    await user.click(
+      screen.getByRole('button', { name: 'Copy as new version' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map((toast) => toast.title)).toContain(
+        'V3 created as a copy. It is not in use yet.',
+      ),
+    );
+    expect(await screen.findByText('No events yet')).toBeVisible();
+  });
+
+  it('asks before the events replace the start whose people are being changed', async () => {
+    const { user } = await people('2/flow', { flows: configurer });
+    const start = await panel('Applicant');
+    await user.click(within(start).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
+    );
+    await user.click(flowViews().getByRole('tab', { name: 'Events' }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('No events yet')).toBeVisible();
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('changes the unused version in use directly only for whoever may publish', async () => {
+    const details = {
+      1: detail(V1, { nodes: { lead: { users: [ALICE] } } }),
+    };
+    const publisher = await people('1/flow?node=lead', {
+      flows: [...configurer, 'publish'],
+      details,
+    });
+    expect(
+      await within(await panel('Team lead')).findByRole('button', {
+        name: 'Add people',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Copy as new version' }),
+    ).toBeNull();
+    publisher.page.unmount();
+
+    await people('1/flow?node=lead', { flows: configurer, details });
+    const lead = await panel('Team lead');
+    expect(
+      screen.getByRole('button', { name: 'Copy as new version' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Saved automatically')).toBeNull();
+    expect(within(lead).queryByRole('button', { name: /people/ })).toBeNull();
+  });
+
+  it('asks to finish changing people before the approval is enabled or the version used', async () => {
+    const { user, page, calls } = await people('1/flow?node=lead', {
+      flows: [...configurer, 'publish'],
+      overview: { enabled: false },
+      details: { 1: detail(V1, { nodes: { lead: { users: [ALICE] } } }) },
+      versions: [V2, { ...V1, state: 'pendingActivation' }],
+    });
+    const lead = await panel('Team lead');
+    await user.click(within(lead).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Users with a role' }),
+    );
+    const asked = () =>
+      page
+        .toasts()
+        .filter(({ title }) => title === 'Finish your people changes first.')
+        .length;
+
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Business trip' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', {
+        name: 'Enable approval flow',
+      }),
+    );
+    await waitFor(() => expect(asked()).toBe(1));
+
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Actions of V1' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Use this version' }),
+    );
+    await waitFor(() => expect(asked()).toBe(2));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      calls.filter(({ method }) => method === 'PATCH' || method === 'POST'),
+    ).toEqual([]);
+  });
+
+  it('keeps a change that could not be saved, to try again or discard', async () => {
+    const { user, saved, page } = await people('2/flow?node=gm', {
+      flows: configurer,
+      failingSaves: 2,
+      details: { 2: detail(V2, { scopePeople: [CAROL], nodes: {} }) },
+    });
+    const gm = await panel('General manager');
+    const add = async () => {
+      await user.click(
+        await within(gm).findByRole('button', { name: 'Add people' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Department members' }),
+      );
+      expect(
+        await within(gm).findByText('The change was not saved.'),
+      ).toBeVisible();
+    };
+    await add();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    expect(page.toasts()).toHaveLength(1);
+    await user.click(within(gm).getByRole('button', { name: 'Discard' }));
+    expect(within(gm).queryByText('Sales')).toBeNull();
+
+    await add();
+    await user.click(within(gm).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(gm).findByText('Modified in this environment'),
+    ).toBeVisible();
+    expect(within(gm).queryByText('The change was not saved.')).toBeNull();
+    expect(saved()).toHaveLength(3);
+  });
+
+  /** Changes the general manager's step of version 2 twice while the first save is still on its way. */
+  async function changeQuickly(
+    server: Partial<Server> = {},
+  ): Promise<
+    Awaited<ReturnType<typeof people>> & { gm: HTMLElement; finish: () => void }
+  > {
+    let finish = (): void => {};
+    const opened = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        1: detail(V1, { nodes: { lead: { users: [ALICE] } } }),
+        2: detail(V2, {
+          scopePeople: [CAROL],
+          nodes: { lead: { users: [BOB] } },
+        }),
+      },
+      slowSaves: new Promise((resolve) => {
+        finish = resolve;
+      }),
+      ...server,
+    });
+    const { user, saved } = opened;
+    const gm = await panel('General manager');
+    await user.click(
+      await within(gm).findByRole('button', { name: 'Add people' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    await user.click(
+      await within(gm).findByRole('button', { name: /^Remove 1\./ }),
+    );
+    expect(screen.getByText('Saving…')).toBeVisible();
+    return { ...opened, gm, finish };
+  }
+  const departmentOnly = [
+    { type: 'department', params: { departmentIds: ['sales'] } },
+  ];
+  const closesQuietly = () =>
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+  it('asks before leaving a version whose people are still being saved, and saves every change after leaving', async () => {
+    const { user, saved, page, finish } = await changeQuickly();
+    expect(closesQuietly()).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Switch version' }));
+    await user.click(await screen.findByRole('menuitem', { name: /V1/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Leave' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copy as new version' }),
+    ).toBeVisible();
+    finish();
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    await waitFor(() => expect(closesQuietly()).toBe(true));
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        nodes: { gm: { assignee: [named('13'), ...departmentOnly] } },
+      },
+      { revision: 3, nodes: { gm: { assignee: departmentOnly } } },
+    ]);
+    expect(page.toasts()).toEqual([]);
+  });
+
+  it('asks before another step replaces the one being saved, which keeps a failed change to try again', async () => {
+    const { user, gm, saved, finish } = await changeQuickly({
+      failingSaves: 2,
+    });
+    await user.click(flowViews().getByRole('tab', { name: 'Node list' }));
+    expect(
+      await screen.findByRole('button', { name: 'Replace people' }),
+    ).toBeDisabled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Team lead/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
+    await user.click(within(ask).getByRole('button', { name: 'Stay' }));
+    finish();
+    expect(
+      await within(gm).findByText('The change was not saved.'),
+    ).toBeVisible();
+    await user.click(within(gm).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(gm).findByText('Modified in this environment'),
+    ).toBeVisible();
+    expect(saved().at(-1)).toEqual({
+      revision: 2,
+      nodes: { gm: { assignee: departmentOnly } },
+    });
+    // Everything is saved: another step opens without a question.
+    await waitFor(() => expect(closesQuietly()).toBe(true));
+    await user.click(screen.getByRole('button', { name: /Team lead/ }));
+    expect(await panel('Team lead')).toBeVisible();
+  });
+
+  it('asks to finish changing people before the version being saved is used', async () => {
+    const { user, page } = await changeQuickly({
+      flows: [...configurer, 'publish'],
+    });
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Actions of V2' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Use this version' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map(({ title }) => title)).toEqual([
+        'Finish your people changes first.',
+      ]),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('never saves a step without people', async () => {
+    const { user, saved } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: { 2: detail(V2, { scopePeople: [CAROL], nodes: {} }) },
+    });
+    const gm = await panel('General manager');
+    await user.click(
+      await within(gm).findByRole('button', { name: /^Remove 1\./ }),
+    );
+    expect(
+      within(gm).getByText('Add at least one person, role or other selection.'),
+    ).toBeVisible();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    await user.click(within(gm).getByRole('button', { name: 'Discard' }));
+    expect(await within(gm).findByTitle('13')).toBeVisible();
+    expect(screen.getByText('Saved automatically')).toBeVisible();
+    expect(saved()).toEqual([]);
+  });
+
+  it('limits an approval everyone could start, and opens it again', async () => {
+    const open = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/basic', {
+      flows: configurer,
+      details: {
+        2: {
+          ...open,
+          files: {
+            ...open.files,
+            'flow.json': JSON.stringify({ ...flow, start: { allUsers: true } }),
+          },
+        },
+      },
+    });
+    const start = await screen.findByRole('group', { name: 'Who can start' });
+    await user.click(
+      within(start).getByRole('radio', { name: 'Only selected users' }),
+    );
+    await user.click(within(start).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(await within(start).findByText('Sales')).toBeVisible();
+    await user.click(within(start).getByRole('radio', { name: 'All users' }));
+    await waitFor(() => expect(within(start).queryByText('Sales')).toBeNull());
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        start: {
+          initiators: [
+            { type: 'department', params: { departmentIds: ['sales'] } },
+          ],
+        },
+      },
+      { revision: 3, start: { initiators: null } },
+    ]);
+  });
+
+  it('adds a department to a copy that goes to the applicant, and never opens a limited start to everyone', async () => {
+    const copy = {
+      key: 'copy',
+      type: 'cc',
+      name: 'Copy',
+      to: [{ type: 'applicant' }],
+    };
+    const base = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/flow?node=copy', {
+      flows: configurer,
+      details: {
+        2: {
+          ...base,
+          files: {
+            ...base.files,
+            'flow.json': JSON.stringify({
+              ...flow,
+              nodes: [...flow.nodes, copy],
+            }),
+          },
+        },
+      },
+    });
+    const cc = await panel('Copy');
+    await user.click(within(cc).getByRole('button', { name: 'Add people' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Department members' }),
+    );
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            copy: {
+              to: [
+                { type: 'applicant' },
+                { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+      ]),
+    );
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Flow diagram' })).getByText(
+        'Applicant',
+      ),
+    );
+    const start = await panel('Applicant');
+    expect(
+      within(start).getByText(
+        'Only the flow definition can let everyone start this approval.',
+      ),
+    ).toBeVisible();
+    expect(within(start).queryByRole('radio')).toBeNull();
+  });
+
+  it('opens a step the applicant handles with the applicant, and keeps them beside a department', async () => {
+    const applicant = { type: 'applicant' };
+    const base = detail(V2, { nodes: {} });
+    const { user, saved } = await people('2/flow?node=confirm', {
+      flows: configurer,
+      details: {
+        2: {
+          ...base,
+          files: {
+            ...base.files,
+            'flow.json': JSON.stringify({
+              ...flow,
+              nodes: [
+                ...flow.nodes,
+                {
+                  key: 'confirm',
+                  type: 'handle',
+                  name: 'Confirm',
+                  assignee: applicant,
+                },
+              ],
+            }),
+          },
+        },
+      },
+    });
+    const confirm = await panel('Confirm');
+    expect(
+      await within(confirm).findByText('The person who submitted the request.'),
+    ).toBeVisible();
+    const add = async (name: string) => {
+      await user.click(
+        within(confirm).getByRole('button', { name: 'Add people' }),
+      );
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    await add('Department members');
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        {
+          revision: 2,
+          nodes: {
+            confirm: {
+              assignee: [
+                applicant,
+                { type: 'department', params: { departmentIds: ['sales'] } },
+              ],
+            },
+          },
+        },
+      ]),
+    );
+  });
+
+  it('keeps the people of this environment when the defaults changed', async () => {
+    const { user, saved } = await people('2/flow?node=gm', {
+      flows: configurer,
+      details: {
+        2: {
+          ...detail(V2, {
+            scopePeople: [BOB, CAROL],
+            nodes: { gm: { assignee: [named('12')] } },
+          }),
+          defaultsUpdated: ['gm'],
+        },
+      },
+    });
+    const gm = await panel('General manager');
+    const notice = within(gm).getByRole('status');
+    expect(notice).toHaveTextContent('New default');
+    expect(notice).toHaveTextContent('Carol');
+    await user.click(
+      within(gm).getByRole('button', { name: 'Keep current people' }),
+    );
+    await waitFor(() =>
+      expect(saved()).toEqual([{ revision: 2, keep: ['gm'] }]),
+    );
+    await waitFor(() => expect(within(gm).queryByRole('status')).toBeNull());
+  });
+
+  it('replaces one person at every step that names them', async () => {
+    const { user, saved, page } = await people('2/flow?view=list', {
+      flows: configurer,
+      details: {
+        2: detail(V2, {
+          scopePeople: [ALICE],
+          start: { initiators: [role, named('11')] },
+          nodes: {
+            lead: { users: [ALICE, BOB] },
+            gm: { assignee: [named('11')] },
+          },
+        }),
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Replace people' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Replace a person',
+    });
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Replace' })).getByRole(
+        'button',
+        { name: /Alice/ },
+      ),
+    );
+    expect(dialog).toHaveTextContent(
+      'Alice is named in: Applicant, Team lead, General manager',
+    );
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Carol' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    await waitFor(() =>
+      expect(page.toasts().map((toast) => toast.title)).toContain(
+        'Alice replaced with Carol',
+      ),
+    );
+    expect(saved()).toEqual([
+      {
+        revision: 2,
+        start: { initiators: [role, named('13')] },
+        nodes: {
+          lead: { users: ['13', '12'] },
+          gm: { assignee: [named('13')] },
+        },
+      },
+    ]);
+  });
+
+  it('says in the history which versions only changed people', async () => {
+    await open('/settings/approvals/flows/trip/1/versions', {
+      flows: ['view'],
+      calls: [],
+      versions: [view(3, { sameDefinitionAs: 1 }), V1],
+    });
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Version history',
+    });
+    expect(
+      await within(drawer).findByText('Only people changed, same flow as V1'),
+    ).toBeVisible();
   });
 });
 

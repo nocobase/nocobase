@@ -43,6 +43,7 @@ const notificationsEnUS = {
       rollback: 'Roll back an approval flow',
       deleteFlow: 'Delete an approval flow',
       settings: 'Change an approval flow’s settings',
+      copyVersion: 'Copy an approval version',
       versionEnv: 'Set the people of an approval version',
       importPackages: 'Import approval packages',
       retryExternalSync: 'Retry an external approval sync',

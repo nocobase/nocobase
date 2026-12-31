@@ -33,7 +33,7 @@ function: Community approval management
   {
     "key": "approvals.preflight",
     "title": "A developer checks a package before deployment",
-    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."
+    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. A business relation or nested snapshot that points to an internal or extension-reserved collection is flagged as MODEL_INVALID. Only check is available under approvals in the deployment CLI."
   },
   {
     "key": "approvals.remote-enable",
@@ -64,12 +64,12 @@ function: Community approval management
   {
     "key": "approvals.community-version-flow",
     "title": "An administrator reviews the read-only flow of a repository-managed approval",
-    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
+    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications, Events and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
   },
   {
     "key": "approvals.community-step-settings",
-    "title": "An administrator opens a step of the read-only flow to see its settings",
-    "expected": "The applicant is chosen first. The empty assignee policy reads Fail when omitted or explicitly set to fail. Choosing an approve, handle or CC step on the diagram, or its row in the node list (including a step inside a branch, listed under its branch), shows the Pro designer's node panel beside it with every control disabled: who may start, drafts and the rules of the whole approval for the applicant; the people, the approval method, what else is allowed and comment requirements for a step, with its field permissions on the Fields tab; and the recipients of a CC step. A condition is viewed on the diagram only: choosing it there shows each branch's condition and number of steps; the node list has no row for a condition, and switching to the list with a condition chosen shows the applicant instead."
+    "title": "An administrator opens a step of a repository-managed flow to see its settings",
+    "expected": "The applicant is chosen first. The empty assignee policy reads Fail when omitted or explicitly set to fail. Choosing an approve, handle or CC step on the diagram, or its row in the node list (including a step inside a branch, listed under its branch), shows the Pro designer's node panel beside it with its rules as plain text and no disabled control: who may start, drafts and the rules of the whole approval for the applicant; the people, the approval method, what else is allowed and comment requirements for a step, with its field permissions on the Fields tab; and the recipients of a CC step. A condition is viewed on the diagram only: choosing it there shows each branch's condition and number of steps; the node list has no row for a condition, and switching to the list with a condition chosen shows the applicant instead."
   },
   {
     "key": "approvals.community-fields-overview",
@@ -84,17 +84,18 @@ function: Community approval management
   {
     "key": "approvals.community-notifications-overview",
     "title": "An administrator reviews who is notified for a version",
-    "expected": "The Notifications tab shows the same table as the Pro designer: the new task, copy, approved, rejected, returned and terminated events, each with its recipients, a checked box under each channel that sends it and where its text comes from; the reminder and missing assignee events Approvals Pro adds are not listed. Opening an event shows its title and body template for each channel with a preview, so opening Terminated shows the text the applicant gets when an administrator terminates the approval; where the application has customized a template, such as the new task's title, that text is shown, marked Application default, and the preview uses it, while the parts it leaves alone stay Built-in default. A version that sets its own channels says they take effect with Approvals Pro. The boxes are disabled, the templates cannot be edited, and there is no customize, insert variable, restore or copy action."
+    "expected": "The Notifications tab shows the delivery channels card with the application default channels as read-only tags, each channel that is not set up marked Not configured, a sentence saying that the approval follows the application defaults, a Manage global templates link, and the new task, copy, approved, rejected, returned and terminated events; the reminder and missing assignee events Approvals Pro adds are not listed. Choosing an event opens a drawer with its recipients and a preview of its text, which can be switched between channels and languages, so choosing Terminated shows the text the applicant gets when an administrator terminates the approval. Where the application has customized a template, such as the new task's title, the preview uses that text. A version that sets its own channels says they take effect with Approvals Pro. The tab has no radio button, checkbox, custom rules section, Add custom rule or Save rule, and Edit global default opens the notification's template in System settings."
   },
   {
     "key": "approvals.community-basic-info",
     "title": "An administrator reviews the basic information of a version",
-    "expected": "The Basic information tab shows the same sections as the Pro designer: the applicant instructions beside a preview of how the approval appears under Start an approval, who can start it with how many people can start it now, and the approval display with its title template, summary fields and todo preview. Every control is disabled and there is no Save, whatever the person's approval permissions."
+    "expected": "The Basic information tab shows the same sections as the Pro designer: the applicant instructions beside a preview of how the approval appears under Start an approval, who can start it with how many people can start it now, and the approval display with its title template, summary fields and todo preview. Only who can start it can be changed, by someone who may configure approvals; everything else is read-only."
   },
   {
     "key": "approvals.community-basic-frozen",
     "title": "An administrator opens a version that already has approvals",
-    "expected": "The version is marked Used in the version switcher and history. Its page otherwise reads the same as one without approvals: no lock notice, no Copy as new version and no read-only label."
+    "expected": "The version is marked Used in the version switcher and history. For someone who may configure approvals, the top of the page says it can no longer change and offers Copy as new version, and each step shows its people as text, without a button or another hint. Someone who can only view sees the same people without the notice or the copy.",
+    "permission": true
   },
   {
     "key": "approvals.community-pro-grants",
@@ -246,7 +247,7 @@ function: Community approval management
   {
     "key": "approvals.version-people",
     "title": "An administrator assigns people to an eligible version",
-    "expected": "The version shows the saved assignments after reopening and resolves the missing reviewers.",
+    "expected": "The page lists the steps that have no one to handle them, and Use this version is unavailable. Following a step's link and saving people there removes it from the list. After the last one, a publisher can use the version.",
     "permission": true
   },
   {

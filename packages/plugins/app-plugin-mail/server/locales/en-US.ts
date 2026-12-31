@@ -55,6 +55,9 @@ const ownEnUS = {
     reauthorizationRequired:
       'This mail account must be reconnected before it can be used.',
     syncRunNotFound: 'Mail sync run was not found.',
+    forwardAttachmentUnavailable:
+      'Could not download an original attachment. Check the original message and try again.',
+    attachmentsTooLarge: 'Attachments must not exceed 25 MB in total.',
     messageNotFound: 'Mail message was not found.',
     authorizationStateRequired: 'Mail authorization state is required.',
     settingsChanged:

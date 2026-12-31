@@ -27,6 +27,8 @@ export type ApprovalProblemCode =
   | 'FIELD_UNKNOWN'
   /** approval.json lists more summary fields than a document card shows (`MAX_SUMMARY_FIELDS`). */
   | 'SUMMARY_TOO_MANY'
+  /** approval.json's `numbering` is not a valid template; `params` say why (`NumberingProblem`). */
+  | 'NUMBERING_INVALID'
   /** fields.json gives a field a widget its type cannot use; the field is shown as inferred. */
   | 'FIELD_WIDGET_TYPE'
   // flow-json.md section 4, checks 1-11
@@ -48,6 +50,10 @@ export type ApprovalProblemCode =
   | 'STEP_UNKNOWN'
   | 'LOCALE_KEY_MISSING'
   | 'ROLE_UNKNOWN'
+  /** Someone or something a selection names does not exist in this environment. An import still lands as a candidate. */
+  | 'REFERENCE_NOT_FOUND'
+  /** flow.json names people or departments by id, which other environments do not have. */
+  | 'PEOPLE_NOT_PORTABLE'
   | 'OPTIONAL_ASSIGNEE_FIELD'
   | 'UNRESTRICTED_USER_FIELD'
   | 'RETURN_NO_TARGET'
@@ -71,6 +77,8 @@ export type ApprovalProblemCode =
   | 'HOOKS_FUNCTION_DEPRECATED'
   | 'HOOKS_SET_FORBIDDEN'
   | 'HOOKS_LOCALE_MISSING'
+  | 'HOOKS_LOAD_TIMEOUT'
+  | 'HOOKS_EMPTY_RUN_TIMEOUT'
   | 'HOOKS_EMPTY_RUN'
   | 'HOOKS_DATA_NOT_ALLOWED'
   // checks 21-24

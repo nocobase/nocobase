@@ -1,5 +1,13 @@
 # Reconcile notification template administration
 
+Existing applications must add `@nocobase/notification` to their own `dependencies` using the compatible version from TARGET. Keep the notification plugin registered for storage, routes and settings. Run `pnpm install`, `pnpm nocobase db apply` and `pnpm nocobase skills sync`. Verify the new `notificationTemplates` table and preserve historical `kind` columns.
+
+Import `notificationServiceToken` from `@nocobase/notification` on the server. Resolve it from the application container, register each business template with `notifications.templates.register()` during provider boot, and call `notifications.send({ to: { users: userIds }, template, data })` after the business transaction commits. Use `@nocobase/notification/shared` for browser types and `@nocobase/notification/testing` for isolated tests.
+
+Review every in-app policy. The global lock is gone. Declare `'in-app': 'required'` where people must receive messages and `'in-app': 'on'` where they may opt out. Test both with a normal account.
+
+Move edited text to the global store only after reconciling existing revisions and custom stores. Migrate ejected kind and log routes to `/api/notifications/templates` and `/api/notifications/dispatches`. Verify preview, stale-write rejection and reset on a test database.
+
 ## Plugin-owned notification pages
 
 When TARGET no longer contains `client/extensions/nocobase-inbox/`, `client/pages/inbox.tsx` or `client/pages/settings/notification-routes.ts`, the notification plugins own those pages: `@nocobase/app-plugin-notification-in-app/client` registers `/inbox` (route id `@nocobase/app-plugin-notification-in-app:inbox`) and the header button `inbox`, and `@nocobase/app-plugin-notification/client` registers System settings › Messages › Notifications (`@nocobase/app-plugin-notification:notificationSettings`) and Personal settings › Messages › Notifications (`@nocobase/app-plugin-notification:notificationPreferences`).
@@ -8,7 +16,7 @@ When TARGET no longer contains `client/extensions/nocobase-inbox/`, `client/page
 2. Delete the copied block, the inbox page, its `inbox` route, its locale spreads and `inboxButton.*` keys, the template page, `notification-routes.ts` with `includeNotificationTemplateRoutes`, `server/providers/notification-management.ts` and its registration, and the `settings.notification*` labels. Keep `notificationInApp()` and `notification()` in `client/plugins.ts`.
 3. Move custom renderers and sources into the plugin's extension lists (`inboxRenderersToken`, `inboxSourcesToken`) from a client service provider's `boot()`. Replace a page only through `routeComponentOverrides` with the route id above, when the extension points cannot express the change.
 4. For unified authorization, verify `pageAccess('settings.notifications')` separately from `actionAccess('notification', 'read')` and `actionAccess('notification', 'manage')`. Review the [migrated role grants](authorization-upgrade.md) before granting any operation.
-5. Business sends to users move to `notify(kind, { to })` after the kind declares its channel policies; `send()` stays for non-user addresses. Verify the inbox, both settings pages and a restricted role's 403 after restart.
+5. Send to users with `notifications.send({ to: { users }, template, data })` after registering the template and its policies. Use a named channel for external recipients. Verify the inbox, both settings pages and a restricted role's 403 after restart.
 
 ## Template-owned template directory
 

@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-users",
   "displayName": "User Management",
   "description": "Reusable user administration APIs and pages for NocoBase applications.",
-  "version": "3.0.0-beta.6",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -201,12 +201,12 @@
     "@nocobase/app-plugin-api-keys": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/app-plugin-notification": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "@tanstack/react-table": "catalog:",
     "class-variance-authority": "catalog:",
@@ -221,6 +221,7 @@
     "@nocobase/app-plugin-authz-default-access": "workspace:*",
     "@nocobase/app-plugin-authz-restriction-rules": "workspace:*",
     "@nocobase/app-plugin-authz-sharing-rules": "workspace:*",
+    "@nocobase/app-plugin-notification": "workspace:*",
     "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -238,10 +239,5 @@
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "@nocobase/app-plugin-notification": {
-      "optional": true
-    }
   }
 }

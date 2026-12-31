@@ -8,7 +8,7 @@ const Client = oracle.driver.createKnexClient?.(
   prepBindings(bindings: readonly unknown[]): unknown[];
 };
 
-it('binds space-separated datetime strings as native Oracle timestamps', () => {
+it('preserves timestamp-shaped text in untyped bindings', () => {
   const client = new Client();
   const prepared = client.prepBindings([
     '2026-08-13 10:00:00',
@@ -17,13 +17,8 @@ it('binds space-separated datetime strings as native Oracle timestamps', () => {
     'plain',
   ]);
 
-  expect(prepared[0]).toBeInstanceOf(Date);
-  expect((prepared[0] as Date).getHours()).toBe(10);
-  expect((prepared[0] as Date).getMinutes()).toBe(0);
-  expect((prepared[0] as Date).getSeconds()).toBe(0);
-  expect(prepared[1]).toBeInstanceOf(Date);
-  expect((prepared[1] as Date).getHours()).toBe(10);
-  expect((prepared[1] as Date).getMilliseconds()).toBe(123);
+  expect(prepared[0]).toBe('2026-08-13 10:00:00');
+  expect(prepared[1]).toBe('2026-08-13 10:00:00.123');
   expect(prepared[2]).toBe('2026-08-13T10:00:00.123');
   expect(prepared[3]).toBe('plain');
 });

@@ -13,9 +13,12 @@ import { MailDiscardDialog } from '../components/mail-discard-dialog.js';
 /**
  * Asks before an action inside a form throws away its unsaved changes, such as choosing another account or another
  * item: `confirm(action)` runs the action at once while nothing is unsaved, and otherwise after the person chose to
- * discard. Render `dialog` once.
+ * discard, or calls `onKeep` when they keep editing. Render `dialog` once.
  */
-export function useMailDiscardConfirm(dirty: boolean): {
+export function useMailDiscardConfirm(
+  dirty: boolean,
+  onKeep?: () => void,
+): {
   readonly confirm: (action: () => void) => void;
   readonly dialog: ReactElement;
 } {
@@ -33,6 +36,7 @@ export function useMailDiscardConfirm(dirty: boolean): {
       <MailDiscardDialog
         onAnswer={(discard) => {
           if (discard) pending?.run();
+          else onKeep?.();
           setPending(undefined);
         }}
         open={pending !== undefined}

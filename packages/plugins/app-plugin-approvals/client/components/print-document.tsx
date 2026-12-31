@@ -104,7 +104,7 @@ function PrintPage({
   const run = document.run;
   const facts: readonly (readonly [string, string])[] = [
     [t('center.info.approval'), document.name],
-    [t('center.info.number'), document.id],
+    [t('center.info.number'), document.documentNo ?? document.id],
     [t('center.list.applicant'), formatPeople(t, [document.initiator]).text],
     [
       t('center.info.status'),

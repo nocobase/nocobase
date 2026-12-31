@@ -54,6 +54,7 @@ import {
 } from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
+import type { ApprovalDocument } from '../../shared/views.js';
 import { BOB, document, summary, task } from './center-fixtures.js';
 
 /** Batch handling is hidden; its own test brings the way in back, so the mode still works when it is offered again. */
@@ -253,16 +254,32 @@ async function open(
       fetch: answerApi(handler),
       services: (app) => {
         const realtime = app.container.resolve(realtimeClientToken);
-        vi.spyOn(realtime, 'watch').mockImplementation(() => ({
-          state: 'subscribed',
-          error: undefined,
-          retry: () => {},
-          close: () => {},
-        }));
+        inbox.clear();
+        vi.spyOn(realtime, 'watch').mockImplementation((_topic, options) => {
+          const listener = options.onEvent as InboxListener;
+          inbox.add(listener);
+          return {
+            state: 'subscribed',
+            error: undefined,
+            retry: () => {},
+            close: () => inbox.delete(listener),
+          };
+        });
       },
     },
   );
 }
+
+type InboxListener = (event: { readonly payload: unknown }) => void;
+/** Who listens for the viewer's in-app notifications on the page. */
+const inbox = new Set<InboxListener>();
+
+/** The viewer's inbox changes, as every listener of the page hears it. */
+const notify = (change = 'created') =>
+  act(async () => {
+    for (const listener of [...inbox])
+      listener({ payload: { kind: 'inbox.changed', change } });
+  });
 
 const error = (
   status: number,
@@ -1265,6 +1282,158 @@ describe('the list beside its document', () => {
     }
   });
 
+  describe('while others act on the open document', () => {
+    const mine = '/approvals/mine?item=7';
+    const running = document({
+      myTasks: [],
+      actions: { ...document().actions, withdraw: { allowed: true } },
+    });
+    const approved = document({
+      status: 'approved',
+      run: { ...document().run!, revision: 1, status: 'approved' },
+      myTasks: [],
+    });
+
+    /** What I started, with one document whose state the test moves on; no count changes with it. */
+    async function openMine(calls: ApiCall[] = []) {
+      wide();
+      onTestFinished(() => vi.unstubAllGlobals());
+      const server = { document: running };
+      await open(
+        mine,
+        answer(
+          () => [],
+          (call) => {
+            if (call.path === 'approvalFlows/documents')
+              return {
+                data: [summary({ status: server.document.status })],
+                meta: { page: 1, pageSize: 20, total: 1 },
+              };
+            if (call.path === 'approvalFlows/documents/7')
+              return { data: server.document };
+            return undefined;
+          },
+          calls,
+        ),
+      );
+      await screen.findByRole('button', { name: 'Withdraw' });
+      return server;
+    }
+    const pane = () => within(screen.getByRole('region', { name: 'Approval' }));
+
+    it('shows an approval in the list and the document once notified, without any count changing', async () => {
+      const calls: ApiCall[] = [];
+      const server = await openMine(calls);
+      server.document = approved;
+      calls.length = 0;
+      await notify('read');
+      expect(
+        calls.filter((call) => call.path.startsWith('approvalFlows/documents')),
+      ).toEqual([]);
+      await notify();
+      expect((await pane().findAllByText('Approved'))[0]).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /Trip to Berlin/ }).closest('li'),
+        ).toHaveTextContent('Approved'),
+      );
+      // The page's several listeners answer one notification with one reading.
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/documents/7'),
+      ).toHaveLength(1);
+    });
+
+    it('reads the open document again when its row is chosen again', async () => {
+      const server = await openMine();
+      server.document = approved;
+      fireEvent.click(screen.getByRole('button', { name: /Trip to Berlin/ }));
+      expect((await pane().findAllByText('Approved'))[0]).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    });
+
+    it('keeps a typed comment and says the document changed until the viewer refreshes', async () => {
+      wide();
+      onTestFinished(() => vi.unstubAllGlobals());
+      let current = document();
+      await open(
+        '/approvals/pending?item=7&task=501',
+        answer(
+          () => [first, second],
+          (call) =>
+            call.path === 'approvalFlows/documents/7'
+              ? { data: current }
+              : undefined,
+        ),
+      );
+      const comment = await screen.findByLabelText('Approval comment');
+      fireEvent.change(comment, { target: { value: 'Check the budget' } });
+      current = document({
+        status: 'returned',
+        revisionCause: 'withdraw',
+        run: { ...document().run!, revision: 1 },
+        myTasks: [],
+      });
+      await notify();
+      expect(
+        await screen.findByText(/This approval has been updated/),
+      ).toBeVisible();
+      expect(comment).toHaveValue('Check the budget');
+      expect(screen.queryByText(/withdrew it/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(await screen.findByText(/withdrew it/)).toBeVisible();
+      expect(screen.queryByText(/This approval has been updated/)).toBeNull();
+    });
+  });
+
+  it('asks before leaving a typed comment behind, and not once it was sent', async () => {
+    wide();
+    onTestFinished(() => vi.unstubAllGlobals());
+    await open(
+      '/approvals/pending?item=7&task=501',
+      answer(
+        () => [first, second, third],
+        (call) =>
+          call.path.endsWith('/tasks/501/approve')
+            ? {
+                data: {
+                  document: document({ myTasks: [] }),
+                  task: task({ status: 'approved' }),
+                  next: null,
+                },
+              }
+            : undefined,
+      ),
+    );
+    const comment = await screen.findByLabelText('Approval comment');
+    const choose = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+    fireEvent.change(comment, { target: { value: 'Check the budget' } });
+    // Its own row leaves nothing behind.
+    choose('Trip to Berlin');
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).toBeNull();
+    choose('Trip to Rome');
+    const question = await screen.findByRole('dialog', {
+      name: 'Leave this page?',
+    });
+    fireEvent.click(within(question).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(comment).toHaveValue('Check the budget');
+    await shown('Trip to Berlin');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm: Approve',
+      }),
+    );
+    // The next document opens by itself, without a question.
+    await shown('Trip to Rome');
+    expect(screen.getByLabelText('Approval comment')).toHaveValue('');
+    expect(screen.queryByText('Leave this page?')).toBeNull();
+  });
+
   describe('on a phone', () => {
     const path = () => screen.getByLabelText('Location').textContent;
     const press = (name: string) =>
@@ -1325,6 +1494,17 @@ describe('the list beside its document', () => {
         await expectListLeftAsItWas();
       },
     );
+
+    it('asks before going back to the list with a comment not sent', async () => {
+      await openFromList();
+      const comment = screen.getByLabelText('Approval comment');
+      fireEvent.change(comment, { target: { value: 'Check the budget' } });
+      press('Back to list');
+      fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(comment).toHaveValue('Check the budget');
+      expect(path()).toBe('/approvals/pending?item=7&task=501');
+    });
 
     it('closes the action dialog before the document, but not while it submits', async () => {
       let finish: (value: unknown) => void = () => undefined;
@@ -2433,6 +2613,72 @@ describe('starting an approval', () => {
       screen.queryByRole('button', { name: 'Submit' }),
     ).not.toBeInTheDocument();
   });
+
+  it.each(['', '&status=draft'])(
+    'keeps what a draft was saved with, each time it is saved, and submits that (mine?item=7%s)',
+    async (filter) => {
+      let current = document({
+        status: 'draft',
+        run: null,
+        actions: { ...document().actions, edit: true, submit: true },
+        values: { reason: 'Plan' },
+      });
+      let submitted: unknown;
+      let slow = false;
+      await open(`/approvals/mine?item=7${filter}`, (call) => {
+        if (call.path.endsWith('/startForm')) return { data: form };
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 0, ccUnread: 0 } };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/documents')
+          return {
+            data: [summary({ status: 'draft' })],
+            meta: { page: 1, pageSize: 20, total: 1 },
+          };
+        if (call.path === 'approvalFlows/documents/7/submit') {
+          submitted = (call.json as { values: unknown }).values;
+          current = document();
+          return { data: current };
+        }
+        if (call.path === 'approvalFlows/documents/7') {
+          if (call.method === 'PATCH') {
+            const { values } = call.json as {
+              values: ApprovalDocument['values'];
+            };
+            current = { ...current, values };
+            slow = true;
+            return { data: current };
+          }
+          // The form cannot wait for the next reading to show what was saved.
+          return slow ? new Promise(() => {}) : { data: current };
+        }
+        return { data: [], meta: {} };
+      });
+      for (const reason of ['Visit', 'Second visit']) {
+        fireEvent.change(await screen.findByLabelText(/Reason/), {
+          target: { value: reason },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+        await waitFor(() => expect(current.values).toEqual({ reason }));
+        await waitFor(() =>
+          expect(screen.getByLabelText('Location')).toHaveTextContent(
+            'status=draft',
+          ),
+        );
+        await waitFor(() =>
+          expect(
+            screen.getByRole('button', { name: 'Save draft' }),
+          ).toBeEnabled(),
+        );
+        expect(screen.getByLabelText(/Reason/)).toHaveValue(reason);
+        expect(screen.queryByText(/Later edits are still/)).toBeNull();
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      await waitFor(() =>
+        expect(submitted).toEqual({ reason: 'Second visit' }),
+      );
+    },
+  );
 
   it('reads back an uncertain patch before saving newer edits on the same draft', async () => {
     const writes: unknown[] = [];

@@ -11,6 +11,7 @@ import {
 import {
   tags,
   VersionDetailSchema,
+  VersionEditorQuery,
   VersionParams,
   approvalRouter,
   approvalRouteMiddleware,
@@ -38,7 +39,7 @@ const approvalFlowsGetVersion: AppApiRouteContribution<AppPluginApplication> =
         ...operation('approvalFlowsGetVersion'),
         summary: 'Read an approval version',
         description:
-          'Needs `approvalFlows.flows/view`. Its files, its people and the required people it still misses.',
+          'Needs `approvalFlows.flows/view`. Returns people, missing assignments and all sorted filePaths. Use namesOnly=true to omit file contents or paths to select files.',
         responses: {
           200: dataResponse(VersionDetailSchema),
           ...apiErrorResponses,
@@ -46,10 +47,18 @@ const approvalFlowsGetVersion: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       apiValidator('param', VersionParams),
+      apiValidator('query', VersionEditorQuery),
       async (c) => {
         const { key, versionNo } = c.req.valid('param');
+        const { namesOnly, paths } = c.req.valid('query');
         return c.json({
-          data: await management().versionDetail(key, versionNo),
+          data: await management().versionDetail(
+            key,
+            versionNo,
+            namesOnly === 'true'
+              ? []
+              : paths?.split(',').map((path) => path.trim()),
+          ),
         });
       },
     );

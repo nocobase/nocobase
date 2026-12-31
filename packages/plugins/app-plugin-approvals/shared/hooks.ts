@@ -118,6 +118,8 @@ export interface BaseContext<V> {
     readonly id: string;
     readonly title: string;
     readonly refKey: string | null;
+    /** Its number, which the first submission takes; null before that and on approvals without `numbering`. */
+    readonly documentNo: string | null;
     readonly applicant: UserRef;
     readonly status: string;
     /** The version the document is locked to. */

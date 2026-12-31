@@ -79,6 +79,7 @@ function TaskForm({
   const [assigneeId, setAssigneeId] = useState(session!.user.id);
   const question = useDiscardQuestion(
     title !== '' || description !== '' || assigneeId !== session!.user.id,
+    pendingRef,
   );
   const [submitted, setSubmitted] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -138,8 +139,10 @@ function TaskForm({
             pendingRef.current = false;
             question.allow();
             toast.show({
-              type: 'success',
-              title: t('business.created', { title: title.trim() }),
+              type: response.data.notificationFailed ? 'warning' : 'success',
+              title: response.data.notificationFailed
+                ? t('business.createdWithoutNotification')
+                : t('business.created', { title: title.trim() }),
             });
             await close();
           })

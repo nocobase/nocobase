@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import type { NotificationPreferencesView } from '../../shared/preferences.js';
+import type { NotificationPreferencesView } from '@nocobase/notification/shared';
 import { useNotificationText } from '../text.js';
 import {
   inboxFirst,

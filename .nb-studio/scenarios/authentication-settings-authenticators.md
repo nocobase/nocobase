@@ -5,6 +5,12 @@ function: Authenticators in Authentication settings
 ```json
 [
   {
+    "key": "authentication-settings-authenticators.unsafe-discovery",
+    "title": "An administrator tests an OIDC provider that redirects or changes its discovery URL while keeping a saved secret",
+    "expected": "Redirects and cross-origin token endpoints from a changed discovery URL are rejected. A separate token origin works with the saved discovery URL or a newly entered secret.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.add-provider",
     "title": "An administrator starts adding an authenticator",
     "expected": "The add button above the list opens the choice of type and that type's fields beside the list, without leaving the page; leaving with typed values asks first.",

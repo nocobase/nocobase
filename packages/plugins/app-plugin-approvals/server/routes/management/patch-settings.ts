@@ -47,7 +47,7 @@ const approvalFlowsPatchSettings: AppApiRouteContribution<AppPluginApplication> 
         ...operation('approvalFlowsPatchSettings'),
         summary: 'Enable or disable an approval',
         description:
-          'Requires flows/publish and flows/view. Enabling needs a validated current version.',
+          'Requires approvalFlows.flows/publish and approvalFlows.flows/view. Enabling needs a validated current version.',
         responses: {
           200: dataResponse(SettingsSchema),
           ...apiErrorResponses,

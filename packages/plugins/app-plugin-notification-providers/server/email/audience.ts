@@ -3,7 +3,7 @@ import {
   userAdministrationServiceToken,
   type UserAdministrationService,
 } from '@nocobase/app-plugin-authentication';
-import type { NotificationContent } from '@nocobase/app-plugin-notification';
+import type { NotificationContent } from '@nocobase/notification';
 import type { ServiceContainer } from '@nocobase/service-provider';
 
 import type { EmailMessage, EmailRecipient } from './types.js';

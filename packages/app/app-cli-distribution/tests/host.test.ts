@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, rename } from 'node:fs/promises';
 import type { ReadStream } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -208,7 +208,7 @@ describe('independent host without Agents, a database or background jobs', () =>
     );
   });
   it('mints and admits only download credentials, never bypassing a rejected credential', async () => {
-    const { artifacts } = await fixture();
+    const { artifacts, dir } = await fixture();
     const memory = memoryTokens();
     const tokens = createDownloadTokenService({
       product: 'acme',
@@ -238,6 +238,31 @@ describe('independent host without Agents, a database or background jobs', () =>
     const { data } = (await minted.json()) as { data: { token: string } };
     expect([...memory.records.values()][0]?.tokenHash).not.toBe(data.token);
     const credential = { [HEADERS.downloadToken]: data.token };
+    const archive = path.join(dir, 'stable/acme/1.0.0/cli.tar.gz');
+    await rename(archive, archive + '.missing');
+    expect(
+      (
+        await app.request(`${prefix}/products/acme/targets/linux-x64`, {
+          headers: credential,
+        })
+      ).status,
+    ).toBe(404);
+    expect([...memory.records.values()][0]?.target).toBeNull();
+    await rename(archive + '.missing', archive);
+    for (const target of ['typo', 'darwin-arm64', 'linux-x64?format=bad']) {
+      const url = `${prefix}/products/acme/targets/${target}`;
+      expect(
+        (
+          await app.request(url, {
+            headers: { [HEADERS.downloadToken]: 'invalid' },
+          })
+        ).status,
+      ).toBe(401);
+      expect([400, 404]).toContain(
+        (await app.request(url, { headers: credential })).status,
+      );
+      expect([...memory.records.values()][0]?.target).toBeNull();
+    }
     expect(
       (
         await app.request(`${prefix}/products/acme/targets/linux-x64`, {
@@ -245,6 +270,7 @@ describe('independent host without Agents, a database or background jobs', () =>
         })
       ).status,
     ).toBe(200);
+    expect([...memory.records.values()][0]?.target).toBe('linux-x64');
     const downloaded = await app.request(file, { headers: credential });
     expect(downloaded.status).toBe(200);
     await downloaded.body?.cancel();
@@ -379,8 +405,15 @@ describe('independent host without Agents, a database or background jobs', () =>
             fallback: session,
           }),
         );
-      const script = await (await app.request(`${mount}/installScript`)).text();
-      expect(script).toContain('server="http://localhost/nested/main"');
+      const installer = await app.request(`${mount}/installScript`, {
+        headers: {
+          'x-forwarded-host': 'public.example',
+          'x-forwarded-proto': 'https, http',
+        },
+      });
+      expect(installer.headers.get('cache-control')).toContain('no-store');
+      const script = await installer.text();
+      expect(script).toContain('server="https://public.example/nested/main"');
       expect(script).toContain(`${distBase}/products/`);
 
       const response = await app.request(

@@ -141,6 +141,7 @@ function IdentityChat({
 }>): ReactElement | null {
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [pageDrafts] = useState(() => new PageDraftStore());
+  useLayoutEffect(() => pageDrafts.open(), [pageDrafts]);
   const { detail } = useChatPages(options.chatPath);
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {

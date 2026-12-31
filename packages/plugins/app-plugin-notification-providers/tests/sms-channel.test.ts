@@ -45,6 +45,15 @@ function channel(
   return new SmsChannel({ channelName: 'sms', container }, config);
 }
 
+it('accepts only E.164 external recipients', () => {
+  const sms = channel();
+  expect(sms.resolveExternalRecipients(['+14155550100'])).toEqual([
+    { phone: '+14155550100' },
+  ]);
+  expect(() =>
+    sms.resolveExternalRecipients(['+14155550100', 'bad']),
+  ).toThrow();
+});
 async function deliver(
   instance: SmsChannel,
   message: unknown,

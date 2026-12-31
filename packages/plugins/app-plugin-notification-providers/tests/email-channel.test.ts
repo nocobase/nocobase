@@ -216,7 +216,7 @@ async function notificationManager(
   return manager;
 }
 
-it('sends exactly the text rendered with or without the route link through SMTP', async () => {
+it('includes the target once in plain text and as an escaped link in SMTP HTML', async () => {
   const smtp = await smtpServer();
   const container = new ServiceContainer();
   container.instance(userAdministrationServiceToken, {
@@ -278,14 +278,14 @@ it('sends exactly the text rendered with or without the route link through SMTP'
     );
   }
   expect(smtp.messages).toHaveLength(2);
-  expect(
-    smtp.messages.map(({ data }) =>
-      data.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim(),
-    ),
-  ).toEqual([
-    'Open https://tasks.example.test/main/tasks/42 by Friday.',
-    'Task due.',
-  ]);
+  const messages = smtp.messages.map(({ data }) =>
+    data.replaceAll('=\r\n', '').replaceAll('=3D', '='),
+  );
+  const url = 'https://tasks.example.test/main/tasks/42';
+  expect(messages[0]).toContain('Open ' + url + ' by Friday.\r\n--');
+  expect(messages[1]).toContain('Task due.\r\n\r\n' + url);
+  for (const message of messages)
+    expect(message).toContain('<a href="' + url + '">Reminder</a>');
 });
 
 const NAMED_RECIPIENTS = [

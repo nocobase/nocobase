@@ -25,6 +25,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     close: '閉じる',
     cancel: 'キャンセル',
     create: '作成',
+    createdWithoutNotification:
+      'タスクを作成しましたが、通知を送信できませんでした。',
     created: 'タスク「{{title}}」を作成しました',
     status: {
       open: 'やるべきこと',

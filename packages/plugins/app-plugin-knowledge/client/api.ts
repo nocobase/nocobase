@@ -752,12 +752,18 @@ export function useKnowledgeProposal(
   });
 }
 
+/**
+ * A node's mode and entries. An editor that copies them into a draft passes an `opening` of its own, so it starts from
+ * a read of its own instead of the answer an earlier one left in the cache.
+ */
 export function useKnowledgePermissions(
   id: string | null,
+  opening?: number,
 ): UseQueryResult<KnowledgePermissions> {
   const api = useKnowledgeApi();
+  const key = knowledgeKeys.permissions(id ?? '');
   return useQuery({
-    queryKey: knowledgeKeys.permissions(id ?? ''),
+    queryKey: opening === undefined ? key : [...key, opening],
     queryFn: ({ signal }) => api.permissions(id!, signal),
     enabled: Boolean(id),
     retry: false,

@@ -9,6 +9,7 @@ import { SnapshotView } from './snapshot-view.js';
 import {
   AgentAvatar,
   CapturingPageDraftContext,
+  PageDraftStoreContext,
   RestoredPageDraftContext,
   ChatExtensionsContext,
   getAIToolSourceMessage,
@@ -61,6 +62,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -137,6 +139,9 @@ export function ConversationView({
   // An explicit fresh blank chat also drops its optimistic timeline and pending creation observer.
   // Existing conversations keep their message/stream owner; only their composer follows the revision.
   const [freshKey, setFreshKey] = useState(0);
+  // The full page hands its unsent message to the panel, which may already show the conversation: it opens anew.
+  const surface = useContext(CapturingPageDraftContext);
+  const [handedKey, setHandedKey] = useState(0);
   const [seenId, setSeenId] = useState(conversationId);
   const [seenRevision, setSeenRevision] = useState(panel.composerRevision);
   if (seenId !== conversationId || seenRevision !== panel.composerRevision) {
@@ -144,6 +149,9 @@ export function ConversationView({
     setSeenRevision(panel.composerRevision);
     if (conversationId === null) {
       setFreshKey((value) => value + 1);
+      setCreated(null);
+    } else if (surface?.expects(conversationId)) {
+      setHandedKey((value) => value + 1);
       setCreated(null);
     }
   }
@@ -207,18 +215,68 @@ export function ConversationView({
       />
     );
   return (
-    <ConversationBody
+    <UnsentMessage
       key={
         continuing || conversationId === null
           ? `new-${freshKey}`
-          : conversationId
+          : `${conversationId}:${handedKey}`
       }
       conversationId={conversationId}
-      conversation={detail.data ?? null}
-      onCreated={(id) => setCreated(id)}
-      className={className}
-      variant={variant}
-    />
+    >
+      <ConversationBody
+        conversationId={conversationId}
+        conversation={detail.data ?? null}
+        onCreated={(id) => setCreated(id)}
+        className={className}
+        variant={variant}
+      />
+    </UnsentMessage>
+  );
+}
+
+/**
+ * Keeps the conversation's unsent message on its surface: the composer below starts from what was handed over or kept
+ * for it, and what it holds is kept again when it goes away, as when a phone's panel closes.
+ */
+function UnsentMessage({
+  conversationId,
+  children,
+}: {
+  readonly conversationId: string | null;
+  readonly children: ReactNode;
+}): ReactElement {
+  const surface = useContext(CapturingPageDraftContext);
+  const store = useContext(PageDraftStoreContext);
+  const handed = useContext(RestoredPageDraftContext);
+  const { composerRevision: revision } = useChatPanel();
+  const files = useChatAttachments();
+  // oxlint-disable-next-line react/hook-use-state -- What this composer started from.
+  const [start] = useState(() => ({
+    revision,
+    draft:
+      handed && !store?.used(handed)
+        ? handed
+        : (surface?.claim(conversationId, revision) ?? null),
+  }));
+  const shownRef = useRef({ id: conversationId, revision });
+  useLayoutEffect(() => {
+    shownRef.current.id = conversationId;
+    shownRef.current.revision = revision;
+  }, [conversationId, revision]);
+  // A parent's layout effects are cleaned up before its children's: the composer can still be read as it leaves.
+  useLayoutEffect(
+    () =>
+      surface?.show(shownRef.current, start.draft, (attachment) =>
+        files.discard(attachment),
+      ),
+    [surface, start, files],
+  );
+  return (
+    <RestoredPageDraftContext.Provider
+      value={revision === start.revision ? start.draft : null}
+    >
+      {children}
+    </RestoredPageDraftContext.Provider>
   );
 }
 
@@ -784,6 +842,45 @@ function ConversationBody({
             (part.data.type === 'failed' || part.data.type === 'cancelled'),
         ),
     );
+  const scoped =
+    conversationId !== null && panel.scoped?.conversationId === conversationId
+      ? panel.scoped
+      : null;
+  // The conversation's own scopes; the panel knows the one it opened the conversation in before they are read.
+  const scopes = [
+    ...(configuration.data?.scope ?? []),
+    ...(scoped === null ? [] : [scoped.scope]),
+  ];
+  // A turn's last reply, which carries what applications show under it once the turn has ended.
+  const turnReplies = new Map(
+    messages.items.flatMap((item) =>
+      item.role === 'assistant' && item.metadata?.executionId
+        ? [[item.metadata.executionId, item.id] as const]
+        : [],
+    ),
+  );
+  const messageExtra = (segment: (typeof segments)[number]): ReactNode => {
+    if (!segment.last) return null;
+    const { message } = segment;
+    const extra = extensions.renderMessageExtra?.(message);
+    const ended =
+      conversationId !== null &&
+      message.metadata?.executionId !== undefined &&
+      turnReplies.get(message.metadata.executionId) === message.id &&
+      !(running && (message.metadata.seq ?? Infinity) > afterUser);
+    return ended ? (
+      <>
+        {extra}
+        <AgentSlotOutlet
+          name='messageFooter'
+          scopes={scopes}
+          props={{ conversationId, message }}
+        />
+      </>
+    ) : (
+      extra
+    );
+  };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -898,11 +995,7 @@ function ConversationBody({
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
           agentName={agentName}
-          extra={
-            segment.last
-              ? extensions.renderMessageExtra?.(segment.message)
-              : null
-          }
+          extra={messageExtra(segment)}
           approvalDisabled={receiving}
           onApproval={
             conversationId
@@ -1039,10 +1132,6 @@ function ConversationBody({
     insertRef.current?.(text);
   }, []);
   // A conversation opened in a business scope shows that scope's own empty state, when one is registered.
-  const scoped =
-    conversationId !== null && panel.scoped?.conversationId === conversationId
-      ? panel.scoped
-      : null;
   const emptyStateSlot = useAgentSlot('emptyState');
   const emptyScope =
     scoped && emptyStateSlot.some((entry) => entry.scope === scoped.scope)

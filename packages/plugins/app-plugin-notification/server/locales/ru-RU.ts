@@ -47,7 +47,11 @@ const ruRU: NotificationServerResource = {
       'Это значение задано в config.yml или переменной окружения, изменить его здесь нельзя.',
     settingsRejected: 'Не удалось сохранить настройки.',
   },
-  audit: { updateKindTemplate: 'Изменить текст шаблона уведомления' },
+  audit: {
+    previewTemplate: 'Предпросмотр шаблона уведомления',
+    updateKindTemplate: 'Изменить текст шаблона уведомления',
+    resetTemplate: 'Вернуть встроенный текст шаблона уведомления',
+  },
   test: {
     title: 'Тестовое уведомление',
     body: 'Это тестовое уведомление для канала «{{channel}}» из раздела «Настройки системы › Уведомления».',
@@ -75,6 +79,7 @@ const ruRU: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Отправка',
+        logs: 'Журнал доставки',
         rateLimits: 'Ограничение частоты запросов',
       },
       maxAttempts: 'Попыток на одну отправку',
@@ -82,6 +87,13 @@ const ruRU: NotificationServerResource = {
       retryInterval: 'Интервал между попытками',
       secondsUnit: 'с',
       jobs: 'Очередь задач',
+      retentionDays: 'Хранить записи',
+      retentionDaysHint:
+        'Более старые завершённые уведомления удаляются автоматически. Введите 0, чтобы хранить их всегда.',
+      daysUnit: 'дн.',
+      pruneBatchSize: 'Уведомлений, удаляемых за один раз',
+      pruneBatchSizeHint:
+        'Уменьшите значение, если очистка замедляет базу данных.',
       rateLimits: {
         channelTest: 'Проверка каналов',
         deliveryRetry: 'Повторная отправка',

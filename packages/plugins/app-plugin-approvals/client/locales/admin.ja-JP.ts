@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ja-JP.js';
+import environmentPeople from './environment-people.ja-JP.js';
 import flowView from './flow-view.ja-JP.js';
+import hookEvents from './hook-events.ja-JP.js';
 import versionPage from './version-page.ja-JP.js';
 
 const adminJaJP: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: '参照番号を設定',
-  },
+  events: hookEvents,
   status: {
     enabled: '有効',
     disabled: '無効',
@@ -22,6 +23,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
       '「承認フローを表示」または「すべての申請を表示」の権限を管理者に依頼してください。',
   },
   list: {
+    importFailed: '「{{name}}」の新しいバージョンをインポートできませんでした',
+    stillActive: 'バージョン {{no}} が引き続き有効です。',
     open: '開く',
     denied: '承認フローを表示する権限がありません',
     deniedHint: '「フロー」タブを開くには「承認フローを表示」権限が必要です。',
@@ -317,6 +320,22 @@ const adminJaJP: LocaleResource<typeof admin> = {
     meta: '{{step}}、{{applicant}}',
     noSummary: '概要の項目はまだありません',
     notifyTitle: '新しい申請：{{name}}',
+    numbering: {
+      title: '申請番号',
+      hint: '承認フローごとに、申請が最初に提出されたときに番号を付けます。空欄の場合は申請 ID を表示します。',
+      off: '未設定です。申請 ID を表示します。',
+      sequence: '連番',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint:
+        '日付は YYYY または YY、MM、DD を自由に組み合わせられます（例：{{date}}）。',
+      reset: {
+        year: '連番は毎年 1 から始まります。',
+        month: '連番は毎月 1 から始まります。',
+        day: '連番は毎日 1 から始まります。',
+        never: '連番はリセットされません。',
+      },
+      timeZone: '日付には {{timeZone}} のタイムゾーンを使用します。',
+    },
     originalTitle: '元のタイトル',
     pending: '対応待ち',
     preview: 'タスク一覧のプレビュー',
@@ -450,6 +469,20 @@ const adminJaJP: LocaleResource<typeof admin> = {
     switch: 'バージョンを切り替え',
     conflictBadge: '移行時の競合を確認',
     problemReason: {
+      numbering: {
+        sequenceMissing: '{{sequence}} のような連番を追加してください。',
+        sequenceMultiple:
+          '{{position}} 文字目：「{{token}}」は 2 つ目の連番です。1 つだけにしてください。',
+        yearMissing:
+          '{{position}} 文字目：「{{token}}」には年が必要です。YYYY または YY を追加してください。',
+        monthMissing:
+          '{{position}} 文字目：「{{token}}」には日がありますが、月がありません。MM を追加してください。',
+        yearMonthMissing:
+          '{{position}} 文字目：「{{token}}」には日がありますが、年と月がありません。YYYY（または YY）と MM を追加してください。',
+        placeholder:
+          '{{position}} 文字目：「{{token}}」は使用できません。{{sequence}} のような連番か、YYYY、YY、MM、DD を組み合わせた日付（例：{{date}}）を使用してください。',
+        tooLong: '形式は {{max}} 文字以内にしてください。',
+      },
       summaryTooMany:
         '概要に{{count}}個の項目が設定されていますが、申請のカードに表示されるのは最初の{{max}}個だけです。',
     },
@@ -552,6 +585,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
       document: {
         url: '申請のリンク',
         id: '申請 ID',
+        documentNo: '申請番号',
         title: '申請のタイトル',
         refKey: '参照番号',
         status: '申請の状態',
@@ -594,6 +628,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     invalid: 'コードビューで {{file}} を確認してください。',
     missingTranslation:
       '{{language}} の翻訳はまだありません。{{language}} を使う受信者には、ここに表示されている {{source}} の文面が届きます。編集すると翻訳を追加できます。',
+    missingTranslationReadOnly:
+      '{{language}} の翻訳はまだありません。{{language}} を使う受信者には、ここに表示されている {{source}} の文面が届きます。',
     inheritedFile:
       '承認フロー全体の既定値には、アプリケーションのテンプレートが使われます。',
     recipients: {
@@ -613,6 +649,130 @@ const adminJaJP: LocaleResource<typeof admin> = {
       rejected: '却下',
       returned: '差し戻し',
       terminated: '強制終了',
+    },
+    manageGlobalTemplates: '共通テンプレートを管理',
+    policySection: '送信チャネル',
+    modeDefaultTitle: 'アプリの既定を使用',
+    modeDefaultDesc: 'システムの既定チャネルに従います',
+    modeCustomTitle: 'この承認のチャネルを指定',
+    modeCustomDesc: 'この承認で使用するチャネルを一括選択',
+    modeMuteTitle: 'この承認の通知をすべてオフ',
+    modeMuteDesc: 'すべてのイベント通知を停止',
+    channelNotConfigured: '未設定',
+    defaultChannelsHint:
+      'アプリの既定チャネルです（直接編集不可。CC は既定でメール送信しません）。変更する場合は「この承認のチャネルを指定」に切り替えてください。',
+    defaultChannelsReadOnlyHint:
+      'アプリの既定チャネルと共通テンプレートを使用します。CC は既定でメール送信しません。既定文面を変更する場合は「共通テンプレートを管理」を開いてください。',
+    customChannelsLastHint:
+      '少なくとも 1 つのチャネルを残すか、「この承認の通知をすべてオフ」を選択してください。',
+    customChannelsHint:
+      '個別にチャネルを上書きしていないすべてのイベントに適用されます。文面は引き続き共通テンプレートを継承します。',
+    muteBanner:
+      'この承認の通知はすべてオフになっています。担当者や申請者は承認センターで直接確認する必要があります。',
+    muteSavedRulesHint:
+      '既存のカスタムルール（{{count}} 件）は保持され、通知を再びオンにすると自動的に有効になります。',
+    muteSavedRulesReadOnlyHint:
+      '既存のカスタムルール（{{count}} 件）は保持されていますが、現在は無効です。',
+    activeEventsHint:
+      '有効なイベント（クリックして既定文面をプレビュー、またはカスタムルールを追加）',
+    activeEventsReadOnlyHint:
+      '有効なイベント（クリックして共通の既定文面をプレビュー）',
+    nodeRuleCount: '(+{{count}}ステップ)',
+    customRulesSection: 'カスタムルール',
+    addCustomRule: 'カスタムルールを追加',
+    scopeColumn: '適用範囲',
+    copyColumn: '通知文面',
+    enabledColumn: '有効',
+    scopeFlow: '承認全体',
+    scopeNode: 'ステップ：{{name}}',
+    deliveryOff: '送信しない',
+    deliveryOverrideBadge: '上書き',
+    deliveryFollowApproval: '承認設定を継承（{{channels}}）',
+    copyCustomBadge: 'カスタム',
+    copyFollowApproval: '承認文面を継承',
+    copyGlobalDefault: '共通既定',
+    emptyRulesTitle: 'カスタムルールはありません',
+    emptyRulesDesc:
+      'すべてのイベントで上記の送信チャネルと共通テンプレートが使用されます。',
+    redundantBadge: '既定方針と一致',
+    redundantHint:
+      'チャネルと文面のどちらも既定を継承しています。行をクリックしてカスタマイズするか、',
+    redundantReadOnlyHint: 'チャネルと文面のどちらも既定を継承しています。',
+    removeRule: 'このルールを削除',
+    ruleRemoved: 'ルールを削除し、既定設定に戻しました。',
+    ruleEnabledToast: '「{{name}}（{{scope}}）」の通知をオンにしました。',
+    ruleDisabledToast: '「{{name}}（{{scope}}）」の通知をオフにしました。',
+    ruleEnabledRedundantToast:
+      '「{{name}}」をオンにしました。現在既定と一致しているため、行をクリックして編集するか削除できます。',
+    previewBanner:
+      '未カスタマイズです。上記の送信チャネル（{{channels}}）と共通テンプレートを使用します。',
+    previewReadOnlyBanner:
+      '送信チャネルは{{channels}}、文面はアプリの共通テンプレートを使用します。',
+    previewDefaultHeading: '現在の既定文面プレビュー',
+    editGlobalDefault: '共通既定を編集',
+    addRuleForEvent: 'このイベントにカスタムルールを追加',
+    addRuleTitle: 'カスタムルールを追加',
+    editRuleTitle: 'カスタムルールを編集',
+    viewRuleTitle: 'カスタムルール',
+    ruleDrawerDesc:
+      '送信チャネルと通知文面を独立して設定できます。未変更の項目は既定を継承します。',
+    scopeTaken: '（ルールあり）',
+    duplicateRuleWarning:
+      '「{{event}}（{{scope}}）」にはすでにカスタムルールがあります。',
+    openExistingRule: '既存のルールを開く',
+    ruleDeliveryInherit: '承認チャネルを継承',
+    ruleDeliveryCustom: 'チャネルを指定',
+    ruleDeliveryCustomDesc: 'この範囲のチャネルを上書き',
+    ruleDeliveryOff: '送信しない',
+    ruleDeliveryOffDesc: 'この範囲の通知をオフ',
+    ruleDeliveryPaused: '停止中',
+    customCopyToggle: '通知文面をカスタマイズ',
+    customCopyFollowGlobal: '未チェックの場合は共通テンプレートを継承',
+    customCopyFollowApproval: '未チェックの場合は承認文面を継承',
+    sharedCopyTab: '共通（全チャネル）',
+    addChannelCopy: 'チャネル専用文面',
+    removeChannelCopy: 'このチャネルを削除',
+    channelCopyHint:
+      '「{{channel}}」のみを上書きします。削除すると共通文面に戻ります。',
+    channelCopyPreviewNote:
+      '注：「{{channel}}」には専用文面が設定されており、送信時に優先されます。',
+    emailAutoLinkPreview: 'メール本文にリンクがない場合は自動追加されます',
+    noOpAddWarning:
+      'カスタムルールを有効にするには、「チャネルを指定」「送信しない」を選ぶか、「通知文面をカスタマイズ」を有効にしてください。',
+    noOpEditWarning:
+      'チャネルと文面がどちらも既定を継承しており、ルール未設定と同じ状態です。既定に戻す場合は削除してください。',
+    deleteAndRestore: '削除して既定に戻す',
+    deleteRule: 'このルールを削除',
+    saveRule: 'ルールを保存',
+    ruleAddedToast: '「{{event}}（{{scope}}）」のルールを追加しました。',
+    ruleSavedToast: 'ルールを保存しました。',
+    closeDrawer: '閉じる',
+    cancel: 'キャンセル',
+    enableRuleAria: '{{name}}の通知を有効にする',
+    nodeSummaryTitle: '通知設定',
+    nodeSummaryDefaultChannels: '承認の既定チャネル：{{channels}}',
+    nodeSummaryMuted: 'この承認の通知はすべてオフです',
+    nodeSummaryFollowAll:
+      'このステップのすべてのイベントは承認設定を継承します。',
+    nodeSummaryAddRule: 'このステップのルールを追加',
+    nodeSummaryAllConfigured: 'すべてのイベントを設定済み',
+    nodeSummaryGoToPage: '通知タブを開く',
+    nodeSummaryEdit: '編集',
+    nodeSummaryView: '表示',
+    discardTitle: '変更を破棄しますか？',
+    discardHint: '保存せずに離れると、このルールへの変更は失われます。',
+    nodeSummaryChannels: 'チャネル：{{channels}}',
+    nodeSummaryCustomCopy: 'カスタム文面',
+    nodeSummaryFollowDefault: '既定を継承',
+    offHints: {
+      todo: '担当者にタスク通知が届かず、承認センターでの確認が必要になります。',
+      unassigned: '担当者が見つからない場合に承認管理者へ通知されません。',
+      cc: 'CC 先に通知が届かず、承認センターでの確認が必要になります。',
+      approved: '承認完了時に申請者へ通知されません。',
+      rejected: '却下時に申請者へ通知されません。',
+      returned: '差し戻し時に申請者へ通知されません。',
+      terminated: '管理者による終了時に申請者へ通知されません。',
+      default: 'このイベントの通知は受信者に送信されません。',
     },
     triggers: {
       todo: 'タスクが対応できる状態になったら、担当者に通知します。',

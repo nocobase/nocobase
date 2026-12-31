@@ -15,6 +15,7 @@ import {
 import type { TestProblem } from '../../shared/test-report.js';
 import type { ApprovalProblem } from '../../shared/definition/problems.js';
 import { TEST_FILE } from '../definitions/env.js';
+import { isPeopleField } from '../../shared/user-scope.js';
 
 /** A test case file: one scenario. */
 export const CASE_FILE: RegExp =
@@ -178,6 +179,8 @@ function readPeople(
     path: string,
   ) => {
     for (const [field, aliases] of Object.entries(lists ?? {})) {
+      // Conditions name people by id, not by alias.
+      if (isPeopleField(field)) continue;
       if (!Array.isArray(aliases)) {
         shape('Expected an array of aliases.', path + '/' + field);
         continue;

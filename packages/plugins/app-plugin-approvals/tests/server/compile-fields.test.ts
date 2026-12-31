@@ -1,3 +1,7 @@
+import {
+  canUpload,
+  collectAttachments,
+} from '../../server/documents/attachments.js';
 import { checkApprovalPackage } from '../../server/definitions/check.js';
 import type {
   AuthorizationContext,
@@ -921,4 +925,70 @@ describe('business collection field mapping', () => {
       code: 'unsupportedKey',
     });
   });
+});
+
+it('follows nested file controls and reads immutable business snapshots without treating JSON as files', () => {
+  const single = {
+    name: 'receipt',
+    type: 'belongsTo',
+    target: 'files',
+  } as const;
+  const pkg = approvalPackage();
+  const model = {
+    ...compileVersion({
+      id: '1',
+      key: pkg.key,
+      hash: 'h',
+      envHash: 'e',
+      files: Object.fromEntries(pkg.files),
+      env: {},
+    }),
+    documentModel: compileFieldModel({
+      fields: [
+        { name: 'group', type: 'hasOne', fields: [single] },
+        {
+          name: 'rows',
+          type: 'hasMany',
+          fields: [{ name: 'proofs', type: 'hasMany', target: 'files' }],
+        },
+        {
+          name: 'customer',
+          type: 'belongsTo',
+          target: 'customers',
+          snapshot: [single],
+        },
+        { name: 'extra', type: 'json' },
+        { ...single, name: 'locked', readOnly: true },
+      ],
+    }),
+  };
+  for (const name of ['rows', 'group'])
+    expect(canUpload(model, new Map([[name, 'req']]))).toBe(true);
+  for (const name of ['customer', 'extra', 'locked'])
+    expect(canUpload(model, new Map([[name, 'edit']]))).toBe(false);
+  const access = new Map(
+    ['group', 'rows', 'customer', 'extra'].map((name) => [name, 'read']),
+  );
+  expect(canUpload(model, access)).toBe(false);
+  const ids = new Set<string>();
+  collectAttachments(ids, model, access, {
+    group: { receipt: { fileId: 'a' } },
+    rows: [{ proofs: [{ fileId: 'b' }, { fileId: 'c' }] }],
+    customer: { receipt: { fileId: 'd' } },
+    extra: { fileId: 'forged' },
+    locked: { fileId: 'hidden' },
+  });
+  collectAttachments(
+    ids,
+    model,
+    access,
+    {
+      group: {
+        from: { receipt: { fileId: 'old' } },
+        to: { receipt: { fileId: 'new' } },
+      },
+    },
+    true,
+  );
+  expect(ids).toEqual(new Set(['a', 'b', 'c', 'd', 'old', 'new']));
 });

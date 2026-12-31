@@ -59,6 +59,10 @@ const esES: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Esta cuenta de correo debe volver a conectarse antes de poder usarse.',
     syncRunNotFound: 'No se encontró la ejecución de sincronización de correo.',
+    forwardAttachmentUnavailable:
+      'No se pudo descargar un archivo adjunto. Revise el mensaje original e inténtelo de nuevo.',
+    attachmentsTooLarge:
+      'Los archivos adjuntos no deben superar los 25 MB en total.',
     messageNotFound: 'No se encontró el mensaje de correo.',
     authorizationStateRequired: 'Se requiere estado de autorización de correo.',
     settingsChanged:

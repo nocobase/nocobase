@@ -93,6 +93,7 @@ export class Documents {
     const values = await prepareRelationValues(
       outside,
       model,
+      this.ctx.options.extensions?.reservedHookCollections,
       'start',
       actor,
       jsonObject(input.values),
@@ -212,6 +213,7 @@ export class Documents {
     const values = await prepareRelationValues(
       outside,
       model,
+      this.ctx.options.extensions?.reservedHookCollections,
       'start',
       actor,
       initial,
@@ -289,7 +291,7 @@ export class Documents {
               model,
               id,
               'start',
-              actor.id,
+              actor,
               values,
               false,
               document,
@@ -331,6 +333,7 @@ export class Documents {
     const values = await prepareRelationValues(
       outside,
       model,
+      this.ctx.options.extensions?.reservedHookCollections,
       column,
       actor,
       jsonObject(input.values),
@@ -345,7 +348,7 @@ export class Documents {
         model,
         documentId,
         column,
-        actor.id,
+        actor,
         values,
         false,
       );
@@ -455,6 +458,7 @@ export class Documents {
         const values = await prepareRelationValues(
           outside,
           model,
+          this.ctx.options.extensions?.reservedHookCollections,
           'resubmit',
           actor,
           jsonObject(input.values),

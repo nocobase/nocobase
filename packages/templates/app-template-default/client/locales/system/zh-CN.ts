@@ -105,6 +105,7 @@ const systemZhCN: SystemResource = {
   'auth.signingIn': '正在登录…',
   'auth.hidePassword': '隐藏密码',
   'auth.showPassword': '显示密码',
+  'auth.resendVerification': '重新发送验证邮件',
   'auth.forgotLink': '忘记密码？',
   'auth.noAccount': '还没有账户？',
   'auth.signUp': '注册',

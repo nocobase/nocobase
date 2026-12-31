@@ -26,6 +26,8 @@ const idID: LocaleResource<typeof enUS> = {
     close: 'Tutup',
     cancel: 'Batal',
     create: 'Buat',
+    createdWithoutNotification:
+      'Tugas dibuat, tetapi notifikasi gagal dikirim.',
     created: 'Membuat tugas "{{title}}"',
     status: {
       open: 'Yang harus dilakukan',

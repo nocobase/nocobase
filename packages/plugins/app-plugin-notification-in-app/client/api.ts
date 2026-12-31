@@ -1,4 +1,4 @@
-import type { NotificationTarget } from '@nocobase/app-plugin-notification/client';
+import type { NotificationTarget } from '@nocobase/notification/shared';
 import type { ApiClient } from '@nocobase/app-client';
 
 import { MESSAGES_PATH } from './unread-count.js';
@@ -14,7 +14,7 @@ export interface InboxItem {
   readonly title: string;
   readonly body: string;
   readonly target?: NotificationTarget;
-  /** The notification kind it was sent as with `notify()`, such as `approval.requested`; absent on older items. */
+  /** The template ID used by `send()`, such as `approval.requested`. Older items may omit it. */
   readonly kind?: string;
   /** The kind's category key, such as `approvals`, which the inbox filters by. */
   readonly category?: string;
