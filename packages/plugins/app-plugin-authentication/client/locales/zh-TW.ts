@@ -306,8 +306,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '變更帳號的識別方式？',
       description:
         '{{name}} 有 {{total}} 個已綁定帳號。變更後，提供者可能以不同的識別碼識別這些人，他們可能無法再登入。',
-      usedBySync:
-        '「{{names}}」正在使用此驗證器。變更後，寫入過資料的同步來源無法再同步，需要改回原值，或用新的驗證器新增來源。',
       action: '仍要變更',
     },
     actionsFor: '「{{name}}」的操作',

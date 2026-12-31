@@ -1,3 +1,5 @@
+import { SecretsProvider } from '@nocobase/app-server/secrets';
+import { randomBytes } from 'node:crypto';
 /** An application with user sync, departments, a configuration store in memory and an authenticator type. */
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -188,10 +190,7 @@ export const directory: UserSyncSourceType = {
 };
 
 /** A store several applications can share, as two processes share the database. */
-export function memoryStore(): ConfigStore & {
-  /** Runs before the next write, to let another change win. */
-  beforeWrite?: () => Promise<void>;
-} {
+export function memoryStore(): ConfigStore {
   let snapshot: Awaited<ReturnType<ConfigStore['read']>> = {
     revision: '1',
     entries: {},
@@ -201,10 +200,7 @@ export function memoryStore(): ConfigStore & {
     shared: true,
     supportsSecrets: true,
     read: () => Promise.resolve(snapshot),
-    async write(changes: readonly ConfigChange[], options) {
-      const hook = this.beforeWrite;
-      this.beforeWrite = undefined;
-      await hook?.();
+    write(changes: readonly ConfigChange[], options) {
       if (options.expectedRevision !== snapshot.revision)
         throw new ConfigRevisionConflictError();
       const entries = { ...snapshot.entries };
@@ -212,7 +208,7 @@ export function memoryStore(): ConfigStore & {
         if (change.op === 'set') entries[change.path] = change.value;
         else delete entries[change.path];
       snapshot = { revision: String(Number(snapshot.revision) + 1), entries };
-      return snapshot;
+      return Promise.resolve(snapshot);
     },
   };
 }
@@ -255,6 +251,11 @@ export function userSyncServer(
       return config;
     },
     defaultConfigs: defaultAppConfigs({
+      secrets: defineAppConfig({
+        defaults: {
+          keys: [{ version: 1, key: randomBytes(32).toString('hex') }],
+        },
+      }),
       app: defineAppConfig<AppIdentityConfig>({
         defaults: {
           name: 'main',
@@ -354,6 +355,7 @@ export function userSyncServer(
     async createServer(scope) {
       const runtime = await resolveAppRuntime(appRuntime, scope);
       const app = createAppFromRuntime(runtime);
+      app.addServiceProvider(SecretsProvider);
       app.addServiceProvider(DatabaseProvider);
       app.addServiceProvider(CachingProvider);
       app.addServiceProvider(IdGeneratorProvider);

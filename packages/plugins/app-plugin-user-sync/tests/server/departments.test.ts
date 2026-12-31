@@ -457,6 +457,7 @@ beforeEach(async () => {
   await testApp.application.config.reload();
   const { query } = testApp.connection;
   for (const table of [
+    'userSyncSources',
     'userSyncRunItems',
     'userSyncDecisions',
     'userSyncRuns',
@@ -1017,15 +1018,6 @@ describe('where departments go', () => {
   it('is not created when the source is changed or removed while it is saved', async () => {
     const hq = await addUnit('HQ');
     const place = { ...PLACE, parentId: hq, createDepartment: true };
-    const input = {
-      name: 'AD',
-      sourceType: 'directory',
-      connectionMode: 'authenticator',
-      authenticator: 'corp',
-      options: { baseDn: 'dc=AD' },
-      users: ON,
-      departments: { ...place, departmentName: 'Late' },
-    };
     const changed = {
       status: 409,
       body: { error: { reason: 'USER_SYNC_SOURCE_CHANGED' } },
@@ -1037,11 +1029,6 @@ describe('where departments go', () => {
           status: 204,
         });
     };
-
-    atCheckpoint('change:saved', removeAll);
-    expect(await send('POST', '/sources', input)).toMatchObject(changed);
-    expect(await sources()).toEqual([]);
-    expect(await units()).toEqual({ HQ: hq });
 
     const source = await addSource('AD');
     const save = async (departmentName: string) => {
@@ -1068,31 +1055,39 @@ describe('where departments go', () => {
     expect(await select('userSyncDepartments')).toEqual([]);
   });
 
-  it('is finished before the source can be removed', async () => {
+  it('rolls back the source together with a failed department write', async () => {
     const hq = await addUnit('HQ');
-    let removal: Promise<Answer> | undefined;
-    let configured = false;
-    const { changeListeners } = testApp.application.container.resolve(
-      departmentExtensionsToken,
-    );
-    // While the department is being written.
-    const stop = changeListeners.add(async () => {
-      const path = Object.keys((await store.read()).entries).find((entry) =>
-        entry.startsWith('userSync.sources.'),
-      )!;
-      removal ??= send('DELETE', `/sources/${path.split('.')[2]}`);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      configured = path in (await store.read()).entries;
-    });
-    release.push(stop);
-    await addSource('AD', {
-      parentId: hq,
-      createDepartment: true,
-      departmentName: 'Plant',
-    });
-    expect(configured).toBe(true);
-    expect(await removal).toMatchObject({ status: 204 });
-    expect(await select('userSyncDepartments')).toEqual([]);
+    let inside = 0;
+    const stop = testApp.application.container
+      .resolve(departmentExtensionsToken)
+      .changeListeners.add(async (_, db) => {
+        inside = (
+          await db.query.selectFrom('userSyncSources').select(['id']).execute()
+        ).length;
+        throw new Error('rollback');
+      });
+    try {
+      const answer = await send('POST', '/sources', {
+        name: 'AD',
+        sourceType: 'directory',
+        connectionMode: 'authenticator',
+        authenticator: 'corp',
+        options: { baseDn: 'dc=AD' },
+        users: ON,
+        departments: {
+          ...PLACE,
+          parentId: hq,
+          createDepartment: true,
+          departmentName: 'Plant',
+        },
+      });
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(inside).toBe(1);
+      expect(await select('userSyncSources')).toEqual([]);
+      expect(await units()).toEqual({ HQ: hq });
+    } finally {
+      stop();
+    }
   });
 
   it('is created again when the source is saved after it was deleted, unless its name is taken', async () => {

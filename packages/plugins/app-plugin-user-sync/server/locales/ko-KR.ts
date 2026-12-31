@@ -10,9 +10,6 @@ const koKR: UserSyncServerResource = {
     identityLocked:
       '데이터가 기록되어 연결 방식, 인증 방법, 외부 ID 설정을 변경할 수 없습니다.',
     secretRequired: '서버 주소가 변경되었습니다. 비밀번호를 다시 입력하세요.',
-    readOnly: '이 애플리케이션에서는 설정을 저장할 수 없습니다.',
-    inDeployment:
-      '이 소스는 배포 구성에 정의되어 있어 그곳에서만 삭제할 수 있습니다.',
     testLimit: '연결 테스트가 너무 많습니다. 1분 후 다시 시도하세요.',
     testUnsupported: '이 소스 유형은 연결 테스트를 지원하지 않습니다.',
     typeUnknown: '이 소스 유형의 플러그인이 활성화되어 있지 않습니다.',
@@ -43,7 +40,6 @@ const koKR: UserSyncServerResource = {
     runNotFound: '이 동기화가 더 이상 존재하지 않습니다.',
     sourceUnavailable:
       '이 소스에 문제가 있어 동기화할 수 없습니다. 설정을 확인하세요.',
-    configBusy: '다른 설정을 저장하는 중입니다. 다시 시도하세요.',
     choiceInvalid:
       '더 이상 사용할 수 없는 처리 방법이 있습니다. 다시 선택하세요.',
   },

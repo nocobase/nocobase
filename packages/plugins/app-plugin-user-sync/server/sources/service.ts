@@ -1,12 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import {
-  namedEntryConfig,
-  type AppConfigAccessor,
-  type NamedEntryChangePlan,
-} from '@nocobase/app-server/config';
-import type { DatabaseConnection } from '@nocobase/db';
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+} from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -28,12 +27,11 @@ import type {
 } from '../../shared/contracts.js';
 import {
   isEmpty,
-  isGroup,
   valueAt,
   withValue,
   type Values,
 } from '../../shared/values.js';
-import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import type { SourceEntry } from '../config.js';
 import {
   DepartmentNameTakenError,
   DepartmentPlacementError,
@@ -67,7 +65,6 @@ import {
   departmentsOf,
   forgetSource,
   hasWritten,
-  invalidateDraft,
   lastRunOf,
   writingRun,
   writtenIdentity,
@@ -85,8 +82,6 @@ import {
 
 /** How often one person may test a connection: each test reaches a system outside the application. */
 const TESTS_PER_MINUTE = 10;
-/** How often a save is tried again when another setting of the application was saved meanwhile. */
-const SAVE_ATTEMPTS = 3;
 
 export interface SourceServiceOptions {
   readonly config: AppConfigAccessor;
@@ -122,15 +117,15 @@ export interface SourceService {
   ): Promise<SourceDetail>;
   remove(text: RequestText, id: string, actor: string): Promise<void>;
   test(text: RequestText, input: SourceTestInput, actor: string): Promise<void>;
-  listTypes(text: RequestText): {
+  listTypes(text: RequestText): Promise<{
     data: readonly SourceTypeView[];
     meta: SourceTypeListMeta;
-  };
+  }>;
   previewDefaults(
     text: RequestText,
     type: string,
     input: DefaultsPreviewInput,
-  ): DefaultsPreview;
+  ): Promise<DefaultsPreview>;
   parentDepartments(
     text: RequestText,
     sourceId?: string,
@@ -148,10 +143,8 @@ export interface SourceService {
     id: string,
     placement: DepartmentPlacement,
     actor: string,
-    valid: () => boolean,
+    valid: () => Promise<boolean>,
   ) => Promise<boolean>;
-  readonly configuredIds: () => ReadonlySet<string>;
-  readonly storeWritable: () => boolean;
 }
 
 export const sourceServiceToken: ServiceToken<SourceService> =
@@ -161,12 +154,14 @@ export function createSourceService(
   options: SourceServiceOptions,
 ): SourceService {
   const { config, types } = options;
-  const entries = namedEntryConfig(config, SOURCES_PATH);
 
   const { catalog } = options;
   const configured = () => catalog.configured();
-  const requireEntry = (text: RequestText, id: string): SourceEntry => {
-    const entry = configured().get(id);
+  const requireEntry = async (
+    text: RequestText,
+    id: string,
+  ): Promise<SourceEntry> => {
+    const entry = await catalog.find(id);
     if (!entry)
       throw userSyncError(text, {
         status: 'NOT_FOUND',
@@ -185,12 +180,6 @@ export function createSourceService(
   const linkedAuthenticator = (
     entry: Pick<SourceEntry, 'authenticator' | 'sourceType'>,
   ) => catalog.linkedAuthenticator(entry);
-
-  const storeWritable = (): boolean =>
-    !!config.update &&
-    config
-      .namedEntries?.()
-      .some(({ path, writable }) => path === SOURCES_PATH && writable) === true;
 
   /** Why a department cannot be the parent of what a source syncs, or `undefined`. */
   const parentProblem = async (
@@ -222,6 +211,7 @@ export function createSourceService(
     id: string,
     entry: SourceEntry,
   ): Promise<SourceProblem[]> => {
+    if (entry.unreadable) return ['settingsUnreadable'];
     if (!types.get(entry.sourceType)) return ['pluginDisabled'];
     const problems: SourceProblem[] = [];
     if (entry.connectionMode === 'authenticator' && !linkedAuthenticator(entry))
@@ -302,7 +292,9 @@ export function createSourceService(
     existing?: { readonly id: string; readonly entry: SourceEntry },
   ): Promise<SourceEntry> => {
     const type = requireType(text, input.sourceType);
-    const others = [...configured()].filter(([id]) => id !== existing?.id);
+    const others = [...(await configured())].filter(
+      ([id]) => id !== existing?.id,
+    );
     const name = input.name.trim();
     if (others.some(([, other]) => sameName(other.name, name)))
       throw userSyncError(text, {
@@ -368,9 +360,6 @@ export function createSourceService(
           : {}),
       },
       createdAt: existing?.entry.createdAt ?? new Date().toISOString(),
-      ...(existing?.entry.confirmedRunId
-        ? { confirmedRunId: existing.entry.confirmedRunId }
-        : {}),
       version: randomUUID(),
     };
   };
@@ -565,20 +554,11 @@ export function createSourceService(
           ),
       ));
 
-  /**
-   * Keeps a sync from writing what was read from the directory the source no longer points at. Only the sync that was
-   * confirmed last can write, and `saved` names it: another one that is confirmed from now on changes the configuration,
-   * so that saving this change fails and everything is checked again.
-   */
-  const stopConfirmedSync = async (
+  const checkWriting = async (
     text: RequestText,
     id: string,
-    saved: SourceEntry,
-  ): Promise<void> => {
-    await checkpoint('change:configRead');
-    const db = options.connection();
-    if (saved.confirmedRunId) await invalidateDraft(db, saved.confirmedRunId);
-    await checkpoint('change:draftInvalidated');
+    db: DatabaseConnection,
+  ) => {
     const writing = await writingRun(db);
     if (writing?.sourceId === id)
       throw userSyncError(text, {
@@ -588,7 +568,6 @@ export function createSourceService(
         params: { name: writing.sourceName },
         metadata: { sourceName: writing.sourceName },
       });
-    await checkpoint('change:draftRead');
   };
 
   const changedError = (text: RequestText) =>
@@ -598,44 +577,8 @@ export function createSourceService(
       text: 'errors.sourceChanged',
     });
 
-  /**
-   * Whoever saves or removes a source holds this. The configuration cannot be read in the transaction that creates a
-   * department, so whoever creates one holds it too, and the source stays as it was read before.
-   */
   const alone = <T>(id: string, run: () => Promise<T>): Promise<T> =>
     options.exclusive(`user-sync:source:${id}`, run);
-
-  /**
-   * Saves what `plan` makes of the newest configuration. The store compares the revision of the whole configuration, so
-   * a save elsewhere makes it start over; `plan` then checks again and refuses when the source itself changed.
-   */
-  const save = async <T>(
-    text: RequestText,
-    id: string,
-    actor: string,
-    plan: () => Promise<{ change: NamedEntryChangePlan; result: T }>,
-  ): Promise<T> => {
-    for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
-      await config.reload();
-      if (!config.update || !config.revisions)
-        throw userSyncError(text, {
-          status: 'FAILED_PRECONDITION',
-          reason: 'USER_SYNC_SETTINGS_READ_ONLY',
-          text: 'errors.readOnly',
-        });
-      const expectedRevision = config.revisions().store;
-      const { change, result } = await plan();
-      try {
-        await alone(id, () =>
-          entries.commit(change, { expectedRevision, actor }),
-        );
-        return result;
-      } catch (error) {
-        if (!isRevisionConflict(error)) throw error;
-      }
-    }
-    throw changedError(text);
-  };
 
   const ensureDepartment: SourceService['ensureDepartment'] = (
     id,
@@ -645,7 +588,7 @@ export function createSourceService(
   ) =>
     alone(id, async () => {
       await config.reload();
-      if (!valid()) return false;
+      if (!(await valid())) return false;
       const directory = options.departments();
       if (
         directory &&
@@ -657,61 +600,57 @@ export function createSourceService(
       return true;
     });
 
-  /**
-   * Creates the department the settings just saved ask for. The configuration cannot be written in the transaction of the
-   * departments, so it is saved first and taken back when the department cannot be created. If the process ends between
-   * the two, the first sync creates it; the other order would leave a department nobody knows of.
-   */
-  const createDepartment = async (
+  // Validate the form outside the department lock. Check the version again under
+  // the database lock shared with confirmation before committing anything.
+  const save = async (
     text: RequestText,
     id: string,
     next: SourceEntry,
-    saved: SourceEntry | undefined,
     actor: string,
-  ): Promise<void> => {
-    const placement = placementOf(departmentSettings(next));
-    if (!placement) return;
-    const changed = changedError(text);
-    try {
-      await checkpoint('change:saved');
-      // Otherwise somebody saved or removed the source since: these settings are neither to be applied nor to be taken
-      // back.
-      if (
-        !(await ensureDepartment(
-          id,
-          placement,
-          actor,
-          () => configured().get(id)?.version === next.version,
-        ))
-      )
-        throw changed;
-    } catch (error) {
-      if (error === changed) throw error;
-      try {
-        await save(text, id, actor, () => {
-          const current = requireEntry(text, id);
-          // Somebody saved the source since; that is no longer ours to take back.
-          if (current.version !== next.version) throw changedError(text);
-          if (saved)
-            return Promise.resolve({
-              change: entries.planCreate(id, {
-                ...saved,
-                confirmedRunId: current.confirmedRunId,
-              }),
-              result: undefined,
+    saved?: SourceEntry,
+  ) => {
+    const identityChanged = saved && changesIdentity(saved, next);
+    await checkpoint('change:configRead');
+    const persist = async (db: DatabaseConnection) => {
+      if (saved) {
+        await catalog.lock(db, id);
+        const current = await catalog.find(id, db);
+        if (!current || current.unreadable || current.version !== saved.version)
+          throw changedError(text);
+        if (identityChanged) {
+          await checkWriting(text, id, db);
+          if (await hasWritten(db, id))
+            throw userSyncError(text, {
+              status: 'FAILED_PRECONDITION',
+              reason: 'USER_SYNC_SOURCE_IDENTITY_LOCKED',
+              text: 'errors.identityLocked',
             });
-          const change = entries.planDelete(id);
-          if (!change.ok) throw changedError(text);
-          return Promise.resolve({ change, result: undefined });
-        });
-      } catch (failure) {
-        options.warn(
-          { sourceId: id, ...errorDetails(failure) },
-          'The settings of a sync source could not be taken back.',
-        );
+        }
       }
-      throw departmentProblem(text, error);
-    }
+      await catalog.save(db, id, next, !saved);
+      await checkpoint('change:written');
+    };
+    const placement = placementOf(departmentSettings(next));
+    await checkpoint('change:saved');
+    await alone(id, async () => {
+      const directory = options.departments();
+      try {
+        if (
+          directory &&
+          placement &&
+          (await missingContainer(options.connection(), id, placement, () =>
+            directory.list(),
+          ))
+        )
+          await createContainer(directory, id, placement, actor, persist);
+        else await options.connection().transaction(persist);
+      } catch (error) {
+        // Another source may have claimed the name or authenticator since validation.
+        if (isUniqueConstraintViolation(error)) throw changedError(text);
+        throw departmentProblem(text, error);
+      }
+    });
+    return describe(text, id, next);
   };
 
   const summaryOf = async (
@@ -733,15 +672,12 @@ export function createSourceService(
   return {
     problems: problemsOf,
     ensureDepartment,
-    configuredIds: () => savedSourceIds(config),
-    storeWritable,
-
     async list(text, { page, pageSize, orderBy }) {
       const db = options.connection();
       const [field, direction] = orderBy.split(' ');
       const sign = direction === 'desc' ? -1 : 1;
       const all = await Promise.all(
-        [...configured()].map(async (source) => ({
+        [...(await configured())].map(async (source) => ({
           source,
           lastRun: await lastRunOf(db, source[0]),
         })),
@@ -771,81 +707,61 @@ export function createSourceService(
           page,
           pageSize,
           writing: await writingRun(db),
-          storeWritable: storeWritable(),
           hasSourceTypes: types.list().length > 0,
         },
       };
     },
 
-    get: async (text, id) => describe(text, id, requireEntry(text, id)),
+    get: async (text, id) => describe(text, id, await requireEntry(text, id)),
 
     async create(text, input, actor) {
       const id = randomBytes(8).toString('hex');
-      const created = await save(text, id, actor, async () => {
-        const next = await checked(text, id, input);
-        return { change: entries.planCreate(id, next), result: next };
-      });
-      await createDepartment(text, id, created, undefined, actor);
-      return describe(text, id, requireEntry(text, id));
+      await config.reload();
+      return save(text, id, await checked(text, id, input), actor);
     },
 
     async update(text, id, { version, ...change }, actor) {
-      const { next, before } = await save(text, id, actor, async () => {
-        const saved = requireEntry(text, id);
-        if ((saved.version ?? '') !== version) throw changedError(text);
-        const type = requireType(text, saved.sourceType);
-        const next = await checked(text, id, mergeChange(saved, type, change), {
-          id,
-          entry: saved,
+      await config.reload();
+      const saved = await requireEntry(text, id);
+      if (saved.unreadable)
+        throw userSyncError(text, {
+          status: 'FAILED_PRECONDITION',
+          reason: 'USER_SYNC_SOURCE_UNAVAILABLE',
+          text: 'connection.CONFIG_INVALID',
         });
-        if (changesIdentity(saved, next)) {
-          await stopConfirmedSync(text, id, saved);
-          if (await hasWritten(options.connection(), id))
-            throw userSyncError(text, {
-              status: 'FAILED_PRECONDITION',
-              reason: 'USER_SYNC_SOURCE_IDENTITY_LOCKED',
-              text: 'errors.identityLocked',
-            });
-        }
-        // Setting the entry as a whole also removes the values that were emptied.
-        return {
-          change: entries.planCreate(id, next),
-          result: { next, before: saved },
-        };
-      });
-      await createDepartment(text, id, next, before, actor);
-      return describe(text, id, requireEntry(text, id));
+      if ((saved.version ?? '') !== version) throw changedError(text);
+      const next = await checked(
+        text,
+        id,
+        mergeChange(saved, requireType(text, saved.sourceType), change),
+        { id, entry: saved },
+      );
+      return save(text, id, next, actor, saved);
     },
 
-    async remove(text, id, actor) {
-      let version: string | undefined;
-      await save(text, id, actor, async () => {
-        const saved = requireEntry(text, id);
-        if (version !== undefined && version !== (saved.version ?? ''))
-          throw changedError(text);
-        version = saved.version ?? '';
-        await stopConfirmedSync(text, id, saved);
-        const change = entries.planDelete(id);
-        if (!change.ok)
-          throw userSyncError(text, {
-            status: 'FAILED_PRECONDITION',
-            reason: 'USER_SYNC_SETTINGS_READ_ONLY',
-            text:
-              change.reason === 'inDeployment'
-                ? 'errors.inDeployment'
-                : 'errors.readOnly',
-          });
-        return { change, result: undefined };
-      });
-      await config.reload();
-      // Only after the source is gone: without them its next sync would create every account again.
-      await forgetSource(options.connection(), id, savedSourceIds(config));
+    async remove(text, id) {
+      const saved = await requireEntry(text, id);
+      await checkpoint('change:configRead');
+      await alone(id, () =>
+        options.connection().transaction(async (db) => {
+          await catalog.lock(db, id);
+          const current = await catalog.find(id, db);
+          if (!current || current.version !== saved.version)
+            throw changedError(text);
+          await checkWriting(text, id, db);
+          await db.query
+            .deleteFrom('userSyncSources')
+            .where('id', '=', id)
+            .execute();
+          await forgetSource(db, id);
+        }),
+      );
     },
 
     async test(text, input, actor) {
       const type = requireType(text, input.sourceType);
       const saved = input.sourceId
-        ? requireEntry(text, input.sourceId)
+        ? await requireEntry(text, input.sourceId)
         : undefined;
       const known = saved?.sourceType === type.type ? saved : undefined;
       if (!type.test || !type.connectionFields?.length)
@@ -868,9 +784,9 @@ export function createSourceService(
       if (failure) throw connectionFailed(text, type.type, failure);
     },
 
-    listTypes(text) {
+    async listTypes(text) {
       const used = new Map(
-        [...configured()].flatMap(([id, entry]) =>
+        [...(await configured())].flatMap(([id, entry]) =>
           entry.connectionMode === 'authenticator' && entry.authenticator
             ? [[entry.authenticator, id] as const]
             : [],
@@ -913,7 +829,7 @@ export function createSourceService(
       };
     },
 
-    previewDefaults(text, typeName, input) {
+    async previewDefaults(text, typeName, input) {
       const type = requireType(text, typeName);
       let defaults: Values;
       try {
@@ -932,7 +848,7 @@ export function createSourceService(
           connection = type.authenticator.toConnection(entry);
         } else {
           const saved = input.sourceId
-            ? configured().get(input.sourceId)
+            ? await catalog.find(input.sourceId)
             : undefined;
           // The form may be half filled in, so nothing is required yet.
           connection = checkSettings(
@@ -1039,23 +955,6 @@ function mergeChange(
   };
 }
 
-/** Every source any layer of the configuration names, including one that is left out because a setting is broken. */
-function savedSourceIds(config: AppConfigAccessor): ReadonlySet<string> {
-  const layers = config.layers?.({ redacted: true });
-  return new Set(
-    [
-      config.raw(),
-      layers?.defaults,
-      layers?.overrides,
-      layers?.store,
-      ...(layers?.deployment?.map(({ values }) => values) ?? []),
-    ].flatMap((values) => {
-      const sources = valueAt(values, SOURCES_PATH);
-      return isGroup(sources) ? Object.keys(sources) : [];
-    }),
-  );
-}
-
 function sameName(left: string, right: string): boolean {
   const key = (name: string): string =>
     name.trim().normalize('NFKC').toLowerCase();
@@ -1064,14 +963,6 @@ function sameName(left: string, right: string): boolean {
 
 function compare(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function isRevisionConflict(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    error.code === 'CONFIG_REVISION_CONFLICT'
-  );
 }
 
 function isApiError(error: unknown): boolean {

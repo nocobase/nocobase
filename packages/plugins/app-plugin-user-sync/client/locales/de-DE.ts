@@ -34,9 +34,6 @@ const deDE: UserSyncClientLocale = {
     writing:
       'Diese Quelle wird gerade synchronisiert. Versuchen Sie es danach erneut.',
     moreOf: 'Aktionen für {{name}}',
-    readOnly:
-      'Diese Anwendung kann keine Einstellungen speichern. Quellen lassen sich hier nicht hinzufügen, bearbeiten oder löschen.',
-    readOnlyShort: 'Diese Anwendung kann keine Einstellungen speichern.',
     emptyTitle: 'Noch keine Quellen',
     emptyDescription:
       'Fügen Sie eine Quelle hinzu, um deren Benutzer und Abteilungen zu synchronisieren.',
@@ -69,6 +66,8 @@ const deDE: UserSyncClientLocale = {
     failed: 'Fehlgeschlagen',
   },
   problem: {
+    settingsUnreadable:
+      'Die Quelleneinstellungen konnten nicht entschlüsselt werden. Prüfen Sie die Verschlüsselungsschlüssel.',
     of: 'Probleme von {{name}}',
     pluginDisabled: 'Das Plugin dieser Quelle ist nicht aktiviert',
     authenticatorMissing: 'Die Anmeldemethode wurde entfernt',
@@ -222,8 +221,6 @@ const deDE: UserSyncClientLocale = {
     confirm: 'Bestätigen und schreiben',
     confirmNoWrite: 'Bestätigen',
     submitting: 'Wird gesendet',
-    configBusy:
-      'Andere Einstellungen werden gerade gespeichert. Klicken Sie erneut auf „Bestätigen und schreiben“.',
     write: 'Änderungen schreiben',
     writeHint: 'Sie können diese Seite verlassen. Das Schreiben läuft weiter.',
     writing: 'Änderungen aus „{{name}}“ werden geschrieben',

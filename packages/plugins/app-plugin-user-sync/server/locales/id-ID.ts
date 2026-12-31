@@ -11,9 +11,6 @@ const idID: UserSyncServerResource = {
     identityLocked:
       'Data sudah ditulis, jadi mode koneksi, metode masuk, dan pengaturan ID eksternal tidak dapat diubah.',
     secretRequired: 'Alamat server berubah. Masukkan kembali kata sandi.',
-    readOnly: 'Aplikasi ini tidak dapat menyimpan pengaturan.',
-    inDeployment:
-      'Sumber ini ditentukan oleh deployment dan hanya dapat dihapus di sana.',
     testLimit: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',
     testUnsupported: 'Jenis sumber ini tidak mendukung uji koneksi.',
     typeUnknown: 'Plugin untuk jenis sumber ini belum diaktifkan.',
@@ -46,7 +43,6 @@ const idID: UserSyncServerResource = {
     runNotFound: 'Sinkronisasi ini sudah tidak ada.',
     sourceUnavailable:
       'Sumber ini bermasalah dan tidak dapat disinkronkan. Periksa pengaturannya.',
-    configBusy: 'Pengaturan lain sedang disimpan. Coba lagi.',
     choiceInvalid: 'Beberapa pilihan tidak lagi tersedia. Pilih kembali.',
   },
   connection: {

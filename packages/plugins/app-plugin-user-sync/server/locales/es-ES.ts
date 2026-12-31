@@ -13,9 +13,6 @@ const esES: UserSyncServerResource = {
       'Ya se escribieron datos, así que no se pueden cambiar el modo de conexión, el método de acceso ni la configuración del ID externo.',
     secretRequired:
       'La dirección del servidor cambió. Vuelve a introducir la contraseña.',
-    readOnly: 'Esta aplicación no puede guardar la configuración.',
-    inDeployment:
-      'Esta fuente está definida en el despliegue y solo se puede eliminar allí.',
     testLimit:
       'Demasiadas pruebas de conexión. Inténtalo de nuevo en un minuto.',
     testUnsupported: 'Este tipo de fuente no permite probar la conexión.',
@@ -51,7 +48,6 @@ const esES: UserSyncServerResource = {
     runNotFound: 'Esta sincronización ya no existe.',
     sourceUnavailable:
       'Este origen tiene un problema y no se puede sincronizar. Compruebe su configuración.',
-    configBusy: 'Se están guardando otros ajustes. Inténtelo de nuevo.',
     choiceInvalid: 'Algunas opciones ya no son posibles. Elija de nuevo.',
   },
   connection: {

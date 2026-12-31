@@ -33,9 +33,6 @@ const esES: UserSyncClientLocale = {
     syncing: 'Sincronizando',
     writing: 'Este origen se está sincronizando. Inténtalo cuando termine.',
     moreOf: 'Acciones de {{name}}',
-    readOnly:
-      'Esta aplicación no puede guardar ajustes, así que aquí no se pueden añadir, editar ni eliminar orígenes.',
-    readOnlyShort: 'Esta aplicación no puede guardar ajustes.',
     emptyTitle: 'Aún no hay orígenes',
     emptyDescription:
       'Añade un origen para sincronizar sus usuarios y departamentos.',
@@ -68,6 +65,8 @@ const esES: UserSyncClientLocale = {
     failed: 'Con errores',
   },
   problem: {
+    settingsUnreadable:
+      'No se pudo descifrar la configuración del origen. Comprueba las claves de cifrado.',
     of: 'Problemas de {{name}}',
     pluginDisabled: 'El plugin de este origen no está activado',
     authenticatorMissing: 'El método de acceso se ha eliminado',
@@ -216,8 +215,6 @@ const esES: UserSyncClientLocale = {
     confirm: 'Confirmar y escribir',
     confirmNoWrite: 'Confirmar',
     submitting: 'Enviando',
-    configBusy:
-      'Se están guardando otros ajustes. Haz clic de nuevo en «Confirmar y escribir».',
     write: 'Escribir cambios',
     writeHint: 'Puedes salir de esta página. La escritura continúa.',
     writing: 'Escribiendo los cambios de «{{name}}»',

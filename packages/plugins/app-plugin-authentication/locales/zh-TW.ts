@@ -86,7 +86,6 @@ const zhTW: AuditLocaleResource = {
     },
     usedBy: {
       notificationChannel: '通知管道：{{name}}',
-      userSync: '使用者同步：{{name}}',
     },
     test: {
       connected: '連線正常。',
@@ -112,10 +111,6 @@ const zhTW: AuditLocaleResource = {
       inUse: '{{name}} 正在使用中：{{labels}}。請先在那裡換用其他驗證器。',
       identityChange:
         '此修改可能導致 {{total}} 個已連結帳號無法登入。請確認後繼續。',
-      identityChangeUsedBy:
-        '此修改可能導致使用此驗證器的同步來源無法同步：{{names}}。請確認後繼續。',
-      identityChangeLinkedAndUsedBy:
-        '此修改可能導致 {{total}} 個已連結帳號無法登入，使用此驗證器的同步來源無法同步：{{names}}。請確認後繼續。',
       lastSignInMethod: '這是最後一種可用的登入方式，請先啟用其他登入方式。',
       secretRequired:
         '位址指向另一台伺服器，請重新填寫密鑰。如果密鑰由部署設定，請在部署設定中修改位址。',

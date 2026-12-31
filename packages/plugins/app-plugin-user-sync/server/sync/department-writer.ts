@@ -176,12 +176,14 @@ export async function createContainer(
   sourceId: string,
   placement: DepartmentPlacement,
   actorId: string,
+  persist?: (db: DatabaseConnection) => Promise<void>,
 ): Promise<void> {
   const { parentId, containerName } = placement;
   let departmentId: string | undefined;
   await directory.write(
     actorId,
     async (draft, db) => {
+      await persist?.(db);
       const missing = await missingContainer(db, sourceId, placement, () =>
         Promise.resolve(draft.departments.values()),
       );

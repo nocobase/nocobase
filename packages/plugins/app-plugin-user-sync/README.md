@@ -13,7 +13,7 @@ pnpm nocobase plugin register user-sync
 - Add, edit and delete sources. Each source names its directory, chooses whether to sync users, departments or both, and says how existing accounts are linked.
 - Connect a source through an authenticator from System settings › Authentication, or with connection settings of its own, as far as its plugin supports either. One authenticator serves one source.
 - Test the connection of a source with its own settings, including settings that are not saved yet.
-- Say on the list why a source cannot be used: its plugin is not enabled, its authenticator was removed, the attribute of its external ID was changed, its parent department was deleted, or the department plugin is not enabled.
+- Say on the list why a source cannot be used: its settings cannot be decrypted, its plugin is not enabled, its authenticator was removed, the attribute of its external ID was changed, its parent department was deleted, or the department plugin is not enabled.
 - Sync the users and departments of a source: read them, review the departments whose name is taken and the users who may already have an account, preview every change, and write only after a confirmation.
 - Keep a history of every confirmed sync, with what happened to each department and user.
 
@@ -33,9 +33,19 @@ Only one source is written at a time in an application. Starting a sync replaces
 
 ## Settings
 
-Sources are saved in the application's configuration under `userSync.sources` and apply immediately. The connection settings of a source are encrypted as a whole. A secret is never sent back to the page, and leaving it empty keeps the saved one. When a server address changes, every secret has to be entered again, for a save as well as for a test: otherwise a saved password could be sent to another server.
+Manage sources in System settings › User sync. Saves take effect immediately in the `userSyncSources` table. The connection settings of a source are encrypted as a whole. A secret is never sent back to the page, and leaving it empty keeps the saved one. When a server address changes, every secret has to be entered again, for a save as well as for a test: otherwise a saved password could be sent to another server.
 
-An application that cannot save configuration shows the sources and offers no change.
+Deleting an authenticator leaves its sources unavailable. Restore the same name, type and external ID attribute to resume syncing. Changing that attribute asks for confirmation only for linked accounts.
+
+### Upgrading from configuration storage
+
+Stop all instances and back up the database, configuration and secrets keys together. Remove file or environment definitions of `userSync.sources` before starting the new version. Sources defined only there must be added on the page. If they have existing links, first materialize the complete settings under their original IDs in the old database store using the old version, then verify them without the file overrides. Recreating a source on the page gives it a new ID.
+
+Run `pnpm nocobase db apply` with the original keys. Migration `202612310001_create_user_sync_sources` moves database store entries and removes the old paths, keeping IDs and links. It encrypts connection and option fields even for unavailable plugins. If the migration reports incomplete settings, complete the source in the old database store and retry. Check the source list and preview a sync before resuming writes. For a custom store, transfer the entries into the database store before upgrading.
+
+When rotating encryption keys, keep the user sync plugin registered. Keep the previous keys until `pnpm nocobase secrets rotate` has finished and `pnpm nocobase secrets status` shows no values left to reseal. If a source cannot be decrypted, restore the matching key before trying to edit or sync it. Deleting the source removes its settings and links.
+
+To roll back, stop writes and check `pnpm nocobase db rollback --dry-run`. If only this migration is listed, run `pnpm nocobase db rollback` with the new code and keys, then restore the old code. Otherwise restore the matching backup as a unit. Rollback needs the configuration tables, enough space in the store and no conflicting source entries.
 
 ## Permission
 

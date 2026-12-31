@@ -12,9 +12,6 @@ const jaJP: UserSyncServerResource = {
       'データが書き込まれているため、接続方法、認証方法、外部 ID の設定は変更できません。',
     secretRequired:
       'サーバーアドレスが変更されました。パスワードを再入力してください。',
-    readOnly: 'このアプリケーションでは設定を保存できません。',
-    inDeployment:
-      'この同期元はデプロイ設定で定義されているため、そこでのみ削除できます。',
     testLimit: '接続テストの回数が多すぎます。1 分後にやり直してください。',
     testUnsupported: 'この種類の同期元は接続テストに対応していません。',
     typeUnknown: 'この種類の同期元のプラグインは有効になっていません。',
@@ -46,7 +43,6 @@ const jaJP: UserSyncServerResource = {
     runNotFound: 'この同期は存在しません。',
     sourceUnavailable:
       'この同期元には問題があるため同期できません。設定を確認してください。',
-    configBusy: '他の設定を保存中です。やり直してください。',
     choiceInvalid: '選択できなくなった処理方法があります。選び直してください。',
   },
   connection: {

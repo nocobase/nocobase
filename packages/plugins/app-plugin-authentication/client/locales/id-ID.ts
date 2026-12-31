@@ -335,8 +335,6 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Ubah cara mengenali akun?',
       description:
         '{{name}} memiliki {{total}} akun tertaut. Setelah perubahan ini, penyedia mungkin mengenali orang-orang ini secara berbeda dan mereka mungkin tidak dapat masuk lagi.',
-      usedBySync:
-        '"{{names}}" menggunakan metode ini. Setelah perubahan ini, sumber sinkronisasi yang sudah menulis data tidak dapat disinkronkan lagi sampai Anda memulihkan nilainya atau menambahkan sumber dengan metode baru.',
       action: 'Tetap ubah',
     },
     actionsFor: 'Tindakan untuk {{name}}',

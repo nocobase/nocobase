@@ -201,6 +201,7 @@
     }
   },
   "devDependencies": {
+    "@nocobase/app-plugin-config": "workspace:*",
     "@nocobase/app-plugin-users": "workspace:*",
     "@nocobase/app-skills": "workspace:*",
     "@nocobase/app-testing": "workspace:*",

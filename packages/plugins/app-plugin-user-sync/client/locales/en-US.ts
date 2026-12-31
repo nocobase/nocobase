@@ -32,9 +32,6 @@ const enUS = {
     syncing: 'Syncing',
     writing: 'This source is being synced. Try again once it finishes.',
     moreOf: 'Actions for {{name}}',
-    readOnly:
-      'This application cannot save settings, so sources cannot be added, edited or deleted here.',
-    readOnlyShort: 'This application cannot save settings.',
     emptyTitle: 'No sync sources yet',
     emptyDescription: 'Add a source to sync its users and departments.',
   },
@@ -66,6 +63,8 @@ const enUS = {
     failed: 'Failed',
   },
   problem: {
+    settingsUnreadable:
+      'The source settings could not be decrypted. Check the encryption keys.',
     of: 'Problems of {{name}}',
     pluginDisabled: 'The sync source plugin is not enabled',
     authenticatorMissing: 'The authenticator has been removed',
@@ -209,8 +208,6 @@ const enUS = {
     confirm: 'Confirm and write',
     confirmNoWrite: 'Confirm',
     submitting: 'Submitting',
-    configBusy:
-      'Other settings are being saved. Click "Confirm and write" again.',
     write: 'Write changes',
     writeHint: 'You can leave this page. Writing continues.',
     writing: 'Writing the changes from "{{name}}"',

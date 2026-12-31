@@ -1,5 +1,7 @@
-/** What the configuration says about sources, and which directory each of them points at. */
-import { createHash } from 'node:crypto';
+/** Stored sources, and which directory each of them points at. */
+import type { DatabaseConnection } from '@nocobase/db';
+import type { SecretsService } from '@nocobase/app-server/secrets';
+import { randomUUID, createHash } from 'node:crypto';
 
 import type {
   AuthenticatorEntry,
@@ -14,7 +16,7 @@ import {
   withValue,
   type Values,
 } from '../../shared/values.js';
-import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import type { SourceEntry } from '../config.js';
 import {
   UserSyncSourceError,
   type UserSyncAccountPolicy,
@@ -47,22 +49,96 @@ export interface OpenSource {
 
 export class SourceCatalog {
   public constructor(
+    private readonly connection: () => DatabaseConnection,
+    private readonly secrets: SecretsService,
     private readonly config: AppConfigAccessor,
     private readonly types: UserSyncSourceTypeRegistry,
     private readonly authenticatorTypes: () =>
       Pick<AuthenticatorTypeRegistry, 'get'> | undefined,
   ) {}
 
-  public configured(): ReadonlyMap<string, SourceEntry> {
+  public async find(
+    id: string,
+    db: DatabaseConnection = this.connection(),
+  ): Promise<SourceEntry | undefined> {
+    return (await this.configured(db, id)).get(id);
+  }
+
+  public async configured(
+    db: DatabaseConnection = this.connection(),
+    id?: string,
+  ): Promise<ReadonlyMap<string, SourceEntry>> {
+    const query = db.query
+      .selectFrom('userSyncSources')
+      .select(['id', 'settings', 'sealedSettings']);
+    const rows = await (
+      id === undefined ? query : query.where('id', '=', id)
+    ).execute<{
+      id: string;
+      settings: SourceEntry;
+      sealedSettings: string | null;
+    }>();
     return new Map(
-      Object.entries(
-        this.config.get<Record<string, SourceEntry | undefined>>(
-          SOURCES_PATH,
-        ) ?? {},
-      ).flatMap(([id, entry]) =>
-        entry?.name && entry.sourceType ? [[id, entry] as const] : [],
-      ),
+      rows.map(({ id, settings, sealedSettings }) => {
+        if (sealedSettings === null) return [id, settings];
+        try {
+          const privateFields = JSON.parse(
+            this.secrets.open(sealedSettings, {
+              purpose: 'userSync.source',
+              aad: [id],
+            }),
+          ) as Pick<SourceEntry, 'connection' | 'options'>;
+          return [id, { ...settings, ...privateFields }];
+        } catch {
+          // Keep the public identity for history and deletion, but never use partial settings.
+          return [id, { ...settings, unreadable: true }];
+        }
+      }),
     );
+  }
+
+  // An actual update takes the same row lock on every dialect, including SQLite.
+  public async lock(db: DatabaseConnection, id: string): Promise<void> {
+    await db.query
+      .updateTable('userSyncSources')
+      .set({ lockToken: randomUUID() })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  public async save(
+    db: DatabaseConnection,
+    id: string,
+    entry: SourceEntry,
+    create: boolean,
+  ): Promise<void> {
+    const { connection, options, ...settings } = entry;
+    const sealedSettings =
+      connection || options
+        ? this.secrets.seal(JSON.stringify({ connection, options }), {
+            purpose: 'userSync.source',
+            aad: [id],
+          })
+        : null;
+    const values = {
+      settings,
+      sealedSettings,
+      nameKey: createHash('sha256')
+        .update(entry.name.trim().normalize('NFKC').toLowerCase())
+        .digest('hex'),
+      authenticator: entry.authenticator ?? null,
+    };
+    if (create)
+      await db.query
+        .insertInto('userSyncSources')
+        .values({ id, ...values })
+        .execute();
+    else
+      await db.query
+        .updateTable('userSyncSources')
+        .set(values)
+        .where('id', '=', id)
+        .execute();
   }
 
   public authenticators(): readonly (readonly [string, AuthenticatorEntry])[] {
@@ -93,7 +169,8 @@ export class SourceCatalog {
     readonly connection: Values;
   } {
     const type = this.types.get(entry.sourceType);
-    if (!type) throw new UserSyncSourceError('CONFIG_INVALID');
+    if (entry.unreadable || !type)
+      throw new UserSyncSourceError('CONFIG_INVALID');
     if (entry.connectionMode !== 'authenticator')
       return {
         type,

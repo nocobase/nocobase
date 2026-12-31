@@ -47,7 +47,8 @@ const userSyncListSourceTypes: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
           },
         }),
-        (context) => context.json(sources.listTypes(requestText(context))),
+        async (context) =>
+          context.json(await sources.listTypes(requestText(context))),
       );
     return new Hono().route('/', router);
   });

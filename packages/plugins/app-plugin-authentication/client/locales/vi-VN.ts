@@ -334,8 +334,6 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Thay đổi cách nhận diện tài khoản?',
       description:
         '{{name}} có {{total}} tài khoản đã liên kết. Sau thay đổi này, nhà cung cấp có thể nhận diện những người này theo cách khác và họ có thể không đăng nhập được nữa.',
-      usedBySync:
-        '"{{names}}" đang dùng phương thức này. Sau thay đổi này, các nguồn đồng bộ đã ghi dữ liệu không thể đồng bộ nữa cho đến khi bạn khôi phục giá trị cũ hoặc thêm nguồn với phương thức mới.',
       action: 'Vẫn thay đổi',
     },
     actionsFor: 'Thao tác với {{name}}',

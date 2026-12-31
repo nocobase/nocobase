@@ -32,9 +32,6 @@ const idID: UserSyncClientLocale = {
     syncing: 'Menyinkronkan',
     writing: 'Sumber ini sedang disinkronkan. Coba lagi setelah selesai.',
     moreOf: 'Tindakan untuk {{name}}',
-    readOnly:
-      'Aplikasi ini tidak dapat menyimpan pengaturan, sehingga sumber tidak dapat ditambah, diedit, atau dihapus di sini.',
-    readOnlyShort: 'Aplikasi ini tidak dapat menyimpan pengaturan.',
     emptyTitle: 'Belum ada sumber sinkronisasi',
     emptyDescription:
       'Tambahkan sumber untuk menyinkronkan pengguna dan departemennya.',
@@ -67,6 +64,8 @@ const idID: UserSyncClientLocale = {
     failed: 'Gagal',
   },
   problem: {
+    settingsUnreadable:
+      'Pengaturan sumber tidak dapat didekripsi. Periksa kunci enkripsi.',
     of: 'Masalah pada {{name}}',
     pluginDisabled: 'Plugin sumber sinkronisasi tidak aktif',
     authenticatorMissing: 'Metode masuk telah dihapus',
@@ -212,8 +211,6 @@ const idID: UserSyncClientLocale = {
     confirm: 'Konfirmasi dan tulis',
     confirmNoWrite: 'Konfirmasi',
     submitting: 'Mengirim',
-    configBusy:
-      'Pengaturan lain sedang disimpan. Klik "Konfirmasi dan tulis" lagi.',
     write: 'Tulis perubahan',
     writeHint: 'Anda dapat meninggalkan halaman ini. Penulisan tetap berjalan.',
     writing: 'Menulis perubahan dari "{{name}}"',

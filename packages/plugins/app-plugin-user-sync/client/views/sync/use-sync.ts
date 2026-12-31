@@ -407,12 +407,7 @@ export function useSync(): SyncProcess {
       if (failure.reason === 'USER_SYNC_PLAN_OUTDATED') await reloadPreview();
       // The answer may have been lost on the way back after the sync was confirmed.
       else if (await isConfirmed(run.id)) confirmed();
-      else if (!invalidate(failure))
-        setProblem(
-          failure.reason === 'USER_SYNC_SOURCE_CHANGED'
-            ? t('sync.configBusy')
-            : failure.text,
-        );
+      else if (!invalidate(failure)) setProblem(failure.text);
     } finally {
       setPending(undefined);
     }

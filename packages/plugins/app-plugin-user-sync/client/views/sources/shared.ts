@@ -9,8 +9,6 @@ import type {
 /** What the list hands its drawer through `<Outlet context>`. */
 export interface SourcesOutletContext {
   readonly reload: () => void;
-  /** Whether the application can save settings; true until the list has answered. */
-  readonly storeWritable: boolean;
   /** The sync being written, which keeps every other one from starting. */
   readonly writing: WritingRun | undefined;
 }
@@ -19,7 +17,6 @@ export function useSourcesContext(): SourcesOutletContext {
   return (
     useOutletContext<SourcesOutletContext | undefined>() ?? {
       reload: () => {},
-      storeWritable: true,
       writing: undefined,
     }
   );

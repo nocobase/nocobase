@@ -65,7 +65,7 @@ An entry takes the settings [below](#settings), with these differences:
 - The entry's name is its `providerId`: accounts are linked under it, so it cannot be the name of another sign-in method. `providerId`, `labels` and the `LDAP_*` environment variables do not apply.
 - The page changes the settings it shows. Group mappings (`groups`), client certificates, timeouts, `userDnTemplate`, `userSearch.scope` and `attributes.phone` are set in the deployment only and stay as they are when the page saves. The page accepts the CA certificate as text only, never as a file path.
 
-Changing the external ID attribute of an authenticator that people have signed in with, or that a user synchronization source uses, asks for confirmation first.
+Changing the external ID attribute of an authenticator with linked accounts asks for confirmation. Deleting the authenticator makes a linked sync source unavailable until the same authenticator is restored.
 
 ## Sync users and departments
 

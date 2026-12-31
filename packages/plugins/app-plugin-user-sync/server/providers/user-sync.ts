@@ -1,4 +1,8 @@
 import {
+  createSecretsTableStore,
+  secretsServiceToken,
+} from '@nocobase/app-server/secrets';
+import {
   authenticationToken,
   authenticatorTypesToken,
 } from '@nocobase/app-plugin-authentication/server';
@@ -33,8 +37,25 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     );
     const connection = () =>
       container.resolve(databaseManagerToken).connection();
+    container.resolve(secretsServiceToken).registerStore(
+      createSecretsTableStore({
+        name: NAMESPACE,
+        table: 'userSyncSources',
+        key: 'id',
+        columns: [
+          {
+            column: 'sealedSettings',
+            purpose: 'userSync.source',
+            aad: (row) => [String(row.id)],
+          },
+        ],
+        connection,
+      }),
+    );
     const catalog = () =>
       new SourceCatalog(
+        connection,
+        container.resolve(secretsServiceToken),
         config,
         container.resolve(userSyncSourceTypesToken),
         () => container.resolve(authenticatorTypesToken),
@@ -81,8 +102,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
           container.resolve(authorizationToken).permissionSets,
         problems: sources.problems,
         ensureDepartment: sources.ensureDepartment,
-        configuredIds: sources.configuredIds,
-        storeWritable: sources.storeWritable,
+
         log: { info: log('info'), warn: log('warn') },
       });
     });

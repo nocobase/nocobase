@@ -102,8 +102,8 @@ function: User sync sources
   },
   {
     "key": "user-sync-sources.authenticator-reference",
-    "title": "An administrator looks at an authenticator a source uses",
-    "expected": "Authentication shows that it is used by User sync, with the name of the source, and does not let it be deleted.",
+    "title": "An administrator deletes and restores an authenticator a source uses",
+    "expected": "The authenticator can be deleted. The source shows a warning and cannot sync until an authenticator with the same name, type, and external ID attribute is restored.",
     "permission": true
   },
   {
@@ -127,6 +127,18 @@ function: User sync sources
     "key": "user-sync-sources.ldap-standalone",
     "title": "An administrator adds an LDAP source with its own connection",
     "expected": "The form asks for the directory type, the external ID attribute, one or more servers, a CA certificate and a service account, like an LDAP authenticator. The connection test names a wrong address, certificate or password. Without a sync yet, changing the directory type also changes an external ID attribute that was its default.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.rotate-keys",
+    "title": "An administrator rotates encryption keys and removes the previous key",
+    "expected": "The saved source still opens and passes its connection test without reentering its password.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.unreadable",
+    "title": "An administrator removes a source whose settings cannot be decrypted",
+    "expected": "Only the unreadable source shows a decryption warning. After deletion the other sources and sync history remain accessible.",
     "permission": true
   },
   {

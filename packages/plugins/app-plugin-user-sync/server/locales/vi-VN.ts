@@ -10,9 +10,6 @@ const viVN: UserSyncServerResource = {
     identityLocked:
       'Đã ghi dữ liệu nên không thể thay đổi chế độ kết nối, phương thức đăng nhập và cài đặt ID bên ngoài.',
     secretRequired: 'Địa chỉ máy chủ đã thay đổi. Hãy nhập lại mật khẩu.',
-    readOnly: 'Ứng dụng này không thể lưu cài đặt.',
-    inDeployment:
-      'Nguồn này do cấu hình triển khai định nghĩa và chỉ có thể xóa tại đó.',
     testLimit: 'Kiểm tra kết nối quá nhiều lần. Hãy thử lại sau một phút.',
     testUnsupported: 'Loại nguồn này không hỗ trợ kiểm tra kết nối.',
     typeUnknown: 'Plugin của loại nguồn này chưa được bật.',
@@ -44,7 +41,6 @@ const viVN: UserSyncServerResource = {
     runNotFound: 'Lần đồng bộ này không còn tồn tại.',
     sourceUnavailable:
       'Nguồn này có sự cố nên không thể đồng bộ. Hãy kiểm tra cài đặt.',
-    configBusy: 'Đang lưu các cài đặt khác. Hãy thử lại.',
     choiceInvalid: 'Một số lựa chọn không còn khả dụng. Hãy chọn lại.',
   },
   connection: {

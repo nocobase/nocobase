@@ -14,9 +14,6 @@ const deDE: UserSyncServerResource = {
       'Es wurden bereits Daten geschrieben. Verbindungsart, Anmeldemethode und Einstellungen der externen ID können nicht geändert werden.',
     secretRequired:
       'Die Serveradresse wurde geändert. Geben Sie das Passwort erneut ein.',
-    readOnly: 'Diese Anwendung kann keine Einstellungen speichern.',
-    inDeployment:
-      'Diese Quelle ist in der Bereitstellung definiert und kann nur dort entfernt werden.',
     testLimit:
       'Zu viele Verbindungstests. Versuchen Sie es in einer Minute erneut.',
     testUnsupported: 'Dieser Quelltyp unterstützt keinen Verbindungstest.',
@@ -53,8 +50,6 @@ const deDE: UserSyncServerResource = {
     runNotFound: 'Diese Synchronisierung ist nicht mehr vorhanden.',
     sourceUnavailable:
       'Diese Quelle hat ein Problem und kann nicht synchronisiert werden. Überprüfen Sie ihre Einstellungen.',
-    configBusy:
-      'Andere Einstellungen werden gerade gespeichert. Versuchen Sie es erneut.',
     choiceInvalid:
       'Einige Auswahlen sind nicht mehr möglich. Wählen Sie erneut.',
   },

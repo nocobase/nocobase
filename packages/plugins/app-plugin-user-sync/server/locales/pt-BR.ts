@@ -11,9 +11,6 @@ const ptBR: UserSyncServerResource = {
     identityLocked:
       'Já foram gravados dados, por isso o modo de conexão, o método de acesso e as configurações de ID externo não podem ser alterados.',
     secretRequired: 'O endereço do servidor mudou. Digite a senha novamente.',
-    readOnly: 'Este aplicativo não pode salvar configurações.',
-    inDeployment:
-      'Esta origem é definida na implantação e só pode ser removida lá.',
     testLimit: 'Muitos testes de conexão. Tente novamente em um minuto.',
     testUnsupported: 'Este tipo de origem não permite testar a conexão.',
     typeUnknown: 'O plugin deste tipo de origem não está habilitado.',
@@ -48,7 +45,6 @@ const ptBR: UserSyncServerResource = {
     runNotFound: 'Esta sincronização não existe mais.',
     sourceUnavailable:
       'Esta origem tem um problema e não pode ser sincronizada. Verifique as configurações.',
-    configBusy: 'Outras configurações estão sendo salvas. Tente novamente.',
     choiceInvalid:
       'Algumas escolhas não são mais possíveis. Escolha novamente.',
   },
