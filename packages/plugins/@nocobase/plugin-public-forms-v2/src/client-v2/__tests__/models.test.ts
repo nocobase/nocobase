@@ -8,16 +8,30 @@
  */
 
 import {
+  CascadeSelectFieldModel,
+  CascadeSelectListFieldModel,
   CreateFormModel,
+  DisplayTextFieldModel,
+  DisplayTitleFieldModel,
   FormGridModel,
   FormItemModel,
   FormSubmitActionModel,
+  RecordSelectFieldModel,
   SubFormFieldModel,
   SubFormListFieldModel,
   SubTableColumnModel,
   SubTableFieldModel,
+  overflowMode,
 } from '@nocobase/client-v2';
-import type { FlowEngineContext, FlowModelContext } from '@nocobase/flow-engine';
+import {
+  FlowEngine,
+  type FlowEngineContext,
+  type FlowModelContext,
+  FlowRuntimeContext,
+  shouldHideStepInSettings,
+} from '@nocobase/flow-engine';
+import { render } from '@testing-library/react';
+import { Fragment, createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODELS, PUBLIC_SETTINGS } from '../../common/constants';
 import type { AdminField } from '../../common/types';
@@ -39,6 +53,20 @@ const context = { publicFormsV2Fields: new Map(fields.map((field) => [field.name
 const stepsOf = (Model: Pick<typeof FormItemModel, 'globalFlowRegistry'>, flow: string) =>
   Model.globalFlowRegistry.getFlow(flow)?.steps ?? {};
 
+function fieldContext(available: Map<string, AdminField>) {
+  const engine = new FlowEngine();
+  engine.registerModels({
+    RecordSelectFieldModel,
+    CascadeSelectFieldModel,
+    CascadeSelectListFieldModel,
+    PublicFormV2SubFormModel,
+    PublicFormV2SubFormListModel,
+    PublicFormV2SubTableModel,
+  });
+  engine.context.defineProperty('publicFormsV2Fields', { value: available });
+  return engine.context;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -50,7 +78,7 @@ describe('models', () => {
     );
   });
 
-  it('offer fields that can be published and show the others disabled', () => {
+  it('offers regular fields but keeps attachments and unavailable fields disabled', () => {
     const item = (key: string, use: string) => ({
       key,
       useModel: 'FormItemModel',
@@ -76,14 +104,15 @@ describe('models', () => {
     expect(children.map(({ key, useModel, createModelOptions }) => [key, useModel, !!createModelOptions])).toEqual([
       ['title', MODELS.item, true],
       ['secret', undefined, false],
-      ['photos', MODELS.item, true],
+      ['photos', undefined, false],
       ['formula', undefined, false],
     ]);
     const photos = children[2];
-    expect(photos.createModelOptions()).toMatchObject({
-      use: MODELS.item,
-      subModels: { field: { stepParams: { uploadSettings: { allowSelectExistingRecord: {} } } } },
-    });
+    expect(photos).toMatchObject({ disabled: true });
+    expect(photos.toggleable).toBeUndefined();
+    const label = render(createElement(Fragment, null, photos.label));
+    expect(label.getByText('Photos')).toHaveAttribute('aria-disabled', 'true');
+    expect(children[0].createModelOptions().subModels.field.use).toBe('InputFieldModel');
   });
 
   it('only offer components that the server accepts', () => {
@@ -117,6 +146,67 @@ describe('models', () => {
     expect(Object.keys(stepsOf(PublicFormV2ItemModel, PUBLIC_SETTINGS))).toEqual(['options', 'rows', 'files']);
   });
 
+  it.each([
+    { Model: PublicFormV2ItemModel, flow: 'editItemSettings' },
+    { Model: PublicFormV2ColumnModel, flow: 'subTableColumnSettings' },
+  ])('hides click-to-open and popup settings in display mode ($flow)', async ({ Model, flow }) => {
+    const engine = new FlowEngine();
+    engine.registerActions({ overflowMode });
+    const item = engine.createModel({
+      use: Model,
+      stepParams: { [flow]: { pattern: { pattern: 'readPretty' } } },
+    });
+    const collectionField = { isAssociationField: () => false, getComponentProps: () => ({}) };
+    item.context.defineProperty('collectionField', { value: collectionField });
+    const field = item.setSubModel('field', {
+      use: DisplayTextFieldModel,
+      stepParams: { displayFieldSettings: { clickToOpen: { clickToOpen: true } } },
+    });
+    const display = field.getFlow('displayFieldSettings');
+    const popup = field.getFlow('popupSettings');
+    expect(await shouldHideStepInSettings(field, display, display.steps.clickToOpen)).toBe(true);
+    expect(await shouldHideStepInSettings(field, popup, popup.steps.openView)).toBe(true);
+    expect(await shouldHideStepInSettings(field, display, display.steps.displayStyle)).toBe(false);
+    await field.dispatchEvent('beforeRender');
+    expect(field.props.clickToOpen).toBe(false);
+
+    // Switching the field component must not bring back the association's default popup.
+    item.context.defineProperty('collectionField', { value: { ...collectionField, isAssociationField: () => true } });
+    const title = item.setSubModel('field', { use: DisplayTitleFieldModel });
+    const titleFlow = title.getFlow('displayFieldSettings');
+    expect(await shouldHideStepInSettings(title, titleFlow, titleFlow.steps.clickToOpen)).toBe(true);
+    await title.dispatchEvent('beforeRender');
+    expect(title.props.clickToOpen).toBe(false);
+
+    const ordinary = engine.createModel({ use: DisplayTextFieldModel });
+    const ordinaryFlow = ordinary.getFlow('displayFieldSettings');
+    expect(await shouldHideStepInSettings(ordinary, ordinaryFlow, ordinaryFlow.steps.clickToOpen)).toBe(false);
+  });
+
+  it.each([
+    { Model: PublicFormV2ItemModel, mode: 'quickAdd' },
+    { Model: PublicFormV2ColumnModel, mode: 'modalAdd' },
+  ])('keeps association selection but hides quick creation ($mode)', async ({ Model, mode }) => {
+    const engine = new FlowEngine();
+    const item = engine.createModel({ use: Model });
+    item.context.defineProperty('collectionField', {
+      value: { type: 'belongsToMany', isAssociationField: () => true, getComponentProps: () => ({}) },
+    });
+    const field = item.setSubModel('field', { use: RecordSelectFieldModel });
+    const select = field.getFlow('selectSettings');
+    const popup = field.getFlow('popupSettings');
+    expect(await shouldHideStepInSettings(field, select, select.steps.quickCreate)).toBe(true);
+    expect(await shouldHideStepInSettings(field, popup, popup.steps.openView)).toBe(true);
+    expect(await shouldHideStepInSettings(field, select, select.steps.allowMultiple)).toBe(false);
+    await select.steps.quickCreate.handler(new FlowRuntimeContext(field, select.key), { quickCreate: mode });
+    expect(field.props.quickCreate).toBe('none');
+
+    const ordinary = engine.createModel({ use: RecordSelectFieldModel });
+    expect(await shouldHideStepInSettings(ordinary, select, select.steps.quickCreate)).toBe(false);
+    await select.steps.quickCreate.handler(new FlowRuntimeContext(ordinary, select.key), { quickCreate: mode });
+    expect(ordinary.props.quickCreate).toBe(mode);
+  });
+
   it('offer sub-forms and sub-tables only where related records can be created', () => {
     const inner: AdminField = { name: 'name', title: 'Name', kind: 'text', required: false };
     const nested = { target: 'lines', targetTitle: 'Lines', fields: [inner] };
@@ -127,41 +217,47 @@ describe('models', () => {
       ['user', { name: 'user', title: 'User', ...relation }],
       ['one.user', { name: 'user', title: 'User', ...relation }],
     ]);
-    const engine = { getModelClass: () => FormItemModel };
+    const ctx = fieldContext(available);
     const namesOf = (name: string, ui: string, prefixFieldPath?: string) => {
       const field = { name, interface: ui } as Parameters<typeof FormItemModel.getBindingsByField>[1];
-      const ctx = { publicFormsV2Fields: available, engine, prefixFieldPath } as unknown as FlowEngineContext;
+      ctx.defineProperty('prefixFieldPath', { value: prefixFieldPath });
       return PublicFormV2ItemModel.getBindingsByField(ctx, field).map(({ modelName }) => modelName);
     };
     expect(namesOf('one', 'm2o')).toEqual(['RecordSelectFieldModel', MODELS.subForm]);
     expect(namesOf('many', 'o2m')).toEqual([MODELS.subFormList, MODELS.subTable]);
+    const many = { name: 'many', interface: 'o2m' } as Parameters<typeof FormItemModel.getBindingsByField>[1];
+    expect(PublicFormV2ItemModel.getDefaultBindingByField(ctx, many)?.modelName).toBe(MODELS.subFormList);
     expect(namesOf('user', 'm2o')).toEqual(['RecordSelectFieldModel']);
     expect(namesOf('user', 'm2o', 'one')).toEqual(['RecordSelectFieldModel']);
     // The forms on other pages are not affected.
     expect(FormItemModel.bindings.get('o2m').map(({ modelName }) => modelName)).not.toContain(MODELS.subTable);
   });
 
-  it('start with creating records where choosing one would take it, and with a cascader for trees', () => {
+  it('defaults selectable relations to dropdowns and keeps alternative components available', () => {
     const inner: AdminField = { name: 'name', title: 'Name', kind: 'text', required: false };
     const nested = { target: 'lines', targetTitle: 'Lines', fields: [inner], multiple: true };
     const base = { target: 'lines', targetTitle: 'Lines', isUsers: false, titleFields: [], scopeFields: [] };
-    const relationOf = (name: string, isExclusive: boolean, isTree: boolean): [string, AdminField] => [
+    const relationOf = (name: string, isExclusive: boolean, isTree: boolean, multiple = true): [string, AdminField] => [
       name,
       {
         name,
         title: name,
         kind: 'relation',
         required: false,
-        relation: { ...base, multiple: true, isExclusive, isTree },
-        nested,
+        relation: { ...base, multiple, isExclusive, isTree },
+        nested: { ...nested, multiple },
       },
     ];
     const publicFormsV2Fields = new Map([
       relationOf('taken', true, false),
+      relationOf('child', true, false, false),
+      relationOf('parent', false, false, false),
       relationOf('shared', false, false),
       relationOf('tree', false, true),
+      relationOf('singleTree', false, true, false),
+      relationOf('lines.region', false, true, false),
     ]);
-    const ctx = { publicFormsV2Fields, engine: { getModelClass: () => FormItemModel } } as unknown as FlowEngineContext;
+    const ctx = fieldContext(publicFormsV2Fields);
     const defaultOf = (name: string, ui: string, template?: string) => {
       const field = { name, interface: ui, targetCollection: { template } };
       return PublicFormV2ItemModel.getDefaultBindingByField(
@@ -169,9 +265,34 @@ describe('models', () => {
         field as unknown as Parameters<typeof FormItemModel.getBindingsByField>[1],
       )?.modelName;
     };
-    expect(defaultOf('taken', 'o2m')).toBe(MODELS.subTable);
+    expect(defaultOf('taken', 'o2m')).toBe('RecordSelectFieldModel');
+    expect(defaultOf('child', 'oho')).toBe('RecordSelectFieldModel');
+    expect(defaultOf('parent', 'obo')).toBe('RecordSelectFieldModel');
+    expect(defaultOf('parent', 'm2o')).toBe('RecordSelectFieldModel');
     expect(defaultOf('shared', 'm2m')).toBe('RecordSelectFieldModel');
-    expect(defaultOf('tree', 'm2m', 'tree')).toBe('CascadeSelectListFieldModel');
+    expect(defaultOf('shared', 'mbm')).toBe('RecordSelectFieldModel');
+    expect(defaultOf('tree', 'm2m', 'tree')).toBe('RecordSelectFieldModel');
+    expect(defaultOf('singleTree', 'm2o', 'tree')).toBe('RecordSelectFieldModel');
+    const parent = { name: 'region', interface: 'm2o', targetCollection: { template: 'tree' } };
+    const nestedField = parent as unknown as Parameters<typeof FormItemModel.getBindingsByField>[1];
+    const subForm = fieldContext(publicFormsV2Fields);
+    subForm.defineProperty('prefixFieldPath', { value: 'lines' });
+    const subTable = fieldContext(publicFormsV2Fields);
+    subTable.defineProperty('fieldPath', { value: 'lines' });
+    expect(PublicFormV2ItemModel.getDefaultBindingByField(subForm, nestedField)?.modelName).toBe(
+      'RecordSelectFieldModel',
+    );
+    expect(PublicFormV2ColumnModel.getDefaultBindingByField(subTable, nestedField)?.modelName).toBe(
+      'RecordSelectFieldModel',
+    );
+    const tree = { name: 'tree', interface: 'm2m', targetCollection: { template: 'tree' } };
+    const bindings = PublicFormV2ItemModel.getBindingsByField(
+      ctx,
+      tree as unknown as Parameters<typeof FormItemModel.getBindingsByField>[1],
+    );
+    expect(bindings.map(({ modelName }) => modelName)).toEqual(
+      expect.arrayContaining(['CascadeSelectListFieldModel', MODELS.subTable, MODELS.subFormList]),
+    );
   });
 
   it('never let visitors choose existing records for a sub-table', () => {

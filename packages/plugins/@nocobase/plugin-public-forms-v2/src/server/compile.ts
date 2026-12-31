@@ -101,7 +101,8 @@ const KNOWN_STEPS: Record<string, string[] | true> = {
   formModelSettings: ['layout', 'assignRules'],
   eventSettings: ['linkageRules'],
   markdownBlockSettings: ['editMarkdown'],
-  // Displayed fields come with a popup, which only opens after `displayFieldSettings.clickToOpen` was switched on.
+  // Older drafts may contain a click target. Neither the switch nor the popup is published.
+  displayFieldSettings: ['clickToOpen'],
   popupSettings: ['openView'],
   markdownItemSetting: ['title'],
   ...FIELD_STEPS,

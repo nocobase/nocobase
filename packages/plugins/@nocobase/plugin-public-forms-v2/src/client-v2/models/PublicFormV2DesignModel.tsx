@@ -44,6 +44,7 @@ export class PublicFormV2DesignModel extends FlowModel<Structure> {
     super.onInit(options);
     this.context.defineProperty('publicFormsV2Fields', { get: () => this.fields, cache: false });
     this.context.defineProperty('allowedFormActionModelNames', { value: [MODELS.submit] });
+    this.context.defineProperty('disableSaveAsTemplate', { value: true });
     // The form is configured only after the UI editor is switched on, the same as the built-in public forms. Until
     // then it shows as a plain preview. `flowSettingsEnabled` is inherited from the application engine (the global UI
     // editor switch), so this model does not define it.

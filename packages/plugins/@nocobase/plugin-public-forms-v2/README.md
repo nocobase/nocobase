@@ -17,7 +17,11 @@ Select a collection and open **Configure**. Use **Fields** and **Actions** to ad
 
 The default success message and **Fill in another one** button follow the visitor's preferred supported language. A custom success message is shown as written.
 
-Relations can be filled in as a sub-form, or for several records as a list of sub-forms or a sub-table (up to 20 rows by default and 100 at most), that creates the related records. Relations to a tree collection can use a cascader. Has-one and has-many relations create records by default; they can be switched to a select field that offers records which are not linked yet. A chosen record then belongs to the submission, which has to be confirmed when the form is published. There is one level, without files, linkage rules or default values inside.
+The form and the success message omit **Save as template**. Fields in **Display only** mode cannot open record details. Attachment fields appear disabled in **Fields**. Existing attachment fields still work. Once removed, they cannot be added back from this menu.
+
+New relation fields default to **Dropdown select** whenever visitors can choose existing records. **Quick create** is unavailable. You can switch a tree relation to a cascader. Existing fields keep their configured components. Has-one and has-many dropdowns offer only unlinked records. Each selected record belongs to the submission once it is saved. Confirm this behavior when publishing.
+
+Use a sub-form, a list of sub-forms or a sub-table to create related records. Relations that only allow new records use these components directly. The default limit is 20 rows and the maximum is 100. There is one level, without files, linkage rules or default values inside.
 
 The plugin adds options and file limits for visitors ("Public form settings" of a field), publishing with a summary of what becomes public and what has changed, password and rate limits, and sharing. Settings that cannot be public safely, such as JavaScript, event flows, quick create or variables of the current user, are listed when you publish and have to be fixed first.
 

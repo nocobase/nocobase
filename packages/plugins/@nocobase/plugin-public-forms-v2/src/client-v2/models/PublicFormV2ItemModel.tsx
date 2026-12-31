@@ -17,7 +17,7 @@ import {
 } from '@nocobase/flow-engine';
 import { MODELS } from '../../common/constants';
 import { fieldMenu } from './fieldMenu';
-import { allowedBindings, defaultBinding, fieldsOf, joinPath } from './fieldPolicy';
+import { allowedBindings, defaultBinding, fieldsOf, joinPath, restrictFieldActions } from './fieldPolicy';
 import { publicSettings } from './publicSettings';
 
 /** The path of a field in a menu or in the settings of an item. It has a prefix inside of a sub-form. */
@@ -28,6 +28,11 @@ function pathOf(ctx: FlowEngineContext, field: CollectionField) {
 
 /** A field of the form, or of a sub-form. */
 export class PublicFormV2ItemModel extends FormItemModel {
+  onInit(options: Parameters<FormItemModel['onInit']>[0]) {
+    super.onInit(options);
+    restrictFieldActions(this);
+  }
+
   static defineChildren(ctx: FlowModelContext) {
     const collectionFields: CollectionField[] = ctx.collection?.getFields() ?? [];
     return fieldMenu(ctx, super.defineChildren(ctx), collectionFields, MODELS.item, ctx.prefixFieldPath);
@@ -41,9 +46,7 @@ export class PublicFormV2ItemModel extends FormItemModel {
   static getDefaultBindingByField(...args: Parameters<typeof FormItemModel.getDefaultBindingByField>) {
     const usual = super.getDefaultBindingByField(...args);
     const [ctx, field] = args;
-    return fieldsOf(ctx) && field
-      ? defaultBinding(ctx, pathOf(ctx, field), this.getBindingsByField(ctx, field), usual)
-      : usual;
+    return fieldsOf(ctx) && field ? defaultBinding(this.getBindingsByField(ctx, field), usual) : usual;
   }
 
   get component() {

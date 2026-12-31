@@ -17,7 +17,7 @@ import {
 } from '@nocobase/flow-engine';
 import { MODELS } from '../../common/constants';
 import { type FieldMenuItem, fieldMenu } from './fieldMenu';
-import { allowedBindings, defaultBinding, fieldsOf, joinPath } from './fieldPolicy';
+import { allowedBindings, defaultBinding, fieldsOf, joinPath, restrictFieldActions } from './fieldPolicy';
 import { publicSettings } from './publicSettings';
 
 /** In the menu the model is the sub-table, in the settings of a column it is the column itself. */
@@ -28,6 +28,11 @@ function pathOf(ctx: FlowEngineContext, field: CollectionField) {
 
 /** A column of a sub-table. */
 export class PublicFormV2ColumnModel extends SubTableColumnModel {
+  onInit(options: Parameters<SubTableColumnModel['onInit']>[0]) {
+    super.onInit(options);
+    restrictFieldActions(this);
+  }
+
   static defineChildren(ctx: FlowModelContext) {
     const { collection } = ctx.model as SubTableFieldModel;
     const usual = super.defineChildren(ctx) as unknown as FieldMenuItem[];
@@ -44,9 +49,7 @@ export class PublicFormV2ColumnModel extends SubTableColumnModel {
   static getDefaultBindingByField(...args: Parameters<typeof SubTableColumnModel.getDefaultBindingByField>) {
     const usual = super.getDefaultBindingByField(...args);
     const [ctx, field] = args;
-    return fieldsOf(ctx) && field
-      ? defaultBinding(ctx, pathOf(ctx, field), this.getBindingsByField(ctx, field), usual)
-      : usual;
+    return fieldsOf(ctx) && field ? defaultBinding(this.getBindingsByField(ctx, field), usual) : usual;
   }
 
   get component() {

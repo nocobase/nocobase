@@ -35,11 +35,13 @@ export function fieldMenu(
     .map((field) => {
       const path = joinPath(prefix, field.name);
       const item = entries.get(path);
-      if (!item || !fields?.get(path)?.kind) {
+      const source = fields?.get(path);
+      if (!item || !source?.kind || source.kind === 'file' || field.interface === 'attachment') {
         // It stays visible, so that nobody wonders where the field is. Without options it creates nothing.
         return {
           key: path,
           label: <UnavailableField reason={reason}>{field.title}</UnavailableField>,
+          disabled: true,
           keepDropdownOpen: true,
         } as unknown as FieldMenuItem;
       }
@@ -49,7 +51,7 @@ export function fieldMenu(
         refreshTargets: [],
         createModelOptions: () => {
           const options = item.createModelOptions();
-          const stepParams = startingSettings(fields.get(path), field);
+          const stepParams = startingSettings(source, field);
           return {
             ...options,
             use,

@@ -26,7 +26,7 @@ const MESSAGES: Record<IssueCode, string> = {
   COMPONENT: '"{{field}}" uses a field component that is not available to visitors.',
   TITLE_FIELD: '"{{field}}": the title field of the records cannot be public. Choose another one.',
   SCOPE: '"{{field}}": the data scope and sorting can only use fields of the records themselves and fixed values.',
-  QUICK_CREATE: '"{{field}}": visitors cannot create related records. Turn "Quick create" off.',
+  QUICK_CREATE: 'Remove "{{field}}" from the form and add it again to clear its previous quick create setting.',
   READ_ONLY:
     '"{{field}}" is read-only or disabled, so visitors cannot fill it in. Give it one fixed value under "Field values", without conditions or variables. Relations, files and sub-forms cannot be read-only.',
   RULES: '"{{field}}": an option or a validation rule cannot be checked by the server.',

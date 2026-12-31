@@ -753,7 +753,7 @@ RecordSelectFieldModel.registerFlow({
         };
       },
       hideInSettings(ctx) {
-        if (ctx?.blockModel?.constructor?.scene === BlockSceneEnum.filter) {
+        if (ctx?.disableFieldQuickCreate || ctx?.blockModel?.constructor?.scene === BlockSceneEnum.filter) {
           return true;
         }
         if (hasAncestorModel(ctx?.model, ['SubTableColumnModel', 'SubTableFieldModel'])) {
@@ -766,7 +766,7 @@ RecordSelectFieldModel.registerFlow({
       },
       handler(ctx, params) {
         ctx.model.setProps({
-          quickCreate: params.quickCreate,
+          quickCreate: ctx.disableFieldQuickCreate ? 'none' : params.quickCreate,
         });
       },
     },
@@ -828,6 +828,7 @@ RecordSelectFieldModel.registerFlow({
   steps: {
     openView: {
       title: tExpr('Edit popup'),
+      hideInSettings: (ctx) => !!ctx.disableFieldQuickCreate,
       uiSchema: (ctx) => {
         if (ctx.model.props.quickCreate !== 'modalAdd') {
           return null;

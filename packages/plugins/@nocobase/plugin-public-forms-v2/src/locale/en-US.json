@@ -9,7 +9,7 @@
   "\"{{field}}\": the assigned value is filled in by the browser, so a visitor could send another one. For a value that nobody may change, set the display mode of the field to \"Disabled\" or \"Display only\".": "\"{{field}}\": the assigned value is filled in by the browser, so a visitor could send another one. For a value that nobody may change, set the display mode of the field to \"Disabled\" or \"Display only\".",
   "\"{{field}}\": the data scope and sorting can only use fields of the records themselves and fixed values.": "\"{{field}}\": the data scope and sorting can only use fields of the records themselves and fixed values.",
   "\"{{field}}\": the title field of the records cannot be public. Choose another one.": "\"{{field}}\": the title field of the records cannot be public. Choose another one.",
-  "\"{{field}}\": visitors cannot create related records. Turn \"Quick create\" off.": "\"{{field}}\": visitors cannot create related records. Turn \"Quick create\" off.",
+  "Remove \"{{field}}\" from the form and add it again to clear its previous quick create setting.": "Remove \"{{field}}\" from the form and add it again to clear its previous quick create setting.",
   "\"{{name}}\" could not be uploaded. Please try again.": "\"{{name}}\" could not be uploaded. Please try again.",
   "\"{{name}}\" is not one of the allowed file types": "\"{{name}}\" is not one of the allowed file types",
   "\"{{name}}\" is too large": "\"{{name}}\" is too large",

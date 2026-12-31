@@ -124,8 +124,13 @@ describe('publishing what was configured', () => {
     ['sub-forms', { name: 'employee', use: 'SubFormFieldModel' }, { code: 'COMPONENT', detail: 'SubFormFieldModel' }],
     ['JavaScript fields', { name: 'title', use: 'JSEditableFieldModel' }, { code: 'COMPONENT' }],
     [
-      'quick creation',
+      'quick creation in the dropdown',
       { name: 'employee', select: { quickCreate: { quickCreate: 'quickAdd' } } },
+      { code: 'QUICK_CREATE' },
+    ],
+    [
+      'quick creation in a popup',
+      { name: 'employee', select: { quickCreate: { quickCreate: 'modalAdd' } } },
       { code: 'QUICK_CREATE' },
     ],
     ['private titles', { name: 'employee', select: { fieldNames: { label: 'createdById' } } }, { code: 'TITLE_FIELD' }],
@@ -241,6 +246,26 @@ describe('publishing what was configured', () => {
         const record = await app.db.getRepository('tickets').findOne({ sort: ['-id'] });
         expect([record.get('title'), record.get('level')]).toEqual(['FIXED', 'low']);
       }
+    });
+
+    it('omits old click-to-open settings and their popup when publishing display fields', async () => {
+      const title = createItem({
+        name: 'title',
+        use: 'DisplayTextFieldModel',
+        ...patternOf('readPretty'),
+        component: {
+          displayFieldSettings: { clickToOpen: { clickToOpen: true } },
+          popupSettings: { openView: { collectionName: 'tickets' } },
+        },
+      });
+      expect(await issuesOf({ items: [title, createItem({ name: 'level' })] })).toEqual([]);
+      expect((await publish(admin, key)).status).toBe(200);
+      const visitor = await visit(app, key);
+      const { form } = (await visitor.open()).body.data.form;
+      const [item] = form.subModels.grid.subModels.items;
+      expect(item.stepParams.editItemSettings.pattern.pattern).toBe('readPretty');
+      expect(item.subModels.field.stepParams).not.toHaveProperty('displayFieldSettings');
+      expect(item.subModels.field.stepParams).not.toHaveProperty('popupSettings');
     });
 
     it('never store what is sent for a field without a value', async () => {
