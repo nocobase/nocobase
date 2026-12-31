@@ -97,12 +97,12 @@ export function approvalChannelMode(config: NoticeConfig): ApprovalChannelMode {
 
 export function approvalBaseChannels(
   config: NoticeConfig,
-  context: string,
+  availableChannels?: readonly string[],
 ): string[] {
   if (config.enabled === false) return [];
   if (Array.isArray(config.channels) && config.channels.length > 0)
     return sortNoticeChannels(config.channels);
-  return defaultNoticeChannels(context);
+  return defaultNoticeChannels(availableChannels);
 }
 
 /**
@@ -116,15 +116,16 @@ export function inheritedEventChannels(
   event: string,
   scope: CustomRuleScope,
   basis: string,
-  resolveRule: NoticeResolver = (_c, ev, _ov, ctx) =>
-    defaultNoticeRule(ctx ?? ev),
+  resolveRule: NoticeResolver = (_c, ev, _ov, ctx, available) =>
+    defaultNoticeRule(ctx ?? ev, available),
+  availableChannels?: readonly string[],
 ): string[] {
   const unmuted: NoticeConfig =
     scope === 'flow'
       ? { ...config, enabled: undefined, events: undefined }
       : { ...config, enabled: undefined };
   return sortNoticeChannels(
-    resolveRule(unmuted, event, undefined, basis).channels,
+    resolveRule(unmuted, event, undefined, basis, availableChannels).channels,
   );
 }
 
@@ -207,8 +208,15 @@ function parseOverrideRow(
   basis: string,
   messages: Messages,
   resolveRule: NoticeResolver,
+  availableChannels?: readonly string[],
 ): NoticeRuleRow {
-  const effective = resolveRule(config, event, nodeOverrides, basis);
+  const effective = resolveRule(
+    config,
+    event,
+    nodeOverrides,
+    basis,
+    availableChannels,
+  );
   const nodeKey = scopeNodeKey(scope);
   if (override === false) {
     return {
@@ -231,6 +239,7 @@ function parseOverrideRow(
     event,
     nodeOverrides,
     basis,
+    availableChannels,
   );
   const explicitToggle = hasExplicitChannelToggle(override);
   const deliveryMode: RuleDeliveryMode = !explicitToggle
@@ -261,7 +270,14 @@ function parseOverrideRow(
       ? []
       : deliveryMode === 'custom'
         ? unmutedEffective.channels
-        : inheritedEventChannels(config, event, scope, basis, resolveRule);
+        : inheritedEventChannels(
+            config,
+            event,
+            scope,
+            basis,
+            resolveRule,
+            availableChannels,
+          );
 
   return {
     key: ruleKey(event, scope),
@@ -284,8 +300,9 @@ export function extractCustomRules(
   events: readonly string[],
   extensions: readonly NoticeExtension[],
   messages: Messages,
-  resolveRule: NoticeResolver = (_c, ev, _ov, ctx) =>
-    defaultNoticeRule(ctx ?? ev),
+  resolveRule: NoticeResolver = (_c, ev, _ov, ctx, available) =>
+    defaultNoticeRule(ctx ?? ev, available),
+  availableChannels?: readonly string[],
 ): NoticeRuleRow[] {
   const rows: NoticeRuleRow[] = [];
   const order = new Map(events.map((ev, idx) => [ev, idx]));
@@ -308,6 +325,7 @@ export function extractCustomRules(
         basis,
         messages,
         resolveRule,
+        availableChannels,
       ),
     );
   }
@@ -330,6 +348,7 @@ export function extractCustomRules(
           basis,
           messages,
           resolveRule,
+          availableChannels,
         ),
       );
     }

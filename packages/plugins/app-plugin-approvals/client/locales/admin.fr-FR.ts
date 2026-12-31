@@ -697,9 +697,9 @@ const adminFrFR: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Suspendre les rappels pour tous les événements',
     channelNotConfigured: 'Non configuré',
     defaultChannelsHint:
-      'Paramètres par défaut de l’application (lecture seule ; les copies excluent l’e-mail par défaut). Passez à « Spécifier les canaux pour cette approbation » pour modifier.',
+      'Paramètres par défaut de l’application (lecture seule). Passez à « Spécifier les canaux pour cette approbation » pour modifier.',
     defaultChannelsReadOnlyHint:
-      'Utilise les canaux par défaut de l’application et les modèles globaux ; les copies excluent l’e-mail par défaut. Pour modifier le texte par défaut, ouvrez « Gérer les modèles globaux ».',
+      'Utilise les canaux par défaut de l’application et les modèles globaux. Pour modifier le texte par défaut, ouvrez « Gérer les modèles globaux ».',
     customChannelsLastHint:
       'Conservez au moins un canal ou choisissez « Désactiver toutes les notifications ».',
     customChannelsHint:

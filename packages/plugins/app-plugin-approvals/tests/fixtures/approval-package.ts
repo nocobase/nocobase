@@ -198,17 +198,26 @@ export function exampleChecks(): ApprovalCheckExtension[] {
     recordSeat: unexpected,
   };
   // The field visibility checker only needs a set of reachable channels.
-  runtime.noticeResolver = (config, event, overrides, context = event) => {
-    const rule = defaultNoticeRule(context);
+  runtime.noticeResolver = (
+    config,
+    event,
+    overrides,
+    context = event,
+    availableChannels,
+  ) => {
+    const rule = defaultNoticeRule(context, availableChannels);
+    const defaults = Array.isArray(config.channels)
+      ? config.channels
+      : rule.channels;
     return {
       ...rule,
       channels: [
-        ...new Set([...rule.channels, ...overrideChannels(overrides?.[event])]),
+        ...new Set([...defaults, ...overrideChannels(overrides?.[event])]),
       ].filter(
         (type) =>
           channelOptions(overrides?.[event], type).enabled ??
           channelOptions(config.events?.[event], type).enabled ??
-          rule.channels.includes(type),
+          defaults.includes(type),
       ),
     };
   };

@@ -240,7 +240,7 @@ export function renderRecipientMessages(
     [...model.places.values()].map((p) => p.node),
   );
   const values = JSON.parse(notice.document.data) as Record<string, unknown>;
-  const rule = notice.rule ?? defaultNoticeRule(type);
+  const rule = notice.rule ?? defaultNoticeRule(type, notice.channelTypes);
   const allowed = new Map<string, boolean>();
   const render = createMessageRenderer(
     type,
@@ -343,6 +343,7 @@ export function createApprovalNotifier(
                   ? model.places.get(nodeKey)?.node.notifications
                   : undefined,
                 type,
+                notice.channelTypes,
               );
               const channelTypes = deliveryChannels(rule, notice.channelTypes);
               if (!channelTypes.length) continue;

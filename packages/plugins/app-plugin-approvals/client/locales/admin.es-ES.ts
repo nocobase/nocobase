@@ -691,9 +691,9 @@ const adminEsES: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Pausar los recordatorios de todos los eventos',
     channelNotConfigured: 'No configurado',
     defaultChannelsHint:
-      'Valores predeterminados de la aplicación (solo lectura; las copias excluyen el correo por defecto). Cambie a «Especificar canales para esta aprobación» para modificarlos.',
+      'Valores predeterminados de la aplicación (solo lectura). Cambie a «Especificar canales para esta aprobación» para modificarlos.',
     defaultChannelsReadOnlyHint:
-      'Usa los canales predeterminados de la aplicación y las plantillas globales; las copias excluyen el correo por defecto. Para cambiar el texto predeterminado, vaya a «Administrar plantillas globales».',
+      'Usa los canales predeterminados de la aplicación y las plantillas globales. Para cambiar el texto predeterminado, vaya a «Administrar plantillas globales».',
     customChannelsLastHint:
       'Mantenga al menos un canal o elija «Desactivar todas las notificaciones».',
     customChannelsHint:

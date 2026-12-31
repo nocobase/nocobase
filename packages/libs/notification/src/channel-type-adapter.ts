@@ -6,6 +6,7 @@ import type {
   ChannelContext,
   ChannelErrorGuidance,
   ChannelErrorInput,
+  ChannelInstance,
   ChannelTypeClass,
   NotificationSettingField,
   ChannelSettingsEntry,
@@ -25,6 +26,8 @@ export interface RegisteredChannelType {
   readonly fields?: readonly NotificationSettingField[];
   /** Where the fields are saved, when they belong to an entry of another section. */
   readonly settingsEntry?: ChannelSettingsEntry;
+  /** Whether a channel of the type can address application users; false for one that posts to a fixed group. */
+  readonly reachesUsers?: boolean;
   /** Not offered for a new channel. */
   readonly legacy?: boolean;
   /** The application-wide settings the type uses. */
@@ -76,10 +79,14 @@ export function adaptChannelType<
     Channel.messageType ??
     historicalMessageTypes.get(Channel.type) ??
     Channel.type;
+  const methods = Channel.prototype as Partial<ChannelInstance>;
   return {
     type: Channel.type,
     label: Channel.label,
     messageType,
+    reachesUsers:
+      typeof methods.resolveUsers === 'function' &&
+      typeof methods.compose === 'function',
     ...(Channel.contributor ? { contributor: Channel.contributor } : {}),
     ...(Channel.fields ? { fields: Channel.fields } : {}),
     ...(Channel.settingsEntry ? { settingsEntry: Channel.settingsEntry } : {}),

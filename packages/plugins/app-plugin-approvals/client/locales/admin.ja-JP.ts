@@ -660,9 +660,9 @@ const adminJaJP: LocaleResource<typeof admin> = {
     modeMuteDesc: 'すべてのイベント通知を停止',
     channelNotConfigured: '未設定',
     defaultChannelsHint:
-      'アプリの既定チャネルです（直接編集不可。CC は既定でメール送信しません）。変更する場合は「この承認のチャネルを指定」に切り替えてください。',
+      'アプリの既定チャネルです（直接編集不可）。変更する場合は「この承認のチャネルを指定」に切り替えてください。',
     defaultChannelsReadOnlyHint:
-      'アプリの既定チャネルと共通テンプレートを使用します。CC は既定でメール送信しません。既定文面を変更する場合は「共通テンプレートを管理」を開いてください。',
+      'アプリの既定チャネルと共通テンプレートを使用します。既定文面を変更する場合は「共通テンプレートを管理」を開いてください。',
     customChannelsLastHint:
       '少なくとも 1 つのチャネルを残すか、「この承認の通知をすべてオフ」を選択してください。',
     customChannelsHint:

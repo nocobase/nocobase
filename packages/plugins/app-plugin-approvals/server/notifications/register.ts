@@ -490,7 +490,11 @@ function builtinEvent(
   };
 }
 
-// A configured provider (such as SMTP) can deliver another message family.
+/**
+ * The enabled channel families that reach application users, as `GET /notifications/preferences` lists them. A family
+ * is named by its message type, since a provider such as SMTP delivers another family. A group robot is left out: an
+ * approval notification addresses people.
+ */
 export function configuredNoticeChannels(
   app: AppPluginApplication,
   notifications: NotificationService,
@@ -502,9 +506,10 @@ export function configuredNoticeChannels(
     if (channel.enabled === false) continue;
     const type = resolveChannelType(channel);
     const provider = notifications.channels.channelType(type);
-    const family = provider?.messageType ?? type;
+    if (!provider?.reachesUsers) continue;
+    const family = provider.messageType;
     if (!displays.has(family))
-      displays.set(family, { type, label: provider?.label });
+      displays.set(family, { type, label: provider.label });
   }
   return displays;
 }

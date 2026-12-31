@@ -126,6 +126,7 @@ export {
   type NoticeTableEditor,
   type RuleDeliveryMode,
 } from './notice-table.js';
+export { useNoticeChannelCatalog } from './notice-channel-catalog.js';
 export {
   approvalBaseChannels,
   approvalChannelMode,
