@@ -33,7 +33,7 @@ const viVN: UserSyncServerResource = {
     departmentNameTaken:
       'Phòng ban cấp trên đã có phòng ban trùng tên này. Hãy nhập tên khác.',
     departmentToCreateTaken:
-      'Phòng ban cần tạo cho nguồn này trùng tên với phòng ban khác thuộc cùng phòng ban cấp trên. Hãy đổi tên trong cài đặt của nguồn.',
+      'Phòng ban cấp trên đã có phòng ban khác trùng tên với phòng ban cần tạo cho nguồn này. Hãy đổi tên phòng ban đó hoặc đổi tên trong cài đặt của nguồn, rồi đồng bộ lại.',
     fieldRequired: 'Hãy nhập {{label}}.',
     fieldInvalid: '{{label}} không hợp lệ.',
     fieldUnknown: 'Loại nguồn này không có cài đặt "{{field}}".',

@@ -337,6 +337,17 @@ const addUnit = async (name: string, parentId: string | null = null) => {
   expect({ status, body }).toMatchObject({ status: 201 });
   return body.data.id as string;
 };
+/** Deletes a department the way its page does; nobody is in it. */
+const removeUnit = async (id: string) => {
+  const { memberCount: count, membersVersion } = (
+    await call('GET', `/departments/${id}`)
+  ).body.data;
+  const answered = await call('POST', `/departments/${id}/remove`, {
+    members: { groups: [], expected: { count, version: membersVersion } },
+    records: { mode: 'archive' },
+  });
+  expect(answered).toMatchObject({ status: 204 });
+};
 type Rows = readonly {
   readonly departmentId: string;
   readonly isPrimary: boolean;
@@ -1084,33 +1095,124 @@ describe('where departments go', () => {
     expect(await select('userSyncDepartments')).toEqual([]);
   });
 
-  it('is created again by the next sync once it was deleted, unless its name is taken', async () => {
+  it('is created again when the source is saved after it was deleted, unless its name is taken', async () => {
     const hq = await addUnit('HQ');
     holds.AD = { units: { rd: ['R&D'] } };
+    const place = { parentId: hq, createDepartment: true };
+    const source = await addSource('AD', { ...place, departmentName: 'Plant' });
+    const boundTo = async (name: string) =>
+      (
+        await select<{ externalId: string; departmentId: string }>(
+          'userSyncDepartments',
+          { sourceId: source.id, kind: 'container' },
+        )
+      )
+        .filter(({ externalId }) => externalId === `${hq}/${name}`)
+        .map(({ departmentId }) => departmentId);
+    const { 'HQ/Plant': first } = await units();
+    await removeUnit(first);
+    await update(source.id, { name: 'AD 2' });
+    const { 'HQ/Plant': second } = await units();
+    expect(second).not.toBe(first);
+    expect(await boundTo('plant')).toEqual([second]);
+
+    // An unrelated change is refused too while another department has the name, and so are earlier settings.
+    const refused = async (change: object) => {
+      const state = async () => ({
+        source: (await send('GET', `/sources/${source.id}`)).body.data,
+        rows: await directoryRows(),
+        bindings: await select('userSyncDepartments'),
+      });
+      const before = await state();
+      expect(
+        await send('PATCH', `/sources/${source.id}`, {
+          version: before.source.version,
+          ...change,
+        }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+      });
+      expect(await state()).toEqual(before);
+    };
+    await removeUnit(second);
+    let other = await addUnit('Plant', hq);
+    await refused({ name: 'AD 3' });
+    await removeUnit(other);
+    await update(source.id, { name: 'AD 3' });
+    const { 'HQ/Plant': third } = await units();
+
+    await placed(source.id, { ...place, departmentName: 'Site' });
+    await removeUnit(third);
+    other = await addUnit('Plant', hq);
+    const back = {
+      departments: { ...PLACE, ...place, departmentName: 'Plant' },
+    };
+    await refused(back);
+    await removeUnit(other);
+    await update(source.id, back);
+    const { 'HQ/Plant': fourth, ...rest } = await units();
+    expect(Object.keys(rest).sort()).toEqual(['HQ', 'HQ/Site']);
+    expect([first, second, third, other]).not.toContain(fourth);
+    expect(await boundTo('plant')).toEqual([fourth]);
+    await sync(source);
+    expect(await units()).toMatchObject({
+      'HQ/Plant': fourth,
+      'HQ/Plant/R&D': expect.any(String),
+    });
+  });
+
+  it('is created again by the next sync once it was deleted, which writes nothing while its name is taken', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = { units: { rd: ['R&D'] }, people: { ada: 'rd' } };
     const source = await addSource('AD', {
       parentId: hq,
       createDepartment: true,
       departmentName: 'Plant',
     });
     const { 'HQ/Plant': plant } = await units();
-    await testApp.connection.query
-      .updateTable('departments')
-      .set({ deletedAt: new Date() })
-      .where('id', '=', plant)
-      .execute();
-    await update(source.id, { name: 'AD 2' });
-    expect(await units()).toEqual({ HQ: hq });
-
+    const accounts = () => select('user', { username: 'ada' });
+    await removeUnit(plant);
     const other = await addUnit('Plant', hq);
+    expect(await read(source)).toMatchObject({ phase: 'readFailed' });
+    await move(other, hq, 'Other');
+
+    // Also when it is taken only after the source was read.
     const run = await read(source);
-    expect(run).toMatchObject({ phase: 'readFailed' });
-    expect(await units()).toEqual({ HQ: hq, 'HQ/Plant': other });
+    const { planVersion } = await preview(run.id);
+    await move(other, hq, 'Plant');
+    const bindings = await select('userSyncDepartments');
+    const rows = await directoryRows();
+    expect(
+      await send('POST', `/runs/${run.id}/confirm`, { planVersion }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+    });
+    expect(await get(run.id)).toMatchObject({ status: 'draft' });
+    expect(await accounts()).toEqual([]);
+    expect(await directoryRows()).toEqual(rows);
+    expect(await select('userSyncDepartments')).toEqual(bindings);
 
     await move(other, hq, 'Other');
-    await sync(source);
+    expect(await confirm(run.id, planVersion)).toMatchObject({
+      result: 'success',
+    });
     const now = await units();
-    expect(now['HQ/Plant/R&D']).toBeDefined();
+    expect(Object.keys(now).sort()).toEqual([
+      'HQ',
+      'HQ/Other',
+      'HQ/Plant',
+      'HQ/Plant/R&D',
+    ]);
     expect(now['HQ/Plant']).not.toBe(plant);
+    expect(await departmentsOf('ada')).toEqual(['*HQ/Plant/R&D']);
+    expect(
+      await select('userSyncDepartments', {
+        sourceId: source.id,
+        kind: 'container',
+      }),
+    ).toMatchObject([{ departmentId: now['HQ/Plant'] }]);
   });
 
   it('has to be chosen again once the parent is gone', async () => {

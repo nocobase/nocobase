@@ -38,6 +38,7 @@ import {
   DepartmentNameTakenError,
   DepartmentPlacementError,
 } from '../plan/departments.js';
+import type { DepartmentPlacement } from '../plan/types.js';
 import { checkpoint } from '../sync/checkpoint.js';
 import { isAlwaysIgnored, latestDecisions } from '../sync/decisions.js';
 import {
@@ -139,6 +140,16 @@ export interface SourceService {
     id: string,
     entry: SourceEntry,
   ) => Promise<readonly SourceProblem[]>;
+  /**
+   * Makes sure that the department `placement` asks for exists, unless `valid`, asked with the newest configuration,
+   * refuses; the source is not saved or removed meanwhile. Throws when its name is taken or its parent is gone.
+   */
+  readonly ensureDepartment: (
+    id: string,
+    placement: DepartmentPlacement,
+    actor: string,
+    valid: () => boolean,
+  ) => Promise<boolean>;
   readonly configuredIds: () => ReadonlySet<string>;
   readonly storeWritable: () => boolean;
 }
@@ -626,6 +637,26 @@ export function createSourceService(
     throw changedError(text);
   };
 
+  const ensureDepartment: SourceService['ensureDepartment'] = (
+    id,
+    placement,
+    actor,
+    valid,
+  ) =>
+    alone(id, async () => {
+      await config.reload();
+      if (!valid()) return false;
+      const directory = options.departments();
+      if (
+        directory &&
+        (await missingContainer(options.connection(), id, placement, () =>
+          directory.list(),
+        ))
+      )
+        await createContainer(directory, id, placement, actor);
+      return true;
+    });
+
   /**
    * Creates the department the settings just saved ask for. The configuration cannot be written in the transaction of the
    * departments, so it is saved first and taken back when the department cannot be created. If the process ends between
@@ -638,24 +669,22 @@ export function createSourceService(
     saved: SourceEntry | undefined,
     actor: string,
   ): Promise<void> => {
-    const directory = options.departments();
     const placement = placementOf(departmentSettings(next));
-    if (!directory || !placement) return;
+    if (!placement) return;
     const changed = changedError(text);
     try {
       await checkpoint('change:saved');
-      await alone(id, async () => {
-        await config.reload();
-        // Somebody saved or removed the source since: these settings are neither to be applied nor to be taken back.
-        if (configured().get(id)?.version !== next.version) throw changed;
-        const missing = await missingContainer(
-          options.connection(),
+      // Otherwise somebody saved or removed the source since: these settings are neither to be applied nor to be taken
+      // back.
+      if (
+        !(await ensureDepartment(
           id,
           placement,
-          () => directory.list(),
-        );
-        if (missing) await createContainer(directory, id, placement, actor);
-      });
+          actor,
+          () => configured().get(id)?.version === next.version,
+        ))
+      )
+        throw changed;
     } catch (error) {
       if (error === changed) throw error;
       try {
@@ -703,6 +732,7 @@ export function createSourceService(
 
   return {
     problems: problemsOf,
+    ensureDepartment,
     configuredIds: () => savedSourceIds(config),
     storeWritable,
 

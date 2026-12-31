@@ -35,7 +35,7 @@ const idID: UserSyncServerResource = {
     departmentNameTaken:
       'Departemen induk sudah memiliki departemen dengan nama ini. Masukkan nama lain.',
     departmentToCreateTaken:
-      'Departemen yang akan dibuat untuk sumber ini bernama sama dengan departemen lain di bawah induknya. Ubah namanya di pengaturan sumber.',
+      'Departemen induk sudah memiliki departemen lain dengan nama yang sama seperti departemen yang akan dibuat untuk sumber ini. Ubah nama departemen tersebut atau nama di pengaturan sumber, lalu sinkronkan lagi.',
     fieldRequired: 'Isi {{label}}.',
     fieldInvalid: '{{label}} tidak valid.',
     fieldUnknown: 'Jenis sumber ini tidak memiliki pengaturan "{{field}}".',

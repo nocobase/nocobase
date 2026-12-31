@@ -259,7 +259,7 @@ export const isDepartmentName = (name: string): boolean =>
 
 /**
  * What the source's settings ask for was created when they were saved, and is found again after it was renamed or moved.
- * It is only created here when it was deleted since, or when the settings were not saved by the application.
+ * It is only planned here when it was deleted since, or when the settings were not saved by the application.
  */
 function rootOf(
   { base, placement }: DepartmentPlanInput,

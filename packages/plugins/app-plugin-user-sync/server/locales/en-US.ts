@@ -34,7 +34,7 @@ const enUS = {
     departmentNameTaken:
       'The parent department already has a department with this name. Enter another name.',
     departmentToCreateTaken:
-      'The department to create for this source has the same name as another one under its parent. Change the name in the settings of the source.',
+      'The parent department already has another department with the name of the one to create for this source. Rename that department, or change the name in the settings of the source, then sync again.',
     fieldRequired: 'Enter {{label}}.',
     fieldInvalid: '{{label}} is not valid.',
     fieldUnknown: 'The source type has no setting "{{field}}".',

@@ -173,14 +173,15 @@ export function applyPlan(
   draft: DirectoryDraft,
   options: {
     readonly base: DirectoryBase;
-    readonly placement: DepartmentPlacement;
+    /** The department created for the settings of the source, which was made sure of before anything was written. */
+    readonly container: string | undefined;
     readonly departments: readonly DepartmentItem[];
     readonly moves: readonly Move[];
     readonly current: ReadonlyMap<string, readonly AccountAssignment[]>;
     readonly eligible: (userId: string) => boolean;
   },
 ): AppliedPlan {
-  const { base, placement, departments, moves } = options;
+  const { base, container, departments, moves } = options;
   const before = new Map(base.departments.map((item) => [item.id, item]));
   const parentOf = (id: string): string | null =>
     draft.departments.get(id)?.ancestorIds.at(-1) ?? null;
@@ -198,12 +199,9 @@ export function applyPlan(
     ({ data }) => data?.plan.action !== 'none',
   );
   const ids = new Map<DepartmentKey, string>();
-  // Created only together with something to put into it.
-  const needsContainer = written.some(
-    ({ data }) => data?.plan.parentKey === NEW_CONTAINER,
-  );
-  if (needsContainer) ids.set(NEW_CONTAINER, randomUUID());
   for (const id of draft.departments.keys()) ids.set(id, id);
+  if (container !== undefined && draft.departments.has(container))
+    ids.set(NEW_CONTAINER, container);
   for (const { data } of written)
     if (data?.plan.action === 'create') ids.set(data.plan.key!, randomUUID());
 
@@ -215,17 +213,12 @@ export function applyPlan(
       );
     }),
   );
-  let containerRefused =
-    needsContainer &&
-    placement.parentId !== null &&
-    !draft.departments.has(placement.parentId);
 
   type Place = { name: string; parentId: string | null };
   let tree: Map<string, Place>;
   for (;;) {
     // Whatever goes below a department that is left out is left out with it.
     const missing = new Set([...refused].map(({ data }) => data!.plan.key!));
-    if (containerRefused) missing.add(NEW_CONTAINER);
     const orphan = written.find(
       (item) =>
         !refused.has(item) &&
@@ -243,11 +236,6 @@ export function applyPlan(
         { name, parentId: parentOf(id) },
       ]),
     );
-    if (needsContainer && !containerRefused)
-      tree.set(ids.get(NEW_CONTAINER)!, {
-        name: placement.containerName!,
-        parentId: placement.parentId,
-      });
     const byId = new Map<string, DepartmentItem>();
     for (const item of written) {
       if (refused.has(item)) continue;
@@ -278,9 +266,6 @@ export function applyPlan(
         const item = byId.get(taken);
         if (item) {
           refused.add(item);
-          found = true;
-        } else if (taken === ids.get(NEW_CONTAINER)) {
-          containerRefused = true;
           found = true;
         }
       }

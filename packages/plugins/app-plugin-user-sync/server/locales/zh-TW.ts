@@ -27,7 +27,7 @@ const zhTW: UserSyncServerResource = {
     departmentNameInvalid: '請輸入部門名稱，最多 100 個字元，不能包含「/」。',
     departmentNameTaken: '上級部門下已有同名部門，請輸入其他名稱。',
     departmentToCreateTaken:
-      '要為此來源建立的部門與上級部門下的既有部門同名，請在來源設定中修改部門名稱。',
+      '上級部門下已有部門與要為此來源建立的部門同名。請先修改既有部門的名稱，或在來源設定中修改部門名稱，再重新同步。',
     fieldRequired: '請填寫{{label}}。',
     fieldInvalid: '{{label}}無效。',
     fieldUnknown: '此來源類型沒有設定項目「{{field}}」。',

@@ -39,7 +39,7 @@ const esES: UserSyncServerResource = {
     departmentNameTaken:
       'El departamento superior ya tiene un departamento con este nombre. Introduce otro.',
     departmentToCreateTaken:
-      'El departamento que se debe crear para este origen se llama igual que otro del mismo departamento superior. Cambia el nombre en la configuración del origen.',
+      'El departamento superior ya tiene otro departamento con el nombre del que se debe crear para este origen. Cambia el nombre de ese departamento o el de la configuración del origen y vuelve a sincronizar.',
     fieldRequired: 'Introduce {{label}}.',
     fieldInvalid: '{{label}} no es válido.',
     fieldUnknown: 'El tipo de fuente no tiene la opción «{{field}}».',

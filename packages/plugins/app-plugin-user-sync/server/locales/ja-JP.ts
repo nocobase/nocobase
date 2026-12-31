@@ -35,7 +35,7 @@ const jaJP: UserSyncServerResource = {
     departmentNameTaken:
       '上位部署の下に同じ名前の部署がすでにあります。別の名前を入力してください。',
     departmentToCreateTaken:
-      'この同期元のために作成する部署と同じ名前の部署が、上位部署の下にすでにあります。同期元の設定で部署名を変更してください。',
+      'この同期元のために作成する部署と同じ名前の部署が、上位部署の下にすでにあります。その部署の名前を変更するか、同期元の設定で部署名を変更してから、もう一度同期してください。',
     fieldRequired: '{{label}}を入力してください。',
     fieldInvalid: '{{label}}が正しくありません。',
     fieldUnknown: 'この種類の同期元に設定「{{field}}」はありません。',

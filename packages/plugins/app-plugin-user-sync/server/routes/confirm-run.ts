@@ -55,7 +55,7 @@ const userSyncConfirmRun: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             409: apiErrorResponse(
               409,
-              'The sync was replaced or is no longer a draft (`USER_SYNC_RUN_SUPERSEDED`), its source changed (`USER_SYNC_RUN_SOURCE_CHANGED`), its preview was replaced (`USER_SYNC_PLAN_OUTDATED`), or other settings kept changing (`USER_SYNC_SOURCE_CHANGED`).',
+              'The sync was replaced or is no longer a draft (`USER_SYNC_RUN_SUPERSEDED`), its source changed (`USER_SYNC_RUN_SOURCE_CHANGED`), its preview was replaced (`USER_SYNC_PLAN_OUTDATED`), other settings kept changing (`USER_SYNC_SOURCE_CHANGED`), or the department to create for the source was deleted and another one has its name (`USER_SYNC_DEPARTMENT_NAME_TAKEN`).',
             ),
           },
         }),

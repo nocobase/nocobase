@@ -37,7 +37,7 @@ const ptBR: UserSyncServerResource = {
     departmentNameTaken:
       'O departamento superior já tem um departamento com este nome. Digite outro nome.',
     departmentToCreateTaken:
-      'O departamento a criar para esta origem tem o mesmo nome de outro sob o departamento superior. Altere o nome nas configurações da origem.',
+      'O departamento superior já tem outro departamento com o nome do que será criado para esta origem. Renomeie esse departamento ou altere o nome nas configurações da origem e sincronize novamente.',
     fieldRequired: 'Preencha {{label}}.',
     fieldInvalid: '{{label}} não é válido.',
     fieldUnknown: 'O tipo de origem não tem a configuração "{{field}}".',

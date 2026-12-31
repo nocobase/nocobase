@@ -79,6 +79,12 @@ function: User sync sources
     "permission": true
   },
   {
+    "key": "user-sync-sources.create-department-deleted",
+    "title": "An administrator saves a source whose created department was deleted",
+    "expected": "After saving, even with only an unrelated change, a new department with the name is under the chosen parent and the next sync uses it. When another department there has the name by then, saving is refused beside the department name and nothing changes. The same is true when the source is given the name and parent it had before and the department created for them was deleted.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.create-department-concurrent",
     "title": "Two administrators change or delete the same source at the same time",
     "expected": "When the source is changed or deleted while another administrator is saving it, that save fails with a message to reopen the settings. It creates no department, and the change or deletion made in the meantime stays.",

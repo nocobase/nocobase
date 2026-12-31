@@ -39,7 +39,7 @@ const frFR: UserSyncServerResource = {
     departmentNameTaken:
       'Le service parent contient déjà un service de ce nom. Saisissez un autre nom.',
     departmentToCreateTaken:
-      'Le service à créer pour cette source porte le même nom qu’un autre du service parent. Modifiez son nom dans les paramètres de la source.',
+      'Le service parent contient déjà un autre service portant le nom de celui à créer pour cette source. Renommez ce service ou modifiez le nom dans les paramètres de la source, puis relancez la synchronisation.',
     fieldRequired: 'Renseignez {{label}}.',
     fieldInvalid: '{{label}} n’est pas valide.',
     fieldUnknown: 'Ce type de source n’a pas de paramètre « {{field}} ».',

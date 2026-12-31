@@ -80,6 +80,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
         permissionSets: () =>
           container.resolve(authorizationToken).permissionSets,
         problems: sources.problems,
+        ensureDepartment: sources.ensureDepartment,
         configuredIds: sources.configuredIds,
         storeWritable: sources.storeWritable,
         log: { info: log('info'), warn: log('warn') },
