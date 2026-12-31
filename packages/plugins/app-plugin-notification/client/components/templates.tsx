@@ -807,7 +807,10 @@ function KindDetail({
         : failureMessage(cause, t('templates.saveFailed'));
       if (stale) setConflict(true);
       else setSaveError(title);
-      toaster.show({ type: 'error', title });
+      toaster.show({
+        type: 'error',
+        title: stale ? title : t('templates.saveFailed'),
+      });
     } finally {
       setSaving(false);
     }

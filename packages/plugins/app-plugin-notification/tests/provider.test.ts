@@ -473,6 +473,9 @@ it('uses one stable jobs schedule across nodes and reads retention on each firin
     }
     await fire({ signal: controller.signal });
     expect(controller.signal.aborted).toBe(true);
+    logs.pruneBatchSize = 501;
+    await fire({ signal: new AbortController().signal });
+    logs.pruneBatchSize = 5;
     logs.retentionDays = 0;
     await fire({ signal: new AbortController().signal });
     const calls = providers.flatMap(({ prune }) => prune.mock.calls);

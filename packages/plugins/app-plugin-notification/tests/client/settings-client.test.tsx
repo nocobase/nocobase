@@ -2090,7 +2090,8 @@ describe('notification settings page', () => {
   it('saves only the changed runtime settings from a bar that shows once something changed', async () => {
     const calls: Call[] = [];
     let saved: unknown;
-    await render(
+    let rejected = false;
+    const rendered = await render(
       <NotificationSettingsPage />,
       (call) => {
         if (call.path === 'authorization/permissions')
@@ -2107,6 +2108,10 @@ describe('notification settings page', () => {
         if (call.path === 'notifications/templates') return { data: [] };
         if (call.path === 'notifications/runtimeSettings') {
           if (call.method === 'PATCH') {
+            if (!rejected) {
+              rejected = true;
+              return new Response(null, { status: 500 });
+            }
             saved = call.json;
             return { data: { takesEffect: 'restart', shadowed: [] } };
           }
@@ -2242,6 +2247,13 @@ describe('notification settings page', () => {
     fireEvent.change(screen.getByLabelText('Time between attempts'), {
       target: { value: '30' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        enUS.settings.runtime.saveFailed,
+      ),
+    );
+    expect(attempts).toHaveValue('3');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(saved).toEqual({

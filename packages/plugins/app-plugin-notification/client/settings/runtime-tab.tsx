@@ -192,8 +192,8 @@ function RuntimeEditor({
       setSubmitted(false);
       reload();
     } catch (cause) {
-      const title = failureMessage(cause, t('settings.runtime.saveFailed'));
-      setError(title);
+      const title = t('settings.runtime.saveFailed');
+      setError(failureMessage(cause, title));
       toaster.show({ type: 'error', title });
       setRejected(failedFields(cause));
       // Somebody else saved first: load theirs, so saving again goes over the settings as they are now.
