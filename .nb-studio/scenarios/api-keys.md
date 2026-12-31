@@ -5,6 +5,17 @@ function: Personal and system API keys
 ```json
 [
   {
+    "key": "api-keys.literal-search",
+    "title": "An administrator finds member and system keys by exact punctuation",
+    "expected": "Searching either key list for an underscore or percent sign returns only names containing that character."
+  },
+  {
+    "key": "api-keys.account-management",
+    "title": "A key holder checks which account details an API key can read",
+    "expected": "The key identifies its owner through get-session. Listing sessions and changing the profile are denied even with Same as me.",
+    "permission": true
+  },
+  {
     "key": "api-keys.list",
     "title": "A user reviews their personal keys",
     "expected": "The personal key list shows keys belonging to the signed-in user.",
@@ -238,6 +249,11 @@ function: Personal and system API keys
     "key": "api-keys.member-keys-no-match",
     "title": "An administrator filters member keys down to nothing",
     "expected": "The search box and the filter stay in place, and Clear filters under the message resets both and lists the keys again."
+  },
+  {
+    "key": "api-keys.member-keys-last-page",
+    "title": "An administrator revokes the only member key on the last page",
+    "expected": "Review member keys goes back to the previous page and lists its keys with the search box, filters and page buttons, without the text that says there are no member keys."
   }
 ]
 ```

@@ -19,6 +19,7 @@ import type {
   MailMessage,
   MailMessageSummary,
   MailMessagesQuery,
+  MailPage,
 } from '../mail-client.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../subscription.js';
 import { useMailInvalidations } from './use-mail-invalidations.js';
@@ -154,6 +155,26 @@ export function useMailWorkspaceData({
   );
 
   /**
+   * Reads the current page again. When it is the last one and its rows are gone, as after archiving all of them, reads
+   * the nearest page before it that still has rows; only an empty first page means an empty list.
+   */
+  const reloadedPage = async (): Promise<{
+    readonly index: number;
+    readonly page: MailPage<MailMessageListRow>;
+    readonly rows: readonly MailMessageListRow[];
+  }> => {
+    for (let index = pageIndex; ; index -= 1) {
+      const page = await mail.listConversations({
+        ...messageQuery,
+        pageToken: pageCursors[index],
+      });
+      const rows = withoutSubmittedDraftRows(page.items);
+      if (rows.length > 0 || page.nextCursor || index === 0)
+        return { index, page, rows };
+    }
+  };
+
+  /**
    * Loads the current page again in place, and the open conversation with it unless `withoutSelection`, as after mail
    * changed. Answers `false` while a load is under way and nothing was refreshed.
    */
@@ -175,7 +196,7 @@ export function useMailWorkspaceData({
       : conversationRequestIdRef.current;
     const pageToken = pageCursors[pageIndex];
     void Promise.allSettled([
-      mail.listConversations({ ...messageQuery, pageToken }),
+      reloadedPage(),
       refreshSelection
         ? !selected.draft && selected.conversationId
           ? reloadConversation(mail, selected, conversation.length)
@@ -199,13 +220,18 @@ export function useMailWorkspaceData({
           requestError(listResult.reason);
           return;
         }
-        const page = listResult.value;
-        setRows(withoutSubmittedDraftRows(page.items));
+        const { index, page, rows: pageRows } = listResult.value;
+        setRows(pageRows);
         const first =
           firstResult.status === 'fulfilled' ? firstResult.value : undefined;
-        const refreshedTotal = pageToken ? first?.total : page.total;
+        const refreshedTotal = page.total ?? first?.total;
         setTotal((current) => refreshedTotal ?? current);
         setNextCursor(page.nextCursor);
+        if (index !== pageIndex) {
+          setPageCursors(pageCursors.slice(0, index + 1));
+          setPageIndex(index);
+          setListVersion((version) => version + 1);
+        }
         if (detailResult.status === 'rejected') {
           if (
             detailResult.reason instanceof ApiClientError &&

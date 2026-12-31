@@ -1,36 +1,158 @@
+import { DatabaseNotificationTemplateStore } from '@nocobase/notification';
 import type { DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLogger } from '@nocobase/logging';
 
-import { ChannelManager } from '../server/channel-manager.js';
-import { NotificationLogs } from '../server/logs.js';
+import { ChannelManager } from '@nocobase/notification';
+import { NotificationLogs } from '@nocobase/notification';
 
 import {
-  DatabaseNotificationStore,
+  DatabaseNotificationDeliveryStore,
   type NotificationAttemptRecord,
   type NotificationDeliveryRecord,
   type NotificationErrorRecord,
   type NotificationLogBundle,
-} from '../server/store.js';
+} from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 
-describe('DatabaseNotificationStore', () => {
+describe('DatabaseNotificationDeliveryStore', () => {
   let testDatabase: TestDatabase;
   let database: DatabaseManager;
-  let store: DatabaseNotificationStore;
+  let store: DatabaseNotificationDeliveryStore;
 
   beforeEach(async () => {
     testDatabase = await createNotificationTestDatabase();
     database = testDatabase.database;
-    store = new DatabaseNotificationStore(database);
+    store = new DatabaseNotificationDeliveryStore(database);
   });
 
   afterEach(async () => {
     await testDatabase.destroy();
   });
 
+  it('remembers a physical template table but still propagates query errors', async () => {
+    await database.collections().getPhysical('notificationTemplates');
+    vi.spyOn(database, 'query').mockImplementation(() => {
+      throw new Error('query failed');
+    });
+    const collections = database.collections();
+    const inspect = vi
+      .spyOn(collections, 'getPhysical')
+      .mockResolvedValue({} as never);
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const request = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    for (let i = 0; i < 2; i++)
+      await expect(templates.get(request)).rejects.toThrow();
+    expect(inspect).toHaveBeenCalledOnce();
+  });
+  it('falls back only when the template table is absent', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    vi.spyOn(database.collections(), 'getPhysical').mockResolvedValueOnce(
+      undefined,
+    );
+    expect(await templates.get(key)).toBeUndefined();
+    vi.spyOn(database.collections(), 'getPhysical').mockResolvedValueOnce(
+      undefined,
+    );
+    expect(await templates.list('task')).toEqual([]);
+    const error = new Error('schema unavailable');
+    vi.spyOn(database.collections(), 'getPhysical').mockRejectedValueOnce(
+      error,
+    );
+    await expect(templates.get(key)).rejects.toBe(error);
+  });
+  it('stores one revision per template, locale and channel and rejects stale saves after reset', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    const input = {
+      expectedRevision: 0,
+      title: 'Task',
+      body: null,
+      updatedById: 'editor',
+    };
+    expect(await templates.save(key, input)).toBe('saved');
+    expect(await templates.save(key, input)).toBe('conflict');
+    expect(
+      await templates.save(key, { ...input, expectedRevision: 1, title: null }),
+    ).toBe('saved');
+    expect(await templates.get(key)).toMatchObject({
+      revision: 2,
+      title: null,
+      body: null,
+      updatedById: 'editor',
+    });
+    expect(await templates.save(key, { ...input, expectedRevision: 1 })).toBe(
+      'conflict',
+    );
+  });
+  it('lists every edition of one template, including reset ones', async () => {
+    const templates = new DatabaseNotificationTemplateStore(database);
+    const key = { templateId: 'task', channelType: '*', locale: 'en-US' };
+    const input = { expectedRevision: 0, title: 'Task', body: null };
+    await templates.save(key, input);
+    await templates.save({ ...key, channelType: 'email' }, input);
+    await templates.save(
+      { ...key, channelType: 'email' },
+      { expectedRevision: 1, title: null, body: null },
+    );
+    await templates.save({ ...key, templateId: 'other' }, input);
+    const rows = await templates.list('task');
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...key, title: 'Task', revision: 1 }),
+        expect.objectContaining({
+          ...key,
+          channelType: 'email',
+          title: null,
+          revision: 2,
+        }),
+      ]),
+    );
+  });
+  it('prunes only older terminal dispatches, including empty ones', async () => {
+    const bundle = createBundle();
+    for (const status of [
+      'pending',
+      'retrying',
+      'unknown',
+      'preparing',
+      'submitting',
+      'failed',
+      'accepted',
+    ] as const) {
+      await store.create({
+        log: { ...bundle.log, id: status },
+        deliveries: [
+          {
+            ...bundle.deliveries[0],
+            notificationId: status,
+            id: status,
+            status,
+          },
+        ],
+      });
+    }
+    await store.create({ ...bundle, deliveries: [] });
+    const logs = new NotificationLogs(store);
+    expect(
+      (await logs.prune({ before: bundle.log.createdAt })).deletedDispatches,
+    ).toBe(0);
+    expect(await logs.prune({ before: '2027-01-01T00:00:00Z' })).toEqual({
+      deletedDispatches: 3,
+      deletedDeliveries: 2,
+    });
+    expect((await logs.list()).map((x) => x.id).sort()).toEqual([
+      'pending',
+      'preparing',
+      'retrying',
+      'submitting',
+      'unknown',
+    ]);
+  });
   it('restores skipped recipients on replay, including a dispatch with no deliveries', async () => {
     const initial = withIdempotency(createBundle(), 'event', 'fingerprint');
     const skipped = [
@@ -45,6 +167,53 @@ describe('DatabaseNotificationStore', () => {
       outcome: 'existing',
       bundle: { log: { skipped, status: 'completed' }, deliveries: [] },
     });
+  });
+  it('lists the dispatches that skipped somebody, filtered and paged with their total', async () => {
+    const base = createBundle().log;
+    const skipped = [
+      { userId: 'u1', channelType: 'email', reason: 'preference' },
+    ] as const;
+    for (const [id, log] of Object.entries({
+      a: { skipped, kind: 'orders.ready', sourceLabel: 'PO-1' },
+      b: { skipped, kind: 'orders.ready', sourceReferenceId: 'PO-1' },
+      c: { skipped, kind: 'orders.late' },
+      sent: { kind: 'orders.ready' },
+    }))
+      await store.createOrGetByIdempotency(
+        withIdempotency(
+          {
+            log: {
+              ...base,
+              ...log,
+              id,
+              createdAt: `2026-08-2${id === 'a' ? 1 : 2}T00:00:00.000Z`,
+            },
+            deliveries: [],
+          },
+          id,
+          id,
+        ),
+      );
+    const ids = async (
+      ...args: Parameters<typeof store.listDispatchLog>
+    ): Promise<unknown> => {
+      const { items, total } = await store.listDispatchLog(...args);
+      return [items.map(({ id }) => id), total];
+    };
+    expect(await ids({ skipped: true }, 2)).toEqual([['c', 'b'], 3]);
+    expect(await ids({ skipped: true }, 2, 2)).toEqual([['a'], 3]);
+    expect(await ids({ skipped: true, kind: 'orders.ready' }, 5)).toEqual([
+      ['b', 'a'],
+      2,
+    ]);
+    expect(await ids({ search: 'PO-1' }, 5)).toEqual([['b', 'a'], 2]);
+    expect(
+      await ids({ skipped: true, to: '2026-08-22T00:00:00.000Z' }, 5),
+    ).toEqual([['a'], 1]);
+    expect(await ids({ from: '2026-08-22T00:00:00.000Z' }, 5)).toEqual([
+      ['sent', 'c', 'b'],
+      3,
+    ]);
   });
 
   // Errors whose original text must never be stored or shown. `secrets` are the parts that would leak it.
@@ -347,7 +516,7 @@ describe('DatabaseNotificationStore', () => {
     databaseA.query = () => stall(database.query());
     const instance = (
       name: 'a' | 'b',
-      instanceStore: DatabaseNotificationStore,
+      instanceStore: DatabaseNotificationDeliveryStore,
     ) => {
       const manager = new ChannelManager({
         logger: createLogger({ level: 'silent' }),
@@ -372,7 +541,7 @@ describe('DatabaseNotificationStore', () => {
       });
       return manager;
     };
-    const a = instance('a', new DatabaseNotificationStore(databaseA));
+    const a = instance('a', new DatabaseNotificationDeliveryStore(databaseA));
     const b = instance('b', store);
 
     const sendingA = a.send('delivery-1');
@@ -445,10 +614,16 @@ describe('DatabaseNotificationStore', () => {
       ['us***@example.com', 'us***@example.com'],
     ]);
     for (const spy of perItem) expect(spy).not.toHaveBeenCalled();
-    // The page's logs read their deliveries once, and the details read deliveries, attempts and audits once each.
-    expect(deliveriesOf).toHaveBeenCalledTimes(2);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
     expect(attemptsOf).toHaveBeenCalledTimes(1);
     expect(auditsOf).toHaveBeenCalledTimes(1);
+    const logs = new NotificationLogs(store);
+    deliveriesOf.mockClear();
+    expect((await logs.listDispatchLog({}, 10)).items).toMatchObject(details);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
+    deliveriesOf.mockClear();
+    expect((await logs.listDispatches({ limit: 10 })).items).toEqual(details);
+    expect(deliveriesOf).toHaveBeenCalledTimes(1);
   });
 
   it('persists a delivery lifecycle and rejects stale state transitions', async () => {
@@ -520,8 +695,16 @@ describe('DatabaseNotificationStore', () => {
     });
     await expect(store.getLog('notification-1')).resolves.toMatchObject({
       status: 'completed',
-      messageSnapshot: { email: { subject: 'Hello' } },
+      messageSnapshot: { email: {} },
     });
+    await expect(store.getDelivery('delivery-1')).resolves.toMatchObject({
+      recipientSnapshot: {},
+      messageSnapshot: {},
+    });
+    expect(
+      await store.pruneExpired({ before: '2027-01-01T00:00:00Z' }),
+    ).toEqual({ deletedDispatches: 1, deletedDeliveries: 1 });
+    expect(await store.listAttempts('delivery-1')).toEqual([]);
   });
 
   it('returns an expired preparation lease to pending', async () => {

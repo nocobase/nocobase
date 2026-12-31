@@ -33,7 +33,7 @@ export const manageAccess =
 
 export { kindChannelQuery };
 
-/** Reusable kindParams for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. kindParams for this plugin's API routes. */
 export const kindParams: z.ZodObject<{ kindId: z.ZodString }> = z.object({
   kindId: z.string().min(1).max(200),
 });
@@ -115,7 +115,7 @@ export const retryInput: z.ZodObject<{ reason: z.ZodString }> = z.strictObject({
   }),
 });
 
-/** Reusable kindSchema for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. kindSchema for this plugin's API routes. */
 export const kindSchema: z.ZodIntersection<
   z.ZodObject<{ sentLast7Days: z.ZodNumber }>,
   typeof templateSchema
@@ -166,7 +166,7 @@ export { testDelivery, withErrorGuidance } from '../error-guidance.js';
 export { resolveRequestText } from '../http-errors.js';
 
 /** Reusable NotificationChannelTestError for this plugin's API routes. */
-export { NotificationChannelTestError } from '../manager.js';
+export { NotificationChannelTestError } from '@nocobase/notification';
 
 /** Reusable channelParams for this plugin's API routes. */
 export { channelParams } from '../routes/settings-schemas.js';
@@ -177,7 +177,7 @@ export { testResultSchema } from '../routes/settings-schemas.js';
 /** Reusable notificationTemplateDefaultText for this plugin's API routes. */
 export { notificationTemplateDefaultText } from '../templates.js';
 
-/** Reusable notificationTemplateRegistryToken for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. notificationTemplateRegistryToken for this plugin's API routes. */
 export { notificationTemplateRegistryToken } from '../templates.js';
 
 /** Reusable NotificationTemplateInvalidError for this plugin's API routes. */
@@ -196,7 +196,7 @@ export { previewInput } from '../routes/template-schemas.js';
 export { previewSchema } from '../routes/template-schemas.js';
 
 /** Reusable NotificationDeliveryStatus for this plugin's API routes. */
-export { type NotificationDeliveryStatus } from '../store.js';
+export { type NotificationDeliveryStatus } from '@nocobase/notification';
 
 /** Reusable encodePageToken for this plugin's API routes. */
 export { encodePageToken } from '../routes/page-token.js';
@@ -226,13 +226,13 @@ export { deliveryLogDetailsSchema } from '../routes/settings-schemas.js';
 export { deliveryParams } from '../routes/settings-schemas.js';
 
 /** Reusable NotificationDeliveryRetryError for this plugin's API routes. */
-export { NotificationDeliveryRetryError } from '../manager.js';
+export { NotificationDeliveryRetryError } from '@nocobase/notification';
 
 /** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
 export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';
 
 /** Reusable NotificationTransportUnavailableError for this plugin's API routes. */
-export { NotificationTransportUnavailableError } from '../manager.js';
+export { NotificationTransportUnavailableError } from '@nocobase/notification';
 
 /** Requirement text of the routes that change channels and runtime settings. */
 export const configureAccess =

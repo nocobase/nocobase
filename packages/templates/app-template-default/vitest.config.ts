@@ -31,7 +31,9 @@ export default defineConfig({
               inline: [
                 /@nocobase\/app-testing\/(?:dist\/)?src\/client\//u,
                 /@nocobase\/app-client\//u,
-                /@[^/]+\/app-plugin-[^/]+\/(?:dist\/)?client\//u,
+                // The IM placeholders import the authentication plugin's TypeScript client.
+                /@nocobase\/im-platform\/(?:dist\/)?client(?:\/|$)/u,
+                /@[^/]+\/app-(?:plugin|portal)-[^/]+\/(?:dist\/)?client(?:\/|$)/u,
               ],
             },
           },

@@ -1,4 +1,4 @@
-import type { NotificationTemplateEdition } from '../../shared/templates.js';
+import type { NotificationTemplateEdition } from '@nocobase/notification/shared';
 
 /** An unsaved title and body of a kind's application defaults; an empty part uses the built-in text. */
 export interface TemplateDraft {

@@ -1,7 +1,7 @@
 import {
   notificationServiceToken,
   type NotificationConfigInput,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import {
   isE164,
   userPhoneDirectoryToken,
@@ -58,10 +58,11 @@ export class VerificationProvider extends ServiceProvider<AppPluginApplication> 
               template,
               params: { code },
             };
-            const [result] = await container
+            if (!container.has(notificationServiceToken)) return false;
+            const result = await container
               .resolve(notificationServiceToken)
-              .sendTransient({ channel, message });
-            return result?.status === 'accepted';
+              .sendDirect({ to: { channel }, message });
+            return result.results[0]?.status === 'accepted';
           },
         },
       });

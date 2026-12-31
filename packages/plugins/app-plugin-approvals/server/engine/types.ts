@@ -57,6 +57,8 @@ export type Seat = Pick<TaskRow, 'assigneeId' | 'seat'> & {
 
 /** Who acts. `admin` is set by a route that checked `approvalFlows.documents/manage` or an extension's administrator action. */
 export interface EngineActor {
+  readonly canView?: boolean;
+  readonly canManage?: boolean;
   readonly authorization?:
     | import('@nocobase/app-plugin-authorization').AuthorizationContext
     | undefined;
@@ -101,6 +103,8 @@ export interface EngineOptions {
   readonly hookRuntime?: ApprovalHookRuntime;
   /** The application's language, for what the engine writes once for every reader, such as a document's title. */
   readonly defaultLocale?: string;
+  /** The time zone the dates in document numbers are worked out in; the server's when absent. */
+  readonly timeZone?: string;
   readonly deleteAttachment?: (file: AttachmentRow) => Promise<void>;
   /** Where notices go after each commit (section 9); none are sent without one. */
   readonly notifier?: () => ApprovalNotifier | undefined;
@@ -135,7 +139,7 @@ export interface ApprovalNotice {
   readonly model: FlowModel;
   readonly document: Pick<
     DocumentRow,
-    'id' | 'refKey' | 'title' | 'localizedTitles' | 'data'
+    'id' | 'refKey' | 'documentNo' | 'title' | 'localizedTitles' | 'data'
   >;
   readonly status: RunStatus;
   readonly action: {

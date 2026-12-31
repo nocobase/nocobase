@@ -214,10 +214,12 @@ export interface AgentsDeps {
   /** How a runner's claim waits its turn for a run (`claimPace`); real timers when left out. */
   readonly claimPause?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /**
-   * Where the contents of skills' files are stored: the application's drive, asked on each use. Memory when absent,
-   * which only tests and a throwaway application should rely on.
+   * Where the contents of skills' files are stored: the application's drive, asked on each use, with the name of the
+   * disk a stored file's record holds. Memory when absent, which only tests and a throwaway application should rely on.
    */
-  readonly skillDisk?: () => SkillDisk;
+  readonly skillDisk?: (recorded?: string) => SkillDisk | Promise<SkillDisk>;
+  /** The name of the disk new contents go to, recorded with each. */
+  readonly skillDiskName?: () => string | undefined;
   /**
    * Where the files people send in chat are stored: the file plugin's repository and Drive in an application. Without
    * it an upload answers 503 `NOT_IMPLEMENTED`.
@@ -445,6 +447,7 @@ export function createAgents(deps: AgentsDeps): Agents {
       tx,
       clock,
       disk: deps.skillDisk ?? (() => fallbackDisk!),
+      diskName: deps.skillDiskName,
     }),
   });
   const agents: AgentService = createAgentService({

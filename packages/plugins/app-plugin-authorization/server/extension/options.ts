@@ -220,6 +220,8 @@ export function createRuleSupportRoutes(
     async (context) => {
       const database = databaseHost(authz.database);
       const administration = createAuthorizationAdministration({
+        database: authz.database,
+        context: context.env.authorization,
         ...(database?.connection ? { connection: database.connection } : {}),
         resolveCollection: async (name) => database?.describe(name),
       });

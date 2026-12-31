@@ -1,5 +1,8 @@
 import { removeQuotedImage } from '../lib/mail-forward-content.js';
-import { uploadedImageContentId } from '../../shared/inline-images.js';
+import {
+  isVisibleMailAttachment,
+  uploadedImageContentId,
+} from '../../shared/inline-images.js';
 import {
   removeEditorImage,
   referencedImageIds,
@@ -116,6 +119,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
         normalizeImageId(uploadedImageContentId(attachment.id)),
       ),
   );
+  const forwarded =
+    composer?.forwardedAttachments?.filter(isVisibleMailAttachment) ?? [];
   const visibleRetained = retainedAttachments.filter(
     (attachment) => !attachment.inline,
   );
@@ -223,7 +228,9 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
               <div className='shrink-0 px-4 pt-4'>
                 <Alert variant='destructive'>
                   <CircleAlert aria-hidden='true' />
-                  <AlertTitle>{error}</AlertTitle>
+                  <AlertTitle className='max-h-28 overflow-y-auto wrap-anywhere'>
+                    {error}
+                  </AlertTitle>
                 </Alert>
               </div>
             ) : null}
@@ -674,8 +681,17 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         defaultValue: 'Add attachment',
                       })}
                 </Button>
-                {visibleRetained.length > 0 || visibleUploads.length > 0 ? (
+                {forwarded.length > 0 ||
+                visibleRetained.length > 0 ||
+                visibleUploads.length > 0 ? (
                   <ul className='flex min-w-0 flex-wrap gap-2'>
+                    {forwarded.map((attachment) => (
+                      <MailAttachmentItem
+                        key={attachment.id}
+                        fileName={attachment.fileName}
+                        size={attachment.size}
+                      />
+                    ))}
                     {visibleRetained.map((attachment) => (
                       <MailAttachmentItem
                         disabled={sending || uploading}

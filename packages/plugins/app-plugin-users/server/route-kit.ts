@@ -24,6 +24,7 @@ import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
+import { checkDelegation } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   ApiError,
@@ -51,9 +52,11 @@ import {
   type AuthorizedContext,
 } from './routes/support.js';
 import {
+  UserManagementError,
   userManagementServiceToken,
   type ManagedUser,
   type UserManagementService,
+  type UserRoleValue,
 } from './tokens.js';
 
 export * from './routes/schemas.js';
@@ -237,6 +240,51 @@ export async function requireInvitationRoleAccess(
     throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
 }
 
+/**
+ * Refuses a request made with a scoped credential that adds an application role whose permissions the credential could
+ * not grant itself. Roles the account in `held` already has may stay, and any may be removed. Without a scoped
+ * credential, the role scope's own rules decide.
+ */
+export async function requireRoleDelegation(
+  container: ServiceContainer,
+  context: AuthorizedContext,
+  roles: UserRoleValue | undefined,
+  held: UserRoleValue = [],
+): Promise<void> {
+  const authz = context.get('authz');
+  if (
+    !authz.identity.keyScope ||
+    !Array.isArray(roles) ||
+    !container.has(authorizationToken)
+  )
+    return;
+  const host = container.resolve(authorizationToken);
+  for (const role of roles as readonly string[]) {
+    if (held.includes(role)) continue;
+    const set = await host.permissionSets.get(role);
+    // An unknown role is refused as invalid input where the change is made.
+    if (set)
+      await checkDelegation(
+        host,
+        authz,
+        set.grants,
+        [],
+        host.permissionSets.protection(role)?.unrestricted,
+      );
+  }
+}
+
+/** The application roles a user change submits, as the body of an update or of a single role scope. */
+function submittedRoles(input: unknown): UserRoleValue | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const { roleScopes, scope, value } = input as {
+    roleScopes?: Readonly<Record<string, UserRoleValue>>;
+    scope?: string;
+    value?: UserRoleValue;
+  };
+  return scope === 'app' ? value : roleScopes?.app;
+}
+
 // The operation UUID supplies a stable salt across retries and instances. Never give
 // the receipt's fast JSON digest a password, including in an ejected create route.
 async function receiptInput(
@@ -309,6 +357,24 @@ export async function submitUserChange<T>(
 ): Promise<T> {
   const service = container.resolve(userManagementServiceToken);
   const policies = context.get('userPolicies');
+  const roles = submittedRoles(input);
+  if (roles && context.get('authz').identity.keyScope) {
+    // Like the view below, read before the write transaction takes SQLite's only connection. An account outside the
+    // assignment scope counts as holding nothing, so the refusal does not tell what it holds.
+    const userId = context.req.param('userId');
+    const target = userId
+      ? await service.get(userId, policies.at(-1)).catch((error: unknown) => {
+          if (error instanceof UserManagementError) return undefined;
+          throw error;
+        })
+      : undefined;
+    await requireRoleDelegation(
+      container,
+      context,
+      roles,
+      target?.roleScopes.app,
+    );
+  }
   // A view resolver may query the directory. Finish that lookup before locking the account
   // in a write transaction, which owns the only connection on SQLite.
   const scopedTarget =

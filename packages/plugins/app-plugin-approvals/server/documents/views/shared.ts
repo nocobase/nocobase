@@ -30,6 +30,7 @@ export type ListDraft = Pick<
   DocumentFields,
   | 'id'
   | 'refKey'
+  | 'documentNo'
   | 'approvalKey'
   | 'title'
   | 'localizedTitles'
@@ -49,6 +50,7 @@ export const LIST_RUN_FIELDS = [
   'status',
   'revisionCause',
   'currentNodeKey',
+  'documentNo',
   'title',
   'localizedTitles',
   'startedAt',
@@ -62,6 +64,8 @@ export interface Viewer {
     | import('@nocobase/app-plugin-authorization').AuthorizationContext
     | undefined;
   readonly id: string;
+  /** A scoped key may only use business actions, never the holder’s participation. */
+  readonly scopedKey?: boolean;
   /** `approvalFlows.documents/view`. */
   readonly canView?: boolean;
   /** `approvalFlows.documents/manage`. */

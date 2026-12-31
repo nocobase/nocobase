@@ -39,6 +39,7 @@ const notificationsZhTW: LocaleResource<typeof notificationsEnUS> = {
       rollback: '回復簽核流程',
       deleteFlow: '刪除簽核流程',
       settings: '變更簽核流程的設定',
+      copyVersion: '複製簽核版本',
       versionEnv: '設定簽核版本的人員',
       importPackages: '匯入簽核套件',
       retryExternalSync: '重試簽核的外部同步',

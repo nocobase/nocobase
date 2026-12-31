@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
+  fileUsage: 'Brand images',
   access: {
     settings: { appearance: 'Appearance' },
     actions: { read: 'View', manage: 'Change' },

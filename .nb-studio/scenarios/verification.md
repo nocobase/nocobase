@@ -5,6 +5,11 @@ function: Verification codes
 ```json
 [
   {
+    "key": "verification.register",
+    "title": "A developer registers verification in the default template",
+    "expected": "The generated client entry passes type checking and the application builds with verification enabled."
+  },
+  {
     "key": "verification.send-code",
     "title": "A user requests a verification code",
     "expected": "The code arrives at the chosen test address and is associated with the pending request.",

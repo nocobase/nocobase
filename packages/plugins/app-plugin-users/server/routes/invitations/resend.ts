@@ -20,6 +20,7 @@ import {
   InvitationParams,
   requireSignIn,
   requireInvitationRoleAccess,
+  requireRoleDelegation,
   guardUsers,
   ResendInvitationQuery,
   UserInvitationResultSchema,
@@ -84,8 +85,14 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
             message:
               'Only the original inviter can retrieve a link through the originating application.',
           });
-        if (Object.keys(invitation.roleScopes).length > 0)
+        if (Object.keys(invitation.roleScopes).length > 0) {
           await requireInvitationRoleAccess(context);
+          await requireRoleDelegation(
+            container,
+            context,
+            invitation.roleScopes.app,
+          );
+        }
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);
         const result = await users.resendInvitation(invitationId, {

@@ -26,6 +26,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     close: 'Fechar',
     cancel: 'Cancelar',
     create: 'Criar',
+    createdWithoutNotification:
+      'Tarefa criada, mas não foi possível enviar a notificação.',
     created: 'Tarefa criada "{{title}}"',
     status: {
       open: 'Fazer',

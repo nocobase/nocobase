@@ -52,6 +52,13 @@ export function MailComposerHost({
             operationError,
             details,
           );
+        // A definitive refusal already has an inline error in the open composer.
+        if (
+          result === 'failed' &&
+          details?.submissions.length &&
+          details.submissions.every((item) => item.status === 'failed')
+        )
+          return;
         // What needs the person's attention stays until they close it: the recipients to send to again, or a
         // message that may not have left.
         const notice: ToastOptions | undefined =

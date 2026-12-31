@@ -22,6 +22,17 @@ describe('who may chat with an agent', () => {
     await h?.close();
   });
 
+  it('lists only visible roles for chat readers', async () => {
+    h = await createHarness();
+    const response = await h.request('GET', '/agents/chatRoles', {
+      user: 'admin',
+      can: ['agents.agents/read'],
+    });
+    expect(response.body).toMatchObject({
+      data: [{ key: 'staff' }],
+      meta: { total: 1 },
+    });
+  });
   const limit = async (id: string, chatRoles: string[] | null) => {
     const current = await h.services.agents.get(id);
     return h.request('PATCH', `/agents/${id}`, {

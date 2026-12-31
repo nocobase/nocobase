@@ -1,3 +1,4 @@
+import { mailErrorDescription } from '../lib/mail-error-description.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import {
@@ -229,14 +230,11 @@ export function useMailComposer({
   const failedFingerprintRef = useRef<string | undefined>(undefined);
   const composerSessionRef = useRef(0);
   const pendingSaveRef = useRef<Promise<MailMessage> | undefined>(undefined);
+  // A recovery offer belongs to another draft until the user explicitly restores it.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [initialDraftKey] = useState(
-    () => initialRecovery?.draftKey ?? createUuid(),
-  );
+  const [initialDraftKey] = useState(() => createUuid());
   const draftKeyRef = useRef(initialDraftKey);
-  const draftRevisionRef = useRef(
-    initialRecovery?.draftRevision ?? request.value.draftRevision ?? 0,
-  );
+  const draftRevisionRef = useRef(request.value.draftRevision ?? 0);
   const dirtySinceRef = useRef<number | undefined>(undefined);
   const endingRef = useRef(false);
   const copiedAttachmentsRef = useRef(new Map<string, string>());
@@ -827,8 +825,26 @@ export function useMailComposer({
     };
 
     const operation = (async () => {
-      // The stable key lets the server consume a draft even while its first
-      // autosave is in flight. Sending never waits for autosave completion.
+      // Queue behind autosave so a rejection leaves the exact editable snapshot.
+      if (
+        (!input.scheduledAt || mode === 'bulk') &&
+        (!draftMessageIdRef.current ||
+          composerHasUnsavedChanges ||
+          pendingSaveRef.current)
+      ) {
+        const draft = await persistDraft(
+          composer,
+          composeAttachments,
+          retainedAttachments,
+        );
+        setComposer((current) =>
+          current
+            ? { ...current, draftMessageId: draft.id, draftConflict: undefined }
+            : current,
+        );
+        setSavedFingerprint(currentComposerFingerprint);
+        setDraftSaveStatus('saved');
+      }
       input = {
         ...input,
         draftMessageId: draftMessageIdRef.current ?? input.draftMessageId,
@@ -855,6 +871,24 @@ export function useMailComposer({
             ...completion,
             submissions: structuredClone(results),
           };
+          if (
+            results.length &&
+            results.every((result) => result.status === 'failed')
+          ) {
+            endingRef.current = false;
+            const reason =
+              operationError && mailErrorDescription(operationError);
+            setError(
+              [
+                reason
+                  ? t(reason.key, { defaultValue: reason.defaultValue })
+                  : t('workspace.submissionFailed'),
+                ...rejectedRecipients,
+              ].join(' '),
+            );
+            complete('failed', rejectedRecipients, operationError, details);
+            return;
+          }
           try {
             closeComposer(true);
           } finally {

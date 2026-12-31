@@ -9,13 +9,18 @@ const deDE: LocaleResource<typeof enUS> = {
     addHint:
       'Benachrichtigungsvorlagen werden im Code hinzugefügt, von dem Plugin, dem das Geschäftsereignis gehört. Geben Sie diesen Prompt einem Entwicklungsagenten, um eine hinzuzufügen.',
     agentPrompt:
-      'Füge dieser NocoBase-Anwendung eine Benachrichtigungsvorlage hinzu. Lies zuerst den Skill {{skill}}, besonders {{reference}}.\n\nLöse im serverseitigen Service-Provider des Plugins, dem das Geschäftsereignis gehört, in {{boot}} {{registry}} aus {{module}} auf und rufe {{register}} auf mit: einer stabilen id wie {{id}}; contributor (dem Paketnamen) und contributorLabel; category, name, trigger, recipients und businessRule; locales und languagePolicy; variables mit Beschreibungen; Kanalrichtlinien wie {{policies}}; einem reinen {{content}}; und einem synthetischen sample. Bewahre den Freigabe-Callback auf, den {{register}} zurückgibt, und rufe ihn in {{shutdown}} auf.\n\nSchreibe jeden Text für Administratoren als {{text}} mit dem englischen Text als defaultValue und füge die Schlüssel den Client-Sprachdateien des Plugins für jede Sprache hinzu, die es mitbringt.\n\nSende sie aus dem Geschäftscode über {{service}}: {{notify}}; leite idempotencyKey aus dem Geschäftsereignis ab, damit ein wiederholtes Ereignis nur einmal sendet.\n\nFüge neben den vorhandenen Servertests des Plugins einen Test hinzu, der die Vorlage registriert und damit benachrichtigt, führe lint, typecheck und test des Plugins aus und nenne dann die geänderten Dateien und wo die Vorlage erscheint: Systemeinstellungen › Benachrichtigungen › Benachrichtigungsvorlagen.',
+      'Füge dieser NocoBase-Anwendung eine Benachrichtigungsvorlage hinzu. Lies zuerst den Skill {{skill}}, besonders {{reference}}.\n\nLöse im serverseitigen Service-Provider des Plugins, dem das Geschäftsereignis gehört, in {{boot}} {{service}} aus {{module}} auf und rufe {{register}} auf mit: einer stabilen id wie {{id}}; contributor (dem Paketnamen) und contributorLabel; category, name, trigger, recipients und businessRule; languagePolicy; variables mit Beschreibungen; Kanalrichtlinien wie {{policies}}; {{defaults}} mit Titel und Text für jede Sprache; und einem synthetischen sample. Bewahre den Freigabe-Callback auf, den {{register}} zurückgibt, und rufe ihn in {{shutdown}} auf.\n\nSchreibe jeden Text für Administratoren als {{text}} mit dem englischen Text als defaultValue und füge die Schlüssel den Client-Sprachdateien des Plugins für jede Sprache hinzu, die es mitbringt.\n\nSende sie aus dem Geschäftscode über {{service}}: {{send}}; leite idempotencyKey aus dem Geschäftsereignis ab, damit ein wiederholtes Ereignis nur einmal sendet. Deklariere für einmalige Links oder Codes {{directOnly}} und sende sie stattdessen mit {{sendDirect}}, damit sie nie im Zustellprotokoll erscheinen.\n\nFüge neben den vorhandenen Servertests des Plugins einen Test hinzu, der die Vorlage registriert und damit benachrichtigt, führe lint, typecheck und test des Plugins aus und nenne dann die geänderten Dateien und wo die Vorlage erscheint: Systemeinstellungen › Benachrichtigungen › Benachrichtigungsvorlagen.',
     messageTitle: 'Titel',
     messageBody: 'Text',
     save: 'Speichern',
     invalidTemplate: 'Unbekannte Variable oder ungültige Vorlage.',
-    templateChanged:
-      'Die Vorlage wurde geändert. Laden Sie sie vor dem Speichern neu.',
+    directOnly: 'Nur Direktversand',
+    directOnlyHint:
+      'Wird nur synchron direkt gesendet und nie im Zustellprotokoll erfasst.',
+    conflictTitle: 'Jemand anderes hat diesen Text geändert',
+    conflictHint:
+      'Es wurde nichts gespeichert. Kopieren Sie Änderungen, die Sie behalten möchten, und laden Sie dann den neuesten Text.',
+    loadLatest: 'Meine Änderungen verwerfen und neuesten Text laden',
     title: 'Benachrichtigungsvorlagen',
     filters: 'Vorlagen filtern',
     search: 'Benachrichtigungsvorlagen suchen',
@@ -78,7 +83,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Kein Kanal eingerichtet. Fügen Sie im Tab „Kanäle“ einen hinzu oder aktivieren Sie einen.',
     notEditable:
       'Der Text dieser Vorlage stammt aus dem Code ihres Plugins und kann hier nicht geändert werden.',
-    reload: 'Neu laden',
     restore: 'Integrierten Text wiederherstellen',
     restoreDescription:
       'Eigener Titel und Text auf {{language}} werden entfernt, der integrierte Text gilt wieder.',
@@ -92,6 +96,29 @@ const deDE: LocaleResource<typeof enUS> = {
     unsaved: 'Ungespeicherte Änderungen',
     emptyHint:
       'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',
+    statusFilter: 'Vorlagenstatus',
+    allTemplates: 'Alle Vorlagen',
+    customizedOnly: 'Nur angepasst',
+    channelOverridesOnly: 'Mit Kanal-Vorlagen',
+    templateMode: 'Vorlage',
+    sharedDefaultAll: 'Für alle Kanäle gemeinsam',
+    sharedDefaultLabel: 'Gemeinsamer Standard',
+    modifiedBadge: 'Geändert',
+    sharedDefaultTab: 'Gemeinsam (Standard)',
+    addChannelOverride: 'Kanal-Vorlage hinzufügen',
+    removeChannelOverride: 'Kanal-Vorlage entfernen',
+    removeChannelTitle: 'Kanal-Vorlage entfernen?',
+    removeChannelDescription:
+      'Die angepasste Vorlage für {{channel}} in {{language}} wird entfernt und folgt wieder dem gemeinsamen Standard.',
+    channelOverrideRemoved: 'Kanal-Vorlage entfernt.',
+    channelOverrideHint:
+      'Überschreibt nur {{channel}}. Nach dem Entfernen gilt wieder der gemeinsame Standard.',
+    policySummary:
+      'Standardrichtlinie und Kanäle (Änderungen gelten für alle erbenden Vorlagen)',
+    showDetails: 'Erweitern',
+    hideDetails: 'Einklappen',
+    emailAutoLinkHint:
+      'E-Mails hängen den Link automatisch an, wenn keine Link-Variable im Text steht.',
   },
   logs: {
     deliveryOperations: 'Zustellungen',
@@ -240,7 +267,9 @@ const deDE: LocaleResource<typeof enUS> = {
       requestsPer_other: 'Mal pro',
       window: 'Zeitfenster',
       seconds_one: 'Sekunde',
+      days_one: 'Tag',
       seconds_other: 'Sekunden',
+      days_other: 'Tage',
       saved: 'Laufzeiteinstellungen gespeichert',
       saveFailed: 'Die Einstellungen konnten nicht gespeichert werden.',
       readonly: {
@@ -308,7 +337,7 @@ const deDE: LocaleResource<typeof enUS> = {
       'Sendet eine Testnachricht an die Gruppe oder Adresse, für die dieser Kanal eingerichtet ist. Sie erscheint im Zustellprotokoll.',
     testSend: 'Test senden',
     testSent:
-      'Test angenommen · Eintrag {{id}}. Die Zahlen der letzten 24 Stunden sind aktualisiert.',
+      'Test angenommen, Eintrag {{id}}. Die Zahlen der letzten 24 Stunden sind aktualisiert.',
     testFailed: 'Der Test konnte nicht gesendet werden.',
     attention: 'Prüfen',
     builtinBadge: 'Integriert',
@@ -426,6 +455,36 @@ const deDE: LocaleResource<typeof enUS> = {
       unknown: 'Ergebnis unbekannt',
       pending: 'Ausstehend',
       accepted: 'Angenommen',
+      skipped: 'Übersprungen',
+    },
+    skipped: {
+      search: 'Benachrichtigungs-ID, Quellname oder -ID (exakt)',
+      reasonsColumn: 'Gründe für das Überspringen',
+      back: 'Zurück zu den Zustellungsdetails',
+      deliveriesColumn: 'Zustellungen',
+      view: 'Übersprungene Empfänger anzeigen',
+      title: 'Übersprungene Empfänger',
+      hint: 'Personen, an die diese Benachrichtigung nicht gesendet wurde, und der Grund.',
+      empty: 'Bei dieser Benachrichtigung wurde niemand übersprungen.',
+      limited: 'Die ersten {{shown}} von {{total}} werden angezeigt.',
+      emptyTitle: 'Keine übersprungenen Benachrichtigungen',
+      noResults:
+        'Keine übersprungenen Benachrichtigungen entsprechen diesen Filtern',
+      nobody:
+        'Niemand hat diese Benachrichtigung erhalten: Alle Empfänger wurden übersprungen.',
+      reasons: {
+        preference: 'Vom Empfänger ausgeschaltet',
+        no_channel: 'Kein Kanal verfügbar',
+        no_recipient: 'Keine Adresse im Kanal',
+      },
+      reasonHints: {
+        preference:
+          'Die Person hat diesen Kanal in ihren Benachrichtigungseinstellungen ausgeschaltet.',
+        no_channel:
+          'Kein Kanal dieses Typs ist eingerichtet und aktiviert. Fügen Sie auf der Registerkarte „Kanäle“ einen hinzu oder aktivieren Sie einen.',
+        no_recipient:
+          'Das Konto der Person hat keine Adresse und kein Gerät für diesen Kanal.',
+      },
     },
     channel: 'Kanal',
     kind: 'Benachrichtigungsvorlage',

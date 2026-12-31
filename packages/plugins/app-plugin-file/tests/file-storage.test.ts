@@ -351,7 +351,7 @@ describe('describeDisks', () => {
     });
   });
 
-  it("reads each setting's source from the configuration's provenance, keeping the three public values", () => {
+  it("reads each setting's source from the configuration's provenance, telling saved values from deployed ones", () => {
     const origins: Record<string, string> = {
       'drive.disks.oss.driver': 'store',
       'drive.disks.oss.region': 'env',
@@ -394,10 +394,10 @@ describe('describeDisks', () => {
         location: 'code',
         visibility: 'code',
         maxFileSizeMb: 'default',
-        urls: 'config',
+        urls: 'store',
       },
       {
-        driver: 'config',
+        driver: 'store',
         location: 'config',
         visibility: 'config',
         maxFileSizeMb: 'default',
@@ -405,7 +405,7 @@ describe('describeDisks', () => {
       },
     ]);
     expect(disks[1].location.endpointHost).toBe('files.example.com');
-    // The OSS domain is part of the location: configuring it alone makes the location configured.
+    // The OSS domain is part of the location: configuring it alone decides where the location comes from.
     const [domainOnly] = describeDisks({
       drive: {
         default: 'oss',
@@ -426,7 +426,7 @@ describe('describeDisks', () => {
       rootDir: '/srv/apps/acme',
       loaded: ['oss'],
     });
-    expect(domainOnly.sources.location).toBe('config');
+    expect(domainOnly.sources.location).toBe('store');
   });
 });
 
@@ -709,7 +709,7 @@ describe('file storage routes', () => {
     });
   });
 
-  it('declares both routes in the API document', async () => {
+  it('declares every route in the API document', async () => {
     const { router } = await fixture();
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     const document = await generateApiDocument(router, {
@@ -726,6 +726,11 @@ describe('file storage routes', () => {
     ).toEqual([
       'GET /api/file/storage fileGetStorage',
       'POST /api/file/disks/{disk}/check fileCheckDisk',
+      'POST /api/file/disks/check fileCheckDiskSettings',
+      'POST /api/file/disks fileCreateDisk',
+      'PATCH /api/file/disks/{disk} fileUpdateDisk',
+      'DELETE /api/file/disks/{disk} fileDeleteDisk',
+      'PUT /api/file/storage/default fileSetDefaultDisk',
     ]);
   });
 });

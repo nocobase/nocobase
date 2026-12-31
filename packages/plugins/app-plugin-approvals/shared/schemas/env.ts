@@ -21,6 +21,11 @@ export const envSchema: JsonSchema = {
           description:
             'Initiators by person, when flow.json start.initiators contains env.',
         },
+        initiators: {
+          $ref: '#/$defs/conditions',
+          description:
+            'Who can start the approval in this environment, in place of flow.json start.initiators and start.allUsers.',
+        },
       },
     },
     nodes: {
@@ -33,8 +38,30 @@ export const envSchema: JsonSchema = {
         $ref: '#/$defs/nodeEnv',
       },
     },
+    scopes: {
+      deprecated: true,
+      description:
+        'Retired. Still read for flows that use envScope; write start.initiators and nodes.<key>.assignee instead.',
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/conditions' },
+    },
   },
   $defs: {
+    conditions: {
+      description:
+        'User scope conditions of this environment, as flow.json writes them, without env. Empty keeps the defaults of flow.json. Ids in params belong to this environment and are not converted.',
+      type: 'array',
+      maxItems: 100,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['type'],
+        properties: {
+          type: { type: 'string', minLength: 1, maxLength: 64 },
+          params: {},
+        },
+      },
+    },
     users: {
       type: 'array',
       uniqueItems: true,
@@ -46,7 +73,7 @@ export const envSchema: JsonSchema = {
     },
     nodeEnv: {
       description:
-        "The x-env fields of the node's type. Official node types (approve, handle, cc) declare only users.",
+        'The people of one node: the x-env fields of its type, or the conditions that replace its defaults in this environment (assignee for approve and handle, to for cc).',
       type: 'object',
       additionalProperties: false,
       properties: {
@@ -54,6 +81,16 @@ export const envSchema: JsonSchema = {
           $ref: '#/$defs/users',
           description:
             'approve / handle: the people when assignee.type is env, in order for mode seq; cc: the people when to contains env.',
+        },
+        assignee: {
+          $ref: '#/$defs/conditions',
+          description:
+            'approve / handle: who handles the step in this environment, in place of flow.json assignee.',
+        },
+        to: {
+          $ref: '#/$defs/conditions',
+          description:
+            'cc: who is copied in this environment, in place of flow.json to.',
         },
       },
     },

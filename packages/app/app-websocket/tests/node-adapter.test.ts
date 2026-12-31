@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { Socket } from 'node:net';
+import { IncomingMessage, createServer } from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -25,6 +26,21 @@ afterEach(async () => {
         }),
     ),
   );
+});
+
+it.each([
+  ['//other.example/ws', 'https', 'https:'],
+  ['/\\other.example/ws', 'https', 'https:'],
+  ['/ws', 'https, http', 'https:'],
+  ['/ws', 'bad scheme', 'http:'],
+  ['/ws', 'ftp', 'http:'],
+])('keeps the upgrade host for %s with protocol %s', (path, proto, scheme) => {
+  const incoming = new IncomingMessage(new Socket());
+  incoming.headers = { host: 'app.example:8080', 'x-forwarded-proto': proto };
+  incoming.url = path + '?v=1';
+  const url = new URL(createWebSocketUpgradeRequest(incoming).url);
+  expect(url.origin).toBe(scheme + '//app.example:8080');
+  expect(url.search).toBe('?v=1');
 });
 
 it('adapts a Node upgrade to the application WebSocket contract', async () => {

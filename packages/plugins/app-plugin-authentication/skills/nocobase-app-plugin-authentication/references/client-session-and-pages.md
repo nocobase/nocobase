@@ -175,6 +175,7 @@ const { submit, isPending, error } = usePasswordLogin();
 await submit({ identifier, password });
 ```
 
+- `usePasswordLogin` also returns `emailVerification` while the last sign-in was refused until the email address is verified and the verification email was sent: `resend()` sends it again, by address or, for a username, by signing in again, so the page never learns the address. `error` holds the text to show; `isSent` says whether it is the instruction to check the inbox rather than a failure. `useVerificationEmail` takes `{ email }`, for a page that knows the address.
 - `usePasswordLogin` takes `{ identifier, password }`, routes an identifier containing `@` to email sign-in and anything else to username sign-in, then refreshes the session, or opens [the second step](#the-second-step-of-a-sign-in) when a code is asked for. It has no `isSuccess` and no redirect input: once the session is set, the login route's `GuestAuthentication` sends the person to the page's `?redirect=` path, or `/`.
 - `usePasswordRegistration` takes `{ name, email, username, password }` (no redirect target) and exposes `isSuccess` after the request is accepted and the session refresh completes. This confirms neither account creation nor email delivery. Use the refreshed session for signed-in navigation. When still signed out, show neutral sign-in/recovery guidance: Better Auth may simulate success for an existing email. Never infer creation from a user object or `token: null`.
 - `usePasswordResetRequest` takes `{ email }` and exposes `isSuccess`; it

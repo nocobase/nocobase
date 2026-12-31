@@ -27,6 +27,10 @@ const koKR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '직접 비밀번호를 재설정하는 기능이 꺼져 있습니다. 관리자에게 비밀번호 재설정을 요청해 주세요.',
     PASSWORD_TOO_LONG: '비밀번호가 너무 깁니다.',
+    verificationEmailSent:
+      '로그인하기 전에 이메일 주소를 인증해야 합니다. 인증 메일을 보냈으니 받은 편지함을 확인하세요.',
+    verificationEmailResent:
+      '인증 메일을 다시 보냈습니다. 받은 편지함을 확인하세요.',
     EMAIL_NOT_VERIFIED: '로그인하기 전에 이메일 주소를 인증해 주세요.',
     INVALID_TOKEN: '링크가 올바르지 않거나 만료되었습니다.',
     TOKEN_EXPIRED: '링크가 만료되었습니다.',
@@ -64,6 +68,18 @@ const koKR: LocaleResource<typeof enUS> = {
     TWO_FACTOR_NOT_ENABLED: '이 계정에는 2단계 인증이 설정되어 있지 않습니다.',
     TOTP_ALREADY_ENABLED:
       '2단계 인증이 이미 설정되어 있습니다. 페이지를 새로 고치세요.',
+  },
+  accountMail: {
+    category: '계정',
+    reset: '비밀번호 재설정',
+    verify: '이메일 인증',
+    request: '사용자가 비밀번호 재설정을 요청합니다.',
+    signup: '사용자가 가입하거나 인증 링크를 요청합니다.',
+    recipient: '계정 이메일 주소',
+    rule: '기본 발송 서비스가 활성화되면 직접 발송합니다.',
+    language: '요청 언어를 사용하며 번역이 없으면 영어를 사용합니다.',
+    app: '앱 이름',
+    url: '일회용 링크',
   },
   settings: {
     title: '인증',
@@ -275,6 +291,8 @@ const koKR: LocaleResource<typeof enUS> = {
       config: '설정 위치: {{path}}',
     },
     signIn: {
+      verificationLink:
+        '인증 링크가 유효하지 않거나 만료되었습니다. 비밀번호로 로그인하면 새 인증 메일을 받을 수 있습니다.',
       failed: '로그인할 수 없습니다. 다시 시도하세요.',
       notLinked:
         '이 계정은 아직 사용자와 연결되지 않았습니다. 다른 방법으로 로그인한 다음 계정 및 보안에서 연결하세요.',

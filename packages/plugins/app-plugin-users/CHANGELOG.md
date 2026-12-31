@@ -1,5 +1,20 @@
 # @nocobase/app-plugin-users
 
+## 3.0.0-beta.7
+
+### Minor Changes
+
+- 019d249: Let plugins declare user scope types with `declareUserScope()` while registering their providers, so commands can check conditions without starting the application. Department declares its leader and member conditions this way.
+
+### Patch Changes
+
+- Updated dependencies [454b686]
+- Updated dependencies [0e2d7ef]
+- Updated dependencies [0e2d7ef]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.7
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.8
+
 ## 3.0.0-beta.6
 
 ### Minor Changes

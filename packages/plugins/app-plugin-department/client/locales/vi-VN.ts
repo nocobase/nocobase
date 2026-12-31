@@ -72,7 +72,6 @@ const viVN: DepartmentClientResource = {
     close: 'Đóng',
   },
   common: {
-    refresh: 'Làm mới',
     save: 'Lưu',
     cancel: 'Hủy',
     confirm: 'Xác nhận',

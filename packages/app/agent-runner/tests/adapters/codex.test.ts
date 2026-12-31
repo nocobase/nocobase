@@ -940,6 +940,50 @@ describe('stopping and resuming', () => {
     expect(spawn.processes).toHaveLength(0);
   });
 
+  it('uses the replayed total as the baseline for all calls in a resumed turn', async () => {
+    const { adapter } = adapterWith(async (fake) => {
+      fake.respond(await fake.nextRequest('initialize'), {});
+      fake.respond(await fake.nextRequest('thread/resume'), {
+        thread: { id: 'thread-1' },
+        model: 'gpt-test',
+      });
+      const start = await fake.nextRequest('turn/start');
+      const report = (turnId: string, calls: number) => {
+        const usage = (n: number) => ({
+          totalTokens: 39 * n,
+          inputTokens: 24 * n,
+          outputTokens: 15 * n,
+          cachedInputTokens: 4 * n,
+          cacheWriteInputTokens: 2 * n,
+          reasoningOutputTokens: 3 * n,
+        });
+        fake.notify('thread/tokenUsage/updated', {
+          threadId: 'thread-1',
+          turnId,
+          tokenUsage: { total: usage(calls), last: usage(1) },
+        });
+      };
+      report('previous', 2);
+      const turn = { id: 'turn-1', status: 'inProgress', error: null };
+      fake.respond(start, { turn });
+      fake.notify('turn/started', { threadId: 'thread-1', turn });
+      report('turn-1', 3);
+      report('turn-1', 4);
+      completeTurn(fake);
+    });
+    const handle = adapter.start(session({ resumeSessionId: 'thread-1' }));
+    await drain(handle);
+    expect((await handle.result).usage).toMatchObject([
+      {
+        inputTokens: 36,
+        outputTokens: 30,
+        cacheReadTokens: 8,
+        cacheWriteTokens: 4,
+        reasoningTokens: 6,
+      },
+    ]);
+  });
+
   it('resumes a thread and counts only this run’s usage', async () => {
     let resume: Record<string, unknown> | undefined;
     const { adapter } = adapterWith(async (fake) => {

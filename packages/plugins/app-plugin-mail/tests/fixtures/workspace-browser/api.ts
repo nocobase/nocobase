@@ -198,6 +198,20 @@ export async function installMailApi(page: Page): Promise<{
       });
     if (endpoint === 'me/mail/templates')
       return json({ data: [], meta: { total: 0 } });
+    if (endpoint === 'mail/messages/saveDraft' && request.method() === 'POST') {
+      const { accountId, draftRevision } = body as {
+        accountId: string;
+        draftRevision: number;
+      };
+      return json({
+        data: {
+          ...message(101, accountId),
+          id: 'fixture-draft',
+          draft: true,
+          draftRevision,
+        },
+      });
+    }
     if (endpoint === 'mail/messages/count') return json({ data: 0 });
     if (endpoint === 'mail/messages' || endpoint === 'mail/conversations') {
       const start = url.searchParams.get('pageToken') === 'page-2' ? 50 : 0;
@@ -241,7 +255,8 @@ export async function installMailApi(page: Page): Promise<{
         },
       ];
       if (includeOriginal && index === 0) {
-        data.push({
+        // The conversation API returns the oldest message first.
+        data.unshift({
           ...detail(100, conversation[1]),
           conversationId: 'conversation-0',
           from: {
@@ -294,7 +309,7 @@ export async function installMailApi(page: Page): Promise<{
           id: `sync-${requests.length}`,
           accountId:
             (body as { accountId?: string }).accountId ??
-            endpoint.split('/')[2],
+            endpoint.split('/')[3],
           status: 'completed',
           phase: 'completed',
           processedMessages: 0,

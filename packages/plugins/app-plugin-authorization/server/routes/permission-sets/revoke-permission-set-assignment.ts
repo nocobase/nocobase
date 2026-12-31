@@ -9,6 +9,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  checkDelegation,
   PERMISSION_SETS_SETTINGS,
   settingsRouteError,
   setsCollection,
@@ -87,6 +88,13 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
             message: `Assignment ${assignmentId} of Permission Set ${key} was not found.`,
           });
         api.assertWritable(key, 'revoke');
+        await checkDelegation(
+          host,
+          context.var.authz,
+          [],
+          [],
+          api.protection(key)?.unrestricted,
+        );
         await api.revoke(assignmentId);
         return context.body(null, 204);
       },

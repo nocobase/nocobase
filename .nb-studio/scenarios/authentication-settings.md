@@ -5,6 +5,11 @@ function: Authentication settings
 ```json
 [
   {
+    "key": "authentication-settings.existing-password",
+    "title": "A user signs in after the maximum password length is reduced",
+    "expected": "The user can still sign in with their email or username and existing password, even when it exceeds the new maximum."
+  },
+  {
     "key": "authentication-settings.configure-password",
     "title": "An administrator changes the password rules and password recovery in place",
     "expected": "After saving Email & password under Authenticators, the new minimum and maximum lengths apply to the next registration or password change without a restart, a minimum above the maximum is refused under its input, and reopening the page shows the saved values.",

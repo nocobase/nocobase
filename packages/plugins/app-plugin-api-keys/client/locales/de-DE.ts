@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Ablaufender API-Schlüssel',
+    idle: 'Inaktiver API-Schlüssel',
+    expiring: 'Ein Schlüssel läuft bald ab.',
+    disabling: 'Ein inaktiver Schlüssel wird bald deaktiviert.',
+    owner: 'Inhaber des Schlüssels.',
+    rule: 'Der Inhaber erhält immer eine Erinnerung in der App.',
+    language: 'Verwendet die bevorzugte Sprache des Inhabers.',
+    name: 'Schlüsselname',
+    date: 'Ablaufdatum',
+    disable: 'Deaktivierungsdatum',
+  },
   navigation: {
     personal: 'Persönliche API-Schlüssel',
     system: 'API-Schlüssel',
@@ -80,7 +92,7 @@ const deDE: LocaleResource<typeof enUS> = {
     revoke: 'Widerrufen',
     open: 'Öffnen',
     reminderSameAsMe:
-      '„{{name}}“ hat dieselben Berechtigungen wie Sie. Gelangt der Schlüssel in falsche Hände, kann jemand in Ihrem Namen handeln und auch auf Ihr Konto zugreifen. Widerrufen Sie ihn, sofern ihn kein vertrauenswürdiges lokales Skript benötigt.',
+      '“{{name}}” — Wer diesen Schlüssel besitzt, kann die API mit allen Ihren aktuellen und künftigen Berechtigungen aufrufen, sich damit aber weder anmelden noch Ihr Konto verwalten. Widerrufen Sie ihn, wenn Sie ihn nicht mehr benötigen.',
     reminderIdle:
       '„{{name}}“ wurde seit {{days}} Tagen nicht verwendet. Widerrufen Sie den Schlüssel, wenn er nicht mehr benötigt wird.',
     revokeTitle: '„{{name}}“ widerrufen?',
@@ -237,7 +249,7 @@ const deDE: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Berechtigungen persönlicher Schlüssel',
       description:
-        'Wenn aktiviert, können Mitglieder persönliche Schlüssel mit der Einstellung „Wie ich“ erstellen. Wer einen solchen Schlüssel besitzt, kann sich möglicherweise als dessen Inhaber anmelden. Wenn deaktiviert, müssen für jeden neuen persönlichen Schlüssel Berechtigungen ausgewählt werden.',
+        'Wenn aktiviert, können Mitglieder persönliche Schlüssel mit der Einstellung „Wie ich“ erstellen. Wer einen solchen Schlüssel besitzt, kann die API mit allen Berechtigungen des Inhabers aufrufen, sich damit aber weder anmelden noch das Konto verwalten. Wenn deaktiviert, müssen für jeden neuen persönlichen Schlüssel Berechtigungen ausgewählt werden.',
       allow:
         'Mitglieder dürfen Schlüssel mit allen eigenen Berechtigungen erstellen',
     },
@@ -342,7 +354,7 @@ const deDE: LocaleResource<typeof enUS> = {
       'Deaktiviert: Für persönliche Schlüssel müssen Berechtigungen ausdrücklich ausgewählt werden. Zum Aktivieren schalten Sie unter „Systemeinstellungen → API-Schlüssel → Schlüsselregeln“ die Option „Mitglieder dürfen Schlüssel mit allen eigenen Berechtigungen erstellen“ ein.',
     goToKeyRules: 'Zu den Schlüsselregeln',
     sameAsMeWarning:
-      'Mit einem Schlüssel, der dieselben Berechtigungen hat wie Sie, kann sich jemand als Sie anmelden. Gelangt er in falsche Hände, ist Ihr Konto kompromittiert, und er erhält auch alle Berechtigungen, die Sie später bekommen. Verwenden Sie ihn nur in vertrauenswürdigen Skripten auf Ihrem eigenen Rechner.',
+      'Wer diesen Schlüssel besitzt, kann die API mit allen Ihren aktuellen und künftigen Berechtigungen aufrufen, sich damit aber weder anmelden noch Ihr Konto verwalten. Verwenden Sie ihn nur in vertrauenswürdigen Skripten auf Ihrem eigenen Gerät.',
     expiry: 'Gültigkeitsdauer',
     days_one: '{{count}} Tag',
     days_other: '{{count}} Tage',

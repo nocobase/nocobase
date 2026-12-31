@@ -4,7 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { DocumentFields, DocumentState } from '../lifecycle.js';
 import type { CompiledNode, FlowModel } from '../../compiler/index.js';
-import { documentTitle, modelText } from '../../engine/engine.js';
+import { defaultTitle, documentTitle, modelText } from '../../engine/engine.js';
 import { type TaskRow } from '../../engine/rows.js';
 import { fieldAccess, visibleValues } from '../fields.js';
 import { type ApprovalUserRef } from '../users.js';
@@ -31,7 +31,7 @@ export function draftTitle(
       language ? 'localizedTitles/' + language : 'title',
     )
   )
-    return `${modelText(model, model.approval.name, locale)} #${String(document.id)}`;
+    return defaultTitle(model, document.id, null, locale);
   return documentTitle(
     model,
     visibleValues(draft.values, access),

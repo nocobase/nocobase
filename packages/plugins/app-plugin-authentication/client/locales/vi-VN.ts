@@ -27,6 +27,10 @@ const viVN: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'Đặt lại mật khẩu tự phục vụ không được bật. Liên hệ với quản trị viên để đặt lại mật khẩu của bạn.',
     PASSWORD_TOO_LONG: 'Mật khẩu này quá dài.',
+    verificationEmailSent:
+      'Hãy xác minh địa chỉ email trước khi đăng nhập. Email xác minh đã được gửi, hãy kiểm tra hộp thư đến.',
+    verificationEmailResent:
+      'Email xác minh đã được gửi lại. Hãy kiểm tra hộp thư đến.',
     EMAIL_NOT_VERIFIED: 'Xác minh địa chỉ email của bạn trước khi đăng nhập.',
     INVALID_TOKEN: 'Liên kết này không hợp lệ hoặc đã hết hạn.',
     TOKEN_EXPIRED: 'Liên kết này đã hết hạn.',
@@ -66,6 +70,18 @@ const viVN: LocaleResource<typeof enUS> = {
     TWO_FACTOR_NOT_ENABLED: 'Tài khoản này chưa thiết lập xác thực hai yếu tố.',
     TOTP_ALREADY_ENABLED:
       'Xác thực hai yếu tố đã được thiết lập. Hãy tải lại trang.',
+  },
+  accountMail: {
+    category: 'Tài khoản',
+    reset: 'Đặt lại mật khẩu',
+    verify: 'Xác minh email',
+    request: 'Người dùng yêu cầu đặt lại mật khẩu.',
+    signup: 'Người dùng đăng ký hoặc yêu cầu liên kết xác minh.',
+    recipient: 'Địa chỉ email của tài khoản',
+    rule: 'Gửi trực tiếp khi dịch vụ tích hợp được bật.',
+    language: 'Ngôn ngữ yêu cầu hoặc tiếng Anh nếu chưa có bản dịch.',
+    app: 'Tên ứng dụng',
+    url: 'Liên kết dùng một lần',
   },
   settings: {
     title: 'Xác thực',
@@ -280,6 +296,8 @@ const viVN: LocaleResource<typeof enUS> = {
       config: 'Cấu hình trong {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Liên kết xác minh này không hợp lệ hoặc đã hết hạn. Đăng nhập bằng mật khẩu để nhận liên kết mới.',
       failed: 'Không thể đăng nhập. Vui lòng thử lại.',
       notLinked:
         'Tài khoản này chưa được liên kết với người dùng. Hãy đăng nhập bằng cách khác rồi liên kết trong Tài khoản và bảo mật.',

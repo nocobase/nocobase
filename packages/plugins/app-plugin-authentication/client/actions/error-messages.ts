@@ -25,6 +25,10 @@ const errorMessages = {
     'Self-service password reset is not enabled. Contact an administrator to reset your password.',
   PASSWORD_TOO_LONG: 'This password is too long.',
   EMAIL_NOT_VERIFIED: 'Verify your email address before signing in.',
+  verificationEmailSent:
+    'Verify your email address before signing in. A verification email has been sent; check your inbox.',
+  verificationEmailResent:
+    'The verification email has been sent again. Check your inbox.',
   INVALID_TOKEN: 'This link is invalid or has expired.',
   TOKEN_EXPIRED: 'This link has expired.',
   ACCOUNT_DISABLED: 'This account is disabled. Contact your administrator.',

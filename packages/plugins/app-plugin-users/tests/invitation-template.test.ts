@@ -1,14 +1,14 @@
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
   NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
-} from '@nocobase/app-plugin-notification/server';
+  notificationServiceToken,
+} from '@nocobase/notification';
 import { expect, it, vi } from 'vitest';
 import {
   MailSenderFactory,
   mailSenderFactoryToken,
 } from '@nocobase/app-server/mailers';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+
 import { createNotificationMailer } from '../server/invitations/notification-mailer.js';
 import { registerInvitationTemplate } from '../server/invitations/template.js';
 import { buildInvitationEmail } from '../server/invitations/mail.js';
@@ -17,15 +17,22 @@ it('registers administrator text as keys that exist in the client locales', asyn
   const { default: enUS } = await import('../client/locales/en-US.js');
   const registry = new NotificationTemplateRegistry();
   const container = new ServiceContainer();
-  container.instance(notificationTemplateRegistryToken, registry);
+  container.instance(notificationServiceToken, {
+    templates: registry,
+  } as never);
   await registerInvitationTemplate({
     container,
     config: { get: () => undefined },
   } as never);
   const view = registry.get('users.invitation')!;
+  expect(view.category).toEqual({
+    ns: '@nocobase/app-plugin-authentication',
+    key: 'accountMail.category',
+    defaultValue: 'Accounts',
+  });
   const texts = [
     view.contributorLabel,
-    view.category,
+
     view.name,
     view.trigger,
     view.recipients,
@@ -50,7 +57,9 @@ it('registers administrator text as keys that exist in the client locales', asyn
 it('previews the real invitation builder in the selected language without selecting a recipient or sender', async () => {
   const container = new ServiceContainer();
   const registry = new NotificationTemplateRegistry();
-  container.instance(notificationTemplateRegistryToken, registry);
+  container.instance(notificationServiceToken, {
+    templates: registry,
+  } as never);
   const release = await registerInvitationTemplate({
     container,
     config: { get: () => undefined },
@@ -66,14 +75,14 @@ it('previews the real invitation builder in the selected language without select
       url: 'https://example.invalid/invitation/synthetic',
       locale,
     });
-    const result = await registry.preview('users.invitation', locale);
-    expect(result?.content).toEqual({
-      title: expected.subject,
-      body: expected.text,
-      html: expected.html,
+    const result = await registry.preview({
+      template: 'users.invitation',
+      locale,
     });
+    expect(result?.content.title).toEqual(expected.subject);
+    expect(result?.content.body).toBe(expected.text);
     expect(result?.definition.body).toContain('{{date}}');
-    expect(result?.content.html).not.toContain('<hr>');
+    expect(result?.content.body).not.toContain('{{');
     expect(JSON.stringify(result)).not.toContain('unused@example.invalid');
     titles.add(expected.subject);
   }
@@ -102,8 +111,8 @@ it('previews the real invitation builder in the selected language without select
 
 it.each([
   {
-    label: 'explicit mailer before both default and legacy',
-    invitations: { mailer: 'other', emailChannel: 'legacy' },
+    label: 'explicit mailer before default',
+    invitations: { mailer: 'other' },
     selected: 'other',
     enabled: true,
     direct: true,
@@ -138,7 +147,6 @@ it.each([
   async ({ invitations, selected, enabled, direct, explicit }) => {
     const container = new ServiceContainer();
     const registry = new NotificationTemplateRegistry();
-    container.instance(notificationTemplateRegistryToken, registry);
     const mailers = {
       default: 'main',
       main: { provider: 'smtp' as const, host: 'localhost', port: 25 },
@@ -149,10 +157,13 @@ it.each([
     const create = vi
       .spyOn(factory, 'create')
       .mockImplementation(() => ({ send, close: async () => {} }) as never);
-    const legacy = vi.fn(async () => [{ status: 'accepted' as const }]);
+    const legacy = vi.fn(async () => ({
+      results: [{ status: 'accepted' as const }],
+    }));
     container.instance(mailSenderFactoryToken, factory);
     container.instance(notificationServiceToken, {
-      sendTransient: legacy,
+      templates: registry,
+      sendDirect: legacy,
     } as never);
     const config: Record<string, unknown> = {
       users: { invitations },
@@ -198,7 +209,8 @@ it.each([
         } else {
           expect(create).not.toHaveBeenCalled();
           expect(legacy).toHaveBeenCalledExactlyOnceWith({
-            channel: selected,
+            signal: expect.any(AbortSignal),
+            to: { channel: selected },
             message,
           });
         }

@@ -42,7 +42,6 @@
 '@nocobase/app-plugin-notification-providers': patch
 '@nocobase/app-plugin-notification-web-push': patch
 '@nocobase/app-plugin-office-flows-example': patch
-'@nocobase/app-plugin-organization': patch
 '@nocobase/app-plugin-queue-example': patch
 '@nocobase/app-plugin-realtime-example': patch
 '@nocobase/app-plugin-repository-example': patch

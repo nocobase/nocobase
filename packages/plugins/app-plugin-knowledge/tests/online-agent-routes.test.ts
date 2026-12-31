@@ -25,6 +25,7 @@ test('ticket redemption stays ahead of the production session guard and passes o
     .mockRejectedValue(
       new Error('Ticket redemption must not read session authentication.'),
     );
+  const check = vi.spyOn(f.knowledge.proposals, 'checkTicket');
   const redeem = vi.spyOn(f.knowledge.proposals, 'redeem');
   const response = await request('/knowledge/tickets/missing-ticket/redeem', {
     method: 'POST',
@@ -37,11 +38,8 @@ test('ticket redemption stays ahead of the production session guard and passes o
   expect(response.status).toBe(401);
   expect(JSON.stringify(await response.json())).toContain('INVALID_TICKET');
   expect(session).not.toHaveBeenCalled();
-  expect(redeem).toHaveBeenCalledWith(
-    'missing-ticket',
-    'fixture-ticket',
-    expect.any(File),
-  );
+  expect(check).toHaveBeenCalledWith('missing-ticket', 'fixture-ticket');
+  expect(redeem).not.toHaveBeenCalled();
 });
 test('production required/guard admits only native execution reads and preserves personal ACL', async ({
   app,

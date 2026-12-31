@@ -76,8 +76,31 @@ export const modelFetch: typeof globalThis.fetch = (input, init) => {
     'user-agent',
     [MODEL_USER_AGENT, headers.get('user-agent')].filter(Boolean).join(' '),
   );
-  return globalThis.fetch(input, { ...init, headers });
+  return globalThis.fetch(input, { ...init, headers, redirect: 'error' });
 };
+
+// Bound decoded bytes even for compressed responses and responses without Content-Length.
+async function readProviderText(response: Response): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let remaining = 8 * 1024 * 1024;
+  let result = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return result + decoder.decode();
+      remaining -= value.byteLength;
+      if (remaining < 0) {
+        await reader.cancel();
+        throw new Error('The model provider response exceeds 8 MiB.');
+      }
+      result += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 interface Settings {
   baseURL?: string;
@@ -427,7 +450,7 @@ export function compatibleReranking(
           isRetryable: true,
         });
       }
-      const text = await response.text();
+      const text = await readProviderText(response);
       if (!response.ok)
         throw new APICallError({
           message: failureText(response.status, text),
@@ -599,7 +622,7 @@ export async function listModels(
     headers: { ...headersOf(connection), ...request.headers },
     signal,
   });
-  const text = await response.text();
+  const text = await readProviderText(response);
   if (!response.ok)
     throw new APICallError({
       message: failureText(response.status, text),

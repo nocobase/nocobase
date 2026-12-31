@@ -21,8 +21,8 @@ import {
   AgentsOptionsContext,
   CHAT_MOBILE_QUERY,
   CHAT_PANEL_ATTRIBUTE,
+  CapturingPageDraftContext,
   ChatPanelScope,
-  sidePanelTarget,
   useChatPages,
   useChatPageTracking,
   useChatPanel,
@@ -66,6 +66,7 @@ import { ConversationView, PAGE_COLUMN } from './conversation-view.js';
 import { ChatHistoryDialog } from './history-list.js';
 import { ConversationTitle } from './panel-header.js';
 import { useMediaQuery } from './use-media-query.js';
+import { useOpenInPanel } from './use-open-in-panel.js';
 
 function noop(): void {}
 
@@ -148,12 +149,7 @@ export function ChatConversationPage({
     [outer, conversationId, select, registerComposer, focusComposer],
   );
 
-  function dock(): void {
-    // The panel shows once this page has left, at a location outside the chat pages.
-    outer.openChat({ conversationId, view: 'chat' });
-    outer.setMode('docked');
-    void navigate(sidePanelTarget(tracking?.returnTo(), chatPath));
-  }
+  const openInPanel = useOpenInPanel(outer);
 
   return (
     <ChatPanelScope value={scoped}>
@@ -168,13 +164,16 @@ export function ChatConversationPage({
           onNew={() => select(null)}
           onList={() => void navigate(hasList ? chatPath : '/')}
           onOpen={select}
-          onDock={dock}
+          onDock={() => openInPanel.open(conversationId)}
+          dockBlocked={openInPanel.blocked}
         />
-        <ConversationView
-          conversationId={conversationId}
-          variant='page'
-          className='flex-1'
-        />
+        <CapturingPageDraftContext.Provider value={openInPanel.surface}>
+          <ConversationView
+            conversationId={conversationId}
+            variant='page'
+            className='flex-1'
+          />
+        </CapturingPageDraftContext.Provider>
       </div>
     </ChatPanelScope>
   );
@@ -186,6 +185,7 @@ function PageBar({
   onList,
   onOpen,
   onDock,
+  dockBlocked,
 }: {
   readonly conversationId: string;
   readonly onNew: () => void;
@@ -193,6 +193,7 @@ function PageBar({
   readonly onList: () => void;
   readonly onOpen: (conversationId: string) => void;
   readonly onDock: () => void;
+  readonly dockBlocked: boolean;
 }): ReactElement {
   const { t } = useChatTranslation();
   const detail = useConversation(conversationId);
@@ -255,7 +256,10 @@ function PageBar({
           variant='ghost'
           size='icon'
           aria-label={t('chat.openInPanel')}
-          title={t('chat.openInPanel')}
+          title={t(
+            dockBlocked ? 'chat.openInPanelSending' : 'chat.openInPanel',
+          )}
+          disabled={dockBlocked}
           onClick={onDock}
           data-testid='chat-page-dock'
         >

@@ -219,18 +219,10 @@ export function LockedNotice({
   return (
     <div
       role='status'
-      className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-1.5 text-xs',
-        warning
-          ? 'border-(--status-warning)/30 bg-(--status-warning-background)/60 text-foreground'
-          : 'border-border/70 bg-muted/50 text-muted-foreground',
-      )}
+      className='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-1.5 text-xs text-(--status-warning)'
     >
       {warning ? (
-        <TriangleAlert
-          aria-hidden
-          className='size-3.5 shrink-0 text-(--status-warning)'
-        />
+        <TriangleAlert aria-hidden className='size-3.5 shrink-0' />
       ) : (
         <Lock aria-hidden className='size-3.5 shrink-0' />
       )}

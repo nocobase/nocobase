@@ -1,5 +1,5 @@
 import { deleteDraftAttachments } from '../../documents/attachments.js';
-import { hookDataAccess, versionMap } from '../../code/hooks.js';
+import { hookDataAccess, hookManifest, versionMap } from '../../code/hooks.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, flowLockName } from '../../../shared/names.js';
 import { parse } from '../version-labels.js';
@@ -13,7 +13,11 @@ import {
   type ApprovalTestSummary,
 } from '../../../shared/management-views.js';
 import { ApprovalFlowsError } from '../../errors.js';
-import { versionEnv, missingEnv } from '../env.js';
+import { editableEnv, versionEnv, missingEnv } from '../env.js';
+import { defaultPeople } from '../../../shared/definition/environment.js';
+import { placedNodes } from '../../../shared/definition/node-paths.js';
+import { scopeValues } from '../../../shared/user-scope.js';
+import type { StoredEnv } from '../../compiler/model.js';
 import { listDeliveries } from '../deliveries.js';
 import { lockFlow, type VersionRow } from '../service.js';
 import {
@@ -31,7 +35,14 @@ import {
   inFlight,
   versionViews,
 } from './rows.js';
-import { validateExecutable } from './editor.js';
+import { unavailablePeople } from '../../code/check.js';
+import {
+  defaultsText,
+  KEPT_PEOPLE,
+  keptPeople,
+  replacedPeople,
+  validateExecutable,
+} from './editor.js';
 
 export async function remove(
   ctx: ManagementContext,
@@ -197,6 +208,7 @@ export async function versionDetail(
   ctx: ManagementContext,
   key: string,
   no: number,
+  paths?: readonly string[],
 ): Promise<ApprovalVersionDetail> {
   const db = ctx.db();
   const view = await ctx.version(key, no);
@@ -204,9 +216,11 @@ export async function versionDetail(
     view.id,
     db,
   )) as VersionRow;
-  const env = versionEnv(version, ctx.usesScope);
-  const refs = await userRefs(db, envIds(env));
+  const env = versionEnv(version, ctx.envLists);
   const flow = parse<Flow>(version.files['flow.json']);
+  const defaults = defaultIds(flow);
+  const refs = await userRefs(db, [...envIds(env), ...defaults]);
+  const sources = versionMap(version.files, version.compiledHooks);
   return {
     ...view,
     latestTest: (await ctx.options.extensions?.definitionHooks?.review?.(
@@ -224,19 +238,127 @@ export async function versionDetail(
     hash: version.hash,
     firstUsedAt: iso(version.firstUsedAt),
     frozen: Boolean(version.firstUsedAt),
-    files: version.files,
-    dataAccess: await hookDataAccess(
-      versionMap(version.files, version.compiledHooks),
-      db,
-    ),
-    env: envView(env, refs),
+    filePaths: Object.keys(version.files).sort(),
+    files: paths
+      ? Object.fromEntries(
+          paths.map((path) => {
+            if (!Object.hasOwn(version.files, path))
+              throw new ApprovalFlowsError(
+                'INVALID_ARGUMENT',
+                'File does not exist.',
+                { field: 'paths', path },
+              );
+            return [path, version.files[path]];
+          }),
+        )
+      : version.files,
+    dataAccess: await hookDataAccess(sources, db),
+    hookManifest: await hookManifest(sources),
+    env: envView(env, refs, defaults),
     missing: flow
-      ? missingEnv(flow, version.env, ctx.usesScope).map((item) => ({
+      ? missingEnv(flow, version.env, ctx.envLists).map((item) => ({
           nodeKey: item.node,
           field: item.field,
         }))
       : [],
+    defaultsUpdated: await defaultsUpdated(ctx, version, env),
+    unavailablePeople:
+      flow && Array.isArray(flow.nodes) && !version.firstUsedAt
+        ? await unavailablePeople(
+            flow,
+            env,
+            await ctx.options.checkContext(),
+            version.files,
+          )
+        : [],
   };
+}
+
+/** The people flow.json itself names by id. */
+const defaultIds = (flow: Flow | undefined): string[] => [
+  ...new Set(
+    [
+      flow?.start,
+      ...[...placedNodes(flow?.nodes ?? [])].map(({ node }) => node),
+    ].flatMap((owner) => scopeValues(defaultPeople(owner), 'users')),
+  ),
+];
+
+/**
+ * Where this environment replaces the defaults with the same people as in the previous definition, although flow.json
+ * has changed the defaults since. Changing or clearing the people ends it, and so does saying they stay (`keep`); the
+ * version records both (`KEPT_PEOPLE`).
+ */
+async function defaultsUpdated(
+  ctx: ManagementContext,
+  version: VersionRow,
+  env: StoredEnv,
+): Promise<string[]> {
+  const flow = parse<Flow>(version.files['flow.json']);
+  const kept = keptPeople(version.origin);
+  const keys = ['start', ...Object.keys(env.nodes ?? {})].filter(
+    (key) => replacedPeople(env, key) && kept[key] !== defaultsText(flow, key),
+  );
+  if (!flow || !keys.length || version.parentId === null) return [];
+  const rows = new Map(
+    (
+      await ctx
+        .db()
+        .repository<StoredVersion>(COLLECTIONS.versions)
+        .findMany({
+          filter: { key: version.key },
+          select: (s) => s.fields('id', 'parentId', 'hash'),
+        })
+    ).map((row) => [String(row.id), row]),
+  );
+  // Copies made to change people share the definition: look past them.
+  let previous = rows.get(String(version.parentId));
+  while (previous?.hash === version.hash)
+    previous = rows.get(String(previous.parentId));
+  const before =
+    previous && (await ctx.options.definitions.version(previous.id));
+  if (!before) return [];
+  const earlier = parse<Flow>(before.files['flow.json']);
+  const earlierEnv = versionEnv(before, ctx.envLists);
+  return keys.filter(
+    (key) =>
+      replacedPeople(env, key) === replacedPeople(earlierEnv, key) &&
+      defaultsText(flow, key) !== defaultsText(earlier, key),
+  );
+}
+
+/** Copies a version with its people as a new candidate, so a version used for submissions can still get new people. */
+export async function copyVersion(
+  ctx: ManagementContext,
+  actor: ManagementActor,
+  key: string,
+  no: number,
+): Promise<ApprovalVersionView> {
+  const copy = await ctx.db().transaction(async (tx) => {
+    await lockFlow(tx, key);
+    const source = await ctx.selectedVersion(tx, key, no);
+    if (source.legacyConflicts)
+      throw new ApprovalFlowsError(
+        'DRAFT_HAS_CONFLICTS',
+        'Review the migrated conflicts before copying this version.',
+        { key, no },
+      );
+    const kept = keptPeople(source.origin);
+    return ctx.options.definitions.insertVersion(tx, {
+      key,
+      ...(Object.keys(kept).length ? { origin: { [KEPT_PEOPLE]: kept } } : {}),
+      files: source.files,
+      compiledHooks: source.compiledHooks ?? null,
+      hash: source.hash,
+      env: editableEnv(source),
+      parentId: source.id,
+      state: 'pendingActivation',
+      source: 'copy',
+      authorId: actor.id || null,
+      viaAgent: actor.viaAgent ?? false,
+    });
+  });
+  return ctx.version(key, copy.no);
 }
 
 export async function activate(

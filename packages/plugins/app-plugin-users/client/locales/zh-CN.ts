@@ -244,7 +244,6 @@ const zhCN: UsersResource = {
   notificationTemplates: {
     invitation: {
       contributor: '用户',
-      category: '账号',
       name: '用户邀请',
       trigger: '管理员邀请成员或重新发送邀请，并选择通过邮件发送时。',
       recipients: '被邀请的人，发送到为其填写的邮箱地址。',
@@ -359,6 +358,11 @@ const zhCN: UsersResource = {
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
     signOutAndSignIn: '退出当前账号并去登录',
+    verifyEmail:
+      '账号已创建，验证邮件已发送到 {{email}}。点击邮件中的链接完成验证后即可登录。',
+    resendVerification: '重新发送验证邮件',
+    verificationResent:
+      '验证邮件已重新发送到 {{email}}。点击邮件中的链接完成验证后即可登录。',
     accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',

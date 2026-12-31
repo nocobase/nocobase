@@ -16,3 +16,23 @@ it('leaves commercial multi-app guidance to its owning plugin', async () => {
   expect(entry).not.toMatch(/\.\.\/nocobase-multi-app-/u);
   expect(entry).toContain('nocobase-app-upgrade');
 });
+
+it('guides new and upgrading apps to the core notification API', async () => {
+  const development = await readFile(
+    root + 'nocobase-app-development/SKILL.md',
+    'utf8',
+  );
+  const upgrade = await readFile(
+    root + 'nocobase-app-upgrade/references/notification-upgrade.md',
+    'utf8',
+  );
+  expect(development).not.toContain('send({ idempotencyKey, messages })');
+  for (const text of [development, upgrade]) {
+    expect(text).toContain(
+      'send({ template, to, data, source, idempotencyKey })',
+    );
+    expect(text).toContain('sendDirect(');
+  }
+  for (const route of ['templates', 'dispatches'])
+    expect(upgrade).toContain('/api/notifications/' + route + '/');
+});

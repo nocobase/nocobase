@@ -22,6 +22,7 @@ describe('outbound attachment bytes and metadata', () => {
   let store: MailStore;
   let directory: string;
   let storage: DriveMailOutboundAttachmentStorage;
+  let defaultDisk: string;
   const objectPath = (key: string) => join(directory, key.replaceAll('/', '_'));
   const disk = {
     putStream:
@@ -52,12 +53,14 @@ describe('outbound attachment bytes and metadata', () => {
     disk.delete.mockImplementation(async (key) => {
       await rm(objectPath(key));
     });
+    defaultDisk = 'local';
     storage = new DriveMailOutboundAttachmentStorage(
       store,
       {
         use: () => disk,
+        useRecorded: async () => disk,
       },
-      'local',
+      () => defaultDisk,
     );
   });
   afterEach(async () => {
@@ -112,6 +115,26 @@ describe('outbound attachment bytes and metadata', () => {
       storage.open('alice', '00000000-0000-4000-8000-000000000001'),
     ).rejects.toMatchObject(notFound);
     expect(disk.getStream).not.toHaveBeenCalled();
+  });
+
+  it('stores new attachments on the default disk of the moment and reads each from its own', async () => {
+    const opened: string[] = [];
+    storage = new DriveMailOutboundAttachmentStorage(
+      store,
+      {
+        use: () => disk,
+        useRecorded: async (name) => {
+          opened.push(name);
+          return disk;
+        },
+      },
+      () => defaultDisk,
+    );
+    const before = await storage.create('alice', input({}));
+    defaultDisk = 'archive';
+    const after = await storage.create('alice', input({}));
+    for (const { id } of [before, after]) await storage.open('alice', id);
+    expect(opened).toEqual(['local', 'archive']);
   });
 
   it.each([

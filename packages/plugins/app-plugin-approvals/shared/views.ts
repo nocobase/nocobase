@@ -239,6 +239,8 @@ export interface ApprovalDocument {
   readonly id: string;
   readonly writeBackResults?: readonly import('./hooks.js').WriteBackResult[];
   readonly refKey: string | null;
+  /** The number its approval gave it (`numbering`); null while it has none, when pages show the id. */
+  readonly documentNo?: string | null;
   readonly approvalKey: string;
   readonly name: string;
   readonly icon: string;
@@ -270,6 +272,8 @@ export interface ApprovalDocumentSummary {
   /** `summary` holds the fields the list's identity may see; `summaryTitles` their titles. */
   readonly id: string;
   readonly refKey: string | null;
+  /** The number its approval gave it (`numbering`); null while it has none, when pages show the id. */
+  readonly documentNo?: string | null;
   readonly approvalKey: string;
   readonly name: string;
   readonly icon: string;

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   flowCondition,
+  isEnvPlaceholder,
   userConditions,
   scopeValues,
 } from '../../shared/user-scope.js';
@@ -17,6 +18,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
 import { COLLECTIONS } from '../../shared/names.js';
 import type { FlowModel } from '../compiler/index.js';
+import { DocumentAccess } from '../documents/views/context.js';
+import type { EngineActor } from './types.js';
 import { bindAttachments } from '../documents/attachments.js';
 import {
   checkValues,
@@ -134,7 +137,7 @@ export class DocumentData {
     model: FlowModel,
     documentId: string,
     column: string,
-    actorId: string,
+    actor: EngineActor,
     values: JsonObject,
     required: boolean,
     document?: DocumentRow,
@@ -147,7 +150,7 @@ export class DocumentData {
       model,
       document,
       column,
-      actorId,
+      actor,
       values,
       required,
       trusted,
@@ -180,7 +183,7 @@ export class DocumentData {
     model: FlowModel,
     document: DocumentRow,
     column: string,
-    actorId: string,
+    actor: EngineActor,
     values: JsonObject,
     required: boolean,
     trusted = false,
@@ -201,8 +204,14 @@ export class DocumentData {
       db,
       model,
       String(document.id),
-      actorId,
+      actor.id,
       values,
+      async () => {
+        const context = await new DocumentAccess(
+          this.ctx.options,
+        ).attachmentAccess(db, document, actor, model);
+        return context ? context.ids() : new Set<string>();
+      },
       trusted,
     );
     // A draft keeps null for a required field the applicant emptied; for the checks that field is missing.
@@ -303,6 +312,7 @@ export class DocumentData {
       applicant,
       String(document.id),
       this.ctx.options.defaultLocale,
+      document.documentNo,
     );
     await db.repository<DocumentFields>(COLLECTIONS.documents).updateMany({
       filter: { id: document.id },
@@ -334,13 +344,11 @@ export class DocumentData {
       const ids = new Set<string>();
       const plan: PlanItem[] = [];
       const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
+      // A list of assignees reports a role that no longer exists; a single one and the copied people skip it.
+      const strict =
+        node.type !== 'cc' && Array.isArray(node.assignee) && !node.lenient;
       for (const condition of people.scopes
-        ? userConditions(
-            entries,
-            node.users,
-            node.type === 'cc' ? undefined : node.scope,
-            this.ctx.usesScope,
-          )
+        ? userConditions(entries, node.users)
         : entries) {
         const service = people.scopes;
         if (service?.has(condition.type)) {
@@ -354,15 +362,11 @@ export class DocumentData {
               plan.push({ condition: entry, needs });
               continue;
             }
-            const key = JSON.stringify([
-              entry,
-              node.type !== 'cc' && Array.isArray(node.assignee),
-            ]);
+            const key = JSON.stringify([entry, strict]);
             let result = cache.get(key);
             if (!result) {
               result =
-                entry.type === 'role' &&
-                (node.type === 'cc' || !Array.isArray(node.assignee))
+                entry.type === 'role' && !strict
                   ? await resolveApprovalScope(
                       people,
                       [entry],
@@ -382,7 +386,7 @@ export class DocumentData {
           }
           continue;
         }
-        if (condition.type === 'env') {
+        if (isEnvPlaceholder(condition.type)) {
           for (const id of node.users) {
             users.add(id);
             ids.add(id);
@@ -400,7 +404,6 @@ export class DocumentData {
               ...(db ? { db } : {}),
               nodeKey: node.key,
               initiatorId,
-              scope: node.type === 'cc' ? [] : (node.scope ?? []),
             },
           );
           plan.push({ condition, ids: resolved });
@@ -527,12 +530,7 @@ export class DocumentData {
   }
 
   private initiatorConditions(model: FlowModel) {
-    return userConditions(
-      model.start.initiators,
-      model.start.users,
-      model.start.scope,
-      this.ctx.usesScope,
-    );
+    return userConditions(model.start.initiators, model.start.users);
   }
 
   public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {

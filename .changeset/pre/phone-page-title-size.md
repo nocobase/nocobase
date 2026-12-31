@@ -13,7 +13,6 @@
 "@nocobase/app-plugin-mail": patch
 "@nocobase/app-plugin-notification": patch
 "@nocobase/app-plugin-notification-in-app": patch
-"@nocobase/app-plugin-organization": patch
 "@nocobase/app-plugin-routes-example": patch
 "@nocobase/app-plugin-scheduler": patch
 "@nocobase/app-plugin-users": patch

@@ -304,6 +304,8 @@ const centerIdID: LocaleResource<typeof center> = {
     forbidden: 'Anda tidak memiliki izin untuk melihat pengajuan ini',
     notFound: 'Pengajuan tidak ada atau telah dihapus',
     refresh: 'Muat ulang',
+    updated:
+      'Pengajuan telah diperbarui. Memuat ulang akan menampilkan versi terbaru dan dapat menghapus isian Anda.',
     handle: 'Tindakan Anda',
     handleHint:
       'Anda menangani “{{node}}”. Bidang yang dapat diedit adalah yang perlu diisi atau diubah pada langkah ini.',

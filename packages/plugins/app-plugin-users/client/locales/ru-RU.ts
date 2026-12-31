@@ -275,7 +275,6 @@ const ruRU: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Пользователи',
-      category: 'Учётные записи',
       name: 'Приглашение пользователя',
       trigger:
         'Когда администратор приглашает пользователя или повторяет приглашение и выбрана отправка по электронной почте.',
@@ -408,6 +407,11 @@ const ruRU: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'Уже есть учётная запись? Войти',
     goToLogin: 'Перейти ко входу',
     signOutAndSignIn: 'Выйти и перейти ко входу',
+    verifyEmail:
+      'Аккаунт создан. Письмо для подтверждения отправлено на {{email}}. Откройте ссылку в письме, затем войдите.',
+    resendVerification: 'Отправить письмо ещё раз',
+    verificationResent:
+      'Письмо для подтверждения повторно отправлено на {{email}}. Откройте ссылку в письме, затем войдите.',
     accountCreated: 'Учётная запись создана. Войдите, чтобы продолжить.',
     errors: {
       notFound: 'Ссылка-приглашение недействительна.',

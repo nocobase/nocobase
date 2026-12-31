@@ -1,6 +1,6 @@
 /**
- * The card of the designer's flow tab (ui.md 5.4): a switch between its views (the diagram, the node list, and in
- * Approvals Pro the events and the code), a hint about the view, and the view with the chosen step's panel beside it
+ * The card of the designer's flow tab (ui.md 5.4): a switch between its views (the diagram, the node list, the
+ * events, and in Approvals Pro the code), a hint about the view, and the view with the chosen step's panel beside it
  * or under it.
  */
 import { cn } from 'cn';

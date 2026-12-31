@@ -245,6 +245,17 @@ function RetentionCard({
   const max = settings.maxOccurrencesPerSchedule;
   const [days, setDays] = useState(String(retention.value));
   const [limit, setLimit] = useState(String(max.value));
+  // A value that changed on the server, after a refresh or a save that met a newer configuration, replaces what its field
+  // holds, so an earlier value is never saved over it. An edit stays while its own setting did not change.
+  const [shown, setShown] = useState({
+    days: retention.value,
+    limit: max.value,
+  });
+  if (shown.days !== retention.value || shown.limit !== max.value) {
+    setShown({ days: retention.value, limit: max.value });
+    if (shown.days !== retention.value) setDays(String(retention.value));
+    if (shown.limit !== max.value) setLimit(String(max.value));
+  }
   const [busy, setBusy] = useState(false);
   const editable = (setting: SchedulerSettingView) =>
     canManage && setting.editable && settings.revision !== undefined;

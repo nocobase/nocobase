@@ -1,5 +1,6 @@
 import type {
   ApprovalScopes,
+  EnvFields,
   UserScopeCondition,
 } from '../../shared/user-scope.js';
 import type {
@@ -26,11 +27,11 @@ import type {
 } from '../../shared/definition/types.js';
 
 /** Environment values as stored on a version: user ids, not usernames (env.md section 5). */
-export type StoredLists = Readonly<Record<string, readonly string[]>>;
 export interface StoredEnv {
+  /** Only on older versions, which keep it as stored; read it through `modernEnv`. */
   readonly scopes?: ApprovalScopes;
-  readonly start?: StoredLists;
-  readonly nodes?: Readonly<Record<string, StoredLists>>;
+  readonly start?: EnvFields;
+  readonly nodes?: Readonly<Record<string, EnvFields>>;
 }
 
 /** Extension settings are kept as written; the extension applies its own defaults. */
@@ -50,7 +51,6 @@ export interface CompiledApproveNode
   extends CompiledNodeBase, ApprovalApproveFields {
   readonly notifications?: NonNullable<ApproveNode['notifications']>;
   readonly type: 'approve';
-  readonly scope?: ApprovalScopes[string];
   readonly assignee: UserScopeCondition | UserScopeCondition[];
   readonly mode: string;
   readonly sequential?: boolean;
@@ -61,14 +61,15 @@ export interface CompiledApproveNode
     readonly return: readonly ReturnTarget[];
     readonly extensions?: Readonly<Record<string, boolean>>;
   };
-  /** The people of `assignee.type: users`, in order. */
+  /** A single default assignee stays tolerant of missing roles when the environment replaces it. */
+  readonly lenient?: true;
+  /** The people of an `env` placeholder, in order. */
   readonly users: readonly string[];
 }
 
 export interface CompiledHandleNode extends CompiledNodeBase {
   readonly notifications?: NonNullable<HandleNode['notifications']>;
   readonly type: 'handle';
-  readonly scope?: ApprovalScopes[string];
   readonly assignee: UserScopeCondition | UserScopeCondition[];
   readonly mode: 'any' | 'all';
   readonly actions: import('../../shared/definition.js').ApprovalNodeActions & {
@@ -76,6 +77,7 @@ export interface CompiledHandleNode extends CompiledNodeBase {
     readonly return: readonly ReturnTarget[];
     readonly extensions?: Readonly<Record<string, boolean>>;
   };
+  readonly lenient?: true;
   readonly users: readonly string[];
 }
 
@@ -135,7 +137,7 @@ export interface FlowModel {
   readonly key: string;
   readonly hash: string;
   readonly envHash: string;
-  /** Frozen environment lists, separate from the assignees of each step. */
+  /** The version's environment values, without the retired `scopes`. */
   readonly env: StoredEnv;
   readonly approval: ApprovalInfo;
   readonly sharedFields: ReadonlySet<string>;
@@ -144,7 +146,6 @@ export interface FlowModel {
   readonly start: {
     readonly draft: boolean;
     readonly allUsers?: boolean;
-    readonly scope?: ApprovalScopes[string];
     readonly initiators: readonly UserScopeCondition[];
     readonly users: readonly string[];
   };

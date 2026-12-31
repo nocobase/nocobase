@@ -22,6 +22,7 @@ const zhCN: RealtimeExampleResource = {
     close: '关闭',
     cancel: '取消',
     create: '创建',
+    createdWithoutNotification: '任务已创建，但通知发送失败。',
     created: '已创建任务“{{title}}”',
     status: {
       open: '待处理',
