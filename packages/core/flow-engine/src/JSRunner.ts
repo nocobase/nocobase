@@ -14,6 +14,8 @@ export interface JSRunnerOptions {
   timeoutMs?: number;
   globals?: Record<string, any>;
   version?: string;
+  /** Run a draft in an isolated SQL context, including callbacks after the editor returns. */
+  preview?: boolean;
   /**
    * Enable RunJS template compatibility preprocessing for `{{ ... }}`.
    * When enabled (or falling back to version default),

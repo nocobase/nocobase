@@ -7,16 +7,17 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import type { Database } from '@nocobase/database';
+import type { Database, Transaction } from '@nocobase/database';
 import type { ResourcerActionContext as Context } from '@nocobase/resourcer';
 import { isPlainObject } from 'lodash';
 import { findFlowTemplateOpenViewStep } from '../flow-surfaces/template-service-utils';
 import FlowModelRepository from '../repository';
 import { isSqlScriptOwner } from './script-owner';
 
-type SavedSql = { uid: string; sql: string; dataSourceKey?: string };
+type SavedSql = { uid: string; sql: string; dataSourceKey?: string; needsBinding?: boolean };
 type View = { uid: string };
 type Location = {
+  checkLegacyBinding?: boolean;
   modelUid: string;
   layout?: string;
   views?: View[];
@@ -37,6 +38,7 @@ type Row = {
   uid: string;
   parent: string | null;
   options: Node;
+  needsBinding?: boolean | number;
   sqlUid?: string;
   sql?: string;
   source?: string;
@@ -80,7 +82,14 @@ function parseLocation(ctx: Context, input: unknown): Location {
 
 // Fetch the binding, all model paths and their menu grants in one snapshot. The recursive
 // part only follows desktop menu groups. Popup depth does not add database round trips.
-async function loadPaths(ctx: Context, uid: string, location: Location, roles: string[]) {
+async function loadPaths(
+  ctx: Context,
+  uid: string,
+  location: Location,
+  roles: string[],
+  checkLegacy: boolean,
+  transaction?: Transaction,
+) {
   const db: Database = ctx.app.db;
   if (!db.getCollection('desktopRoutes') || !db.getCollection('rolesDesktopRoutes')) fail(ctx, 404);
   const table = (name: string) => db.getCollection(name).quotedTableName();
@@ -106,12 +115,21 @@ async function loadPaths(ctx: Context, uid: string, location: Location, roles: s
   // Charts and legacy same-UID JS blocks do not need the association table at all.
   let association = '';
   let binding = 'n.uid = s.uid';
+  let needsBinding = 'false';
   if (location.modelUid !== uid) {
     const links = table('flowSqlBindings');
     const modelKey = column('flowSqlBindings', 'modelUid');
     const sqlKey = column('flowSqlBindings', 'sqlUid');
     association = `LEFT JOIN ${links} b ON b.${modelKey} = n.uid AND b.${sqlKey} = :uid AND n.uid = :modelUid`;
     binding = `b.${sqlKey} IS NOT NULL`;
+    if (checkLegacy) {
+      // A custom query can have several script owners. Check just this pair. A query named
+      // after a model belongs to that model and is never offered for automatic recovery.
+      binding = `n.uid = :modelUid AND (${binding} OR NOT EXISTS (
+        SELECT 1 FROM ${table('flowModels')} original WHERE original.uid = s.uid
+      ))`;
+      needsBinding = `b.${sqlKey} IS NULL`;
+    }
   }
   const repo = db.getCollection('flowModels').repository as FlowModelRepository;
   const [rows] = await db.sequelize.query(
@@ -128,7 +146,7 @@ async function loadPaths(ctx: Context, uid: string, location: Location, roles: s
     )
     SELECT a.uid, n.options, edge.ancestor AS parent, s.uid AS "sqlUid", s.sql, s.${sourceKey} AS source,
            m.id AS "routeId", m.pid AS "parentId", m.schema_uid AS "schemaUid", m.type AS "routeType", m.lvl AS "level",
-           (${grants} ${layout}) AS allowed
+           (${needsBinding}) AS "needsBinding", (${grants} ${layout}) AS allowed
     FROM ancestors a JOIN ${table('flowModels')} n ON n.uid = a.uid
     LEFT JOIN ${path} edge ON edge.descendant = a.uid AND edge.depth = 1
     ${association}
@@ -136,6 +154,7 @@ async function loadPaths(ctx: Context, uid: string, location: Location, roles: s
     LEFT JOIN menus m ON m.anchor = a.uid
   `),
     {
+      transaction,
       replacements: {
         uid,
         modelUid: location.modelUid,
@@ -171,7 +190,13 @@ function matchesBinding(node: Node, owner: string, saved: SavedSql) {
   );
 }
 
-async function resolvePage(ctx: Context, rows: Row[], location: Location, uid: string): Promise<SavedSql> {
+async function resolvePage(
+  ctx: Context,
+  rows: Row[],
+  location: Location,
+  uid: string,
+  transaction?: Transaction,
+): Promise<SavedSql> {
   const nodes = new Map<string, Row>();
   const menus = new Map<string, Row[]>();
   for (const row of rows) {
@@ -244,6 +269,7 @@ async function resolvePage(ctx: Context, rows: Row[], location: Location, uid: s
     if (!ctx.app.db.getCollection('flowModelTemplates') || !templates.every((entry) => isUid(entry.uid)))
       fail(ctx, 404);
     const records = await ctx.app.db.getRepository('flowModelTemplates').find({
+      transaction,
       fields: ['uid', 'targetUid', 'type'],
       filter: { uid: templates.map((entry) => entry.uid) },
     });
@@ -257,7 +283,7 @@ async function resolvePage(ctx: Context, rows: Row[], location: Location, uid: s
       fail(ctx, 404);
     }
   }
-  return saved;
+  return { ...saved, needsBinding: !!owner.needsBinding };
 }
 
 export function isSqlDesigner(ctx: Context, action: 'run' | 'save') {
@@ -270,7 +296,22 @@ export function isSqlDesigner(ctx: Context, action: 'run' | 'save') {
   );
 }
 
-export async function authorizeSql(ctx: Context, uid: unknown, input: unknown): Promise<SavedSql> {
+export function canRecoverSqlBinding(ctx: Context) {
+  const roles: string[] = ctx.state.currentRoles || [];
+  return (
+    roles.includes('root') ||
+    (roles.includes('admin') &&
+      isSqlDesigner(ctx, 'save') &&
+      !!ctx.app.acl.can({ roles, resource: 'flowModels', action: 'save' }))
+  );
+}
+
+export async function authorizeSql(
+  ctx: Context,
+  uid: unknown,
+  input: unknown,
+  { transaction, metadata = false }: { transaction?: Transaction; metadata?: boolean } = {},
+): Promise<SavedSql> {
   if (!isUid(uid)) fail(ctx, 400);
   const roles: string[] = ctx.state.currentRoles || [];
   if (!roles.length) fail(ctx, 404);
@@ -280,6 +321,7 @@ export async function authorizeSql(ctx: Context, uid: unknown, input: unknown): 
     return { uid, sql: row.sql, dataSourceKey: row.dataSourceKey };
   }
   const location = input === undefined ? { modelUid: uid } : parseLocation(ctx, input);
-  const paths = await loadPaths(ctx, uid, location, roles);
-  return resolvePage(ctx, paths, location, uid);
+  const checkLegacy = metadata && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx);
+  const paths = await loadPaths(ctx, uid, location, roles, checkLegacy, transaction);
+  return resolvePage(ctx, paths, location, uid, transaction);
 }

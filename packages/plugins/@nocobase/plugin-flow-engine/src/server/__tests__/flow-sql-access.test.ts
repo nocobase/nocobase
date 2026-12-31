@@ -25,6 +25,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
   let app: MockServer;
   let server: Server;
   let root: Agent;
+  let admin: Agent;
   let designer: Agent;
   let member: Agent;
   let restricted: Agent;
@@ -81,6 +82,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await roles.create({ values: { name: 'designer', snippets: ['ui.flowSql'] } });
     await roles.create({ values: { name: 'restricted', strategy: { actions: ['create', 'view:own'] } } });
     root = await app.agent(server).login(await users.findOne({ filterByTk: 1 }), 'root');
+    admin = await app.agent(server).login(await users.create({ values: { roles: ['admin'] } }), 'admin');
     designer = await app.agent(server).login(await users.create({ values: { roles: ['designer'] } }), 'designer');
     const user = await users.create({ values: { roles: ['member'] } });
     memberId = user.id;
@@ -272,6 +274,248 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     agent.post('/flowSql:' + action).send({ uid, modelUid });
   const countBindings = (filter: Record<string, string>) => app.db.getRepository('flowSqlBindings').count({ filter });
 
+  const autoBind = (
+    actor: Agent,
+    uid: string,
+    sqlContext: { modelUid: string; views?: { uid: string }[]; references?: string[] },
+    code: string,
+    extra: object = {},
+  ) =>
+    actor.post('/flowSql:bind').send({
+      uid,
+      modelUid: sqlContext.modelUid,
+      sqlContext,
+      automatic: { flowSettingsEnabled: true, preview: false, code, version: 'v2', ...extra },
+    });
+
+  it('recovers saved runById and SQLResource blocks when an administrator runs their saved script in design mode', async () => {
+    const { grid, page: route } = await page('legacy-page');
+    const modelUid = 'legacy-dynamic';
+    const code =
+      "const key=chooseReport(); await ctx.sql.runById(key); ctx.initResource('SQLResource'); ctx.resource.setFilterByTk(secondKey); await ctx.resource.refresh();";
+    const sqlContext = { modelUid, views: [{ uid: 'legacy-page' }] };
+    await mount(grid, jsBlock(modelUid, code));
+    for (const [uid, actor] of [
+      ['historic-first', root],
+      ['historic-second', admin],
+    ] as const) {
+      await save(uid, 'select cast({{ctx.user.id}} as integer) as n');
+      expect((await getBind(member, uid, sqlContext)).status).toBe(404);
+      expect((await run(member, uid, { sqlContext })).status).toBe(404);
+      expect((await autoBind(actor, uid, sqlContext, code)).status).toBe(200);
+      expect((await getBind(actor, uid, sqlContext)).status).toBe(200);
+      expect((await run(actor, uid, { sqlContext, bind: { __var1: 1 } })).status).toBe(200);
+      expect((await autoBind(actor, uid, sqlContext, code)).status).toBe(200);
+      expect((await getBind(member, uid, sqlContext)).status).toBe(200);
+      expect((await run(member, uid, { sqlContext, bind: { __var1: memberId } })).body.data).toEqual([
+        { n: Number(memberId) },
+      ]);
+      expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
+    }
+    expect(await countBindings({ modelUid })).toBe(2);
+    await app.db
+      .getRepository('rolesDesktopRoutes')
+      .destroy({ filter: { roleName: 'member', desktopRouteId: route.id } });
+    expect((await run(member, 'historic-first', { sqlContext })).status).toBe(404);
+  });
+
+  it('does not persist links on ordinary reads, preview, changed source, non-admin or invalid UI context', async () => {
+    const uid = 'preview-only';
+    const modelUid = 'js-preview';
+    const code = 'await ctx.sql.runById(getId());';
+    const sqlContext = { modelUid, views: [{ uid: 'dashboard' }] };
+    await save(uid, 'select 1 as n');
+    await mount('dashboard-grid', jsBlock(modelUid, code));
+    for (const actor of [root, admin]) {
+      await getBind(actor, uid, sqlContext);
+      await run(actor, uid, { sqlContext });
+      expect(await countBindings({ modelUid })).toBe(0);
+    }
+    for (const actor of [designer, member, restricted]) {
+      expect((await autoBind(actor, uid, sqlContext, code)).status).toBe(403);
+    }
+    for (const extra of [
+      { preview: true },
+      { flowSettingsEnabled: false },
+      { code: 'ctx.sql.runById("other")' },
+      { version: 'v1' },
+    ]) {
+      expect([400, 403, 404]).toContain((await autoBind(root, uid, sqlContext, code, extra)).status);
+    }
+    expect((await autoBind(root, uid, { modelUid, views: [{ uid: 'not-this-page' }] }, code)).status).toBe(404);
+    expect((await autoBind(root, uid, { modelUid: 'report' }, code)).status).toBe(404);
+    expect((await autoBind(root, 'not-saved', sqlContext, code)).status).toBe(404);
+    expect(await countBindings({ modelUid })).toBe(0);
+    expect((await run(member, uid, { sqlContext })).status).toBe(404);
+  });
+
+  it('checks all popup entries and named reference targets before automatically binding a legacy v1 block', async () => {
+    const uid = 'in-popup-old';
+    const modelUid = 'historical-target';
+    const code =
+      'ctx.useResource("SQLResource"); ctx.resource.setFilterByTk(currentReport); await ctx.resource.refresh();';
+    const templateUid = 'old-js-template';
+    await models.insertModel({ uid: modelUid, use: 'JSBlockModel', stepParams: { jsSettings: { runJs: { code } } } });
+    await save(uid, 'select 81 as n');
+    const templates = app.db.getRepository('flowModelTemplates');
+    await templates.create({ values: { uid: templateUid, name: 'Legacy JS', type: 'block', targetUid: modelUid } });
+    const ref = {
+      uid: 'old-reference',
+      use: 'ReferenceBlockModel',
+      stepParams: { referenceSettings: { target: { targetUid: modelUid, mode: 'reference', templateUid } } },
+    };
+    await models.insertModel(popup('external-owner', ref));
+    const entry = {
+      uid: 'legacy-entry',
+      use: 'PopupCollectionActionModel',
+      stepParams: { popupSettings: { openView: { uid: 'external-owner' } } },
+    };
+    await mount('dashboard-grid', popup('level-one', popup('level-two', entry)));
+    const sqlContext = {
+      modelUid,
+      views: ['dashboard', 'level-one', 'level-two', 'legacy-entry'].map((uid) => ({ uid })),
+      references: [ref.uid],
+    };
+    const auto = (context: typeof sqlContext) => autoBind(root, uid, context, code, { version: 'v1' });
+    expect((await auto({ ...sqlContext, references: [] })).status).toBe(404);
+    expect((await auto({ ...sqlContext, views: sqlContext.views.filter((v) => v.uid !== 'level-two') })).status).toBe(
+      404,
+    );
+    await templates.update({ filterByTk: templateUid, values: { targetUid: 'unrelated' } });
+    expect((await auto(sqlContext)).status).toBe(404);
+    expect(await countBindings({ modelUid })).toBe(0);
+    await templates.update({ filterByTk: templateUid, values: { targetUid: modelUid } });
+    expect((await auto(sqlContext)).status).toBe(200);
+    expect((await getBind(member, uid, sqlContext)).status).toBe(200);
+    expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 81 }]);
+    expect((await run(member, uid, { sqlContext: { ...sqlContext, references: [] } })).status).toBe(404);
+    expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
+  });
+
+  it('recovers an unversioned JS action under a referenced block inside nested popups', async () => {
+    const uid = 'legacy-action-report';
+    const modelUid = 'record-action';
+    const code = 'await ctx.sql.runById(getReportId());';
+    const target = 'shared-table';
+    await models.insertModel({ uid: target, use: 'TableBlockModel' });
+    await mount(target, {
+      uid: modelUid,
+      use: 'JSRecordActionModel',
+      stepParams: { clickSettings: { runJs: { code } } },
+    });
+    const ref = {
+      uid: 'table-ref',
+      use: 'ReferenceBlockModel',
+      stepParams: { referenceSettings: { target: { targetUid: target, mode: 'reference' } } },
+    };
+    await mount('dashboard-grid', popup('row-opening', popup('row-nested', ref)));
+    const sqlContext = {
+      modelUid,
+      views: ['dashboard', 'row-opening', 'row-nested'].map((uid) => ({ uid })),
+      references: [ref.uid],
+    };
+    await save(uid, 'select 94 as n');
+    expect((await autoBind(root, uid, { ...sqlContext, references: [] }, code)).status).toBe(404);
+    expect((await autoBind(root, uid, sqlContext, code, { version: 'unrecognized' })).status).toBe(404);
+    expect((await autoBind(root, uid, sqlContext, code)).status).toBe(200);
+    expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 94 }]);
+    expect((await run(member, uid, { sqlContext: { ...sqlContext, references: [] } })).status).toBe(404);
+    expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
+  });
+
+  it('excludes chart and same-UID templates and skips existing pairs during recovery', async () => {
+    const modelUid = 'js-probing';
+    const code = 'await ctx.sql.runById(key)';
+    const sqlContext = { modelUid, checkLegacyBinding: true };
+    await mount('dashboard-grid', jsBlock(modelUid, code));
+    await mount('dashboard-grid', jsBlock('js-owned', code));
+    await save('js-owned', 'select 4 as n');
+    await save(modelUid, 'select 5 as n');
+    expect((await saveInBlock(designer, 'js-owned', 'someones-report', 'select 6 as n')).status).toBe(200);
+    for (const uid of ['report', 'js-owned']) {
+      expect((await getBind(root, uid, sqlContext)).status).toBe(404);
+      expect((await autoBind(root, uid, sqlContext, code)).status).toBe(404);
+      expect((await run(member, uid, { sqlContext })).status).toBe(404);
+    }
+    for (const [uid, owner] of [
+      ['report', 'report'],
+      ['js-owned', 'js-owned'],
+      [modelUid, modelUid],
+      ['someones-report', 'js-owned'],
+    ]) {
+      const info = await getBind(root, uid, { modelUid: owner, checkLegacyBinding: true });
+      expect(info.status).toBe(200);
+      expect(info.body.data.needsBinding).toBeUndefined();
+    }
+    expect(await countBindings({ modelUid })).toBe(0);
+    expect(await countBindings({ sqlUid: 'report' })).toBe(0);
+  });
+
+  it('recovers each missing model and SQL pair once, including concurrent requests', async () => {
+    const uid = 'orphan-race';
+    const code = 'ctx.sql.runById(report)';
+    const owners = ['reader-first', 'reader-second'];
+    await save(uid, 'select 7 as n');
+    for (const modelUid of owners) {
+      await mount('dashboard-grid', jsBlock(modelUid, code));
+      const probe = { modelUid, checkLegacyBinding: true };
+      const result = await getBind(admin, uid, probe);
+      expect(result.body.data).toMatchObject({ needsBinding: true, bind: {}, liquidContext: {} });
+      expect((await run(admin, uid, { sqlContext: probe })).status).toBe(404);
+      for (const actor of [member, designer]) expect((await getBind(actor, uid, probe)).status).toBe(404);
+    }
+    expect(await countBindings({ sqlUid: uid })).toBe(0);
+    const bindOwner = (modelUid: string) => autoBind(root, uid, { modelUid }, code);
+    const requests = [owners[0], owners[1], owners[0]];
+    const results =
+      process.env.DB_DIALECT === 'postgres'
+        ? await Promise.all(requests.map(bindOwner))
+        : [await bindOwner(owners[0]), await bindOwner(owners[1]), await bindOwner(owners[0])];
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(await countBindings({ sqlUid: uid })).toBe(2);
+    for (const modelUid of owners) {
+      const info = await getBind(root, uid, { modelUid, checkLegacyBinding: true });
+      expect(info.status).toBe(200);
+      expect(info.body.data.needsBinding).toBeUndefined();
+      expect((await run(member, uid, { sqlContext: { modelUid } })).body.data).toEqual([{ n: 7 }]);
+    }
+  });
+
+  it('recovers a shared query only for a saved and authorized second script, preserving both menu paths', async () => {
+    const uid = 'shared-report';
+    const original = 'first-account';
+    const second = 'other-account';
+    const code = 'await ctx.sql.runById(getName())';
+    const sql = 'select 17 as n';
+    const { grid, page: route } = await page('shared-reports');
+    await mount('dashboard-grid', jsBlock(original, code));
+    await mount(grid, jsBlock(second, code));
+    expect((await saveInBlock(designer, original, uid, sql)).status).toBe(200);
+    const context = { modelUid: second, views: [{ uid: 'shared-reports' }] };
+    const probe = { ...context, checkLegacyBinding: true };
+    const metadata = await getBind(admin, uid, probe);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body.data.needsBinding).toBe(true);
+    expect((await getBind(member, uid, probe)).status).toBe(404);
+    expect((await run(member, uid, { sqlContext: context })).status).toBe(404);
+    expect((await autoBind(member, uid, context, code)).status).toBe(403);
+    expect((await autoBind(admin, uid, context, code, { preview: true })).status).toBe(400);
+    expect((await autoBind(admin, uid, context, 'old script')).status).toBe(404);
+    expect((await autoBind(admin, uid, { ...context, views: [{ uid: 'dashboard' }] }, code)).status).toBe(404);
+    expect(await countBindings({ sqlUid: uid })).toBe(1);
+    expect((await autoBind(admin, uid, context, code)).status).toBe(200);
+    expect((await autoBind(admin, uid, context, code)).status).toBe(200);
+    expect(await countBindings({ sqlUid: uid })).toBe(2);
+    expect((await getBind(admin, uid, probe)).body.data.needsBinding).toBeUndefined();
+    expect((await run(member, uid, { sqlContext: context })).body.data).toEqual([{ n: 17 }]);
+    expect((await app.db.getRepository('flowSql').findOne({ filterByTk: uid })).get('sql')).toBe(sql);
+    await app.db
+      .getRepository('rolesDesktopRoutes')
+      .destroy({ filter: { roleName: 'member', desktopRouteId: route.id } });
+    expect((await run(member, uid, { sqlContext: context })).status).toBe(404);
+    expect((await run(member, uid, { sqlContext: { modelUid: original } })).body.data).toEqual([{ n: 17 }]);
+  });
+
   it.each([
     'JSActionModel',
     'JSRecordActionModel',
@@ -297,7 +541,8 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await save(modelUid, 'select 7 as n');
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 7 }]);
     await save(uid, 'select 8 as n');
-    expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+    expect((await getBind(root, uid, { modelUid, checkLegacyBinding: true })).body.data?.needsBinding).toBe(true);
+    expect((await autoBind(root, uid, sqlContext, code)).status).toBe(200);
     expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 8 }]);
     expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
     const created = 'new-' + use;
@@ -340,7 +585,8 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       await mount('dashboard-grid', popup('form-opener-' + i, { uid: modelUid, use: 'CreateFormModel', ...config }));
       const sqlContext = { modelUid, views: [{ uid: 'dashboard' }, { uid: 'form-opener-' + i }] };
       await save(uid, 'select 12 as n');
-      expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+      expect((await autoBind(admin, uid, sqlContext, 'other', { version: 'v1' })).status).toBe(404);
+      expect((await autoBind(admin, uid, sqlContext, code, { version: 'v1' })).status).toBe(200);
       expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 12 }]);
       expect((await getBind(restricted, uid, sqlContext)).status).toBe(404);
     }
@@ -373,9 +619,12 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     const sqlContext = { modelUid };
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 5 }]);
     expect(await countBindings({ sqlUid: modelUid })).toBe(0);
-    for (const uid of ['event-query', 'option-query']) {
+    for (const [uid, source] of [
+      ['event-query', code],
+      ['option-query', option],
+    ]) {
       await save(uid, 'select 13 as n');
-      expect((await link(designer, 'bind', modelUid, uid)).status).toBe(200);
+      expect((await autoBind(root, uid, sqlContext, source, { version: 'v1' })).status).toBe(200);
       expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 13 }]);
       expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
     }
@@ -531,7 +780,13 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await models.attach(copy.uid, { parentId: 'dashboard-grid', subKey: 'items', subType: 'array', position: 'last' });
     const copiedContext = { modelUid: copy.uid };
     expect((await getBind(member, uid, copiedContext)).status).toBe(404);
-    expect((await link(designer, 'bind', copy.uid, uid)).status).toBe(200);
+    const probe = { ...copiedContext, checkLegacyBinding: true };
+    const metadata = await getBind(admin, uid, probe);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body.data.needsBinding).toBe(true);
+    expect((await autoBind(admin, uid, copiedContext, 'ctx.sql.runById(getKey())')).status).toBe(200);
+    expect((await getBind(admin, uid, probe)).body.data.needsBinding).toBeUndefined();
+    expect(await countBindings({ sqlUid: uid })).toBe(2);
     expect((await run(member, uid, { sqlContext: copiedContext })).body.data).toEqual([{ n: 8 }]);
     expect((await run(member, uid, { sqlContext })).status).toBe(404);
   });
@@ -802,7 +1057,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     await save('events-custom', 'select 2 as n');
     expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
     expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 1 }]);
-    expect((await link(designer, 'bind', modelUid, 'events-custom')).status).toBe(200);
+    expect((await autoBind(root, 'events-custom', sqlContext, code)).status).toBe(200);
     expect((await run(member, 'events-custom', { sqlContext })).body.data).toEqual([{ n: 2 }]);
     expect((await getBind(member, modelUid, { ...sqlContext, views: [{ uid: 'dashboard' }] })).status).toBe(404);
     expect((await getBind(member, modelUid, { ...sqlContext, layout: 'other' })).status).toBe(404);
