@@ -24,6 +24,7 @@ export interface DeliveryService {
   /** Sends a sensitive message once, in memory only: no history, queue, retries, or durable deduplication. */
   sendTransient(input: {
     readonly channel: string;
+    readonly signal?: AbortSignal;
     readonly message: object;
   }): Promise<readonly ProviderSendResult[]>;
   send(input: BatchInput<NotificationChannelMap>): Promise<BatchResult>;
@@ -59,12 +60,14 @@ export class LegacyNotificationServiceFacade implements DeliveryService {
   ) {}
   async sendTransient(input: {
     channel: string;
+    signal?: AbortSignal;
     message: object;
   }): ReturnType<DeliveryService['sendTransient']> {
     return (
       await this.resolve().sendDirect({
         to: { channel: input.channel },
         message: input.message,
+        ...(input.signal && { signal: input.signal }),
       })
     ).results;
   }

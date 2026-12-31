@@ -256,7 +256,9 @@ const viVN: LocaleResource<typeof enUS> = {
       requestsPer_other: 'lần mỗi',
       window: 'khoảng thời gian',
       seconds_one: 'giây',
+      days_one: 'ngày',
       seconds_other: 'giây',
+      days_other: 'ngày',
       saved: 'Đã lưu cấu hình vận hành',
       saveFailed: 'Không thể lưu cấu hình.',
       readonly: {

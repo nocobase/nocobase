@@ -70,6 +70,7 @@ export type NotificationSendInput<TMessage extends object = object> = {
 );
 
 export type NotificationDirectSendInput<TMessage extends object = object> = {
+  readonly signal?: AbortSignal;
   readonly source?: never;
   readonly idempotencyKey?: never;
   readonly to: Extract<NotificationTo, { readonly channel: string }>;

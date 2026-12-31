@@ -254,7 +254,9 @@ const koKR: LocaleResource<typeof enUS> = {
       requestsPer_other: '회 /',
       window: '시간 간격',
       seconds_one: '초',
+      days_one: '일',
       seconds_other: '초',
+      days_other: '일',
       saved: '실행 설정을 저장했습니다',
       saveFailed: '설정을 저장하지 못했습니다.',
       readonly: {

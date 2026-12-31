@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: '期限が近い API キー',
+    idle: '未使用の API キー',
+    expiring: 'キーの有効期限が近づいています。',
+    disabling: '未使用のキーがまもなく無効になります。',
+    owner: 'キーの所有者。',
+    rule: '所有者には必ずアプリ内で通知します。',
+    language: '所有者の優先言語を使用します。',
+    name: 'キー名',
+    date: '有効期限',
+    disable: '無効化日',
+  },
   navigation: {
     personal: '個人 API キー',
     system: 'API キー',

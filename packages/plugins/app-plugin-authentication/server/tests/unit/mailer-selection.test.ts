@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { sendTemplateMail } from '../../template-mail.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as transports from '@nocobase/mailer';
 import {
@@ -158,4 +160,26 @@ it('rejects a mailer and a legacy channel in the same passwordReset configuratio
       message: expect.stringContaining('mutually exclusive'),
     }),
   );
+});
+
+it('passes the authentication email execution signal to direct template delivery', async () => {
+  const notifications = createTestNotificationRuntime();
+  const send = vi
+    .spyOn(notifications, 'sendDirect')
+    .mockResolvedValue({ channel: 'email', results: [{ status: 'accepted' }] });
+  const { signal } = new AbortController();
+  try {
+    await sendTemplateMail(
+      { notifications, channel: 'email' },
+      undefined,
+      'synthetic@example.test',
+      'auth.passwordReset',
+      'en-US',
+      { url: 'https://example.test/reset' },
+      signal,
+    );
+    expect(send.mock.calls[0]?.[0].signal).toBe(signal);
+  } finally {
+    await notifications.close();
+  }
 });

@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
@@ -12,7 +14,6 @@ import { ApiError, findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import {
   NotificationTemplateInvalidError,
   NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
   type NotificationTemplateKey,
@@ -56,6 +57,26 @@ function definition(
 }
 
 describe('source-owned template directory', () => {
+  it('identifies conflicting legacy and core template stores', () => {
+    const registry = new NotificationTemplateRegistry();
+    expect(() =>
+      registry.register(
+        definition({
+          store: { get: vi.fn(), save: vi.fn() },
+          applicationTemplate: {
+            read: vi.fn(),
+            save: vi.fn(),
+            sample: vi.fn(),
+          },
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'TEMPLATE_STORE_CONFLICT',
+        message: expect.stringContaining('applicationTemplate'),
+      }),
+    );
+  });
   it('reflects registration, replacement and removal, rejecting duplicate ids', async () => {
     const registry = new NotificationTemplateRegistry();
     expect(registry.list()).toEqual([]);
@@ -304,7 +325,8 @@ describe('source-owned template directory', () => {
 
 async function fixture(authenticated = true, allowed = true) {
   const container = new ServiceContainer();
-  const registry = new NotificationTemplateRegistry();
+  const runtime = createTestNotificationRuntime();
+  const registry = new NotificationTemplateRegistry({}, runtime.templates);
   const render = vi.fn(definition().render);
   registry.register(definition({ render }));
   const require = vi.fn(async () => {
@@ -316,7 +338,7 @@ async function fixture(authenticated = true, allowed = true) {
         message: 'Permission denied.',
       });
   });
-  container.instance(notificationTemplateRegistryToken, registry);
+  container.instance(notificationServiceToken, runtime);
   container.instance(notificationRuntimeToken, {
     store: {
       countSendsByKind: async () => new Map([['example.assigned', 3]]),

@@ -239,7 +239,9 @@ const zhCN: NotificationResource = {
       requestsPer_other: '次 /',
       window: '时间窗口',
       seconds_one: '秒',
+      days_one: '天',
       seconds_other: '秒',
+      days_other: '天',
       saved: '运行配置已保存',
       saveFailed: '运行配置未能保存。',
       readonly: {

@@ -164,16 +164,20 @@ export class ChannelManager {
   async sendTransient(
     name: string,
     input: object,
+    signal?: AbortSignal,
   ): Promise<readonly ProviderSendResult[]> {
     const runtime = this.runtimes.get(name);
     if (!runtime)
       throw new Error(`Notification Channel "${name}" is unavailable.`);
-    return this.track(runtime, () => this.sendTransientOn(runtime, input));
+    return this.track(runtime, () =>
+      this.sendTransientOn(runtime, input, signal),
+    );
   }
 
   private async sendTransientOn(
     runtime: ChannelRuntime,
     input: object,
+    signal?: AbortSignal,
   ): Promise<readonly ProviderSendResult[]> {
     const { message, recipients } = runtime.channel.validateMessage(input);
     if (!recipients.length)
@@ -188,7 +192,7 @@ export class ChannelManager {
           recipientSnapshot: recipient,
           messageSnapshot: message,
         };
-        const prepared = await this.prepare(runtime.channel, delivery);
+        const prepared = await this.prepare(runtime.channel, delivery, signal);
         if (!prepared.ok)
           return {
             status: 'failed',
@@ -205,6 +209,7 @@ export class ChannelManager {
           delivery,
           randomUUID(),
           new Date().toISOString(),
+          signal,
         );
         // Providers may echo credentials in diagnostics. Do not expose those errors to callers that persist them.
         if (result.status === 'accepted') return { status: 'accepted' };
@@ -318,17 +323,22 @@ export class ChannelManager {
       | 'messageSnapshot'
       | 'providerType'
     >,
+    caller?: AbortSignal,
   ): Promise<
     | { readonly ok: true; readonly value: object }
     | { readonly ok: false; readonly error: NotificationProviderSendError }
   > {
     const controller = new AbortController();
+    const signal = caller
+      ? AbortSignal.any([caller, controller.signal])
+      : controller.signal;
     const timeout = setTimeout(
       () => controller.abort(new Error('Notification preparation timed out.')),
       this.providerTimeoutMs,
     );
     timeout.unref?.();
     try {
+      signal.throwIfAborted();
       const value = await Promise.race([
         channel.prepare({
           deliveryId: delivery.id,
@@ -338,15 +348,15 @@ export class ChannelManager {
           provider: {
             type: delivery.providerType,
           },
-          signal: controller.signal,
+          signal,
         }),
         new Promise<never>((_, reject) => {
-          controller.signal.addEventListener(
+          signal.addEventListener(
             'abort',
             () =>
               reject(
-                controller.signal.reason instanceof Error
-                  ? controller.signal.reason
+                signal.reason instanceof Error
+                  ? signal.reason
                   : new Error('Notification preparation timed out.'),
               ),
             { once: true },
@@ -495,9 +505,9 @@ export class ChannelManager {
     leaseSignal?: AbortSignal,
   ): Promise<ProviderSendResult> {
     const controller = new AbortController();
-    const abortOnLeaseLoss = (): void =>
-      controller.abort(new Error('Notification Delivery lease was lost.'));
-    leaseSignal?.addEventListener('abort', abortOnLeaseLoss, { once: true });
+    const signal = leaseSignal
+      ? AbortSignal.any([leaseSignal, controller.signal])
+      : controller.signal;
     const deadline = new Date(
       Date.parse(submittedAt) + this.providerTimeoutMs,
     ).toISOString();
@@ -517,6 +527,7 @@ export class ChannelManager {
       timeout.unref?.();
     });
     try {
+      signal.throwIfAborted();
       return await Promise.race([
         provider.send({
           message,
@@ -524,7 +535,7 @@ export class ChannelManager {
           deliveryId: delivery.id,
           attemptId,
           deadline,
-          signal: controller.signal,
+          signal,
         }),
         timeoutResult,
       ]);
@@ -535,7 +546,6 @@ export class ChannelManager {
       };
     } finally {
       if (timeout) clearTimeout(timeout);
-      leaseSignal?.removeEventListener('abort', abortOnLeaseLoss);
     }
   }
 

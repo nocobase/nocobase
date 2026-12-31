@@ -257,9 +257,13 @@ const ruRU: LocaleResource<typeof enUS> = {
       requestsPer_other: 'раза за',
       window: 'интервал',
       seconds_one: 'с',
+      days_one: 'день',
       seconds_few: 'с',
+      days_few: 'дня',
       seconds_many: 'с',
+      days_many: 'дней',
       seconds_other: 'с',
+      days_other: 'дней',
       saved: 'Параметры отправки сохранены',
       saveFailed: 'Не удалось сохранить настройки.',
       readonly: {

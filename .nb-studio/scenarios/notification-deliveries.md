@@ -13,7 +13,7 @@ function: Notification delivery log
   {
     "key": "notifications.retention",
     "title": "An administrator sets how long notification history is kept",
-    "expected": "Under Delivery log in Runtime settings, the saved number of days survives a reload. Zero keeps records forever. A negative number is reported as out of range and a fraction as not a whole number, and the previous value stays.",
+    "expected": "Under Delivery log in Runtime settings, a one-day retention period displays “1 day” and the saved period and batch size survive a reload without a restart notice. Zero keeps records forever. A negative number is reported as out of range and a fraction as not a whole number, and the previous value stays.",
     "permission": true
   },
   {

@@ -195,6 +195,23 @@ describe('API keys', () => {
       expect(runtime.templates.kind(id)?.policies).toEqual([
         { type: 'in-app', policy: 'required', adjustable: false },
       ]);
+    for (const id of ['apiKeys.idle', 'apiKeys.expiring']) {
+      const view = runtime.templates.get(id)!;
+      for (const label of [
+        view.category,
+        view.name,
+        view.trigger,
+        view.recipients,
+        view.businessRule,
+        view.languagePolicy,
+        ...view.variables.map((v) => v.description),
+      ])
+        expect(label).toMatchObject({
+          ns: '@nocobase/app-plugin-api-keys',
+          key: expect.any(String),
+          defaultValue: expect.any(String),
+        });
+    }
     await container
       .resolve(idleApiKeysToken)
       .sweep(new Date(Date.now() + 25 * 86400000));

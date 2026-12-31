@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Khóa API sắp hết hạn',
+    idle: 'Khóa API không hoạt động',
+    expiring: 'Khóa sắp hết hạn.',
+    disabling: 'Khóa không hoạt động sắp bị vô hiệu hóa.',
+    owner: 'Chủ sở hữu khóa.',
+    rule: 'Chủ sở hữu luôn nhận lời nhắc trong ứng dụng.',
+    language: 'Dùng ngôn ngữ ưu tiên của chủ sở hữu.',
+    name: 'Tên khóa',
+    date: 'Ngày hết hạn',
+    disable: 'Ngày vô hiệu hóa',
+  },
   navigation: {
     personal: 'Khóa API cá nhân',
     system: 'Khóa API',

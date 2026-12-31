@@ -269,8 +269,11 @@ const frFR: LocaleResource<typeof enUS> = {
       requestsPer_other: 'fois par',
       window: 'fenêtre',
       seconds_one: 'seconde',
+      days_one: 'jour',
       seconds_many: 'secondes',
+      days_many: 'jours',
       seconds_other: 'secondes',
+      days_other: 'jours',
       saved: 'Paramètres d’exécution enregistrés',
       saveFailed: 'Les paramètres n’ont pas pu être enregistrés.',
       readonly: {

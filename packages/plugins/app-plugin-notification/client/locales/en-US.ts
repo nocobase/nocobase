@@ -251,7 +251,9 @@ const enUS = {
       requestsPer_other: 'times per',
       window: 'window',
       seconds_one: 'second',
+      days_one: 'day',
       seconds_other: 'seconds',
+      days_other: 'days',
       saved: 'Runtime settings saved',
       saveFailed: 'The settings could not be saved.',
       readonly: {

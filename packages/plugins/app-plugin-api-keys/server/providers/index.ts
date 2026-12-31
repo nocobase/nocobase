@@ -155,27 +155,48 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
         reminders: (await load()).default.reminders,
       })),
     );
+    const text = (key: string, defaultValue: string) => ({
+      ns: this.name,
+      key,
+      defaultValue,
+    });
     for (const kind of ['expiry', 'idle'] as const) {
       const expiry = kind === 'expiry';
       this.releases.push(
         templates.register({
           id: reminderIds[kind],
           contributor: this.name,
-          category: 'API keys',
+          category: text('navigation.system', 'API keys'),
           categoryKey: 'apiKeys',
-          name: expiry ? 'Expiring API key' : 'Idle API key',
+          name: expiry
+            ? text('reminderTemplates.expiry', 'Expiring API key')
+            : text('reminderTemplates.idle', 'Idle API key'),
           trigger: expiry
-            ? 'A key is about to expire.'
-            : 'An idle key is about to be disabled.',
-          recipients: 'The key owner.',
-          businessRule: 'The owner always receives an in-app reminder.',
-          languagePolicy: 'Uses the owner’s preferred language.',
+            ? text('reminderTemplates.expiring', 'A key is about to expire.')
+            : text(
+                'reminderTemplates.disabling',
+                'An idle key is about to be disabled.',
+              ),
+          recipients: text('reminderTemplates.owner', 'The key owner.'),
+          businessRule: text(
+            'reminderTemplates.rule',
+            'The owner always receives an in-app reminder.',
+          ),
+          languagePolicy: text(
+            'reminderTemplates.language',
+            'Uses the owner’s preferred language.',
+          ),
           channels: { 'in-app': 'required' },
           variables: [
-            { name: 'name', description: 'Key name' },
+            {
+              name: 'name',
+              description: text('reminderTemplates.name', 'Key name'),
+            },
             {
               name: 'date',
-              description: expiry ? 'Expiration date' : 'Disable date',
+              description: expiry
+                ? text('reminderTemplates.date', 'Expiration date')
+                : text('reminderTemplates.disable', 'Disable date'),
             },
           ],
           defaults: Object.fromEntries(

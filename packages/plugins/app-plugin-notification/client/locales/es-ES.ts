@@ -265,8 +265,11 @@ const esES: LocaleResource<typeof enUS> = {
       requestsPer_other: 'veces cada',
       window: 'intervalo',
       seconds_one: 'segundo',
+      days_one: 'día',
       seconds_many: 'segundos',
+      days_many: 'días',
       seconds_other: 'segundos',
+      days_other: 'días',
       saved: 'Configuración de ejecución guardada',
       saveFailed: 'No se pudo guardar la configuración.',
       readonly: {

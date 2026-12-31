@@ -19,7 +19,7 @@ Browser toasts are a separate capability. The older removal of `@nocobase/app-pl
 Search application code, custom plugins, test helpers, E2E fixtures and documentation. Start with the old public names and follow their aliases and wrappers:
 
 ```bash
-rg -n '(NotificationTest|testTargets|testSends|listTestTargets|sendTest|getTestStatus|notification:test|x-nocobase-notification-test|registerChannel(Type)?|registerProvider|notificationExtensionRegistryToken)' . --glob '*.{ts,tsx,js,jsx,mts,cts,mjs,cjs,md}' --glob '!node_modules/**' --glob '!dist/**'
+rg -n '(NotificationTest|testTargets|testSends|listTestTargets|sendTest|getTestStatus|notification:test|x-nocobase-notification-test|registerChannel(Type)?|registerProvider|notificationExtensionRegistryToken|notification(Service|Runtime|KindRegistry|TemplateRegistry|UserLocales)Token|Notification(KindDefinition|TemplateRegistry|Store)|createDatabaseNotificationStore|applicationTemplate|sendTransient|notify\(|messages:|notifications/(kinds|logs))' . --glob '*.{ts,tsx,js,jsx,mts,cts,mjs,cjs,md}' --glob '!node_modules/**' --glob '!dist/**'
 ```
 
 Inspect `test` hooks on identified channel and Provider definitions, including class statics. Review configuration defaults, environment mappings and `config.provider` consumers separately without printing live configuration or credentials. Search application-owned permissions and seeds for the old test-send grant; review existing migration files as history, without rewriting them. Include owned plugin repositories outside the application, and record unavailable third-party implementations as an unverified dependency.
@@ -32,7 +32,21 @@ When the target no longer exports the TestAdapter protocol, remove `Notification
 
 The retired routes are `GET /api/notifications/testTargets`, `POST /api/notifications/testSends` and `GET /api/notifications/testSends/{notificationId}`. They return 404 in the new core; the `x-nocobase-notification-test` header does not restore them. Remove test-send buttons/dialogs, their fields and validation, test-only translations, and active `notification:test` / `send` permission declarations and grants from application-owned seed definitions. Preserve unrelated page permissions and never edit merged migrations to remove an old permission. Do not restore the protocol with a generic HTTP send endpoint merely to keep old forms or E2E fixtures running.
 
-Keep notification management and log pages that the product uses. Read historical channel/Provider identities from recorded deliveries (`channelName`, `channelType`, `providerType`), rather than fetching test metadata or requiring a currently configured channel. Keep log access protected by `page:notification.logs` / `access`. The supported core log routes remain `GET /api/notifications/logs` and `GET /api/notifications/logs/{logId}`; inspect the target declarations for their response shape and pagination.
+Keep notification management and log pages that the product uses. Read historical channel/Provider identities from recorded deliveries (`channelName`, `channelType`, `providerType`), rather than fetching test metadata or requiring a currently configured channel. Keep the notification settings read permission for log access. Use `/api/notifications/templates/*` and `/api/notifications/dispatches/*` as the canonical routes. The `/kinds` and `/logs` routes are temporary compatibility aliases. Update ejected routes and their tests as well as consumers.
+
+| Legacy plugin API or route under `/api/notifications`                | Target in `@nocobase/notification` or successor route                                           |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Plugin `notificationServiceToken`                                    | Resolve the core `notificationServiceToken` as `notifications`                                  |
+| `notificationExtensionRegistryToken`                                 | `notifications.channels.registerChannelType(ChannelClass)`                                      |
+| `notificationKindRegistryToken`, `notificationTemplateRegistryToken` | `notifications.templates` with `store` replacing `applicationTemplate`                          |
+| `notificationUserLocalesToken`                                       | `notificationLocaleResolverToken`                                                               |
+| `createDatabaseNotificationStore`, `NotificationStore`               | `createDatabaseNotificationDeliveryStore`, `NotificationDeliveryStore`                          |
+| `notify()`, grouped `messages`                                       | `send({ template, to, data, source, idempotencyKey })` with a distinct key per independent send |
+| `sendTransient()`                                                    | `sendDirect({ to: { channel }, message, signal })`                                              |
+| GET `/kinds`, GET `/kinds/{kindId}`                                  | GET `/templates`, GET `/templates/{templateId}`                                                 |
+| POST `/kinds/{kindId}/preview`                                       | POST `/templates/{templateId}/preview`                                                          |
+| PUT `/kinds/{kindId}/template`                                       | PUT `/templates/{templateId}` (DELETE resets the edition)                                       |
+| GET `/logs`, GET `/logs/{logId}`                                     | GET `/dispatches`, GET `/dispatches/{dispatchId}`                                               |
 
 Replace test-send API setup in E2E with an existing business action that produces a notification, or a server-side fixture resolving `notificationServiceToken` and calling `send()` with complete input. Keep assertions for delivery, permissions, logs and inbox behavior. Only coverage specific to the removed form/protocol goes away; do not drop the notification E2E suite wholesale.
 

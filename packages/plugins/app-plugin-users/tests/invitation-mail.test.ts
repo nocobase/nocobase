@@ -188,7 +188,9 @@ it('preserves explicit invitation channel selection ahead of a new default and r
     );
     expect(legacy).not.toHaveBeenCalled();
     await adapter({ emailChannel: 'legacy' }).send(email);
-    expect(legacy).toHaveBeenCalledOnce();
+    expect(legacy).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(() => adapter({ mailer: 'other', emailChannel: 'legacy' })).toThrow(
@@ -203,7 +205,9 @@ it('preserves explicit invitation channel selection ahead of a new default and r
       email,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
-    expect(legacy).toHaveBeenCalledOnce();
+    expect(legacy).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     create.mockRestore();
     expect(() => adapter({ mailer: 'absent' })).toThrow(
       /users.invitations.mailer/u,

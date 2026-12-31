@@ -259,7 +259,9 @@ const idID: LocaleResource<typeof enUS> = {
       requestsPer_other: 'kali per',
       window: 'rentang waktu',
       seconds_one: 'detik',
+      days_one: 'hari',
       seconds_other: 'detik',
+      days_other: 'hari',
       saved: 'Pengaturan runtime disimpan',
       saveFailed: 'Pengaturan tidak dapat disimpan.',
       readonly: {

@@ -240,7 +240,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       requestsPer_other: '次 /',
       window: '時間範圍',
       seconds_one: '秒',
+      days_one: '天',
       seconds_other: '秒',
+      days_other: '天',
       saved: '執行設定已儲存',
       saveFailed: '執行設定未能儲存。',
       readonly: {

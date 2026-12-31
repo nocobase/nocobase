@@ -267,7 +267,9 @@ const deDE: LocaleResource<typeof enUS> = {
       requestsPer_other: 'Mal pro',
       window: 'Zeitfenster',
       seconds_one: 'Sekunde',
+      days_one: 'Tag',
       seconds_other: 'Sekunden',
+      days_other: 'Tage',
       saved: 'Laufzeiteinstellungen gespeichert',
       saveFailed: 'Die Einstellungen konnten nicht gespeichert werden.',
       readonly: {

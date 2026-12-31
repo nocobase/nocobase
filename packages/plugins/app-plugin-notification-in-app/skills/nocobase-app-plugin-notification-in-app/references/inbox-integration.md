@@ -42,7 +42,7 @@ Register `@nocobase/app-plugin-notification-in-app/client` in the application Cl
 
 ## Final delivery validation
 
-The database Provider checks the recipient through Authentication’s user administration service immediately before writing the inbox item. A missing user returns a non-retryable `recipient` failure and creates no inbox item or realtime event. A lookup failure remains a retryable storage failure. Custom hosts calling `createDatabaseProviderDefinition` must supply `recipientExists(userId)` backed by their authoritative user directory; do not use a permissive fallback.
+The database Provider checks the recipient through Authentication’s user administration service immediately before writing the inbox item. A missing user returns a non-retryable `recipient` failure and creates no inbox item or realtime event. A lookup failure remains a retryable storage failure. Custom hosts should register the in-app plugin, which calls `notifications.channels.registerChannelType(InAppChannel)`, and provide the authoritative Authentication user administration service for recipient checks.
 
 ## HTTP and realtime behavior
 
