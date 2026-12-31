@@ -81,7 +81,8 @@ export async function sendExtensionNotice(
           extension.event,
           node?.notifications,
           extension.context,
-        ) ?? defaultNoticeRule(extension.context);
+          notifier.channelTypes,
+        ) ?? defaultNoticeRule(extension.context, notifier.channelTypes);
       const channelTypes = deliveryChannels(rule, notifier.channelTypes);
       if (channelTypes.length === 0) return undefined;
       const applicant = await noticePerson(tx, doc.applicantId);

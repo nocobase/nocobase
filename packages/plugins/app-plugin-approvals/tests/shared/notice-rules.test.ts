@@ -10,13 +10,20 @@ import {
 } from '../../shared/notifications/templates.js';
 
 describe('notice channels', () => {
-  it('uses the application channels and templates without an override provider', () => {
-    expect(defaultNoticeRule('cc').channels).toEqual(['in-app', 'web-push']);
-    expect(defaultNoticeRule('todo').channels).toEqual([
+  it('uses the system-enabled channels and templates without an override provider', () => {
+    const enabled = ['in-app', 'email', 'feishu'];
+    expect(defaultNoticeRule('cc', enabled).channels).toEqual([
       'in-app',
       'email',
-      'web-push',
+      'feishu',
     ]);
+    expect(defaultNoticeRule('todo', enabled).channels).toEqual([
+      'in-app',
+      'email',
+      'feishu',
+    ]);
+    expect(defaultNoticeRule('todo', []).channels).toEqual([]);
+    expect(defaultNoticeRule('todo').channels).toEqual(['in-app']);
     const body = (type: string) =>
       noticeTemplate(
         'todo',

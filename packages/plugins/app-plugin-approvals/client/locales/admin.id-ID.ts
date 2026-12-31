@@ -664,9 +664,9 @@ const adminIdID: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Jeda pengingat untuk setiap peristiwa',
     channelNotConfigured: 'Belum dikonfigurasi',
     defaultChannelsHint:
-      'Bawaan aplikasi (hanya-baca; salinan mengecualikan email secara bawaan). Beralih ke “Tentukan saluran untuk persetujuan ini” untuk mengubah.',
+      'Bawaan aplikasi (hanya-baca). Beralih ke “Tentukan saluran untuk persetujuan ini” untuk mengubah.',
     defaultChannelsReadOnlyHint:
-      'Menggunakan saluran bawaan aplikasi dan templat global; salinan tidak dikirim lewat email secara bawaan. Untuk mengubah teks bawaan, buka “Kelola templat global”.',
+      'Menggunakan saluran bawaan aplikasi dan templat global. Untuk mengubah teks bawaan, buka “Kelola templat global”.',
     customChannelsLastHint:
       'Pertahankan setidaknya satu saluran, atau pilih “Matikan semua notifikasi”.',
     customChannelsHint:

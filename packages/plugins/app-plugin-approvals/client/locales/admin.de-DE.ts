@@ -681,9 +681,9 @@ const adminDeDE: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Erinnerungen für alle Ereignisse pausieren',
     channelNotConfigured: 'Nicht konfiguriert',
     defaultChannelsHint:
-      'Anwendungsstandards (schreibgeschützt; Kopien schließen E-Mail standardmäßig aus). Wechseln Sie zum Ändern zu „Kanäle für diese Genehmigung festlegen“.',
+      'Anwendungsstandards (schreibgeschützt). Wechseln Sie zum Ändern zu „Kanäle für diese Genehmigung festlegen“.',
     defaultChannelsReadOnlyHint:
-      'Verwendet die Standardkanäle der Anwendung und die globalen Vorlagen; Kopien werden standardmäßig nicht per E-Mail gesendet. Den Standardtext ändern Sie unter „Globale Vorlagen verwalten“.',
+      'Verwendet die Standardkanäle der Anwendung und die globalen Vorlagen. Den Standardtext ändern Sie unter „Globale Vorlagen verwalten“.',
     customChannelsLastHint:
       'Behalten Sie mindestens einen Kanal bei oder wählen Sie „Alle Benachrichtigungen ausschalten“.',
     customChannelsHint:

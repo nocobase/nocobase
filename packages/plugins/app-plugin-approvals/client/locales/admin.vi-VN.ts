@@ -661,9 +661,9 @@ const adminViVN: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Tạm dừng nhắc nhở cho mọi sự kiện',
     channelNotConfigured: 'Chưa cấu hình',
     defaultChannelsHint:
-      'Mặc định của ứng dụng (chỉ đọc; bản sao mặc định không gửi email). Chuyển sang “Chỉ định kênh cho phê duyệt này” để thay đổi.',
+      'Mặc định của ứng dụng (chỉ đọc). Chuyển sang “Chỉ định kênh cho phê duyệt này” để thay đổi.',
     defaultChannelsReadOnlyHint:
-      'Dùng kênh mặc định của ứng dụng và mẫu chung; bản sao mặc định không gửi email. Để thay đổi nội dung mặc định, hãy mở “Quản lý mẫu chung”.',
+      'Dùng kênh mặc định của ứng dụng và mẫu chung. Để thay đổi nội dung mặc định, hãy mở “Quản lý mẫu chung”.',
     customChannelsLastHint:
       'Giữ lại ít nhất một kênh hoặc chọn “Tắt tất cả thông báo”.',
     customChannelsHint:

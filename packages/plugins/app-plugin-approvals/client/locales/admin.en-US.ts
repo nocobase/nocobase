@@ -999,9 +999,9 @@ const admin = {
     modeMuteDesc: 'Pause reminders for every event',
     channelNotConfigured: 'Not configured',
     defaultChannelsHint:
-      'Application defaults (read-only; copies exclude email by default). Switch to “Specify channels for this approval” to change.',
+      'Application defaults (read-only). Switch to “Specify channels for this approval” to change.',
     defaultChannelsReadOnlyHint:
-      'Follows the application default channels and global templates; copies exclude email by default. To change the default text, go to “Manage global templates”.',
+      'Follows the application default channels and global templates. To change the default text, go to “Manage global templates”.',
     customChannelsLastHint:
       'Keep at least one channel, or choose “Turn off all notifications”.',
     customChannelsHint:

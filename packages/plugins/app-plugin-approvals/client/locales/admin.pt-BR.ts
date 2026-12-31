@@ -686,9 +686,9 @@ const adminPtBR: LocaleResource<typeof admin> = {
     modeMuteDesc: 'Pausar lembretes de todos os eventos',
     channelNotConfigured: 'Não configurado',
     defaultChannelsHint:
-      'Padrões do aplicativo (somente leitura; cópias excluem e-mail por padrão). Mude para “Especificar canais para esta aprovação” para alterar.',
+      'Padrões do aplicativo (somente leitura). Mude para “Especificar canais para esta aprovação” para alterar.',
     defaultChannelsReadOnlyHint:
-      'Usa os canais padrão do aplicativo e os modelos globais; cópias excluem e-mail por padrão. Para alterar o texto padrão, acesse “Gerenciar modelos globais”.',
+      'Usa os canais padrão do aplicativo e os modelos globais. Para alterar o texto padrão, acesse “Gerenciar modelos globais”.',
     customChannelsLastHint:
       'Mantenha pelo menos um canal ou escolha “Desativar todas as notificações”.',
     customChannelsHint:

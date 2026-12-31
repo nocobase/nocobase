@@ -4,7 +4,6 @@ import type {
 } from '../../shared/definition/types.js';
 import {
   DEFAULT_TEMPLATE_CHANNEL,
-  NOTICE_CHANNEL_ORDER,
   channelOptions,
   noticeScopes,
   sortNoticeChannels,
@@ -82,21 +81,22 @@ export function checkNotifications(
           const key = options[part];
           if (!key) continue;
           const at = path + '/' + event + '/' + channel + '/' + part;
+          const sharedCandidates = sortNoticeChannels([
+            'in-app',
+            ...(config.channels ?? []),
+            ...overrideChannels(rule),
+            // A step may add a channel of its own that still uses this shared copy.
+            ...(owner
+              ? []
+              : nodes.flatMap((node) =>
+                  overrideChannels(nodeOverrides(node)?.[event]),
+                )),
+          ]);
           const effective =
             channel === DEFAULT_TEMPLATE_CHANNEL
               ? [
                   ...new Set(
-                    sortNoticeChannels([
-                      ...NOTICE_CHANNEL_ORDER,
-                      ...(config.channels ?? []),
-                      ...overrideChannels(rule),
-                      // A step may add a channel of its own that still uses this shared copy.
-                      ...(owner
-                        ? []
-                        : nodes.flatMap((node) =>
-                            overrideChannels(nodeOverrides(node)?.[event]),
-                          )),
-                    ])
+                    sharedCandidates
                       .filter(
                         (type) =>
                           channelOptions(rule, type)[part] === undefined,
@@ -111,6 +111,7 @@ export function checkNotifications(
                           nodes,
                           basis,
                           resolve,
+                          sharedCandidates,
                         ),
                       ),
                   ),
@@ -124,6 +125,7 @@ export function checkNotifications(
                   nodes,
                   basis,
                   resolve,
+                  [channel],
                 );
           let present = false;
           for (const [language, messages] of locales) {

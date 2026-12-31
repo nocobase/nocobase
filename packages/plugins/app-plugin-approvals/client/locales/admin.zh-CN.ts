@@ -626,9 +626,9 @@ const adminZhCN: typeof admin = {
     modeMuteDesc: '暂停所有事件提醒',
     channelNotConfigured: '未配置',
     defaultChannelsHint:
-      '以上为应用默认渠道（不可直接修改，抄送默认不发邮件）；如需调整请切换为「指定本审批渠道」。',
+      '以上为应用当前启用的渠道（不可直接修改）；如需调整请切换为「指定本审批渠道」。',
     defaultChannelsReadOnlyHint:
-      '沿用应用默认渠道与全局模板，抄送默认不发邮件；如需修改默认文案，可前往「管理全局模板」。',
+      '沿用应用默认渠道与全局模板；如需修改默认文案，可前往「管理全局模板」。',
     customChannelsLastHint:
       '至少保留一个渠道；如不需要任何提醒，请选择「关闭本审批全部通知」。',
     customChannelsHint:

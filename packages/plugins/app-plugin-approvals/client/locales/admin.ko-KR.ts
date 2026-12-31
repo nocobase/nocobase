@@ -661,9 +661,9 @@ const adminKoKR: LocaleResource<typeof admin> = {
     modeMuteDesc: '모든 이벤트의 알림 일시 중지',
     channelNotConfigured: '미구성',
     defaultChannelsHint:
-      '애플리케이션 기본값(읽기 전용, 참조는 기본적으로 이메일 제외). 변경하려면 “이 결재의 채널 지정”으로 전환하세요.',
+      '애플리케이션 기본값(읽기 전용). 변경하려면 “이 결재의 채널 지정”으로 전환하세요.',
     defaultChannelsReadOnlyHint:
-      '애플리케이션 기본 채널과 전역 템플릿을 사용하며, 참조는 기본적으로 이메일을 보내지 않습니다. 기본 문구를 변경하려면 “전역 템플릿 관리”로 이동하세요.',
+      '애플리케이션 기본 채널과 전역 템플릿을 사용합니다. 기본 문구를 변경하려면 “전역 템플릿 관리”로 이동하세요.',
     customChannelsLastHint:
       '최소 하나의 채널을 유지하거나 “모든 알림 끄기”를 선택하세요.',
     customChannelsHint:

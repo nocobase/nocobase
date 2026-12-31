@@ -1,8 +1,4 @@
-import {
-  useApiClient,
-  useNavigationGuard,
-  useToaster,
-} from '@nocobase/app-client';
+import { useNavigationGuard, useToaster } from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { useOptionalI18nRuntime } from '@nocobase/i18n/client';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
@@ -69,7 +65,6 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
-import { errorStatus } from '../lib/errors.js';
 import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import locales from '../locales/index.js';
@@ -91,7 +86,6 @@ import {
   MODEL_FILE,
   modelFields,
   nodeEvents,
-  NOTICE_CHANNEL_ORDER,
   noticeColumns,
   noticeLocale,
   noticeLocales,
@@ -118,6 +112,8 @@ import {
   type RegisteredNoticeDefaults,
   type TemplateParts,
 } from '../../shared/notifications/templates.js';
+import { ListLoadFailed } from '../pages/admin/list-states.js';
+import { useNoticeChannelCatalog } from './notice-channel-catalog.js';
 import {
   approvalBaseChannels,
   approvalChannelMode,
@@ -191,8 +187,13 @@ function globalTemplateLink(basePath: string, event: string): string {
 }
 
 const noSeatFields = (): readonly string[] => [];
-const defaultRule: NoticeResolver = (_config, event, _overrides, context) =>
-  defaultNoticeRule(context ?? event);
+const defaultRule: NoticeResolver = (
+  _config,
+  event,
+  _overrides,
+  context,
+  availableChannels,
+) => defaultNoticeRule(context ?? event, availableChannels);
 
 function NoticePreviewCard({
   eventName,
@@ -271,11 +272,11 @@ function NoticePreviewCard({
               );
             })}
           </div>
-        ) : (
+        ) : channel !== DEFAULT_TEMPLATE_CHANNEL ? (
           <span className='text-xs text-muted-foreground'>
             {channelLabel(channel)}
           </span>
-        )}
+        ) : null}
       </div>
 
       {noteText ? <p className='text-xs text-primary'>{noteText}</p> : null}
@@ -420,11 +421,34 @@ export interface NoticeTableProps {
  * page, only the application's default channels and the events are shown, without a form control.
  */
 export function NoticeTable(props: NoticeTableProps): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const catalog = useNoticeChannelCatalog();
+  // What a version inherits and what a saved rule changes both depend on the channels, so nothing shows or can be
+  // edited on a guess before they are known. A failed refresh keeps the last ones.
+  if (!catalog.data)
+    return catalog.isError ? (
+      <ListLoadFailed
+        title={t('admin.notice.loadFailed')}
+        error={catalog.error}
+        retry={() => void catalog.refetch()}
+        retrying={catalog.isFetching}
+      />
+    ) : (
+      <div
+        data-slot='approval-notifications-loading'
+        aria-busy='true'
+        className='grid gap-2.5'
+      >
+        <Skeleton className='h-5 w-32' />
+        <Skeleton className='h-36 w-full rounded-lg' />
+      </div>
+    );
   // Drawers, rows kept after switching on and remembered channels belong to one version of one approval.
   return (
     <NoticeTableView
       key={`${props.approvalKey}/${props.versionNo}`}
       {...props}
+      readyChannelTypes={catalog.data}
     />
   );
 }
@@ -447,34 +471,20 @@ function NoticeTableView({
   fileLink,
   globalTemplatesPath = '/settings/notifications?tab=kinds',
   editor,
-}: NoticeTableProps): ReactElement {
+  readyChannelTypes,
+}: NoticeTableProps & {
+  /** The enabled channel types that reach people. */
+  readonly readyChannelTypes: readonly string[];
+}): ReactElement {
   const canDesign = Boolean(editor);
   // Without rules of its own, as in the community engine, a version only follows the application's defaults.
   const defaultsOnly = !rules && !editor;
   const options = optionsQuery?.data;
   const resolveRule = rules ?? defaultRule;
-  const api = useApiClient();
   const runtime = useOptionalI18nRuntime();
   const toaster = useToaster();
   const { t } = useApprovalFlowsTranslation();
   const [search, setSearch] = useSearchParams();
-
-  const catalog = useQuery({
-    queryKey: ['approvalFlows', 'noticeChannelCatalog'],
-    queryFn: async () => {
-      try {
-        const { data } = await api.request<{
-          data: { channelTypes: string[] };
-        }>({
-          path: 'notifications/preferences',
-        });
-        return data.channelTypes;
-      } catch (error) {
-        if (errorStatus(error) === 404) return [];
-        throw error;
-      }
-    },
-  });
 
   const fallback = runtime?.getDefaultLocale() ?? 'en-US';
   const messages = useMemo(
@@ -534,9 +544,19 @@ function NoticeTableView({
             extensions,
             messages,
             resolveRule,
+            readyChannelTypes,
           )
         : [],
-    [rules, config, flow, events, extensions, messages, resolveRule],
+    [
+      rules,
+      config,
+      flow,
+      events,
+      extensions,
+      messages,
+      resolveRule,
+      readyChannelTypes,
+    ],
   );
 
   // When a disabled (`off`) rule is toggled back on via the inline switch and becomes identical to defaults,
@@ -566,12 +586,19 @@ function NoticeTableView({
         scope: sc,
         ...(nodeKey ? { nodeKey } : {}),
         deliveryMode: 'inherit',
-        channels: inheritedEventChannels(config, ev, sc, basis, resolveRule),
+        channels: inheritedEventChannels(
+          config,
+          ev,
+          sc,
+          basis,
+          resolveRule,
+          readyChannelTypes,
+        ),
         customCopy: false,
         defaultCopy: {},
         channelCopy: {},
         overrideChannels: [],
-        rule: resolveRule(config, ev, undefined, basis),
+        rule: resolveRule(config, ev, undefined, basis, readyChannelTypes),
         redundant: true,
       });
     }
@@ -592,21 +619,27 @@ function NoticeTableView({
     extensions,
     config,
     resolveRule,
+    readyChannelTypes,
   ]);
 
-  const readyChannelTypes = useMemo(() => catalog.data ?? [], [catalog.data]);
   const allChannelTypes = useMemo(() => {
     const fromRules = allRows.flatMap((row) => [
       ...row.channels,
       ...row.overrideChannels,
     ]);
     return sortNoticeChannels([
-      ...NOTICE_CHANNEL_ORDER,
       ...readyChannelTypes,
       ...(config.channels ?? []),
       ...fromRules,
     ]).filter((type) => type !== DEFAULT_TEMPLATE_CHANNEL);
   }, [readyChannelTypes, config.channels, allRows]);
+  /** What a rule of its own starts with when nothing is inherited. */
+  const selectableChannels = readyChannelTypes.length
+    ? sortNoticeChannels(readyChannelTypes)
+    : allChannelTypes;
+  /** The text is previewed as shared by every channel when there is none to preview it on. */
+  const fallbackPreviewChannel =
+    selectableChannels[0] ?? DEFAULT_TEMPLATE_CHANNEL;
 
   const label = (value: NoticeLabel) =>
     typeof value === 'string'
@@ -728,13 +761,12 @@ function NoticeTableView({
   });
 
   const openPreviewDrawer = (event: string, lang = language0) => {
-    const basis = eventContext(event, extensions);
-    const chs = approvalBaseChannels(config, basis);
+    const chs = approvalBaseChannels(config, readyChannelTypes);
     setDrawer({
       kind: 'preview-event',
       event,
       language: lang,
-      previewChannel: chs[0] ?? 'in-app',
+      previewChannel: chs[0] ?? fallbackPreviewChannel,
     });
   };
 
@@ -749,6 +781,7 @@ function NoticeTableView({
       row.scope,
       basis,
       resolveRule,
+      readyChannelTypes,
     );
     const chs = row.deliveryMode === 'custom' ? row.channels : inheritedChs;
     const defaultTab =
@@ -761,7 +794,7 @@ function NoticeTableView({
       event: row.event,
       scope: row.scope,
       deliveryMode: row.deliveryMode,
-      channels: chs.length ? [...chs] : ['in-app'],
+      channels: [...(chs.length ? chs : selectableChannels)],
       customCopy: row.customCopy,
       defaultCopy: row.defaultCopy,
       channelCopy: row.channelCopy,
@@ -774,7 +807,7 @@ function NoticeTableView({
       initial: draft,
       language: opts?.language ?? language0,
       copyTab: defaultTab,
-      previewChannel: chs[0] ?? 'in-app',
+      previewChannel: chs[0] ?? fallbackPreviewChannel,
     });
   };
 
@@ -805,12 +838,13 @@ function NoticeTableView({
       defaultScope,
       basis,
       resolveRule,
+      readyChannelTypes,
     );
     const draft: CustomRuleDraft = {
       event: defaultEv,
       scope: defaultScope,
       deliveryMode: 'inherit',
-      channels: baseCh.length ? [...baseCh] : ['in-app'],
+      channels: [...(baseCh.length ? baseCh : selectableChannels)],
       customCopy: false,
       defaultCopy: {},
       channelCopy: {},
@@ -822,7 +856,7 @@ function NoticeTableView({
       initial: draft,
       language: preset?.language ?? language0,
       copyTab: DEFAULT_TEMPLATE_CHANNEL,
-      previewChannel: baseCh[0] ?? 'in-app',
+      previewChannel: baseCh[0] ?? fallbackPreviewChannel,
     });
   };
 
@@ -963,6 +997,7 @@ function NoticeTableView({
             nodes,
             basis,
             resolveRule,
+            readyChannelTypes,
           );
     const colsFor = (part: TemplatePart) =>
       scopesFor(part).map((key) => noticeColumns(basis, key, nodes));
@@ -1015,7 +1050,7 @@ function NoticeTableView({
     // Resolve inherited copy for placeholders/fallbacks
     const flowRule =
       opts.scope !== 'flow'
-        ? resolveRule(config, opts.event, undefined, basis)
+        ? resolveRule(config, opts.event, undefined, basis, readyChannelTypes)
         : undefined;
     const upperTitle = noticeTemplate(
       basis,
@@ -1153,6 +1188,11 @@ function NoticeTableView({
   };
 
   // ==================== POLICY HANDLERS ====================
+  const appDefaultChannelsForBar = useMemo(
+    () => defaultNoticeChannels(readyChannelTypes),
+    [readyChannelTypes],
+  );
+
   const handleModeChange = (nextMode: ApprovalChannelMode) => {
     if (!canDesign || nextMode === mode) return;
     if (nextMode === 'default') {
@@ -1161,7 +1201,9 @@ function NoticeTableView({
       const initial =
         config.channels && config.channels.length > 0
           ? config.channels
-          : defaultNoticeChannels('todo');
+          : selectableChannels;
+      // At least one channel is kept, so without any there is nothing to choose.
+      if (!initial.length) return;
       editor?.setPolicy({ mode: 'custom', channels: initial });
     } else {
       editor?.setPolicy({ mode: 'mute' });
@@ -1171,7 +1213,7 @@ function NoticeTableView({
   const currentCustomChannels =
     config.channels && config.channels.length > 0
       ? config.channels
-      : defaultNoticeChannels('todo');
+      : appDefaultChannelsForBar;
 
   const handleCustomChannelToggle = (channel: string, checked: boolean) => {
     if (!canDesign || !isCustomChannels) return;
@@ -1236,6 +1278,7 @@ function NoticeTableView({
       row.scope,
       basis,
       resolveRule,
+      readyChannelTypes,
     );
     const restoredMode: RuleDeliveryMode =
       prev && prev.deliveryMode !== 'off' ? prev.deliveryMode : 'inherit';
@@ -1315,9 +1358,7 @@ function NoticeTableView({
   };
 
   // ==================== RENDER ====================
-  const appDefaultChannelsForBar = defaultNoticeChannels('todo');
-  const isChannelReady = (ch: string) =>
-    readyChannelTypes.length === 0 || readyChannelTypes.includes(ch);
+  const isChannelReady = (ch: string) => readyChannelTypes.includes(ch);
   // Read-only pages state what applies; only the designer says how to change it.
   const channelsHint = !isCustomChannels
     ? canDesign
@@ -1423,7 +1464,16 @@ function NoticeTableView({
                           'border-(--status-warning)/60 bg-(--status-warning-background)',
                       )}
                     >
-                      <RadioGroupItem value={option.value} className='mt-0.5' />
+                      <RadioGroupItem
+                        value={option.value}
+                        disabled={
+                          option.value === 'custom' &&
+                          !checked &&
+                          !config.channels?.length &&
+                          !selectableChannels.length
+                        }
+                        className='mt-0.5'
+                      />
                       <span className='grid gap-0.5'>
                         <span className='text-sm leading-5 font-semibold text-foreground'>
                           {option.title}
@@ -1443,79 +1493,77 @@ function NoticeTableView({
             {/* Layer 2: Channel tags, Consistent Channel Checkbox Bar or Mute Banner */}
             {defaultsOnly ? (
               <div className='grid gap-2.5'>
-                <ul
-                  aria-label={t('admin.notice.channels')}
-                  className='flex flex-wrap items-center gap-1.5'
-                >
-                  {appDefaultChannelsForBar.map((ch) => (
-                    <li key={ch} className='inline-flex'>
-                      <Badge
-                        variant='secondary'
-                        className={cn(
-                          'gap-1',
-                          !isChannelReady(ch) &&
-                            'font-normal text-muted-foreground',
-                        )}
-                      >
-                        {channelLabel(ch)}
-                        {!isChannelReady(ch) ? (
-                          <span>
-                            ({t('admin.notice.channelNotConfigured')})
-                          </span>
-                        ) : null}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
+                {appDefaultChannelsForBar.length > 0 ? (
+                  <ul
+                    aria-label={t('admin.notice.channels')}
+                    className='flex flex-wrap items-center gap-1.5'
+                  >
+                    {appDefaultChannelsForBar.map((ch) => (
+                      <li key={ch} className='inline-flex'>
+                        <Badge variant='secondary'>{channelLabel(ch)}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('admin.notice.noChannels')}
+                  </p>
+                )}
                 <p className='text-xs text-muted-foreground'>{channelsHint}</p>
               </div>
             ) : !isMuted ? (
               <div className='grid gap-2 rounded-lg bg-muted/60 px-3.5 py-2.5'>
-                <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-                  {allChannelTypes.map((ch) => {
-                    const checked = isCustomChannels
-                      ? currentCustomChannels.includes(ch)
-                      : appDefaultChannelsForBar.includes(ch);
-                    const isReady = isChannelReady(ch);
-                    const lockLast =
-                      isCustomChannels &&
-                      checked &&
-                      currentCustomChannels.length === 1;
-                    const disabled =
-                      !canDesign || !isCustomChannels || lockLast;
-                    return (
-                      <div
-                        key={ch}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 text-sm select-none',
-                          !isCustomChannels && !checked && 'opacity-50',
-                          !isCustomChannels && checked && 'opacity-80',
-                        )}
-                      >
-                        <label
+                {allChannelTypes.length > 0 ? (
+                  <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+                    {allChannelTypes.map((ch) => {
+                      const checked = isCustomChannels
+                        ? currentCustomChannels.includes(ch)
+                        : appDefaultChannelsForBar.includes(ch);
+                      const isReady = isChannelReady(ch);
+                      const lockLast =
+                        isCustomChannels &&
+                        checked &&
+                        currentCustomChannels.length === 1;
+                      const disabled =
+                        !canDesign || !isCustomChannels || lockLast;
+                      return (
+                        <div
+                          key={ch}
                           className={cn(
-                            'inline-flex items-center gap-2',
-                            disabled ? 'cursor-default' : 'cursor-pointer',
+                            'inline-flex items-center gap-1.5 text-sm select-none',
+                            !isCustomChannels && !checked && 'opacity-50',
+                            !isCustomChannels && checked && 'opacity-80',
                           )}
                         >
-                          <Checkbox
-                            checked={checked}
-                            disabled={disabled}
-                            onCheckedChange={(value) =>
-                              handleCustomChannelToggle(ch, Boolean(value))
-                            }
-                          />
-                          <span>{channelLabel(ch)}</span>
-                        </label>
-                        {!isReady ? (
-                          <span className='text-xs text-muted-foreground'>
-                            ({t('admin.notice.channelNotConfigured')})
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
+                          <label
+                            className={cn(
+                              'inline-flex items-center gap-2',
+                              disabled ? 'cursor-default' : 'cursor-pointer',
+                            )}
+                          >
+                            <Checkbox
+                              checked={checked}
+                              disabled={disabled}
+                              onCheckedChange={(value) =>
+                                handleCustomChannelToggle(ch, Boolean(value))
+                              }
+                            />
+                            <span>{channelLabel(ch)}</span>
+                          </label>
+                          {!isReady ? (
+                            <span className='text-xs text-muted-foreground'>
+                              ({t('admin.notice.channelNotConfigured')})
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('admin.notice.noChannels')}
+                  </p>
+                )}
                 <p className='text-xs text-muted-foreground'>{channelsHint}</p>
               </div>
             ) : (
@@ -1670,6 +1718,7 @@ function NoticeTableView({
                         row.scope,
                         basis,
                         resolveRule,
+                        readyChannelTypes,
                       );
                       const evName = eventLabel(row.event, 'name');
 
@@ -1865,11 +1914,10 @@ function NoticeTableView({
         >
           {drawer?.kind === 'preview-event'
             ? (() => {
-                const basis = eventContext(drawer.event, extensions);
-                const chs = approvalBaseChannels(config, basis);
+                const chs = approvalBaseChannels(config, readyChannelTypes);
                 const activeCh = chs.includes(drawer.previewChannel)
                   ? drawer.previewChannel
-                  : (chs[0] ?? 'in-app');
+                  : (chs[0] ?? fallbackPreviewChannel);
                 const rendered = renderTemplatePreview({
                   event: drawer.event,
                   scope: 'flow',
@@ -1906,12 +1954,14 @@ function NoticeTableView({
                     </SheetHeader>
                     <div className='flex-1 space-y-4 overflow-y-auto p-4 sm:p-5'>
                       <div className='rounded-lg border bg-muted/50 px-3 py-2.5 text-xs leading-5 text-foreground'>
-                        {t(
-                          canDesign
-                            ? 'admin.notice.previewBanner'
-                            : 'admin.notice.previewReadOnlyBanner',
-                          { channels: formatChannels(chs) },
-                        )}
+                        {chs.length
+                          ? t(
+                              canDesign
+                                ? 'admin.notice.previewBanner'
+                                : 'admin.notice.previewReadOnlyBanner',
+                              { channels: formatChannels(chs) },
+                            )
+                          : t('admin.notice.noChannels')}
                       </div>
                       <div className='space-y-3'>
                         <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -2023,6 +2073,7 @@ function NoticeTableView({
                     draft.scope,
                     basis,
                     resolveRule,
+                    readyChannelTypes,
                   );
                   const effCh =
                     draft.deliveryMode === 'off'
@@ -2077,6 +2128,10 @@ function NoticeTableView({
                     files[localeFile(language)],
                   );
                   const isNoOp = !hasChannelDiff && !hasCopy && !invalidLocale;
+                  // Saving it would send nothing without saying so, which “Do not send” is for.
+                  const lacksChannels =
+                    draft.deliveryMode === 'custom' &&
+                    draft.channels.length === 0;
 
                   const updateDraft = (
                     patch: Partial<CustomRuleDraft>,
@@ -2107,7 +2162,9 @@ function NoticeTableView({
                   );
                   const availPrevChannels = effCh.length
                     ? effCh
-                    : ['in-app', 'email'];
+                    : selectableChannels.length
+                      ? selectableChannels
+                      : [DEFAULT_TEMPLATE_CHANNEL];
                   const previewCh =
                     activeCopyTab === DEFAULT_TEMPLATE_CHANNEL
                       ? availPrevChannels.includes(drawer.previewChannel)
@@ -2347,7 +2404,8 @@ function NoticeTableView({
                   };
 
                   const handleSaveCurrentRule = () => {
-                    if (!canDesign || duplicateRow || isNoOp) return;
+                    if (!canDesign || duplicateRow || isNoOp || lacksChannels)
+                      return;
                     const off = draft.deliveryMode === 'off';
                     // While the text is hidden, keep what was saved before rather than edits nobody sees.
                     const copy = showsCopy ? draft : drawer.initial;
@@ -2569,9 +2627,11 @@ function NoticeTableView({
                                 channels:
                                   deliveryMode === 'custom' &&
                                   draft.channels.length === 0
-                                    ? baseCh.length
-                                      ? [...baseCh]
-                                      : ['in-app']
+                                    ? [
+                                        ...(baseCh.length
+                                          ? baseCh
+                                          : selectableChannels),
+                                      ]
                                     : draft.channels,
                               });
                             }}
@@ -2584,7 +2644,9 @@ function NoticeTableView({
                                   title: t('admin.notice.ruleDeliveryInherit'),
                                   desc: baseCh.length
                                     ? formatChannels(baseCh)
-                                    : t('admin.notice.ruleDeliveryPaused'),
+                                    : readyChannelTypes.length
+                                      ? t('admin.notice.ruleDeliveryPaused')
+                                      : t('admin.notice.noChannels'),
                                   danger: false,
                                 },
                                 {
@@ -2641,55 +2703,62 @@ function NoticeTableView({
 
                           {draft.deliveryMode === 'custom' ? (
                             <div className='rounded-lg bg-muted/60 px-3 py-2.5'>
-                              <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-                                {allChannelTypes.map((ch) => {
-                                  const checked = draft.channels.includes(ch);
-                                  const lockLast =
-                                    checked && draft.channels.length === 1;
-                                  const isReady = isChannelReady(ch);
-                                  return (
-                                    <div
-                                      key={ch}
-                                      className='inline-flex items-center gap-1.5 text-sm select-none'
-                                    >
-                                      <label className='inline-flex cursor-pointer items-center gap-2'>
-                                        <Checkbox
-                                          checked={checked}
-                                          disabled={!canDesign || lockLast}
-                                          onCheckedChange={(val) => {
-                                            if (val) {
-                                              updateDraft({
-                                                channels: sortNoticeChannels([
-                                                  ...draft.channels,
-                                                  ch,
-                                                ]),
-                                              });
-                                            } else if (
-                                              draft.channels.length > 1
-                                            ) {
-                                              updateDraft({
-                                                channels: draft.channels.filter(
-                                                  (x) => x !== ch,
-                                                ),
-                                              });
-                                            }
-                                          }}
-                                        />
-                                        <span>{channelLabel(ch)}</span>
-                                      </label>
-                                      {!isReady ? (
-                                        <span className='text-xs text-muted-foreground'>
-                                          (
-                                          {t(
-                                            'admin.notice.channelNotConfigured',
-                                          )}
-                                          )
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })}
-                              </div>
+                              {allChannelTypes.length > 0 ? (
+                                <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+                                  {allChannelTypes.map((ch) => {
+                                    const checked = draft.channels.includes(ch);
+                                    const lockLast =
+                                      checked && draft.channels.length === 1;
+                                    const isReady = isChannelReady(ch);
+                                    return (
+                                      <div
+                                        key={ch}
+                                        className='inline-flex items-center gap-1.5 text-sm select-none'
+                                      >
+                                        <label className='inline-flex cursor-pointer items-center gap-2'>
+                                          <Checkbox
+                                            checked={checked}
+                                            disabled={!canDesign || lockLast}
+                                            onCheckedChange={(val) => {
+                                              if (val) {
+                                                updateDraft({
+                                                  channels: sortNoticeChannels([
+                                                    ...draft.channels,
+                                                    ch,
+                                                  ]),
+                                                });
+                                              } else if (
+                                                draft.channels.length > 1
+                                              ) {
+                                                updateDraft({
+                                                  channels:
+                                                    draft.channels.filter(
+                                                      (x) => x !== ch,
+                                                    ),
+                                                });
+                                              }
+                                            }}
+                                          />
+                                          <span>{channelLabel(ch)}</span>
+                                        </label>
+                                        {!isReady ? (
+                                          <span className='text-xs text-muted-foreground'>
+                                            (
+                                            {t(
+                                              'admin.notice.channelNotConfigured',
+                                            )}
+                                            )
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <p className='text-sm text-muted-foreground'>
+                                  {t('admin.notice.noChannels')}
+                                </p>
+                              )}
                             </div>
                           ) : draft.deliveryMode === 'off' ? (
                             <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2.5 text-xs text-(--status-warning)'>
@@ -3129,7 +3198,10 @@ function NoticeTableView({
                             <Button
                               type='button'
                               disabled={
-                                Boolean(duplicateRow) || isNoOp || invalidLocale
+                                Boolean(duplicateRow) ||
+                                isNoOp ||
+                                invalidLocale ||
+                                lacksChannels
                               }
                               onClick={handleSaveCurrentRule}
                             >
