@@ -27,6 +27,11 @@ function: Community approval people by environment
     "expected": "Every version keeps the same initiators and approvers as before, including steps that combine a role with an environment scope. An approval open to everyone stays open even if an old scope is left behind. Restarting creates no extra candidate."
   },
   {
+    "key": "approvals.step-applicant",
+    "title": "An author has the applicant and a role review a step",
+    "expected": "The package check reports no problem and the version can be used. Once a request reaches the step, both the applicant and the people with the role can handle it."
+  },
+  {
     "key": "approvals.import-missing-reference",
     "title": "A package names a department that does not exist in this environment",
     "expected": "The package is imported as a candidate that reports the missing department and cannot be used. After the people of that step are replaced, the version can be used. A role that only the package names and that does not exist here is a warning: Use this version stays available."
