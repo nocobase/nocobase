@@ -173,7 +173,9 @@ function checkMenu(ctx: Context, routes: Row[], views: View[], owner: Row) {
   routes.sort((a, b) => a.level - b.level);
   // A page event belongs to the page's own model. Blocks still need their actual tab.
   const pageEvent =
-    owner.options.use === 'RootPageModel' && owner.options.subKey === 'page' && owner.parent === routes[0].schemaUid;
+    (owner.options.use === 'RootPageModel' || owner.options.use === 'MobileRootPageModel') &&
+    owner.options.subKey === 'page' &&
+    owner.parent === routes[0].schemaUid;
   if (!pageEvent && routes[0].routeType !== 'tabs') fail(ctx, 404);
   const page = routes[pageEvent ? 0 : 1];
   if (page?.routeType !== 'flowPage' || routes.at(-1).parentId != null) fail(ctx, 404);
@@ -260,7 +262,7 @@ async function resolvePage(
       checkMenu(ctx, menus.get(node.uid), views, owner);
       break;
     }
-    if (node.options.use !== 'ChildPageModel') {
+    if (node.options.use !== 'ChildPageModel' && node.options.use !== 'MobileChildPageModel') {
       node = nodes.get(node.parent);
       continue;
     }
