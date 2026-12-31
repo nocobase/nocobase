@@ -8,6 +8,7 @@
  */
 
 import _ from 'lodash';
+import type { FlowModel } from '@nocobase/flow-engine';
 import { resolveDynamicNamePath } from './value-runtime/path';
 import type { NamePath } from './value-runtime/types';
 import type { FormBlockModel } from './FormBlockModel';
@@ -17,6 +18,32 @@ function isInSameBlock(model: any, blockModel: FormBlockModel): boolean {
   const blockUid = blockModel?.uid;
   if (!modelBlockUid || !blockUid) return false;
   return String(modelBlockUid) === String(blockUid);
+}
+
+function fieldNames(path: unknown): string[] {
+  return Array.isArray(path) ? path.filter((part) => typeof part === 'string') : [];
+}
+
+export function resolveHiddenSubFormFieldPath(model: FlowModel): NamePath | null {
+  if (!model?.context) return null;
+  const init = model.getStepParams?.('fieldSettings', 'init');
+  const field = init?.fieldPath;
+  if (typeof field !== 'string' || !field) return null;
+  const prefix = init.associationPathName || model.context.prefixFieldPath;
+  if (typeof prefix !== 'string' || !prefix) return null;
+
+  // 旧配置的父表单也可能只保存了相对字段名，例如 customer.address 只存了 address。
+  const parent = fieldNames(model.parent?.context?.fieldPathArray);
+  const absolutePrefix = parent.at(-1) === prefix ? parent.join('.') : prefix;
+  const relative = field.startsWith(`${prefix}.`) ? field.slice(prefix.length + 1) : field;
+  const path = field.startsWith(`${absolutePrefix}.`) ? field : `${absolutePrefix}.${relative}`;
+
+  // 首次渲染前可能继承父路径，渲染后又可能重复拼接。只有确认路径属于该字段时才复用其中的行号。
+  const { fieldIndex, fieldPathArray } = model.context;
+  if (!fieldIndex?.length && fieldNames(fieldPathArray).join('.') === path) {
+    return normalizeResolvedNamePath(fieldPathArray);
+  }
+  return resolveDynamicNamePath(path, fieldIndex);
 }
 
 function tryGetModelTargetPathCandidate(model: any): string | NamePath | null {
@@ -52,6 +79,9 @@ function normalizeResolvedNamePath(namePath: NamePath | null): NamePath | null {
 }
 
 function resolveModelNamePath(model: any): NamePath | null {
+  const subFormPath = resolveHiddenSubFormFieldPath(model);
+  if (subFormPath) return subFormPath;
+
   const candidate = tryGetModelTargetPathCandidate(model);
   if (!candidate) return null;
 
@@ -207,7 +237,7 @@ export async function validateSubmitForm(options: {
 }
 
 /**
- * 提交前过滤：移除当前表单 block 中被「联动规则隐藏」的字段值（`model.hidden === true`）。
+ * 提交前过滤：移除当前表单 block 中因联动规则或字段权限而隐藏的字段值（`model.hidden === true`）。
  *
  * 说明：
  * - 仅对 “隐藏 / Hidden” 生效（对应 `model.hidden=true`）。

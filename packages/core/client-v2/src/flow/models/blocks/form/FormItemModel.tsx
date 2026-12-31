@@ -26,7 +26,6 @@ import { Tooltip } from 'antd';
 import { coerceForToOneField } from '../../../internal/utils/associationValueCoercion';
 import { getFormItemFieldPathCandidates } from '../../../internal/utils/modelUtils';
 import { buildDynamicNamePath } from './dynamicNamePath';
-import { resolveDynamicNamePath } from './value-runtime/path';
 
 const interfacesOfUnsupportedDefaultValue = [
   'o2o',
@@ -99,19 +98,6 @@ export class FormItemModel<T extends DefaultStructure = DefaultStructure> extend
 
   onInit(options: any) {
     super.onInit(options);
-    // Hidden items may never render. Resolve their absolute path here, using the current fork's row indices.
-    this.context.defineProperty('fieldPathArray', {
-      get: (ctx) => {
-        const { fieldPath, associationPathName } = this.getFieldSettingsInitParams();
-        if (!fieldPath) return undefined;
-        const path =
-          associationPathName && !fieldPath.startsWith(`${associationPathName}.`)
-            ? `${associationPathName}.${fieldPath}`
-            : fieldPath;
-        return resolveDynamicNamePath(path, ctx.fieldIndex);
-      },
-      cache: false,
-    });
     this.emitter.on('onSubModelAdded', (subModel: FieldModel) => {
       if (this.collectionField) {
         const componentProps = this.collectionField.getComponentProps();
@@ -125,6 +111,7 @@ export class FormItemModel<T extends DefaultStructure = DefaultStructure> extend
     const fieldModel = this.subModels.field as FieldModel;
     const idx = this.context.fieldIndex;
     const fieldKey = this.context.fieldKey;
+    const parentFieldPathArray = this.parent?.context.fieldPathArray || [];
     const isHiddenReservedValuePreview =
       !!this.context.flowSettingsEnabled && !!this.props.hidden && !this.hidden && !this.forbidden;
 
@@ -176,6 +163,12 @@ export class FormItemModel<T extends DefaultStructure = DefaultStructure> extend
       ? mergedPropsWithoutInitial
       : { hidden, ...mergedPropsWithoutInitial };
     const fieldPath = buildDynamicNamePath(this.props.name, idx);
+    this.context.defineProperty('fieldPathArray', {
+      get: () => {
+        return [...parentFieldPathArray, ..._.castArray(fieldPath)];
+      },
+      cache: false,
+    });
     const record = this.context.item?.value || this.context.record;
     const content = (
       <FormItem
