@@ -82,6 +82,7 @@ async function s3Server() {
   const objects = new Map<string, Buffer>();
   const denied = new Set<string>();
   const requests: string[] = [];
+  let connections = 0;
   /** The access key each request was signed with. */
   const authorized: string[] = [];
   const server = createServer((request, response) => {
@@ -123,6 +124,7 @@ async function s3Server() {
       }
     });
   });
+  server.on('connection', () => connections++);
   await new Promise<void>((resolve) =>
     server.listen(0, '127.0.0.1', () => resolve()),
   );
@@ -133,6 +135,7 @@ async function s3Server() {
   const { port } = server.address() as AddressInfo;
   return {
     objects,
+    connections: () => connections,
     denied,
     requests,
     authorized,
@@ -699,13 +702,79 @@ describe('changing a disk', () => {
     expect(await disk('photos')).toMatchObject({ visibility: 'private' });
   });
 
+  it('requires fresh access keys before either route contacts a new service address', async () => {
+    const target = await s3Server();
+    const { call, change } = await fixture({
+      deployed: {
+        drive: {
+          disks: {
+            aliyun: {
+              driver: 'oss',
+              visibility: 'private',
+              bucket: 'files',
+              region: 'oss-cn-hangzhou',
+              credentials: { accessKeyId: KEY_ID, accessKeySecret: SECRET },
+            },
+          },
+        },
+      },
+    });
+    const first = await s3Server();
+    expect((await change('POST', 'disks', first.added('cloud'))).status).toBe(
+      201,
+    );
+    for (const [disk, address, secret] of [
+      [
+        'cloud',
+        { endpoint: target.disk.endpoint },
+        'credentials.secretAccessKey',
+      ],
+      ['cloud', { endpoint: null }, 'credentials.secretAccessKey'],
+      [
+        'aliyun',
+        { domain: target.disk.endpoint.replace('http:', 'https:') },
+        'credentials.accessKeySecret',
+      ],
+    ] as const) {
+      for (const [values, field] of [
+        [address, 'credentials.accessKeyId'],
+        [{ ...address, 'credentials.accessKeyId': KEY_ID }, secret],
+      ] as const) {
+        for (const response of [
+          await call('POST', 'disks/check', { disk, values }),
+          await change('PATCH', `disks/${disk}`, { values }),
+        ])
+          expect(response.body.error).toMatchObject({
+            reason: 'DISK_SETTING_INVALID',
+            fieldViolations: [{ field }],
+          });
+      }
+    }
+    expect(target.connections()).toBe(0);
+    const values = {
+      endpoint: target.disk.endpoint,
+      'credentials.accessKeyId': KEY_ID,
+      'credentials.secretAccessKey': SECRET,
+    };
+    expect(
+      (await call('POST', 'disks/check', { disk: 'cloud', values })).body.data
+        .ok,
+    ).toBe(true);
+    expect((await change('PATCH', 'disks/cloud', { values })).status).toBe(200);
+    expect(target.requests.length).toBeGreaterThan(0);
+  });
+
   it('keeps the settings in use when the changed ones fail', async () => {
     const { change, config, disk, drive } = await fixture();
     const s3 = await s3Server();
     await change('POST', 'disks', s3.added('cloud'));
     const before = structuredClone(config.get('drive.disks.cloud'));
     const refused = await change('PATCH', 'disks/cloud', {
-      values: { endpoint: 'http://127.0.0.1:1' },
+      values: {
+        endpoint: 'http://127.0.0.1:1',
+        'credentials.accessKeyId': KEY_ID,
+        'credentials.secretAccessKey': SECRET,
+      },
     });
     expect(reasonOf(refused)).toBe('DISK_CHECK_FAILED');
     expect(refused.body.error.metadata.check.steps[0]).toMatchObject({
@@ -730,7 +799,13 @@ describe('changing a disk', () => {
         { disk: 'cloud', key: '1' },
       ],
     );
-    const moved = { values: { endpoint: second.disk.endpoint } };
+    const moved = {
+      values: {
+        endpoint: second.disk.endpoint,
+        'credentials.accessKeyId': KEY_ID,
+        'credentials.secretAccessKey': SECRET,
+      },
+    };
     const refused = await change('PATCH', 'disks/cloud', moved);
     expect(refused.body.error.metadata.check.steps).toMatchObject([
       { step: 'write', status: 'passed' },
@@ -992,7 +1067,12 @@ describe('restoring the settings of the deployment', () => {
       );
 
     await change('PATCH', 'disks/cloud', {
-      values: { endpoint: runtime.disk.endpoint, maxFileSizeMb: 3 },
+      values: {
+        endpoint: runtime.disk.endpoint,
+        'credentials.accessKeyId': KEY_ID,
+        'credentials.secretAccessKey': SECRET,
+        maxFileSizeMb: 3,
+      },
     });
     expect(await disk('cloud')).toMatchObject({
       source: 'config',

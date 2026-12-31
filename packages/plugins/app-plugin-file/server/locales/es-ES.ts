@@ -83,6 +83,7 @@ const esES: LocaleResource<typeof enUS> = {
     min: 'Introduce {{min}} o más.',
     max: 'Introduce {{max}} o menos.',
     immutable: 'No se puede cambiar una vez creado el disco.',
+    addressChanged: 'La dirección cambió. Vuelve a introducir este valor.',
     deployment:
       'El despliegue define este valor, así que solo se puede cambiar allí.',
     builtin:

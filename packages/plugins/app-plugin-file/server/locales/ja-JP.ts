@@ -82,6 +82,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     min: '{{min}} 以上の値を入力してください。',
     max: '{{max}} 以下の値を入力してください。',
     immutable: 'ディスクの作成後は変更できません。',
+    addressChanged: 'アドレスが変更されました。キーを再入力してください。',
     deployment:
       'この値はデプロイ設定で指定されているため、そちらでのみ変更できます。',
     builtin:

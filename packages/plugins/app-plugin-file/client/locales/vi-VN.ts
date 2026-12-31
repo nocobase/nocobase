@@ -306,6 +306,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Kho lưu trữ này được tích hợp sẵn nên chỉ có thể thay đổi kích thước tệp tối đa.',
       defaultPrivate:
         'Kho lưu trữ mặc định phải là riêng tư. Để chuyển kho này thành công khai, trước tiên hãy đặt kho khác làm mặc định.',
+      addressChanged: 'Địa chỉ đã thay đổi. Vui lòng nhập lại giá trị này.',
       secretSet: 'Đã đặt. Để trống để giữ nguyên.',
       secretRemoved: 'Sẽ bị gỡ bỏ khi lưu',
       removeSecret: 'Gỡ bỏ',

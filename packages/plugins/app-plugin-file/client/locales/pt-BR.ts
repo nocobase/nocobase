@@ -308,6 +308,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Este armazenamento é integrado, portanto só o tamanho máximo do arquivo pode ser alterado.',
       defaultPrivate:
         'O armazenamento padrão deve ser privado. Para tornar este público, defina primeiro outro armazenamento como padrão.',
+      addressChanged: 'O endereço mudou. Insira este valor novamente.',
       secretSet: 'Definido. Deixe em branco para manter.',
       secretRemoved: 'Será removido ao salvar',
       removeSecret: 'Remover',

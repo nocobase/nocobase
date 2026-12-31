@@ -81,6 +81,7 @@ const koKR: LocaleResource<typeof enUS> = {
     min: '{{min}} 이상의 값을 입력하세요.',
     max: '{{max}} 이하의 값을 입력하세요.',
     immutable: '디스크를 만든 후에는 변경할 수 없습니다.',
+    addressChanged: '주소가 변경되었습니다. 키를 다시 입력하세요.',
     deployment: '배포 설정에서 지정한 값이므로 그곳에서만 변경할 수 있습니다.',
     builtin: '내장 스토리지이므로 최대 파일 크기만 변경할 수 있습니다.',
   },

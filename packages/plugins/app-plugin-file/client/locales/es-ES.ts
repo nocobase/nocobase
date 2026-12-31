@@ -314,6 +314,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Este almacenamiento está integrado, así que solo se puede cambiar el tamaño máximo de archivo.',
       defaultPrivate:
         'El almacenamiento predeterminado debe ser privado. Para hacer público este, establece primero otro como predeterminado.',
+      addressChanged: 'La dirección cambió. Vuelve a introducir este valor.',
       secretSet: 'Definido. Déjalo vacío para conservarlo.',
       secretRemoved: 'Se quitará al guardar',
       removeSecret: 'Quitar',

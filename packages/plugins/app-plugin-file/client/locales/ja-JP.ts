@@ -308,6 +308,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         '組み込みのストレージのため、変更できるのはファイルサイズ上限だけです。',
       defaultPrivate:
         '既定のストレージは非公開である必要があります。公開に変更するには、先に別のストレージを既定にしてください。',
+      addressChanged: 'アドレスが変更されました。キーを再入力してください。',
       secretSet: '設定済み。空のままにすると変更しません。',
       secretRemoved: '保存すると削除されます',
       removeSecret: '削除',

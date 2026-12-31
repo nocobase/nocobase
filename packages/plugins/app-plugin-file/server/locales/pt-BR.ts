@@ -83,6 +83,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     min: 'Informe {{min}} ou mais.',
     max: 'Informe {{max}} ou menos.',
     immutable: 'Isso não pode ser alterado depois que o disco é criado.',
+    addressChanged: 'O endereço mudou. Insira este valor novamente.',
     deployment:
       'A implantação define este valor, portanto ele só pode ser alterado lá.',
     builtin:

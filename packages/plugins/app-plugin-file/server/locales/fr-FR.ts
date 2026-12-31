@@ -85,6 +85,7 @@ const frFR: LocaleResource<typeof enUS> = {
     min: 'Saisissez {{min}} ou plus.',
     max: 'Saisissez {{max}} ou moins.',
     immutable: 'Cet élément ne peut plus changer une fois le disque créé.',
+    addressChanged: 'L’adresse a changé. Saisissez à nouveau cette valeur.',
     deployment:
       'Cette valeur est définie par le déploiement et ne peut être modifiée que là.',
     builtin:

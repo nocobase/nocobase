@@ -76,6 +76,7 @@ const enUS = {
     min: 'Enter {{min}} or more.',
     max: 'Enter {{max}} or less.',
     immutable: 'This cannot change once the disk exists.',
+    addressChanged: 'The address changed. Re-enter this value.',
     deployment: 'The deployment sets this value, so it can only change there.',
     builtin:
       'This storage is built in, so only its maximum size per file can change.',

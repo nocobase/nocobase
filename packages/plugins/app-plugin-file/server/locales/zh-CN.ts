@@ -75,6 +75,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     min: '请输入不小于 {{min}} 的值。',
     max: '请输入不大于 {{max}} 的值。',
     immutable: '磁盘创建后不能更改此项。',
+    addressChanged: '地址已修改，请重新填写密钥。',
     deployment: '该值由部署配置设定，只能在那里更改。',
     builtin: '该存储为系统内置，只能修改单文件上限。',
   },

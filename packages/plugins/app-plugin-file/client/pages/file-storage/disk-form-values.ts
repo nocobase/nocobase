@@ -68,6 +68,7 @@ export function valueErrors(
   values: DiskFormValues,
   secrets: Readonly<Record<string, boolean>>,
   t: Translate,
+  addressChanged: boolean,
 ): Readonly<Record<string, string>> {
   const errors: Record<string, string> = {};
   for (const field of fields) {
@@ -77,7 +78,10 @@ export function valueErrors(
     if (text === null || text === '') {
       // A saved credential left empty is kept; only removing it leaves the field without a value.
       const kept = secret && secrets[path] && value !== null;
-      if (required && !kept) errors[path] = t('storage.form.errors.required');
+      if (kept && addressChanged)
+        errors[path] = t('storage.form.addressChanged');
+      else if (required && !kept)
+        errors[path] = t('storage.form.errors.required');
       continue;
     }
     if (type !== 'number') continue;

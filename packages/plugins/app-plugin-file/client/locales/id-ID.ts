@@ -306,6 +306,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Penyimpanan ini merupakan bawaan sistem, jadi hanya ukuran file maksimumnya yang dapat diubah.',
       defaultPrivate:
         'Penyimpanan default harus privat. Untuk menjadikannya publik, tetapkan dahulu penyimpanan lain sebagai default.',
+      addressChanged: 'Alamat berubah. Masukkan kembali nilai ini.',
       secretSet: 'Sudah diatur. Kosongkan untuk mempertahankannya.',
       secretRemoved: 'Dihapus saat disimpan',
       removeSecret: 'Hapus',
