@@ -1215,6 +1215,91 @@ describe('where departments go', () => {
     ).toMatchObject([{ departmentId: now['HQ/Plant'] }]);
   });
 
+  it('takes in what was planned when it is deleted and created again after the preview', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = {
+      units: { rd: ['R&D'], web: ['Web', 'rd'] },
+      people: { ada: 'rd', grace: 'web' },
+    };
+    const source = await addSource('AD', {
+      parentId: hq,
+      createDepartment: true,
+      departmentName: 'Plant',
+    });
+    const { 'HQ/Plant': plant } = await units();
+    const run = await read(source);
+    const { planVersion } = await preview(run.id);
+    await removeUnit(plant);
+    const other = await addUnit('Plant', hq);
+    const rows = await directoryRows();
+    expect(
+      await send('POST', `/runs/${run.id}/confirm`, { planVersion }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+    });
+    expect(await select('userSyncUsers')).toEqual([]);
+    expect(await select('user', { username: 'ada' })).toEqual([]);
+    expect(await directoryRows()).toEqual(rows);
+
+    // The same draft goes on once the name is free.
+    await move(other, hq, 'Other');
+    expect(await confirm(run.id, planVersion)).toMatchObject({
+      result: 'success',
+      counts: { created: 4, errors: 0 },
+    });
+    const now = await units();
+    expect(Object.keys(now).sort()).toEqual([
+      'HQ',
+      'HQ/Other',
+      'HQ/Plant',
+      'HQ/Plant/R&D',
+      'HQ/Plant/R&D/Web',
+    ]);
+    expect([plant, other]).not.toContain(now['HQ/Plant']);
+    const boundTo = async () =>
+      select('userSyncDepartments', { sourceId: source.id, kind: 'container' });
+    expect(await boundTo()).toMatchObject([{ departmentId: now['HQ/Plant'] }]);
+    expect(await bindingsOf(source)).toMatchObject({
+      rd: { departmentId: now['HQ/Plant/R&D'] },
+      web: { departmentId: now['HQ/Plant/R&D/Web'] },
+    });
+    expect(await departmentsOf('ada')).toEqual(['*HQ/Plant/R&D']);
+    expect(await departmentsOf('grace')).toEqual(['*HQ/Plant/R&D/Web']);
+    for (const username of ['ada', 'grace'])
+      expect(await select('user', { username })).toHaveLength(1);
+
+    // Everything is there once: the next sync has nothing to write.
+    const written = await directoryRows();
+    expect(await read(source)).toMatchObject({
+      status: 'finished',
+      counts: { created: 0, updated: 0, errors: 0 },
+    });
+    expect(await directoryRows()).toEqual(written);
+
+    // Without a conflict, and with departments that were synced before and had to be moved out first.
+    holds.AD = {
+      units: { ...holds.AD.units, lab: ['Lab'] },
+      people: { ada: 'rd', grace: 'lab' },
+    };
+    const next = await read(source);
+    const shown = await preview(next.id);
+    await move(now['HQ/Plant/R&D'], hq);
+    await removeUnit(now['HQ/Plant']);
+    expect(await confirm(next.id, shown.planVersion)).toMatchObject({
+      result: 'success',
+      units: { lab: { result: 'create', departmentWritten: true } },
+    });
+    expect(await departmentsOf('grace')).toEqual(['*HQ/Plant/Lab']);
+    await sync(source);
+    expect(await units()).toMatchObject({
+      'HQ/Plant/R&D': now['HQ/Plant/R&D'],
+      'HQ/Plant/R&D/Web': now['HQ/Plant/R&D/Web'],
+      'HQ/Plant/Lab': expect.any(String),
+    });
+    expect(await boundTo()).toHaveLength(1);
+  });
+
   it('has to be chosen again once the parent is gone', async () => {
     const hq = await addUnit('HQ');
     holds.AD = { units: { rd: ['R&D'] } };

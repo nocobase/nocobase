@@ -43,7 +43,7 @@ function: Syncing users
   {
     "key": "user-sync-run.department-to-create-taken",
     "title": "The department created for a source was deleted and another one has its name when the source is synced",
-    "expected": "The sync stops with a message to rename that department or to change the name in the settings of the source, while the source is read or, when the name was taken later, on confirming. No account, department or membership is written, and the sync is not in the history. Once the name is free, syncing creates the department again and puts the departments of the source below it."
+    "expected": "The sync stops with a message to rename that department or to change the name in the settings of the source, while the source is read or, when the name was taken later, on confirming. No account, department or membership is written, and the sync is not in the history. Once the name is free, syncing creates the department again and puts the departments of the source below it with their members. A preview that was already open can be confirmed as it is, also when the department was deleted only after it was shown, and nothing is written twice."
   },
   {
     "key": "user-sync-run.departments-not-written",

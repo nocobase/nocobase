@@ -200,8 +200,12 @@ export function applyPlan(
   );
   const ids = new Map<DepartmentKey, string>();
   for (const id of draft.departments.keys()) ids.set(id, id);
-  if (container !== undefined && draft.departments.has(container))
+  if (container !== undefined && draft.departments.has(container)) {
     ids.set(NEW_CONTAINER, container);
+    // The plan names the one that was there when the source was read, which may have been created again since.
+    if (base.containerId !== null && !ids.has(base.containerId))
+      ids.set(base.containerId, container);
+  }
   for (const { data } of written)
     if (data?.plan.action === 'create') ids.set(data.plan.key!, randomUUID());
 
