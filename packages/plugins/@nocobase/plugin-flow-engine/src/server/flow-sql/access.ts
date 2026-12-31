@@ -18,7 +18,7 @@ export type SavedSql = { uid: string; sql: string; dataSourceKey?: string; missi
 type View = { uid: string };
 type Location = {
   checkLegacyBinding?: boolean;
-  recovery?: { code: string; version: string; flowSettingsEnabled: boolean; preview: boolean };
+  recovery?: { code: string; version: string; preview: boolean };
   modelUid: string;
   layout?: string;
   views?: View[];
@@ -331,7 +331,6 @@ export async function authorizeSql(
       metadata ||
       uid === location.modelUid ||
       !isPlainObject(recovery) ||
-      recovery.flowSettingsEnabled !== true ||
       recovery.preview !== false ||
       typeof recovery.code !== 'string' ||
       typeof recovery.version !== 'string'

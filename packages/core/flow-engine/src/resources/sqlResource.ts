@@ -86,7 +86,7 @@ function currentScript(ctx: FlowContext) {
 }
 
 function recoveryScript(ctx: FlowContext, uid: string) {
-  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || ctx.flowSettingsEnabled !== true || previewScope(ctx)) return;
+  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || previewScope(ctx)) return;
   const role = ctx.role;
   const roles = Array.isArray(role) ? role : [role];
   if (!roles.includes('root') && !roles.includes('admin')) return;
@@ -100,7 +100,7 @@ type SavedSqlMetadata = {
   liquidContext?: Record<string, unknown>;
   needsBinding?: boolean;
 };
-// Concurrent editor renders can share the pending check. Each invocation resolves its own
+// Concurrent renders can share the pending check. Each invocation resolves its own
 // variables and executes independently, even when several rows use the same saved script.
 const pendingRecoveries = new WeakMap<object, Map<string, Promise<SavedSqlMetadata>>>();
 
@@ -132,7 +132,7 @@ async function prepareSavedSql(
   const current = recoveryScript(ctx, uid);
   if (current?.code !== script.code || current.version !== script.version) return { sqlContext, metadata };
   // Only the execution request carries the saved revision. Reading metadata must never create an association.
-  const recovery = { flowSettingsEnabled: true, preview: false, ...script };
+  const recovery = { preview: false, ...script };
   return { sqlContext: { ...sqlContext, recovery }, metadata };
 }
 
