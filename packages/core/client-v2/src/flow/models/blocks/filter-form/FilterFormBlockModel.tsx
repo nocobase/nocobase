@@ -23,7 +23,7 @@ import {
   FlowModelRenderer,
   FlowSettingsButton,
 } from '@nocobase/flow-engine';
-import { Form } from 'antd';
+import { Form, type FormInstance } from 'antd';
 import { isEqual } from 'lodash';
 import React from 'react';
 import { commonConditionHandler, ConditionBuilder } from '../../../components/ConditionBuilder';
@@ -246,7 +246,9 @@ export class FilterFormBlockModel extends FilterBlockModel<{
   autoTriggerFilter = true;
 
   private removeTargetBlockListener?: () => void;
+  private filterForm?: FormInstance;
   private initialDefaultsPromise?: Promise<void>;
+  private preparedInSettings = false;
   private initialRefreshHandledTargetIds = new Set<string>();
   private lastDefaultValueByFieldName = new Map<string, any>();
   private userEditedFieldNames = new Set<string>();
@@ -329,8 +331,10 @@ export class FilterFormBlockModel extends FilterBlockModel<{
   }
 
   useHooksBeforeRender() {
+    // The UI editor remounts the renderer, but the filter state and its initialization belong to the block.
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [form] = Form.useForm();
+    const [form] = Form.useForm(this.filterForm);
+    this.filterForm = form;
     this.context.defineProperty('form', { get: () => form, cache: false });
     this.context.defineProperty('formValues', {
       get: () => getFilterFormValues(this.form, this.subModels?.grid?.subModels?.items || []),
@@ -420,12 +424,22 @@ export class FilterFormBlockModel extends FilterBlockModel<{
       return false;
     }
 
+    const inSettings = !!this.context.flowSettingsEnabled;
     if (!this.initialDefaultsPromise) {
       this.initialDefaultsPromise = (async () => {
         await this.ensureFilterItemsBeforeRender();
         await this.applyFormDefaultValues();
       })();
+    } else if (inSettings && !this.preparedInSettings) {
+      // A default may only become available in the editor. Share the retry with concurrent filter targets.
+      this.initialDefaultsPromise = this.initialDefaultsPromise.then(async () => {
+        const applied = await this.applyFormDefaultValues({ onlyMissing: true });
+        if (Object.keys(applied).length) {
+          this.initialRefreshHandledTargetIds.clear();
+        }
+      });
     }
+    this.preparedInSettings = inSettings;
 
     await this.initialDefaultsPromise;
     return true;
@@ -494,7 +508,7 @@ export class FilterFormBlockModel extends FilterBlockModel<{
     return evaluateCondition(this.context, resolvedCondition);
   }
 
-  async applyFormDefaultValues(options?: { force?: boolean; refreshSeq?: number }) {
+  async applyFormDefaultValues(options?: { force?: boolean; refreshSeq?: number; onlyMissing?: boolean }) {
     const appliedValues: Record<string, any> = {};
     const form = this.form;
     if (!form) return appliedValues;
@@ -543,6 +557,7 @@ export class FilterFormBlockModel extends FilterBlockModel<{
       if (!name) continue;
 
       const current = (form as any).getFieldValue?.(name);
+      if (options?.onlyMissing && (current !== undefined || this.userEditedFieldNames.has(String(name)))) continue;
 
       const operator = getDefaultOperator(itemModel as any);
       const resolved = await resolveValue(rule.value, operator);
