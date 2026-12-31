@@ -232,52 +232,58 @@ class MySQLAdapter extends BaseDBAdapter {
       mysqldumpArgs.push(...includeOption);
     }
 
-    // Stream mysqldump output directly to final file (no intermediate file)
-    return new Promise((resolve, reject) => {
-      const mysqldumpProcess = spawn(this.#backupCmd, mysqldumpArgs, {
-        env: { ...process.env, MYSQL_PWD: password },
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-
-      const writeStream = createWriteStream(filePath, {
-        highWaterMark: STREAM_BUFFER_SIZE,
-      });
-
-      const escapeTransform = new EscapeQuoteTransform();
-
-      // Handle errors
-      mysqldumpProcess.on('error', reject);
-      mysqldumpProcess.on('exit', (code) => {
-        if (code !== 0) {
+    const mysqldumpProcess = spawn(this.#backupCmd, mysqldumpArgs, {
+      env: { ...process.env, MYSQL_PWD: password },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const exited = new Promise<void>((resolve, reject) => {
+      mysqldumpProcess.once('error', reject);
+      mysqldumpProcess.once('exit', (code, signal) => {
+        if (signal) {
+          reject(new Error(`mysqldump terminated by signal ${signal}`));
+        } else if (code !== 0) {
           reject(new Error(`mysqldump exited with code ${code}`));
+        } else {
+          resolve();
         }
       });
-
-      // mysqldump uses @OLD_* for its own settings. Keep the original session values separate.
-      writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n');
-      writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;\n');
-      writeStream.write('/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;\n');
-      writeStream.write('/*!40101 SET NAMES utf8mb4 */;\n\n');
-
-      if (createServerSQL) {
-        writeStream.write(`${createServerSQL}\n\n`);
-      }
-
-      // Append the footer after the transform flushes and before pipeline closes the file.
-      pipeline(
-        mysqldumpProcess.stdout,
-        escapeTransform,
-        async function* (source) {
-          yield* source;
-          yield '\n/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;\n';
-          yield '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;\n';
-          yield '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;\n';
-        },
-        writeStream,
-      )
-        .then(resolve)
-        .catch(reject);
     });
+    const writeStream = createWriteStream(filePath, { highWaterMark: STREAM_BUFFER_SIZE });
+
+    // mysqldump uses @OLD_* for its own settings. Keep the original session values separate.
+    writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n');
+    writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;\n');
+    writeStream.write('/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;\n');
+    writeStream.write('/*!40101 SET NAMES utf8mb4 */;\n\n');
+
+    if (createServerSQL) {
+      writeStream.write(`${createServerSQL}\n\n`);
+    }
+
+    // Append the footer after the transform flushes and before pipeline closes the file.
+    const written = pipeline(
+      mysqldumpProcess.stdout,
+      new EscapeQuoteTransform(),
+      async function* (source) {
+        yield* source;
+        yield '\n/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;\n';
+        yield '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;\n';
+        yield '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;\n';
+      },
+      writeStream,
+    );
+
+    // stdout can end before mysqldump reports a failure, or still be draining after it exits.
+    try {
+      await Promise.all([exited, written]);
+    } catch (error) {
+      mysqldumpProcess.stdout.destroy();
+      writeStream.destroy();
+      if (mysqldumpProcess.pid && mysqldumpProcess.exitCode === null && mysqldumpProcess.signalCode === null) {
+        mysqldumpProcess.kill();
+      }
+      throw error;
+    }
   }
 
   async #getFederatedServerSQL(

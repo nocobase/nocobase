@@ -17,7 +17,7 @@ import { DatabaseOptions } from '@nocobase/database';
 import fs from 'fs';
 
 import { EventEmitter } from 'events';
-import { Readable, Writable } from 'stream';
+import { PassThrough, Readable, Writable } from 'stream';
 
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof cp>();
@@ -399,37 +399,91 @@ describe('DatabaseAdapter', () => {
     });
   });
 
-  it.each(['mysql', 'mariadb'] as const)(
-    'should preserve the original connection settings around a %s dump',
-    async (dialect) => {
-      const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'backup-charset-'));
-      try {
-        const dumpHeader = '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;';
-        const stdout = Readable.from([dumpHeader + '\n', "INSERT INTO users VALUES ('O\\'Brien');"]);
-        const dump = Object.assign(new EventEmitter(), { stdout });
-        stdout.once('end', () => dump.emit('exit', 0));
-        (cp.spawn as unknown as Mock).mockReturnValueOnce(dump);
+  describe.each(['mysql', 'mariadb'] as const)('%s dump', (dialect) => {
+    const adapter = getDBAdapter({ ...dbOpts, dialect, port: 3306 });
+    let dir: string;
 
-        const adapter = getDBAdapter({ ...dbOpts, dialect, port: 3306 });
-        await adapter.backup({ dir, skipFdw: true });
+    beforeEach(async () => {
+      dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'backup-dump-'));
+    });
 
+    afterEach(async () => {
+      await fs.promises.rm(dir, { recursive: true, force: true });
+    });
+
+    function mockDump(stdout: Readable, pid?: number) {
+      const dump = Object.assign(new EventEmitter(), { stdout, pid, kill: vi.fn(), exitCode: null, signalCode: null });
+      (cp.spawn as unknown as Mock).mockReturnValueOnce(dump);
+      return dump;
+    }
+
+    it('finishes writing the SQL and restores the original connection settings after a successful exit', async () => {
+      const dumpHeader = '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;';
+      const dump = mockDump(Readable.from([dumpHeader + '\n', "INSERT INTO users VALUES ('O\\'Brien');"]));
+      dump.stdout.once('end', () => dump.emit('exit', 0));
+      await adapter.backup({ dir, skipFdw: true });
+
+      const sql = await fs.promises.readFile(path.join(dir, 'data'), 'utf8');
+      expect(sql.split('\n').filter(Boolean)).toEqual([
+        '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
+        '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;',
+        '/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;',
+        '/*!40101 SET NAMES utf8mb4 */;',
+        dumpHeader,
+        "INSERT INTO users VALUES ('O''Brien');",
+        '/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;',
+        '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;',
+        '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;',
+      ]);
+    });
+
+    it('rejects a non-zero exit even if the SQL file has already been written', async () => {
+      const dump = mockDump(Readable.from(['-- partial dump']));
+      const backup = adapter.backup({ dir, skipFdw: true });
+
+      await vi.waitFor(async () => {
         const sql = await fs.promises.readFile(path.join(dir, 'data'), 'utf8');
-        expect(sql.split('\n').filter(Boolean)).toEqual([
-          '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
-          '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;',
-          '/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;',
-          '/*!40101 SET NAMES utf8mb4 */;',
-          dumpHeader,
-          "INSERT INTO users VALUES ('O''Brien');",
-          '/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;',
-          '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;',
-          '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;',
-        ]);
-      } finally {
-        await fs.promises.rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
+        expect(sql).toContain('SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION');
+      });
+      dump.emit('exit', 2);
+      dump.emit('close', 2);
+
+      await expect(backup).rejects.toThrow('mysqldump exited with code 2');
+    });
+
+    it('propagates errors starting mysqldump', async () => {
+      const dump = mockDump(new PassThrough());
+      const error = new Error('spawn mysqldump ENOENT');
+      dump.stdout.once('resume', () => dump.emit('error', error));
+      await expect(adapter.backup({ dir, skipFdw: true })).rejects.toBe(error);
+      expect(dump.stdout.destroyed).toBe(true);
+    });
+
+    it('rejects a dump terminated by a signal even if stdout is still open', async () => {
+      const dump = mockDump(new PassThrough());
+      dump.stdout.once('resume', () => dump.emit('exit', null, 'SIGTERM'));
+      await expect(adapter.backup({ dir, skipFdw: true })).rejects.toThrow('SIGTERM');
+      expect(dump.stdout.destroyed).toBe(true);
+    });
+
+    it('rejects a stream error after mysqldump exits successfully', async () => {
+      const dump = mockDump(new PassThrough());
+      const error = new Error('failed to read dump');
+      dump.stdout.once('resume', () => {
+        dump.emit('exit', 0);
+        setImmediate(() => dump.stdout.destroy(error));
+      });
+      await expect(adapter.backup({ dir, skipFdw: true })).rejects.toBe(error);
+    });
+
+    it('stops a running dump if the output file cannot be opened', async () => {
+      const dump = mockDump(new PassThrough(), 123);
+      await expect(adapter.backup({ dir: path.join(dir, 'missing'), skipFdw: true })).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      expect(dump.kill).toHaveBeenCalledOnce();
+    });
+  });
 
   describe('MySQLAdapter', () => {
     const dbOpts: DatabaseOptions = {
