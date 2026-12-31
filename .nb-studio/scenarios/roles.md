@@ -145,7 +145,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-consistency",
     "title": "An administrator finds pages that open empty and operations no page opens",
-    "expected": "Pages and operations lists each page the member opens without being able to view what it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent.",
+    "expected": "Pages and operations lists once each page the member opens without being able to view anything it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent.",
     "permission": true
   },
   {
@@ -216,21 +216,9 @@ function: Roles and permission inspection
     "expected": "The System administrator role says \"This role has every permission, including ones added later. Its permissions are read-only.\" (in Chinese, \"该角色拥有全部权限，新增权限自动生效，权限配置只读。\"), and its tabs do not repeat a separate read-only line."
   },
   {
-    "key": "roles.page-defaults-undo",
-    "title": "An administrator opens a page for a role and keeps or undoes the View it brings",
-    "expected": "Checking a page under Page access, or turning on the Enter page switch of Roles under System settings, also turns on the View its objects declare and says so with an Undo link; Undo turns off only that View, the page stays checked and a warning says it opens empty with a button that turns View back on.",
-    "permission": true
-  },
-  {
     "key": "roles.view-cascade",
     "title": "An administrator turns off View on a business object",
     "expected": "Under Business operations, turning off View also turns off the actions that need it, and a message names them with Undo; Undo turns them all back on with their record scopes.",
-    "permission": true
-  },
-  {
-    "key": "roles.settings-page-access",
-    "title": "An administrator grants System settings actions without the page",
-    "expected": "Actions that require a closed page show Open the page, which opens it and clears the warning. Actions that work independently show no warning or extra label. Granting data rules alone does not prompt the administrator to open Roles. Capabilities without a page show a dash in the Enter page column.",
     "permission": true
   },
   {
