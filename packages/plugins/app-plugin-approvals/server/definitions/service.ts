@@ -166,6 +166,8 @@ export interface ImportResult {
 }
 
 export interface ImportOptions {
+  /** Directory manifest and compiled hook source both matched. */
+  readonly verifiedBuild?: boolean;
   readonly canCode?: boolean;
   /** Only unattended deployments skip a discarded delivery. Explicit imports can restore it. */
   readonly startup?: boolean;
@@ -468,7 +470,11 @@ export class ApprovalDefinitionsService {
       );
     const approval = parse<ApprovalInfo>(pkg.files.get('approval.json'));
     const context = await this.options.checkContext();
-    const problems = await checkApprovalPackageFully(pkg, context);
+    const problems = await checkApprovalPackageFully(
+      pkg,
+      context,
+      options.startup && options.verifiedBuild,
+    );
     const base = {
       key: pkg.key,
       problems,

@@ -208,7 +208,8 @@ export class ApprovalPackages {
         const artifact = approvals?.find(
           (entry) => entry.key === key,
         )?.compiledHooks;
-        if (artifact)
+        const restored =
+          artifact &&
           (await import('../code/hooks.js')).restoreHooks(pkg.files, artifact);
         await this.options.extensions?.beforeImportDirectory?.(
           directory,
@@ -218,6 +219,7 @@ export class ApprovalPackages {
           await this.options.definitions.importPackage(pkg, {
             ...rest,
             source: 'import',
+            verifiedBuild: Boolean(expected && restored),
             ...(Object.keys(origin).length ? { origin } : {}),
           }),
         );

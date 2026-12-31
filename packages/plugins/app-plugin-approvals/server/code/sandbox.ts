@@ -148,10 +148,10 @@ export async function evaluateInSandbox(
     if (result.error) {
       const message = describe(vm.dump(result.error));
       result.error.dispose();
-      if (timedOut() || /interrupted/i.test(message))
+      if (timedOut())
         throw new SandboxError(
           'timeout',
-          `The code ran longer than ${limits.timeoutMs} ms.`,
+          `Load CPU timeout after ${(threadCpuMs() - deadline + limits.timeoutMs).toFixed(1)} ms (limit ${limits.timeoutMs} ms).`,
         );
       if (/out of memory/i.test(message))
         throw new SandboxError(
@@ -192,13 +192,15 @@ export async function executeHook(
   capability: SandboxCapability,
   options: ExecuteHookOptions = {},
 ): Promise<unknown> {
-  const timeout = () =>
-    new SandboxError('timeout', 'The hook exceeded its execution time limit.');
   const limitMs =
     options.budget !== undefined
       ? options.budget.remainingMs
       : (options.timeoutMs ?? HOOK_OPERATION_BUDGET_MS);
-  if (limitMs <= 0) throw timeout();
+  if (limitMs <= 0)
+    throw new SandboxError(
+      'timeout',
+      'The hook execution budget is exhausted.',
+    );
 
   const module = await asyncQuickjs();
   const runtime = module.newRuntime();
@@ -206,7 +208,16 @@ export async function executeHook(
   runtime.setMaxStackSize(512 * 1024);
   const startedAt = performance.now();
   const deadline = startedAt + limitMs;
-  let cpu = options.cpuLimitMs ?? HOOK_CPU_LIMIT_MS;
+  const cpuLimit = options.cpuLimitMs ?? HOOK_CPU_LIMIT_MS;
+  let cpu = cpuLimit;
+  const timeout = () => {
+    const wall = performance.now() - startedAt;
+    const detail =
+      cpu <= 0
+        ? `CPU timeout after ${(cpuLimit - cpu).toFixed(1)} ms (limit ${cpuLimit} ms)`
+        : `Wall time timeout after ${wall.toFixed(1)} ms (limit ${limitMs} ms)`;
+    return new SandboxError('timeout', detail + '.');
+  };
   const settleTimeoutMs = options.settleTimeoutMs ?? HOOK_SETTLE_TIMEOUT_MS;
   let started = threadCpuMs();
   let calls = 0;
@@ -286,7 +297,7 @@ export async function executeHook(
     host.dispose();
 
     const errorOf = (message: string): SandboxError => {
-      if (timedOut() || /interrupted/i.test(message)) return timeout();
+      if (timedOut() || cpu <= 0) return timeout();
       if (/out of memory/i.test(message))
         return new SandboxError(
           'memory',
@@ -386,7 +397,11 @@ export async function executeHook(
         }
         if (pending) continue;
         const state = vm.getPromiseState(result.value);
-        if (state.type === 'pending') throw timeout();
+        if (state.type === 'pending')
+          throw new SandboxError(
+            'error',
+            'The hook returned an unresolved promise with no pending work.',
+          );
         if (state.type === 'rejected') {
           const message = describe(vm.dump(state.error));
           state.error.dispose();
