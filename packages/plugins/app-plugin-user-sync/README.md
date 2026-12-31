@@ -33,9 +33,17 @@ Only one source is written at a time in an application. Starting a sync replaces
 
 ## Settings
 
-Sources are saved in the application's configuration under `userSync.sources` and apply immediately. The connection settings of a source are encrypted as a whole. A secret is never sent back to the page, and leaving it empty keeps the saved one. When a server address changes, every secret has to be entered again, for a save as well as for a test: otherwise a saved password could be sent to another server.
+Manage sources in System settings › User sync. Saves take effect immediately in the `userSyncSources` table. The connection settings of a source are encrypted as a whole. A secret is never sent back to the page, and leaving it empty keeps the saved one. When a server address changes, every secret has to be entered again, for a save as well as for a test: otherwise a saved password could be sent to another server.
 
-An application that cannot save configuration shows the sources and offers no change.
+Deleting an authenticator leaves its sources unavailable. Restore the same name, type and external ID attribute to resume syncing. Changing that attribute asks for confirmation only for linked accounts.
+
+### Upgrading from configuration storage
+
+Stop all instances and back up the database, configuration and secrets keys together. Remove file or environment definitions of `userSync.sources` before starting the new version. Sources defined only there must be added on the page. If they have existing links, first materialize the complete settings under their original IDs in the old database store using the old version, then verify them without the file overrides. Recreating a source on the page gives it a new ID.
+
+Run `pnpm nocobase db apply` with the original keys. Migration `202612310001_create_user_sync_sources` moves database store entries and removes the old paths, keeping IDs and links. It encrypts connection and option fields even for unavailable plugins. Check the source list and preview a sync before resuming writes. For a custom store, transfer the entries into the database store before upgrading.
+
+To roll back, stop writes and check `pnpm nocobase db rollback --dry-run`. If only this migration is listed, run `pnpm nocobase db rollback` with the new code and keys, then restore the old code. Otherwise restore the matching backup as a unit. Rollback needs the configuration tables, enough space in the store and no conflicting source entries.
 
 ## Permission
 

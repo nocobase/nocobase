@@ -407,10 +407,10 @@ beforeEach(async () => {
   await configure({
     ...authenticator('corp'),
     ...authenticator('spare'),
-    'userSync.sources': null,
   });
   await testApp.application.config.reload();
   for (const table of [
+    'userSyncSources',
     'userSyncRunItems',
     'userSyncDecisions',
     'userSyncRuns',
@@ -1342,17 +1342,17 @@ describe('a source that changes during a sync', () => {
     await expectCleared(id, 'sourceDeleted');
   });
 
-  it('keeps nothing of a registered confirmation that a change was faster than', async () => {
+  it('clears a draft when the directory changes just before the transaction', async () => {
     const source = await addSource();
     has([person('ada')]);
     const { id, shown } = await ready(source);
-    const held = holdAt('confirm:registered');
+    const held = holdAt('confirm:beforeLock');
     const confirming = confirm(id, shown);
     await held.reached;
     await update(source.id, { authenticator: 'spare' }, eve);
-    await expectCleared(id, 'sourceChanged');
     held.release();
     expect((await confirming).status).toBe(409);
+    await expectCleared(id, 'sourceChanged');
   });
 
   it('leaves the sync of the new directory alone when an old one is read to its end late', async () => {
@@ -1491,30 +1491,24 @@ describe('a source that changes during a sync', () => {
     expect(await userOf({ username: 'grace' })).toBeUndefined();
   });
 
-  it('writes what was confirmed before the authenticator changed, and cannot be synced after', async () => {
+  it('checks the authenticator again immediately before locking the source', async () => {
     const source = await addSource();
     has([person('ada')]);
     const { id, shown } = await ready(source);
-    const held = holdAt('confirm:registered');
+    const held = holdAt('confirm:beforeLock');
     const confirming = confirm(id, shown);
     await held.reached;
-    // Authentication does not know about syncs, so nothing keeps it from saving.
     await configure(authenticator('corp', { idAttribute: 'entryUUID' }));
     held.release();
-    expect((await confirming).status).toBe(202);
-    expect(await finished(id)).toMatchObject({ counts: { created: 1 } });
-    expect(await send('POST', `/sources/${source.id}/startSync`)).toMatchObject(
-      refusal(400, 'USER_SYNC_SOURCE_UNAVAILABLE', {
-        problems: ['identityChanged'],
-      }),
-    );
+    expect((await confirming).status).toBe(409);
+    expect(await userOf({ username: 'ada' })).toBeUndefined();
   });
 
   it('lets both a confirmation and another setting saved at the same moment succeed', async () => {
     const source = await addSource();
     has([person('ada')]);
     const { id, shown } = await ready(source);
-    // The setting is saved between reading the configuration and registering the confirmation.
+    // The setting is saved between reading the configuration and entering the transaction.
     const held = holdAt('confirm:draftRead');
     const confirming = confirm(id, shown);
     await held.reached;
@@ -1531,31 +1525,10 @@ describe('a source that changes during a sync', () => {
     );
   });
 
-  it('saves another setting again when a confirmation was registered first', async () => {
-    const source = await addSource();
-    has([person('ada')]);
-    const { id, shown } = await ready(source);
-    // Another process registers the confirmation after this one has read the configuration.
-    const registered = `userSync.sources.${source.id}.confirmedRunId`;
-    store.beforeWrite = async () => {
-      const { revision } = await store.read();
-      await store.write([{ op: 'set', path: registered, value: id }], {
-        expectedRevision: revision,
-      });
-    };
-    expect((await update(source.id, { name: 'Renamed' })).status).toBe(200);
-    expect((await store.read()).entries).toMatchObject({
-      [`userSync.sources.${source.id}.name`]: 'Renamed',
-      [registered]: id,
-    });
-    expect((await confirm(id, shown)).status).toBe(202);
-    expect((await finished(id)).result).toBe('success');
-  });
-
   it.each<Checkpoint>([
     'confirm:configRead',
     'confirm:draftRead',
-    'confirm:registered',
+    'confirm:beforeLock',
   ])(
     'never writes the old directory when the source is changed at %s',
     async (checkpoint) => {
@@ -1575,11 +1548,7 @@ describe('a source that changes during a sync', () => {
     },
   );
 
-  it.each<Checkpoint>([
-    'change:configRead',
-    'change:draftInvalidated',
-    'change:draftRead',
-  ])(
+  it.each<Checkpoint>(['change:configRead', 'change:saved'])(
     'never changes the directory of a sync confirmed at %s',
     async (checkpoint) => {
       const source = await addSource();
@@ -1639,68 +1608,28 @@ describe('a source that changes during a sync', () => {
     return { source, links };
   };
 
-  it.each(
-    (
-      [
-        'change:configRead',
-        'change:draftInvalidated',
-        'change:draftRead',
-        'the save fails',
-        'other saves win every time',
-      ] as const
-    ).flatMap((stop) => [
-      [stop, 'finished'] as const,
-      [stop, 'waiting to be written'] as const,
-    ]),
-  )(
-    'loses nothing about people when a change stops (%s) and the last sync is %s',
-    async (stop, last) => {
-      const { source, links } = await recorded();
-      let waiting: string | undefined;
-      if (last !== 'finished') {
-        has([person('ada'), person('bob'), person('cid')]);
-        const { id, shown } = await ready(source);
-        const remove = stopAt('confirm:registered');
-        expect((await confirm(id, shown)).status).toBe(500);
-        remove();
-        waiting = id;
-      }
-      if (stop === 'the save fails')
-        store.beforeWrite = () => Promise.reject(new Error('stopped'));
-      else if (stop === 'other saves win every time') {
-        const other = async () => {
-          await configure({ 'app.other': { value: randomUUID() } });
-          store.beforeWrite = other;
-        };
-        store.beforeWrite = other;
-      } else stopAt(stop);
+  it('rolls back an interrupted identity change without losing links', async () => {
+    const { source, links } = await recorded();
+    const remove = stopAt('change:written');
+    try {
       expect(
         (await update(source.id, { authenticator: 'spare' }, eve)).status,
-      ).toBe(
-        { 'the save fails': 503, 'other saves win every time': 409 }[
-          stop as string
-        ] ?? 500,
-      );
-      for (const done of release.splice(0)) done();
-      store.beforeWrite = undefined;
-
-      expect(await linksOf(source.id)).toEqual(links);
-      expect(
-        (await send('GET', `/sources/${source.id}`)).body.data.authenticator,
-      ).toBe('corp');
-      if (waiting && stop !== 'change:configRead')
-        await expectCleared(waiting, 'sourceChanged');
-      // It syncs as before, and still knows who has left.
-      has([person('ada')]);
-      expect(await sync(source)).toMatchObject({
-        result: 'success',
-        items: {
-          bob: { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
-        },
-      });
-      expect(await userOf({ username: 'cid' })).toBeUndefined();
-    },
-  );
+      ).toBe(500);
+    } finally {
+      remove();
+    }
+    expect(await linksOf(source.id)).toEqual(links);
+    expect(
+      (await send('GET', `/sources/${source.id}`)).body.data.authenticator,
+    ).toBe('corp');
+    has([person('ada')]);
+    expect(await sync(source)).toMatchObject({
+      result: 'success',
+      items: {
+        bob: { result: 'reminder', notes: [{ code: 'SOURCE_MISSING' }] },
+      },
+    });
+  });
 
   it('keeps who the new directory recorded when an older change goes on late', async () => {
     const { source } = await recorded();

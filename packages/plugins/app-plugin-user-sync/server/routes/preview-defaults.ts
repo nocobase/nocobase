@@ -56,9 +56,9 @@ const userSyncPreviewDefaults: AppApiRouteContribution<AppPluginApplication> =
         describeAudit(false),
         apiValidator('param', SourceTypeParamsSchema),
         apiValidator('json', DefaultsPreviewInputSchema),
-        (context) =>
+        async (context) =>
           context.json({
-            data: sources.previewDefaults(
+            data: await sources.previewDefaults(
               requestText(context),
               context.req.valid('param').type,
               context.req.valid('json'),

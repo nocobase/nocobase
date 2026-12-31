@@ -48,7 +48,7 @@ const userSyncCreateSource: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'A setting breaks a rule (`USER_SYNC_SOURCE_INVALID`, with `metadata.path`), or the application cannot save settings (`USER_SYNC_SETTINGS_READ_ONLY`, `CONFIG_STORE_DISABLED`) or secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`).',
+              'A setting breaks a rule (`USER_SYNC_SOURCE_INVALID`, with `metadata.path`).',
             ),
             409: apiErrorResponse(
               409,

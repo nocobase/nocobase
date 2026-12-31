@@ -49,7 +49,7 @@ const userSyncUpdateSource: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'A setting breaks a rule (`USER_SYNC_SOURCE_INVALID`, with `metadata.path`), the source would point at another directory although data was written (`USER_SYNC_SOURCE_IDENTITY_LOCKED`), an address changes to another server without its secret being entered again (`USER_SYNC_SECRET_REQUIRED`, with `metadata.fields`), or the application cannot save settings (`USER_SYNC_SETTINGS_READ_ONLY`, `CONFIG_STORE_DISABLED`).',
+              'A setting breaks a rule (`USER_SYNC_SOURCE_INVALID`, with `metadata.path`), the source would point at another directory although data was written (`USER_SYNC_SOURCE_IDENTITY_LOCKED`), or an address changes to another server without its secret being entered again (`USER_SYNC_SECRET_REQUIRED`, with `metadata.fields`).',
             ),
             404: apiErrorResponse(
               404,

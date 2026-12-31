@@ -1,3 +1,4 @@
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import {
   authenticationToken,
   authenticatorTypesToken,
@@ -35,6 +36,8 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
       container.resolve(databaseManagerToken).connection();
     const catalog = () =>
       new SourceCatalog(
+        connection,
+        container.resolve(secretsServiceToken),
         config,
         container.resolve(userSyncSourceTypesToken),
         () => container.resolve(authenticatorTypesToken),
@@ -81,8 +84,7 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
           container.resolve(authorizationToken).permissionSets,
         problems: sources.problems,
         ensureDepartment: sources.ensureDepartment,
-        configuredIds: sources.configuredIds,
-        storeWritable: sources.storeWritable,
+
         log: { info: log('info'), warn: log('warn') },
       });
     });

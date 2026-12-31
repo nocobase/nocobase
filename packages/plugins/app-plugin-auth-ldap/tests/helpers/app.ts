@@ -1,3 +1,5 @@
+import { SecretsProvider } from '@nocobase/app-server/secrets';
+import { randomBytes } from 'node:crypto';
 // A minimal application with the authentication, authorization, users and LDAP plugins, laid out the way a generated
 // one is, with `ldap(runtime)` in its `auth.plugins` as an application composes it. Its database configuration names
 // no connection of its own, so every database it opens is one a test provisioned; `configure` runs before the
@@ -69,6 +71,7 @@ import authLdap, {
 export const auditEvents: AuditEvent[] = [];
 
 /** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
+const sourceKey = randomBytes(32).toString('hex');
 export interface LdapTestAppOptions {
   /** The Better Auth plugins in `auth.plugins`, or `undefined` to leave the list out; `[ldap(runtime)]` by default. */
   readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[] | undefined;
@@ -111,6 +114,9 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
       return config;
     },
     defaultConfigs: defaultAppConfigs({
+      secrets: defineAppConfig({
+        defaults: { keys: [{ version: 1, key: sourceKey }] },
+      }),
       ldap: defineLdapConfig(),
       caching: defineAppConfig({
         defaults: {
@@ -254,6 +260,7 @@ function createApp(
   options: LdapTestAppOptions,
 ) {
   const app = createAppFromRuntime(runtime);
+  app.addServiceProvider(SecretsProvider);
   app.addServiceProvider(DatabaseProvider);
   app.addServiceProvider(I18nProvider);
   app.addServiceProvider(CachingProvider);

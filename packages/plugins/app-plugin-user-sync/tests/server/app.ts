@@ -1,3 +1,5 @@
+import { SecretsProvider } from '@nocobase/app-server/secrets';
+import { randomBytes } from 'node:crypto';
 /** An application with user sync, departments, a configuration store in memory and an authenticator type. */
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -250,6 +252,11 @@ export function userSyncServer(
       return config;
     },
     defaultConfigs: defaultAppConfigs({
+      secrets: defineAppConfig({
+        defaults: {
+          keys: [{ version: 1, key: randomBytes(32).toString('hex') }],
+        },
+      }),
       app: defineAppConfig<AppIdentityConfig>({
         defaults: {
           name: 'main',
@@ -349,6 +356,7 @@ export function userSyncServer(
     async createServer(scope) {
       const runtime = await resolveAppRuntime(appRuntime, scope);
       const app = createAppFromRuntime(runtime);
+      app.addServiceProvider(SecretsProvider);
       app.addServiceProvider(DatabaseProvider);
       app.addServiceProvider(CachingProvider);
       app.addServiceProvider(IdGeneratorProvider);

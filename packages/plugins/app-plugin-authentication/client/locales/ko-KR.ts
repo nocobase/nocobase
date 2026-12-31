@@ -311,8 +311,6 @@ const koKR: LocaleResource<typeof enUS> = {
       title: '계정 식별 방식을 바꿀까요?',
       description:
         '{{name}}에 연결된 계정이 {{total}}개 있습니다. 변경 후 공급자가 이 사람들을 다르게 식별할 수 있으며, 로그인하지 못할 수 있습니다.',
-      usedBySync:
-        '"{{names}}"에서 이 인증 방법을 사용하고 있습니다. 변경 후에는 이미 데이터를 기록한 동기화 소스를 더 이상 동기화할 수 없습니다. 원래 값으로 되돌리거나 새 인증 방법으로 소스를 추가하세요.',
       action: '변경',
     },
     actionsFor: '{{name}} 작업',

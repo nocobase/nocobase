@@ -46,7 +46,7 @@ function: LDAP authenticators
   {
     "key": "ldap-authenticators.external-id-synced",
     "title": "An administrator changes the external ID attribute of an LDAP authenticator that a user sync source uses",
-    "expected": "A confirmation names the source before anything is saved. Afterwards the source shows a problem and cannot be synced until the attribute is changed back.",
+    "expected": "Only linked accounts trigger confirmation. No source names appear. A source that already wrote data cannot sync until the original attribute is restored.",
     "permission": true
   }
 ]

@@ -97,8 +97,8 @@ function: User sync sources
   },
   {
     "key": "user-sync-sources.authenticator-reference",
-    "title": "An administrator looks at an authenticator a source uses",
-    "expected": "Authentication shows that it is used by User sync, with the name of the source, and does not let it be deleted.",
+    "title": "An administrator deletes and restores an authenticator a source uses",
+    "expected": "The authenticator can be deleted. The source shows a warning and cannot sync until an authenticator with the same name, type, and external ID attribute is restored.",
     "permission": true
   },
   {

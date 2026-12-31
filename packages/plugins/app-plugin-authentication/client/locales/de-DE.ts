@@ -332,8 +332,6 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Erkennung der Konten ändern?',
       description:
         'Mit {{name}} verknüpfte Konten: {{total}}. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
-      usedBySync:
-        'Diese Anmeldemethode wird verwendet von: „{{names}}“. Nach dieser Änderung können Synchronisierungsquellen, die bereits Daten geschrieben haben, nicht mehr synchronisieren, bis Sie den Wert wiederherstellen oder eine Quelle mit einer neuen Anmeldemethode hinzufügen.',
       action: 'Trotzdem ändern',
     },
     actionsFor: 'Aktionen für {{name}}',

@@ -510,15 +510,9 @@ describe('adding and changing a source', () => {
 
   it('refuses the second of two people, and lets other settings change meanwhile', async () => {
     const source = await add(hrSource());
-    store.beforeWrite = () =>
-      store
-        .write(
-          [{ op: 'set', path: 'auth.authenticators.corp.label', value: 'New' }],
-          {
-            expectedRevision: testApp.application.config.revisions!().store,
-          },
-        )
-        .then(() => undefined);
+    await configure([
+      { op: 'set', path: 'auth.authenticators.corp.label', value: 'New' },
+    ]);
     expect((await change(source, { name: 'First' })).status).toBe(200);
     expect(await change(source, { name: 'Second' })).toMatchObject({
       status: 409,
@@ -698,11 +692,11 @@ describe('a source that has written data', () => {
     const run = await addRun(source.id);
     await addLinks(source.id, departmentId);
     await addLinks(other.id, `${departmentId}-other`);
-    // Left behind by a deletion that stopped half way.
+    // A legacy source may be absent until its settings have been restored.
     await addLinks('0123abcd', `${departmentId}-orphan`);
     expect((await send('DELETE', `/sources/${source.id}`)).status).toBe(204);
     expect(await linksOf(source.id)).toBe(0);
-    expect(await linksOf('0123abcd')).toBe(0);
+    expect(await linksOf('0123abcd')).toBe(2);
     expect(await linksOf(other.id)).toBe(2);
     expect(
       await testApp.connection.query
@@ -751,6 +745,18 @@ describe('problems', () => {
       problems: ['authenticatorMissing'],
       authenticatorLabel: 'Company AD',
     });
+    expect((await send('POST', `/sources/${source.id}/startSync`)).status).toBe(
+      400,
+    );
+    await configure([
+      {
+        op: 'set',
+        path: 'auth.authenticators.corp',
+        value: { type: 'corp', label: 'Company AD', baseDn: 'dc=corp' },
+      },
+    ]);
+    expect(await listed(source.id)).toMatchObject({ problems: [] });
+    await configure([{ op: 'unset', path: 'auth.authenticators.corp' }]);
     expect(await change(source, { authenticator: 'spare' })).toMatchObject({
       status: 400,
       body: { error: { reason: 'USER_SYNC_SOURCE_IDENTITY_LOCKED' } },
@@ -786,10 +792,23 @@ describe('problems', () => {
       expect(await listed(company.id)).toMatchObject({ problems: [] });
       const shown = await read(people.id);
       expect(shown.connection).toEqual({});
+      expect(JSON.stringify(shown)).not.toContain('right-key');
+      const rows = await testApp.connection.query
+        .selectFrom('userSyncSources')
+        .selectAll()
+        .execute();
+      expect(JSON.stringify(rows)).not.toContain('right-key');
       expect(await change(shown, { name: 'No' })).toMatchObject({
         status: 400,
         body: { error: { metadata: { path: 'sourceType' } } },
       });
+      const restore = types.register(hr);
+      try {
+        expect((await read(people.id)).problems).toEqual([]);
+        expect((await change(people, { name: 'Restored' })).status).toBe(200);
+      } finally {
+        restore();
+      }
       expect((await send('DELETE', `/sources/${people.id}`)).status).toBe(204);
     } finally {
       disableHr = types.register(hr);
@@ -984,10 +1003,26 @@ describe('without the department plugin', () => {
           (await send('GET', `/runs/${body.data.runId}`)).body.data,
         ).toMatchObject({ phase: 'ready', syncDepartments: false }),
       );
-      const path = `userSync.sources.${source.id}`;
-      await configure([
-        { op: 'set', path: `${path}.departments.enabled`, value: true },
-      ]);
+      const query = alone.connection.query;
+      const edit = async (users: boolean) => {
+        const { settings } = await query
+          .selectFrom('userSyncSources')
+          .select(['settings'])
+          .where('id', '=', source.id)
+          .executeTakeFirstOrThrow<{ settings: Record<string, unknown> }>();
+        await query
+          .updateTable('userSyncSources')
+          .set({
+            settings: {
+              ...settings,
+              departments: { enabled: true },
+              users: { ...people, enabled: users },
+            },
+          })
+          .where('id', '=', source.id)
+          .execute();
+      };
+      await edit(true);
       expect((await read(source.id)).problems).toEqual(['departmentPluginOff']);
       expect(
         await send('POST', `/sources/${source.id}/startSync`),
@@ -997,9 +1032,7 @@ describe('without the department plugin', () => {
       });
       const kept = await change(source, { name: 'Kept' });
       expect(kept.status).toBe(200);
-      await configure([
-        { op: 'set', path: `${path}.users.enabled`, value: false },
-      ]);
+      await edit(false);
       expect((await read(source.id)).problems).toEqual([
         'departmentPluginOffOnly',
       ]);

@@ -295,15 +295,6 @@ describe('authenticators of a running application', () => {
       },
       snowflake: { workerId: applications.length },
       messaging: {},
-      userSync: {
-        sources: {
-          k3f9: {
-            connectionMode: 'authenticator',
-            name: 'Head office',
-            authenticator: '',
-          },
-        },
-      },
     });
     config.defineSections(defaults.sections!);
     await config.loadSectionEnvironment({ TEST_LOCKED_SECRET: 'okta-secret' });
@@ -319,32 +310,6 @@ describe('authenticators of a running application', () => {
               signInWith: {
                 type: 'string',
                 references: 'auth.authenticators',
-              },
-            },
-          } as const,
-        ],
-        // The sources of the user sync plugin, whose keys are random and whose name is a setting. This plugin knows them by
-        // their section only.
-        [
-          'userSync',
-          {
-            writable: [
-              'sources.*.connectionMode',
-              'sources.*.name',
-              'sources.*.authenticator',
-            ],
-            apply: [{ 'sources.**': 'live' }],
-            fields: {
-              'sources.*.authenticator': {
-                type: 'string',
-                references: 'auth.authenticators',
-              },
-            },
-            dynamicEntries: { 'sources.*': { keyPattern: '^[a-z0-9]+$' } },
-            variants: {
-              'sources.*': {
-                by: 'connectionMode',
-                fields: { authenticator: ['name', 'authenticator'] },
               },
             },
           } as const,
@@ -1205,11 +1170,7 @@ describe('authenticators of a running application', () => {
         body: {
           error: {
             reason: 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-            metadata: {
-              linkedAccountCount: 3,
-              fields: ['discoveryUrl'],
-              usedBy: [],
-            },
+            metadata: { linkedAccountCount: 3, fields: ['discoveryUrl'] },
           },
         },
       });
@@ -1226,93 +1187,6 @@ describe('authenticators of a running application', () => {
           })
         ).status,
       ).toBe(200);
-    });
-
-    it('asks before a change of how accounts are recognized while a sync source uses the authenticator', async () => {
-      const discoveryUrl = (tenant: string) => ({
-        discoveryUrl: `${idpOrigin}/${tenant}/.well-known/openid-configuration`,
-      });
-      const syncWith = (authenticator: string) =>
-        first.config.update(
-          [
-            {
-              op: 'set',
-              path: 'userSync.sources.k3f9.authenticator',
-              value: authenticator,
-            },
-          ],
-          { expectedRevision: revision() },
-        );
-      const usedBy = [
-        { section: 'userSync.sources', name: 'k3f9', label: 'Head office' },
-      ];
-      const refusal = async (name: string, tenant: string) => {
-        const { status, body } = await write('PATCH', name, {
-          values: discoveryUrl(tenant),
-        });
-        expect(status).toBe(400);
-        const { error } = body as {
-          error: {
-            reason: string;
-            message: string;
-            metadata: Record<string, unknown>;
-          };
-        };
-        expect(error.reason).toBe(
-          'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-        );
-        return error;
-      };
-      expect(
-        await write('POST', '', {
-          name: 'synced',
-          type: 'oidc',
-          enabled: false,
-          values: {
-            ...discoveryUrl('one'),
-            clientId: 'synced-id',
-            clientSecret: 'synced-secret',
-          },
-        }),
-      ).toMatchObject({ status: 201 });
-      const change = (tenant: string, extra: object = {}) =>
-        write('PATCH', 'synced', { values: discoveryUrl(tenant), ...extra });
-      try {
-        // Neither accounts nor a source: nothing to confirm.
-        expect((await change('two')).status).toBe(200);
-
-        // A source that is added after the form was opened counts, and so does one nobody has signed in with.
-        await syncWith('synced');
-        const refused = await refusal('synced', 'three');
-        expect(refused.metadata).toEqual({
-          linkedAccountCount: 0,
-          fields: ['discoveryUrl'],
-          usedBy,
-        });
-        expect(refused.message).toContain('Head office');
-        expect(refused.message).not.toContain('0');
-        expect(
-          (await change('three', { confirmIdentityChange: true })).status,
-        ).toBe(200);
-        // A setting that names no account needs no answer.
-        expect(
-          (await write('PATCH', 'synced', { values: { label: 'Synced' } }))
-            .status,
-        ).toBe(200);
-
-        // Accounts and a source are asked about at once.
-        await syncWith('staff');
-        const both = await refusal('staff', 'three');
-        expect(both.metadata).toEqual({
-          linkedAccountCount: 3,
-          fields: ['discoveryUrl'],
-          usedBy,
-        });
-        expect(both.message).toMatch(/3 linked accounts.*Head office/u);
-      } finally {
-        await syncWith('');
-      }
-      expect((await remove('synced')).status).toBe(200);
     });
 
     it('keeps a secret that is left empty and refuses a change made over an older revision', async () => {
@@ -1449,35 +1323,7 @@ describe('authenticators of a running application', () => {
         },
       });
       await first.config.update(
-        [
-          { op: 'unset', path: 'messaging.signInWith' },
-          {
-            op: 'set',
-            path: 'userSync.sources.a1',
-            value: {
-              connectionMode: 'authenticator',
-              name: 'Company AD',
-              authenticator: 'staff',
-            },
-          },
-        ],
-        { expectedRevision: revision() },
-      );
-      expect((await list()).entries.staff).toMatchObject({
-        usedBy: [
-          {
-            section: 'userSync.sources',
-            name: 'a1',
-            label: 'User sync: Company AD',
-          },
-        ],
-      });
-      expect(await remove('staff')).toMatchObject({
-        status: 400,
-        body: { error: { reason: 'AUTHENTICATION_AUTHENTICATOR_IN_USE' } },
-      });
-      await first.config.update(
-        [{ op: 'unset', path: 'userSync.sources.a1' }],
+        [{ op: 'unset', path: 'messaging.signInWith' }],
         { expectedRevision: revision() },
       );
       expect(await remove('staff')).toMatchObject({

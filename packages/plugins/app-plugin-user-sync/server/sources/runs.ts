@@ -161,33 +161,19 @@ export async function departmentsOf(
   return new Set(rows.map(({ departmentId }) => departmentId));
 }
 
-/**
- * Forgets which records belonged to a deleted source, and to sources whose clean-up did not finish before, together
- * with what was read for a sync of theirs that was not confirmed.
- */
 export async function forgetSource(
   db: DatabaseConnection,
   sourceId: string,
-  configured: ReadonlySet<string>,
 ): Promise<void> {
-  for (const table of ['userSyncDepartments', 'userSyncUsers']) {
-    const rows = await db.query
-      .selectFrom(table)
-      .select('sourceId')
-      .distinct()
-      .execute<{ sourceId: string }>();
-    for (const { sourceId: id } of rows)
-      if (id === sourceId || !configured.has(id))
-        await db.query.deleteFrom(table).where('sourceId', '=', id).execute();
-  }
+  for (const table of ['userSyncDepartments', 'userSyncUsers'])
+    await db.query.deleteFrom(table).where('sourceId', '=', sourceId).execute();
   const drafts = await db.query
     .selectFrom('userSyncRuns')
-    .select(['id', 'sourceId'])
+    .select(['id'])
+    .where('sourceId', '=', sourceId)
     .where('status', '=', 'draft')
-    .execute<{ id: string; sourceId: string }>();
-  for (const draft of drafts)
-    if (draft.sourceId === sourceId || !configured.has(draft.sourceId))
-      await invalidateDraft(db, draft.id);
+    .execute<{ id: string }>();
+  for (const draft of drafts) await invalidateDraft(db, draft.id);
 }
 
 function resultOf(value: string): RunResult {

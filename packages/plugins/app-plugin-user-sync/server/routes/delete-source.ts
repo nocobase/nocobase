@@ -45,10 +45,6 @@ const userSyncDeleteSource: AppApiRouteContribution<AppPluginApplication> =
           responses: {
             204: emptyResponse(),
             ...apiErrorResponses,
-            400: apiErrorResponse(
-              400,
-              'The deployment defines the source, or the application cannot save settings (`USER_SYNC_SETTINGS_READ_ONLY`, `CONFIG_STORE_DISABLED`).',
-            ),
             404: apiErrorResponse(
               404,
               'No source has this ID (`USER_SYNC_SOURCE_NOT_FOUND`).',

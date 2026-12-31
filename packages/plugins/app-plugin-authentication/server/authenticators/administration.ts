@@ -50,18 +50,10 @@ import type {
 } from './types.js';
 
 const GROUP = 'auth.authenticators';
-/** The sources of the user sync plugin, which know people by the same external ids sign-in does. */
-const SYNC_SOURCES = 'userSync.sources';
 /** How often one person may test a connection: each test reaches a system outside the application. */
 const TESTS_PER_MINUTE = 10;
 /** The longest a type's own `test()` may take before the test counts as failed. */
 const TEST_TIMEOUT_MS = 30_000;
-
-/** The settings that name an authenticator and have a text of their own, by section. */
-const USED_BY: Readonly<Record<string, string | undefined>> = {
-  'notification.channels': 'authenticators.usedBy.notificationChannel',
-  'userSync.sources': 'authenticators.usedBy.userSync',
-};
 
 export interface AuthenticatorAdministrationOptions {
   readonly config: AppConfigAccessor;
@@ -193,32 +185,17 @@ export function createAuthenticatorAdministration(
   ): AuthenticatorReferenceView[] =>
     findConfigReferences(config, GROUP, name).map((reference) => {
       const owner = reference.name ?? reference.path;
-      const usedBy = USED_BY[reference.section];
-      // A sync source has a random key, which means nothing to people; its name is a setting.
-      const shown =
-        (reference.section === 'userSync.sources' &&
-          config.get<string>(`${reference.section}.${owner}.name`)) ||
-        owner;
       return {
         section: reference.section,
         name: owner,
-        label: usedBy
-          ? text(serverText(usedBy), { name: shown })
-          : `${reference.section}: ${owner}`,
+        label:
+          reference.section === 'notification.channels'
+            ? text(serverText('authenticators.usedBy.notificationChannel'), {
+                name: owner,
+              })
+            : `${reference.section}: ${owner}`,
       };
     });
-  /** The sync sources that take their connection from an authenticator, by the name an administrator gave them. */
-  const syncSourcesUsing = (name: string): AuthenticatorReferenceView[] =>
-    findConfigReferences(config, GROUP, name)
-      .filter(({ section }) => section === SYNC_SOURCES)
-      .map(({ section, path, name: id = path }) => {
-        const label = config.get(`${section}.${id}.name`);
-        return {
-          section,
-          name: id,
-          label: typeof label === 'string' && label.trim() ? label : id,
-        };
-      });
   const requireWritable = (text: RequestText): void => {
     if (!config.update || !config.layers || !config.isStored)
       throw authenticatorError(text, {
@@ -669,21 +646,13 @@ export function createAuthenticatorAdministration(
         const linkedAccountCount = fields.length
           ? ((await options.linkedAccounts([id])).get(id) ?? 0)
           : 0;
-        const usedBy = fields.length ? syncSourcesUsing(name) : [];
-        if (linkedAccountCount > 0 || usedBy.length)
+        if (linkedAccountCount > 0)
           throw authenticatorError(text, {
             status: 'FAILED_PRECONDITION',
             reason: 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-            key: !usedBy.length
-              ? 'identityChange'
-              : linkedAccountCount > 0
-                ? 'identityChangeLinkedAndUsedBy'
-                : 'identityChangeUsedBy',
-            params: {
-              total: linkedAccountCount,
-              names: usedBy.map(({ label }) => label).join(', '),
-            },
-            metadata: { linkedAccountCount, fields, usedBy },
+            key: 'identityChange',
+            params: { total: linkedAccountCount },
+            metadata: { linkedAccountCount, fields },
           });
       }
       return save(text, name, plan, input.revision, actor);
