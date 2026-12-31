@@ -73,7 +73,6 @@ const deDE: DepartmentClientResource = {
     close: 'Schließen',
   },
   common: {
-    refresh: 'Aktualisieren',
     save: 'Speichern',
     cancel: 'Abbrechen',
     confirm: 'Bestätigen',

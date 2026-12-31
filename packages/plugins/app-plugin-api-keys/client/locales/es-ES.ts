@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const resource: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Clave de API próxima a vencer',
+    idle: 'Clave de API inactiva',
+    expiring: 'Una clave está a punto de vencer.',
+    disabling: 'Una clave inactiva se desactivará pronto.',
+    owner: 'El propietario de la clave.',
+    rule: 'El propietario siempre recibe un recordatorio en la aplicación.',
+    language: 'Se usa el idioma preferido del propietario.',
+    name: 'Nombre de la clave',
+    date: 'Fecha de vencimiento',
+    disable: 'Fecha de desactivación',
+  },
   navigation: {
     personal: 'Claves de API personales',
     system: 'Claves de API',
@@ -85,7 +97,7 @@ const resource: LocaleResource<typeof enUS> = {
     revoke: 'Revocar',
     open: 'Abrir',
     reminderSameAsMe:
-      '«{{name}}» tiene los mismos permisos que tú: si se filtra, alguien podría actuar en tu nombre, incluso en tu cuenta. Revócala salvo que la necesite un script local de confianza.',
+      '“{{name}}” — Quien tenga esta clave puede llamar a la API con todos tus permisos actuales y futuros, pero no puede usarla para iniciar sesión ni gestionar tu cuenta. Revócala si ya no la necesitas.',
     reminderIdle:
       '«{{name}}» lleva {{days}} días sin usarse. Revócala si ya no hace falta.',
     revokeTitle: '¿Revocar «{{name}}»?',
@@ -244,7 +256,7 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Permisos de las claves personales',
       description:
-        'Si está activado, los miembros pueden crear claves personales con la opción «Igual que yo», y quien tenga una de ellas podría iniciar sesión como su titular. Si está desactivado, hay que elegir los permisos de cada clave personal nueva.',
+        'Si está activado, los miembros pueden crear claves personales con la opción «Igual que yo». Quien tenga una de estas claves puede llamar a la API con todos los permisos del titular, pero no puede usarla para iniciar sesión ni gestionar la cuenta. Si está desactivado, hay que elegir los permisos de cada clave personal nueva.',
       allow: 'Permitir que los miembros creen claves con todos sus permisos',
     },
     maxDays: {
@@ -345,7 +357,7 @@ const resource: LocaleResource<typeof enUS> = {
       'Desactivado: hay que elegir los permisos de cada clave personal. Para activarlo, ve a Configuración del sistema → Claves de API → Reglas de claves y activa «Permitir que los miembros creen claves con todos sus permisos».',
     goToKeyRules: 'Ir a Reglas de claves',
     sameAsMeWarning:
-      'Una clave con tus mismos permisos permite iniciar sesión como tú: si se filtra, otra persona puede hacerse con tu cuenta, y la clave también recibe los permisos que te den más adelante. Úsala solo en un script de confianza en tu propio equipo.',
+      'Quien tenga esta clave puede llamar a la API con todos tus permisos actuales y futuros, pero no puede usarla para iniciar sesión ni gestionar tu cuenta. Úsala solo en scripts de confianza en tu propio dispositivo.',
     expiry: 'Caduca en',
     days_one: '{{count}} día',
     days_many: '{{count}} días',

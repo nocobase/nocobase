@@ -5,6 +5,7 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   ...pagesKoKR,
+  fileUsage: '메일 첨부 파일',
   content: {
     memberSyncPending:
       '본문 다운로드가 아직 끝나지 않았습니다. 구성원의 다음 동기화가 끝나면 볼 수 있습니다.',
@@ -93,6 +94,9 @@ const koKR: LocaleResource<typeof enUS> = {
     deleteImage: '이미지 삭제',
     scheduledSaved:
       '전송이 예약되었습니다. 임시보관함에서 확인하거나 취소할 수 있습니다.',
+    scheduledBatchCancelled: '“{{subject}}”의 대기 중인 발송을 취소했습니다.',
+    scheduledAlreadyAccepted:
+      '제공업체가 “{{subject}}”의 일부를 이미 수락했습니다. 대기 중인 발송은 취소했습니다.',
     scheduledCancelFailed:
       '이미 전송이 시작되었거나 상태가 바뀌었습니다. 새로 고침하여 전송 상태를 확인해 주세요.',
     scheduledPending: '전송 예약됨',
@@ -288,6 +292,8 @@ const koKR: LocaleResource<typeof enUS> = {
     notePlaceholder: '나만 볼 수 있는 메모 추가…',
     more: '기타 작업',
     saveNote: '메모 저장',
+    savingNote: '저장 중…',
+    noteSaved: '메모를 저장했습니다',
     todo: '할 일',
     hasAttachments: '첨부 파일 있음',
     hasNote: '메모 있음',

@@ -1,8 +1,9 @@
-import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
+import { notificationServiceToken } from '@nocobase/notification';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { registerBuiltInNotificationProviders } from './bootstrap.js';
+import { legacyRegistry } from './compatibility.js';
 import { createSmsProviderRegistry } from './sms/config.js';
 import { smsProviderRegistryToken } from './sms/provider.js';
 
@@ -22,14 +23,15 @@ export default class NotificationProvidersProvider<
   }
 
   public override async boot(): Promise<void> {
-    if (!this.app.container.has(notificationExtensionRegistryToken)) {
+    if (!this.app.container.has(notificationServiceToken)) {
       throw new Error(
-        'Built-in notification Providers require the notification extension registry.',
+        'Built-in notification Providers require the notification service.',
       );
     }
     registerBuiltInNotificationProviders(
-      this.app.container.resolve(notificationExtensionRegistryToken),
+      this.app.container.resolve(notificationServiceToken).channels,
       this.app.container.resolve(smsProviderRegistryToken),
+      legacyRegistry(this.app.container),
     );
   }
 }

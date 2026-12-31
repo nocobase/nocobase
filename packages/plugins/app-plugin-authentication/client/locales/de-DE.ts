@@ -29,6 +29,10 @@ const deDE: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'Das Zurücksetzen des Self-Service-Passworts ist nicht aktiviert. Wenden Sie sich an einen Administrator, um Ihr Passwort zurückzusetzen.',
     PASSWORD_TOO_LONG: 'Dieses Passwort ist zu lang.',
+    verificationEmailSent:
+      'Bestätigen Sie vor der Anmeldung Ihre E-Mail-Adresse. Eine Bestätigungs-E-Mail wurde gesendet; prüfen Sie Ihren Posteingang.',
+    verificationEmailResent:
+      'Die Bestätigungs-E-Mail wurde erneut gesendet. Prüfen Sie Ihren Posteingang.',
     EMAIL_NOT_VERIFIED:
       'Überprüfen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden.',
     INVALID_TOKEN: 'Dieser Link ist ungültig oder abgelaufen.',
@@ -70,6 +74,19 @@ const deDE: LocaleResource<typeof enUS> = {
       'Für dieses Konto ist keine Zwei-Faktor-Authentifizierung eingerichtet.',
     TOTP_ALREADY_ENABLED:
       'Die Zwei-Faktor-Authentifizierung ist bereits eingerichtet. Laden Sie die Seite neu.',
+  },
+  accountMail: {
+    category: 'Konten',
+    reset: 'Passwort zurücksetzen',
+    verify: 'E-Mail bestätigen',
+    request: 'Ein Benutzer fordert ein neues Passwort an.',
+    signup:
+      'Ein Benutzer registriert sich oder fordert einen Bestätigungslink an.',
+    recipient: 'E-Mail-Adresse des Kontos',
+    rule: 'Direktversand bei aktiviertem integriertem Versanddienst.',
+    language: 'Sprache der Anfrage, ersatzweise Englisch.',
+    app: 'Anwendungsname',
+    url: 'Einmaliger Link',
   },
   settings: {
     title: 'Authentifizierung',
@@ -292,6 +309,8 @@ const deDE: LocaleResource<typeof enUS> = {
       config: 'Konfiguriert in {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Dieser Bestätigungslink ist ungültig oder abgelaufen. Melden Sie sich mit Ihrem Passwort an, um einen neuen zu erhalten.',
       failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
       notLinked:
         'Dieses Konto ist noch mit keinem Benutzer verknüpft. Melden Sie sich anders an und verknüpfen Sie es unter „Konto und Sicherheit“.',

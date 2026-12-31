@@ -1,6 +1,8 @@
 import { defaultBody, titlesV1, withDocumentLink } from './defaults-v1.js';
 
 export const NOTIFICATIONS_FILE = 'notifications.json';
+/** Reserved channel key for a shared template that all channels without an explicit override inherit. */
+export const DEFAULT_TEMPLATE_CHANNEL = 'default';
 export const noticeEvents = [
   'todo',
   'unassigned',
@@ -13,8 +15,12 @@ export const noticeEvents = [
 export type NoticeEvent = (typeof noticeEvents)[number];
 export interface ChannelOptions extends TemplateParts {
   enabled?: boolean;
+  /** Runtime marker set when `body` was inherited from the shared `default` template slot. */
+  sharedBody?: boolean;
 }
 export type ChannelRule = boolean | ChannelOptions;
+/** Reserved key in an override. `false` stops the event on every channel, present and future, while keeping its copy. */
+export const EVENT_ENABLED_KEY = 'enabled';
 export type NoticeOverride = false | Record<string, ChannelRule>;
 export interface NoticeRule {
   channels: string[];
@@ -27,12 +33,28 @@ export function channelOptions(
 ): ChannelOptions {
   if (rule === false) return { enabled: false };
   const value = rule && Object.hasOwn(rule, type) ? rule[type] : undefined;
-  return typeof value === 'boolean' ? { enabled: value } : (value ?? {});
+  const options =
+    typeof value === 'boolean' ? { enabled: value } : (value ?? {});
+  return rule?.[EVENT_ENABLED_KEY] === false &&
+    type !== DEFAULT_TEMPLATE_CHANNEL
+    ? { ...options, enabled: false }
+    : options;
+}
+
+/** The channel types an override names, without the reserved keys. */
+export function overrideChannels(rule: NoticeOverride | undefined): string[] {
+  return Object.keys(rule || {}).filter(
+    (key) => key !== DEFAULT_TEMPLATE_CHANNEL && key !== EVENT_ENABLED_KEY,
+  );
 }
 export type EventOverrides<E extends string = string> = Partial<
   Record<E, NoticeOverride>
 >;
 export interface NoticeConfig {
+  /** When `false`, silences all notifications for this approval while keeping saved `channels` and `events`. */
+  enabled?: boolean;
+  /** Custom default channel types for this approval; replaces application defaults for all events unless overridden. */
+  channels?: string[];
   events?: EventOverrides;
   $schema?: string;
 }
@@ -139,17 +161,28 @@ export const nodeEvents = (type: string): readonly NoticeEvent[] =>
       ? ['todo', 'unassigned']
       : [];
 
-/** The channel types sent by default, in the order lists are stored. Copies are not sent by email by default. */
+/** Preferred display and storage order for common channel types; others sort alphabetically after them. */
 export const NOTICE_CHANNEL_ORDER: readonly string[] = [
   'in-app',
   'email',
   'web-push',
 ];
 
-export function defaultNoticeChannels(context: string): string[] {
-  return NOTICE_CHANNEL_ORDER.filter(
-    (type) => context !== 'cc' || type !== 'email',
-  );
+/**
+ * Default delivery channels when an approval does not set `channels`:
+ * follows the system's enabled channels (`available`) when provided; falls back to
+ * `['in-app']` only when no runtime channel catalog is supplied (e.g. offline static checks).
+ */
+export function defaultNoticeChannels(available?: readonly string[]): string[] {
+  if (available !== undefined) {
+    return sortNoticeChannels(
+      available.filter(
+        (type) =>
+          type !== DEFAULT_TEMPLATE_CHANNEL && type !== EVENT_ENABLED_KEY,
+      ),
+    );
+  }
+  return ['in-app'];
 }
 
 /** Removes duplicates and sorts known channel types first, then the others alphabetically, so files diff stably. */
@@ -168,17 +201,18 @@ export type NoticeResolver = (
   event: string,
   overrides?: EventOverrides,
   context?: string,
+  availableChannels?: readonly string[],
 ) => NoticeRule;
 
-export function defaultNoticeRule(context: string): NoticeRule {
-  const channels = defaultNoticeChannels(context);
+export function defaultNoticeRule(
+  _context?: string,
+  availableChannels?: readonly string[],
+): NoticeRule {
+  const channels = defaultNoticeChannels(availableChannels);
   return {
     channels,
     byChannel: Object.fromEntries(
-      NOTICE_CHANNEL_ORDER.map((type) => [
-        type,
-        { enabled: channels.includes(type) },
-      ]),
+      channels.map((type) => [type, { enabled: true }]),
     ),
   };
 }
@@ -205,10 +239,12 @@ export function noticeScopes(
   }[],
   context: string,
   resolve?: NoticeResolver,
+  availableChannels?: readonly string[],
 ): (string | undefined)[] {
   const delivers = (overrides?: EventOverrides) =>
     (
-      resolve?.(config, event, overrides, context) ?? defaultNoticeRule(context)
+      resolve?.(config, event, overrides, context, availableChannels) ??
+      defaultNoticeRule(context, availableChannels)
     ).channels.includes(channel);
   if (owner) return delivers(owner.notifications) ? [owner.key] : [];
   if (!isNodeEvent(context)) return delivers() ? [undefined] : [];
@@ -217,7 +253,10 @@ export function noticeScopes(
       (n) =>
         nodeEvents(n.type).some((e) => e === context) &&
         delivers(n.notifications) &&
-        channelOptions(n.notifications?.[event], channel)[part] === undefined,
+        channelOptions(n.notifications?.[event], channel)[part] === undefined &&
+        channelOptions(n.notifications?.[event], DEFAULT_TEMPLATE_CHANNEL)[
+          part
+        ] === undefined,
     )
     .map((n) => n.key);
 }
@@ -277,8 +316,17 @@ export function noticeTemplate(
     : builtinLocales(event, builtins);
   const language = noticeLocale(supported, locale, fallback);
   const localized = defaults?.[keyOfEvent]?.[channel]?.[language];
+  if (localized?.[part] !== undefined) return localized[part];
+  const shared = defaults?.[keyOfEvent]?.[DEFAULT_TEMPLATE_CHANNEL]?.[language];
+  if (shared?.[part] !== undefined) {
+    const value = shared[part];
+    return part === 'body' &&
+      channel === 'email' &&
+      !value.includes('{{document.url}}')
+      ? withDocumentLink(value, 'email')
+      : value;
+  }
   return (
-    localized?.[part] ??
     extension?.channelDefaults?.[channel]?.[language]?.[part] ??
     extension?.defaults[language]?.[part] ??
     builtinTemplate(event, part, locale, fallback, channel, builtins)
@@ -318,6 +366,7 @@ export const noticeVariableGroups: readonly {
     key: 'document',
     items: [
       'document.title',
+      'document.documentNo',
       'document.refKey',
       'document.status',
       'document.id',

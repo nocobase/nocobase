@@ -273,7 +273,6 @@ const esES: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Usuarios',
-      category: 'Cuentas',
       name: 'Invitación de usuario',
       trigger:
         'Un administrador invita a alguien, o reenvía una invitación, con el correo electrónico seleccionado.',
@@ -406,6 +405,11 @@ const esES: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: '¿Ya tienes una cuenta? Inicia sesión',
     goToLogin: 'Ir a iniciar sesión',
     signOutAndSignIn: 'Cerrar sesión e ir a iniciar sesión',
+    verifyEmail:
+      'Tu cuenta se ha creado. Se ha enviado un correo de verificación a {{email}}. Abre el enlace que contiene y luego inicia sesión.',
+    resendVerification: 'Reenviar correo de verificación',
+    verificationResent:
+      'El correo de verificación se ha enviado de nuevo a {{email}}. Abre el enlace que contiene y luego inicia sesión.',
     accountCreated: 'Tu cuenta se ha creado. Inicia sesión para continuar.',
     errors: {
       notFound: 'Este enlace de invitación no es válido.',

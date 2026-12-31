@@ -364,6 +364,24 @@ describe('accounts synced before', () => {
     expect(item.plan.profile).not.toHaveProperty('username');
   });
 
+  it.each([false, true])(
+    'reports a blocked placeholder replacement with updateEmail=%s',
+    (updateEmail) => {
+      const known = account('ada', { email: 'x@ad.invalid', links: mine });
+      const byEmail = account('taken');
+      const [item] = plan(
+        [{ known, name: 'ada', email: byEmail.email, byEmail }],
+        { settings: { updateEmail } },
+      );
+      expect(item).toMatchObject({
+        result: 'reminder',
+        notes: [{ code: 'EMAIL_KEPT' }],
+        changes: [],
+      });
+      expect(item.plan.profile).toBeUndefined();
+    },
+  );
+
   it('keeps an email whose new value belongs to someone else, as a reminder', () => {
     const known = account('ada', { links: mine });
     expect(

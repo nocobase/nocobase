@@ -270,7 +270,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'ユーザー',
-      category: 'アカウント',
       name: 'ユーザー招待',
       trigger:
         '管理者がメール送信を選んでユーザーを招待したとき、または招待を再送信したとき。',
@@ -397,6 +396,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: 'アカウントをお持ちの場合はサインイン',
     goToLogin: 'サインインに進む',
     signOutAndSignIn: 'サインアウトしてサインインに進む',
+    verifyEmail:
+      'アカウントを作成し、{{email}} に確認メールを送信しました。メール内のリンクを開いてからログインしてください。',
+    resendVerification: '確認メールを再送信',
+    verificationResent:
+      '{{email}} に確認メールを再送信しました。メール内のリンクを開いてからログインしてください。',
     accountCreated:
       'アカウントを作成しました。続けるにはサインインしてください。',
     errors: {

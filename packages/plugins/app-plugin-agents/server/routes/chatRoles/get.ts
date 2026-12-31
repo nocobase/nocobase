@@ -37,7 +37,7 @@ const agentsListChatRoles: AppApiRouteContribution<AppPluginApplication> =
         // UI-only: the Agent page's "Who can chat" picker.
         ...cliRoute(false),
         description:
-          'Every permission set (role) by its key and title, for `Agent.chatRoles`. Needs `agents.agents` read.',
+          'Every visible permission set (role) by its key and title, for `Agent.chatRoles`. Needs `agents.agents` read.',
         responses: {
           200: listResponse(ChatRoleSchema),
           ...apiErrorResponses,

@@ -77,7 +77,11 @@ export {
   useApprovalEnabled,
   type ApprovalEnabled,
 } from './pages/admin/use-approval-settings.js';
-export { approvalFieldName, formatPeople } from './lib/format.js';
+export {
+  approvalFieldName,
+  documentReference,
+  formatPeople,
+} from './lib/format.js';
 export { APPROVAL_ICONS, approvalIcon } from './lib/approval-icons.js';
 export { useLeaveGuard } from './components/leave-guard.js';
 export {
@@ -161,8 +165,8 @@ export {
   settlementLabel,
   startUsers,
   stepCounts,
-  userConditions,
 } from './lib/flow-describe.js';
+export { userConditions } from '../shared/user-scope.js';
 export { useFlowDescribers } from './hooks/use-flow-describers.js';
 export {
   isLocaleKey,

@@ -271,6 +271,7 @@ export interface MailService {
   cancelSubmission(
     context: MailOperationContext,
     submissionId: string,
+    scope?: 'draft',
   ): Promise<MailSubmissionLogView>;
   listSubmissions(
     context: MailOperationContext,

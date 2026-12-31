@@ -23,6 +23,7 @@ export const COLLECTIONS = {
   requests: 'approvalFlowRequests',
   transitions: 'approvalFlowTransitions',
   effectRuns: 'approvalFlowEffectRuns',
+  numberCounters: 'approvalFlowNumberCounters',
 } as const;
 
 /** The one lifecycle every document runs on (`docs/approval/spec/architecture.md` section 3.1). */

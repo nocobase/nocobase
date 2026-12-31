@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   authenticationToken,
   userAdministrationServiceToken,
@@ -23,18 +25,14 @@ import serverLocales from '../server/locales/index.js';
 import { withRecipientNames } from '../server/recipient-names.js';
 import routes from '../server/routes/index.js';
 import {
-  NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
-} from '../server/templates.js';
-import {
   notificationRuntimeToken,
   type NotificationRuntime,
 } from '../server/runtime.js';
 import {
   NOTIFICATION_NAMESPACE,
   type NotificationConfigInput,
-} from '../server/types.js';
-import { NotificationTransportUnavailableError } from '../server/manager.js';
+} from '@nocobase/notification';
+import { NotificationTransportUnavailableError } from '@nocobase/notification';
 const apiRoutes = {
   async createRouter(
     app: Parameters<(typeof routes)[number]['createRouter']>[0],
@@ -47,12 +45,26 @@ const apiRoutes = {
 };
 
 describe('@nocobase/app-plugin-notification routes', () => {
+  it.each([
+    ['kinds/logs', 'templates/logs'],
+    ['logs/kinds', 'dispatches/kinds'],
+  ])('preserves ids in %s successor links', async (path, next) => {
+    const { router } = await createRouter();
+    const response = await router.request('/notifications/' + path);
+    expect(response.headers.get('Link')).toContain(
+      '/notifications/' + next + '>',
+    );
+  });
   it('keeps logs on the notification settings read action', async () => {
     const { router, require } = await createRouter();
 
     const response = await router.request('/notifications/logs');
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('Deprecation')).toBe('true');
+    expect(response.headers.get('Link')).toBe(
+      '</notifications/dispatches>; rel="successor-version"',
+    );
     expect(require).toHaveBeenCalledWith({
       resource: { type: 'resource', id: 'notification' },
       action: 'read',
@@ -390,7 +402,44 @@ describe('API document', () => {
         ]),
     );
     const tags = ['Notification'];
+    expect(document.paths?.['/api/notifications/kinds']?.get?.deprecated).toBe(
+      true,
+    );
+    expect(document.paths?.['/api/notifications/logs']?.get?.deprecated).toBe(
+      true,
+    );
     expect(operations).toEqual([
+      ['GET /api/notifications/templates', 'notificationsListTemplates', tags],
+      [
+        'GET /api/notifications/templates/{templateId}',
+        'notificationsGetTemplate',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/templates/{templateId}',
+        'notificationsResetTemplate',
+        tags,
+      ],
+      [
+        'PUT /api/notifications/templates/{templateId}',
+        'notificationsUpdateTemplate',
+        tags,
+      ],
+      [
+        'POST /api/notifications/templates/{templateId}/preview',
+        'notificationsPreviewTemplate',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches/{dispatchId}',
+        'notificationsGetDispatch',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches',
+        'notificationsListDispatches',
+        tags,
+      ],
       ['GET /api/notifications/logs', 'notificationsListLogs', tags],
       ['GET /api/notifications/logs/{logId}', 'notificationsGetLog', tags],
       ['GET /api/notifications/channels', 'notificationsListChannels', tags],
@@ -479,10 +528,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
   readonly preferencesFor: ReturnType<typeof vi.fn>;
 }> {
   const container = new ServiceContainer();
-  container.instance(
-    notificationTemplateRegistryToken,
-    new NotificationTemplateRegistry(),
-  );
+  container.instance(notificationServiceToken, createTestNotificationRuntime());
   const require = vi.fn(async () => {
     if (options.allowed === false)
       throw new ApiError({

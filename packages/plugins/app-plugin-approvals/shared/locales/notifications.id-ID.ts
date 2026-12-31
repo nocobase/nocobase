@@ -44,6 +44,7 @@ const notificationsIdID: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Kembalikan alur persetujuan',
       deleteFlow: 'Hapus alur persetujuan',
       settings: 'Ubah pengaturan alur persetujuan',
+      copyVersion: 'Salin versi persetujuan',
       versionEnv: 'Tetapkan orang pada versi persetujuan',
       importPackages: 'Impor paket persetujuan',
       retryExternalSync: 'Coba ulang sinkronisasi persetujuan eksternal',

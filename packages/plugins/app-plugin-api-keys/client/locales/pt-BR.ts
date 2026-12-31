@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const resource: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Chave de API perto de expirar',
+    idle: 'Chave de API inativa',
+    expiring: 'Uma chave está prestes a expirar.',
+    disabling: 'Uma chave inativa será desativada em breve.',
+    owner: 'O proprietário da chave.',
+    rule: 'O proprietário sempre recebe um lembrete no aplicativo.',
+    language: 'Usa o idioma preferido do proprietário.',
+    name: 'Nome da chave',
+    date: 'Data de expiração',
+    disable: 'Data de desativação',
+  },
   navigation: {
     personal: 'Chaves de API pessoais',
     system: 'Chaves de API',
@@ -86,7 +98,7 @@ const resource: LocaleResource<typeof enUS> = {
     revoke: 'Revogar',
     open: 'Abrir',
     reminderSameAsMe:
-      '“{{name}}” tem as mesmas permissões que você: se vazar, alguém poderá agir em seu nome, inclusive na sua conta. Revogue-a, a menos que um script local confiável precise dela.',
+      '“{{name}}” — Quem tiver esta chave poderá chamar a API com todas as suas permissões atuais e futuras, mas não poderá usá-la para entrar na sua conta ou gerenciá-la. Revogue-a se não precisar mais dela.',
     reminderIdle:
       '“{{name}}” não é usada há {{days}} dias. Revogue-a se ela não for mais necessária.',
     revokeTitle: 'Revogar “{{name}}”?',
@@ -245,7 +257,7 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: 'Permissões das chaves pessoais',
       description:
-        'Quando ativado, os membros podem criar chaves pessoais com a opção “Igual a mim”, e quem tiver uma delas poderá entrar como o titular. Quando desativado, é preciso escolher as permissões de cada nova chave pessoal.',
+        'Quando ativado, os membros podem criar chaves pessoais com a opção “Igual a mim”. Quem tiver uma dessas chaves poderá chamar a API com todas as permissões do titular, mas não poderá usá-la para entrar na conta ou gerenciá-la. Quando desativado, é preciso escolher as permissões de cada nova chave pessoal.',
       allow:
         'Permitir que os membros criem chaves com todas as suas permissões',
     },
@@ -347,7 +359,7 @@ const resource: LocaleResource<typeof enUS> = {
       'Desativado: é preciso escolher as permissões de cada chave pessoal. Para ativar, vá para Configurações do sistema → Chaves de API → Regras de chaves e ative “Permitir que os membros criem chaves com todas as suas permissões”.',
     goToKeyRules: 'Ir para Regras de chaves',
     sameAsMeWarning:
-      'Uma chave com as mesmas permissões que você pode dar acesso à sua conta: se vazar, a conta pode ser comprometida, e a chave também ganha as permissões que você receber depois. Use-a somente em um script confiável na sua própria máquina.',
+      'Quem tiver esta chave poderá chamar a API com todas as suas permissões atuais e futuras, mas não poderá usá-la para entrar na sua conta ou gerenciá-la. Use-a apenas em scripts confiáveis no seu próprio dispositivo.',
     expiry: 'Expira em',
     days_one: '{{count}} dia',
     days_many: '{{count}} dias',

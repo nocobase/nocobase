@@ -1,4 +1,6 @@
 import { FeedbackForm } from '../../client/components/feedback-form.js';
+import { RouteDialog } from '../../client/components/route-dialog.js';
+import { RouteDrawer } from '../../client/components/route-drawer.js';
 import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -6,7 +8,13 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Outlet, Routes, Route, useLocation } from 'react-router';
 import { expect, it, vi } from 'vitest';
@@ -903,6 +911,9 @@ it.each([
     expect(
       screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
     ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Retry', exact: true }),
+    ).toBeVisible();
     const posts = () =>
       view.calls.mock.calls.filter(([call]) => call.method === 'POST') as [
         { json: unknown; headers?: Record<string, string> },
@@ -928,6 +939,67 @@ it.each([
     expect(posts()[2][0].json).toEqual(posts()[0][0].json);
     expect(posts()[2][0].headers?.['Idempotency-Key']).toBe(
       posts()[0][0].headers?.['Idempotency-Key'],
+    );
+  },
+);
+
+it.each([
+  [
+    403,
+    { status: 'PERMISSION_DENIED', reason: 'PERMISSION_DENIED' },
+    enUS.management.denied,
+  ],
+  [
+    400,
+    { status: 'FAILED_PRECONDITION', reason: 'ROLE_SCOPE_NOT_FOUND' },
+    enUS.management.errors.roleScopeNotFound,
+  ],
+] as const)(
+  'sends the original user again with Retry after a retry was refused with %i',
+  async (status, refusal, reason) => {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/create');
+    const answer = view.calls.getMockImplementation()!;
+    let attempt = 0;
+    view.calls.mockImplementation((call) => {
+      if (call.method !== 'POST') return answer(call);
+      attempt += 1;
+      if (attempt === 1)
+        return Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        );
+      if (attempt === 2)
+        return Response.json(
+          { error: { code: status, message: 'internal details', ...refusal } },
+          { status },
+        );
+      return answer(call);
+    });
+    await fillNewUser(user, 'zhangsan');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry', exact: true }),
+    );
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry', exact: true }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    const posts = view.calls.mock.calls.filter(
+      ([call]) => call.method === 'POST',
+    ) as [{ json: unknown; headers?: Record<string, string> }][];
+    expect(posts).toHaveLength(3);
+    expect(posts[2][0].json).toEqual(posts[0][0].json);
+    expect(posts[2][0].headers?.['Idempotency-Key']).toBe(
+      posts[0][0].headers?.['Idempotency-Key'],
     );
   },
 );
@@ -1211,3 +1283,52 @@ it('explains native validation in the interface language', async () => {
   );
   expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
 });
+
+// A page around the plugin's overlay that writes no `beforeClose`.
+it.each([
+  ['dialog', RouteDialog],
+  ['drawer', RouteDrawer],
+] as const)(
+  'keeps the %s open until the save of its form settles, then closes as usual',
+  async (_, Overlay) => {
+    const user = userEvent.setup();
+    let fail!: (error: unknown) => void;
+    await renderWithApp(
+      <Routes>
+        <Route path='/people' element={<Outlet />}>
+          <Route
+            path='edit'
+            element={
+              <Overlay title='Edit person'>
+                <FeedbackForm
+                  onSubmit={() =>
+                    new Promise<void>((_resolve, reject) => {
+                      fail = reject;
+                    })
+                  }
+                >
+                  <button type='submit'>Save person</button>
+                </FeedbackForm>
+              </Overlay>
+            }
+          />
+        </Route>
+      </Routes>,
+      { route: '/people/edit', namespace, namespaces, services },
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Save person' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('dialog', { name: 'Edit person' }),
+    ).toBeInTheDocument();
+    await act(async () => fail(new TypeError('offline')));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  },
+);

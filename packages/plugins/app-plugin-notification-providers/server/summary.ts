@@ -1,7 +1,7 @@
 import type {
   ChannelConfigSummaryItem,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { notificationProviderText } from './i18n.js';
 

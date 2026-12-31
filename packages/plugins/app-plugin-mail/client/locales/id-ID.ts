@@ -6,6 +6,7 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
+  fileUsage: 'Lampiran email',
   content: {
     memberSyncPending:
       'Isi pesan belum selesai diunduh. Isi dapat dibaca setelah sinkronisasi anggota berikutnya.',
@@ -96,6 +97,10 @@ const idID: LocaleResource<typeof enUS> = {
     sentContent: 'Isi pesan',
     deleteImage: 'Hapus gambar',
     scheduledSaved: 'Dijadwalkan. Lihat atau batalkan di Draf.',
+    scheduledBatchCancelled:
+      'Pengiriman “{{subject}}” yang tertunda dibatalkan.',
+    scheduledAlreadyAccepted:
+      'Penyedia sudah menerima sebagian pengiriman “{{subject}}”. Pengiriman yang tertunda dibatalkan.',
     scheduledCancelFailed:
       'Pengiriman telah dimulai atau status telah berubah. Segarkan untuk memeriksa status pengiriman.',
     scheduledPending: 'Dijadwalkan',
@@ -293,6 +298,8 @@ const idID: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Tambahkan catatan pribadi…',
     more: 'Lebih banyak tindakan',
     saveNote: 'Simpan catatan',
+    savingNote: 'Menyimpan…',
+    noteSaved: 'Catatan disimpan',
     todo: 'Yang harus dilakukan',
     hasAttachments: 'Memiliki lampiran',
     hasNote: 'Memiliki catatan',

@@ -38,6 +38,14 @@ Use the configuration context's `paths.storage(...)` to keep files under the app
 | `visibility` | Required `private` or `public`; reported as configured, without changing filesystem permissions or HTTP access. |
 | `url`        | Optional public URL base used by `getUrl()`.                                                                    |
 
+## Disks added at runtime
+
+A filesystem disk added on the file storage settings page, or saved in the configuration store, always lives in the application's storage volume: the page uses `storage/uploads/<name>` and does not ask for a path. The directory cannot be inside another disk's directory or contain one, and it cannot change later. Use `server/config/drive.ts` or `config.yml` for a directory elsewhere, such as a mounted volume.
+
+Only `maxFileSizeMb` of the built-in `local` disk can change at runtime. Other filesystem disks can also switch between `private` and `public`, except that the default disk must stay private. A switch does not move files, and an address in `url` stops being used once the disk is private.
+
+With several application instances, add a filesystem disk only when all of them share the storage volume.
+
 ## Access and URLs
 
 The filesystem driver returns the configured visibility and does not implement per-file visibility changes. Use application authorization or web server configuration to control who can read a file.

@@ -40,6 +40,7 @@ export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
     approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
     approvalFlowsListRoles: 'approvalFlows.flows/view',
     approvalFlowsListVersions: 'approvalFlows.flows/view',
+    approvalFlowsCopyVersion: 'approvalFlows.flows/view',
     approvalFlowsEnableVersion: 'approvalFlows.flows/publish',
     approvalFlowsPatchSettings: 'approvalFlows.flows/publish',
     approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
@@ -60,33 +61,72 @@ export const OPERATION_ALTERNATIVES: Readonly<
     'approvalFlows.flows/configure',
     'approvalFlows.documents/manage',
   ],
+  // Definitions can be read-only here, so configuring people is enough to copy a version for new ones.
+  approvalFlowsCopyVersion: [
+    'approvalFlows.flows/configure',
+    'approvalFlows.flows/manage',
+  ],
 };
 
 const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
+  approvalFlowsListFunctions: {
+    command: 'approvals functions list',
+    examples: ['approvals functions list'],
+    columns: ['name', 'title', 'readOnly'],
+  },
+  approvalFlowsListRoles: {
+    command: 'approvals roles list',
+    examples: ['approvals roles list'],
+    columns: ['key', 'title'],
+  },
+  approvalFlowsListTasks: {
+    command: 'approvals tasks list',
+    examples: ['approvals tasks list --box pending'],
+    columns: ['task.id', 'document.title', 'task.nodeName', 'task.status'],
+  },
   approvalFlowsListFlows: {
     command: 'approvals list',
+    examples: ['approvals list'],
     columns: ['key', 'name', 'category'],
   },
   approvalFlowsEnableVersion: {
     command: 'approvals versions enable',
+    examples: ['approvals versions enable expense 1 --revision 1'],
     confirm: 'Use this approval version?',
   },
   approvalFlowsPatchSettings: {
     command: 'approvals settings update',
+    examples: [
+      'approvals settings update expense --revision 1 --enabled=false',
+    ],
     confirm: 'Update approval settings?',
   },
-  approvalFlowsGetFlow: { command: 'approvals get' },
+  approvalFlowsGetFlow: {
+    command: 'approvals get',
+    examples: ['approvals get expense'],
+  },
   approvalFlowsDeleteFlow: {
     command: 'approvals delete',
     confirm: 'Delete this approval?',
   },
   approvalFlowsListVersions: {
     command: 'approvals versions list',
+    examples: ['approvals versions list expense'],
     columns: ['no', 'source', 'state', 'current', 'createdAt'],
   },
-  approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsGetVersion: {
+    command: 'approvals versions get',
+    examples: [
+      'approvals versions get expense 1 --names-only',
+      'approvals versions get expense 1 --paths flow.json,model.json',
+    ],
+  },
+  approvalFlowsCopyVersion: { command: 'approvals versions copy' },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',
+    examples: [
+      'approvals versions env set expense 1 --file people.json --names-only',
+    ],
     bodyFile: 'file',
   },
   approvalFlowsDeleteVersion: {
@@ -99,9 +139,13 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListDocuments: {
     command: 'approvals documents list',
+    examples: ['approvals documents list'],
     columns: ['id', 'title', 'status', 'currentNodeName'],
   },
-  approvalFlowsGetDocument: { command: 'approvals documents get' },
+  approvalFlowsGetDocument: {
+    command: 'approvals documents get',
+    examples: ['approvals documents get 42'],
+  },
   approvalFlowsListDocumentEvents: {
     command: 'approvals documents events list',
     columns: ['id', 'action', 'nodeName', 'at'],
@@ -112,6 +156,7 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListPeople: {
     command: 'approvals people list',
+    examples: ['approvals people list --q alex'],
     columns: ['id', 'nickname', 'username', 'email'],
   },
 };
@@ -125,20 +170,21 @@ export function communityRouteMetadata(operationId: string): {
   'x-cli': CliRouteOptions;
 } {
   const requiresAny = OPERATION_ALTERNATIVES[operationId];
+  const action = OPERATION_ACTIONS[operationId];
   if (requiresAny)
     return {
       security: credentialRouteSecurity,
       'x-cli': {
         ...(COMMANDS[operationId] ?? { hidden: true }),
+        ...(action ? { action } : {}),
         requiresAny,
       },
     };
-  const action = OPERATION_ACTIONS[operationId];
   if (!action)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
       'x-cli': {
-        hidden: true,
+        ...(COMMANDS[operationId] ?? { hidden: true }),
         identities: ['person'],
       },
     };
@@ -210,10 +256,14 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
   const auth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) =>
     authenticate(c, async () => {
       if (extensions) c.set('approvalExtensions', extensions);
-      const credential = c.get('auth')?.credential;
+      const session = c.get('auth')!;
+      const credential = session.credential;
       if (credential) {
         c.set('approvalRunActions', await credentialActions(c, credential));
         if (credential.scheme === 'runToken') c.set('viaAgent', true);
+      } else if (await authentication.isScopedSession(session, c.req.raw)) {
+        // Same-as-me keys also carry keyScope, but retain their owner's personal access.
+        c.set('approvalScopedKey', true);
       }
       await next();
     });
@@ -229,6 +279,11 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
     personalAuth,
     authz: (c, next) =>
       authorize(c, async () => {
+        if (c.get('approvalScopedKey') && !c.get('authz')?.identity.keyScope)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'The key scope is unavailable.',
+          );
         // A route may also allow a participant in person. An issued credential
         // must hold the declared management action on both sides of its scope.
         if (c.get('approvalRunActions')) {

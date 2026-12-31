@@ -305,8 +305,6 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   private shutdownPromise?: Promise<void>;
 
   public override shutdown(): Promise<void> {
-    this.releaseInvitationTemplate?.();
-    this.releaseInvitationTemplate = undefined;
     this.shutdownPromise ??= this.closeInvitations();
     return this.shutdownPromise;
   }
@@ -317,6 +315,8 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       startShutdownOperation(() => this.invitationMailer?.close()),
       startShutdownOperation(() => this.invitationWork.wait()),
     ]);
+    this.releaseInvitationTemplate?.();
+    this.releaseInvitationTemplate = undefined;
     this.releasePermissionSetScope?.();
     this.releasePermissionSetScope = undefined;
     this.releaseSubjectType?.();

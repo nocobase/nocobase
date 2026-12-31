@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import {
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
+import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { act } from 'react';
+import { act, type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import scheduler from '../client/index.js';
@@ -140,18 +145,41 @@ function api(canManage: boolean, handle?: (call: ApiCall) => unknown) {
   return { calls, fetch: answerApi(calls) };
 }
 
+/** The trail the page declares, as an application's header renders it. */
+function HeaderTrail(): ReactElement {
+  const levels = usePageBreadcrumbLevels() ?? [];
+  return (
+    <nav aria-label='Breadcrumb'>
+      {levels.map(({ label, to }) =>
+        to ? (
+          <Link key={label} to={to}>
+            {label}
+          </Link>
+        ) : (
+          <span key={label}>{label}</span>
+        ),
+      )}
+    </nav>
+  );
+}
+
+function trail(): HTMLElement {
+  return document.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"]')!;
+}
+
 async function renderPage(
   route: string,
   canManage: boolean,
   handle?: (call: ApiCall) => unknown,
 ) {
   const { calls, fetch } = api(canManage, handle);
-  const rendered = await renderWithApp(<SchedulesPage />, {
-    plugins: [scheduler()],
-    namespace: NAMESPACE,
-    route,
-    fetch,
-  });
+  const rendered = await renderWithApp(
+    <PageBreadcrumbProvider>
+      <HeaderTrail />
+      <SchedulesPage />
+    </PageBreadcrumbProvider>,
+    { plugins: [scheduler()], namespace: NAMESPACE, route, fetch },
+  );
   unmount = rendered.unmount;
   return { ...rendered, calls };
 }
@@ -341,7 +369,9 @@ describe('Schedules page', () => {
     await waitFor(() => hasText('Next 3 planned runs'));
     expect(hasText('Read-only (cannot be paused or run manually)')).toBe(true);
     expect(hasText('Skip this run')).toBe(true);
-    expect(control('Back to tasks')).toBeDefined();
+    // The header's breadcrumb names the task and is the only way back to the list.
+    expect(control('Back to tasks')).toBeUndefined();
+    expect(trail().textContent).toBe('SchedulesTask a');
     expect(control('Run now')).toBeUndefined();
     expect(document.querySelector('[role="switch"]')).toBeNull();
     // It never ran, so there is nothing to filter either.
@@ -354,6 +384,22 @@ describe('Schedules page', () => {
         ([call]) => call.path === 'scheduler/schedules/a/occurrences',
       ),
     ).toBe(true);
+    await click(trail().querySelector('a')!);
+    await waitFor(() => titles().includes('Task b') || undefined);
+    expect(trail().textContent).toBe('');
+  });
+
+  it('offers a way back from a task that could not be loaded', async () => {
+    await renderPage('/?schedule=gone', true, (call) =>
+      call.path === 'scheduler/schedules/gone'
+        ? Response.json(
+            { error: { code: 404, status: 'NOT_FOUND', message: 'Gone' } },
+            { status: 404 },
+          )
+        : undefined,
+    );
+    await click(await waitFor(() => control('Back to tasks')));
+    await waitFor(() => titles().includes('Task a') || undefined);
   });
 
   it('saves the retention with the revision it read', async () => {
@@ -387,6 +433,93 @@ describe('Schedules page', () => {
     await waitFor(() =>
       toasts().find((toast) => toast.title === 'Retention saved.'),
     );
+  });
+
+  /** The Configuration tab over a server whose retention another manager can change. */
+  async function renderRetention() {
+    const server = { revision: 'r1', days: 90, max: 1000 };
+    const stored = (value: number) => ({
+      value,
+      source: 'store' as const,
+      editable: true,
+      stored: true,
+    });
+    const current = (): SchedulerSettingsView => ({
+      ...settings,
+      revision: server.revision,
+      retentionDays: stored(server.days),
+      maxOccurrencesPerSchedule: stored(server.max),
+    });
+    const page = await renderPage('/?tab=config', true, (call) => {
+      if (call.path === 'scheduler/schedules') {
+        const { jobs, ...rest } = meta(true);
+        return {
+          data: [readOnly, open, system],
+          meta: { ...rest, jobs: { ...jobs, settings: current() } },
+        };
+      }
+      if (call.method !== 'PATCH') return undefined;
+      const body = call.json as { revision: string; retentionDays?: number };
+      if (body.revision !== server.revision)
+        return Response.json(
+          {
+            error: {
+              code: 409,
+              status: 'ABORTED',
+              reason: 'CONFIG_REVISION_CONFLICT',
+              message: 'Changed meanwhile',
+            },
+          },
+          { status: 409 },
+        );
+      server.days = body.retentionDays ?? server.days;
+      return { data: { settings: current(), takesEffect: 'now' } };
+    });
+    const [days, max] = await waitFor(() => {
+      const inputs = document.querySelectorAll<HTMLInputElement>(
+        'input[type="number"]',
+      );
+      return inputs.length === 2 ? [...inputs] : undefined;
+    });
+    const patches = () =>
+      page.calls.mock.calls
+        .filter(([call]) => call.method === 'PATCH')
+        .map(([call]) => call.json);
+    return { ...page, server, days, max, patches };
+  }
+
+  it('shows the latest retention after a refresh while nothing was edited', async () => {
+    const { server, days, max } = await renderRetention();
+    Object.assign(server, { revision: 'r2', days: 30, max: 500 });
+    await click(await waitFor(() => control('Refresh')));
+    await waitFor(() => days.value === '30' || undefined);
+    expect(max.value).toBe('500');
+    expect(control('Save')).toHaveProperty('disabled', true);
+  });
+
+  it('replaces an edit with the value another manager saved first, and overwrites it only once edited again', async () => {
+    const { server, days, max, patches } = await renderRetention();
+    await click(await waitFor(() => control('180 days')));
+    Object.assign(server, { revision: 'r2', days: 30, max: 500 });
+    await click(await waitFor(() => control('Save')));
+    await waitFor(() => days.value === '30' || undefined);
+    expect(max.value).toBe('500');
+    expect(control('Save')).toHaveProperty('disabled', true);
+    expect(patches()).toEqual([{ revision: 'r1', retentionDays: 180 }]);
+    await click(await waitFor(() => control('365 days')));
+    await click(await waitFor(() => control('Save')));
+    await waitFor(() => patches().length === 2 || undefined);
+    expect(patches()[1]).toEqual({ revision: 'r2', retentionDays: 365 });
+  });
+
+  it('keeps an edit when only something else was saved meanwhile', async () => {
+    const { server, days, max } = await renderRetention();
+    await click(await waitFor(() => control('180 days')));
+    Object.assign(server, { revision: 'r2', max: 500 });
+    await click(await waitFor(() => control('Refresh')));
+    await waitFor(() => max.value === '500' || undefined);
+    expect(days.value).toBe('180');
+    expect(control('Save')).toHaveProperty('disabled', false);
   });
 
   it('says a shared backend is unreachable instead of ready when its queues do not answer', async () => {

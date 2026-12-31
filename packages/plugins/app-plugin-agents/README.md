@@ -333,7 +333,7 @@ agents:
     disk: s3 # the Drive disk skills' file contents go to; drive.default by default
 ```
 
-Skills' file contents are stored once per content at `skills/blobs/<sha256>` on the Drive disk `agents.skills.disk` names, Drive's default disk when it names none; an application without Drive keeps them under `storage/agents`. Moving to another disk does not copy what is stored: copy `skills/blobs/` across first.
+Skills' file contents are stored once per content at `skills/blobs/<sha256>` on the Drive disk `agents.skills.disk` names, Drive's default disk when it names none; an application without Drive keeps them under `storage/agents`. Each content is recorded with the disk that holds it, so changing the disk, or the default disk, applies to new contents while stored ones are still read from where they are. Contents stored by an earlier release are given the disk in use when the application first starts after the upgrade; change the disk only after that. Keep a disk configured while it holds contents.
 
 Model services are not configured here: they are added on the application's page or through `POST services`.
 
@@ -397,9 +397,14 @@ From least to most, each layer keeping what the plugin's upgrades bring:
      label: 'Query orders', // or () => t('Query orders'), or { key: 'Query orders', ns: 'my-plugin' }, following the language
      summary: (input, output) => `${input.customer} · ${input.period}`,
    });
-   // Beside the composer's attach button, among a message's actions, under a new conversation's empty state.
+   // Beside the composer's attach button, among a message's actions, under a reply once its turn ended, under a new conversation's empty state.
    agents.slots.composerActions.add({ key: 'quote', component: InsertQuote });
    agents.slots.messageActions.add({ key: 'pin', component: PinMessage });
+   agents.slots.messageFooter.add({
+     key: 'order-changes',
+     scope: 'orders',
+     component: OrderChanges,
+   });
    agents.slots.emptyState.add({ key: 'tips', component: OrderTips });
    // A business scope's own empty state, in place of the introduction (also when `hideEmptyIntro` hides it).
    agents.slots.emptyState.add({

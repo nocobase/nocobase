@@ -71,6 +71,11 @@ function: Syncing users
     "expected": "They are still created. The username stays empty or the email is a placeholder, and the preview and the result say why."
   },
   {
+    "key": "user-sync-run.placeholder-conflict",
+    "title": "An administrator repeats a sync while another account uses the email supplied for a placeholder",
+    "expected": "Each sync reports that the email is already in use and keeps the placeholder, even when email updates are off. Both accounts keep their original links and email addresses."
+  },
+  {
     "key": "user-sync-run.back-and-cancel",
     "title": "An administrator goes back from the preview, then cancels",
     "expected": "The choices about departments and users are still there after going back. Leaving asks first when choices would be lost, says that nothing was changed, and the canceled sync is not in the history."

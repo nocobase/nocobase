@@ -6,6 +6,7 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
+  fileUsage: 'E-Mail-Anhänge',
   content: {
     memberSyncPending:
       'Der Inhalt ist noch nicht vollständig heruntergeladen. Er ist nach der nächsten Synchronisierung des Mitglieds lesbar.',
@@ -98,6 +99,10 @@ const deDE: LocaleResource<typeof enUS> = {
     sentContent: 'Nachrichteninhalt',
     deleteImage: 'Bild löschen',
     scheduledSaved: 'Geplant. Unter „Entwürfe“ anzeigen oder abbrechen.',
+    scheduledBatchCancelled:
+      'Ausstehender Versand von „{{subject}}“ abgebrochen.',
+    scheduledAlreadyAccepted:
+      'Der Anbieter hat „{{subject}}“ teilweise angenommen. Ausstehender Versand abgebrochen.',
     scheduledCancelFailed:
       'Der Versand hat begonnen oder der Status hat sich geändert. Aktualisieren Sie, um den Sendestatus zu überprüfen.',
     scheduledPending: 'Geplant',
@@ -299,6 +304,8 @@ const deDE: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Eine private Notiz hinzufügen…',
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
+    savingNote: 'Speichern…',
+    noteSaved: 'Notiz gespeichert',
     todo: 'Zu tun',
     hasAttachments: 'Hat Anhänge',
     hasNote: 'Hat eine Notiz',

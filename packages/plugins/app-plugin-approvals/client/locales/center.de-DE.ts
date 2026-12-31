@@ -311,6 +311,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     forbidden: 'Sie haben keine Berechtigung, diesen Antrag anzusehen',
     notFound: 'Der Antrag existiert nicht oder wurde gelöscht',
     refresh: 'Aktualisieren',
+    updated:
+      'Der Antrag wurde aktualisiert. Beim Aktualisieren wird der neueste Stand angezeigt; Ihre Eingaben können dabei verloren gehen.',
     handle: 'Ihre Bearbeitung',
     handleHint:
       'Sie bearbeiten „{{node}}“. Die bearbeitbaren Felder sind in diesem Schritt auszufüllen oder zu ändern.',

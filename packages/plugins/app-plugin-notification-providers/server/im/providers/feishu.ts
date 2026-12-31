@@ -1,4 +1,5 @@
-import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import type { NotificationProviderDefinition } from '../../compatibility.js';
+import type { NotificationSettingField } from '@nocobase/notification';
 import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
@@ -11,7 +12,7 @@ import type {
   ChannelSendInput,
   NotificationI18nText,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { createHmac } from 'node:crypto';
 import {
   prepareImMessage,
@@ -20,10 +21,7 @@ import {
   type ImRecipient,
 } from '../channel.js';
 
-import {
-  type NotificationProviderDefinition,
-  type ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+import { type ProviderSendResult } from '@nocobase/notification';
 import { notificationProviderText } from '../../i18n.js';
 
 import { postJson } from '../../http.js';

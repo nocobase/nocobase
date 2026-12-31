@@ -168,10 +168,13 @@ export function createAgentsTestApplication(
       await next();
     },
     permissionSets: {
-      list: async () => [],
+      list: async () => [{ key: 'staff' }, { key: 'internal' }],
       getEffective: async ({ subjects }: AuthorizationIdentity) =>
         (subjects ?? []).map(({ id: key }) => ({ key })),
-      protection: (key: string) => ({ unrestricted: key === unrestricted }),
+      protection: (key: string) => ({
+        hidden: key === 'internal',
+        unrestricted: key === unrestricted,
+      }),
     },
   } as unknown as AppAuthorization);
   container.instance(agentsAccessToken, {

@@ -24,13 +24,16 @@ interface MailAttachmentDisk {
 
 interface MailAttachmentDriveManager {
   use(diskName: string): MailAttachmentDisk;
+  /** The disk a stored attachment's record names, which another instance may have added moments ago. */
+  useRecorded(diskName: string): Promise<MailAttachmentDisk>;
 }
 
 export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmentStorage {
   public constructor(
     private readonly store: MailStore,
     private readonly drive: MailAttachmentDriveManager,
-    private readonly diskName: string,
+    /** The disk new attachments go to, asked on each upload. */
+    private readonly diskName: () => string,
   ) {}
 
   public async create(
@@ -46,7 +49,8 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
     const id = randomUUID();
     const fileName = safeFileName(input.fileName);
     const key = `mail/outbound/${id}`;
-    const disk = this.drive.use(this.diskName);
+    const diskName = this.diskName();
+    const disk = this.drive.use(diskName);
     await disk.putStream(
       key,
       Readable.fromWeb(
@@ -61,7 +65,7 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
     const attachment = {
       id,
       userId,
-      disk: this.diskName,
+      disk: diskName,
       key,
       fileName,
       contentType: input.contentType || 'application/octet-stream',
@@ -96,9 +100,8 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
         'Mail outbound attachment was not found.',
         'attachmentId',
       );
-    const stream = await this.drive
-      .use(attachment.disk)
-      .getStream(attachment.key);
+    const disk = await this.drive.useRecorded(attachment.disk);
+    const stream = await disk.getStream(attachment.key);
     return {
       attachment,
       stream: Readable.toWeb(stream) as ReadableStream<Uint8Array>,

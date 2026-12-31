@@ -59,12 +59,16 @@ const agentsUploadChatAttachment: AppApiRouteContribution<AppPluginApplication> 
           ...apiErrorResponses,
         },
       }),
-      bodyLimit({
-        maxSize: limitBytes(services.chatAttachments.uploadLimit) + ENVELOPE,
-        onError: () => {
-          throw fileTooLarge(services.chatAttachments.uploadLimit);
-        },
-      }),
+      // Read per request: the default disk and its limit can change while the application runs.
+      (context, next) => {
+        const limit = services.chatAttachments.uploadLimit;
+        return bodyLimit({
+          maxSize: limitBytes(limit) + ENVELOPE,
+          onError: () => {
+            throw fileTooLarge(limit);
+          },
+        })(context, next);
+      },
       async (context) => {
         let body: Record<string, unknown>;
         try {

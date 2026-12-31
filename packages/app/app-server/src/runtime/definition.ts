@@ -127,7 +127,13 @@ export async function resolveAppRuntime(
   const context = createAppRuntimeConfigContext(definition, scope, base);
   const appConfig = definition.createAppConfig(context);
   await appConfig.loadAll();
-  registerDriveConfig(appConfig, context.paths.storageDir);
+  registerDriveConfig(
+    appConfig,
+    context.paths.storageDir,
+    context.plugins.plugins.flatMap(
+      ({ definition: plugin }) => plugin.configVariants ?? [],
+    ),
+  );
   registerCachingConfig(appConfig);
   registerBackupConfig(appConfig);
   appConfig.defineSections(

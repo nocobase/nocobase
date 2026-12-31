@@ -78,6 +78,68 @@ describe('Auth', () => {
     await Promise.all(fixtures.splice(0).map((fixture) => fixture.dispose()));
   });
 
+  it('checks existing credentials independently of the new password limit', async () => {
+    const { auth, settings, router, signUp } = await setup();
+    const password = 'a'.repeat(19);
+    const email = 'alice@example.com';
+    const { response } = await signUp({ password });
+    const cookie = cookiesOf(response);
+    auth.reconfigure({
+      ...settings,
+      emailAndPassword: { enabled: true, maxPasswordLength: 16 },
+    });
+    const login = (value: string) =>
+      router.request(
+        '/api/auth/sign-in/email',
+        post({ email, password: value }),
+      );
+    const change = (currentPassword: string, newPassword: string) =>
+      router.request(
+        '/api/auth/change-password',
+        post({ currentPassword, newPassword }, { cookie }),
+      );
+    const next = 'b'.repeat(10);
+    expect((await login(password)).status).toBe(200);
+    expect(
+      (
+        await router.request(
+          '/api/auth/sign-in/username',
+          post({ username: 'Alice.Admin', password }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(await (await login('c'.repeat(19))).json()).toEqual(
+      await (await login(next)).json(),
+    );
+    expect(await (await login('c'.repeat(257))).json()).toMatchObject({
+      code: 'PASSWORD_TOO_LONG',
+    });
+    for (const length of [4, 19, 257]) {
+      expect(
+        await (await change('c'.repeat(length), next)).json(),
+      ).toMatchObject({ code: 'INVALID_PASSWORD' });
+    }
+    expect(await (await change(password, 'b'.repeat(17))).json()).toMatchObject(
+      { code: 'PASSWORD_TOO_LONG' },
+    );
+    expect(await (await change(password, 'b'.repeat(7))).json()).toMatchObject({
+      code: 'PASSWORD_TOO_SHORT',
+    });
+    expect((await change(password, next)).status).toBe(200);
+    expect((await login(next)).status).toBe(200);
+    expect((await login(password)).ok).toBe(false);
+    const register = (length: number) =>
+      signUp({
+        email: 'bob@example.com',
+        username: 'bob',
+        password: 'd'.repeat(length),
+      });
+    expect(await (await register(17)).response.json()).toMatchObject({
+      code: 'PASSWORD_TOO_LONG',
+    });
+    expect((await register(16)).response.status).toBe(200);
+  });
+
   it('requires a secret', async () => {
     const { connection } = await setup();
     expect(() => new Auth({ connection })).toThrow(

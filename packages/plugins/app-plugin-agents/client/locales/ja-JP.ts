@@ -41,6 +41,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',
+  skillFileUsage: 'スキルのファイル',
   modelSuggestions: {
     design:
       '推論力が最も高いモデルです。方針の検討、アーキテクチャ設計、難しい問題の調査、重要な変更のレビューに向いています。通常の実装、複数パッケージにまたがる変更、提案書の作成もできます。',
@@ -129,6 +130,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'この Chat Agent は利用できません。',
       EFFORT_UNSUPPORTED:
         'このエージェントは選択した推論レベルに対応していません。別のレベルを選択してください。',
+      MODEL_KEY_REQUIRED:
+        'プロバイダー、プロトコル、ホスト、ポートのいずれかを変更した場合は、API キーを再入力してください。',
       MODEL_UNAVAILABLE: 'このモデルは利用できません。',
       NO_CHAT_AGENT: '利用できる Chat Agent がありません。',
       SERVICE_UNAVAILABLE:
@@ -1922,6 +1925,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     restoreSize: 'サイドパネルに戻す',
     openPage: '全画面で開く',
     openInPanel: 'サイドパネルで開く',
+    openInPanelSending: 'メッセージの送信が終わるとサイドパネルで開けます',
     openPageSending: 'メッセージの送信が終わると全画面で開きます',
     focusPageComposer: '入力欄へ移動',
     pageReadOnly: '共有された会話は閲覧のみ可能です',

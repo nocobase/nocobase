@@ -29,6 +29,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       '自分でパスワードをリセットする機能は無効になっています。管理者に依頼してください。',
     PASSWORD_TOO_LONG: 'パスワードが長すぎます。',
+    verificationEmailSent:
+      'ログインする前にメールアドレスの確認が必要です。確認メールを送信しました。受信トレイをご確認ください。',
+    verificationEmailResent:
+      '確認メールを再送信しました。受信トレイをご確認ください。',
     EMAIL_NOT_VERIFIED:
       'サインインする前に、メールアドレスの確認を完了してください。',
     INVALID_TOKEN: 'リンクが正しくないか、有効期限が切れています。',
@@ -71,6 +75,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     TWO_FACTOR_NOT_ENABLED: 'このアカウントには2要素認証が設定されていません。',
     TOTP_ALREADY_ENABLED:
       '2要素認証はすでに設定されています。ページを再読み込みしてください。',
+  },
+  accountMail: {
+    category: 'アカウント',
+    reset: 'パスワードのリセット',
+    verify: 'メールアドレスの確認',
+    request: 'ユーザーがパスワードのリセットを要求したとき。',
+    signup: 'ユーザーが登録するか確認リンクを要求したとき。',
+    recipient: 'アカウントのメールアドレス',
+    rule: '標準のメール送信機能が有効な場合に直接送信します。',
+    language: 'リクエストの言語を使用し、翻訳がない場合は英語を使用します。',
+    app: 'アプリ名',
+    url: 'ワンタイムリンク',
   },
   settings: {
     title: '認証',
@@ -287,6 +303,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       config: '設定場所：{{path}}',
     },
     signIn: {
+      verificationLink:
+        '確認リンクが無効か、有効期限が切れています。パスワードでログインすると、新しい確認メールが届きます。',
       failed: 'サインインできませんでした。もう一度お試しください。',
       notLinked:
         'このアカウントはまだユーザーと連携されていません。別の方法でサインインし、「アカウントとセキュリティ」で連携してください。',

@@ -77,6 +77,8 @@ const frFR: LocaleResource<typeof enUS> = {
     next: 'Suivant',
     page: 'Page {{page}}',
     add: 'Nouvelle tâche',
+    createdWithoutNotification:
+      'Tâche créée, mais la notification n’a pas pu être envoyée.',
     drawerTitle: 'Nouvelle tâche',
     drawerDescription:
       "La création d'une tâche envoie ses informations de base au destinataire.",

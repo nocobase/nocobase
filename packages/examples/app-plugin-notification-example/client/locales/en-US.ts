@@ -71,6 +71,8 @@ const messages = {
     next: 'Next',
     page: 'Page {{page}}',
     add: 'New task',
+    createdWithoutNotification:
+      'Task created, but the notification could not be sent.',
     drawerTitle: 'New task',
     drawerDescription:
       'Creating a task sends its basic information to the assignee.',

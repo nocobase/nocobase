@@ -79,6 +79,7 @@ describe('authentication provider', () => {
   );
 
   it('closes its sender while Auth is still completing and observes both failures', async () => {
+    const releaseAccountTemplates = vi.fn();
     const authClose = Promise.withResolvers<void>();
     const authFailure = new Error('Auth close failed.');
     const senderFailure = new Error('Sender close failed.');
@@ -97,6 +98,7 @@ describe('authentication provider', () => {
           },
         },
         liveSender: sender,
+        releaseAccountTemplates,
       },
     ) as AuthenticationProvider;
 
@@ -111,9 +113,11 @@ describe('authentication provider', () => {
     });
     await Promise.resolve();
     expect(settled).toBe(false);
+    expect(releaseAccountTemplates).not.toHaveBeenCalled();
 
     authClose.reject(authFailure);
     const error = await observed;
+    expect(releaseAccountTemplates).toHaveBeenCalledOnce();
     expect(error).toBeInstanceOf(AggregateError);
     expect((error as AggregateError).message).toBe(
       'Authentication provider shutdown failed.',

@@ -1,7 +1,7 @@
 import { ApiError } from '@nocobase/app-server/router';
 
 import { NOTIFICATION_ERROR_DOMAIN } from '../http-errors.js';
-import type { NotificationLogCursor } from '../store.js';
+import type { NotificationLogCursor } from '@nocobase/notification';
 
 /** An ISO 8601 instant with a time zone, as the store writes `createdAt`; `Date.parse` alone accepts far more. */
 const ISO_INSTANT =

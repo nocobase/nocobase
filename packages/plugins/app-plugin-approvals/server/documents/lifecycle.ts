@@ -54,6 +54,10 @@ export interface DocumentFields {
   readonly id: string | number;
   readonly approvalKey: string;
   readonly refKey: string | null;
+  /** The number its first submission took (`numbering` in approval.json); null on drafts and unnumbered documents. */
+  readonly documentNo?: string | null;
+  /** `<approvalKey>:<documentNo>`, which a unique index keeps unique within the approval. */
+  readonly documentNoKey?: string | null;
   readonly writeBackResults?:
     readonly import('../../shared/hooks.js').WriteBackResult[] | null;
   readonly data: string;

@@ -51,14 +51,14 @@ https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 ## Более 30 готовых корпоративных функций
 
-| Раздел | Встроенные возможности |
-| --- | --- |
-| **Идентификация и доступ** | [Аутентификация](https://www.nocobase.com/ru-RU/features/authentication/) (OIDC, соцсети, LDAP, 2FA, passkeys, API-ключи), [Роли и права](https://www.nocobase.com/ru-RU/features/permissions/) (страницы, действия, строки и поля), [Структура компании](https://www.nocobase.com/ru-RU/features/organization/), [Журналы аудита](https://www.nocobase.com/ru-RU/features/audit/) |
+| Раздел                           | Встроенные возможности                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Идентификация и доступ**       | [Аутентификация](https://www.nocobase.com/ru-RU/features/authentication/) (OIDC, соцсети, LDAP, 2FA, passkeys, API-ключи), [Роли и права](https://www.nocobase.com/ru-RU/features/permissions/) (страницы, действия, строки и поля), [Структура компании](https://www.nocobase.com/ru-RU/features/organization/), [Журналы аудита](https://www.nocobase.com/ru-RU/features/audit/)                                                   |
 | **Процессы и совместная работа** | [Согласования](https://www.nocobase.com/ru-RU/features/approvals/) (описание в коде и визуальный конструктор, голосование, делегирование, предпроверка агентом), [Жизненный цикл записей](https://www.nocobase.com/ru-RU/features/lifecycles/), [Уведомления](https://www.nocobase.com/ru-RU/features/notifications/) (в приложении, почта, SMS, Feishu, DingTalk, Web Push), [Почта](https://www.nocobase.com/ru-RU/features/mail/) |
-| **Данные и файлы** | [База данных](https://www.nocobase.com/ru-RU/features/database/) (несколько подключений, версионируемые миграции и откат), [Файловое хранилище](https://www.nocobase.com/ru-RU/features/storage/) (локальное и S3/OSS, предпросмотр в браузере, доступ на уровне записей), [Печать по шаблонам](https://www.nocobase.com/ru-RU/features/printing/) (Word / Excel / PowerPoint) |
-| **ИИ** | [Бизнес-агенты](https://www.nocobase.com/ru-RU/features/agents/) (облачные и локальные модели, наследование прав, подтверждение человеком), [База знаний](https://www.nocobase.com/ru-RU/features/knowledge/) (версии и ревью, полнотекстовый и семантический поиск, ссылки на источники) |
-| **Разработка и расширения** | [Кодовая база для агентов](https://www.nocobase.com/ru-RU/features/agent-ready/) (единая структура, стандарты, навыки и CLI), [Плагины и извлечение кода](https://www.nocobase.com/ru-RU/features/plugins/) (`eject` по странице или API), [Задачи и сообщения](https://www.nocobase.com/ru-RU/features/jobs/) (расписание, персистентные очереди, транзакционные сообщения) |
-| **Приложения и эксплуатация** | [Развёртывание и обновления](https://www.nocobase.com/ru-RU/features/deployment/) (стандартизированные обновления и автооткат), [Порталы и приложения](https://www.nocobase.com/ru-RU/features/multi-app/), [Мультитенантность](https://www.nocobase.com/ru-RU/features/multi-tenant/), [Отказоустойчивость](https://www.nocobase.com/ru-RU/features/high-availability/) |
+| **Данные и файлы**               | [База данных](https://www.nocobase.com/ru-RU/features/database/) (несколько подключений, версионируемые миграции и откат), [Файловое хранилище](https://www.nocobase.com/ru-RU/features/storage/) (локальное и S3/OSS, предпросмотр в браузере, доступ на уровне записей), [Печать по шаблонам](https://www.nocobase.com/ru-RU/features/printing/) (Word / Excel / PowerPoint)                                                       |
+| **ИИ**                           | [Бизнес-агенты](https://www.nocobase.com/ru-RU/features/agents/) (облачные и локальные модели, наследование прав, подтверждение человеком), [База знаний](https://www.nocobase.com/ru-RU/features/knowledge/) (версии и ревью, полнотекстовый и семантический поиск, ссылки на источники)                                                                                                                                            |
+| **Разработка и расширения**      | [Кодовая база для агентов](https://www.nocobase.com/ru-RU/features/agent-ready/) (единая структура, стандарты, навыки и CLI), [Плагины и извлечение кода](https://www.nocobase.com/ru-RU/features/plugins/) (`eject` по странице или API), [Задачи и сообщения](https://www.nocobase.com/ru-RU/features/jobs/) (расписание, персистентные очереди, транзакционные сообщения)                                                         |
+| **Приложения и эксплуатация**    | [Развёртывание и обновления](https://www.nocobase.com/ru-RU/features/deployment/) (стандартизированные обновления и автооткат), [Порталы и приложения](https://www.nocobase.com/ru-RU/features/multi-app/), [Мультитенантность](https://www.nocobase.com/ru-RU/features/multi-tenant/), [Отказоустойчивость](https://www.nocobase.com/ru-RU/features/high-availability/)                                                             |
 
 **Без привязки к инструментам разработки, моделям и базам данных:**
 
@@ -82,7 +82,7 @@ Read https://docs.nocobase.com/manual/start/create-and-start/ and create a local
 <summary>Или создайте вручную в терминале</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
@@ -131,16 +131,16 @@ my-app/
 <details>
 <summary>Структура этого репозитория</summary>
 
-| Каталог | Содержимое |
-| --- | --- |
-| `packages/app/` | Среда выполнения (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
-| `packages/plugins/` | Функциональные плагины (аутентификация, права, оргструктура, согласования, файлы, уведомления, почта, планировщик, агенты, база знаний, релизы и др.) |
-| `packages/libs/` | Самостоятельные библиотеки (`db` и диалекты SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` и др.) |
-| `packages/templates/` | Стартовый шаблон приложения для `create-app` (`app-template-default`) |
-| `packages/examples/` | Эталонные плагины с примерами использования базовых возможностей |
-| `packages/tools/` | Инструменты генерации, тестирования, установки и сборки (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
-| `ui-library/` | Общая библиотека React-компонентов на Tailwind CSS и Base UI / shadcn |
-| `skills/` | Глобальные навыки для агентов (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
+| Каталог               | Содержимое                                                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | Среда выполнения (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                          |
+| `packages/plugins/`   | Функциональные плагины (аутентификация, права, оргструктура, согласования, файлы, уведомления, почта, планировщик, агенты, база знаний, релизы и др.)                                        |
+| `packages/libs/`      | Самостоятельные библиотеки (`db` и диалекты SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` и др.) |
+| `packages/templates/` | Стартовый шаблон приложения для `create-app` (`app-template-default`)                                                                                                                        |
+| `packages/examples/`  | Эталонные плагины с примерами использования базовых возможностей                                                                                                                             |
+| `packages/tools/`     | Инструменты генерации, тестирования, установки и сборки (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                        |
+| `ui-library/`         | Общая библиотека React-компонентов на Tailwind CSS и Base UI / shadcn                                                                                                                        |
+| `skills/`             | Глобальные навыки для агентов (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                           |
 
 </details>
 

@@ -163,8 +163,8 @@ describe('application config', () => {
       for (const path of ['drive.disks', 'mailers', 'notification.channels']) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          // Application mailers and notification channels are read on use; disks need a restart.
-          apply: path === 'drive.disks' ? 'restart' : 'live',
+          // Application mailers and notification channels are read on use; Drive replaces its disks.
+          apply: 'live',
         });
       }
       const disks = groups.get('drive.disks')!;
@@ -267,8 +267,12 @@ describe('application config', () => {
         await expect(preview(disk)).resolves.toMatchObject({ dryRun: true });
       }
       expect(config.get('drive.disks.custom.location')).toBe('storage/custom');
+      // The deployment keeps its disk anywhere; only a location saved at runtime is bound to the upload directory.
       await expect(
         preview('public', 'drive.disks.custom.visibility'),
+      ).resolves.toMatchObject({ dryRun: true });
+      await expect(
+        preview('storage/logs', 'drive.disks.custom.location'),
       ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
       await expect(preview(fs('storage/logs'))).rejects.toMatchObject({
         code: 'CONFIG_INVALID',

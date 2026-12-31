@@ -12,6 +12,7 @@ export {
 } from '../../../../packages/app/app-client/src/swipe-dismiss.js';
 export { apiClientToken } from '../../../../packages/app/app-client/src/application.js';
 export { ClientApplicationContext } from '../../../../packages/app/app-client/src/application-context.js';
+export { useService } from '../../../../packages/app/app-client/src/hooks.js';
 export { useSubmission } from '../../../../packages/app/app-client/src/submission.js';
 export { usePendingFeedback } from '../../../../packages/app/app-client/src/pending-feedback.js';
 export { usePageBreadcrumb } from '../../../../packages/app/app-client/src/page-breadcrumb.js';

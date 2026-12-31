@@ -127,6 +127,7 @@ describe.each([
     const { container } = app;
     container.instance(databaseManagerToken, database);
     container.instance(authenticationToken, {
+      sendVerificationEmail: () => Promise.resolve(),
       optional: (): MiddlewareHandler => (_context, next) => next(),
       // Signed in as the user named by the request, as a session cookie would.
       required: (): MiddlewareHandler => async (context, next) => {

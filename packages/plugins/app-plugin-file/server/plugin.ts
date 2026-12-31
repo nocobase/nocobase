@@ -16,6 +16,7 @@ export function createFileServerPlugin(
   options: FileServerPluginOptions = {},
 ): AppServerPlugin {
   return defineServerPlugin({
+    locales: () => import('./locales/index.js'),
     baseDir: path.resolve(import.meta.dirname, '..'),
     packageName: '@nocobase/app-plugin-file',
     serviceProviders,

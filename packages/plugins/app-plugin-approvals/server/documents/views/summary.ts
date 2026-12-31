@@ -160,6 +160,7 @@ export function summaryOf(
   return {
     id: String(document.id),
     refKey: visibleReference(model, document.refKey, document.values),
+    documentNo: run.documentNo ?? null,
     approvalKey: run.approvalKey,
     name: modelText(model, model.approval.name, locale),
     icon: model.approval.icon ?? 'file-check',

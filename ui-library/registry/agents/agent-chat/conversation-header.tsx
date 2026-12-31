@@ -41,6 +41,8 @@ export interface ConversationHeaderProps {
   readonly openPageBlocked?: boolean;
   /** From a full-page view: moves the conversation to the side panel. */
   readonly onOpenInPanel?: (() => void) | undefined;
+  /** Shows that button disabled, with why, as `openPageBlocked` does. */
+  readonly openInPanelBlocked?: boolean | undefined;
   /** The conversation is loading: a placeholder stands in for its title. */
   readonly loading?: boolean;
   readonly metadata?: ReactNode;
@@ -67,6 +69,7 @@ export function ConversationHeader({
   onOpenPage,
   openPageBlocked = false,
   onOpenInPanel,
+  openInPanelBlocked = false,
   loading = false,
   metadata,
   summary,
@@ -146,7 +149,12 @@ export function ConversationHeader({
             size='icon-sm'
             data-testid='chat-page-dock'
             aria-label={t('chat.openInPanel')}
-            title={t('chat.openInPanel')}
+            title={t(
+              openInPanelBlocked
+                ? 'chat.openInPanelSending'
+                : 'chat.openInPanel',
+            )}
+            disabled={openInPanelBlocked}
             onClick={onOpenInPanel}
           >
             <PictureInPicture2Icon />

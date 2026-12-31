@@ -7,6 +7,7 @@ import {
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,7 +15,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState, type ReactElement } from 'react';
+import { StrictMode, useState, type ReactElement } from 'react';
 import {
   MemoryRouter,
   Route,
@@ -53,9 +54,10 @@ import {
 } from '../../../client/chat.js';
 import { PageDraftStore } from '../../../client/chat/page-draft.js';
 import enUS from '../../../client/locales/en-US.js';
+import { ConversationWorkspace } from '../../../client/pages/chat/conversation-workspace.js';
 import { ChatPanel } from '../../../client/panel/chat-panel.js';
 import { ConversationPanelFrame } from '../../../client/panel/panel-frame.js';
-import { resetChatDemo } from './fixtures/chat-client.js';
+import { attachmentCalls, resetChatDemo } from './fixtures/chat-client.js';
 import { appResources } from './fixtures/i18n.js';
 
 const runtime = await createTestI18nRuntime({
@@ -69,13 +71,14 @@ const rightToLeft = await createTestI18nRuntime({
   namespaces: { '@nocobase/app-plugin-agents': enUS },
 });
 
-function stubPhoneViewport(): void {
-  vi.stubGlobal('innerWidth', 390);
+function stubViewport(phone: boolean): void {
+  const width = phone ? 390 : 1440;
+  vi.stubGlobal('innerWidth', width);
   vi.stubGlobal('navigator', { userActivation: { isActive: true } });
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
-      matches: query === '(max-width: 767px)',
+      matches: query === (phone ? '(max-width: 767px)' : '(min-width: 1280px)'),
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -85,6 +88,10 @@ function stubPhoneViewport(): void {
       dispatchEvent: vi.fn(),
     })),
   );
+}
+
+function stubPhoneViewport(): void {
+  stubViewport(true);
 }
 
 function makePanelValue(
@@ -203,6 +210,7 @@ function renderMobileChatPanel(): void {
 afterEach(() => {
   cleanup();
   resetChatDemo();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -469,4 +477,267 @@ describe('ChatPanel layered navigation on mobile', () => {
       ),
     );
   });
+});
+
+describe('an unsent message', () => {
+  const OTHER = 'Fix the flaky sign-in test';
+  const TEXT = 'Please check the delivery plan';
+  const FILE = 'delivery-plan.txt';
+
+  function DraftShell(): ReactElement {
+    const { openChat } = useChatPanel();
+    const navigate = useNavigate();
+    return (
+      <>
+        <button
+          type='button'
+          onClick={() => openChat({ conversationId: 'welcome-tour' })}
+        >
+          Open chat
+        </button>
+        <button
+          type='button'
+          onClick={() =>
+            openChat({ pin: { kind: 'order', id: '7', label: 'Order 7' } })
+          }
+        >
+          Ask about order
+        </button>
+        <button type='button' onClick={() => openChat()}>
+          Reopen chat
+        </button>
+        <button
+          type='button'
+          onClick={() =>
+            openChat({ conversationId: 'welcome-tour', draft: 'Suggested' })
+          }
+        >
+          Open with suggestion
+        </button>
+        <button type='button' onClick={() => void navigate(-1)}>
+          Back
+        </button>
+        <Routes>
+          <Route path='/chat' element={<ConversationWorkspace heading='' />} />
+          <Route path='*' element={<div>Other page</div>} />
+        </Routes>
+        <ChatPanel />
+      </>
+    );
+  }
+
+  function renderDraftShell(phone: boolean): void {
+    stubViewport(phone);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, phone ? 390 : 1440, 800),
+    );
+    const store = new PageDraftStore();
+    render(
+      <StrictMode>
+        <TestI18nProvider runtime={runtime}>
+          <MemoryRouter initialEntries={['/list', '/detail']}>
+            <NavigationGuardProvider>
+              <PageDraftStoreContext.Provider value={store}>
+                <ChatProvider>
+                  <DraftShell />
+                </ChatProvider>
+              </PageDraftStoreContext.Provider>
+            </NavigationGuardProvider>
+          </MemoryRouter>
+        </TestI18nProvider>
+      </StrictMode>,
+    );
+  }
+
+  /** The one message box on screen; a closed panel keeps its own, hidden. */
+  const box = (): HTMLElement =>
+    screen.getByRole('textbox', { name: 'Message to the agent' });
+  const composer = (): HTMLElement =>
+    box().closest<HTMLElement>('[data-testid="chat-composer"]')!;
+  const files = (): string[] =>
+    [...composer().querySelectorAll('[data-file-status]')].map(
+      (item) =>
+        `${item.getAttribute('title')?.split(' · ')[0]}:${item.getAttribute('data-file-status')}`,
+    );
+  const settle = (): Promise<void> =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+
+  async function write({ text = TEXT, file = FILE } = {}): Promise<void> {
+    await screen.findByRole('textbox', { name: 'Message to the agent' });
+    if (text) fireEvent.change(box(), { target: { value: text } });
+    if (!file) return;
+    fireEvent.change(within(composer()).getByTestId('chat-attach-input'), {
+      target: { files: [new File(['plan'], file, { type: 'text/plain' })] },
+    });
+    await waitFor(() => expect(files()).toEqual([`${file}:done`]));
+  }
+
+  async function expectDraft(text = TEXT, names = [FILE]): Promise<void> {
+    await waitFor(() => {
+      expect(box()).toHaveValue(text);
+      expect(files()).toEqual(names.map((name) => `${name}:done`));
+    });
+    // Kept, not uploaded again, and never deleted from the server.
+    expect(attachmentCalls.uploaded).toEqual(names);
+    expect(attachmentCalls.discarded).toEqual([]);
+  }
+
+  async function closed(): Promise<void> {
+    await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
+  }
+
+  async function chooseFromList(title: string): Promise<void> {
+    fireEvent.click((await screen.findAllByText(title)).at(0)!);
+    await settle();
+  }
+
+  const conversationTitle = (): string =>
+    screen.getByTestId('conversation-header').textContent?.trim() ?? '';
+
+  it.each(['the close button', 'Back'])(
+    'stays when a phone closes the panel with %s and opens it again',
+    async (way) => {
+      renderDraftShell(true);
+      fireEvent.click(screen.getByText('Open chat'));
+      await write();
+      await settle();
+      if (way === 'Back') fireEvent.click(screen.getByText('Back'));
+      else
+        fireEvent.click(
+          within(screen.getByTestId('chat-panel')).getByLabelText('Close'),
+        );
+      await closed();
+      fireEvent.click(screen.getByText('Reopen chat'));
+      await expectDraft();
+    },
+  );
+
+  it('stays when a phone goes back to the list and opens the same conversation, but not another', async () => {
+    renderDraftShell(true);
+    fireEvent.click(screen.getByText('Open chat'));
+    await screen.findByTestId('chat-panel');
+    const title = conversationTitle();
+    await write();
+    // From the conversation itself, then from the one opened over the list.
+    for (let round = 0; round < 2; round += 1) {
+      fireEvent.click(screen.getByTestId('chat-history-button'));
+      await settle();
+      await chooseFromList(title);
+      await expectDraft();
+    }
+
+    fireEvent.click(screen.getByTestId('chat-history-button'));
+    await settle();
+    await chooseFromList(OTHER);
+    expect(box()).toHaveValue('');
+    expect(files()).toEqual([]);
+    await waitFor(() => expect(attachmentCalls.discarded).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('chat-history-button'));
+    await settle();
+    await chooseFromList(title);
+    expect(box()).toHaveValue('');
+  });
+
+  it('stays when a phone moves it to the full page, goes to the list and opens the same conversation', async () => {
+    renderDraftShell(true);
+    fireEvent.click(screen.getByText('Open chat'));
+    await screen.findByTestId('chat-panel');
+    const title = conversationTitle();
+    await write();
+    fireEvent.click(screen.getByTestId('chat-open-page'));
+    await closed();
+    await expectDraft();
+    fireEvent.click(screen.getByTestId('chat-history-button'));
+    await settle();
+    await chooseFromList(title);
+    await expectDraft();
+
+    fireEvent.click(screen.getByTestId('chat-history-button'));
+    await settle();
+    await chooseFromList(OTHER);
+    expect(box()).toHaveValue('');
+    expect(files()).toEqual([]);
+  });
+
+  it('uploads a file again, once, when the phone panel closed before it was uploaded', async () => {
+    renderDraftShell(true);
+    fireEvent.click(screen.getByText('Open chat'));
+    await write({ file: '' });
+    fireEvent.change(within(composer()).getByTestId('chat-attach-input'), {
+      target: { files: [new File(['plan'], FILE, { type: 'text/plain' })] },
+    });
+    expect(files()).toEqual([`${FILE}:uploading`]);
+    // Sent while it uploads: closing the panel first keeps the message, unsent.
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.click(
+      within(screen.getByTestId('chat-panel')).getByLabelText('Close'),
+    );
+    await closed();
+    fireEvent.click(screen.getByText('Reopen chat'));
+    await waitFor(() => expect(files()).toEqual([`${FILE}:done`]));
+    expect(box()).toHaveValue(TEXT);
+    expect(attachmentCalls.uploaded).toEqual([FILE, FILE]);
+  });
+
+  it('does not come back once it was sent, nor does the suggestion it started from', async () => {
+    renderDraftShell(true);
+    fireEvent.click(screen.getByText('Open with suggestion'));
+    await screen.findByTestId('chat-panel');
+    await waitFor(() => expect(box()).toHaveValue('Suggested'));
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    await waitFor(() => expect(box()).toHaveValue(''));
+    fireEvent.click(
+      within(screen.getByTestId('chat-panel')).getByLabelText('Close'),
+    );
+    await closed();
+    fireEvent.click(screen.getByText('Reopen chat'));
+    await screen.findByTestId('chat-panel');
+    await settle();
+    expect(box()).toHaveValue('');
+  });
+
+  it.each([
+    { carries: 'text and a file', text: TEXT, file: FILE },
+    { carries: 'text alone', text: TEXT, file: '' },
+    { carries: 'a file alone', text: '', file: FILE },
+  ])(
+    'moves between the panel and the full page and back with $carries',
+    async ({ text, file }) => {
+      const names = file ? [file] : [];
+      renderDraftShell(false);
+      fireEvent.click(screen.getByText('Open chat'));
+      await write({ text, file });
+      fireEvent.click(screen.getByText('Ask about order'));
+      const carried = (): string[] =>
+        [...composer().querySelectorAll('[data-chip]')].map(
+          (chip) => chip.textContent ?? '',
+        );
+      expect(carried()).toEqual(['Order 7']);
+      for (let round = 0; round < 2; round += 1) {
+        fireEvent.click(screen.getByTestId('chat-open-page'));
+        await screen.findByTestId('chat-page-dock');
+        await settle();
+        await expectDraft(text, names);
+        fireEvent.click(screen.getByTestId('chat-page-dock'));
+        await screen.findByText('Other page');
+        await settle();
+        await expectDraft(text, names);
+        expect(carried()).toEqual(['Order 7']);
+      }
+      fireEvent.click(
+        within(composer()).getByLabelText(/Order 7$/u, {
+          selector: 'button[aria-label^="Remove"]',
+        }),
+      );
+      expect(carried()).toEqual([]);
+    },
+  );
 });

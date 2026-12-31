@@ -172,6 +172,8 @@ export function describeResetSender(
   };
   if (sources?.passwordReset?.mailer !== undefined)
     return { kind: 'mailer', mailer: sources.passwordReset.mailer };
+  if (sources?.passwordReset?.emailChannel !== undefined)
+    return legacy(sources.passwordReset.emailChannel);
   if (sources?.email)
     return {
       kind: 'inline',
@@ -179,8 +181,6 @@ export function describeResetSender(
         ? { provider: sources.email.provider }
         : {}),
     };
-  if (sources?.passwordReset?.emailChannel !== undefined)
-    return legacy(sources.passwordReset.emailChannel);
   if (factory.defaultMailer)
     return { kind: 'mailer', mailer: factory.defaultMailer };
   return legacy('system-email');

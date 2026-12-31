@@ -6,8 +6,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithApp } from '@nocobase/app-testing/client';
 import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
+import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -22,6 +24,8 @@ import {
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
 import { getVirtualMailFolders } from '../../client/lib/mail-folders.js';
+import mailPlugin from '../../client/index.js';
+import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 import { TooltipProvider } from '../../client/components/ui/tooltip.js';
 import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
@@ -1284,6 +1288,70 @@ describe('[UI][SEC] mail client components and capability states', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('saves a note whose conversation closed behind it', async () => {
+    const message = conversationMessage('noted', 'Alice', 'Hello');
+    const saveNote = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The mailbox is offline.'))
+      .mockResolvedValueOnce(undefined);
+    const labels = {
+      attachmentCount: (count: number) => `${count} attachments`,
+      conversation: (count: number) => `${count} messages`,
+      loadMore: 'Load more',
+      noSubject: '(no subject)',
+      selectMessage: 'Select a message',
+      unknownSender: 'Unknown sender',
+      labels: 'Labels',
+      note: 'Note',
+      notePlaceholder: 'Add a note',
+      saveNote: 'Save note',
+      todo: 'To do',
+    };
+    const actions = {
+      delete: vi.fn(),
+      toggleRead: vi.fn(),
+      toggleStarred: vi.fn(),
+      saveNote,
+    };
+    let closeConversation!: () => void;
+    function Host() {
+      const [open, setOpen] = useState(true);
+      useEffect(() => {
+        closeConversation = () => setOpen(false);
+      }, []);
+      return (
+        <MailConversationView
+          actions={open ? actions : undefined}
+          labels={labels}
+          messages={open ? [{ ...message, note: 'Old' }] : []}
+        />
+      );
+    }
+    await renderWithApp(<Host />, {
+      plugins: [mailPlugin()],
+      namespace: MAIL_PLUGIN_NS,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), {
+      target: { value: 'New' },
+    });
+    act(() => closeConversation());
+    expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    expect(await screen.findByText('The mailbox is offline.')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('New');
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(saveNote).toHaveBeenCalledTimes(2);
+    expect(saveNote).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'noted' }),
+      'New',
+    );
+  });
+
   it('renders every synchronized message in a provider conversation', () => {
     render(
       <MailConversationView
@@ -1322,7 +1390,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       note: 'Existing note',
       labelIds: ['label-1'],
     };
-    render(
+    await renderWithApp(
       <MailConversationView
         actions={{
           delete: vi.fn(),
@@ -1358,6 +1426,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
         onLoadMore={vi.fn()}
         subject='Project update'
       />,
+      { plugins: [mailPlugin()], namespace: MAIL_PLUGIN_NS },
     );
 
     expect(

@@ -1,4 +1,9 @@
-import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import {
+  useId,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { EllipsisVerticalIcon } from 'lucide-react';
 import { Button } from './ui/button.js';
 import {
@@ -9,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** One action on a table row or phone card. */
 export interface RowAction {
@@ -23,6 +29,8 @@ export interface RowAction {
   readonly destructive?: boolean;
   /** Unavailable for now, such as while the action runs; hide what the viewer may never do instead. */
   readonly disabled?: boolean;
+  /** Why the action is unavailable: the tooltip of its menu item while it is `disabled`. */
+  readonly disabledReason?: string;
 }
 
 export interface RowActionsProps {
@@ -126,14 +134,28 @@ function RowActionItem({
 }: {
   readonly action: RowAction;
 }): ReactElement {
-  return (
+  const reasonId = useId();
+  const reason = action.disabled ? action.disabledReason : undefined;
+  const item = (
     <DropdownMenuItem
       variant={action.destructive ? 'destructive' : 'default'}
       disabled={action.disabled}
       onClick={action.onClick}
       render={action.render}
+      // A disabled item ignores the pointer by default, which would keep its tooltip from opening.
+      className={reason ? 'data-disabled:pointer-events-auto' : undefined}
+      aria-describedby={reason ? reasonId : undefined}
     >
       {action.label}
     </DropdownMenuItem>
+  );
+  if (!reason) return item;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={item} closeOnClick={false} />
+      <TooltipContent id={reasonId} side='left'>
+        {reason}
+      </TooltipContent>
+    </Tooltip>
   );
 }

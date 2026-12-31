@@ -1,7 +1,13 @@
 import { SkillBundleSchema } from '@nocobase/agent-protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { readZip, writeZip } from '../server/core/skills/index.js';
+import {
+  createSkillBlobs,
+  readZip,
+  recordSkillBlobDisk,
+  writeZip,
+} from '../server/core/skills/index.js';
+import { memoryDisk } from '../server/core/skills/blobs.js';
 import { SKILL_FILE_MAX_BYTES } from '../shared/skills.js';
 import { claim, createHarness, skillMd, type Harness } from './harness.js';
 
@@ -366,6 +372,40 @@ describe('skill storage', () => {
       '---\nname: release-notes\ndescription: >\n  How we write\n  release notes.\nlicense: MIT\n---\n\n# Release notes\n',
     );
     expect(entries[1]!.bytes).toEqual(PNG);
+  });
+
+  it('reads and deletes contents on the disk that holds them after new ones go elsewhere', async () => {
+    h = await createHarness();
+    const { tx } = h.services;
+    const disks = { local: memoryDisk(), archive: memoryDisk() };
+    const chosen: { disk?: keyof typeof disks } = {};
+    // No cache, as in a process that has not read the contents yet.
+    const open = () =>
+      createSkillBlobs({
+        tx,
+        clock: h.clock,
+        cacheBytes: 0,
+        diskName: () => chosen.disk,
+        disk: (name) => disks[(name as keyof typeof disks) ?? 'local'],
+      });
+    // Stored by a release that recorded no disk, then recorded when the application starts.
+    const old = await open().store(Buffer.from('before the upgrade'));
+    await recordSkillBlobDisk(tx.read(), 'local');
+
+    chosen.disk = 'archive';
+    const fresh = await open().store(Buffer.from('after the switch'));
+    await recordSkillBlobDisk(tx.read(), 'archive');
+    expect(disks.local.keys()).toEqual([`skills/blobs/${old.hash}`]);
+    expect(disks.archive.keys()).toEqual([`skills/blobs/${fresh.hash}`]);
+    for (const [blob, text] of [
+      [old, 'before the upgrade'],
+      [fresh, 'after the switch'],
+    ] as const)
+      expect(Buffer.from(await open().read(blob.hash)).toString()).toBe(text);
+
+    h.clock.advance(2 * 60 * 60_000);
+    expect(await open().collect(async () => new Set(), 60 * 60_000)).toBe(2);
+    expect([...disks.local.keys(), ...disks.archive.keys()]).toEqual([]);
   });
 
   it('collects contents no version names once they are unused for an hour', async () => {

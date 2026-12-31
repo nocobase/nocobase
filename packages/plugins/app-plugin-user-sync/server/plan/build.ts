@@ -572,9 +572,9 @@ function profileOf(
     changes.push({ field: 'name', from: account.name, to: user.name });
   }
   if (user.email && wantsEmail(input, account, user.email)) {
+    const takenByAnother = base.byEmail && base.byEmail !== account.id;
     const free =
-      (!base.byEmail || base.byEmail === account.id) &&
-      (claims.emails.get(user.email)?.length ?? 0) <= 1;
+      !takenByAnother && (claims.emails.get(user.email)?.length ?? 0) <= 1;
     if (free) {
       profile.email = user.email;
       changes.push({
@@ -583,7 +583,8 @@ function profileOf(
         from: isPlaceholder(account.email) ? null : account.email,
         to: user.email,
       });
-    } else if (policy.updateEmail) notes.push({ code: 'EMAIL_KEPT' });
+    } else if (policy.updateEmail || takenByAnother)
+      notes.push({ code: 'EMAIL_KEPT' });
   }
   return {
     plan: { ...planned, ...(changes.length ? { profile } : {}) },

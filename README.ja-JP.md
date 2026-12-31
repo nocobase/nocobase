@@ -51,14 +51,14 @@ https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 ## すぐに使える 30 以上の企業向け機能
 
-| カテゴリ | 内蔵機能 |
-| --- | --- |
-| **ID とアクセス権限** | [認証とログイン](https://www.nocobase.com/ja-JP/features/authentication/)（OIDC、ソーシャルログイン、LDAP、2FA、パスキー、API キー）、[ロールと権限](https://www.nocobase.com/ja-JP/features/permissions/)（画面・操作・行レベル・フィールド）、[組織管理](https://www.nocobase.com/ja-JP/features/organization/)、[監査ログ](https://www.nocobase.com/ja-JP/features/audit/) |
+| カテゴリ                           | 内蔵機能                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ID とアクセス権限**              | [認証とログイン](https://www.nocobase.com/ja-JP/features/authentication/)（OIDC、ソーシャルログイン、LDAP、2FA、パスキー、API キー）、[ロールと権限](https://www.nocobase.com/ja-JP/features/permissions/)（画面・操作・行レベル・フィールド）、[組織管理](https://www.nocobase.com/ja-JP/features/organization/)、[監査ログ](https://www.nocobase.com/ja-JP/features/audit/)                     |
 | **ワークフローとコラボレーション** | [承認](https://www.nocobase.com/ja-JP/features/approvals/)（コード定義・ビジュアルデザイナー、投票、代理承認、エージェント事前確認）、[レコードライフサイクル](https://www.nocobase.com/ja-JP/features/lifecycles/)、[通知](https://www.nocobase.com/ja-JP/features/notifications/)（アプリ内・メール・SMS・Feishu・DingTalk・Web Push）、[メール](https://www.nocobase.com/ja-JP/features/mail/) |
-| **データとファイル** | [データベース](https://www.nocobase.com/ja-JP/features/database/)（マルチ接続、バージョン管理されたマイグレーションとロールバック）、[ファイルストレージ](https://www.nocobase.com/ja-JP/features/storage/)（ローカル・S3/OSS、ブラウザプレビュー、レコード単位の権限）、[テンプレート印刷](https://www.nocobase.com/ja-JP/features/printing/)（Word / Excel / PowerPoint） |
-| **AI** | [業務エージェント](https://www.nocobase.com/ja-JP/features/agents/)（クラウド・ローカルモデル、権限継承、重要操作の人間確認）、[ナレッジベース](https://www.nocobase.com/ja-JP/features/knowledge/)（版管理とレビュー、全文・セマンティック検索、引用元表示） |
-| **開発と拡張** | [エージェント対応コードベース](https://www.nocobase.com/ja-JP/features/agent-ready/)（統一構成、規約、Skills、CLI）、[プラグインと eject](https://www.nocobase.com/ja-JP/features/plugins/)（画面・API 単位での `eject`）、[ジョブとメッセージング](https://www.nocobase.com/ja-JP/features/jobs/)（スケジュール実行、永続キュー、トランザクションメッセージ） |
-| **マルチアプリと運用** | [デプロイとアップグレード](https://www.nocobase.com/ja-JP/features/deployment/)（標準アップグレードと自動ロールバック）、[マルチポータルとマルチアプリ](https://www.nocobase.com/ja-JP/features/multi-app/)、[マルチテナント](https://www.nocobase.com/ja-JP/features/multi-tenant/)、[クラスタ高可用性](https://www.nocobase.com/ja-JP/features/high-availability/) |
+| **データとファイル**               | [データベース](https://www.nocobase.com/ja-JP/features/database/)（マルチ接続、バージョン管理されたマイグレーションとロールバック）、[ファイルストレージ](https://www.nocobase.com/ja-JP/features/storage/)（ローカル・S3/OSS、ブラウザプレビュー、レコード単位の権限）、[テンプレート印刷](https://www.nocobase.com/ja-JP/features/printing/)（Word / Excel / PowerPoint）                       |
+| **AI**                             | [業務エージェント](https://www.nocobase.com/ja-JP/features/agents/)（クラウド・ローカルモデル、権限継承、重要操作の人間確認）、[ナレッジベース](https://www.nocobase.com/ja-JP/features/knowledge/)（版管理とレビュー、全文・セマンティック検索、引用元表示）                                                                                                                                     |
+| **開発と拡張**                     | [エージェント対応コードベース](https://www.nocobase.com/ja-JP/features/agent-ready/)（統一構成、規約、Skills、CLI）、[プラグインと eject](https://www.nocobase.com/ja-JP/features/plugins/)（画面・API 単位での `eject`）、[ジョブとメッセージング](https://www.nocobase.com/ja-JP/features/jobs/)（スケジュール実行、永続キュー、トランザクションメッセージ）                                    |
+| **マルチアプリと運用**             | [デプロイとアップグレード](https://www.nocobase.com/ja-JP/features/deployment/)（標準アップグレードと自動ロールバック）、[マルチポータルとマルチアプリ](https://www.nocobase.com/ja-JP/features/multi-app/)、[マルチテナント](https://www.nocobase.com/ja-JP/features/multi-tenant/)、[クラスタ高可用性](https://www.nocobase.com/ja-JP/features/high-availability/)                              |
 
 **コーディングツール、モデル、データベースに縛られません：**
 
@@ -82,7 +82,7 @@ https://docs.nocobase.com/ja-JP/manual/start/create-and-start/ を読み、こ�
 <summary>またはターミナルから手動で作成する</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
@@ -131,16 +131,16 @@ my-app/
 <details>
 <summary>このリポジトリのディレクトリ構成</summary>
 
-| ディレクトリ | 内容 |
-| --- | --- |
-| `packages/app/` | アプリケーションランタイム（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`） |
-| `packages/plugins/` | 機能プラグイン（認証、権限、組織、承認、ファイル、通知、メール、スケジューラ、エージェント、ナレッジ、リリース管理など） |
-| `packages/libs/` | 独立ライブラリ（`db` と各 SQL 方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` など） |
-| `packages/templates/` | `create-app` で生成されるスターターテンプレート（`app-template-default`） |
-| `packages/examples/` | 各内蔵機能の実装例を示すリファレンスプラグイン |
-| `packages/tools/` | スキャフォールディング、テスト、導入、ビルドツール（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`） |
-| `ui-library/` | Tailwind CSS と Base UI / shadcn ベースの共通 React UI コンポーネントライブラリ |
-| `skills/` | グローバルエージェントスキル（`nocobase-create-app`、`nocobase-app-installer`、`nocobase-app-plugin-development`） |
+| ディレクトリ          | 内容                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | アプリケーションランタイム（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`）                                                  |
+| `packages/plugins/`   | 機能プラグイン（認証、権限、組織、承認、ファイル、通知、メール、スケジューラ、エージェント、ナレッジ、リリース管理など）                                                        |
+| `packages/libs/`      | 独立ライブラリ（`db` と各 SQL 方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` など） |
+| `packages/templates/` | `create-app` で生成されるスターターテンプレート（`app-template-default`）                                                                                                       |
+| `packages/examples/`  | 各内蔵機能の実装例を示すリファレンスプラグイン                                                                                                                                  |
+| `packages/tools/`     | スキャフォールディング、テスト、導入、ビルドツール（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`）                                               |
+| `ui-library/`         | Tailwind CSS と Base UI / shadcn ベースの共通 React UI コンポーネントライブラリ                                                                                                 |
+| `skills/`             | グローバルエージェントスキル（`nocobase-create-app`、`nocobase-app-installer`、`nocobase-app-plugin-development`）                                                              |
 
 </details>
 

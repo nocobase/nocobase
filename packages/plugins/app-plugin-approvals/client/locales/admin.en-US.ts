@@ -177,6 +177,60 @@ const admin = {
         'Conditions are evaluated by priority; the default branch runs when none matches. A branch may have no nodes.',
     },
   },
+  environmentPeople: {
+    modified: 'Modified in this environment',
+    saving: 'Saving…',
+    autoSaved: 'Saved automatically',
+    unsaved: 'Unsaved changes',
+    saveFailed: 'The change was not saved.',
+    restore: 'Restore default',
+    restored: '“{{step}}” uses its default people again',
+    restoreTitle: 'Restore the default people of “{{step}}”?',
+    restoreDescription:
+      'The people set in this environment are removed, and these take part again:',
+    discard: 'Discard',
+    everyoneLocked:
+      'Only the flow definition can let everyone start this approval.',
+    applicantNote: 'The person who submitted the request.',
+    needPeople: 'Add at least one person, role or other selection.',
+    defaultsChanged:
+      'The flow’s default people have changed. This environment still uses its own.',
+    newDefault: 'New default',
+    keep: 'Keep current people',
+    kept: '“{{step}}” keeps its current people',
+    missingStep: 'Choose people before this version can be used.',
+    unavailableStep:
+      'A role, department or other item chosen here no longer exists. Choose people again.',
+    copy: 'Copy as new version',
+    copied: 'V{{no}} created as a copy. It is not in use yet.',
+    frozenNotice:
+      'This version has been used, so its flow and people can no longer change. Only people can change in a new version, and they apply to new requests once it is in use.',
+    activeNotice:
+      'This version is in use, and changing it directly needs permission to publish. Only people can change in a new version, and they apply to new requests once a publisher uses it.',
+    missingNotice: 'Choose people for these steps before using this version.',
+    defaultsNotice:
+      'The default people of these steps have changed. This environment still uses its own.',
+    finishEditing: 'Finish your people changes first.',
+    group_subject: 'Related to the applicant',
+    group_fixed: 'Specific people',
+    group_variables: 'From the form',
+    previewFor: 'Preview for applicant',
+    on: 'On',
+    off: 'Off',
+    replace: 'Replace people',
+    replaceTitle: 'Replace a person',
+    replaceDescription:
+      'Replace one person with another in every step of this version that names them. Roles, departments and other conditions stay as they are.',
+    replaceFrom: 'Replace',
+    replaceTo: 'With',
+    replaceSteps: '{{name}} is named in: {{steps}}',
+    replaceAction: 'Replace',
+    replaced: '{{from}} replaced with {{to}}',
+    useTitle: 'Use V{{no}}?',
+    useDescription:
+      'New requests will follow V{{no}}. Requests in progress keep their version and its people.',
+    samePeople: 'Only people changed, same flow as V{{no}}',
+  },
   versionPage: {
     tabs: {
       flow: 'Flow',
@@ -200,7 +254,104 @@ const admin = {
     },
   },
   events: {
+    definedSlot: 'Defined',
+    undefinedSlot: 'Not defined',
+    noDescription: 'This version has no business description for this action.',
+    condition: 'Trigger condition: {{conditions}}',
+    blockingSubmission: 'This event can reject the current submission.',
+    blockingAction: 'This event can reject the current task action.',
+    read: 'Read {{name}}',
+    write: 'Write {{name}}',
+    call: 'Call {{name}}',
+    set: 'Set {{name}}',
     refKey: 'Set reference key',
+    empty: 'No event defined yet',
+    onlyDefined: 'Defined only',
+    separator: '; ',
+    sentence: '{{first}}.',
+    sentences: '{{first}}. {{second}}.',
+    when: 'Runs when',
+    blockable: 'Can block',
+    blocks: 'Blocks',
+    effects: 'Effects',
+    noEffects: 'Reads and writes no business tables',
+    viewCode: 'View code',
+    hideCode: 'Hide code',
+    moments: 'Trigger points',
+    definedEvents: 'Defined events',
+    kind: {
+      validate: 'Validate',
+      compute: 'Compute',
+      write: 'Write',
+      function: 'Call function',
+      custom: 'Custom',
+    },
+    about: {
+      beforeStart:
+        'Runs when the applicant clicks Submit and can reject the submission',
+      afterStart: 'Runs after the submission is saved',
+      afterEnter: 'Runs once when the node starts',
+      beforeAct:
+        'Runs before an action on the task is saved and can reject that action',
+      afterAct: 'Runs after an action on the task is saved',
+      afterLeave: 'Runs once when the node finishes and the flow moves on',
+      afterEnd:
+        'Runs once after the approval is approved, rejected, canceled or terminated',
+    },
+    more: {
+      beforeStart:
+        'It also runs when a returned or withdrawn request is submitted again',
+      afterStart:
+        'It also runs when a returned or withdrawn request is submitted again',
+      beforeAct: 'It runs for every action of every approver',
+      afterAct: 'It runs for every action of every approver',
+    },
+    short: {
+      beforeStart: 'Before',
+      afterStart: 'After',
+      afterEnter: 'Enter',
+      beforeAct: 'Before',
+      afterAct: 'After',
+      afterLeave: 'Exit',
+      afterEnd: 'After',
+    },
+    act: {
+      start: 'Submit',
+      approve: 'Approve',
+      handle: 'Handle',
+      cc: 'CC',
+      end: 'End',
+    },
+    loop: { approve: 'Each approver', handle: 'Each assignee' },
+    beforeStart: 'Before submission',
+    afterStart: 'After submission',
+    afterEnd: 'After completion',
+    afterEnter: 'After node entry',
+    beforeAct: 'Before action',
+    afterAct: 'After action',
+    afterLeave: 'After node exit',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    withdrawn: 'Canceled',
+    terminated: 'Terminated',
+    returned: 'Returned',
+    cancelled: 'Canceled',
+    approve: 'Approve',
+    reject: 'Reject',
+    done: 'Complete',
+    return: 'Return',
+    addSigner: 'Add signer',
+    agree: 'Agree',
+    disagree: 'Disagree',
+    transfer: 'Transfer',
+    assign: 'Assign',
+    autoApprove: 'Auto-approve',
+    code: 'Code',
+    none: 'No events yet',
+    noneHint:
+      'Events run code when someone submits, an assignee acts or the approval ends.',
+    without: 'Trigger points without an event',
+    withoutEmpty: 'No events on this node. Its trigger points:',
   },
   status: {
     enabled: 'Enabled',
@@ -212,6 +363,8 @@ const admin = {
       'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
   },
   list: {
+    importFailed: 'Could not import the new version of “{{name}}”',
+    stillActive: 'Version {{no}} is still active.',
     open: 'Open',
     denied: 'You cannot see approval flows',
     deniedHint: 'The Flows tab needs the “View approval flows” permission.',
@@ -507,6 +660,22 @@ const admin = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'No summary fields yet',
     notifyTitle: 'New approval: {{name}}',
+    numbering: {
+      title: 'Document number',
+      hint: 'Each approval numbers its documents on their first submission. Leave the format blank to show document IDs.',
+      off: 'Not set. Documents show their ID.',
+      sequence: 'Sequence',
+      date: { YYYY: 'Year', YYYYMM: 'Year and month', YYYYMMDD: 'Date' },
+      dateHint:
+        'Dates can combine YYYY or YY, MM and DD in any order, such as {{date}}.',
+      reset: {
+        year: 'The sequence restarts at 1 each year.',
+        month: 'The sequence restarts at 1 each month.',
+        day: 'The sequence restarts at 1 each day.',
+        never: 'The sequence never restarts.',
+      },
+      timeZone: 'Dates use the {{timeZone}} time zone.',
+    },
     originalTitle: 'Original title',
     pending: 'Waiting',
     preview: 'To-do list preview',
@@ -641,6 +810,20 @@ const admin = {
     switch: 'Switch version',
     conflictBadge: 'Review migrated conflicts',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Add a sequence, such as {{sequence}}.',
+        sequenceMultiple:
+          'Character {{position}}: “{{token}}” is a second sequence. Keep only one.',
+        yearMissing:
+          'Character {{position}}: “{{token}}” needs a year. Add YYYY or YY.',
+        monthMissing:
+          'Character {{position}}: “{{token}}” has a day without a month. Add MM.',
+        yearMonthMissing:
+          'Character {{position}}: “{{token}}” has a day without a year and a month. Add YYYY or YY, and MM.',
+        placeholder:
+          'Character {{position}}: “{{token}}” is not supported. Use a sequence such as {{sequence}}, or a date made of YYYY, YY, MM and DD, such as {{date}}.',
+        tooLong: 'The format can have at most {{max}} characters.',
+      },
       summaryTooMany:
         'The summary lists {{count}} fields; an approval card shows only the first {{max}}.',
     },
@@ -742,6 +925,7 @@ const admin = {
       document: {
         url: 'Approval link',
         id: 'Approval ID',
+        documentNo: 'Document number',
         title: 'Approval title',
         refKey: 'Reference key',
         status: 'Approval status',
@@ -784,6 +968,8 @@ const admin = {
     invalid: 'Review {{file}} in the code view.',
     missingTranslation:
       'No {{language}} translation yet. Recipients who read {{language}} get the {{source}} text shown here; edit it to translate.',
+    missingTranslationReadOnly:
+      'No {{language}} translation yet. Recipients who read {{language}} get the {{source}} text shown here.',
     inheritedFile: 'Approval-wide defaults inherit the application templates.',
     recipients: {
       todo: 'Assignee',
@@ -802,6 +988,136 @@ const admin = {
       rejected: 'Rejected',
       returned: 'Returned for changes',
       terminated: 'Terminated',
+    },
+    manageGlobalTemplates: 'Manage global templates',
+    policySection: 'Delivery channels',
+    modeDefaultTitle: 'Use application defaults',
+    modeDefaultDesc: 'Follow system default channels',
+    modeCustomTitle: 'Specify channels for this approval',
+    modeCustomDesc: 'Choose channels for all events here',
+    modeMuteTitle: 'Turn off all notifications',
+    modeMuteDesc: 'Pause reminders for every event',
+    channelNotConfigured: 'Not configured',
+    defaultChannelsHint:
+      'Application defaults (read-only). Switch to “Specify channels for this approval” to change.',
+    defaultChannelsReadOnlyHint:
+      'Follows the application default channels and global templates. To change the default text, go to “Manage global templates”.',
+    customChannelsLastHint:
+      'Keep at least one channel, or choose “Turn off all notifications”.',
+    customChannelsHint:
+      'Applies to all events without a channel override; message text continues to inherit global templates.',
+    muteBanner:
+      'All notifications are turned off for this approval. Assignees and applicants must check the approval center directly.',
+    muteSavedRulesHint:
+      'Existing custom rules ({{count}}) are preserved and will take effect again when notifications are re-enabled.',
+    muteSavedRulesReadOnlyHint:
+      'Existing custom rules ({{count}}) are kept but not in effect.',
+    activeEventsHint:
+      'Active events (click any event to preview the default template or add a custom rule)',
+    activeEventsReadOnlyHint:
+      'Active events (click any event to preview the global default text)',
+    nodeRuleCount: '(+{{count}} nodes)',
+    customRulesSection: 'Custom rules',
+    addCustomRule: 'Add custom rule',
+    scopeColumn: 'Scope',
+    copyColumn: 'Message text',
+    enabledColumn: 'Enabled',
+    scopeFlow: 'Entire approval',
+    scopeNode: 'Node: {{name}}',
+    deliveryOff: 'Do not send',
+    deliveryOverrideBadge: 'Override',
+    deliveryFollowApproval: 'Follow approval ({{channels}})',
+    copyCustomBadge: 'Custom',
+    copyFollowApproval: 'Follow approval text',
+    copyGlobalDefault: 'Global default',
+    emptyRulesTitle: 'No custom rules yet',
+    emptyRulesDesc:
+      'All events use the delivery channels above and global default templates.',
+    redundantBadge: 'Matches default policy',
+    redundantHint:
+      'Both channels and text follow defaults. Click the row to customize or',
+    redundantReadOnlyHint: 'Both channels and text follow defaults.',
+    removeRule: 'Remove rule',
+    ruleRemoved: 'Removed custom rule and restored defaults.',
+    ruleEnabledToast: 'Enabled notifications for {{name}} ({{scope}}).',
+    ruleDisabledToast: 'Disabled notifications for {{name}} ({{scope}}).',
+    ruleEnabledRedundantToast:
+      'Enabled {{name}}. It now matches default settings; click the row to customize or remove this rule.',
+    previewBanner:
+      'Not customized yet. Uses the channels above ({{channels}}) and the application global template.',
+    previewReadOnlyBanner:
+      'Sent through {{channels}}, with the application global template.',
+    previewDefaultHeading: 'Current default text preview',
+    editGlobalDefault: 'Edit global default',
+    addRuleForEvent: 'Add custom rule for this event',
+    addRuleTitle: 'Add custom rule',
+    editRuleTitle: 'Edit custom rule',
+    viewRuleTitle: 'Custom rule',
+    ruleDrawerDesc:
+      'Configure delivery channels and message text independently; unchanged parts continue to inherit defaults.',
+    scopeTaken: ' (already has rule)',
+    duplicateRuleWarning:
+      'A custom rule already exists for {{event}} ({{scope}}).',
+    openExistingRule: 'Open existing rule',
+    ruleDeliveryInherit: 'Follow approval channels',
+    ruleDeliveryCustom: 'Specify channels',
+    ruleDeliveryCustomDesc: 'Override channels for this scope',
+    ruleDeliveryOff: 'Do not send',
+    ruleDeliveryOffDesc: 'Turn off reminders for this scope',
+    ruleDeliveryPaused: 'Paused',
+    customCopyToggle: 'Customize message text',
+    customCopyFollowGlobal: 'Leave unchecked to follow global template',
+    customCopyFollowApproval: 'Leave unchecked to follow approval text',
+    sharedCopyTab: 'Shared (all channels)',
+    addChannelCopy: 'Channel-specific text',
+    removeChannelCopy: 'Remove channel override',
+    channelCopyHint:
+      'Overrides only {{channel}}. Remove to follow the shared text.',
+    channelCopyPreviewNote:
+      'Note: {{channel}} has custom text that takes precedence when sending.',
+    emailAutoLinkPreview:
+      'Appended automatically when no link variable is in the email body',
+    noOpAddWarning:
+      'Customize at least the channels or message text: choose “Specify channels”, “Do not send”, or check “Customize message text”.',
+    noOpEditWarning:
+      'Channels and text both match defaults, which is identical to having no rule. Delete it to restore defaults, or customize the text.',
+    deleteAndRestore: 'Delete and restore default',
+    deleteRule: 'Delete rule',
+    saveRule: 'Save rule',
+    ruleAddedToast: 'Added custom rule for {{event}} ({{scope}}).',
+    ruleSavedToast: 'Saved rule changes.',
+    closeDrawer: 'Close',
+    cancel: 'Cancel',
+    enableRuleAria: 'Enable {{name}} notifications',
+    nodeSummaryTitle: 'Notification settings',
+    nodeSummaryDefaultChannels: 'Approval default channels: {{channels}}',
+    nodeSummaryMuted: 'All notifications are turned off for this approval',
+    nodeSummaryFollowAll:
+      'All events for this node follow the approval settings.',
+    nodeSummaryAddRule: 'Add rule for this node',
+    nodeSummaryAllConfigured: 'All events configured',
+    nodeSummaryGoToPage: 'Open Notifications tab',
+    nodeSummaryEdit: 'Edit',
+    nodeSummaryView: 'View',
+    discardTitle: 'Discard your changes?',
+    discardHint:
+      'The changes to this rule are lost if you leave without saving.',
+    nodeSummaryChannels: 'Channels: {{channels}}',
+    nodeSummaryCustomCopy: 'Custom text',
+    nodeSummaryFollowDefault: 'Follows defaults',
+    offHints: {
+      todo: 'Assignees will not receive task reminders and must check the approval center; the flow may stall.',
+      unassigned:
+        'Approval administrators will not be notified when a step has no assignee.',
+      cc: 'Copied people will not be notified and must check the approval center.',
+      approved: 'Applicants will not be notified when the approval finishes.',
+      rejected:
+        'Applicants will not be notified when the approval is rejected.',
+      returned:
+        'Applicants will not be notified when the approval is returned for changes.',
+      terminated:
+        'Applicants will not be notified when an administrator terminates the approval.',
+      default: 'Recipients will not receive reminders for this event.',
     },
     triggers: {
       todo: 'When a task becomes actionable, notify its assignee.',
