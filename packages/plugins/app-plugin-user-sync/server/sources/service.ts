@@ -33,7 +33,11 @@ import {
   withValue,
   type Values,
 } from '../../shared/values.js';
-import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import {
+  SOURCES_PATH,
+  type SourceEntry,
+  type StoredSource,
+} from '../config.js';
 import { checkpoint } from '../sync/checkpoint.js';
 import { isAlwaysIgnored, latestDecisions } from '../sync/decisions.js';
 import type {
@@ -70,6 +74,8 @@ import {
   secretsToEnterAgain,
   userSettings,
   visibleSettings,
+  readSource,
+  storeSource,
   type CheckedSettings,
 } from './settings.js';
 
@@ -643,7 +649,10 @@ export function createSourceService(
     async create(text, input, actor) {
       const id = randomBytes(8).toString('hex');
       await save(text, actor, async () => ({
-        change: entries.planCreate(id, await checked(text, input)),
+        change: entries.planCreate(
+          id,
+          storeSource(await checked(text, input), types.get(input.sourceType)),
+        ),
         result: undefined,
       }));
       return describe(text, id, requireEntry(text, id));
@@ -668,7 +677,13 @@ export function createSourceService(
             });
         }
         // Setting the entry as a whole also removes the values that were emptied.
-        return { change: entries.planCreate(id, next), result: undefined };
+        return {
+          change: entries.planCreate(
+            id,
+            storeSource(next, types.get(next.sourceType)),
+          ),
+          result: undefined,
+        };
       });
       return describe(text, id, requireEntry(text, id));
     },
@@ -932,4 +947,39 @@ function isRevisionConflict(error: unknown): boolean {
 
 function isApiError(error: unknown): boolean {
   return error instanceof Error && error.name === 'ApiError';
+}
+
+/** Run after all providers have registered their fields. Never copy file or environment overrides into the store. */
+export async function migrateSourceSettings(
+  config: AppConfigAccessor,
+  types: UserSyncSourceTypeRegistry,
+): Promise<void> {
+  if (
+    !config.update ||
+    !config.layers ||
+    !config.revisions ||
+    !config
+      .namedEntries?.()
+      .some(({ path, writable }) => path === SOURCES_PATH && writable)
+  )
+    return;
+  const expectedRevision = config.revisions().store;
+  const stored = valueAt(
+    config.layers({ redacted: false }).store,
+    SOURCES_PATH,
+  );
+  if (!isGroup(stored)) return;
+  const changes = [];
+  for (const [id, raw] of Object.entries(stored)) {
+    if (!isGroup(raw) || !/^[a-z0-9]{1,32}$/u.test(id)) continue;
+    const entry = readSource(raw as unknown as StoredSource);
+    const next = storeSource(entry, types.get(entry.sourceType));
+    if (!isDeepStrictEqual(raw, next))
+      changes.push({
+        op: 'set' as const,
+        path: SOURCES_PATH + '.' + id,
+        value: next,
+      });
+  }
+  if (changes.length) await config.update(changes, { expectedRevision });
 }

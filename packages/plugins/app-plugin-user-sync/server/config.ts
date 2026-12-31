@@ -18,7 +18,7 @@ export interface SourceEntry {
   readonly authenticator?: string;
   /** The authenticator's name when the source was saved, shown once it is gone. */
   readonly authenticatorLabel?: string;
-  /** Sealed as a whole: the framework does not know which settings of another plugin are secret. */
+  /** At rest these two groups contain secrets, unrecognized fields and legacy settings. */
   readonly connection?: Values;
   readonly options?: Values;
   readonly users?: {
@@ -40,8 +40,13 @@ export interface SourceEntry {
   readonly confirmedRunId?: string;
 }
 
+export interface StoredSource extends SourceEntry {
+  readonly ordinaryConnection?: Values;
+  readonly ordinaryOptions?: Values;
+}
+
 export interface UserSyncConfig {
-  readonly sources?: Readonly<Record<string, SourceEntry | undefined>>;
+  readonly sources?: Readonly<Record<string, StoredSource | undefined>>;
 }
 
 const COMMON = [
@@ -49,6 +54,7 @@ const COMMON = [
   'sourceType',
   'sourceTypeLabel',
   'options',
+  'ordinaryOptions',
   'users',
   'departments',
   'createdAt',
@@ -69,7 +75,7 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
         by: 'connectionMode',
         fields: {
           authenticator: [...COMMON, 'authenticator', 'authenticatorLabel'],
-          standalone: [...COMMON, 'connection'],
+          standalone: [...COMMON, 'connection', 'ordinaryConnection'],
         },
       },
     },
@@ -82,6 +88,8 @@ export const userSyncConfig: AppConfigFactory<UserSyncConfig> =
       'sources.*.authenticatorLabel',
       'sources.*.connection.**',
       'sources.*.options.**',
+      'sources.*.ordinaryConnection.**',
+      'sources.*.ordinaryOptions.**',
       'sources.*.users.*',
       'sources.*.departments.*',
       'sources.*.createdAt',

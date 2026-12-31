@@ -12,8 +12,8 @@ import {
   withValue,
   type Values,
 } from '../../shared/values.js';
-import type { SourceEntry } from '../config.js';
-import type { UserSyncField } from '../source-types.js';
+import type { SourceEntry, StoredSource } from '../config.js';
+import type { UserSyncField, UserSyncSourceType } from '../source-types.js';
 import { invalidSetting, type RequestText } from '../text.js';
 
 /** Which form the values belong to; the prefix of a field's path in an error. */
@@ -70,9 +70,10 @@ export function visibleSettings(
   fields: readonly UserSyncField[],
   values: Values = {},
 ): SettingValues {
-  return fields.reduce<Values>((shown, { path, secret }) => {
+  return fields.reduce<Values>((shown, field) => {
+    const { path, secret } = field;
     const value = valueAt(values, path);
-    if (isEmpty(value)) return shown;
+    if (isEmpty(value) || (!secret && !hasType(field, value))) return shown;
     return withValue(shown, path, secret ? { set: true } : value);
   }, {});
 }
@@ -204,4 +205,57 @@ export function departmentSettings(entry: SourceEntry): DepartmentSettings {
     createDepartment: departments.createDepartment === true,
     departmentName: departments.departmentName || null,
   };
+}
+
+/** Merge nested fields, giving sealed values precedence over their ordinary counterparts. */
+function combine(ordinary: Values = {}, sealed: Values = {}): Values {
+  const result = { ...ordinary };
+  for (const [key, value] of Object.entries(sealed)) {
+    const previous = ordinary[key];
+    result[key] =
+      isGroup(previous) && isGroup(value) ? combine(previous, value) : value;
+  }
+  return result;
+}
+
+export function readSource({
+  ordinaryConnection,
+  ordinaryOptions,
+  ...entry
+}: StoredSource): SourceEntry {
+  return {
+    ...entry,
+    ...(ordinaryConnection && {
+      connection: combine(ordinaryConnection, entry.connection),
+    }),
+    ...(ordinaryOptions && {
+      options: combine(ordinaryOptions, entry.options),
+    }),
+  };
+}
+
+/** Only recognized leaves with the declared shape may leave the sealed paths. */
+export function storeSource(
+  { connection, options, ...entry }: SourceEntry,
+  type?: UserSyncSourceType,
+): StoredSource {
+  const result: Record<string, Values> = {};
+  function split(
+    group: SettingGroup,
+    plain: string,
+    values: Values = {},
+    fields: readonly UserSyncField[] = [],
+  ) {
+    const known = new Map(fields.map((field) => [field.path, field]));
+    for (const path of leafPaths(values)) {
+      const field = known.get(path);
+      const value = valueAt(values, path);
+      const key =
+        field && !field.secret && hasType(field, value) ? plain : group;
+      result[key] = withValue(result[key] ?? {}, path, value);
+    }
+  }
+  split('connection', 'ordinaryConnection', connection, type?.connectionFields);
+  split('options', 'ordinaryOptions', options, type?.optionFields);
+  return { ...entry, ...result };
 }

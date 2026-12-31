@@ -31,7 +31,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.secret-kept",
     "title": "An administrator edits a source without entering its password again",
-    "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds."
+    "expected": "The saved server address is visible and the password is marked as set without revealing it. Saving with the password field empty keeps the password, and the connection test still succeeds."
   },
   {
     "key": "user-sync-sources.server-changed",
@@ -91,7 +91,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.ldap-authenticator",
     "title": "An administrator adds an LDAP source that uses an LDAP authenticator",
-    "expected": "The base DN and the user filter start with what the authenticator finds its users by, and both can be changed. The user filter is only shown while users are synced.",
+    "expected": "The base DN and user filter start with the authenticator's values and can be changed. The user filter appears only when syncing users. After saving, the shared search base remains readable in both the source and the authenticator.",
     "permission": true
   },
   {

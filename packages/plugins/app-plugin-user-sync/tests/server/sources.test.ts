@@ -20,6 +20,7 @@ import {
   userSyncSourceTypesToken,
   type UserSyncSourceTypeRegistry,
 } from '../../server/index.js';
+import { migrateSourceSettings } from '../../server/sources/service.js';
 import { directory, hr, memoryStore, received, userSyncServer } from './app.js';
 
 type Admin = Awaited<ReturnType<typeof signIn>>;
@@ -272,6 +273,56 @@ describe('access', () => {
 });
 
 describe('adding and changing a source', () => {
+  it('keeps a shared search base visible after loading and resaving legacy settings', async () => {
+    const { config } = testApp.application;
+    const source = await add(adSource({ options: { baseDn: 'dc=corp' } }));
+    const path = 'userSync.sources.' + source.id;
+    const visible = () => config.layers!().store;
+    expect(JSON.stringify(visible())).toContain('dc=corp');
+    await configure([
+      { op: 'unset', path: path + '.ordinaryOptions.baseDn' },
+      { op: 'set', path: path + '.options.baseDn', value: 'dc=corp' },
+      { op: 'set', path: path + '.options.retired', value: 'hidden-value' },
+    ]);
+    expect(JSON.stringify(visible())).not.toContain('dc=corp');
+    await migrateSourceSettings(config, types);
+    expect(config.get(path + '.ordinaryOptions')).toEqual({
+      baseDn: 'dc=corp',
+    });
+    expect(config.get(path + '.options')).toEqual({ retired: 'hidden-value' });
+    expect(JSON.stringify(visible())).not.toContain('hidden-value');
+    expect(JSON.stringify(visible())).toContain('dc=corp');
+    const revision = config.revisions!().store;
+    await migrateSourceSettings(config, types);
+    expect(config.revisions!().store).toBe(revision);
+    expect((await read(source.id)).options).toEqual({ baseDn: 'dc=corp' });
+    expect((await change(source, { name: 'New' })).status).toBe(200);
+    expect((await read(source.id)).options).toEqual({ baseDn: 'dc=corp' });
+  });
+
+  it('seals unknown fields while disabled and restores the declared fields when re-enabled', async () => {
+    const source = await add(hrSource());
+    const { config } = testApp.application;
+    const path = 'userSync.sources.' + source.id;
+    disableHr();
+    try {
+      await migrateSourceSettings(config, types);
+      expect(config.get(path + '.ordinaryConnection')).toBeUndefined();
+      expect(JSON.stringify(config.layers!().store)).not.toContain(
+        'hr.example.com',
+      );
+      expect((await read(source.id)).connection).toEqual({});
+    } finally {
+      disableHr = types.register(hr);
+    }
+    await migrateSourceSettings(config, types);
+    expect(config.get(path + '.ordinaryConnection')).toEqual({
+      baseUrl: 'https://hr.example.com',
+    });
+    expect(config.get(path + '.connection')).toEqual({ apiKey: 'right-key' });
+    expect((await read(source.id)).connection).toEqual(source.connection);
+  });
+
   it('keeps a secret and only tells that it is set', async () => {
     const source = await add(hrSource());
     expect(source).toMatchObject({

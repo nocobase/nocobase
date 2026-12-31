@@ -16,7 +16,11 @@ import {
   type DepartmentDirectory,
 } from '../sources/departments.js';
 import { SourceCatalog } from '../sources/catalog.js';
-import { createSourceService, sourceServiceToken } from '../sources/service.js';
+import {
+  migrateSourceSettings,
+  createSourceService,
+  sourceServiceToken,
+} from '../sources/service.js';
 import { createRunService, runServiceToken } from '../sync/service.js';
 import { NAMESPACE } from '../text.js';
 import { userSyncSourceTypesToken } from '../tokens.js';
@@ -96,6 +100,24 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
       },
     });
     this.departments = await connectDepartments(container);
+  }
+
+  public override async ready(): Promise<void> {
+    const { config, container } = this.app;
+    try {
+      await migrateSourceSettings(
+        config,
+        container.resolve(userSyncSourceTypesToken),
+      );
+    } catch {
+      if (container.has(loggingToken))
+        container
+          .resolve(loggingToken)
+          .getLogger('user-sync')
+          .warn(
+            'Could not reclassify sync source settings. Will retry at next startup.',
+          );
+    }
   }
 
   public override async shutdown(): Promise<void> {

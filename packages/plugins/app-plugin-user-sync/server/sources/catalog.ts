@@ -14,7 +14,12 @@ import {
   withValue,
   type Values,
 } from '../../shared/values.js';
-import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import { readSource } from './settings.js';
+import {
+  SOURCES_PATH,
+  type SourceEntry,
+  type StoredSource,
+} from '../config.js';
 import {
   UserSyncSourceError,
   type UserSyncAccountPolicy,
@@ -56,11 +61,13 @@ export class SourceCatalog {
   public configured(): ReadonlyMap<string, SourceEntry> {
     return new Map(
       Object.entries(
-        this.config.get<Record<string, SourceEntry | undefined>>(
+        this.config.get<Record<string, StoredSource | undefined>>(
           SOURCES_PATH,
         ) ?? {},
       ).flatMap(([id, entry]) =>
-        entry?.name && entry.sourceType ? [[id, entry] as const] : [],
+        entry?.name && entry.sourceType
+          ? [[id, readSource(entry)] as const]
+          : [],
       ),
     );
   }
