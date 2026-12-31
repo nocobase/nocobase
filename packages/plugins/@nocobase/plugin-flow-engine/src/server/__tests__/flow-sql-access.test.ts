@@ -345,6 +345,30 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     }
   });
 
+  it('accepts only the current model resource script after an edit and preserves earlier SQL links', async () => {
+    const modelUid = 'edited-resource';
+    const ctx = { modelUid };
+    let previous = "ctx.initResource('SQLResource'); await ctx.resource.setFilterByTk('initial').refresh();";
+    await mount('dashboard-grid', jsBlock(modelUid, previous));
+    await save('initial', 'select 1 as n');
+    expect((await autoBind(admin, 'initial', ctx, previous)).status).toBe(200);
+    for (const [uid, path] of [
+      ['second-query', 'ctx.model.resource'],
+      ['third-query', 'ctx.model.context.resource'],
+    ]) {
+      const current = `await ${path}.setFilterByTk('${uid}').refresh();`;
+      await mount('dashboard-grid', jsBlock(modelUid, current));
+      await save(uid, 'select 2 as n');
+      expect((await autoBind(admin, uid, ctx, previous)).status).toBe(404);
+      expect(await countBindings({ modelUid, sqlUid: uid })).toBe(0);
+      expect((await autoBind(admin, uid, ctx, current)).status).toBe(200);
+      expect((await run(member, uid, { sqlContext: ctx })).body.data).toEqual([{ n: 2 }]);
+      previous = current;
+    }
+    expect((await run(member, 'initial', { sqlContext: ctx })).body.data).toEqual([{ n: 1 }]);
+    expect(await countBindings({ modelUid })).toBe(3);
+  });
+
   it('does not persist links on ordinary reads, preview, changed source, non-admin or invalid UI context', async () => {
     const uid = 'preview-only';
     const modelUid = 'js-preview';

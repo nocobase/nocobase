@@ -380,12 +380,59 @@ describe('saved SQL request context', () => {
       const { block } = await jsCaller('admin', editing);
       const run = () =>
         new FlowRuntimeContext(block, 'jsSettings').runjs(
-          `ctx.initResource('${type}'); return ctx.resource === ctx.model.resource;`,
+          `ctx.initResource('${type}'); return ctx.resource === ctx.model.resource &&
+             ctx.model === original && ctx.model.context === original.context;`,
+          { original: block },
         );
       expect((await run()).value).toBe(true);
       expect((await run()).value).toBe(true);
     }
   });
+
+  it.each(['ctx.model.resource', 'ctx.model.context.resource'])(
+    'uses the same per-script SQL resource through %s, including drafts and delayed callbacks',
+    async (path) => {
+      const { block, request } = await jsCaller('admin');
+      const original = "ctx.initResource('SQLResource'); return ctx.resource;";
+      const edited = `const r = ${path}; return {
+        refresh: (uid) => r.setFilterByTk(uid).refresh(),
+        resource: r, uid: ctx.model.context.model.uid, code: ctx.model.getStepParams('jsSettings', 'runJs').code,
+        same: r === ctx.resource && r === ctx.model.context.resource && r === ctx.model.resource
+      };`;
+      const run = async (code: string, preview = false) => {
+        if (!preview) block.setStepParams('jsSettings', 'runJs', { code, version: 'v2' });
+        const result = await new FlowRuntimeContext(block, 'jsSettings').runjs(code, undefined, {
+          version: 'v2',
+          preview,
+        });
+        expect(result.success).toBe(true);
+        return result.value;
+      };
+      const first = await run(original);
+      const live = block.context.resource;
+      const draft = await run(edited, true);
+      await draft.refresh('draft');
+      expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+      expect(draft.resource).not.toBe(live);
+      expect(draft.same).toBe(true);
+      request.mockClear();
+
+      const second = await run(edited);
+      expect(second.uid).toBe(block.uid);
+      expect(second.same).toBe(true);
+      expect(second.code).toBe(edited);
+      await second.refresh('b');
+      const newer = edited + '\n// next revision';
+      const third = await run(newer);
+      await third.refresh('c');
+      await second.refresh('b');
+      await first.setFilterByTk('a').refresh();
+      expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:bind').map(([req]) => req.data)).toMatchObject(
+        [edited, newer, edited, original].map((code) => ({ automatic: { code, version: 'v2' } })),
+      );
+      expect(block.context.resource).toBe(live);
+    },
+  );
 
   it('keeps deferred refreshes tied to the script that captured the resource, including after an edit', async () => {
     const { block, request } = await jsCaller('root');

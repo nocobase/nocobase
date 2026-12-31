@@ -3631,6 +3631,12 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       if (typeof source === 'string' && !runCtx.runjsSource) {
         runCtx.defineProperty('runjsSource', { value: { code: source, version } });
       }
+      if (
+        this.model?.use === 'JSBlockModel' &&
+        (runCtx.sqlPreviewScope || (this instanceof FlowRuntimeContext && this.flowSettingsEnabled === true))
+      ) {
+        scopeSqlModelResource(runCtx, this.model);
+      }
       runCtx.defineMethod('t', (key: string, options?: any) => {
         return this.t(key, { ns: 'runjs', ...options });
       });
@@ -4620,6 +4626,35 @@ function __mergeRunJSDocMeta(base: any, patch: any): RunJSDocMeta {
   }
 
   return out as RunJSDocMeta;
+}
+
+// Older JS blocks also read the resource from the model or its context. Keep those reads local to
+// this invocation so a saved callback retains its revision and a draft cannot update the live resource.
+function scopeSqlModelResource(ctx: FlowContext, model: FlowModel) {
+  let scoped: FlowModel;
+  ctx.defineProperty('model', {
+    cache: false,
+    get: () => {
+      if (!(ctx.resource instanceof SQLResource)) return model;
+      if (!scoped) {
+        const context = new Proxy(model.context, {
+          get: (target, key) => {
+            if (key === 'resource') return ctx.resource;
+            if (key === 'model') return scoped;
+            return Reflect.get(target, key);
+          },
+        });
+        scoped = new Proxy(model, {
+          get: (target, key) => {
+            if (key === 'resource') return ctx.resource;
+            if (key === 'context') return context;
+            return Reflect.get(target, key);
+          },
+        });
+      }
+      return scoped;
+    },
+  });
 }
 
 // Keep draft SQL resources local to this run, including delayed refreshes. Leave the
