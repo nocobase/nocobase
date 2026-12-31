@@ -161,7 +161,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.examples.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings && node ./node_modules/@nocobase/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

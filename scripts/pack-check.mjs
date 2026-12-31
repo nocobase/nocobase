@@ -85,29 +85,7 @@ export function findPublishedChangelogs(manifest) {
   );
 }
 
-// The one package under packages/ that is deliberately not published. It is matched by directory, name and
-// `private: true` together, so any other private package still fails, and this one is checked like the rest once it is
-// no longer private.
-const UNPUBLISHED_EXAMPLE = {
-  directory: 'packages/examples/app-plugin-user-sync-example',
-  name: '@nocobase/app-plugin-user-sync-example',
-};
-
-function isUnpublishedExample(repoRoot, directory, manifest) {
-  return (
-    manifest.private === true &&
-    manifest.name === UNPUBLISHED_EXAMPLE.name &&
-    path.resolve(directory) ===
-      path.resolve(repoRoot, UNPUBLISHED_EXAMPLE.directory)
-  );
-}
-
-// `allowPrivate` lifts the private-package rule alone.
-export function validatePackageManifest(
-  manifest,
-  directory,
-  { allowPrivate = false } = {},
-) {
+export function validatePackageManifest(manifest, directory) {
   const errors = [];
 
   if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
@@ -116,7 +94,7 @@ export function validatePackageManifest(
   if (typeof manifest.version !== 'string' || manifest.version.length === 0) {
     errors.push('version must be a non-empty string');
   }
-  if (manifest.private === true && !allowPrivate) {
+  if (manifest.private === true) {
     errors.push('packages/ packages must not be private');
   }
   if (manifest.publishConfig?.access !== 'public') {
@@ -224,8 +202,7 @@ export async function discoverPackages(repoRoot, { skipPrivate = false } = {}) {
     }
 
     if (skipPrivate && manifest.private === true) continue;
-    const unpublished = isUnpublishedExample(repoRoot, directory, manifest);
-    validatePackageManifest(manifest, directory, { allowPrivate: unpublished });
+    validatePackageManifest(manifest, directory);
 
     try {
       const changelog = await readFile(
@@ -254,8 +231,7 @@ export async function discoverPackages(repoRoot, { skipPrivate = false } = {}) {
       throw error;
     }
 
-    // Everything that packs or publishes starts from this list.
-    if (!unpublished) packages.push({ directory, manifest });
+    packages.push({ directory, manifest });
   }
 
   return packages.sort((left, right) =>
@@ -458,7 +434,7 @@ export function resolveConcurrency(value, { prebuilt = false } = {}) {
 // `PACK_CHECK_PACKAGES` narrows the packing half of the check to the named packages, as a JSON array or a comma-separated
 // list; the Quality workflow passes the packages a pull request affects when it builds only those. Every package's
 // publish metadata and changelog are still validated, since that only reads files. A name that is not a publishable
-// package fails the check rather than silently packing nothing, except the unpublished example, which a change can affect.
+// package fails the check rather than silently packing nothing.
 export function selectPackagesToPack(packages, value) {
   if (value === undefined || value.trim() === '') return packages;
   const trimmed = value.trim();
@@ -474,9 +450,7 @@ export function selectPackagesToPack(packages, value) {
     );
   }
   const known = new Set(packages.map(({ manifest }) => manifest.name));
-  const unknown = names.filter(
-    (name) => !known.has(name) && name !== UNPUBLISHED_EXAMPLE.name,
-  );
+  const unknown = names.filter((name) => !known.has(name));
   if (unknown.length > 0) {
     throw new Error(
       `PACK_CHECK_PACKAGES names ${unknown.join(', ')}, which ${unknown.length === 1 ? 'is not a publishable package' : 'are not publishable packages'}.`,

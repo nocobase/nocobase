@@ -102,7 +102,7 @@ export class HrSyncProvider extends ServiceProvider<AppPluginApplication> {
 
 `text(key)` returns `{ ns, key, defaultValue }`, where `ns` is the package name of your plugin. Put the translations into the plugin's **server** locales: the server translates them for the page.
 
-The complete plugin, with its request, error handling and tests, is `packages/examples/app-plugin-user-sync-example` in the NocoBase repository.
+The complete source, with its request, error handling and translations, is `packages/plugins/app-plugin-user-sync/examples/hr` in the NocoBase repository, and its tests are `tests/server/hr-example.test.ts` of the same package. The published package does not contain them.
 
 ## Settings
 
