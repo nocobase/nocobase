@@ -36,10 +36,12 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
         status: 'draft',
         lifecycle: 'approvalFlows:document:v1',
         title,
-        // A download needs a visible field of the document to hold the file.
+        // A draft shows the title its fields render, not the stored one, and a download needs a visible field to hold
+        // the file.
         data: JSON.stringify(
           mode === 'quality'
             ? {
+                title,
                 attachments: [
                   {
                     fileId,
@@ -49,7 +51,7 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
                   },
                 ],
               }
-            : {},
+            : { title },
         ),
         ...dates,
       },
