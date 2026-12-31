@@ -64,7 +64,7 @@ describe('ReferenceFormGridModel', () => {
       use: 'FormBlockModel',
     });
 
-    const refGrid = engine.createModel({
+    const refGrid = engine.createModel<ReferenceFormGridModel>({
       uid: 'host-grid',
       use: 'ReferenceFormGridModel',
       parentId: form.uid,
@@ -88,6 +88,7 @@ describe('ReferenceFormGridModel', () => {
     const items = ((refGrid as any).subModels as any)?.items as FlowModel[];
     expect(Array.isArray(items)).toBe(true);
     expect(items.length).toBe(2);
+    expect(refGrid.referencedGridUid).toBe('tpl-grid');
     expect(items.map((m) => m.uid).sort()).toEqual(['tpl-f1', 'tpl-f2']);
 
     const serialized = refGrid.serialize();
